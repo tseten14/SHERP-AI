@@ -1,0 +1,34 @@
+name: Refresh Ann Arbor map data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 8 * * 1'
+permissions:
+  contents: read
+concurrency: ann-arbor-refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MAP_DATABASE_URL: ${{ secrets.MAP_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y gdal-bin postgresql-client
+          python -m pip install 'osmium>=4,<5'
+      - run: |
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/michigan.osm.pbf" https://download.geofabrik.de/north-america/us/michigan-latest.osm.pbf
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/trees.json" https://ckan.a2gov.org/dataset/653f6c44-95a6-4ca7-a4dc-a88cbe1025a3/resource/f9aa233d-374d-4ad3-9ea5-a1a0e645843e/download/aa_trees.json
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/parks.geojson" https://ckan.a2gov.org/dataset/40f63488-56b8-4afc-8b9d-7aad1010de1f/resource/36bd6f19-422c-4fde-9032-76e07f1fe9af/download/aa_parkamenities.geojson
+          ogr2ogr -t_srs EPSG:4326 "$RUNNER_TEMP/trees.geojson" "$RUNNER_TEMP/trees.json"
+          python apps/web/scripts/test-ingestion.py
+          python apps/web/scripts/ingest-city.py "$RUNNER_TEMP/michigan.osm.pbf" --trees "$RUNNER_TEMP/trees.geojson" --parks "$RUNNER_TEMP/parks.geojson" --out "$RUNNER_TEMP/ann-arbor.mbtiles"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ann-arbor-snapshot
+          path: ${{ runner.temp }}/ann-arbor.mbtiles.gz

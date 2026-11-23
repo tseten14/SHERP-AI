@@ -39,6 +39,38 @@ export function Search({
     pending.current = ctrl;
     setMessage("Searching…");
     try {
+      const city = await fetch(
+        "/api/map/city?" + new URLSearchParams({ q: query }),
+        {
+          signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(2500)]),
+        },
+      )
+        .then(async (res) => (res.ok ? (await res.json()).features : []))
+        .catch(() => []);
+      ctrl.signal.throwIfAborted();
+      const cityHits: Place[] = city.flatMap(
+        (entry: {
+          geometry: { type: string; coordinates: Place["at"] };
+          properties: { name?: string; subclass: string };
+        }) =>
+          entry.geometry.type === "Point"
+            ? [
+                {
+                  name:
+                    entry.properties.name ||
+                    entry.properties.subclass.replaceAll("_", " "),
+                  at: entry.geometry.coordinates,
+                },
+              ]
+            : [],
+      );
+      if (cityHits.length) {
+        if (cache.current.size >= 30) cache.current.clear();
+        cache.current.set(query, cityHits.slice(0, 8));
+        setHits(cityHits.slice(0, 8));
+        setMessage("");
+        return;
+      }
       const url = new URL("https://photon.komoot.io/api/");
       url.search = new URLSearchParams({
         q: query,

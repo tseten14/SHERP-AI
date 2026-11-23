@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Map as CityMap, MapSourceDataEvent } from "maplibre-gl";
+import type { LayerVisibility } from "./city-panel";
+import {
+  citySource,
+  type CityProperties,
+  type SensorObject,
+} from "./city-objects";
+import {
+  appendDetections,
+  type Detection,
+  type DetectionEvent,
+} from "./city-sensor";
+import type { Coord } from "./routes";
+
+function tileObjects(map: CityMap) {
+  const records: SensorObject[] = [];
+  const seen = new Set<string>();
+  for (const f of map.querySourceFeatures(citySource, {
+    sourceLayer: "objects",
+  })) {
+    if (
+      f.geometry.type !== "Point" ||
+      !f.properties.id ||
+      seen.has(f.properties.id)
+    )
+      continue;
+    seen.add(f.properties.id);
+    records.push({
+      ...(f.properties as CityProperties),
+      at: f.geometry.coordinates as Coord,
+    });
+  }
+  return records;
+}
+export function useCitySensor(map: CityMap | null, enabled: boolean) {
+  const worker = useRef<Worker | null>(null),
+    log = useRef<DetectionEvent[]>([]),
+    seen = useRef(new Set<string>()),
+    [counts, setCounts] = useState<Record<string, number>>({}),
+    generation = useRef(0),
+    last = useRef(-Infinity),
+    [reading, setReading] = useState<Detection[]>([]);
+  useEffect(() => {
+    if (!map || !enabled || !map.getSource(citySource)) return;
+    const process = new Worker(
+      new URL("./city-sensor.worker.ts", import.meta.url),
+      { type: "module" },
+    );
+    worker.current = process;
+    process.onmessage = ({
+      data,
+    }: {
+      data: { run: number; reading: Detection[]; record: boolean; t: number };
+    }) => {
+      if (data.run !== generation.current) return;
+      if (data.record) {
+        const start = log.current.length;
+        appendDetections(log.current, seen.current, data.reading, data.t);
+        const fresh = log.current.slice(start);
+        if (fresh.length)
+          setCounts((old) => {
+            const next = { ...old };
+            for (const hit of fresh)
+              next[hit.class] = (next[hit.class] ?? 0) + 1;
+            return next;
+          });
+      }
+      setReading(data.reading);
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () =>
+      process.postMessage({ type: "index", objects: tileObjects(map) });
+    const sourcedata = (event: MapSourceDataEvent) => {
+      if (event.sourceId !== citySource || event.sourceDataType !== "content")
+        return;
+      clearTimeout(timer);
+      timer = setTimeout(refresh, 130);
+    };
+    map.on("sourcedata", sourcedata);
+    refresh();
+    return () => {
+      clearTimeout(timer);
+      map.off("sourcedata", sourcedata);
+      process.terminate();
+      worker.current = null;
+    };
+  }, [map, enabled]);
+  const sample = useCallback(
+    (at: Coord, heading: number, speed: number, t: number, record = true) => {
+      if (!worker.current || performance.now() - last.current < 160) return;
+      last.current = performance.now();
+      worker.current.postMessage({
+        type: "sample",
+        at,
+        heading,
+        speed,
+        t,
+        record,
+        run: generation.current,
+      });
+    },
+    [],
+  );
+  const reset = useCallback(() => {
+    generation.current++;
+    log.current = [];
+    seen.current.clear();
+    last.current = -Infinity;
+    setReading([]);
+    setCounts({});
+  }, []);
+  return { reading, counts, sample, log, reset };
+}
+
+export function useCityModels(map: CityMap | null, visible: LayerVisibility) {
+  useEffect(() => {
+    if (!map || !map.getSource(citySource)) return;
+    let model:
+      ReturnType<typeof import("./city-models").cityModels> | undefined;
+    let lastBounds = "";
+    let creating = false;
+    let closed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function refresh() {
+      if (!map || closed || !map.getSource(citySource)) return;
+      const zoom = map.getZoom();
+      if (zoom < 18) {
+        model?.set([], zoom);
+        return;
+      }
+      if (!model && !creating) {
+        creating = true;
+        void import("./city-models")
+          .then(({ cityModels }) => {
+            if (closed || !map.getSource(citySource)) return;
+            model = cityModels();
+            map.addLayer(
+              model.layer,
+              map.getLayer("navigation-car") ? "navigation-car" : undefined,
+            );
+            refresh();
+          })
+          .catch(() => {});
+      }
+      if (!model) return;
+      const bounds = map.getBounds();
+      const center = map.getCenter();
+      const objects = tileObjects(map).filter(
+        (p) => p.source !== "cv" && visible[p.class] && bounds.contains(p.at),
+      );
+      const nearest = (p: SensorObject) =>
+        (p.at[0] - center.lng) ** 2 * 0.55 + (p.at[1] - center.lat) ** 2;
+      objects.sort((a, b) => nearest(a) - nearest(b));
+      model.set(objects.slice(0, 1400), zoom);
+      map.triggerRepaint();
+    }
+    const queue = () => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        refresh();
+      }, 185);
+    };
+    const source = (event: MapSourceDataEvent) => {
+      if (event.sourceId === citySource && event.sourceDataType === "content")
+        queue();
+    };
+    map.on("zoom", queue);
+    const moved = () => {
+      const c = map.getCenter();
+      const key = [
+        c.lng.toFixed(3),
+        c.lat.toFixed(3),
+        Math.round(map.getBearing() / 20),
+        map.getZoom().toFixed(1),
+      ].join(",");
+      if (key !== lastBounds) {
+        lastBounds = key;
+        queue();
+      }
+    };
+    map.on("moveend", moved);
+    map.on("sourcedata", source);
+    refresh();
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+      map.off("zoom", queue);
+      map.off("moveend", moved);
+      map.off("sourcedata", source);
+      if (model && map.getLayer(model.layer.id))
+        map.removeLayer(model.layer.id);
+    };
+  }, [map, visible]);
+}

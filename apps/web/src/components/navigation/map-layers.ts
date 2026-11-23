@@ -80,6 +80,38 @@ function addOverlay(map: CityMap, id: string) {
     data: empty,
     lineMetrics: id === "path",
   });
+  if (id === "sensed") {
+    map.addLayer({
+      id: "sensed-ring",
+      type: "circle",
+      source: id,
+      paint: {
+        "circle-radius": 9,
+        "circle-color": "#eaffc2",
+        "circle-opacity": 0.16,
+        "circle-stroke-color": "#1c896d",
+        "circle-stroke-width": 1.3,
+      },
+    });
+    map.addLayer({
+      id: "sensed-label",
+      type: "symbol",
+      source: id,
+      minzoom: 17,
+      layout: {
+        "text-field": ["get", "label"],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 11,
+        "text-offset": [0, -1.4],
+      },
+      paint: {
+        "text-color": "#0d4337",
+        "text-halo-color": "#fffef6",
+        "text-halo-width": 1.3,
+      },
+    });
+    return;
+  }
   if (id === "path")
     map.addLayer({
       id: "route-casing",

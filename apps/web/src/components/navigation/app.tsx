@@ -1,10 +1,5 @@
 "use client";
-import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
@@ -15,7 +10,28 @@ import type { vehicle } from "./car";
 
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
 import { JourneyPlayback } from "./journey-playback";
-import { offsetMeters, streetCamera } from "./street-camera";
+import { streetCamera } from "./street-camera";
+import {
+  cityHitLayers,
+  cityIcons,
+  cityLayerIds,
+  groups,
+  type CityProperties,
+} from "./city-objects";
+import { CityLayers, CityObjectDetails, visibleCityLayers } from "./city-panel";
+import {
+  angleDelta,
+  buildDriveProfile,
+  drivingFeatures,
+  profileDistance,
+  profileTime,
+  type DriveProfile,
+} from "./drive-model";
+import { RoadDrive } from "./free-drive";
+import { useCityModels, useCitySensor } from "./use-city-sensor";
+import type { DetectionEvent } from "./city-sensor";
+import { CVVerification } from "./cv-verification";
+import { DetectionHUD, TripSummary } from "./detection-hud";
 import { RouteInset } from "./route-inset";
 import { Search } from "./search";
 const Matching = dynamic(() => import("./matching").then((m) => m.Matching));
@@ -36,13 +52,7 @@ type Mode =
   | "Map Matching"
   | "Optimization"
   | "Autonomous";
-function TourStatus({
-  route,
-  progress,
-}: {
-  route: Journey;
-  progress: number;
-}) {
+function TourStatus({ route, progress }: { route: Journey; progress: number }) {
   const next = route.stopFractions?.filter((f) => f <= progress).length ?? 0,
     stops = route.deliveries ?? [];
   return (
@@ -73,6 +83,7 @@ export default function NavigationApp() {
     [routes, setRoutes] = useState<Journey[]>([]),
     [idx, setIdx] = useState(0),
     [busy, setBusy] = useState(false);
+  const [coordinateText, setCoordinateText] = useState("");
   const [tour, setTour] = useState<Journey | null>(null);
   const [visited, setVisited] = useState({
     gis: false,
@@ -81,10 +92,100 @@ export default function NavigationApp() {
   });
   const driving = mode === "Drive" || mode === "Autonomous";
   const route = driving && tour ? tour : routes[idx];
+  const vehicleActive = driving || mode === "Street";
+  const [visibleCity, setVisibleCity] = useState(visibleCityLayers);
+  const [object, setObject] = useState<CityProperties | null>(null);
+  const [attributes, setAttributes] = useState<{
+    route: Journey;
+    profile: DriveProfile | null;
+  } | null>(null);
+  const profile = attributes?.route === route ? attributes?.profile : null;
+  const clock = useRef(0),
+    elapsed = useRef(0),
+    activeProfile = useRef<DriveProfile | null>(null);
+  const completedStops = useRef(new Set<number>());
+  const [holding, setHolding] = useState(false);
+  const [trip, setTrip] = useState<{
+    events: DetectionEvent[];
+    seconds: number;
+    stops: number;
+  } | null>(null);
+  const sensor = useCitySensor(ready, vehicleActive);
+  useCityModels(three ? ready : null, visibleCity);
+  useEffect(() => {
+    update(
+      ready,
+      "sensed",
+      vehicleActive
+        ? featureCollection(
+            sensor.reading
+              .filter((hit) => hit.distance > 6)
+              .slice(0, 8)
+              .map((hit) =>
+                point(hit.at, {
+                  label:
+                    hit.class === "traffic" || hit.class === "places"
+                      ? hit.name || hit.subclass.replaceAll("_", " ")
+                      : "",
+                }),
+              ),
+          )
+        : empty,
+    );
+  }, [ready, vehicleActive, sensor.reading]);
+  const roadDrive = useRef<RoadDrive | null>(null),
+    freeOrigin = useRef<Coord | null>(null),
+    previousCamera = useRef<{
+      view: maplibregl.EaseToOptions;
+      three: boolean;
+    } | null>(null),
+    freeReturn = useRef<Mode>("Explore"),
+    freeCamera = useRef("Chase"),
+    keys = useRef(new Set<string>()),
+    pedal = useRef(0),
+    [freeStart, setFreeStart] = useState<Coord | null>(null),
+    [freeReadout, setFreeReadout] = useState(
+      "Finding the nearest mapped road…",
+    );
+
+  useEffect(() => {
+    if (!driving || !route) return;
+    const ctrl = new AbortController();
+    drivingFeatures(route.points, ctrl.signal)
+      .then((features) => {
+        if (!ctrl.signal.aborted)
+          setAttributes({ route, profile: buildDriveProfile(route, features) });
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setAttributes({ route, profile: null });
+      });
+    return () => ctrl.abort();
+  }, [route, driving]);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (ready.getLayer("city-cv-review"))
+      ready.setLayoutProperty(
+        "city-cv-review",
+        "visibility",
+        visibleCity.cv ? "visible" : "none",
+      );
+    for (const group of groups)
+      for (const layer of cityLayerIds[group]) {
+        if (ready.getLayer(layer))
+          ready.setLayoutProperty(
+            layer,
+            "visibility",
+            visibleCity[group] && (group !== "buildings" || three)
+              ? "visible"
+              : "none",
+          );
+      }
+  }, [ready, visibleCity, three]);
   const [carReady, setCarReady] = useState(false);
   useEffect(() => {
     const m = loadedStyle?.map;
-    if (!m || m !== map.current || !driving || car.current) return;
+    if (!m || m !== map.current || !vehicleActive || car.current) return;
     let cancelled = false;
     import("./car")
       .then(({ vehicle }) => {
@@ -103,7 +204,7 @@ export default function NavigationApp() {
     return () => {
       cancelled = true;
     };
-  }, [loadedStyle, driving]);
+  }, [loadedStyle, vehicleActive]);
   const [startPerception, setStartPerception] = useState(false);
   const [layers, setLayers] = useState(initialLayers);
   const request = useRef<AbortController | null>(null),
@@ -111,14 +212,12 @@ export default function NavigationApp() {
     [progress, setProgress] = useState(0),
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1),
-    [camera, setCamera] = useState("Overhead"),
-    [pitch, setPitch] = useState(58),
+    [camera, setCamera] = useState("Chase"),
+    [pitch, setPitch] = useState(66),
     [zoom, setZoom] = useState(19);
-  const selected = useRef<Coord | null>(null),
-    look = useRef(0);
+  const selected = useRef<Coord | null>(null);
   const [inspect, setInspect] = useState(""),
-    [hover, setHover] = useState(""),
-    [streetCenter, setStreetCenter] = useState<Coord>(places[0].at);
+    [hover, setHover] = useState("");
 
   function stopRoute() {
     request.current?.abort();
@@ -137,7 +236,6 @@ export default function NavigationApp() {
       (target === "Origin" ? setOrigin : setDest)(p);
     }
     map.current?.flyTo({ center: p.at, zoom: 16, duration: 650 });
-    if (mode === "Street") setStreetCenter(p.at);
   }
   const canInspect = useEffectEvent(
     () => mode === "Explore" || mode === "Map Lab",
@@ -156,12 +254,7 @@ export default function NavigationApp() {
         name: name || at.map((x) => x.toFixed(4)).join(", "),
       });
     }
-    if (mode === "Street" && map.current) {
-      setStreetCenter(at);
-      map.current.jumpTo(
-        streetCamera(map.current, at, map.current.getBearing()),
-      );
-    }
+    if (mode === "Street") setFreeStart(at);
   });
   useEffect(() => {
     if (!host.current) return;
@@ -215,6 +308,7 @@ export default function NavigationApp() {
     });
     m.on("style.load", () => {
       controls(m);
+      cityIcons(m);
       setLoadedStyle({ map: m });
       setMessage("");
     });
@@ -246,9 +340,18 @@ export default function NavigationApp() {
         .join(" · ");
     }
     m.on("click", (e) => {
+      const layers = cityHitLayers.filter((id) => m.getLayer(id));
+      const hit = layers.length
+        ? m.queryRenderedFeatures(e.point, { layers })[0]
+        : null;
+      setObject(
+        hit?.properties?.id && hit.properties.source !== "aggregate"
+          ? (hit.properties as CityProperties)
+          : null,
+      );
       click(
         [e.lngLat.lng, e.lngLat.lat],
-        info(e.point.x, e.point.y, canInspect()),
+        hit?.properties?.name || info(e.point.x, e.point.y, canInspect()),
       );
     });
     let lastHover = 0;
@@ -346,60 +449,81 @@ export default function NavigationApp() {
           : undefined,
       );
   }, [loadedStyle, driving, percent]);
-  function move(r: Journey, p: number, dt: number, snap: boolean) {
+  function vehicleCamera(
+    pos: { at: Coord; bearing: number },
+    dt: number,
+    snap: boolean,
+  ) {
     const m = map.current;
     if (!m?.getLayer("paper")) return;
+    const eye = camera === "Hood";
+    car.current?.set(pos.at, pos.bearing, !eye);
+    m.triggerRepaint();
+    if (camera === "Orbit") return;
+    const heading = camera === "Top-down" ? 0 : pos.bearing;
+    const bearing =
+      m.getBearing() +
+      angleDelta(m.getBearing(), heading) *
+        (snap ? 1 : 1 - Math.exp(-dt / 290));
+    // A parked car needs sensor updates but no repeated camera move and tile queries.
+    if (
+      !snap &&
+      m.getCenter().lng === pos.at[0] &&
+      m.getCenter().lat === pos.at[1] &&
+      Math.abs(angleDelta(m.getBearing(), heading)) < 0.01 &&
+      !eye
+    )
+      return;
+    if (eye) {
+      m.jumpTo({
+        ...streetCamera(m, pos.at, bearing),
+        padding: { top: 0, left: 0, right: 0, bottom: 0 },
+      });
+    } else {
+      m.jumpTo({
+        center: pos.at,
+        bearing,
+        pitch: camera === "Top-down" ? 0 : pitch,
+        zoom,
+        padding: {
+          top: Math.round(m.getCanvas().clientHeight * 0.33),
+          left: 0,
+          right: 0,
+          bottom: 0,
+        },
+      });
+    }
+  }
+  function move(
+    r: Journey,
+    p: number,
+    dt: number,
+    snap: boolean,
+    speedMps = 0,
+    record = false,
+  ) {
     const pos = sample(r, p);
-    car.current?.set(
-      pos.at,
-      pos.bearing,
-      camera !== "Driver View" && camera !== "Free Look",
-    );
+    vehicleCamera(pos, dt, snap);
     if (car.current) {
       car.current.sensors.group.visible = mode === "Autonomous";
       if (mode === "Autonomous")
         car.current.sensors.update(actors(r, p), layers);
     }
-    m.triggerRepaint();
-    if (["Driver View", "Behind Car", "Free Look"].includes(camera)) {
-      const goal = pos.bearing + (camera === "Free Look" ? look.current : 0);
-      const delta = ((goal - m.getBearing() + 540) % 360) - 180;
-      const bearing =
-        m.getBearing() + delta * (snap ? 1 : 1 - Math.exp(-dt / 160));
-      m.jumpTo({
-        ...streetCamera(m, pos.at, bearing, camera === "Behind Car"),
-        padding: { top: 0, bottom: 0, left: 0, right: 0 },
-      });
-      return;
-    }
-    if (camera !== "Free") {
-      const heading = camera === "Top-down" ? 0 : pos.bearing;
-      const delta = ((heading - m.getBearing() + 540) % 360) - 180;
-      m.jumpTo({
-        center: pos.at,
-        bearing: m.getBearing() + delta * (snap ? 1 : 1 - Math.exp(-dt / 250)),
-        pitch: camera === "Top-down" ? 0 : pitch,
-        zoom,
-        padding: {
-          top: Math.round(m.getCanvas().clientHeight * 0.18),
-          right: 0,
-          bottom: 0,
-          left: 0,
-        },
-      });
-    }
+    sensor.sample(pos.at, pos.bearing, speedMps, elapsed.current, record);
   }
   const frame = useEffectEvent(move);
   useEffect(() => {
-    if (
-      !loadedStyle ||
-      loadedStyle.map !== map.current ||
-      (mode !== "Drive" && mode !== "Autonomous") ||
-      !route
-    ) {
-      car.current?.set(null);
+    if (!loadedStyle || loadedStyle.map !== map.current || !driving || !route) {
+      if (mode !== "Street") car.current?.set(null);
       map.current?.triggerRepaint();
       return;
+    }
+    const programmed = profile ?? null;
+    if (activeProfile.current !== programmed) {
+      activeProfile.current = programmed;
+      clock.current = programmed
+        ? profileTime(programmed, fraction.current)
+        : route.seconds * fraction.current;
     }
     frame(route, fraction.current, 0, true);
     if (!playing) return;
@@ -407,30 +531,65 @@ export default function NavigationApp() {
       raf = 0,
       tick = 0;
     function step(now: number) {
-      const dt = now - last;
+      const dt = Math.min(500, now - last);
       last = now;
-      const previous = fraction.current;
-      fraction.current = Math.min(
-        1,
-        fraction.current + (dt * speed) / (route.seconds * 1000),
-      );
+      const advance = (dt * speed) / 1000;
+      clock.current += advance;
+      elapsed.current += advance;
+      const state = programmed
+        ? profileDistance(programmed, clock.current)
+        : {
+            fraction: Math.min(1, clock.current / route.seconds),
+            holding: false,
+            metresPerSecond: route.offsets.at(-1)! / route.seconds,
+          };
+      if (state.holding)
+        completedStops.current.add(Math.round(state.fraction * 1000000));
       const stop = route.stopFractions?.find(
-        (f) => f > previous && f <= fraction.current && f < 1,
+        (f) => f > fraction.current && f <= state.fraction && f < 1,
       );
+      fraction.current = stop ?? state.fraction;
+      frame(route, fraction.current, dt, false, state.metresPerSecond, true);
+      if (now - tick > 180 || fraction.current === 1 || stop !== undefined) {
+        tick = now;
+        setProgress(fraction.current);
+        setHolding(state.holding);
+      }
       if (stop !== undefined) {
-        fraction.current = stop;
-        frame(route, stop, dt, false);
-        setProgress(stop);
+        clock.current = programmed
+          ? profileTime(programmed, stop)
+          : route.seconds * stop;
         setPlaying(false);
         return;
       }
-      frame(route, fraction.current, dt, false);
-      if (now - tick > 180 || fraction.current === 1) {
-        tick = now;
-        setProgress(fraction.current);
-      }
       if (fraction.current < 1) raf = requestAnimationFrame(step);
-      else setPlaying(false);
+      else {
+        setPlaying(false);
+        const events = [...sensor.log.current];
+        const stops = completedStops.current.size;
+        setTrip({
+          events,
+          seconds: elapsed.current,
+          stops,
+        });
+        void fetch("/api/map/city/runs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: crypto.randomUUID(),
+            distance: route.offsets.at(-1),
+            seconds: elapsed.current,
+            stops,
+            events: events.slice(0, 5000).map((e) => ({
+              id: e.id,
+              classification: e.class,
+              time: e.t,
+              distance: e.distance,
+              side: e.side,
+            })),
+          }),
+        }).catch(() => {});
+      }
     }
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
@@ -439,16 +598,21 @@ export default function NavigationApp() {
     playing,
     speed,
     mode,
+    driving,
     camera,
     zoom,
     pitch,
     loadedStyle,
     layers,
     carReady,
+    profile,
+    sensor.log,
   ]);
+
   function switchMode(next: Mode) {
     setPlaying(false);
     setMode(next);
+    setObject(null);
     if (
       next === "Map Lab" ||
       next === "Map Matching" ||
@@ -463,15 +627,12 @@ export default function NavigationApp() {
             : "matching"]: true,
       }));
     setPanel(true);
-    map.current?.setPadding({ top: 0, bottom: 0, right: 0, left: 0 });
-    if (next === "Street" && map.current) {
-      const p = map.current.getCenter();
-      const at: Coord = selected.current ?? [p.lng, p.lat];
-      setThree(true);
-      setStreetCenter(at);
-      map.current.jumpTo(streetCamera(map.current, at, map.current.getBearing()));
-    } else if (mode === "Street")
-      map.current?.easeTo({ pitch: three ? 53 : 0, zoom: 16 });
+    const m = map.current;
+    if (m && mode === "Street" && previousCamera.current) {
+      m.easeTo({ ...previousCamera.current.view, duration: 450 });
+      setThree(previousCamera.current.three);
+      previousCamera.current = null;
+    } else m?.setPadding({ top: 0, bottom: 0, right: 0, left: 0 });
   }
   function fit(r: Journey) {
     const bounds = new maplibregl.LngLatBounds();
@@ -520,82 +681,207 @@ export default function NavigationApp() {
       : mode === "Map Lab" || mode === "Map Matching"
         ? "Labs"
         : "Navigate";
+  function resetDrive() {
+    completedStops.current.clear();
+    elapsed.current = 0;
+    clock.current = 0;
+    setTrip(null);
+    sensor.reset();
+    setHolding(false);
+  }
   function startDrive(selectedTour: Journey | null, perception: boolean) {
     setTour(selectedTour);
     fraction.current = 0;
     setProgress(0);
-    if (selectedTour) setCamera("Behind Car");
+    resetDrive();
+    setCamera("Chase");
+    setPitch(66);
+    setZoom(19);
+    setThree(true);
     switchMode(perception ? "Autonomous" : "Drive");
     setPlaying(true);
   }
-  function groundStep(meters: number) {
+  function startFree() {
     const m = map.current;
     if (!m) return;
-    const at = offsetMeters(streetCenter, m.getBearing(), meters);
-    setStreetCenter(at);
-    m.jumpTo(streetCamera(m, at, m.getBearing()));
-  }
-  const dragLook = useEffectEvent((delta: number) => {
-    const m = map.current;
-    if (!m) return;
-    if (mode === "Street")
-      m.jumpTo(streetCamera(m, streetCenter, m.getBearing() + delta));
-    else if (route) {
-      look.current = (look.current + delta) % 360;
-      move(route, fraction.current, 0, true);
+    const center = m.getCenter();
+    previousCamera.current = {
+      view: {
+        center,
+        zoom: m.getZoom(),
+        bearing: m.getBearing(),
+        pitch: m.getPitch(),
+        padding: m.getPadding(),
+      },
+      three,
+    };
+    freeReturn.current = mode;
+    freeCamera.current = camera;
+    freeOrigin.current =
+      driving && route
+        ? sample(route, fraction.current).at
+        : (selected.current ?? [center.lng, center.lat]);
+    setFreeStart(freeOrigin.current);
+    setFreeReadout("Finding the nearest mapped road…");
+    setCamera("Chase");
+    setPitch(66);
+    setZoom(19);
+    setThree(true);
+    if (!driving) {
+      elapsed.current = 0;
+      sensor.reset();
     }
+    switchMode("Street");
+  }
+  function returnFromFree() {
+    setCamera(freeCamera.current);
+    switchMode(freeReturn.current);
+  }
+  const freeFrame = useEffectEvent((dt: number, snap: boolean) => {
+    const drive = roadDrive.current;
+    if (!drive) return;
+    const movement = keys.current;
+    const accelerate = movement.has("w") || movement.has("arrowup");
+    const reverse = movement.has("s") || movement.has("arrowdown");
+    const turn =
+      Number(movement.has("d") || movement.has("arrowright")) -
+      Number(movement.has("a") || movement.has("arrowleft"));
+    const pose = drive.step(
+      dt / 1000,
+      accelerate ? 1 : reverse ? -1 : pedal.current,
+      turn,
+    );
+    vehicleCamera(pose, dt, snap);
+    if (car.current) car.current.sensors.group.visible = false;
+    sensor.sample(
+      pose.at,
+      pose.bearing,
+      pose.speed,
+      elapsed.current,
+      freeReturn.current === "Explore",
+    );
+    return pose;
   });
   useEffect(() => {
-    if (
-      !ready ||
-      ready !== map.current ||
-      (mode !== "Street" && (!driving || camera !== "Free Look"))
-    )
-      return;
-    const canvas = ready.getCanvas();
-    let last: number | null = null;
-    const down = (e: PointerEvent) => {
-      last = e.clientX;
-      canvas.setPointerCapture(e.pointerId);
-    };
-    const mouse = (e: PointerEvent) => {
-      if (last !== null) {
-        dragLook((e.clientX - last) * 0.35);
-        last = e.clientX;
+    if (mode !== "Street" || !loadedStyle || !freeStart) return;
+    const current = loadedStyle.map,
+      ctrl = new AbortController();
+    let raf = 0,
+      last = performance.now(),
+      previousReport = 0;
+    function step(now: number) {
+      const dt = Math.min(80, now - last);
+      last = now;
+      if (freeReturn.current === "Explore") elapsed.current += dt / 1000;
+      const pose = freeFrame(dt, false);
+      if (pose && now - previousReport > 250) {
+        previousReport = now;
+        setFreeReadout(
+          pose.road + " · " + Math.round(pose.speed * 3.6) + " km/h",
+        );
       }
+      raf = requestAnimationFrame(step);
+    }
+    drivingFeatures([freeStart], ctrl.signal, 0.013)
+      .then((features) => {
+        if (ctrl.signal.aborted) return;
+        roadDrive.current = new RoadDrive(
+          features,
+          freeStart,
+          current.getBearing(),
+        );
+        freeFrame(0, true);
+        raf = requestAnimationFrame(step);
+      })
+      .catch((error) => {
+        if (!ctrl.signal.aborted)
+          setFreeReadout(
+            error instanceof Error
+              ? error.message
+              : "No mapped road is available.",
+          );
+      });
+    const textInput = (target: EventTarget | null) =>
+      target instanceof HTMLElement &&
+      !!target.closest("input,select,textarea");
+    const valid = new Set([
+      "w",
+      "a",
+      "s",
+      "d",
+      "arrowup",
+      "arrowleft",
+      "arrowdown",
+      "arrowright",
+    ]);
+    const down = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (
+        !valid.has(key) ||
+        textInput(e.target) ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      )
+        return;
+      e.preventDefault();
+      keys.current.add(key);
     };
-    const end = () => {
-      last = null;
+    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
+    const clear = () => {
+      keys.current.clear();
+      pedal.current = 0;
     };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        dragLook(e.key === "ArrowLeft" ? -10 : 10);
-      }
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    current.keyboard.disable();
+    return () => {
+      ctrl.abort();
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+      current.keyboard.enable();
+      clear();
+      roadDrive.current = null;
     };
+  }, [mode, loadedStyle, freeStart]);
+  useEffect(() => {
+    if (!ready || !vehicleActive || camera === "Orbit") return;
     ready.dragPan.disable();
     ready.dragRotate.disable();
-    canvas.addEventListener("pointerdown", down);
-    canvas.addEventListener("pointermove", mouse);
-    canvas.addEventListener("pointerup", end);
-    canvas.addEventListener("pointercancel", end);
-    canvas.addEventListener("lostpointercapture", end);
-    canvas.addEventListener("keydown", key, true);
     return () => {
       ready.dragPan.enable();
       ready.dragRotate.enable();
-      canvas.removeEventListener("pointerdown", down);
-      canvas.removeEventListener("pointermove", mouse);
-      canvas.removeEventListener("pointerup", end);
-      canvas.removeEventListener("pointercancel", end);
-      canvas.removeEventListener("lostpointercapture", end);
-      canvas.removeEventListener("keydown", key, true);
     };
-  }, [ready, mode, driving, camera]);
+  }, [ready, vehicleActive, camera]);
+  function switchCamera(value: string) {
+    if (value === "Orbit") {
+      const at =
+        mode === "Street"
+          ? roadDrive.current?.pose().at
+          : route
+            ? sample(route, fraction.current).at
+            : undefined;
+      if (at)
+        map.current?.easeTo({
+          center: at,
+          pitch: 55,
+          zoom: 18.5,
+          padding: { top: 0, right: 0, bottom: 0, left: 0 },
+          duration: 350,
+        });
+    }
+    setCamera(value);
+  }
   function seek(journey: Journey, value: number) {
     fraction.current = value;
+    clock.current = profile
+      ? profileTime(profile, value)
+      : journey.seconds * value;
     setProgress(value);
+    setHolding(false);
     if (value === 1) setPlaying(false);
     move(journey, value, 0, true);
   }
@@ -663,9 +949,7 @@ export default function NavigationApp() {
             </div>
           )}
           {mode === "Street" && (
-            <button onClick={() => switchMode("Explore")}>
-              Return to map
-            </button>
+            <button onClick={returnFromFree}>Return to map</button>
           )}
           {mode === "Optimization" && (
             <button onClick={() => switchMode("Route")}>Back to route</button>
@@ -704,7 +988,50 @@ export default function NavigationApp() {
                 </>
               )}
               {mode === "Route" && (
-                <Search label="Find endpoint" onPick={choose} />
+                <>
+                  <Search label="Find endpoint" onPick={choose} />
+                  <form
+                    className="nav-coordinate-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const fields = coordinateText
+                        .split(",")
+                        .map((s) => s.trim());
+                      const [lat, lon] = fields.map(Number);
+                      if (
+                        fields.length !== 2 ||
+                        fields.some((value) => !value) ||
+                        !(
+                          lat >= 42.1 &&
+                          lat <= 42.45 &&
+                          lon >= -83.95 &&
+                          lon <= -83.5
+                        )
+                      ) {
+                        setMessage(
+                          "Enter Ann Arbor latitude and longitude, separated by a comma.",
+                        );
+                        return;
+                      }
+                      choose({
+                        name: lat.toFixed(5) + ", " + lon.toFixed(5),
+                        at: [lon, lat],
+                      });
+                      setCoordinateText("");
+                    }}
+                  >
+                    <label>
+                      Coordinates
+                      <input
+                        value={coordinateText}
+                        onChange={(e) => setCoordinateText(e.target.value)}
+                        placeholder="Latitude, longitude"
+                        required
+                      />
+                    </label>
+                    <button>Set {target.toLowerCase()}</button>
+                  </form>
+                </>
               )}
               <details>
                 <summary>Campus shortcuts</summary>
@@ -719,7 +1046,7 @@ export default function NavigationApp() {
             </>
           )}
           {mode === "Explore" && (
-            <button onClick={() => switchMode("Street")}>3D ground view</button>
+            <button onClick={startFree}>3D ground view</button>
           )}
           {mode === "Route" && (
             <>
@@ -835,10 +1162,14 @@ export default function NavigationApp() {
                 playing={playing}
                 seek={(value) => seek(route, value)}
                 toggle={() => {
-                  if (fraction.current >= 1) seek(route, 0);
+                  if (fraction.current >= 1) {
+                    resetDrive();
+                    seek(route, 0);
+                  }
                   setPlaying(!playing);
                 }}
                 restart={() => {
+                  resetDrive();
                   seek(route, 0);
                   setPlaying(true);
                 }}
@@ -849,7 +1180,7 @@ export default function NavigationApp() {
                   value={speed}
                   onChange={(e) => setSpeed(Number(e.target.value))}
                 >
-                  {[0.5, 1, 2, 5].map((v) => (
+                  {[0.5, 1, 2, 3, 4, 5, 6, 7, 8].map((v) => (
                     <option key={v} value={v}>
                       {v}×
                     </option>
@@ -860,31 +1191,43 @@ export default function NavigationApp() {
                 Camera
                 <select
                   value={camera}
-                  onChange={(e) => setCamera(e.target.value)}
+                  onChange={(e) => switchCamera(e.target.value)}
                 >
-                  {[
-                    "Overhead",
-                    "Driver View",
-                    "Behind Car",
-                    "Free Look",
-                    "Top-down",
-                    "Free",
-                  ].map((v) => (
+                  {["Chase", "Hood", "Orbit", "Top-down"].map((v) => (
                     <option key={v}>{v}</option>
                   ))}
                 </select>
               </label>
-              {camera === "Free Look" && (
-                <button
-                  onClick={() => {
-                    look.current = 0;
-                    move(route, fraction.current, 0, true);
-                  }}
-                >
-                  Recenter view
-                </button>
+              <button onClick={startFree}>Free drive</button>
+              {attributes?.route === route && attributes.profile === null && (
+                <small>
+                  Using the routing estimate while mapped road controls are
+                  unavailable.
+                </small>
               )}
-              {!tour&&routes.length>1&&<details><summary>Alternate routes</summary><label>Restart on route<select value={idx} onChange={e=>{const n=Number(e.target.value);setIdx(n);seek(routes[n],0);}}>{routes.map((r,i)=><option key={i} value={i}>{i+1} · {r.km.toFixed(2)} km · {Math.ceil(r.seconds/60)} min</option>)}</select></label></details>}
+              {!tour && routes.length > 1 && (
+                <details>
+                  <summary>Alternate routes</summary>
+                  <label>
+                    Restart on route
+                    <select
+                      value={idx}
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        setIdx(n);
+                        seek(routes[n], 0);
+                      }}
+                    >
+                      {routes.map((r, i) => (
+                        <option key={i} value={i}>
+                          {i + 1} · {r.km.toFixed(2)} km ·{" "}
+                          {Math.ceil(r.seconds / 60)} min
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </details>
+              )}
               {tour?.deliveries && (
                 <TourStatus route={tour} progress={progress} />
               )}
@@ -941,10 +1284,68 @@ export default function NavigationApp() {
           )}
           {mode === "Street" && (
             <>
-              <small>3D ground simulation · drag to look around</small>
-              <button onClick={() => groundStep(8)}>Move forward</button>
-              <button onClick={() => groundStep(-8)}>Move back</button>
+              <small>Road-snapped free drive · WASD or arrow keys</small>
+              <output>{freeReadout}</output>
+              <label>
+                Camera
+                <select
+                  value={camera}
+                  onChange={(e) => switchCamera(e.target.value)}
+                >
+                  {["Chase", "Hood", "Orbit"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="context-tabs">
+                {[
+                  ["Reverse", -1],
+                  ["Drive", 1],
+                ].map(([label, value]) => (
+                  <button
+                    key={label}
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      pedal.current = Number(value);
+                    }}
+                    onLostPointerCapture={() => {
+                      pedal.current = 0;
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === " " || e.key === "Enter")
+                        pedal.current = Number(value);
+                    }}
+                    onKeyUp={() => {
+                      pedal.current = 0;
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </>
+          )}
+
+          {driving && route && (
+            <CVVerification
+              key={route.points[0].join(",") + route.points.at(-1)?.join(",")}
+              route={route}
+              progress={progress}
+            />
+          )}
+          {trip && driving && route && (
+            <TripSummary
+              events={trip.events}
+              distance={route.offsets.at(-1) ?? 0}
+              seconds={trip.seconds}
+              stops={trip.stops}
+            />
+          )}
+          {(mode === "Explore" || mode === "Map Lab") && (
+            <CityLayers visible={visibleCity} change={setVisibleCity} />
+          )}
+          {object && (
+            <CityObjectDetails object={object} close={() => setObject(null)} />
           )}
           {visited.gis && (
             <div className="nav-tool" hidden={mode !== "Map Lab"}>
@@ -953,24 +1354,31 @@ export default function NavigationApp() {
           )}
           {(mode === "Explore" || mode === "Map Lab") && (
             <output>
-              {inspect || hover || "Select a building or road to inspect it."}
+              {inspect || hover || "Select a map object to inspect it."}
             </output>
           )}
         </aside>
+        {vehicleActive && panel && (
+          <DetectionHUD
+            reading={sensor.reading}
+            counts={sensor.counts}
+            holding={holding}
+          />
+        )}
         <div className="nav-style">
           <button
             onClick={() => {
               setThree(true);
               if (driving) {
-                setCamera("Overhead");
+                setCamera("Chase");
                 setZoom(19);
-                setPitch(56);
-                if (camera === "Overhead" && zoom === 19 && pitch === 56 && route)
+                setPitch(66);
+                if (camera === "Chase" && zoom === 19 && pitch === 66 && route)
                   move(route, fraction.current, 0, true);
               } else if (mode === "Street" && map.current) {
                 const at = places[0].at;
-                setStreetCenter(at);
-                map.current.jumpTo(streetCamera(map.current, at, -22));
+                setFreeStart(at);
+                setCamera("Chase");
               } else
                 map.current?.easeTo({
                   center: places[0].at,
@@ -994,19 +1402,17 @@ export default function NavigationApp() {
           <button
             onClick={() => {
               setThree(!three);
-              if (driving) setCamera(three ? "Top-down" : "Overhead");
-              if (mode === "Street" && three) switchMode("Explore");
+              if (driving) setCamera(three ? "Top-down" : "Chase");
+              if (mode === "Street" && three) returnFromFree();
               map.current?.easeTo({ pitch: three ? 0 : 53 });
             }}
           >
             {three ? "Switch to 2D" : "Switch to 3D"}
           </button>
         </div>
-        {driving &&
-          route &&
-          ["Behind Car", "Driver View", "Free Look"].includes(camera) && (
-            <RouteInset route={route} progress={progress} />
-          )}
+        {driving && route && ["Chase", "Hood", "Orbit"].includes(camera) && (
+          <RouteInset route={route} progress={progress} />
+        )}
         {message && (
           <div className="nav-notice" role="status">
             {message}

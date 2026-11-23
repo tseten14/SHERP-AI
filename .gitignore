@@ -19,3 +19,9 @@ research/raw/*
 .review/
 
 apps/web/public/map-runtime/
+
+# Expanded Ann Arbor vector-tile and search snapshot
+/apps/web/map-data/ann-arbor.mbtiles
+/apps/web/map-data/ann-arbor-*.tmp
+/apps/web/scripts/__pycache__/
+/services/map-detect/__pycache__/

@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/api/map/city/**/*": ["./map-data/ann-arbor.mbtiles"],
+    "/api/map/city": ["./map-data/ann-arbor.mbtiles"],
+  },
   transpilePackages: ["@sherpai/content", "@sherpai/map", "@sherpai/tokens"],
   async redirects() {
     return [
@@ -39,7 +43,7 @@ const nextConfig: NextConfig = {
     ];
     return [
       ...common,
-      ...["/map", "/map-runtime/:file*"].map(source => ({
+      ...["/map", "/map-runtime/:file*"].map((source) => ({
         source,
         headers: common[0].headers
           .filter((h) => h.key === "Content-Security-Policy")
@@ -52,7 +56,10 @@ const nextConfig: NextConfig = {
               )
               .replace(
                 "img-src 'self' data:",
-                "img-src 'self' data: blob:",
+                "img-src 'self' data: blob:" +
+                  (process.env.MAP_ENABLE_CV === "1"
+                    ? " https://*.fbcdn.net https://*.fbsbx.com"
+                    : ""),
               ),
           })),
       })),

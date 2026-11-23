@@ -1,0 +1,121 @@
+import { test, expect } from "@playwright/test";
+import {
+  sense,
+  sensorIndex,
+  appendDetections,
+  type DetectionEvent,
+} from "../src/components/navigation/city-sensor";
+import type { SensorObject } from "../src/components/navigation/city-objects";
+import {
+  buildDriveProfile,
+  profileDistance,
+} from "../src/components/navigation/drive-model";
+import { distance, type Coord } from "../src/components/navigation/routes";
+
+const origin: Coord = [-83.74, 42.28];
+function position(metres: number, degrees: number): Coord {
+  const angle = (degrees * Math.PI) / 180;
+  return [
+    origin[0] +
+      (Math.sin(angle) * metres) /
+        (111195 * Math.cos((origin[1] * Math.PI) / 180)),
+    origin[1] + (Math.cos(angle) * metres) / 111195,
+  ];
+}
+function item(id: string, metres: number, degrees: number): SensorObject {
+  return {
+    id,
+    source_id: id,
+    source: "osm",
+    class: "traffic",
+    subclass: "stop",
+    at: position(metres, degrees),
+  };
+}
+test("forward cone, surround radius, bearing wrap and stationary ETA", () => {
+  const index = sensorIndex([
+    item("front", 59, 1),
+    item("left", 50, 302),
+    item("side", 25, 65),
+    item("behind", 19, 180),
+    item("far", 61, 0),
+    item("rear", 21, 181),
+  ]);
+  const reading = sense(index, origin, 359, 0);
+  expect(reading.map((x) => x.id)).toEqual(["behind", "left", "front"]);
+  expect(reading[1].side).toBe("left");
+  expect(reading[2].eta).toBeNull();
+});
+test("route detections preserve first encounter order across repeated samples", () => {
+  const index = sensorIndex([item("second", 110, 0), item("first", 42, 0)]);
+  const log: DetectionEvent[] = [],
+    seen = new Set<string>();
+  for (const [t, m] of [
+    [0, 0],
+    [1, 20],
+    [2, 56],
+    [3, 90],
+  ]) {
+    appendDetections(log, seen, sense(index, position(m, 0), 0, 10), t);
+  }
+  expect(log.map((hit) => [hit.id, hit.t])).toEqual([
+    ["first", 0],
+    ["second", 2],
+  ]);
+});
+test("playback holds at mapped signals for 2.5 simulated seconds", () => {
+  const end = position(100, 0),
+    total = distance(origin, end);
+  const profile = buildDriveProfile(
+    {
+      points: [origin, end],
+      offsets: [0, total],
+      seconds: 10,
+      km: 0.1,
+      turns: [],
+    },
+    [
+      {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: position(51, 0) },
+        properties: {
+          id: "signal",
+          class: "traffic",
+          subclass: "traffic_signals",
+        },
+      },
+    ],
+  );
+  const i = profile.samples.findIndex(
+    (s, i, a) => i > 0 && s.metres === a[i - 1].metres,
+  );
+  expect(i).toBeGreaterThan(0);
+  expect(
+    profile.samples[i].seconds - profile.samples[i - 1].seconds,
+  ).toBeCloseTo(2.5);
+  expect(profileDistance(profile, profile.samples[i].seconds - 1).holding).toBe(
+    true,
+  );
+});
+
+test("serves decodable city vector tiles, inventory, and downtown place search", async ({
+  request,
+}) => {
+  const catalog = await request.get("/api/map/city");
+  expect(catalog.ok()).toBe(true);
+  const data = await catalog.json();
+  expect(
+    Object.values(data.counts).reduce<number>((sum, n) => sum + Number(n), 0),
+  ).toBeGreaterThan(100000);
+  const tile = await request.get("/api/map/city/tiles/16/17523/24260");
+  expect(tile.ok()).toBe(true);
+  // A vector tile starts with a length-delimited layer (protobuf field 3).
+  expect((await tile.body())[0]).toBe(0x1a);
+  const result = await request.get("/api/map/city?q=zingerman");
+  expect(
+    (await result.json()).features.some(
+      (f: { properties: { name: string } }) =>
+        f.properties.name === "Zingerman's Deli",
+    ),
+  ).toBe(true);
+});

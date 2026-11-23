@@ -31,7 +31,9 @@ export function vehicle() {
   for (const x of [-0.97, 0.97])
     for (const y of [-1.43, 1.43]) box(0.32, 0.72, 0.67, x, y, 0.4, 0x18201c);
   for (const x of [-0.67, 0.67]) box(0.44, 0.12, 0.18, x, 2.3, 0.83, 0xffefaa);
-  car.scale.setScalar(1.22);
+  for (const x of [-0.67, 0.67]) box(0.42, 0.12, 0.17, x, -2.3, 0.82, 0xd64c37);
+  box(1.2, 1.45, 0.14, 0, -0.15, 1.86, 0xdb8037);
+  car.scale.setScalar(1.27);
   scene.add(car, new THREE.AmbientLight(0xffffff, 1.6));
   const sensors = perception();
   scene.add(sensors.group);

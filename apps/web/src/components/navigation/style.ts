@@ -1,4 +1,5 @@
 import type { StyleSpecification } from "maplibre-gl";
+import { cityBounds, citySource, objectLayers } from "./city-objects";
 export function cityStyle(): StyleSpecification {
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   return {
@@ -11,6 +12,15 @@ export function cityStyle(): StyleSpecification {
     },
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: {
+      [citySource]: {
+        type: "vector",
+        tiles: [window.location.origin + "/api/map/city/tiles/{z}/{x}/{y}"],
+        minzoom: 13,
+        maxzoom: 16,
+        bounds: [...cityBounds],
+        attribution:
+          'City objects · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://data.a2gov.org/city-of-ann-arbor/street-trees">Ann Arbor trees</a> · <a href="https://data.a2gov.org/city-of-ann-arbor/park-amenities">Park amenities</a>',
+      },
       city: {
         type: "vector",
         url: "https://tiles.openfreemap.org/planet",
@@ -83,6 +93,24 @@ export function cityStyle(): StyleSpecification {
         source: "city",
         "source-layer": "building",
         minzoom: 13,
+        filter: [
+          "!",
+          [
+            "within",
+            {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [-83.835, 42.205],
+                  [-83.645, 42.205],
+                  [-83.645, 42.345],
+                  [-83.835, 42.345],
+                  [-83.835, 42.205],
+                ],
+              ],
+            },
+          ],
+        ],
         paint: {
           "fill-extrusion-color": "#bdbaaa",
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 0],
@@ -91,6 +119,7 @@ export function cityStyle(): StyleSpecification {
           "fill-extrusion-opacity": 0.92,
         },
       },
+      ...objectLayers(),
       {
         id: "names",
         type: "symbol",
@@ -100,7 +129,8 @@ export function cityStyle(): StyleSpecification {
           "symbol-placement": "line",
           "text-field": ["get", "name"],
           "text-font": ["Noto Sans Regular"],
-          "text-size": 12,
+          "text-size": ["interpolate", ["linear"], ["zoom"], 15, 11, 19, 15],
+          "symbol-spacing": 260,
         },
         paint: {
           "text-color": "#293531",
