@@ -19,6 +19,7 @@ export function SiteHeader() {
       <div className="wrap header-inner">
         <Wordmark />
         <nav aria-label="Main navigation">
+          <a href="/map">MAP</a>
           <Link href="/work">Work</Link>
           <Link href="/capabilities">Capabilities</Link>
           <Link href="/approach">Approach</Link>

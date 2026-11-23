@@ -7,6 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   if (!indexable) return [];
   return [
     "/",
+    "/map",
     "/work",
     "/capabilities",
     "/approach",

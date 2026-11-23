@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   async headers() {
     const devScriptSource =
       process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
-    return [
+    const common = [
       {
         source: "/(.*)",
         headers: [
@@ -36,6 +36,26 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+    ];
+    return [
+      ...common,
+      ...["/map", "/map-runtime/:file*"].map(source => ({
+        source,
+        headers: common[0].headers
+          .filter((h) => h.key === "Content-Security-Policy")
+          .map((h) => ({
+            ...h,
+            value: h.value
+              .replace(
+                "connect-src 'self'",
+                "worker-src 'self' blob:; connect-src 'self' blob: https://tiles.openfreemap.org https://photon.komoot.io https://api.mapbox.com https://gibs.earthdata.nasa.gov https://graph.mapillary.com https://*.fbcdn.net https://*.fbsbx.com",
+              )
+              .replace(
+                "img-src 'self' data:",
+                "img-src 'self' data: blob: https://*.fbcdn.net https://*.fbsbx.com",
+              ),
+          })),
+      })),
     ];
   },
 };

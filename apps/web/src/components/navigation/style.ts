@@ -1,0 +1,106 @@
+import type { StyleSpecification } from "maplibre-gl";
+export function cityStyle(): StyleSpecification {
+  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  return {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: {
+      city: {
+        type: "vector",
+        url: "https://tiles.openfreemap.org/planet",
+        attribution:
+          '<a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://openmaptiles.org">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+      },
+      imagery: {
+        type: "raster",
+        tileSize: 256,
+        maxzoom: token ? 19 : 9,
+        tiles: [
+          token
+            ? `https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}.jpg90?access_token=${encodeURIComponent(token)}`
+            : "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/2025-05-15/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg",
+        ],
+        attribution: token
+          ? "© Mapbox Satellites"
+          : "NASA GIBS · MODIS Terra, 15 May 2025",
+      },
+    },
+    layers: [
+      {
+        id: "paper",
+        type: "background",
+        paint: { "background-color": "#e6e5d9" },
+      },
+      {
+        id: "park",
+        type: "fill",
+        source: "city",
+        "source-layer": "park",
+        paint: { "fill-color": "#b1cea9" },
+      },
+      {
+        id: "water",
+        type: "fill",
+        source: "city",
+        "source-layer": "water",
+        paint: { "fill-color": "#91bfcb" },
+      },
+      {
+        id: "satellite",
+        type: "raster",
+        source: "imagery",
+        layout: { visibility: "none" },
+      },
+      {
+        id: "roads",
+        type: "line",
+        source: "city",
+        "source-layer": "transportation",
+        paint: {
+          "line-color": "#fafaf3",
+          "line-width": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            12,
+            1,
+            16,
+            5,
+            19,
+            14,
+          ],
+        },
+      },
+      {
+        id: "buildings",
+        type: "fill-extrusion",
+        source: "city",
+        "source-layer": "building",
+        minzoom: 13,
+        paint: {
+          "fill-extrusion-color": "#bdbaaa",
+          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 0],
+          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+          "fill-extrusion-opacity": 0.85,
+        },
+      },
+      {
+        id: "names",
+        type: "symbol",
+        source: "city",
+        "source-layer": "transportation_name",
+        layout: {
+          "symbol-placement": "line",
+          "text-field": ["get", "name"],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 12,
+        },
+        paint: {
+          "text-color": "#293531",
+          "text-halo-color": "#fafaf3",
+          "text-halo-width": 1.4,
+        },
+      },
+    ],
+  };
+}

@@ -37,6 +37,16 @@ export default function Home() {
           </Link>
         </div>
         <FeaturedProjects />
+        <article className="work-row">
+          <p className="data-label">Interactive mapping</p>
+          <h3>
+            <a href="/map">MAP · Ann Arbor</a>
+          </h3>
+          <p>
+            Explore campus streets in 3D, calculate a route, and follow a
+            simulated vehicle through each turn.
+          </p>
+        </article>
       </section>
       <section className="studio-band section">
         <div className="wrap pilot-band">

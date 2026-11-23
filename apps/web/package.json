@@ -1,1 +1,37 @@
-{"name":"@sherpai/web","version":"0.1.0","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start","lint":"eslint .","typecheck":"tsc --noEmit","test:e2e":"playwright test","screenshots":"node scripts/capture-matrix.mjs"},"dependencies":{"@sherpai/content":"*","@sherpai/map":"*","@sherpai/tokens":"*","next":"^16.1.0","react":"^19.2.0","react-dom":"^19.2.0"},"devDependencies":{"@types/node":"^22.15.30","@types/react":"^19.0.0","@types/react-dom":"^19.0.0","eslint":"^9.28.0","eslint-config-next":"^16.1.0","typescript":"^5.8.3"}}
+{
+  "name": "@sherpai/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "screenshots": "node scripts/capture-matrix.mjs",
+    "prebuild": "node scripts/prepare-map.mjs",
+    "predev": "node scripts/prepare-map.mjs"
+  },
+  "dependencies": {
+    "@sherpai/content": "*",
+    "@sherpai/map": "*",
+    "@sherpai/tokens": "*",
+    "@turf/turf": "^7.4.0",
+    "mapillary-js": "^4.1.2",
+    "maplibre-gl": "^6.19.0",
+    "next": "^16.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.134.0",
+    "eslint": "^9.28.0",
+    "eslint-config-next": "^16.1.0",
+    "typescript": "^5.8.3"
+  }
+}

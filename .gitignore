@@ -17,3 +17,5 @@ research/raw/*
 *.tsbuildinfo
 
 .review/
+
+apps/web/public/map-runtime/
