@@ -93,7 +93,10 @@ export function MapFeature() {
       </div>
       <div className="project-feature-copy">
         <p className="data-label">Interactive mapping</p>
-        <h3><Link href="/map">MAP · Ann Arbor</Link></h3>
+        <h3>
+          {/* Load the MAP document so its imagery policy applies. */}
+          <a href="/map">MAP · Ann Arbor</a>
+        </h3>
         <p>
           Match a GPS trace to Ann Arbor streets, compare delivery tours, or
           follow a simulated vehicle and its sensor view in 3D.

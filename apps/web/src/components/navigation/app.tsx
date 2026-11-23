@@ -134,6 +134,7 @@ export default function NavigationApp() {
     [pitch, setPitch] = useState(58),
     [zoom, setZoom] = useState(19);
   const [photo, setPhoto] = useState<StreetContext | null>(null),
+    [photoVisible, setPhotoVisible] = useState(false),
     [expanded, setExpanded] = useState(false);
   const photoPose = useRef({ at: places[0].at, heading: 0 }),
     selected = useRef<Coord | null>(null),
@@ -148,6 +149,7 @@ export default function NavigationApp() {
       ? photoPose.current.heading
       : (map.current?.getBearing() ?? 0);
     recordPose(context.at, heading);
+    setPhotoVisible(false);
     setPhoto({ ...context, heading });
     setExpanded(false);
   }
@@ -722,8 +724,9 @@ export default function NavigationApp() {
       <div
         className={
           "nav-body" +
-          (photo ? " showing-photo" : "") +
-          (photo && expanded ? " expanded-mini" : "")
+          (photo ? " street-open" : "") +
+          (photo && photoVisible ? " showing-photo" : "") +
+          (photo && photoVisible && expanded ? " expanded-mini" : "")
         }
       >
         <div
@@ -1139,6 +1142,7 @@ export default function NavigationApp() {
             route={mode==="Map Matching"||mode==="Optimization"?undefined:route}
             onMarkers={markers}
             onPose={recordPose}
+            onPhotoVisible={setPhotoVisible}
             onDirections={()=>{const at=photoPose.current.at;stopRoute();setDest({name:"Street View location",at});switchMode("Route");map.current?.easeTo({center:at,pitch:45,zoom:16});}}
             onExit={() => exitPhoto()}
             onGround={() => exitPhoto(true)}

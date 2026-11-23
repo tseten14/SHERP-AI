@@ -479,6 +479,30 @@ body:has(.nav-app) > main {
   position: absolute;
   inset: 0;
   background: #172a2c;
+  visibility: hidden;
+}
+.showing-photo > .street-image {
+  visibility: visible;
+}
+.street-frame {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.street-frame.pending-frame {
+  position: absolute;
+  visibility: hidden;
+}
+.street-frame-window {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.street-frame-window.zoomed .street-frame {
+  width: 175%;
+  height: 175%;
 }
 .photo-controls {
   position: absolute;
@@ -501,6 +525,20 @@ body:has(.nav-app) > main {
 .photo-controls h2 {
   font-size: 1.2rem;
 }
+.photo-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.photo-credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.55rem;
+}
+.photo-controls [role="status"]:empty {
+  display: none;
+}
 .photo-controls a {
   color: #12634e;
 }
@@ -517,11 +555,16 @@ body:has(.nav-app) > main {
   width: min(54%, 540px);
   height: 48%;
 }
-.nav-app:has(.showing-photo) .nav-bar,
-.showing-photo > .nav-panel,
-.showing-photo > .nav-style,
-.showing-photo > .floating-search {
+.nav-app:has(.street-open) .nav-bar,
+.street-open > .nav-panel,
+.street-open > .nav-style,
+.street-open > .floating-search {
   display: none;
+}
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 .street-pin {
   font: 700 11px/1 system-ui;
@@ -569,8 +612,9 @@ body:has(.nav-app) > main {
     top: auto;
     bottom: 48px;
     width: calc(100% - 16px);
-    max-height: 30%;
+    max-height: 42%;
     padding: 8px;
+    gap: 0.35rem;
   }
   .showing-photo > .nav-map {
     top: 8px;
