@@ -16,13 +16,61 @@ import { drawing, imported, type Tool } from "./lab";
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
 import { Search } from "./search";
 import { Street } from "./street";
-const modes = ["Explore", "Route", "Drive", "Street", "Map Lab"] as const;
+import { Matching } from "./matching";
+import { Optimization } from "./optimization";
+import { actors, initialLayers } from "./perception";
+const modes = [
+  "Explore",
+  "Route",
+  "Drive",
+  "Street",
+  "Map Lab",
+  "Map Matching",
+  "Optimization",
+  "Autonomous",
+] as const;
 type Mode = (typeof modes)[number];
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 function update(map: CityMap | null, id: string, data: FeatureCollection) {
   (map?.getSource(id) as GeoJSONSource | undefined)?.setData(data);
 }
 function controls(map: CityMap) {
+  map.addSource("analysis", { type: "geojson", data: empty });
+  map.addLayer({
+    id: "analysis-lines",
+    type: "line",
+    source: "analysis",
+    filter: ["==", ["geometry-type"], "LineString"],
+    paint: {
+      "line-color": ["get", "color"],
+      "line-width": ["coalesce", ["get", "width"], 4],
+    },
+  });
+  map.addLayer({
+    id: "analysis-points",
+    type: "circle",
+    source: "analysis",
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-color": ["get", "color"],
+      "circle-radius": ["get", "radius"],
+      "circle-stroke-width": 1,
+      "circle-stroke-color": "#fff",
+    },
+  });
+  map.addLayer({
+    id: "analysis-labels",
+    type: "symbol",
+    source: "analysis",
+    filter: ["has", "label"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 12,
+      "text-allow-overlap": true,
+    },
+    paint: { "text-color": "#fff" },
+  });
   for (const id of ["path", "lab", "imports", "photos", "ends"]) {
     map.addSource(id, { type: "geojson", data: empty });
     if (id === "lab" || id === "imports")
@@ -62,7 +110,7 @@ export default function NavigationApp() {
     shell = useRef<HTMLDivElement>(null),
     map = useRef<CityMap | null>(null),
     car = useRef<ReturnType<typeof vehicle> | null>(null);
-  const [ready, setReady] = useState(false),
+  const [ready, setReady] = useState<CityMap | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
     [mode, setMode] = useState<Mode>("Explore"),
     [style, setStyle] = useState("Streets"),
@@ -76,6 +124,7 @@ export default function NavigationApp() {
     [idx, setIdx] = useState(0),
     [busy, setBusy] = useState(false);
   const route = routes[idx];
+  const [layers, setLayers] = useState(initialLayers);
   const request = useRef<AbortController | null>(null),
     fraction = useRef(0),
     [progress, setProgress] = useState(0),
@@ -165,8 +214,11 @@ export default function NavigationApp() {
         new maplibregl.FullscreenControl({ container: shell.current }),
         "bottom-right",
       );
-    m.on("error", event => {
-      console.warn("Map resource", String(event.error.message).split("?")[0].slice(0,220));
+    m.on("error", (event) => {
+      console.warn(
+        "Map resource",
+        String(event.error.message).split("?")[0].slice(0, 220),
+      );
       setMessage(
         "A map resource is unavailable. Check your connection or switch styles.",
       );
@@ -175,7 +227,7 @@ export default function NavigationApp() {
       controls(m);
       car.current = vehicle();
       m.addLayer(car.current.layer);
-      setReady(true);
+      setReady(m);
       setMessage("");
     });
     function info(x: number, y: number) {
@@ -241,7 +293,9 @@ export default function NavigationApp() {
     update(
       map.current,
       "path",
-      route ? featureCollection([lineString(route.points)]) : empty,
+      route && mode !== "Map Matching" && mode !== "Optimization"
+        ? featureCollection([lineString(route.points)])
+        : empty,
     );
     update(
       map.current,
@@ -274,6 +328,11 @@ export default function NavigationApp() {
     if (!m) return;
     const pos = sample(r, p);
     car.current?.set(pos.at, pos.bearing);
+    if (car.current) {
+      car.current.sensors.group.visible = mode === "Autonomous";
+      if (mode === "Autonomous")
+        car.current.sensors.update(actors(r, p), layers);
+    }
     m.triggerRepaint();
     if (camera !== "Free") {
       const heading = camera === "Top-down" ? 0 : pos.bearing;
@@ -294,7 +353,7 @@ export default function NavigationApp() {
   }
   const frame = useEffectEvent(move);
   useEffect(() => {
-    if (mode !== "Drive" || !route) {
+    if ((mode !== "Drive" && mode !== "Autonomous") || !route) {
       car.current?.set(null);
       map.current?.triggerRepaint();
       return;
@@ -321,11 +380,12 @@ export default function NavigationApp() {
     }
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [route, playing, speed, mode, camera, zoom, pitch, ready]);
+  }, [route, playing, speed, mode, camera, zoom, pitch, ready, layers]);
   function switchMode(next: Mode) {
     if (next === "Drive" && !route) next = "Route";
     setPlaying(false);
     setMode(next);
+    if (next === "Autonomous") setCamera("Top-down");
     setPanel(true);
     map.current?.setPadding({ top: 0, bottom: 0, right: 0, left: 0 });
     if (next === "Street" && map.current) {
@@ -400,330 +460,399 @@ export default function NavigationApp() {
           ref={host}
           aria-label="Interactive map of Ann Arbor"
         />
-        {panel && (
-          <aside className="nav-panel">
-            <h2>
-              {mode === "Explore"
-                ? "Ann Arbor"
-                : mode === "Route"
-                  ? "Plan a route"
-                  : mode === "Drive"
-                    ? "Simulated journey"
-                    : mode}
-            </h2>
-            {(mode === "Explore" || mode === "Route") && (
-              <>
-                {mode === "Route" && (
-                  <>
-                    <label>
-                      Set endpoint
-                      <select
-                        value={target}
-                        onChange={(e) => setTarget(e.target.value)}
-                      >
-                        <option>Origin</option>
-                        <option>Destination</option>
-                      </select>
-                    </label>
-                    <small>Search, choose a shortcut or click the map.</small>
-                  </>
-                )}
-                <Search
-                  label={mode === "Explore" ? "Find a place" : "Find endpoint"}
-                  onPick={choose}
-                />
-                <details open={mode === "Explore"}>
-                  <summary>Campus shortcuts</summary>
-                  <div className="nav-shortcuts">
-                    {places.map((p) => (
-                      <button key={p.name} onClick={() => choose(p)}>
-                        {p.name}
-                      </button>
-                    ))}
-                  </div>
-                </details>
-              </>
-            )}
-            {mode === "Route" && (
-              <>
-                <p>
-                  <b>From</b> {origin.name}
-                  <br />
-                  <b>To</b> {dest.name}
-                </p>
-                <button
-                  onClick={() => {
+
+        <aside
+          className="nav-panel"
+          style={panel ? undefined : { display: "none" }}
+        >
+          <h2>
+            {mode === "Explore"
+              ? "Ann Arbor"
+              : mode === "Route"
+                ? "Plan a route"
+                : mode === "Drive"
+                  ? "Simulated journey"
+                  : mode}
+          </h2>
+          {(mode === "Explore" || mode === "Route") && (
+            <>
+              {mode === "Route" && (
+                <>
+                  <label>
+                    Set endpoint
+                    <select
+                      value={target}
+                      onChange={(e) => setTarget(e.target.value)}
+                    >
+                      <option>Origin</option>
+                      <option>Destination</option>
+                    </select>
+                  </label>
+                  <small>Search, choose a shortcut or click the map.</small>
+                </>
+              )}
+              <Search
+                label={mode === "Explore" ? "Find a place" : "Find endpoint"}
+                onPick={choose}
+              />
+              <details open={mode === "Explore"}>
+                <summary>Campus shortcuts</summary>
+                <div className="nav-shortcuts">
+                  {places.map((p) => (
+                    <button key={p.name} onClick={() => choose(p)}>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            </>
+          )}
+          {mode === "Route" && (
+            <>
+              <p>
+                <b>From</b> {origin.name}
+                <br />
+                <b>To</b> {dest.name}
+              </p>
+              <button
+                onClick={() => {
+                  stopRoute();
+                  setOrigin(dest);
+                  setDest(origin);
+                }}
+              >
+                Swap endpoints
+              </button>
+              <label>
+                Travel mode
+                <select
+                  value={cost}
+                  onChange={(e) => {
                     stopRoute();
-                    setOrigin(dest);
-                    setDest(origin);
+                    setCost(e.target.value);
                   }}
                 >
-                  Swap endpoints
-                </button>
-                <label>
-                  Travel mode
-                  <select
-                    value={cost}
-                    onChange={(e) => {
-                      stopRoute();
-                      setCost(e.target.value);
-                    }}
-                  >
-                    <option value="auto">Driving</option>
-                    <option value="pedestrian">Walking</option>
-                    <option value="bicycle">Cycling</option>
-                  </select>
-                </label>
-                <button
-                  className="nav-primary"
-                  disabled={busy || !ready}
-                  onClick={calculate}
-                >
-                  {busy ? "Calculating…" : "Calculate route"}
-                </button>
-                {route && (
-                  <>
-                    <label>
-                      Route options
-                      <select
-                        value={idx}
-                        onChange={(e) => {
-                          const n = Number(e.target.value);
-                          setIdx(n);
-                          fit(routes[n]);
-                          fraction.current = 0;
-                          setProgress(0);
-                        }}
-                      >
-                        {routes.map((r, i) => (
-                          <option key={i} value={i}>
-                            {i + 1} · {r.km.toFixed(2)} km ·{" "}
-                            {Math.ceil(r.seconds / 60)} min
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      className="nav-primary"
-                      onClick={() => {
-                        switchMode("Drive");
-                        setPlaying(true);
+                  <option value="auto">Driving</option>
+                  <option value="pedestrian">Walking</option>
+                  <option value="bicycle">Cycling</option>
+                </select>
+              </label>
+              <button
+                className="nav-primary"
+                disabled={busy || !ready}
+                onClick={calculate}
+              >
+                {busy ? "Calculating…" : "Calculate route"}
+              </button>
+              {route && (
+                <>
+                  <label>
+                    Route options
+                    <select
+                      value={idx}
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        setIdx(n);
+                        fit(routes[n]);
+                        fraction.current = 0;
+                        setProgress(0);
                       }}
                     >
-                      Start Simulation
-                    </button>
-                    <details>
-                      <summary>Turn-by-turn directions</summary>
-                      <ol>
-                        {route.turns.map((t, i) => (
-                          <li key={i}>{t.instruction}</li>
-                        ))}
-                      </ol>
-                    </details>
-                  </>
-                )}
-              </>
-            )}
-            {mode === "Drive" && route && pos && (
-              <>
-                <small>Simulated playback · Valhalla estimate</small>
-                <h3>{next?.instruction ?? "Arrived at destination"}</h3>
-                <p>
-                  {route.turns[
-                    pos.next < 0
-                      ? route.turns.length - 1
-                      : Math.max(0, pos.next - 1)
-                  ].street_names?.join(" / ") || "Unnamed road"}
-                  {next &&
-                    " · " +
-                      Math.round(
-                        route.offsets[next.begin_shape_index] - pos.d,
-                      ) +
-                      " m to maneuver"}
-                </p>
-                <b>
-                  {((route.offsets.at(-1)! - pos.d) / 1000).toFixed(2)} km
-                  remaining · {Math.ceil(((1 - progress) * route.seconds) / 60)}{" "}
-                  min
-                </b>
-                <label>
-                  Route progress · {Math.round(progress * 100)}%
-                  <input
-                    type="range"
-                    min="0"
-                    max="1000"
-                    value={Math.round(progress * 1000)}
-                    onChange={(e) => {
-                      fraction.current = Number(e.target.value) / 1000;
-                      setProgress(fraction.current);
-                      move(route, fraction.current, 0, true);
-                    }}
-                  />
-                </label>
-                <div>
+                      {routes.map((r, i) => (
+                        <option key={i} value={i}>
+                          {i + 1} · {r.km.toFixed(2)} km ·{" "}
+                          {Math.ceil(r.seconds / 60)} min
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <button
+                    className="nav-primary"
                     onClick={() => {
-                      if (fraction.current >= 1) fraction.current = 0;
-                      setPlaying(!playing);
-                    }}
-                  >
-                    {playing ? "Pause" : "Resume"}
-                  </button>{" "}
-                  <button
-                    onClick={() => {
-                      fraction.current = 0;
-                      setProgress(0);
-                      move(route, 0, 0, true);
+                      switchMode("Drive");
                       setPlaying(true);
                     }}
                   >
-                    Restart
+                    Start Simulation
                   </button>
-                </div>
-                <label>
-                  Speed
-                  <select
-                    value={speed}
-                    onChange={(e) => setSpeed(Number(e.target.value))}
-                  >
-                    {[0.5, 1, 2, 5].map((v) => (
-                      <option key={v} value={v}>
-                        {v}×
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Camera
-                  <select
-                    value={camera}
-                    onChange={(e) => setCamera(e.target.value)}
-                  >
-                    {["Follow", "Top-down", "Free"].map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Follow zoom
-                  <input
-                    type="range"
-                    min="15"
-                    max="21"
-                    value={zoom}
-                    onChange={(e) => setZoom(+e.target.value)}
-                  />
-                </label>
-                <label>
-                  Follow pitch
-                  <input
-                    type="range"
-                    min="15"
-                    max="80"
-                    value={pitch}
-                    onChange={(e) => setPitch(+e.target.value)}
-                  />
-                </label>
-                <button
-                  onClick={() => {
-                    switchMode("Route");
-                    fit(route);
-                  }}
-                >
-                  Exit Navigation
+                  <details>
+                    <summary>Turn-by-turn directions</summary>
+                    <ol>
+                      {route.turns.map((t, i) => (
+                        <li key={i}>{t.instruction}</li>
+                      ))}
+                    </ol>
+                  </details>
+                </>
+              )}
+            </>
+          )}
+          {mode === "Map Matching" && (
+            <Matching
+              map={ready}
+              route={route}
+              busy={busy}
+              calculate={calculate}
+            />
+          )}
+          <div className="nav-tool" hidden={mode !== "Optimization"}>
+            <Optimization
+              map={mode === "Optimization" ? ready : null}
+              drive={(r, depot) => {
+                stopRoute();
+                setRoutes([r]);
+                setOrigin(depot);
+                setDest(depot);
+                switchMode("Drive");
+                setPlaying(true);
+              }}
+            />
+          </div>
+          {mode === "Autonomous" && (
+            <>
+              <small>
+                Synthetic perception scene · 48 m range. Objects and LiDAR-style
+                points are generated from route geometry.
+              </small>
+              {!route && (
+                <button disabled={busy || !ready} onClick={calculate}>
+                  {busy ? "Loading route…" : "Load driving route"}
                 </button>
-              </>
-            )}
-            {mode === "Street" && (
-              <Street
-                key={streetCenter.join(",")}
-                center={streetCenter}
-                onMarkers={markers}
-              />
-            )}
-            {mode === "Map Lab" && (
-              <>
-                <label>
-                  Spatial tool
-                  <select
-                    value={tool}
-                    onChange={(e) => {
-                      setPoints([]);
-                      setTool(e.target.value as Tool);
-                    }}
-                  >
-                    {["Inspect", "Distance", "Area", "Buffer", "Bounds"].map(
-                      (t) => (
-                        <option key={t}>{t}</option>
-                      ),
-                    )}
-                  </select>
-                </label>
-                <small>
-                  Click the map to place vertices or inspect a feature.
-                </small>
-                {tool === "Buffer" && (
-                  <label>
-                    Radius (m)
-                    <input
-                      type="range"
-                      min="25"
-                      max="1000"
-                      value={radius}
-                      onChange={(e) => setRadius(+e.target.value)}
-                    />
-                    {radius}
-                  </label>
-                )}
-                <output>{lab.label}</output>
-                <label>
-                  Import GeoJSON
-                  <input
-                    type="file"
-                    accept=".json,.geojson"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      try {
-                        if (f.size > 2000000) throw Error();
-                        const d = imported(await f.text());
-                        setImports(d);
-                        setShowImports(true);
-                        setMessage(d.features.length + " features imported");
-                      } catch {
-                        setMessage("Choose valid WGS84 GeoJSON under 2 MB.");
-                      }
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-                <label>
+              )}
+              {Object.entries(layers).map(([key, on]) => (
+                <label key={key}>
                   <input
                     type="checkbox"
-                    checked={showImports}
-                    onChange={(e) => setShowImports(e.target.checked)}
+                    checked={on}
+                    onChange={(e) =>
+                      setLayers({ ...layers, [key]: e.target.checked })
+                    }
                   />{" "}
-                  Imported layer
+                  {key === "points"
+                    ? "Simulated LiDAR returns"
+                    : key === "objects"
+                      ? "Object models"
+                      : "Sensor coverage"}
                 </label>
+              ))}
+              {route && pos && (
+                <details open>
+                  <summary>Scene telemetry</summary>
+                  <small>
+                    Ego {pos.at[1].toFixed(5)}, {pos.at[0].toFixed(5)} · heading{" "}
+                    {Math.round((pos.bearing + 360) % 360)}°
+                  </small>
+                  {actors(route, progress).map((a, i) => (
+                    <p key={i}>
+                      <b>{a.name}</b> · {a.range.toFixed(1)} m ·{" "}
+                      {Math.round(a.bearing)}° · {a.speed.toFixed(1)} m/s
+                      <br />
+                      <small>
+                        {a.at[1].toFixed(5)}, {a.at[0].toFixed(5)}
+                      </small>
+                    </p>
+                  ))}
+                </details>
+              )}
+            </>
+          )}
+          {(mode === "Drive" || mode === "Autonomous") && route && pos && (
+            <>
+              <small>Simulated playback · Valhalla estimate</small>
+              <h3>{next?.instruction ?? "Arrived at destination"}</h3>
+              <p>
+                {route.turns[
+                  pos.next < 0
+                    ? route.turns.length - 1
+                    : Math.max(0, pos.next - 1)
+                ].street_names?.join(" / ") || "Unnamed road"}
+                {next &&
+                  " · " +
+                    Math.round(route.offsets[next.begin_shape_index] - pos.d) +
+                    " m to maneuver"}
+              </p>
+              <b>
+                {((route.offsets.at(-1)! - pos.d) / 1000).toFixed(2)} km
+                remaining · {Math.ceil(((1 - progress) * route.seconds) / 60)}{" "}
+                min
+              </b>
+              <label>
+                Route progress · {Math.round(progress * 100)}%
+                <input
+                  type="range"
+                  min="0"
+                  max="1000"
+                  value={Math.round(progress * 1000)}
+                  onChange={(e) => {
+                    fraction.current = Number(e.target.value) / 1000;
+                    setProgress(fraction.current);
+                    move(route, fraction.current, 0, true);
+                  }}
+                />
+              </label>
+              <div>
                 <button
                   onClick={() => {
-                    setPoints([]);
-                    setImports(empty);
-                    setInspect("");
-                    setMessage("");
+                    if (fraction.current >= 1) fraction.current = 0;
+                    setPlaying(!playing);
                   }}
                 >
-                  Clear lab
+                  {playing ? "Pause" : "Resume"}
+                </button>{" "}
+                <button
+                  onClick={() => {
+                    fraction.current = 0;
+                    setProgress(0);
+                    move(route, 0, 0, true);
+                    setPlaying(true);
+                  }}
+                >
+                  Restart
                 </button>
-              </>
-            )}
-            {(mode === "Explore" || mode === "Map Lab") && (
-              <output>
-                {inspect || hover || "Select a building or road to inspect it."}
-              </output>
-            )}
-          </aside>
-        )}
+              </div>
+              <label>
+                Speed
+                <select
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value))}
+                >
+                  {[0.5, 1, 2, 5].map((v) => (
+                    <option key={v} value={v}>
+                      {v}×
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Camera
+                <select
+                  value={camera}
+                  onChange={(e) => setCamera(e.target.value)}
+                >
+                  {["Follow", "Top-down", "Free"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Follow zoom
+                <input
+                  type="range"
+                  min="15"
+                  max="21"
+                  value={zoom}
+                  onChange={(e) => setZoom(+e.target.value)}
+                />
+              </label>
+              <label>
+                Follow pitch
+                <input
+                  type="range"
+                  min="15"
+                  max="80"
+                  value={pitch}
+                  onChange={(e) => setPitch(+e.target.value)}
+                />
+              </label>
+              <button
+                onClick={() => {
+                  switchMode("Route");
+                  fit(route);
+                }}
+              >
+                Exit Navigation
+              </button>
+            </>
+          )}
+          {mode === "Street" && (
+            <Street
+              key={streetCenter.join(",")}
+              center={streetCenter}
+              onMarkers={markers}
+            />
+          )}
+          {mode === "Map Lab" && (
+            <>
+              <label>
+                Spatial tool
+                <select
+                  value={tool}
+                  onChange={(e) => {
+                    setPoints([]);
+                    setTool(e.target.value as Tool);
+                  }}
+                >
+                  {["Inspect", "Distance", "Area", "Buffer", "Bounds"].map(
+                    (t) => (
+                      <option key={t}>{t}</option>
+                    ),
+                  )}
+                </select>
+              </label>
+              <small>
+                Click the map to place vertices or inspect a feature.
+              </small>
+              {tool === "Buffer" && (
+                <label>
+                  Radius (m)
+                  <input
+                    type="range"
+                    min="25"
+                    max="1000"
+                    value={radius}
+                    onChange={(e) => setRadius(+e.target.value)}
+                  />
+                  {radius}
+                </label>
+              )}
+              <output>{lab.label}</output>
+              <label>
+                Import GeoJSON
+                <input
+                  type="file"
+                  accept=".json,.geojson"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    try {
+                      if (f.size > 2000000) throw Error();
+                      const d = imported(await f.text());
+                      setImports(d);
+                      setShowImports(true);
+                      setMessage(d.features.length + " features imported");
+                    } catch {
+                      setMessage("Choose valid WGS84 GeoJSON under 2 MB.");
+                    }
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showImports}
+                  onChange={(e) => setShowImports(e.target.checked)}
+                />{" "}
+                Imported layer
+              </label>
+              <button
+                onClick={() => {
+                  setPoints([]);
+                  setImports(empty);
+                  setInspect("");
+                  setMessage("");
+                }}
+              >
+                Clear lab
+              </button>
+            </>
+          )}
+          {(mode === "Explore" || mode === "Map Lab") && (
+            <output>
+              {inspect || hover || "Select a building or road to inspect it."}
+            </output>
+          )}
+        </aside>
         <div className="nav-style">
           <label>
             Basemap

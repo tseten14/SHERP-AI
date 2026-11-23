@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { MercatorCoordinate, type CustomLayerInterface } from "maplibre-gl";
 import type { Coord } from "./routes";
 
+import { perception } from "./perception";
 export function vehicle() {
   const scene = new THREE.Scene(),
     camera = new THREE.Camera(),
@@ -31,6 +32,8 @@ export function vehicle() {
     for (const y of [-1.43, 1.43]) box(0.32, 0.72, 0.67, x, y, 0.4, 0x18201c);
   for (const x of [-0.67, 0.67]) box(0.44, 0.12, 0.18, x, 2.3, 0.83, 0xffefaa);
   scene.add(car, new THREE.AmbientLight(0xffffff, 1.6));
+  const sensors = perception();
+  scene.add(sensors.group);
   const light = new THREE.DirectionalLight(0xffffff, 2.4);
   light.position.set(-4, 6, 10);
   scene.add(light);
@@ -64,6 +67,7 @@ export function vehicle() {
       renderer.render(scene, camera);
     },
     onRemove() {
+      sensors.dispose();
       renderer?.dispose();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
@@ -71,6 +75,7 @@ export function vehicle() {
   };
   return {
     layer,
+    sensors,
     set(at: Coord | null, bearing = 0) {
       pose = at ? { at, bearing } : null;
     },

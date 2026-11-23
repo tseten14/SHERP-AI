@@ -27,6 +27,13 @@ export default function PrivacyPage() {
           The counters expire after 15 minutes. The application logs a request
           reference and outcome, without the inquiry contents.
         </p>
+        <h2>MAP trajectories and routing</h2>
+        <p>
+          MAP reads uploaded tracks in your browser. Choosing Match to roads
+          sends the ordered coordinates to our server and the configured
+          Valhalla routing service. Tour planning sends stop coordinates for
+          routing. The application keeps no database of tracks or stops.
+        </p>
         <h2>Public preview</h2>
         <p>
           The footprint preview keeps decisions in the current browser page. In

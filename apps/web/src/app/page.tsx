@@ -43,8 +43,8 @@ export default function Home() {
             <a href="/map">MAP · Ann Arbor</a>
           </h3>
           <p>
-            Explore campus streets in 3D, calculate a route, and follow a
-            simulated vehicle through each turn.
+            Match a GPS trace to Ann Arbor streets, compare delivery tours, or
+            follow a simulated vehicle and its sensor view in 3D.
           </p>
         </article>
       </section>
