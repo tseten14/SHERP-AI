@@ -65,14 +65,10 @@ export function Matching({
   map,
   route,
   calculate,
-  photo,
-  inspectingPhoto,
   busy,
 }: {
   map: Map | null;
   route?: Journey;
-  inspectingPhoto: boolean;
-  photo: (raw: Coord, matched: Coord) => void;
   calculate: () => void;
   busy: boolean;
 }) {
@@ -130,13 +126,13 @@ export function Matching({
     );
   }
   useEffect(() => {
-    if (!play || !map || inspectingPhoto) return;
+    if (!play || !map) return;
     const timer = window.setTimeout(() => {
       seek(Math.min(index + 1, raw.length - 1));
       if (index + 1 >= raw.length - 1) setPlay(false);
     }, 700 / speed);
     return () => clearTimeout(timer);
-  }, [index, play, raw.length, speed, map, inspectingPhoto]);
+  }, [index, play, raw.length, speed, map]);
 
   const data = useMemo<FeatureCollection>(() => {
     const features: Feature[] = [];
@@ -359,11 +355,6 @@ export function Matching({
             </p>
           )}
         </>
-      )}
-      {match?.observations[index] && (
-        <button onClick={() => photo(raw[index], match.observations[index]!)}>
-          Street photos at observation {index + 1}
-        </button>
       )}
       <small role="status">{status}</small>
     </>

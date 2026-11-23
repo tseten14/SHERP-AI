@@ -30,14 +30,10 @@ export function Optimization({
   origin,
   destination,
   drive,
-  photo,
-  inspectingPhoto,
 }: {
   map: CityMap | null;
   origin: Place;
   destination: Place;
-  inspectingPhoto: boolean;
-  photo: (at: Place) => void;
   drive: (r: Journey) => void;
 }) {
   const [stops, setStops] = useState<Stop[]>(() =>
@@ -72,14 +68,14 @@ export function Optimization({
     add({ name: "Map stop " + stops.length, at }),
   );
   useEffect(() => {
-    if (!map || inspectingPhoto) return;
+    if (!map) return;
     const click = (e: { lngLat: { lng: number; lat: number } }) =>
       addMapStop([e.lngLat.lng, e.lngLat.lat]);
     map.on("click", click);
     return () => {
       map.off("click", click);
     };
-  }, [map, inspectingPhoto]);
+  }, [map]);
   function move(i: number, j: number) {
     if (j < 0 || j >= stops.length) return;
     const copy = [...stops];
@@ -130,12 +126,6 @@ export function Optimization({
             onDrop={() => move(drag.current, i)}
           >
             <b>{i ? p.name : "Depot · " + p.name}</b>
-            <button
-              onClick={() => photo(p)}
-              aria-label={"Photos near " + p.name}
-            >
-              Photos
-            </button>
             <div>
               <button
                 aria-label={"Move " + p.name + " up"}

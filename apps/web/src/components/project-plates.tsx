@@ -94,7 +94,7 @@ export function MapFeature() {
       <div className="project-feature-copy">
         <p className="data-label">Interactive mapping</p>
         <h3>
-          {/* Load the MAP document so its imagery policy applies. */}
+          {/* Load the MAP document so its tile and worker policy applies. */}
           <a href="/map">MAP · Ann Arbor</a>
         </h3>
         <p>

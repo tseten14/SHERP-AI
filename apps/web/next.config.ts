@@ -48,11 +48,11 @@ const nextConfig: NextConfig = {
             value: h.value
               .replace(
                 "connect-src 'self'",
-                "worker-src 'self' blob:; connect-src 'self' blob: https://tiles.openfreemap.org https://photon.komoot.io https://api.mapbox.com https://gibs.earthdata.nasa.gov https://graph.mapillary.com https://*.fbcdn.net https://*.fbsbx.com https://api.kartaview.org",
+                "worker-src 'self' blob:; connect-src 'self' blob: https://tiles.openfreemap.org https://photon.komoot.io https://api.mapbox.com https://gibs.earthdata.nasa.gov",
               )
               .replace(
                 "img-src 'self' data:",
-                "img-src 'self' data: blob: https://*.fbcdn.net https://*.fbsbx.com https://cdn.kartaview.org",
+                "img-src 'self' data: blob:",
               ),
           })),
       })),

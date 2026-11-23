@@ -18,7 +18,6 @@
     "@sherpai/map": "*",
     "@sherpai/tokens": "*",
     "@turf/turf": "^7.4.0",
-    "mapillary-js": "^4.1.2",
     "maplibre-gl": "^6.19.0",
     "next": "^16.1.0",
     "react": "^19.2.0",

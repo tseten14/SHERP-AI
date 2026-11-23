@@ -1,7 +1,6 @@
 import NavigationApp from "./client";
 import { pageMetadata } from "@/lib/site";
 import "maplibre-gl/dist/maplibre-gl.css";
-import "mapillary-js/dist/mapillary.css";
 import "./map.css";
 export const metadata = pageMetadata(
   "/map",

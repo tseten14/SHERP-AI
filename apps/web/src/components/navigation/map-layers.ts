@@ -96,7 +96,7 @@ function addOverlay(map: CityMap, id: string) {
       filter: ["==", ["geometry-type"], "Polygon"],
       paint: { "fill-color": "#d3a236", "fill-opacity": 0.36 },
     });
-  if (id !== "photos" && id !== "ends")
+  if (id !== "ends")
     map.addLayer({
       id: id + "-line",
       type: "line",
@@ -114,7 +114,7 @@ function addOverlay(map: CityMap, id: string) {
       source: id,
       filter: ["==", ["geometry-type"], "Point"],
       paint: {
-        "circle-color": id === "photos" ? "#168969" : "#e89436",
+        "circle-color": "#e89436",
         "circle-radius": 6,
         "circle-stroke-width": 2,
         "circle-stroke-color": "#15271e",
