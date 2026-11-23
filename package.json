@@ -1,0 +1,28 @@
+{
+  "name": "sherp-ai",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "dev": "npm run dev --workspace=@sherpai/web",
+    "build": "npm run build --workspace=@sherpai/web",
+    "lint": "npm run lint --workspace=@sherpai/web",
+    "typecheck": "npm run typecheck --workspace=@sherpai/web",
+    "test:e2e": "npm run test:e2e --workspace=@sherpai/web",
+    "build:turbo": "turbo run build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.1",
+    "pnpm": "^10.12.1",
+    "prettier": "^3.5.3",
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}
