@@ -13,3 +13,5 @@ test-results/
 .DS_Store
 research/raw/*
 !research/raw/README.md
+
+*.tsbuildinfo
