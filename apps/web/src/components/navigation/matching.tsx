@@ -65,10 +65,14 @@ export function Matching({
   map,
   route,
   calculate,
+  photo,
+  inspectingPhoto,
   busy,
 }: {
   map: Map | null;
   route?: Journey;
+  inspectingPhoto: boolean;
+  photo: (raw: Coord, matched: Coord) => void;
   calculate: () => void;
   busy: boolean;
 }) {
@@ -81,6 +85,8 @@ export function Matching({
     [index, seek] = useState(0),
     [play, setPlay] = useState(false),
     [speed, setSpeed] = useState(2),
+    [showRaw, setShowRaw] = useState(true),
+    [showMatched, setShowMatched] = useState(true),
     [pending, setPending] = useState(false);
   const req = useAnalysisRequest();
   function load(points: Coord[], reference: Coord[]) {
@@ -122,47 +128,63 @@ export function Matching({
     );
   }
   useEffect(() => {
-    if (!play) return;
+    if (!play || !map || inspectingPhoto) return;
     const timer = window.setTimeout(() => {
       seek(Math.min(index + 1, raw.length - 1));
       if (index + 1 >= raw.length - 1) setPlay(false);
     }, 700 / speed);
     return () => clearInterval(timer);
-  }, [index, play, raw.length, speed]);
+  }, [index, play, raw.length, speed, map, inspectingPhoto]);
 
   const data = useMemo<FeatureCollection>(() => {
     const features: Feature[] = [];
-    if (raw.length > 1) features.push(lineString(raw, { color: "#b45620" }));
+    if (showRaw && raw.length > 1)
+      features.push(lineString(raw, { color: "#b45620" }));
     if (
+      showMatched &&
       match?.alternative.length &&
       match.ambiguous.some(Boolean) &&
       !match.gaps
     )
       features.push(lineString(match.alternative, { color: "#9063b8" }));
-    match?.segments.forEach((s) =>
-      features.push(lineString(s, { color: "#08796a" })),
-    );
-    raw.forEach((p, i) =>
-      features.push(
-        point(p, {
-          color:
-            match && !match.observations[i]
-              ? "#cf2541"
-              : match?.ambiguous[i]
-                ? "#9762c4"
-                : "#dc8749",
-          radius: 3,
-        }),
-      ),
-    );
-    if (raw[index])
+    if (showMatched)
+      match?.segments.forEach((s) =>
+        features.push(lineString(s, { color: "#08796a" })),
+      );
+    if (showRaw)
+      raw.forEach((p, i) =>
+        features.push(
+          point(p, {
+            color:
+              match && !match.observations[i]
+                ? "#cf2541"
+                : match?.ambiguous[i]
+                  ? "#9762c4"
+                  : "#dc8749",
+            radius: 3,
+          }),
+        ),
+      );
+    if (showRaw && match)
+      raw.slice(1).forEach((p, i) => {
+        if (!match.observations[i] || !match.observations[i + 1])
+          features.push(
+            lineString([raw[i], p], { color: "#cf2541", width: 4 }),
+          );
+      });
+    return { type: "FeatureCollection", features };
+  }, [raw, match, showRaw, showMatched]);
+  useOverlay(map, data);
+  const cursor = useMemo<FeatureCollection>(() => {
+    const features: Feature[] = [];
+    if (showRaw && raw[index])
       features.push(point(raw[index], { color: "#b45620", radius: 8 }));
     const corrected = match?.observations[index];
-    if (corrected)
+    if (showMatched && corrected)
       features.push(point(corrected, { color: "#078975", radius: 6 }));
     return { type: "FeatureCollection", features };
-  }, [raw, match, index]);
-  useOverlay(map, data);
+  }, [raw, match, index, showRaw, showMatched]);
+  useOverlay(map, cursor, "cursor");
   const paired = ref.flatMap((p, i) =>
     match?.observations[i]
       ? [
@@ -173,12 +195,18 @@ export function Matching({
         ]
       : [],
   );
+  const offsets = useMemo(
+    () =>
+      match?.observations.flatMap((p, i) => (p ? [distance(raw[i], p)] : [])) ??
+      [],
+    [raw, match],
+  );
   const mean = (key: "raw" | "matched") =>
     (paired.reduce((s, p) => s + p[key], 0) / paired.length).toFixed(1);
   return (
     <>
       <small>
-        Compare GPS observations against a driving-network estimate.
+        Upload a track or generate a sample, then match the points to roads.
       </small>
       <label>
         Upload GPX or GeoJSON
@@ -282,15 +310,41 @@ export function Matching({
       )}
       {match && (
         <>
-          <p>
-            Orange observations · green matched path · red unmatched · purple
-            alternate
-          </p>
-          <output>
-            {match.observations.filter((p) => !p).length} unmatched ·{" "}
-            {match.ambiguous.filter(Boolean).length} alternate positions over 8
-            m apart · {match.gaps} graph breaks
-          </output>
+          <label className="inline-control">
+            <input
+              type="checkbox"
+              checked={showRaw}
+              onChange={(e) => setShowRaw(e.target.checked)}
+            />
+            Raw observations
+          </label>
+          <label className="inline-control">
+            <input
+              type="checkbox"
+              checked={showMatched}
+              onChange={(e) => setShowMatched(e.target.checked)}
+            />
+            Matched roads
+          </label>
+          {offsets.length > 0 && (
+            <b>
+              Mean snap displacement ·{" "}
+              {(offsets.reduce((a, b) => a + b, 0) / offsets.length).toFixed(1)}{" "}
+              m
+            </b>
+          )}
+          <details>
+            <summary>Match details</summary>
+            <p>
+              Orange observations · green matched path · red unmatched · purple
+              alternate
+            </p>
+            <output>
+              {match.observations.filter((p) => !p).length} unmatched ·{" "}
+              {match.ambiguous.filter(Boolean).length} alternate positions over
+              8 m apart · {match.gaps} graph breaks
+            </output>
+          </details>
           {paired.length > 0 && (
             <p>
               Mean error against synthetic reference ({paired.length} pairs):
@@ -298,6 +352,11 @@ export function Matching({
             </p>
           )}
         </>
+      )}
+      {match?.observations[index] && (
+        <button onClick={() => photo(raw[index], match.observations[index]!)}>
+          Street photos at observation {index + 1}
+        </button>
       )}
       <small role="status">{status}</small>
     </>

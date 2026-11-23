@@ -1,0 +1,121 @@
+import type { FeatureCollection } from "geojson";
+import type { GeoJSONSource, Map as CityMap } from "maplibre-gl";
+export const empty: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
+export function update(
+  map: CityMap | null,
+  id: string,
+  data: FeatureCollection,
+) {
+  if (map && data.features.length && !map.getSource(id)) addOverlay(map, id);
+  (map?.getSource(id) as GeoJSONSource | undefined)?.setData(data);
+}
+export function controls(map: CityMap) {
+  map.addSource("selected", { type: "geojson", data: empty });
+  map.addLayer({
+    id: "selected-outline",
+    type: "line",
+    source: "selected",
+    paint: { "line-color": "#0c8884", "line-width": 4 },
+  });
+}
+export function analysisLayers(map: CityMap) {
+  if (map.getSource("analysis")) return;
+  map.addSource("cursor", { type: "geojson", data: empty });
+  map.addLayer({
+    id: "cursor-dot",
+    type: "circle",
+    source: "cursor",
+    paint: {
+      "circle-radius": ["get", "radius"],
+      "circle-color": ["get", "color"],
+      "circle-stroke-width": 1,
+      "circle-stroke-color": "white",
+    },
+  });
+  map.addSource("analysis", { type: "geojson", data: empty });
+  map.addLayer({
+    id: "analysis-lines",
+    type: "line",
+    source: "analysis",
+    filter: ["==", ["geometry-type"], "LineString"],
+    paint: {
+      "line-color": ["get", "color"],
+      "line-width": ["coalesce", ["get", "width"], 4],
+    },
+  });
+  map.addLayer({
+    id: "analysis-points",
+    type: "circle",
+    source: "analysis",
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-color": ["get", "color"],
+      "circle-radius": ["get", "radius"],
+      "circle-stroke-width": 1,
+      "circle-stroke-color": "#fff",
+    },
+  });
+  map.addLayer({
+    id: "analysis-labels",
+    type: "symbol",
+    source: "analysis",
+    filter: ["has", "label"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 12,
+      "text-allow-overlap": true,
+    },
+    paint: { "text-color": "#fff" },
+  });
+}
+function addOverlay(map: CityMap, id: string) {
+  map.addSource(id, {
+    type: "geojson",
+    data: empty,
+    lineMetrics: id === "path",
+  });
+  if (id === "path")
+    map.addLayer({
+      id: "route-casing",
+      type: "line",
+      source: id,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#133948", "line-width": 9 },
+    });
+  if (id === "lab" || id === "imports")
+    map.addLayer({
+      id: id + "-fill",
+      type: "fill",
+      source: id,
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: { "fill-color": "#d3a236", "fill-opacity": 0.36 },
+    });
+  if (id !== "photos" && id !== "ends")
+    map.addLayer({
+      id: id + "-line",
+      type: "line",
+      source: id,
+      filter: ["!=", ["geometry-type"], "Point"],
+      paint: {
+        "line-color": id === "path" ? "#315ac7" : "#9d5422",
+        "line-width": id === "path" ? 6 : 3,
+      },
+    });
+  if (id !== "path")
+    map.addLayer({
+      id: id + "-point",
+      type: "circle",
+      source: id,
+      filter: ["==", ["geometry-type"], "Point"],
+      paint: {
+        "circle-color": id === "photos" ? "#168969" : "#e89436",
+        "circle-radius": 6,
+        "circle-stroke-width": 2,
+        "circle-stroke-color": "#15271e",
+      },
+    });
+}

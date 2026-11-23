@@ -197,3 +197,399 @@
   display: grid;
   gap: 0.65rem;
 }
+
+/* Keep navigation in reach and the map visible under the floating controls. */
+.nav-app {
+  position: relative;
+  --panel-bg: #fffffb;
+  --ink: #182e2c;
+  color: var(--ink);
+}
+.nav-app .nav-body {
+  height: calc(100svh - 76px);
+  min-height: 520px;
+}
+.nav-bar {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  left: 14px;
+  width: max-content;
+  min-height: 44px;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px #162b2b33;
+}
+.nav-bar h1 {
+  font-size: 1.15rem;
+  padding: 0 6px;
+}
+.nav-bar nav {
+  order: initial;
+  width: auto;
+  flex-wrap: nowrap;
+}
+.nav-bar button {
+  min-height: 34px;
+  border-color: transparent;
+  border-radius: 7px;
+  font-size: 0.85rem;
+}
+.nav-bar > button:last-child {
+  border-left: 1px solid #607569;
+}
+.nav-app .nav-panel {
+  top: 72px;
+  left: 14px;
+  width: min(340px, 42%);
+  max-height: calc(100% - 108px);
+  background: var(--panel-bg);
+  border-radius: 14px;
+  padding: 15px;
+  gap: 9px;
+  overscroll-behavior: contain;
+}
+.nav-panel h2 {
+  font-size: 1.2rem;
+  letter-spacing: -0.025em;
+}
+.nav-panel select,
+.nav-panel input:not([type="range"], [type="checkbox"]),
+.nav-search input {
+  border: 1px solid #a8b8ab;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  padding: 5px 7px;
+}
+.nav-panel button,
+.nav-style button,
+.nav-style select {
+  border-radius: 7px;
+}
+.nav-panel .nav-primary {
+  background: #146052;
+  color: white;
+  border-color: #146052;
+  min-height: 42px;
+}
+.nav-panel .context-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: #edf1e8;
+  border-radius: 8px;
+}
+.context-tabs button {
+  flex: 1;
+  background: transparent;
+  border-color: transparent;
+}
+.context-tabs [aria-pressed="true"] {
+  background: white;
+  border-color: #adb9ac;
+}
+.nav-panel summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.nav-panel details[open] > * + * {
+  margin-top: 6px;
+}
+.nav-panel .inline-control,
+.nav-panel label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nav-app button:focus-visible,
+.nav-app summary:focus-visible,
+.nav-app input:focus-visible,
+.nav-app select:focus-visible {
+  outline: 3px solid #2168bd;
+  outline-offset: 2px;
+}
+.nav-style {
+  border-radius: 10px;
+  align-items: center;
+}
+.nav-style label {
+  font-size: 0;
+}
+.nav-style select {
+  font-size: 0.88rem;
+}
+.nav-app .floating-search {
+  position: absolute;
+  top: 72px;
+  left: 14px;
+  width: min(340px, 42%);
+  background: var(--panel-bg);
+  border: 1px solid #a6b6ab;
+  border-radius: 12px;
+  padding: 7px;
+  box-sizing: border-box;
+  z-index: 2;
+}
+.floating-search .nav-search {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+.floating-search label > span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.nav-app .floating-search input:not([type="checkbox"]) {
+  font-size: 1rem;
+}
+.floating-search .nav-search > :nth-child(n + 3) {
+  grid-column: 1/-1;
+}
+.nav-app .floating-search ~ .nav-panel {
+  top: 135px;
+}
+.perception-card {
+  border: 1px solid #bdc9bf;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.sensor-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #18352f;
+  color: #eef6ee;
+  padding: 6px 10px;
+}
+.sensor-summary svg {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+}
+.sensor-summary small {
+  display: block;
+  color: #d7e6df;
+}
+.perception-card details {
+  padding: 4px 9px;
+}
+.nav-app:fullscreen .nav-body {
+  height: 100dvh;
+}
+@media (max-width: 700px) {
+  .nav-bar {
+    left: 8px;
+    top: 8px;
+    max-width: calc(100% - 16px);
+    gap: 2px;
+    flex-wrap: nowrap;
+  }
+  .nav-bar button {
+    padding: 0 7px;
+    min-height: 36px;
+  }
+  .nav-app .nav-body {
+    height: calc(100svh - 64px);
+    min-height: 460px;
+  }
+  .nav-app .nav-panel,
+  .nav-app .floating-search ~ .nav-panel {
+    top: auto;
+    bottom: 24px;
+    left: 8px;
+    width: calc(100% - 58px);
+    max-height: 39%;
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .nav-app .nav-panel:before {
+    content: "";
+    display: block;
+    justify-self: center;
+    height: 3px;
+    width: 32px;
+    background: #b8c5ba;
+    border-radius: 3px;
+  }
+  .nav-style {
+    top: 63px;
+    right: 8px;
+    gap: 3px;
+  }
+  .nav-style button,
+  .nav-style select {
+    padding: 3px;
+    font-size: 0.78rem;
+  }
+  .nav-app .floating-search {
+    top: 118px;
+    left: 8px;
+    width: min(300px, calc(100% - 20px));
+  }
+  .nav-notice {
+    top: 174px;
+  }
+}
+.endpoint-picker {
+  display: grid;
+  gap: 3px;
+}
+.endpoint-picker button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 10px;
+}
+.endpoint-picker small {
+  width: 35px;
+  color: #466458;
+}
+.endpoint-picker [aria-pressed="true"] {
+  background: #edf5f1;
+  border-color: #36796c;
+}
+
+/* Let the sheet scroll independently so its controls cannot push the map header off screen. */
+body:has(.nav-app) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+body:has(.nav-app) > .site-footer {
+  display: none;
+}
+body:has(.nav-app) > main {
+  min-height: 0;
+}
+.nav-app,
+.nav-app .nav-body {
+  height: 100%;
+  min-height: 0;
+}
+
+/* The existing map becomes the geographic inset while the photo viewer is open. */
+.street-image {
+  position: absolute;
+  inset: 0;
+  background: #172a2c;
+}
+.photo-controls {
+  position: absolute;
+  z-index: 3;
+  left: 14px;
+  top: 12px;
+  max-height: calc(100% - 30px);
+  overflow: auto;
+  width: min(320px, 46%);
+  display: grid;
+  gap: 0.55rem;
+  padding: 14px;
+  background: #fffffaf7;
+  border: 1px solid #abbcb0;
+  border-radius: 12px;
+}
+.photo-controls select {
+  max-width: 100%;
+}
+.photo-controls h2 {
+  font-size: 1.2rem;
+}
+.photo-controls a {
+  color: #12634e;
+}
+.showing-photo > .nav-map {
+  inset: auto 12px 36px auto;
+  width: min(33%, 330px);
+  height: min(32%, 225px);
+  z-index: 2;
+  border: 2px solid white;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.showing-photo.expanded-mini > .nav-map {
+  width: min(54%, 540px);
+  height: 48%;
+}
+.nav-app:has(.showing-photo) .nav-bar,
+.showing-photo > .nav-panel,
+.showing-photo > .nav-style,
+.showing-photo > .floating-search {
+  display: none;
+}
+.street-pin {
+  font: 700 11px/1 system-ui;
+  background: #a75c24;
+  color: white;
+  border: 2px solid white;
+  padding: 3px;
+  border-radius: 4px;
+}
+.street-pin:first-letter {
+  font-size: 12px;
+}
+.photo-heading {
+  color: #007c78;
+  text-shadow: 0 0 3px white;
+  font-size: 25px;
+}
+.route-inset {
+  position: absolute;
+  bottom: 44px;
+  right: 52px;
+  width: 110px;
+  z-index: 1;
+  overflow: hidden;
+  background: #eff5ef !important;
+}
+.route-inset svg {
+  display: block;
+  width: 100%;
+  height: 85px;
+}
+.route-inset[aria-expanded="true"] {
+  width: 190px;
+}
+.route-inset[aria-expanded="true"] svg {
+  height: 145px;
+}
+.route-inset span {
+  display: block;
+  font-size: 0.7rem;
+}
+@media (max-width: 700px) {
+  .photo-controls {
+    left: 8px;
+    top: auto;
+    bottom: 48px;
+    width: calc(100% - 16px);
+    max-height: 30%;
+    padding: 8px;
+  }
+  .showing-photo > .nav-map {
+    top: 8px;
+    bottom: auto;
+    right: 8px;
+    width: 36%;
+    height: 20%;
+  }
+  .showing-photo.expanded-mini > .nav-map {
+    width: 66%;
+    height: 37%;
+  }
+  .route-inset {
+    top: 119px;
+    bottom: auto;
+    right: 9px;
+    width: 84px;
+  }
+  .route-inset svg {
+    height: 53px;
+  }
+}

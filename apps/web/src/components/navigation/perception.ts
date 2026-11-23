@@ -1,60 +1,9 @@
 import * as THREE from "three";
-import { sample, type Journey, type Coord } from "./routes";
-export type Layers = { objects: boolean; points: boolean; coverage: boolean };
-export const initialLayers: Layers = {
-  objects: true,
-  points: true,
-  coverage: true,
-};
-const specs = [
-  { name: "Lead vehicle", side: 0, ahead: 22, ratio: 0.96 },
-  { name: "Pedestrian", side: 7, ahead: 38, ratio: 0.12 },
-  { name: "Road cone", side: -3, ahead: 16, ratio: 0 },
-];
-export function actors(route: Journey, progress: number) {
-  const ego = sample(route, progress),
-    length = route.offsets.at(-1)!,
-    speed = length / route.seconds;
-  // Repeat the scenario in 100 m blocks; only show objects inside the sensor radius.
-  return specs.flatMap((s) => {
-    const block = Math.floor((ego.d * (1 - s.ratio) - s.ahead) / 100);
-    return [block - 1, block, block + 1]
-      .filter((n) => n >= 0)
-      .flatMap((n) => {
-        const d = n * 100 + s.ahead + ego.d * s.ratio;
-        if (d < 0 || d > length) return [];
-        const target = sample(route, d / length),
-          a = (target.bearing * Math.PI) / 180;
-        const lat = target.at[1] - (Math.sin(a) * s.side) / 111320;
-        const lon =
-          target.at[0] +
-          (Math.cos(a) * s.side) / (111320 * Math.cos((lat * Math.PI) / 180));
-        const east =
-            (lon - ego.at[0]) * 111320 * Math.cos((lat * Math.PI) / 180),
-          north = (lat - ego.at[1]) * 111320;
-        const bearing = (Math.atan2(east, north) * 180) / Math.PI,
-          range = Math.hypot(east, north);
-        if (range > 48) return [];
-        const angle = ((bearing - ego.bearing) * Math.PI) / 180;
-        return [
-          {
-            name: s.name,
-            at: [lon, lat] as Coord,
-            range,
-            bearing: (bearing + 360) % 360,
-            speed: s.ratio * speed,
-            x: range * Math.sin(angle),
-            y: range * Math.cos(angle),
-            angle: ((ego.bearing - target.bearing) * Math.PI) / 180,
-          },
-        ];
-      });
-  });
-}
+import type { actors, Layers } from "./actors";
 export function perception() {
   const group = new THREE.Group();
   const coverage = new THREE.Mesh(
-    new THREE.RingGeometry(47.65, 48, 80),
+    new THREE.RingGeometry(31.8, 32, 80),
     new THREE.MeshBasicMaterial({ color: 0x00877a, side: THREE.DoubleSide }),
   );
   coverage.position.z = 0.18;
@@ -64,6 +13,8 @@ export function perception() {
     pedestrian: new THREE.SphereGeometry(0.5, 12, 10),
     cone: new THREE.ConeGeometry(0.5, 1, 12).rotateX(Math.PI / 2),
   };
+  const edges=new THREE.EdgesGeometry(shapes.vehicle);
+  const outline=new THREE.LineBasicMaterial({color:0x57e8cc});
   const slots = Array.from({ length: 9 }, () => {
     const group = new THREE.Group();
     const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(
@@ -87,10 +38,14 @@ export function perception() {
         sizeAttenuation: false,
       }),
     );
-    group.add(mesh, points);
-    return { group, mesh, points };
+    const box=new THREE.LineSegments(edges,outline);
+    box.scale.setScalar(1.1);group.add(mesh,points,box);
+    const canvas=document.createElement("canvas");canvas.width=256;canvas.height=48;
+    const texture=new THREE.CanvasTexture(canvas),label=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthTest:false}));
+    label.scale.set(5.3,1,1);
+    return {group,mesh,points,box,label,texture,ctx:canvas.getContext("2d"),text:"",last:0};
   });
-  slots.forEach((s) => group.add(s.group));
+  slots.forEach((s) => group.add(s.group,s.label));
   group.visible = false;
   return {
     group,
@@ -100,6 +55,7 @@ export function perception() {
       slots.forEach((s, i) => {
         const obj = items[i];
         s.group.visible = !!obj;
+        s.label.visible=!!obj&&layers.labels;
         if (!obj) return;
         const size =
           obj.name === "Lead vehicle"
@@ -116,6 +72,12 @@ export function perception() {
             : obj.name === "Pedestrian"
               ? shapes.pedestrian
               : shapes.cone;
+        s.box.visible=layers.boxes;
+        s.label.position.set(obj.x,obj.y,size[2]+1.1);
+        if(layers.labels && s.ctx && performance.now()-s.last>200){
+          s.last=performance.now();const text=Math.round(obj.range)+" m · "+Math.round(obj.bearing)+"° N";
+          if(text!==s.text){s.text=text;s.ctx.fillStyle="#15332e";s.ctx.fillRect(0,0,256,48);s.ctx.fillStyle="white";s.ctx.font="bold 30px sans-serif";s.ctx.textAlign="center";s.ctx.fillText(text,128,35);s.texture.needsUpdate=true;}
+        }
         s.mesh.visible = layers.objects;
         s.points.visible = layers.points;
         s.mesh.material.color.setHex(
@@ -128,11 +90,12 @@ export function perception() {
       });
     },
     dispose() {
+      edges.dispose();outline.dispose();
       coverage.geometry.dispose();
       coverage.material.dispose();
       Object.values(shapes).forEach((shape) => shape.dispose());
       for (const s of slots) {
-        s.mesh.material.dispose();
+        s.texture.dispose();s.label.material.dispose();s.mesh.material.dispose();
         s.points.geometry.dispose();
         s.points.material.dispose();
       }

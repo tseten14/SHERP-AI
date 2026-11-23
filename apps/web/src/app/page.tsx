@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AtlasPlate } from "@/components/atlas-plate";
-import { FeaturedProjects } from "@/components/project-plates";
+import { FeaturedProjects, MapFeature } from "@/components/project-plates";
 
 export default function Home() {
   return (
@@ -37,16 +37,7 @@ export default function Home() {
           </Link>
         </div>
         <FeaturedProjects />
-        <article className="work-row">
-          <p className="data-label">Interactive mapping</p>
-          <h3>
-            <a href="/map">MAP · Ann Arbor</a>
-          </h3>
-          <p>
-            Match a GPS trace to Ann Arbor streets, compare delivery tours, or
-            follow a simulated vehicle and its sensor view in 3D.
-          </p>
-        </article>
+        <MapFeature />
       </section>
       <section className="studio-band section">
         <div className="wrap pilot-band">

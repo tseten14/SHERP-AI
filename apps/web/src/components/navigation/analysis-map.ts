@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { FeatureCollection } from "geojson";
 import type { GeoJSONSource, Map } from "maplibre-gl";
+import { analysisLayers } from "./map-layers";
 import { LngLatBounds } from "maplibre-gl";
 import type { Coord } from "./routes";
 
@@ -8,14 +9,22 @@ export const blank: FeatureCollection = {
   type: "FeatureCollection",
   features: [],
 };
-export function useOverlay(map: Map | null, data: FeatureCollection) {
+export function useOverlay(
+  map: Map | null,
+  data: FeatureCollection,
+  id = "analysis",
+) {
   useEffect(() => {
-    const source = map?.getSource("analysis") as GeoJSONSource | undefined;
+    if (map) analysisLayers(map);
+    const source = map?.getSource(id) as GeoJSONSource | undefined;
     source?.setData(data);
-    return () => {
-      source?.setData(blank);
-    };
-  }, [map, data]);
+  }, [map, data, id]);
+  useEffect(
+    () => () => {
+      (map?.getSource(id) as GeoJSONSource | undefined)?.setData(blank);
+    },
+    [map, id],
+  );
 }
 export function overview(map: Map | null, points: Coord[]) {
   const bounds = new LngLatBounds();

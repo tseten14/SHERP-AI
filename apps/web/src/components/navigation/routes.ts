@@ -15,6 +15,8 @@ export type Turn = {
   time: number;
 };
 export type Journey = {
+  stopFractions?: number[];
+  deliveries?: Place[];
   points: Coord[];
   offsets: number[];
   turns: Turn[];
@@ -74,8 +76,7 @@ export function indexRoute(leg: {
     km: leg.summary.length,
   };
 }
-export function sample(r: Journey, progress: number) {
-  const d = Math.max(0, Math.min(1, progress)) * r.offsets.at(-1)!;
+function position(r: Journey, d: number): Coord {
   let lo = 0,
     hi = r.points.length - 1;
   while (hi - lo > 1) {
@@ -87,6 +88,15 @@ export function sample(r: Journey, progress: number) {
     b = r.points[hi],
     f = (d - r.offsets[lo]) / (r.offsets[hi] - r.offsets[lo] || 1);
   const at: Coord = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  return at;
+}
+export function sample(r: Journey, progress: number) {
+  const total = r.offsets.at(-1)!,
+    d = Math.max(0, Math.min(1, progress)) * total;
+  const at = position(r, d);
+  // A short chord straddles the vertex so heading changes through a turn while position stays on the road.
+  const a = position(r, Math.max(0, d - 3)),
+    b = position(r, Math.min(total, d + 3));
   const dl = (b[0] - a[0]) * rad;
   const bearing =
     Math.atan2(
@@ -94,6 +104,13 @@ export function sample(r: Journey, progress: number) {
       Math.cos(a[1] * rad) * Math.sin(b[1] * rad) -
         Math.sin(a[1] * rad) * Math.cos(b[1] * rad) * Math.cos(dl),
     ) / rad;
-  const next = r.turns.findIndex((t) => r.offsets[t.begin_shape_index] > d);
+  let left = 0,
+    right = r.turns.length;
+  while (left < right) {
+    const mid = (left + right) >>> 1;
+    if (r.offsets[r.turns[mid].begin_shape_index] <= d) left = mid + 1;
+    else right = mid;
+  }
+  const next = left === r.turns.length ? -1 : left;
   return { at, bearing, d, next };
 }

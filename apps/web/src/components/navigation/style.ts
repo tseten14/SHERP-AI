@@ -3,6 +3,12 @@ export function cityStyle(): StyleSpecification {
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   return {
     version: 8,
+    light: {
+      anchor: "map",
+      position: [1.3, 235, 38],
+      color: "#fff4dd",
+      intensity: 0.4,
+    },
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: {
       city: {
@@ -81,7 +87,8 @@ export function cityStyle(): StyleSpecification {
           "fill-extrusion-color": "#bdbaaa",
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 0],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.85,
+          "fill-extrusion-vertical-gradient": true,
+          "fill-extrusion-opacity": 0.92,
         },
       },
       {

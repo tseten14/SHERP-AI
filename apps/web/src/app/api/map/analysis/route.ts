@@ -27,7 +27,9 @@ async function upstream(action: string, params: object, signal: AbortSignal) {
     body: JSON.stringify(params),
     headers: { "Content-Type": "application/json" },
     signal,
-    cache: "no-store",
+    ...(action === "sources_to_targets"
+      ? { next: { revalidate: 300 } }
+      : { cache: "no-store" as const }),
   });
   if (!res.ok) throw Error("Road service could not process these locations.");
   return res.json();
@@ -217,6 +219,7 @@ export async function POST(req: Request) {
               seconds: 0,
               km: 0,
             };
+            const arrivals: number[] = [];
             for (const leg of legs) {
               const skip = combined.points.length ? 1 : 0;
               const shift = combined.points.length - skip;
@@ -231,9 +234,13 @@ export async function POST(req: Request) {
                   begin_shape_index: t.begin_shape_index + shift,
                 })),
               );
+              arrivals.push(combined.offsets.at(-1)!);
               combined.seconds += leg.seconds;
               combined.km += leg.km;
             }
+            combined.stopFractions = arrivals.map(
+              (d) => d / combined.offsets.at(-1)!,
+            );
             return combined;
           }),
         );

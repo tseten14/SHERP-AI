@@ -31,6 +31,7 @@ export function vehicle() {
   for (const x of [-0.97, 0.97])
     for (const y of [-1.43, 1.43]) box(0.32, 0.72, 0.67, x, y, 0.4, 0x18201c);
   for (const x of [-0.67, 0.67]) box(0.44, 0.12, 0.18, x, 2.3, 0.83, 0xffefaa);
+  car.scale.setScalar(1.22);
   scene.add(car, new THREE.AmbientLight(0xffffff, 1.6));
   const sensors = perception();
   scene.add(sensors.group);
@@ -39,6 +40,9 @@ export function vehicle() {
   scene.add(light);
   let pose: { at: Coord; bearing: number } | null = null,
     renderer: THREE.WebGLRenderer | undefined;
+  const local = new THREE.Matrix4(),
+    rotation = new THREE.Matrix4(),
+    scale = new THREE.Vector3();
   const layer: CustomLayerInterface = {
     id: "navigation-car",
     type: "custom",
@@ -54,12 +58,10 @@ export function vehicle() {
       if (!pose || !renderer) return;
       const p = MercatorCoordinate.fromLngLat(pose.at, 0.12),
         s = p.meterInMercatorCoordinateUnits();
-      const local = new THREE.Matrix4()
+      local
         .makeTranslation(p.x, p.y, p.z)
-        .scale(new THREE.Vector3(s, -s, s))
-        .multiply(
-          new THREE.Matrix4().makeRotationZ((-pose.bearing * Math.PI) / 180),
-        );
+        .scale(scale.set(s, -s, s))
+        .multiply(rotation.makeRotationZ((-pose.bearing * Math.PI) / 180));
       camera.projectionMatrix
         .fromArray(args.defaultProjectionData.mainMatrix)
         .multiply(local);
@@ -76,7 +78,8 @@ export function vehicle() {
   return {
     layer,
     sensors,
-    set(at: Coord | null, bearing = 0) {
+    set(at: Coord | null, bearing = 0, showBody = true) {
+      car.visible = showBody;
       pose = at ? { at, bearing } : null;
     },
   };

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Map as CityMap } from "maplibre-gl";
 import { point, lineString } from "@turf/turf";
 import type { Feature, FeatureCollection } from "geojson";
 import { Search } from "./search";
-import { places, type Journey, type Place } from "./routes";
+import { type Journey, type Place } from "./routes";
 import {
   useOverlay,
   overview,
@@ -27,13 +27,21 @@ const stop = (p: Place): Stop => ({
 });
 export function Optimization({
   map,
+  origin,
+  destination,
   drive,
+  photo,
+  inspectingPhoto,
 }: {
   map: CityMap | null;
-  drive: (r: Journey, p: Place) => void;
+  origin: Place;
+  destination: Place;
+  inspectingPhoto: boolean;
+  photo: (at: Place) => void;
+  drive: (r: Journey) => void;
 }) {
   const [stops, setStops] = useState<Stop[]>(() =>
-      [1, 2, 3, 4].map((i) => stop(places[i])),
+      [origin, destination].map(stop),
     ),
     [fleet, setFleet] = useState(1),
     [cap, setCap] = useState(10),
@@ -60,18 +68,18 @@ export function Optimization({
     }
     change([...stops, stop(p)]);
   }
+  const addMapStop = useEffectEvent((at: Place["at"]) =>
+    add({ name: "Map stop " + stops.length, at }),
+  );
   useEffect(() => {
-    if (!map) return;
+    if (!map || inspectingPhoto) return;
     const click = (e: { lngLat: { lng: number; lat: number } }) =>
-      add({
-        name: "Map stop " + stops.length,
-        at: [e.lngLat.lng, e.lngLat.lat],
-      });
+      addMapStop([e.lngLat.lng, e.lngLat.lat]);
     map.on("click", click);
     return () => {
       map.off("click", click);
     };
-  });
+  }, [map, inspectingPhoto]);
   function move(i: number, j: number) {
     if (j < 0 || j >= stops.length) return;
     const copy = [...stops];
@@ -122,6 +130,12 @@ export function Optimization({
             onDrop={() => move(drag.current, i)}
           >
             <b>{i ? p.name : "Depot · " + p.name}</b>
+            <button
+              onClick={() => photo(p)}
+              aria-label={"Photos near " + p.name}
+            >
+              Photos
+            </button>
             <div>
               <button
                 aria-label={"Move " + p.name + " up"}
@@ -180,7 +194,7 @@ export function Optimization({
             setAdvanced(e.target.checked);
           }}
         />{" "}
-        Fleet and delivery constraints
+        Advanced fleet constraints
       </label>
       {advanced && (
         <>
@@ -242,7 +256,7 @@ export function Optimization({
           }
         }}
       >
-        {busy ? "Solving…" : "Compare depot tours"}
+        {busy ? "Solving…" : "Optimize route"}
       </button>
       {result && (
         <>
@@ -260,7 +274,10 @@ export function Optimization({
               ? "Original order violates constraints."
               : ((1 - result.seconds / result.baselineSeconds) * 100).toFixed(
                   1,
-                ) + "% modeled time saved, including waits."}
+                ) +
+                "% saved · " +
+                Math.round(result.baselineSeconds - result.seconds) +
+                " seconds including waits."}
           </output>
           <small>
             Exact minimum total tour time for this directed Valhalla matrix.
@@ -268,8 +285,16 @@ export function Optimization({
           </small>
           {result.orders.map((order, i) => (
             <div key={i}>
-              Vehicle {i + 1} · {[0, ...order, 0].join(" → ")}{" "}
-              <button onClick={() => drive(result.optimized[i], stops[0])}>
+              Vehicle {i + 1} ·{" "}
+              {[0, ...order, 0].map((i) => stops[i].name).join(" → ")}{" "}
+              <button
+                onClick={() =>
+                  drive({
+                    ...result.optimized[i],
+                    deliveries: [...order, 0].map((index) => stops[index]),
+                  })
+                }
+              >
                 Animate tour {i + 1}
               </button>
             </div>
