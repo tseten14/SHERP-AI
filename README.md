@@ -4,6 +4,11 @@ SHERP-AI is a founder-led geospatial AI and climate-data studio. This repository
 
 The current milestone establishes a Next.js website, design tokens, shared UI/map/content packages, and a documented path toward an integrated web, mobile, and desktop product. Existing project code is being reviewed for reusable modules; project data, credentials, private records, and model weights do not belong in this repository.
 
+## Documentation
+
+- [Customer overview](docs/CUSTOMER_OVERVIEW.md) explains what SHERP-AI does, what customers can explore today, and how a pilot could work.
+- [Developer guide](docs/DEVELOPER_GUIDE.md) covers local setup, the codebase, system diagrams, development workflows, and the planned product architecture.
+
 ## Start the website
 
 Requirements: Node.js 22 or newer and npm. This checkout uses npm workspaces for its verified build; the repository also retains the requested pnpm workspace and Turborepo configuration, but a `pnpm-lock.yaml` could not be generated because package-registry access was unavailable during setup.
