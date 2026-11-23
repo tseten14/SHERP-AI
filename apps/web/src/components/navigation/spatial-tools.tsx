@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as CityMap, MapMouseEvent } from "maplibre-gl";
 import { drawing, imported, type Tool } from "./lab";
 import { empty, update } from "./map-layers";
@@ -16,6 +16,7 @@ export function SpatialTools({
     [imports, setImports] = useState(empty),
     [showImports, setShowImports] = useState(true);
   const [message, setMessage] = useState("");
+  const upload = useRef(0);
   const lab = useMemo(
     () => drawing(points, tool, radius),
     [points, tool, radius],
@@ -76,18 +77,21 @@ export function SpatialTools({
           type="file"
           accept=".json,.geojson"
           onChange={async (e) => {
-            const f = e.target.files?.[0];
+            const f = e.currentTarget.files?.[0];
             if (!f) return;
+            e.currentTarget.value = "";
+            const revision = ++upload.current;
             try {
               if (f.size > 2000000) throw Error();
               const d = imported(await f.text());
+              if (revision !== upload.current) return;
               setImports(d);
               setShowImports(true);
               setMessage(d.features.length + " features imported");
             } catch {
-              setMessage("Choose valid WGS84 GeoJSON under 2 MB.");
+              if (revision === upload.current)
+                setMessage("Choose valid WGS84 GeoJSON under 2 MB.");
             }
-            e.target.value = "";
           }}
         />
       </label>
@@ -101,9 +105,9 @@ export function SpatialTools({
       </label>
       <button
         onClick={() => {
+          upload.current += 1;
           setPoints([]);
           setImports(empty);
-
           setMessage("");
         }}
       >

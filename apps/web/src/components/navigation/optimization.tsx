@@ -247,13 +247,14 @@ export function Optimization({
             setResult(r);
             overview(
               map,
-              r.original.flatMap((j) => j.points),
+              [...r.original, ...r.optimized].flatMap((j) => j.points),
             );
           } catch (e) {
-            setStatus(failure(e));
-          } finally {
-            setBusy(false);
+            const message = failure(e);
+            if (message === null) return;
+            setStatus(message);
           }
+          setBusy(false);
         }}
       >
         {busy ? "Solving…" : "Optimize route"}
@@ -291,7 +292,7 @@ export function Optimization({
                 onClick={() =>
                   drive({
                     ...result.optimized[i],
-                    deliveries: [...order, 0].map((index) => stops[index]),
+                    deliveries: order.map((index) => stops[index]),
                   })
                 }
               >

@@ -78,12 +78,13 @@ export default function NavigationApp() {
     shell = useRef<HTMLDivElement>(null),
     map = useRef<CityMap | null>(null),
     car = useRef<ReturnType<typeof vehicle> | null>(null);
-  const [ready, setReady] = useState<CityMap | null>(null),
+  const [loadedStyle, setLoadedStyle] = useState<{ map: CityMap } | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
     [mode, setMode] = useState<Mode>("Explore"),
     [style, setStyle] = useState("Streets"),
     [three, setThree] = useState(true),
     [panel, setPanel] = useState(true);
+  const ready = loadedStyle?.map ?? null;
   const [origin, setOrigin] = useState<Place>(places[1]),
     [dest, setDest] = useState<Place>(places[2]),
     [target, setTarget] = useState("Destination"),
@@ -101,13 +102,15 @@ export default function NavigationApp() {
   const route = driving && tour ? tour : routes[idx];
   const [carReady, setCarReady] = useState(false);
   useEffect(() => {
-    if (!ready || !driving || car.current) return;
+    const m = loadedStyle?.map;
+    if (!m || m !== map.current || !driving || car.current) return;
     let cancelled = false;
     import("./car")
       .then(({ vehicle }) => {
-        if (cancelled) return;
-        car.current = vehicle();
-        ready.addLayer(car.current.layer);
+        if (cancelled || m !== map.current || !m.getLayer("paper")) return;
+        const model = vehicle();
+        m.addLayer(model.layer);
+        car.current = model;
         setCarReady(true);
       })
       .catch(() => {
@@ -119,7 +122,7 @@ export default function NavigationApp() {
     return () => {
       cancelled = true;
     };
-  }, [ready, driving]);
+  }, [loadedStyle, driving]);
   const [startPerception, setStartPerception] = useState(false);
   const [layers, setLayers] = useState(initialLayers);
   const request = useRef<AbortController | null>(null),
@@ -141,8 +144,11 @@ export default function NavigationApp() {
   const groundReturn = useRef<Mode>("Explore");
   function openPhoto(context: StreetContext) {
     setPlaying(false);
-    recordPose(context.at, map.current?.getBearing() ?? 0);
-    setPhoto({...context,heading:photoPose.current.heading});
+    const heading = photo
+      ? photoPose.current.heading
+      : (map.current?.getBearing() ?? 0);
+    recordPose(context.at, heading);
+    setPhoto({ ...context, heading });
     setExpanded(false);
   }
   function exitPhoto(ground = false) {
@@ -266,10 +272,15 @@ export default function NavigationApp() {
         "A map resource is unavailable. Check your connection or switch styles.",
       );
     });
-    m.on("load", () => {
+    m.on("webglcontextlost", () => {
+      car.current = null;
+      setCarReady(false);
+      setLoadedStyle(null);
+      setMessage("Restoring the map renderer…");
+    });
+    m.on("style.load", () => {
       controls(m);
-
-      setReady(m);
+      setLoadedStyle({ map: m });
       setMessage("");
     });
     function info(x: number, y: number, select = false) {
@@ -327,14 +338,16 @@ export default function NavigationApp() {
     return () => {
       ro.disconnect();
       request.current?.abort();
-      m.remove();
       map.current = null;
       car.current = null;
+      setLoadedStyle(null);
+      setCarReady(false);
+      m.remove();
     };
   }, []);
   useEffect(() => {
-    const m = map.current;
-    if (!m || !ready) return;
+    const m = loadedStyle?.map;
+    if (!m || m !== map.current || !m.getLayer("paper")) return;
     const dark = style === "Dark";
     m.setPaintProperty(
       "paper",
@@ -365,17 +378,19 @@ export default function NavigationApp() {
       style === "Satellite" ? 0.4 : 1,
     );
     m.setLayoutProperty("buildings", "visibility", three ? "visible" : "none");
-  }, [style, three, ready]);
+  }, [style, three, loadedStyle]);
   useEffect(() => {
+    const m = loadedStyle?.map;
+    if (!m || m !== map.current) return;
     update(
-      map.current,
+      m,
       "path",
       route && mode !== "Map Matching" && mode !== "Optimization"
         ? featureCollection([lineString(route.points)])
         : empty,
     );
     update(
-      map.current,
+      m,
       "ends",
       driving && tour
         ? featureCollection([point(tour.points[0])])
@@ -383,7 +398,7 @@ export default function NavigationApp() {
           ? featureCollection([point(origin.at), point(dest.at)])
           : empty,
     );
-  }, [route, origin, dest, mode, ready, driving, tour]);
+  }, [route, origin, dest, mode, loadedStyle, driving, tour]);
   const markers = useCallback(
     (p: { id: string; at: Coord }[]) =>
       update(
@@ -400,8 +415,9 @@ export default function NavigationApp() {
   }, [mode, markers, photo]);
   const percent = Math.round(progress * 10000) / 100;
   useEffect(() => {
-    if (ready?.getLayer("path-line"))
-      ready.setPaintProperty(
+    const m = loadedStyle?.map;
+    if (m && m === map.current && m.getLayer("path-line"))
+      m.setPaintProperty(
         "path-line",
         "line-gradient",
         driving
@@ -414,10 +430,10 @@ export default function NavigationApp() {
             ]
           : undefined,
       );
-  }, [ready, driving, percent]);
+  }, [loadedStyle, driving, percent]);
   function move(r: Journey, p: number, dt: number, snap: boolean) {
     const m = map.current;
-    if (!m) return;
+    if (!m?.getLayer("paper")) return;
     const pos = sample(r, p);
     car.current?.set(
       pos.at,
@@ -460,7 +476,13 @@ export default function NavigationApp() {
   }
   const frame = useEffectEvent(move);
   useEffect(() => {
-    if (photo || (mode !== "Drive" && mode !== "Autonomous") || !route) {
+    if (
+      !loadedStyle ||
+      loadedStyle.map !== map.current ||
+      photo ||
+      (mode !== "Drive" && mode !== "Autonomous") ||
+      !route
+    ) {
       car.current?.set(null);
       map.current?.triggerRepaint();
       return;
@@ -506,7 +528,7 @@ export default function NavigationApp() {
     camera,
     zoom,
     pitch,
-    ready,
+    loadedStyle,
     layers,
     carReady,
     photo,
@@ -532,7 +554,10 @@ export default function NavigationApp() {
     map.current?.setPadding({ top: 0, bottom: 0, right: 0, left: 0 });
     if (next === "Street" && map.current) {
       const p = map.current.getCenter();
-      const at:Coord=selected.current??[p.lng,p.lat];setStreetCenter(at);map.current.jumpTo(streetCamera(map.current,at,map.current.getBearing()));
+      const at: Coord = selected.current ?? [p.lng, p.lat];
+      setThree(true);
+      setStreetCenter(at);
+      map.current.jumpTo(streetCamera(map.current, at, map.current.getBearing()));
     } else if (mode === "Street")
       map.current?.easeTo({ pitch: three ? 53 : 0, zoom: 16 });
   }
@@ -571,7 +596,10 @@ export default function NavigationApp() {
       if (!ctrl.signal.aborted)
         setMessage(e instanceof Error ? e.message : "Routing unavailable");
     } finally {
-      if (!ctrl.signal.aborted) setBusy(false);
+      if (request.current === ctrl) {
+        request.current = null;
+        setBusy(false);
+      }
     }
   }
   const primary =
@@ -608,6 +636,7 @@ export default function NavigationApp() {
   useEffect(() => {
     if (
       !ready ||
+      ready !== map.current ||
       photo ||
       (mode !== "Street" && (!driving || camera !== "Free Look"))
     )
@@ -640,6 +669,7 @@ export default function NavigationApp() {
     canvas.addEventListener("pointermove", mouse);
     canvas.addEventListener("pointerup", end);
     canvas.addEventListener("pointercancel", end);
+    canvas.addEventListener("lostpointercapture", end);
     canvas.addEventListener("keydown", key, true);
     return () => {
       ready.dragPan.enable();
@@ -648,6 +678,7 @@ export default function NavigationApp() {
       canvas.removeEventListener("pointermove", mouse);
       canvas.removeEventListener("pointerup", end);
       canvas.removeEventListener("pointercancel", end);
+      canvas.removeEventListener("lostpointercapture", end);
       canvas.removeEventListener("keydown", key, true);
     };
   }, [ready, mode, driving, camera, photo]);
@@ -1063,7 +1094,12 @@ export default function NavigationApp() {
                 setCamera("Overhead");
                 setZoom(19);
                 setPitch(56);
-                if (route) move(route, fraction.current, 0, true);
+                if (camera === "Overhead" && zoom === 19 && pitch === 56 && route)
+                  move(route, fraction.current, 0, true);
+              } else if (mode === "Street" && map.current) {
+                const at = places[0].at;
+                setStreetCenter(at);
+                map.current.jumpTo(streetCamera(map.current, at, -22));
               } else
                 map.current?.easeTo({
                   center: places[0].at,
@@ -1088,6 +1124,7 @@ export default function NavigationApp() {
             onClick={() => {
               setThree(!three);
               if (driving) setCamera(three ? "Top-down" : "Overhead");
+              if (mode === "Street" && three) switchMode(groundReturn.current);
               map.current?.easeTo({ pitch: three ? 0 : 53 });
             }}
           >

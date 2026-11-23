@@ -15,8 +15,9 @@ export function useOverlay(
   id = "analysis",
 ) {
   useEffect(() => {
-    if (map) analysisLayers(map);
-    const source = map?.getSource(id) as GeoJSONSource | undefined;
+    if (!map?.getLayer("paper")) return;
+    analysisLayers(map);
+    const source = map.getSource<GeoJSONSource>(id);
     source?.setData(data);
   }, [map, data, id]);
   useEffect(
@@ -46,19 +47,28 @@ export function useAnalysisRequest() {
       request.current?.abort();
       const ctrl = new AbortController();
       request.current = ctrl;
-      const res = await fetch("/api/map/analysis", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-        signal: ctrl.signal,
-      });
-      const result = await res.json();
-      ctrl.signal.throwIfAborted();
-      if (!res.ok) throw Error(result.error);
-      return result;
+      try {
+        const res = await fetch("/api/map/analysis", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+          signal: ctrl.signal,
+        });
+        const result = await res.json();
+        ctrl.signal.throwIfAborted();
+        if (!res.ok) throw Error(result.error);
+        return result;
+      } catch (error) {
+        ctrl.signal.throwIfAborted();
+        throw error;
+      } finally {
+        if (request.current === ctrl) request.current = null;
+      }
     },
   };
 }
 export function failure(e: unknown) {
-  return e instanceof Error && e.name !== "AbortError" ? e.message : "";
+  if (e instanceof Error)
+    return e.name === "AbortError" ? null : e.message;
+  return "The map request failed. Try again.";
 }

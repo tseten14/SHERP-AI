@@ -238,7 +238,7 @@ export async function POST(req: Request) {
               combined.seconds += leg.seconds;
               combined.km += leg.km;
             }
-            combined.stopFractions = arrivals.map(
+            combined.stopFractions = arrivals.slice(0, -1).map(
               (d) => d / combined.offsets.at(-1)!,
             );
             return combined;

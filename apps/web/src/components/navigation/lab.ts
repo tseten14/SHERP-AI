@@ -71,13 +71,32 @@ export function imported(text: string): FeatureCollection {
     Polygon: 2,
     MultiPolygon: 3,
   };
+  function closedRing(ring: number[][]) {
+    const first = ring[0];
+    const last = ring.at(-1)!;
+    return (
+      ring.length >= 4 &&
+      first.length === last.length &&
+      first.every((value, i) => value === last[i])
+    );
+  }
   const features = items.map((f) => {
     const g = f?.geometry;
     if (
-      f.type !== "Feature" ||
+      f?.type !== "Feature" ||
       !g ||
       !Object.hasOwn(depth, g.type) ||
       !coords(g.coordinates, depth[g.type])
+    )
+      throw Error();
+    const c = g.coordinates;
+    if (
+      (g.type === "LineString" && c.length < 2) ||
+      (g.type === "MultiLineString" &&
+        c.some((line: number[][]) => line.length < 2)) ||
+      (g.type === "Polygon" && !c.every(closedRing)) ||
+      (g.type === "MultiPolygon" &&
+        !c.every((poly: number[][][]) => poly.every(closedRing)))
     )
       throw Error();
     return {

@@ -9,10 +9,12 @@ export function update(
   id: string,
   data: FeatureCollection,
 ) {
-  if (map && data.features.length && !map.getSource(id)) addOverlay(map, id);
-  (map?.getSource(id) as GeoJSONSource | undefined)?.setData(data);
+  if (!map?.getLayer("paper")) return;
+  if (data.features.length && !map.getSource(id)) addOverlay(map, id);
+  map.getSource<GeoJSONSource>(id)?.setData(data);
 }
 export function controls(map: CityMap) {
+  if (map.getSource("selected")) return;
   map.addSource("selected", { type: "geojson", data: empty });
   map.addLayer({
     id: "selected-outline",

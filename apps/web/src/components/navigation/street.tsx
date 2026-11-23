@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useMemo } from "react";
 import { Marker, type Map as CityMap } from "maplibre-gl";
 import type { Viewer } from "mapillary-js";
 import { distance, type Coord, type Journey } from "./routes";
@@ -46,7 +46,8 @@ export function Street({
   route,
   onMarkers,
   onPose,
-  onExit,onDirections,
+  onExit,
+  onDirections,
   onGround,
   expand,
   expanded,
@@ -56,15 +57,16 @@ export function Street({
   route?: Journey;
   onMarkers: (rows: Photo[]) => void;
   onPose: (at: Coord, heading: number) => void;
-  onExit: () => void;onDirections:()=>void;
+  onExit: () => void;
+  onDirections: () => void;
   onGround: () => void;
   expand: () => void;
   expanded: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null),
     viewer = useRef<Viewer | null>(null),
-    pose = useRef({ at: context.at, heading: 0 }),
-    sequence = useRef(0);
+    pose = useRef({ at: context.at, heading: context.heading ?? 0 }),
+    hasCapture = useRef(false);
   const [rows, setRows] = useState<Photo[]>([]),
     [capture, setCapture] = useState<Capture | null>(null),
     [status, setStatus] = useState(
@@ -73,13 +75,24 @@ export function Street({
         : "Photo Street View needs a configured Mapillary client token.",
     ),
     [retry, setRetry] = useState(0),
-    [target, setTarget] = useState(""),[selection,repeatSelection]=useState(0),
-    [busy, setBusy] = useState(false),
+    [target, setTarget] = useState(context.id ?? ""),
+    [selection, repeatSelection] = useState(0),
+    [busy, setBusy] = useState(Boolean(token && context.id)),
     [edges, setEdges] = useState({ prev: "", next: "" });
-  function selectImage(id:string){setTarget(id);repeatSelection(n=>n+1)}
+  function selectImage(id: string) {
+    setBusy(true);
+    setTarget(id);
+    repeatSelection((n) => n + 1);
+  }
   const arrow = useRef<Marker | null>(null);
+  const syncMap = useEffectEvent(() => {
+    if (!map?.getLayer("paper") || !arrow.current || !hasCapture.current) return;
+    const { at, heading } = pose.current;
+    arrow.current.setLngLat(at).setRotation(heading).addTo(map);
+    map.setCenter(at);
+  });
   useEffect(() => {
-    if (!map) return;
+    if (!map?.getLayer("paper")) return;
     const pins: Marker[] = [];
     function pin(at: Coord, text: string) {
       const el = document.createElement("span");
@@ -101,6 +114,7 @@ export function Street({
     el.title = "Photograph position and viewing direction";
     el.textContent = "▲";
     arrow.current = new Marker({ element: el, rotationAlignment: "map" });
+    syncMap();
     return () => {
       pins.forEach((p) => p.remove());
       arrow.current?.remove();
@@ -108,32 +122,29 @@ export function Street({
     };
   }, [map, context]);
   useEffect(() => {
+    if (map) onMarkers(rows);
+  }, [map, rows, onMarkers]);
+  useEffect(() => {
     if (!token) return;
     const ctrl = new AbortController();
     nearby(context.at, ctrl.signal)
       .then((list) => {
         if (ctrl.signal.aborted) return;
         setRows(list);
-        onMarkers(list);
-        setTarget(context.id ?? list[0]?.id ?? "");
-        setStatus(
-          list.length || context.id
-            ? "Loading photograph…"
-            : "No photographs returned near this point.",
-        );
+        if (context.id) return;
+        const id = list[0]?.id ?? "";
+        setTarget(id);
+        setBusy(Boolean(id));
+        setStatus(id ? "" : "No photographs returned near this point.");
       })
       .catch((e) => {
-        if (!ctrl.signal.aborted)
+        if (!ctrl.signal.aborted && !context.id)
           setStatus(e instanceof Error ? e.message : "Imagery lookup failed.");
       });
-    return () => {
-      ctrl.abort();
-      onMarkers([]);
-    };
-  }, [context, retry, onMarkers]);
+    return () => ctrl.abort();
+  }, [context, retry]);
   useEffect(() => {
     if (!target || !host.current || !token) return;
-    const operation = ++sequence.current;
     let cancelled = false;
     async function open() {
       const { Viewer, NavigationDirection } = await import("mapillary-js");
@@ -145,34 +156,47 @@ export function Street({
           component: { cover: false },
         });
         viewer.current = v;
-        let first=true;
         v.on("image", ({ image }) => {
-          if(first && image.cameraType==="spherical" && context.heading!==undefined && Number.isFinite(image.compassAngle)){const x=((.5+(context.heading-image.compassAngle)/360)%1+1)%1;v.setCenter([x,.5]);} first=false;
+          if (viewer.current !== v) return;
+          const pano =
+            image.cameraType === "spherical" ||
+            image.cameraType === "equirectangular";
+          const first = !hasCapture.current;
+          hasCapture.current = true;
           const at: Coord = [image.lngLat.lng, image.lngLat.lat];
-          pose.current = { at, heading: image.compassAngle || 0 };
+          const compass = image.compassAngle;
+          pose.current = {
+            at,
+            heading: Number.isFinite(compass) ? compass : pose.current.heading,
+          };
           onPose(at, pose.current.heading);
           setCapture({
             id: image.id,
             at,
             date: image.capturedAt,
-            pano:
-              image.cameraType === "spherical" ||
-              image.cameraType === "equirectangular",
+            pano,
             creator: image.creatorUsername,
           });
-          arrow.current?.setLngLat(at).setRotation(pose.current.heading);
-          if (map) {
-            arrow.current?.addTo(map);
-            map.setCenter(at);
+          syncMap();
+          if (
+            first &&
+            pano &&
+            context.heading !== undefined &&
+            Number.isFinite(compass)
+          ) {
+            const x = ((0.5 + (context.heading - compass) / 360) % 1 + 1) % 1;
+            v.setCenter([x, 0.5]);
           }
           setStatus("");
         });
         v.on("bearing", ({ bearing }) => {
+          if (viewer.current !== v) return;
           pose.current.heading = bearing;
           arrow.current?.setRotation(bearing);
           onPose(pose.current.at, bearing);
         });
         v.on("sequenceedges", ({ status }) => {
+          if (viewer.current !== v) return;
           setEdges({
             prev:
               status.edges.find(
@@ -185,7 +209,6 @@ export function Street({
           });
         });
       }
-      setBusy(true);
       await viewer.current.moveTo(target);
     }
     open()
@@ -196,16 +219,17 @@ export function Street({
           );
       })
       .finally(() => {
-        if (!cancelled && operation === sequence.current) setBusy(false);
+        if (!cancelled) setBusy(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [target, selection,map, onPose, retry,context.heading]);
+  }, [target, selection, onPose, context.heading]);
   useEffect(
     () => () => {
-      viewer.current?.remove();
+      const active = viewer.current;
       viewer.current = null;
+      active?.remove();
     },
     [],
   );
@@ -284,7 +308,8 @@ export function Street({
           <label>
             Nearby photos
             <select
-              value={capture?.id ?? target}
+              value={busy ? target : (capture?.id ?? target)}
+              disabled={busy}
               onChange={(e) => selectImage(e.target.value)}
             >
               {capture && !rows.some((r) => r.id === capture.id) && (
@@ -299,7 +324,17 @@ export function Street({
           </label>
         )}
         {token && status && !busy && (
-          <button onClick={() => setRetry((n) => n + 1)}>Retry imagery</button>
+          <button
+            onClick={() => {
+              if (target) selectImage(target);
+              else {
+                setStatus("Finding nearby images…");
+                setRetry((n) => n + 1);
+              }
+            }}
+          >
+            Retry imagery
+          </button>
         )}
         <div>
           <button onClick={onDirections}>Directions here</button> <button onClick={onGround}>3D ground view</button>{" "}

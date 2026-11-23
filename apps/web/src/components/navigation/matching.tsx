@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { point, lineString } from "@turf/turf";
 import type { Feature, FeatureCollection } from "geojson";
 import type { Map } from "maplibre-gl";
@@ -89,6 +89,7 @@ export function Matching({
     [showMatched, setShowMatched] = useState(true),
     [pending, setPending] = useState(false);
   const req = useAnalysisRequest();
+  const upload = useRef(0);
   function load(points: Coord[], reference: Coord[]) {
     req.cancel();
     setPending(false);
@@ -102,6 +103,7 @@ export function Matching({
   }
   function generate() {
     if (!route) return;
+    upload.current += 1;
     const length = route.offsets.at(-1)!;
     const count = Math.ceil(length / interval) + 1;
     if (count > 250) {
@@ -133,7 +135,7 @@ export function Matching({
       seek(Math.min(index + 1, raw.length - 1));
       if (index + 1 >= raw.length - 1) setPlay(false);
     }, 700 / speed);
-    return () => clearInterval(timer);
+    return () => clearTimeout(timer);
   }, [index, play, raw.length, speed, map, inspectingPhoto]);
 
   const data = useMemo<FeatureCollection>(() => {
@@ -214,13 +216,17 @@ export function Matching({
           type="file"
           accept=".gpx,.geojson,.json"
           onChange={async (e) => {
-            const f = e.target.files?.[0];
+            const f = e.currentTarget.files?.[0];
             if (!f) return;
+            e.currentTarget.value = "";
+            const revision = ++upload.current;
             try {
               if (f.size > 1e6) throw Error("Maximum file size is 1 MB.");
-              load(parseTrack(await f.text()), []);
+              const text = await f.text();
+              if (revision === upload.current) load(parseTrack(text), []);
             } catch (err) {
-              setStatus(failure(err));
+              if (revision === upload.current)
+                setStatus(failure(err) ?? "");
             }
           }}
         />
@@ -270,10 +276,11 @@ export function Matching({
               try {
                 setMatch(await req.send({ task: "match", points: raw }));
               } catch (e) {
-                setStatus(failure(e));
-              } finally {
-                setPending(false);
+                const message = failure(e);
+                if (message === null) return;
+                setStatus(message);
               }
+              setPending(false);
             }}
           >
             {pending ? "Matching…" : "Match to roads"}
