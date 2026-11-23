@@ -1,25 +1,102 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ProjectDemo } from "@/components/project-demo";
-const cases:Record<string,{title:string,status:string,intro:string,problem:string,build:string,review:string,results:string,limits:string,stack:string,link?:string,demo?:"footprints"|"thermal"|"scan"|"routes"|"solar"}>={
- "ndc-data-explorer":{title:"Climate policy data explorer",status:"Prototype",intro:"A full-stack climate policy dashboard that brings emissions, climate finance, and policy documents into one interface.",problem:"Climate plans and emissions information are often spread across data systems and long policy documents. This prototype brings selected information into an explorable workspace.",build:"The supplied project description covers a React interface and API, an emissions map, a climate finance module, and a policy assistant whose answers point to source passages.",review:"The assistant uses a trusted-source allowlist and citation grounding. A public walkthrough should show the question, answer, citation, and cited passage together.",results:"Uganda was the first test country. The prototype was demoed at a climate meeting in June 2026 and is being taken toward longer-term use subject to funding. No impact or accuracy metric is supplied.",limits:"This is a prototype, not a complete inventory or an official national reporting system. Emissions totals and policy interpretations need source-by-source review; the assistant can miss context or return incomplete evidence.",stack:"React, FastAPI, Climate TRACE API, 3D emissions map, climate finance module, citation-grounded policy assistant.",link:"https://ndc-data-explorer-e051f914.vercel.app/select-country"},
- "molokai-footprints":{title:"Building-footprint gap review",status:"Research collaboration",intro:"A computer-vision workflow finds candidate building shapes absent from a reference layer and lets people review and edit them.",problem:"A mapped building layer can miss structures, especially where mapping coverage is uneven. A model can suggest candidates, but those candidates need review before they are treated as usable data.",build:"The project combines image segmentation, a candidate-missing layer, a map review interface, editing tools, and GIS exports. A baseline and candidate layer can be compared in the review workflow.",review:"People can confirm or reject candidates, edit shapes, and inspect pending review states. The island scan is described as complete, with several thousand detections in cleaning and quality assurance. No accuracy score is supplied.",results:"Microsoft Building Footprints is described in the project brief as the baseline with about 2,030 buildings. Several thousand detections remain in QA. These are project-reported counts, not independent validation metrics.",limits:"Detection can miss buildings or propose false candidates. Image quality, season, roof visibility, local building types, and reference-layer quality affect results. No household-level reference data, addresses, or resident information belong in the public demo.",stack:"FastAPI, React, Leaflet, SAM 3 and GeoSAM2 family; SAMPolyBuild is being compared. GeoJSON export is available; File Geodatabase export is in progress.",demo:"footprints"},
- "thermalpredict-ai":{title:"RGB-to-thermal research",status:"Research",intro:"A research model estimates a thermal-style image from drone RGB imagery, conditioned on weather metadata.",problem:"Thermal sensors can be costly or unavailable for some surveys. This research explores whether RGB imagery and weather context can produce a useful thermal estimate for further investigation.",build:"The described model uses a conditional U-Net with FiLM-style metadata conditioning. Its evaluation uses PSNR, SSIM, and LPIPS when reference thermal imagery is available.",review:"Comparison requires paired RGB and thermal reference imagery. Metrics describe image similarity and do not establish that predicted temperatures are suitable for safety, compliance, or engineering decisions.",results:"The project brief reports a first-place result at a university/industry heat-resilience hackathon and an arXiv preprint. Public wording and attribution remain subject to founder confirmation.",limits:"This is a research model, not a certified measurement instrument. It can reproduce visual patterns without recovering the actual temperature; imagery, sensor alignment, and weather metadata affect results.",stack:"React demo, FastAPI inference service, conditional U-Net with metadata conditioning; PSNR, SSIM, and LPIPS.",demo:"thermal"},
- "cv-scan-satellite":{title:"Satellite scanning engine",status:"Capability",intro:"A computer-vision mapping tool turns image segmentation into a reviewable interface with export options.",problem:"A model is difficult to use in a mapping workflow when its output is detached from geography, review, and downstream formats.",build:"The described app connects imagery, map movement, segmentation, and CSV export. It is positioned as a reusable scanning capability rather than a client case study.",review:"Candidate detections should be checked against imagery and reference data by a reviewer. A public sample needs legal imagery rights and must be labeled as sample.",results:"No accuracy or coverage results are supplied for this capability page.",limits:"A segmentation result is a candidate, not ground truth. Imagery coverage and licensing constrain where and how the tool can run.",stack:"FastAPI, React, Leaflet, SAM 3; CSV export and scan-on-map-move workflow.",demo:"scan"},
- "ann-arbor-footprints":{title:"Ann Arbor footprint workflow",status:"In development",intro:"A retargeted building-footprint workflow is being developed for a new geography with a separate data model.",problem:"A repeatable pipeline needs to be adapted to a new geography while keeping its scan, review, and data-management boundaries clear.",build:"The local project describes a React and Leaflet interface, FastAPI, PostGIS, and a separate SAM 3 model worker. The workflow includes scanning, candidate review, editing, and exports.",review:"Review states and geometry edits are separate from scan status. A scanned cell does not prove that every building inside it was detected.",results:"In development. No results or counts are presented here.",limits:"Model access, imagery licensing, reference coverage, processing time, and manual QA constrain the workflow. Project-specific database and sample data remain outside this public site.",stack:"React, Leaflet, FastAPI, PostgreSQL/PostGIS, SAM 3 model worker; GeoJSON, GeoPackage, CSV, and File Geodatabase export workflows."},
- "traffic-routing":{title:"Geotraffic AI: traffic and route analysis",status:"Project reference · status not confirmed",intro:"Traffic analysis and route-comparison tools explore how road data and route-scoring choices affect a map-based assessment.",problem:"Road and traffic analysis combines multiple data sources and scoring choices. A route comparison is useful only when its inputs, assumptions, and simulated elements are visible.",build:"The supplied project repositories describe a traffic insights interface and a separate route-assessment app. The route tool compares profile choices and supports map exploration and data export.",review:"Road geometry and routing are described as sourced from public map/routing services. Hazard layers and route-quality metrics in the route app are deterministic sample data; scenario closures are simulations.",results:"No validated traffic results, buyer use, performance metric, or current project status is supplied.",limits:"Sample hazards and route scores do not establish road safety or real-world conditions. The separate geocoded contact-list feature is excluded from this page and from SHERP-AI.",stack:"React, TypeScript, Vite, Supabase-backed traffic analysis; separate React/TanStack route assessment with mapping and CSV/GeoJSON exports.",demo:"routes"},
- "solartrace":{title:"SolarTrace: solar and PV lifecycle analysis",status:"Project reference · status not confirmed",intro:"A research dashboard combines solar-array review with explicitly labeled estimates of photovoltaic end-of-life flows.",problem:"Solar capacity, landfill data, and future end-of-life estimates have different evidence status. A useful view needs to distinguish direct source observations from calculations and modeled scenarios.",build:"The project README describes a dashboard, a SAM 3 solar-array detection and human-review workflow, and PV waste-flow analysis. The documented model estimates future retirement tonnage and interstate flows.",review:"The source README distinguishes measured public API data, derived indicators, and modeled retirement and trade-flow estimates. The site explicitly leaves unknown landfill acceptance policies and fees unsurveyed.",results:"No public results are presented here. Any counts or estimates require a dated source review and a clear statement of units and assumptions.",limits:"Modeled retirement and route estimates are not observed shipments. Model detections require human review. Imagery, source data, and derived-use rights must be checked before operational use.",stack:"React, TypeScript, Vite, FastAPI, PyTorch, SAM 3, SQLite, GIS export. Project README names several public data and imagery services; this page does not imply partnership.",demo:"solar"}
-};
-const audiences:Record<string,string>={
- "ndc-data-explorer":"The brief identifies public and government teams as the closest audiences, with product craft that may also interest mapping technology teams. No individual official or organization is named here.",
- "molokai-footprints":"The brief identifies public and private mapping teams as relevant audiences for a human-reviewed footprint layer and GIS-ready outputs.",
- "thermalpredict-ai":"The brief identifies government energy/climate programs and private research teams as relevant audiences for this research capability.",
- "cv-scan-satellite":"The scanning tool demonstrates a reusable mapping capability for geospatial technology teams; the corporate program context is not named.",
- "ann-arbor-footprints":"The stated audiences are researchers and mapping-industry technology companies. The workflow remains in development.",
- "traffic-routing":"The brief identifies traffic, mobility, and routing buyers as a candidate audience. This remains an unvalidated buyer hypothesis.",
- "solartrace":"The brief identifies grid and energy analysis as a candidate offer for public and government buyers. This remains unvalidated as a business line."
-};
-export function generateStaticParams(){return Object.keys(cases).map(slug=>({slug}));}
-export async function generateMetadata({params}:{params:Promise<{slug:string}>}):Promise<Metadata>{const {slug}=await params;const item=cases[slug];return item?{title:item.title,description:item.intro}:{};}
-export default async function CasePage({params}:{params:Promise<{slug:string}>}){const {slug}=await params;const item=cases[slug];if(!item)notFound();return <article className="case-page wrap"><p className="eyebrow">Selected work · {item.status}</p><h1>{item.title}</h1><p className="page-lede">{item.intro}</p><div className="case-demo"><div className="case-diagram"><span>Source data</span><b>→</b><span>Model or analysis</span><b>→</b><span>Human review</span><b>→</b><span>Usable output</span></div>{item.demo?<ProjectDemo variant={item.demo}/>:item.link?<><p className="eyebrow">Live prototype</p><a className="button primary" href={item.link} target="_blank" rel="noreferrer">Open the live prototype</a><p className="muted">The linked prototype is interactive. Source passage and project permissions still need a public review.</p></>:<p className="muted">A publication-cleared interactive sample is still needed. No sample data is shown here.</p>}</div><div className="case-content"><section><h2>The problem</h2><p>{item.problem}</p><h2>Who it was built for and why</h2><p>{audiences[slug]}</p><h2>What we built</h2><p>{item.build}</p><h2>How we check the work</h2><p>{item.review}</p><h2>Results and status</h2><p>{item.results}</p><h2>Limits</h2><p>{item.limits}</p><h2>Stack and exports</h2><p>{item.stack}</p></section><aside><h2>Who this can help</h2><p><strong>Development teams:</strong> scope evidence and handover with the people who will use the data.</p><p><strong>Mapping teams:</strong> connect outputs to existing review and GIS workflows.</p><p><strong>Government teams:</strong> document sources, uncertainty, and the decision path.</p><Link className="button primary" href="/contact">Request a pilot</Link></aside></div></article>}
+import { getPublishedProject, publishedProjects } from "@sherpai/content";
+import { ProjectPlate } from "@/components/project-plates";
+import { FootprintMap } from "@/components/footprint-map";
+import { caseStudies } from "@/lib/case-studies";
+import { pageMetadata } from "@/lib/site";
+
+type Props = { params: Promise<{ slug: string }> };
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return publishedProjects.map(({ slug }) => ({ slug }));
+}
+
+export async function generateMetadata({ params }: Props) {
+  const project = getPublishedProject((await params).slug);
+  if (!project) notFound();
+  return pageMetadata(`/work/${project.slug}`, project.title, project.summary, {
+    image: `/work/${project.slug}/opengraph-image`,
+  });
+}
+
+export default async function CasePage({ params }: Props) {
+  const project = getPublishedProject((await params).slug);
+  if (!project) notFound();
+  const study = caseStudies[project.slug];
+  return (
+    <article className="case-page wrap">
+      <Link className="text-link" href="/work">
+        All work
+      </Link>
+      <p className="eyebrow">
+        {project.status} · {project.category}
+      </p>
+      <h1>{project.title}</h1>
+      <p className="page-lede">{project.summary}</p>
+      {project.slug === "molokai-footprints" && (
+        <div className="two-column case-visual">
+          <FootprintMap />
+          <div>
+            <h2>From candidate to review decision</h2>
+            <p>
+              Try the comparison and decision steps with the studio’s synthetic
+              sample.
+            </p>
+            <Link className="button primary" href="/platform">
+              Open the review preview
+            </Link>
+          </div>
+        </div>
+      )}
+      {project.featured && project.slug !== "molokai-footprints" && (
+        <div className="case-plate">
+          <ProjectPlate slug={project.slug} />
+          <p>
+            {project.slug === "thermalpredict-ai"
+              ? "The diagram shows the prediction step. Evaluating the output requires a separate, measured thermal reference."
+              : "A policy target and an emissions estimate belong in separate records. Review their scope and units before comparing them."}
+          </p>
+        </div>
+      )}
+      <div className="case-content">
+        <div className="case-copy">
+          {[
+            ["Geography and scope", study.scope],
+            ["The problem", study.problem],
+            ["Method and contribution", study.method],
+            ["Review process", study.review],
+            ["Output", study.output],
+            ["Limits", study.limits],
+          ].map(([heading, copy]) => (
+            <section key={heading}>
+              <h2>{heading}</h2>
+              <p>{copy}</p>
+            </section>
+          ))}
+        </div>
+        <aside className="source-panel">
+          <h2>Sources and data</h2>
+          <ul>
+            {study.sources.map((source) => (
+              <li key={source.label}>
+                <strong>
+                  {source.href ? (
+                    <a href={source.href}>{source.label}</a>
+                  ) : (
+                    source.label
+                  )}
+                </strong>
+                <p>{source.description}</p>
+              </li>
+            ))}
+          </ul>
+          <Link className="text-link" href="/contact">
+            Discuss a related pilot
+          </Link>
+        </aside>
+      </div>
+    </article>
+  );
+}

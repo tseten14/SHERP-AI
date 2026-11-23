@@ -1,1 +1,25 @@
-export default function TermsPage(){return <section className="page wrap"><p className="eyebrow">Legal · Draft for review</p><h1>Terms of use</h1><p>This website describes prototypes, research, and capabilities. Demonstrations and model outputs are illustrative unless a page says otherwise. They are not professional, legal, safety, engineering, or regulatory advice.</p><p>Terms, governing law, warranties, liability, and contracting language require legal review before production use.</p></section>}
+import { pageMetadata } from "@/lib/site";
+
+export const metadata = pageMetadata(
+  "/terms",
+  "Terms of use",
+  "Draft website terms.",
+  { noIndex: true },
+);
+
+export default function TermsPage() {
+  return (
+    <section className="page wrap">
+      <p className="eyebrow">Draft for review</p>
+      <h1>Terms of use</h1>
+      <div className="legal-copy">
+        <p>
+          Where a public demo uses fictional or modeled data, its label
+          describes how to interpret the output. Projects and pilots have
+          separate terms for data use and delivery.
+        </p>
+        <p>Website terms are pending legal review.</p>
+      </div>
+    </section>
+  );
+}

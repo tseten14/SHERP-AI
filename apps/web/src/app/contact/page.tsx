@@ -1,3 +1,56 @@
-"use client";
-import {useState} from "react";
-export default function ContactPage(){const [sent,setSent]=useState(false);const [error,setError]=useState("");const contactEmail=process.env.NEXT_PUBLIC_CONTACT_EMAIL;return <section className="page wrap"><p className="eyebrow">Contact · Request a pilot</p><h1>Start with the decision you need to make</h1><p className="page-lede">Share a short outline. The form is currently in local test mode and does not send or store submissions.</p>{sent?<div className="form-success" role="status"><h2>Test submission recorded in this page</h2><p>No information left your browser. A contact email and delivery service are needed before this form can send.</p><button className="button" onClick={()=>setSent(false)}>Edit request</button></div>:<form className="contact-form" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);if(data.get("website")){setError("This request could not be processed.");return;}setError("");setSent(true);}}><label>Your name<input name="name" autoComplete="name" required /></label><label>Organization<input name="organization" autoComplete="organization" /></label><label>Buyer type<select name="buyer"><option>Public or development organization</option><option>Mapping or technology company</option><option>Government or energy agency</option><option>Other</option></select></label><label>What are you trying to map, measure, or decide?<textarea name="goal" rows={5} required /></label><label>Timeline<select name="timeline"><option>Exploring</option><option>Within 3 months</option><option>Within 6 months</option><option>Later</option></select></label><label>Optional file link<input name="file" type="url" /></label><label className="honeypot" aria-hidden="true">Leave this field empty<input tabIndex={-1} autoComplete="off" name="website" /></label><label className="consent"><input type="checkbox" required /> I understand this test form does not send data yet.</label>{error&&<p role="alert">{error}</p>}<button className="button primary" type="submit">Preview request</button><p className="muted">{contactEmail?<>For a real inquiry, <a href={`mailto:${contactEmail}`}>email SHERP-AI</a>.</>:"For a real inquiry, contact details will appear here after an approved email is supplied."}</p></form>}</section>}
+import Link from "next/link";
+import { connection } from "next/server";
+import { PilotForm } from "@/components/pilot-form";
+import { approvedAddress, deliveryConfig } from "@/lib/inquiry-delivery";
+import { pageMetadata } from "@/lib/site";
+
+export const metadata = pageMetadata(
+  "/contact",
+  "Discuss a pilot",
+  "Tell SHERP-AI about the decision, geography or dataset you want to work on.",
+);
+
+export default async function ContactPage() {
+  await connection();
+  const config = deliveryConfig();
+  const fallback = approvedAddress(process.env.INQUIRY_PUBLIC_EMAIL);
+  return (
+    <section className="page wrap">
+      <p className="eyebrow">Contact</p>
+      <h1>Discuss a pilot.</h1>
+      <p className="page-lede">
+        Tell us what your team needs to decide and what data you have so far.
+      </p>
+      <div className="two-column">
+        <div>
+          {config ? (
+            <PilotForm testMode={config.mode === "test"} />
+          ) : (
+            <div className="form-message">
+              <h2>Online inquiries are unavailable</h2>
+              {fallback ? (
+                <p>
+                  <a href={`mailto:${fallback}`}>Email SHERP-AI</a> with a short
+                  description and a reply address.
+                </p>
+              ) : (
+                <p>A contact channel will be listed here when it is ready.</p>
+              )}
+            </div>
+          )}
+        </div>
+        <aside className="contact-context">
+          <h2>What happens next</h2>
+          <p>
+            When the inquiry reaches the studio, we’ll use your reply address to
+            follow up about your question, available data and what a small pilot
+            could deliver.
+          </p>
+          <Link className="text-link" href="/privacy">
+            How we handle inquiries
+          </Link>
+        </aside>
+      </div>
+    </section>
+  );
+}

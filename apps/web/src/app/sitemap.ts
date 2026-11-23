@@ -1,2 +1,24 @@
 import type { MetadataRoute } from "next";
-export default function sitemap():MetadataRoute.Sitemap{const base=process.env.NEXT_PUBLIC_SITE_URL;if(!base)return[];return["","/platform","/work","/work/ndc-data-explorer","/work/molokai-footprints","/work/thermalpredict-ai","/work/cv-scan-satellite","/work/ann-arbor-footprints","/work/traffic-routing","/work/solartrace","/capabilities","/audiences/development","/audiences/mapping","/audiences/government","/approach","/about","/contact","/privacy","/terms","/accessibility","/insights","/insights/why-building-footprints-go-missing","/insights/making-climate-plans-searchable"].map(path=>({url:`${base.replace(/\/$/,"")}${path}`,lastModified:new Date()}));}
+import { publishedProjects } from "@sherpai/content";
+import { insights } from "@/lib/insights";
+import { indexable, siteOrigin } from "@/lib/site";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  if (!indexable) return [];
+  return [
+    "/",
+    "/work",
+    "/capabilities",
+    "/approach",
+    "/about",
+    "/contact",
+    "/privacy",
+    "/accessibility",
+    "/audiences/development",
+    "/audiences/mapping",
+    "/audiences/government",
+    "/insights",
+    ...publishedProjects.map(({ slug }) => `/work/${slug}`),
+    ...insights.map(({ slug }) => `/insights/${slug}`),
+  ].map((path) => ({ url: `${siteOrigin}${path}` }));
+}

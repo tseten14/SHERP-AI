@@ -1,10 +1,74 @@
 import Link from "next/link";
-const offers=[
- ["Computer-vision gap review","Find candidate buildings or land features missing from a mapped layer, then review and export them.","Current lead pilot hypothesis (A2). Supporting work: footprint review and scanning-engine workflows."],
- ["Grid and energy analysis","Combine spatial context and energy information to explore access, demand, capacity, or siting questions.","Supporting work: energy and solar research; results need project-specific validation."],
- ["Emissions and MRV tooling","Bring emissions data, targets, sources, and reporting steps into a traceable analysis workflow.","Supporting work: climate policy data explorer; methodology and buyer fit need project-specific validation."],
- ["Policy applications","Create maps, dashboards, and scenario views that make assumptions and source limits visible.","Supporting work: climate policy data explorer and route assessment."],
- ["Cited policy assistants","Search trusted policy documents and return answers linked to the source passage.","Supporting work: citation-grounded policy assistant; stand-alone demand remains unvalidated."],
- ["Geospatial data quality","Assess coverage, freshness, consistency, and suitability of location data for a defined use.","Supporting work: routing comparisons and geospatial review workflows; private buyer fit remains unvalidated."]
+import { pageMetadata } from "@/lib/site";
+
+export const metadata = pageMetadata(
+  "/capabilities",
+  "Capabilities",
+  "Scope a footprint review, energy evidence workflow or remote-sensing evaluation.",
+);
+
+const offers = [
+  {
+    name: "Footprint review",
+    input:
+      "A reference layer, a defined area, permissioned imagery and a reviewer who knows the area.",
+    output:
+      "A candidate layer, a review log and a GIS export with agreed fields and coordinate system.",
+    href: "/work/molokai-footprints",
+    project: "Building-footprint gap review",
+  },
+  {
+    name: "Energy evidence and policy data",
+    input:
+      "A policy question, source documents, selected reporting years and one geographic scope.",
+    output:
+      "A source-linked view with documented units, sector rules and gaps in coverage.",
+    href: "/work/ndc-data-explorer",
+    project: "Energy policy data explorer",
+  },
+  {
+    name: "Remote-sensing evaluation",
+    input:
+      "Paired imagery or field observations, capture conditions, usage rights and a comparison protocol.",
+    output:
+      "An evaluation plan and documented findings for the study sample. The RGB-to-thermal work is exploratory.",
+    href: "/work/thermalpredict-ai",
+    project: "RGB-to-thermal research",
+  },
 ];
-export default function CapabilitiesPage(){return <section className="page wrap"><p className="eyebrow">Capabilities</p><h1>Methods for specific data problems</h1><p className="page-lede">The order reflects current proof strength and a preliminary research screen, not confirmed demand. Each project starts by agreeing on the decision, evidence needed, and limits of the available data. Examples are marked as mock or sample.</p><div className="offer-grid">{offers.map(([title,desc,proof],i)=><article key={title}><span className="offer-index">{String(i+1).padStart(2,"0")}</span><h2>{title}</h2><p>{desc}</p><p className="muted">{proof}</p><h3>We scope with you</h3><p>Data access, validation, uncertainty reporting, pilot duration, and handover depend on your use case and permissions.</p><Link href="/contact">Discuss this capability</Link></article>)}</div><p className="muted">Research basis: preliminary procurement and product-source batch dated 22 November 2026. The sample is too limited to establish market demand, price, or procurement speed.</p></section>}
+
+export default function CapabilitiesPage() {
+  return (
+    <section className="page wrap">
+      <p className="eyebrow">Capabilities</p>
+      <h1>What we can build with you.</h1>
+      <p className="page-lede">
+        Start with one decision, the evidence available and the person who will
+        review it.
+      </p>
+      <div className="method-list">
+        {offers.map((offer) => (
+          <section className="two-column" key={offer.name}>
+            <div>
+              <h2>{offer.name}</h2>
+              <Link className="text-link" href={offer.href}>
+                {offer.project}
+              </Link>
+            </div>
+            <div>
+              <p>
+                <strong>Bring</strong> {offer.input}
+              </p>
+              <p>
+                <strong>Receive</strong> {offer.output}
+              </p>
+            </div>
+          </section>
+        ))}
+      </div>
+      <Link className="button primary" href="/contact">
+        Discuss a pilot
+      </Link>
+    </section>
+  );
+}

@@ -1,4 +1,50 @@
-import {notFound} from "next/navigation";
-const posts:Record<string,{title:string,body:string[]}>={"why-building-footprints-go-missing":{title:"Why building footprints go missing",body:["Draft note. Building layers reflect their source imagery, mapping effort, definitions, and update cycles. Gaps may be concentrated in places where evidence is sparse or hard to interpret.","Computer vision can propose candidate features from imagery. It cannot by itself establish that every building is represented. A review workflow should preserve the source, model version, uncertainty, and decision for each candidate.","The next step for a real project is to agree on a representative validation sample and a usable definition of a building footprint."]},"making-climate-plans-searchable":{title:"Making climate plans searchable with cited answers",body:["Draft note. Climate plans are long, structured documents with overlapping terms and different reporting contexts. Search can help a reader find passages relevant to a question.","A generated answer should identify the source document and passage that support it. Readers need to inspect that evidence, because retrieval can miss a relevant section and generated language can oversimplify policy.","A useful pilot should test retrieval against actual questions from intended users and record when the source set is incomplete."]}};
-export function generateStaticParams(){return Object.keys(posts).map(slug=>({slug}));}
-export default async function PostPage({params}:{params:Promise<{slug:string}>}){const {slug}=await params;const post=posts[slug];if(!post)notFound();return <article className="page wrap article-page"><p className="eyebrow">DRAFT · Insight</p><h1>{post.title}</h1>{post.body.map(p=><p className="article-copy" key={p}>{p}</p>)}</article>}
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { insights } from "@/lib/insights";
+import { pageMetadata } from "@/lib/site";
+
+type Props = { params: Promise<{ slug: string }> };
+export const dynamicParams = false;
+export function generateStaticParams() {
+  return insights.map(({ slug }) => ({ slug }));
+}
+
+async function getPost({ params }: Props) {
+  const { slug } = await params;
+  const post = insights.find((item) => item.slug === slug);
+  if (!post) notFound();
+  return post;
+}
+
+export async function generateMetadata(props: Props) {
+  const post = await getPost(props);
+  return pageMetadata(`/insights/${post.slug}`, post.title, post.summary);
+}
+
+export default async function PostPage(props: Props) {
+  const post = await getPost(props);
+  return (
+    <article className="page wrap article-page">
+      <Link className="text-link" href="/insights">
+        All insights
+      </Link>
+      <p className="eyebrow">
+        <time dateTime={post.date}>{post.date}</time>
+      </p>
+      <h1>{post.title}</h1>
+      <p className="page-lede">{post.summary}</p>
+      <div className="method-list">
+        {post.sections.map(([heading, body]) => (
+          <section key={heading}>
+            <h2>{heading}</h2>
+            <p>{body}</p>
+          </section>
+        ))}
+      </div>
+      <aside className="source-panel">
+        <h2>Source</h2>
+        <a href={post.source.href}>{post.source.title}</a>
+      </aside>
+    </article>
+  );
+}

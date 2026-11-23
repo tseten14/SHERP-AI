@@ -1,20 +1,105 @@
-export type BuyerType = "public-development" | "private-geospatial" | "government-energy";
+export type BuyerType =
+  "public-development" | "private-geospatial" | "government-energy";
+export type ProjectStatus =
+  | "Prototype"
+  | "Research workflow"
+  | "Research"
+  | "In development"
+  | "Project reference";
 
-export type Project = {
-  slug: string;
+type Project<Slug extends string = string> = {
+  slug: Slug;
   title: string;
-  status: "prototype" | "research" | "in-development" | "capability" | "unpublished";
+  status: ProjectStatus;
+  category: string;
   summary: string;
-  buyers: BuyerType[];
+  buyers: readonly BuyerType[];
   published: boolean;
+  featured?: boolean;
 };
 
-export const projects: Project[] = [
-  { slug: "ndc-data-explorer", title: "Climate policy data explorer", status: "prototype", summary: "A climate policy dashboard with an emissions map, finance module, and citation-grounded policy assistant.", buyers: ["public-development", "government-energy", "private-geospatial"], published: true },
-  { slug: "molokai-footprints", title: "Building-footprint gap review", status: "research", summary: "A human-reviewed computer-vision workflow for finding candidate buildings missing from a reference layer.", buyers: ["public-development", "private-geospatial"], published: true },
-  { slug: "cv-scan-satellite", title: "Satellite scanning engine", status: "capability", summary: "A mapping interface for image segmentation, review, and GIS export.", buyers: ["public-development", "private-geospatial"], published: true },
-  { slug: "ann-arbor-footprints", title: "Ann Arbor footprint workflow", status: "in-development", summary: "A new geography integration of the building detection and review workflow.", buyers: ["public-development", "private-geospatial"], published: true },
-  { slug: "thermalpredict-ai", title: "RGB-to-thermal research", status: "research", summary: "A research model that estimates thermal imagery from drone RGB imagery.", buyers: ["government-energy", "private-geospatial"], published: true },
-  { slug: "geotraffic-ai", title: "Geotraffic AI", status: "research", summary: "Traffic analytics and route comparisons with simulation limits stated.", buyers: ["private-geospatial"], published: true },
-  { slug: "solartrace", title: "SolarTrace", status: "research", summary: "A research dashboard for solar array detection and modeled photovoltaic waste flows.", buyers: ["public-development", "government-energy"], published: true }
-];
+export const projects = [
+  {
+    slug: "molokai-footprints",
+    title: "Building-footprint gap review",
+    status: "Research workflow",
+    category: "Mapping and review",
+    summary:
+      "Compare a reference map with model-generated building candidates and record which shapes a reviewer accepts.",
+    buyers: ["public-development", "private-geospatial"],
+    published: true,
+    featured: true,
+  },
+  {
+    slug: "ndc-data-explorer",
+    title: "Energy policy data explorer",
+    status: "Prototype",
+    category: "Energy policy",
+    summary:
+      "Bring emissions estimates and policy documents into one view with source context beside each layer.",
+    buyers: ["public-development", "government-energy", "private-geospatial"],
+    published: true,
+    featured: true,
+  },
+  {
+    slug: "thermalpredict-ai",
+    title: "RGB-to-thermal research",
+    status: "Research",
+    category: "Remote sensing",
+    summary:
+      "Explore how to compare thermal images predicted from drone RGB imagery with paired sensor observations.",
+    buyers: ["government-energy", "private-geospatial"],
+    published: true,
+    featured: true,
+  },
+  {
+    slug: "cv-scan-satellite",
+    title: "Satellite scanning engine",
+    status: "Project reference",
+    category: "Image segmentation",
+    summary:
+      "A mapping interface for image segmentation, candidate review, and export.",
+    buyers: ["public-development", "private-geospatial"],
+    published: true,
+  },
+  {
+    slug: "ann-arbor-footprints",
+    title: "Ann Arbor footprint workflow",
+    status: "In development",
+    category: "Mapping and review",
+    summary:
+      "Adapt a building detection and review workflow to a second study area.",
+    buyers: ["public-development", "private-geospatial"],
+    published: true,
+  },
+  {
+    slug: "traffic-routing",
+    title: "Geotraffic AI",
+    status: "Project reference",
+    category: "Transport",
+    summary:
+      "Explore the difference between source road data and simulated route comparisons.",
+    buyers: ["private-geospatial"],
+    published: true,
+  },
+  {
+    slug: "solartrace",
+    title: "SolarTrace",
+    status: "Project reference",
+    category: "Energy and solar",
+    summary:
+      "Study how source records, imagery-derived candidates, and modeled PV retirement flows can be kept distinct.",
+    buyers: ["public-development", "government-energy"],
+    published: true,
+  },
+] as const satisfies readonly Project[];
+
+export type ProjectSlug = (typeof projects)[number]["slug"];
+export const publishedProjects: readonly Project<ProjectSlug>[] =
+  projects.filter((project) => project.published);
+export const featuredProjects = publishedProjects.filter(
+  (project) => project.featured,
+);
+export function getPublishedProject(slug: string) {
+  return publishedProjects.find((project) => project.slug === slug);
+}

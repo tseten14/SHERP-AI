@@ -1,8 +1,100 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-const pages:Record<string,{title:string,intro:string,concerns:string[],questions:string[]}>={
-development:{title:"For development organizations",intro:"Geospatial and climate-data workflows for teams that need traceable evidence, careful handling, and a practical handover.",concerns:["Method and source documentation that can be reviewed.","Data governance and community-data boundaries set before analysis.","Quality checks that remain possible where reference coverage is sparse.","Outputs that local teams can inspect and continue to use."],questions:["How accurate is it? We define a task-specific validation plan and report what the evidence can support.","Who reviews AI output? A human review step is part of the workflow; reviewer roles are scoped with you.","Where does data live? We scope this with you. A finalized data-hosting policy is not yet available.","Can your team take it over? We plan documentation, export, and handover into the pilot; exact support is scoped with you.","What about scarce reference data? We report the limitation and choose validation suited to the available evidence.","How does it fit GIS? We scope formats, CRS, and integration with your current GIS workflow."]},
-mapping:{title:"For mapping and technology teams",intro:"Reviewable computer-vision and geospatial data-quality workflows designed to connect with existing tools and formats.",concerns:["Task-specific precision and recall evaluation rather than one headline score.","Integration through defined APIs, formats, and layer metadata.","Human review tools that surface uncertainty and preserve decisions.","A scoped comparison against internal build, vendor, and partner options."],questions:["How accurate is it? Metrics and samples should match your geography, imagery, and intended use.","Who reviews AI output? Your team can review candidates and record confirmed or rejected states.","Where does data live? We scope this with you based on licensing, security, and infrastructure needs.","Can your team take it over? API contracts, export formats, and operating notes belong in the handover plan.","What happens with sparse reference data? We state coverage limits and test on representative areas.","How does it fit GIS? We agree on CRS, formats, API behavior, and licensing before integration."]},
-government:{title:"For governments and energy agencies",intro:"Decision-support workflows for climate, energy, and infrastructure questions where sources, uncertainty, and delivery responsibilities need to be explicit.",concerns:["Reproducible analysis with labeled assumptions and data versions.","A security and procurement fit that is discussed before sensitive data is shared.","Plain-language interpretation alongside technical evidence.","A path for agency staff to maintain data and use the outputs."],questions:["How accurate is it? The evidence and uncertainty are reported for the specific decision; no general score is assumed.","Who reviews AI output? Human review and named responsibility must be scoped into the work.","Where does data live? We scope this with you; formal hosting and compliance statements remain to be completed.","Can your team take it over? Handover is part of the proposed work and must be defined before contracting.","What if reference data is scarce? We identify evidence gaps and avoid treating model output as ground truth.","How does it fit GIS? We scope formats, permissions, interfaces, and reproducibility with your GIS team."]}
+import { publishedProjects, type BuyerType } from "@sherpai/content";
+import { pageMetadata } from "@/lib/site";
+
+const audiences: Record<
+  string,
+  {
+    title: string;
+    intro: string;
+    input: string;
+    output: string;
+    buyer: BuyerType;
+  }
+> = {
+  development: {
+    title: "For development organizations",
+    intro:
+      "Give program staff and local reviewers a shared way to check the data behind a decision.",
+    input:
+      "Bring a study area, the current evidence and a local review contact. Outline any restrictions on community data.",
+    output:
+      "A reviewed layer or source-linked view with coverage notes and a handoff your team can repeat.",
+    buyer: "public-development",
+  },
+  mapping: {
+    title: "For mapping and GIS teams",
+    intro:
+      "Inspect candidate data alongside your reference layers and keep the decision history with the export.",
+    input:
+      "Bring the reference layer, permitted imagery, target GIS format and the rules your team uses to accept an edit.",
+    output:
+      "A sample review workflow, a versioned layer and a record of acceptance, rejection and pending work.",
+    buyer: "private-geospatial",
+  },
+  government: {
+    title: "For government and energy agencies",
+    intro:
+      "Make source limits and assumptions visible in a energy or infrastructure analysis.",
+    input:
+      "Bring a policy or planning question, the reporting geography and approved sources.",
+    output:
+      "A source-linked view and method notes that distinguish estimates, reported records and planning scenarios.",
+    buyer: "government-energy",
+  },
 };
-export function generateStaticParams(){return Object.keys(pages).map(slug=>({slug}));}
-export default async function AudiencePage({params}:{params:Promise<{slug:string}>}){const {slug}=await params;const page=pages[slug];if(!page)notFound();return <section className="page wrap"><p className="eyebrow">Solutions by audience</p><h1>{page.title}</h1><p className="page-lede">{page.intro}</p><div className="two-column"><section><h2>What matters in delivery</h2><ul>{page.concerns.map(x=><li key={x}>{x}</li>)}</ul><h2>Questions buyers ask</h2><dl className="qa-list">{page.questions.map(x=>{const [q,a]=x.split("?");return <div key={x}><dt>{q}?</dt><dd>{a.trim()}</dd></div>})}</dl></section><aside className="side-callout"><h2>Start with a scoped question</h2><p>We’ll define what data is available, what output is useful, and how a reviewer can assess it.</p><a href="/contact" className="button primary">Request a pilot</a></aside></div></section>}
+
+type Props = { params: Promise<{ slug: string }> };
+export const dynamicParams = false;
+export function generateStaticParams() {
+  return Object.keys(audiences).map((slug) => ({ slug }));
+}
+
+export async function generateMetadata({ params }: Props) {
+  const { slug } = await params;
+  const item = audiences[slug];
+  if (!item) notFound();
+  return pageMetadata(`/audiences/${slug}`, item.title, item.intro);
+}
+
+export default async function AudiencePage({ params }: Props) {
+  const item = audiences[(await params).slug];
+  if (!item) notFound();
+  return (
+    <section className="page wrap">
+      <h1>{item.title}</h1>
+      <p className="page-lede">{item.intro}</p>
+      <div className="two-column">
+        <div className="method-list">
+          <section>
+            <h2>What we need</h2>
+            <p>{item.input}</p>
+          </section>
+          <section>
+            <h2>What you get</h2>
+            <p>{item.output}</p>
+          </section>
+          <Link className="button primary" href="/contact">
+            Discuss a pilot
+          </Link>
+        </div>
+        <aside className="source-panel">
+          <h2>Related work</h2>
+          <ul>
+            {publishedProjects
+              .filter(
+                (project) =>
+                  project.featured && project.buyers.includes(item.buyer),
+              )
+              .map((project) => (
+                <li key={project.slug}>
+                  <Link href={`/work/${project.slug}`}>{project.title}</Link>
+                </li>
+              ))}
+          </ul>
+        </aside>
+      </div>
+    </section>
+  );
+}

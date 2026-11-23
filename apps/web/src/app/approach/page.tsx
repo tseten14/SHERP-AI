@@ -1,1 +1,59 @@
-export default function ApproachPage(){return <section className="page wrap"><p className="eyebrow">Approach and trust</p><h1>Make the evidence inspectable</h1><p className="page-lede">A model output is a proposal to review. Its value depends on the data, the intended decision, the validation method, and the people responsible for accepting it.</p><div className="policy-grid"><article><h2>Human review</h2><p>Candidate features can be marked pending, confirmed, or rejected. Edits and reviewer roles should be recorded with the data version.</p></article><article><h2>Uncertainty</h2><p>Uncertainty should be reported for the task and geography. A model score does not establish that a result is complete or decision-grade.</p></article><article><h2>Cited answers</h2><p>Policy assistant answers should point to a trusted source passage. Readers should be able to inspect that passage and its context.</p></article><article><h2>Data handling</h2><p>Hosting, retention, access control, and incident processes are scoped with the project. A complete published security policy is still in progress.</p></article><article><h2>Community data</h2><p>Collect only what the agreed purpose requires. Household-level or personally identifying records do not belong in public demos.</p></article><article><h2>Open methods</h2><p>Document inputs, transformations, versions, limits, and export choices so another team can inspect the work.</p></article></div><p className="review-note">Policies and delivery controls must be confirmed for each engagement; this page is not a security certification.</p></section>}
+import Link from "next/link";
+import { pageMetadata } from "@/lib/site";
+
+export const metadata = pageMetadata(
+  "/approach",
+  "Approach",
+  "How SHERP-AI scopes an evidence review and hands off a useful map or dataset.",
+);
+
+export default function ApproachPage() {
+  return (
+    <section className="page wrap">
+      <p className="eyebrow">Approach</p>
+      <h1>Make the evidence inspectable.</h1>
+      <p className="page-lede">
+        Decide what the output needs to support before choosing a dataset, model
+        or interface.
+      </p>
+      <div className="two-column">
+        <div className="method-list">
+          <section>
+            <h2>Agree on the evidence</h2>
+            <p>
+              Document the area, source dates, allowed uses, missing fields and
+              any data your team needs to keep private. Define what counts as a
+              usable result.
+            </p>
+          </section>
+          <section>
+            <h2>Design the review</h2>
+            <p>
+              Give reviewers an explicit way to verify a source passage, accept
+              a shape or flag a value. Agree on how to check a sample and
+              describe uncertainty.
+            </p>
+          </section>
+          <section>
+            <h2>Hand off the work</h2>
+            <p>
+              Deliver outputs in agreed formats with the source register,
+              transformations, review decisions and steps for reproducing or
+              updating the result.
+            </p>
+          </section>
+        </div>
+        <aside className="source-panel">
+          <h2>Try the review step</h2>
+          <p>
+            Compare two layers, make a decision and inspect the resulting sample
+            CSV.
+          </p>
+          <Link className="text-link" href="/platform">
+            Open the footprint preview
+          </Link>
+        </aside>
+      </div>
+    </section>
+  );
+}

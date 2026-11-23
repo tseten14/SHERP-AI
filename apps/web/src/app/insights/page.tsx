@@ -1,2 +1,32 @@
 import Link from "next/link";
-export default function InsightsPage(){return <section className="page wrap"><p className="eyebrow">Insights</p><h1>Notes from the work</h1><p className="page-lede">Draft notes are working material, not published research findings.</p><div className="work-list"><article><p className="eyebrow">DRAFT</p><h2><Link href="/insights/why-building-footprints-go-missing">Why building footprints go missing</Link></h2><p>Coverage gaps come from many sources: image timing, mapping priorities, roof visibility, local building forms, and differences in how a footprint is defined. A model candidate needs review before it becomes a map feature.</p></article><article><p className="eyebrow">DRAFT</p><h2><Link href="/insights/making-climate-plans-searchable">Making climate plans searchable with cited answers</Link></h2><p>Search can help readers locate relevant passages, but a useful answer still depends on trusted documents, citations, and visible context.</p></article></div></section>}
+import { insights } from "@/lib/insights";
+import { pageMetadata } from "@/lib/site";
+
+export const metadata = pageMetadata(
+  "/insights",
+  "Insights",
+  "Technical notes on evaluating footprint coverage and tracing energy policy evidence.",
+);
+
+export default function InsightsPage() {
+  return (
+    <section className="page wrap">
+      <p className="eyebrow">Insights</p>
+      <h1>Field notes on spatial evidence.</h1>
+      <p className="page-lede">
+        Methods for checking what a map or source can tell you.
+      </p>
+      {insights.map((post) => (
+        <article className="work-row" key={post.slug}>
+          <time className="data-label" dateTime={post.date}>
+            {post.date}
+          </time>
+          <h2>
+            <Link href={`/insights/${post.slug}`}>{post.title}</Link>
+          </h2>
+          <p>{post.summary}</p>
+        </article>
+      ))}
+    </section>
+  );
+}

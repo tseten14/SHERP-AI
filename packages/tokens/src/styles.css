@@ -1,25 +1,15 @@
 :root {
   color-scheme: light;
-  --color-surface: #F4F7F8;
-  --color-raised: #FFFFFF;
-  --color-ink: #17334A;
-  --color-muted: #526875;
-  --color-signal: #176B67;
-  --color-detection: #A84D19;
-  --color-line: #CAD6DA;
-  --map-bg: #E8F0EC;
-  --font-display: "Avenir Next", "Segoe UI", Arial, sans-serif;
-  --font-body: Arial, sans-serif;
-  --content-width: 72rem;
-}
-[data-theme="dark"] {
-  color-scheme: dark;
-  --color-surface: #101B24;
-  --color-raised: #172833;
-  --color-ink: #E6EEF0;
-  --color-muted: #B4C5CC;
-  --color-signal: #64C7B7;
-  --color-detection: #F0A66E;
-  --color-line: #435660;
-  --map-bg: #243943;
+  --color-surface: #f5f5ef;
+  --color-raised: #ffffff;
+  --color-ink: #17241e;
+  --color-muted: #4f6157;
+  --color-signal: #175439;
+  --color-line: #b6c4b9;
+  --color-accent: #d8f360;
+  --color-chart: #14271f;
+  --font-display: "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "Avenir Next", "Segoe UI", sans-serif;
+  --font-data: "SFMono-Regular", Consolas, monospace;
+  --content-width: 76rem;
 }

@@ -15,3 +15,5 @@ research/raw/*
 !research/raw/README.md
 
 *.tsbuildinfo
+
+.review/

@@ -1,1 +1,45 @@
-export default function AboutPage(){return <section className="page wrap"><p className="eyebrow">About SHERP-AI</p><h1>A small practice for hard data problems</h1><p className="page-lede">SHERP-AI is a private geospatial AI and climate-data consultancy and product studio, grown from research and technology work in development contexts.</p><div className="two-column"><section><h2>Where the practice comes from</h2><p>The practice connects field research, geospatial engineering, climate data, and software delivery. Further founder biography and affiliation details will be added after public wording is approved.</p><h2>What guides the work</h2><ul><li>Make data provenance and uncertainty visible.</li><li>Keep people responsible for consequential review.</li><li>Design outputs that can move into existing workflows.</li><li>Protect community and personal information.</li></ul></section><aside className="side-callout"><h2>Where we work</h2><p>Engagement geography and public contact details are being finalized.</p></aside></div></section>}
+import Link from "next/link";
+import { pageMetadata } from "@/lib/site";
+
+export const metadata = pageMetadata(
+  "/about",
+  "About",
+  "A founder-led studio for geospatial engineering, energy data and reviewable software.",
+);
+
+export default function AboutPage() {
+  return (
+    <section className="page wrap">
+      <p className="eyebrow">About SHERP-AI</p>
+      <h1>A founder-led geospatial studio.</h1>
+      <p className="page-lede">
+        SHERP-AI brings geospatial engineering, energy data and applied research
+        into software that reviewers can inspect and GIS teams can carry
+        forward.
+      </p>
+      <div className="two-column">
+        <section>
+          <h2>How we work with partners</h2>
+          <p>
+            We start with the people who need to use the output. A pilot defines
+            who reviews the evidence, what they need to see, and which files or
+            tools they can use after handover.
+          </p>
+          <Link className="text-link" href="/approach">
+            Read our approach
+          </Link>
+        </section>
+        <aside className="source-panel">
+          <h2>See the work</h2>
+          <p>
+            Case studies document what the founder contributed, the role of
+            project sources and the limits of the available evidence.
+          </p>
+          <Link className="text-link" href="/work">
+            Browse case studies
+          </Link>
+        </aside>
+      </div>
+    </section>
+  );
+}

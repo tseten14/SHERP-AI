@@ -1,8 +1,8 @@
 # SHERP-AI
 
-SHERP-AI is a founder-led geospatial AI and climate-data studio. This repository is the home for the public website and the shared foundation for bringing the founder’s mapping, routing, climate, energy, thermal-imagery, and policy-data projects into one platform.
+SHERP-AI is a founder-led geospatial and energy-data studio. This repository is the home for the public website and the shared foundation for bringing the founder’s mapping, routing, energy, thermal-imagery, and policy-data projects into one platform.
 
-The current milestone establishes a Next.js website, design tokens, shared UI/map/content packages, and a documented path toward an integrated web, mobile, and desktop product. Existing project code is being reviewed for reusable modules; project data, credentials, private records, and model weights do not belong in this repository.
+The public site presents project methods and sources, a synthetic footprint review workflow, and a server-side pilot inquiry form. The authenticated product is a separate milestone.
 
 ## Documentation
 
@@ -37,4 +37,4 @@ The existing repositories under the parent `Projects` directory are source refer
 
 ## Status
 
-This is an in-progress foundation. Domain, public contact email, approved founder biography, project publication approvals, and several demo asset licenses still need confirmation. See [CONTENT_TODO.md](docs/CONTENT_TODO.md). No production deployment is configured.
+See the [public evidence register](docs/WEBSITE_EVIDENCE.md) and [launch dependencies](docs/CONTENT_TODO.md) for source and delivery configuration.

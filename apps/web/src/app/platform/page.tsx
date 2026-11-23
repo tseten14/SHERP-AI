@@ -1,13 +1,24 @@
-"use client";
-import {useState} from "react";
-const modules=[
- ["Field & footprint review","Building candidate review, edits, and GIS exports.","Building-footprint workflows"],
- ["Satellite scan","Image segmentation and candidate review from map-based scan jobs.","Satellite scanning engine"],
- ["Climate & emissions","Emissions layers, policy targets, finance views, and traceable reporting.","Climate policy explorer"],
- ["Energy & solar","Energy equity analysis, solar detections, and labeled end-of-life estimates.","Energy and solar research"],
- ["Thermal imagery","RGB and thermal image comparison with research metrics and limits.","Thermal image research"],
- ["Mobility & routing","Traffic analysis and route comparisons with source and simulation labels.","Traffic and route projects"],
- ["Spatial data lab","Browser-based geospatial exploration and SQL-oriented analysis.","Spatial visualizer"],
- ["Evidence desk","Cited policy search, source review, and writing workflows.","Policy assistant and writing tools"]
-];
-export default function PlatformPage(){const [selected,setSelected]=useState(0);return <section className="page wrap platform-page"><p className="eyebrow">SHERP-AI workbench · Interface preview</p><h1>One workspace for geospatial evidence</h1><p className="page-lede">This is a product interface prototype. It does not connect to the source applications, private datasets, model services, or user accounts yet.</p><div className="platform-shell"><aside className="platform-nav"><strong>Workspaces</strong>{modules.map(([name],i)=><button key={name} className={selected===i?"active":""} onClick={()=>setSelected(i)}>{name}</button>)}<small>Illustrative navigation</small></aside><section className="platform-main"><div className="platform-top"><div><p className="eyebrow">Demo workspace · sample only</p><h2>{modules[selected][0]}</h2></div><span className="status-pill">Interface preview</span></div><p>{modules[selected][1]}</p><div className="platform-canvas"><div className="platform-map" role="img" aria-label="Synthetic workspace preview with reference and candidate map features"><span className="platform-road road-a"/><span className="platform-road road-b"/><i className="feature f1"/><i className="feature f2"/><i className="feature f3"/><i className="feature f4"/><i className="feature candidate c1"/><i className="feature candidate c2"/><i className="feature candidate c3"/><b>Sample geometry · no real locations</b></div><aside className="platform-inspector"><strong>Evidence panel</strong><dl><dt>Selected workflow</dt><dd>{modules[selected][2]}</dd><dt>Source status</dt><dd>Not connected</dd><dt>Review state</dt><dd>Preview only</dd><dt>Export</dt><dd>Not enabled</dd></dl><button disabled>Run analysis</button></aside></div><div className="platform-footnote">No data is loaded, processed, or stored. This preview shows how the different project modules could share one workspace and common provenance, review, and export controls.</div></section></div><p className="muted">Project-specific authentication, integrations, permissions, and hosting must be designed and reviewed before this becomes an operational product.</p></section>}
+import { FootprintReview } from "@/components/footprint-review";
+import { pageMetadata } from "@/lib/site";
+
+export const metadata = pageMetadata(
+  "/platform",
+  "Footprint review preview",
+  "Compare sample map layers, record a review decision and inspect the resulting CSV.",
+  { noIndex: true },
+);
+
+export default function PlatformPage() {
+  return (
+    <section className="page wrap">
+      <p className="eyebrow">Interactive preview</p>
+      <h1>Review a building footprint.</h1>
+      <p className="page-lede">
+        Compare the reference and candidate layers, inspect a sample outline,
+        then record a decision and export it. This browser-only exercise uses
+        fictional geometry. Decisions reset when you leave or reload.
+      </p>
+      <FootprintReview />
+    </section>
+  );
+}
