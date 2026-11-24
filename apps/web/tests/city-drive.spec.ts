@@ -119,3 +119,21 @@ test("serves decodable city vector tiles, inventory, and downtown place search",
     ),
   ).toBe(true);
 });
+
+test("game circle includes its boundary in every direction and ignores heading", () => {
+  for (const heading of [0, 90, 180, 270])
+    for (const sign of [-1, 1]) {
+      const objects = [19, 20, 21].map((m) => ({
+        ...item(String(m), 0, 0),
+        at: [
+          origin[0],
+          origin[1] + (((sign * m) / 6371000) * 180) / Math.PI,
+        ] as Coord,
+      }));
+      expect(
+        sense(sensorIndex(objects), origin, heading, 0, "circle").map(
+          (h) => h.id,
+        ),
+      ).toEqual(["19", "20"]);
+    }
+});

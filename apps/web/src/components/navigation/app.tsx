@@ -43,7 +43,9 @@ import { PerceptionPanel } from "./perception-panel";
 const SpatialTools = dynamic(() =>
   import("./spatial-tools").then((m) => m.SpatialTools),
 );
+import { Game, newSession } from "./game";
 type Mode =
+  | "Game Mode"
   | "Explore"
   | "Route"
   | "Drive"
@@ -92,6 +94,11 @@ export default function NavigationApp() {
   });
   const driving = mode === "Drive" || mode === "Autonomous";
   const route = driving && tour ? tour : routes[idx];
+  const [gameSession] = useState(newSession),
+    [gameStart, setGameStart] = useState<Coord | null>(null);
+  const gameThree = useRef(true);
+  const priorMode = useRef<Mode>("Explore");
+  const gameView = useRef<maplibregl.JumpToOptions | null>(null);
   const vehicleActive = driving || mode === "Street";
   const [visibleCity, setVisibleCity] = useState(visibleCityLayers);
   const [object, setObject] = useState<CityProperties | null>(null);
@@ -185,7 +192,13 @@ export default function NavigationApp() {
   const [carReady, setCarReady] = useState(false);
   useEffect(() => {
     const m = loadedStyle?.map;
-    if (!m || m !== map.current || !vehicleActive || car.current) return;
+    if (
+      !m ||
+      m !== map.current ||
+      (!vehicleActive && mode !== "Game Mode") ||
+      car.current
+    )
+      return;
     let cancelled = false;
     import("./car")
       .then(({ vehicle }) => {
@@ -204,7 +217,7 @@ export default function NavigationApp() {
     return () => {
       cancelled = true;
     };
-  }, [loadedStyle, vehicleActive]);
+  }, [loadedStyle, vehicleActive, mode]);
   const [startPerception, setStartPerception] = useState(false);
   const [layers, setLayers] = useState(initialLayers);
   const request = useRef<AbortController | null>(null),
@@ -514,7 +527,7 @@ export default function NavigationApp() {
   const frame = useEffectEvent(move);
   useEffect(() => {
     if (!loadedStyle || loadedStyle.map !== map.current || !driving || !route) {
-      if (mode !== "Street") car.current?.set(null);
+      if (mode !== "Street" && mode !== "Game Mode") car.current?.set(null);
       map.current?.triggerRepaint();
       return;
     }
@@ -609,7 +622,31 @@ export default function NavigationApp() {
     sensor.log,
   ]);
 
+  const views = useRef<Partial<Record<Mode, maplibregl.JumpToOptions>>>({});
   function switchMode(next: Mode) {
+    const current = map.current;
+    if (current && mode !== "Game Mode")
+      views.current[mode] = {
+        center: current.getCenter(),
+        zoom: current.getZoom(),
+        bearing: current.getBearing(),
+        pitch: current.getPitch(),
+        padding: current.getPadding(),
+      };
+    if (next === "Game Mode" && map.current) {
+      const m = map.current;
+      gameThree.current = three;
+      setThree(true);
+      setGameStart(mode === "Explore" ? selected.current : null);
+      priorMode.current = mode;
+      gameView.current = {
+        center: m.getCenter(),
+        zoom: m.getZoom(),
+        bearing: m.getBearing(),
+        pitch: m.getPitch(),
+        padding: m.getPadding(),
+      };
+    }
     setPlaying(false);
     setMode(next);
     setObject(null);
@@ -632,6 +669,21 @@ export default function NavigationApp() {
       m.easeTo({ ...previousCamera.current.view, duration: 450 });
       setThree(previousCamera.current.three);
       previousCamera.current = null;
+    } else if (mode === "Game Mode" && gameView.current) {
+      setThree(gameThree.current);
+      m?.jumpTo(
+        views.current[next] ??
+          (next === priorMode.current
+            ? gameView.current
+            : {
+                center: places[0].at,
+                zoom: 16,
+                bearing: -22,
+                pitch: 53,
+                padding: { top: 0, right: 0, left: 0, bottom: 0 },
+              }),
+      );
+      car.current?.set(null);
     } else m?.setPadding({ top: 0, bottom: 0, right: 0, left: 0 });
   }
   function fit(r: Journey) {
@@ -676,11 +728,13 @@ export default function NavigationApp() {
     }
   }
   const primary =
-    mode === "Explore" || mode === "Street"
-      ? "Explore"
-      : mode === "Map Lab" || mode === "Map Matching"
-        ? "Labs"
-        : "Navigate";
+    mode === "Game Mode"
+      ? "Game Mode"
+      : mode === "Explore" || mode === "Street"
+        ? "Explore"
+        : mode === "Map Lab" || mode === "Map Matching"
+          ? "Labs"
+          : "Navigate";
   function resetDrive() {
     completedStops.current.clear();
     elapsed.current = 0;
@@ -890,7 +944,7 @@ export default function NavigationApp() {
       <header className="nav-bar">
         <h1>MAP</h1>
         <nav aria-label="Map modes">
-          {(["Explore", "Navigate", "Labs"] as const).map((x) => (
+          {(["Explore", "Navigate", "Game Mode", "Labs"] as const).map((x) => (
             <button
               key={x}
               aria-pressed={primary === x}
@@ -900,11 +954,21 @@ export default function NavigationApp() {
                   return;
                 }
                 switchMode(
-                  x === "Navigate"
-                    ? "Route"
-                    : x === "Labs"
-                      ? "Map Matching"
-                      : "Explore",
+                  x === "Game Mode"
+                    ? "Game Mode"
+                    : x === "Navigate"
+                      ? mode === "Game Mode" &&
+                        [
+                          "Autonomous",
+                          "Drive",
+                          "Route",
+                          "Optimization",
+                        ].includes(priorMode.current)
+                        ? priorMode.current
+                        : "Route"
+                      : x === "Labs"
+                        ? "Map Matching"
+                        : "Explore",
                 );
               }}
             >
@@ -928,9 +992,23 @@ export default function NavigationApp() {
             <Search label="Find a place" onPick={choose} />
           </div>
         )}
+        {mode === "Game Mode" && ready && (
+          <Game
+            map={ready}
+            session={gameSession}
+            start={gameStart}
+            show={panel}
+            draw={(at, bearing) => {
+              car.current?.set(at, bearing);
+              if (car.current) car.current.sensors.group.visible = false;
+            }}
+          />
+        )}
         <aside
           className="nav-panel"
-          style={panel ? undefined : { display: "none" }}
+          style={
+            panel && mode !== "Game Mode" ? undefined : { display: "none" }
+          }
         >
           {primary === "Labs" && (
             <div className="context-tabs">
@@ -1365,7 +1443,10 @@ export default function NavigationApp() {
             holding={holding}
           />
         )}
-        <div className="nav-style">
+        <div
+          className="nav-style"
+          style={mode === "Game Mode" ? { display: "none" } : undefined}
+        >
           <button
             onClick={() => {
               setThree(true);

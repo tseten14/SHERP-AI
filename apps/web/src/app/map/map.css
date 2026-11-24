@@ -621,3 +621,89 @@ body:has(.nav-app) > main {
     display: none;
   }
 }
+.game-panel {
+  position: absolute;
+  top: 78px;
+  left: 15px;
+  z-index: 2;
+  background: #fffffb;
+  color: #19392e;
+  border: 1px solid #acbcb1;
+  border-radius: 10px;
+  padding: 12px;
+  max-width: 300px;
+  max-height: 70%;
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+}
+.game-panel small {
+  display: block;
+}
+.game-list {
+  max-height: 140px;
+  overflow: auto;
+  display: grid;
+  gap: 3px;
+}
+.game-panel button,
+.game-pedals button {
+  border: 1px solid #a5b8ab;
+  background: #fffef9;
+  color: #18362a;
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+.game-panel [aria-pressed="true"] {
+  background: #d5f467;
+}
+.game-pedals {
+  position: absolute;
+  bottom: 40px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 2;
+}
+.game-pedals button {
+  touch-action: none;
+  user-select: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 700px) {
+  .nav-app .nav-bar {
+    max-width: 100%;
+    gap: 2px;
+  }
+  .nav-app .nav-bar button {
+    padding-inline: 5px;
+  }
+  .game-panel {
+    top: 63px;
+    left: 8px;
+    max-width: 230px;
+    font-size: 0.82rem;
+    max-height: 46%;
+  }
+  .game-pedals {
+    right: 55px;
+  }
+  .game-pedals button:nth-child(3) {
+    margin-left: auto;
+  }
+}
+@media (max-width: 700px) {
+  .game-panel {
+    max-width: calc(100% - 24px);
+    width: max-content;
+    gap: 3px;
+    padding: 7px 9px;
+  }
+  .game-panel small {
+    font-size: 0.72rem;
+  }
+  .game-pedals {
+    bottom: 64px;
+  }
+}

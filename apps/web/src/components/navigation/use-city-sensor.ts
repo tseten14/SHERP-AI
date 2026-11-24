@@ -13,7 +13,7 @@ import {
 } from "./city-sensor";
 import type { Coord } from "./routes";
 
-function tileObjects(map: CityMap) {
+export function tileObjects(map: CityMap) {
   const records: SensorObject[] = [];
   const seen = new Set<string>();
   for (const f of map.querySourceFeatures(citySource, {

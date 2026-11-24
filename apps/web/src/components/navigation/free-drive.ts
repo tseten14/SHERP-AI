@@ -20,22 +20,39 @@ type Edge = {
 const node = (p: Coord) => p.join(",");
 export class RoadDrive {
   private graph = new Map<string, Edge[]>();
-  private index: RBush<RoadSegment>;
+  private index = new RBush<RoadSegment>();
+  private known = new Set<string>();
+  private steering = 0;
+  private buffer = 0;
+  feedback = "";
+  park() {
+    this.velocity = 0;
+    this.steering = 0;
+    this.buffer = 0;
+  }
   private incoming = new Map<string, Edge[]>();
   private edge: Edge;
   private metres = 0;
   private velocity = 0;
   constructor(features: Feature[], at: Coord, heading: number) {
-    const roads = roadSegments(features);
-    this.index = new RBush<RoadSegment>().load(roads);
-    for (const segment of roads) {
-      if (segment.oneway !== -1) this.add(segment, segment.a, segment.b);
-      if (segment.oneway !== 1) this.add(segment, segment.b, segment.a);
-    }
+    this.extend(features);
     const near = this.nearest(at, heading);
     if (!near) throw Error("No drivable road is mapped near this point.");
     this.edge = near.edge;
     this.metres = near.fraction * this.edge.metres;
+  }
+  extend(features: Feature[]) {
+    const roads = roadSegments(features).filter((s) => {
+      const key = [s.a, s.b, s.oneway].join("/");
+      if (this.known.has(key)) return false;
+      this.known.add(key);
+      return true;
+    });
+    this.index.load(roads);
+    for (const segment of roads) {
+      if (segment.oneway !== -1) this.add(segment, segment.a, segment.b);
+      if (segment.oneway !== 1) this.add(segment, segment.b, segment.a);
+    }
   }
   private add(segment: RoadSegment, start: Coord, end: Coord) {
     const key = node(start);
@@ -89,14 +106,22 @@ export class RoadDrive {
       undefined,
     );
   }
-  step(dt: number, throttle: number, turn: number) {
-    const target =
-      throttle > 0
+  step(dt: number, throttle: number, turn: number, brake = false) {
+    this.feedback = "";
+    this.buffer -= dt;
+    if (turn) {
+      this.steering = turn;
+      this.buffer = 2;
+    }
+    const target = brake
+      ? 0
+      : throttle > 0
         ? Math.min(this.edge.segment.limit, 12)
         : throttle < 0
           ? -3
           : 0;
-    const rate = target === 0 ? 6 : 3;
+    const rate =
+      brake || (throttle < 0 && this.velocity > 0) ? 9 : target === 0 ? 2 : 3;
     this.velocity += Math.max(
       -rate * dt,
       Math.min(rate * dt, target - this.velocity),
@@ -124,7 +149,17 @@ export class RoadDrive {
       this.metres += previous.metres;
     }
     for (let i = 0; i < 12 && this.metres > this.edge.metres; i++) {
-      const next = this.continuation(turn);
+      const choice = this.buffer > 0 ? this.steering : 0;
+      const next = this.continuation(choice);
+      if (
+        next &&
+        (this.graph.get(node(this.edge.end))?.length ?? 0) > 2 &&
+        choice
+      ) {
+        if (choice * angleDelta(this.edge.heading, next.heading) < 20)
+          this.feedback = "Turn unavailable · following street";
+        this.buffer = 0;
+      }
       if (!next) {
         this.metres = this.edge.metres;
         this.velocity = 0;

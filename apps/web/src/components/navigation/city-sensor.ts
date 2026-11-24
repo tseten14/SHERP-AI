@@ -27,11 +27,14 @@ export function sensorIndex(objects: SensorObject[]) {
     })),
   );
 }
+export const GAME_RADIUS = 20;
+export type ScanShape = "navigation" | "circle";
 export function sense(
   index: ReturnType<typeof sensorIndex>,
   at: Coord,
   heading: number,
   speed: number,
+  shape: ScanShape = "navigation",
 ): Detection[] {
   const dy = 60.2 / 111195,
     dx = dy / Math.cos((at[1] * Math.PI) / 180);
@@ -49,7 +52,12 @@ export function sense(
       void maxY;
       const gap = distance(at, o.at),
         bearing = angleDelta(heading, direction(at, o.at));
-      if (gap > 60 || (gap > 20 && Math.abs(bearing) > 60)) return [];
+      if (
+        shape === "circle"
+          ? gap > GAME_RADIUS + 1e-7
+          : gap > 60 || (gap > 20 && Math.abs(bearing) > 60)
+      )
+        return [];
       const side: Detection["side"] =
         bearing < -20 ? "left" : bearing > 20 ? "right" : "ahead";
       return [

@@ -12,7 +12,7 @@ export function makeReport(events: DetectionEvent[]) {
       .map((e) => e.name!),
   };
 }
-function download(data: string, name: string, type: string) {
+export function download(data: string, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement("a");
   link.href = url;
@@ -20,7 +20,7 @@ function download(data: string, name: string, type: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-const csv = (value: unknown) =>
+export const csv = (value: unknown) =>
   '"' +
   String(value ?? "")
     .replace(/^[=+@\-]/, "'$&")

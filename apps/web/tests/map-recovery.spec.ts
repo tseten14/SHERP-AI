@@ -51,6 +51,10 @@ test("restores the map style and active journey after WebGL context loss", async
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   const progress = page.getByRole("slider", { name: /Route progress/ });
   await progress.fill("350");
+  await page.getByRole("button", { name: "Game Mode", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Scanner off" })).toBeVisible();
+  await page.getByRole("button", { name: "Navigate", exact: true }).click();
+  await expect(progress).toHaveValue("350");
   const map = page.locator(".nav-map canvas");
   const context = await map.evaluateHandle((canvas: HTMLCanvasElement) => {
     const extension = canvas
@@ -66,7 +70,9 @@ test("restores the map style and active journey after WebGL context loss", async
   await context.evaluate((extension) => extension.restoreContext());
   await expect(page.getByText("Restoring the map renderer…")).toHaveCount(0);
   await expect(progress).toHaveValue("350");
-  await expect(page.getByRole("combobox", { name: "Basemap" })).toHaveValue("Dark");
+  await expect(page.getByRole("combobox", { name: "Basemap" })).toHaveValue(
+    "Dark",
+  );
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await expect(progress).not.toHaveValue("350");
   expect(errors).toEqual([]);
