@@ -70,6 +70,7 @@ export default function NavigationApp() {
   const host = useRef<HTMLDivElement>(null),
     shell = useRef<HTMLDivElement>(null),
     map = useRef<CityMap | null>(null),
+    benchmarkPose = useRef<ReturnType<typeof sample> | null>(null),
     car = useRef<ReturnType<typeof vehicle> | null>(null);
   const [loadedStyle, setLoadedStyle] = useState<{ map: CityMap } | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
@@ -298,6 +299,12 @@ export default function NavigationApp() {
       return;
     }
     map.current = m;
+    if (["localhost", "127.0.0.1"].includes(window.location.hostname))
+      window.dispatchEvent(
+        new CustomEvent("map-drive-benchmark", {
+          detail: { map: m, pose: () => benchmarkPose.current },
+        }),
+      );
     m.addControl(new maplibregl.NavigationControl(), "bottom-right");
     if (shell.current)
       m.addControl(
@@ -516,6 +523,7 @@ export default function NavigationApp() {
     record = false,
   ) {
     const pos = sample(r, p);
+    benchmarkPose.current = pos;
     vehicleCamera(pos, dt, snap);
     if (car.current) {
       car.current.sensors.group.visible = mode === "Autonomous";
