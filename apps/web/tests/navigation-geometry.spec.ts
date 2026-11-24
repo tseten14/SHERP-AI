@@ -6,6 +6,11 @@ import {
   type Coord,
   type Journey,
 } from "../src/components/navigation/routes";
+import {
+  chaseCamera,
+  chaseFrame,
+} from "../src/components/navigation/chase-camera";
+import { turnGuide } from "../src/components/navigation/turn-guidance";
 import { actors } from "../src/components/navigation/actors";
 // Two excerpts of the Stadium–North Campus Valhalla route, obtained November 23, 2026.
 for (const leg of fixtures)
@@ -48,3 +53,57 @@ for (const leg of fixtures)
       ).toBeLessThan(0.1);
     }
   });
+
+test("frames the upcoming turn and uses only the provided exit street", () => {
+  const points: Coord[] = [
+    [-83.749, 42.274],
+    [-83.749, 42.272],
+    [-83.746, 42.272],
+  ];
+  const junction = distance(points[0], points[1]);
+  const total = junction + distance(points[1], points[2]);
+  const route: Journey = {
+    points,
+    offsets: [0, junction, total],
+    turns: [
+      { begin_shape_index: 0, instruction: "Drive south.", time: 20 },
+      {
+        begin_shape_index: 1,
+        instruction: "Turn left onto Example Street.",
+        time: 20,
+        street_names: ["Example Street"],
+        bearing_after: 90,
+      },
+      { begin_shape_index: 2, instruction: "Arrive.", time: 0 },
+    ],
+    seconds: 40,
+    km: total / 1000,
+  };
+  const far = chaseFrame(
+    route,
+    sample(route, 0),
+    chaseCamera.pitch,
+    chaseCamera.zoom,
+  );
+  const near = chaseFrame(
+    route,
+    sample(route, (junction - 35) / total),
+    chaseCamera.pitch,
+    chaseCamera.zoom,
+  );
+  expect(far.pitch).toBe(chaseCamera.pitch);
+  expect(near.pitch).toBeLessThan(far.pitch);
+  expect(near.zoom).toBeLessThan(far.zoom);
+  expect(near.lead).toBeGreaterThan(far.lead);
+  const approaching = turnGuide(route, (junction - 100) / total);
+  expect(
+    approaching.data.features.map((feature) => feature.properties?.kind),
+  ).toEqual(["shaft", "tip", "label"]);
+  expect(turnGuide(route, (junction + 8) / total).data.features).toHaveLength(
+    1,
+  );
+  delete route.turns[1].street_names;
+  const fallback = turnGuide(route, (junction - 100) / total);
+  expect(fallback.direction).toBe("left");
+  expect(fallback.data.features).toHaveLength(0);
+});

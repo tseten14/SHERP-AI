@@ -11,6 +11,7 @@ import type { vehicle } from "./car";
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
 import { JourneyPlayback } from "./journey-playback";
 import { chaseCamera, chaseFrame } from "./chase-camera";
+import { turnGuide } from "./turn-guidance";
 import { streetCamera } from "./street-camera";
 import {
   cityHitLayers,
@@ -464,24 +465,40 @@ export default function NavigationApp() {
     if (mode !== "Explore" && mode !== "Map Lab")
       update(map.current, "selected", empty);
   }, [mode]);
-  const percent = Math.round(progress * 10000) / 100;
+  const activeGuide = driving && route ? turnGuide(route, progress) : undefined;
+  const guideKey = activeGuide?.id;
+  const drawGuide = useEffectEvent((m: CityMap) =>
+    update(m, "turn-guide", activeGuide?.data ?? empty),
+  );
+  useEffect(() => {
+    if (loadedStyle?.map === map.current && loadedStyle?.map)
+      drawGuide(loadedStyle.map);
+  }, [loadedStyle, route, guideKey]);
+
   useEffect(() => {
     const m = loadedStyle?.map;
-    if (m && m === map.current && m.getLayer("path-line"))
+    if (!m || m !== map.current || !m.getLayer("path-line")) return;
+    const total = route?.offsets.at(-1) ?? 0;
+    // Allow for hood length plus progress quantization between React updates.
+    const ahead = Math.max(
+      0.00001,
+      Math.min(0.99999, progress + (total ? (4.5 + 2 * speed) / total : 0)),
+    );
+    for (const [id, color] of [
+      ["path-line", "#1679db"],
+      ["route-casing", "#133948"],
+    ]) {
       m.setPaintProperty(
-        "path-line",
+        id,
         "line-gradient",
-        driving
-          ? [
-              "step",
-              ["line-progress"],
-              "#a5bdbb",
-              Math.max(0.00001, percent / 100),
-              "#1679db",
-            ]
-          : undefined,
+        !driving
+          ? undefined
+          : progress >= 1
+            ? ["rgba", 0, 0, 0, 0]
+            : ["step", ["line-progress"], "rgba(0,0,0,0)", ahead, color],
       );
-  }, [loadedStyle, driving, percent]);
+    }
+  }, [loadedStyle, driving, route, progress, speed]);
   function vehicleCamera(
     pos: { at: Coord; bearing: number },
     dt: number,
@@ -1539,6 +1556,20 @@ export default function NavigationApp() {
             {three ? "Switch to 2D" : "Switch to 3D"}
           </button>
         </div>
+        {activeGuide?.direction && !activeGuide.passed && (
+          <div
+            className="nav-maneuver-cue"
+            aria-label={`Turn ${activeGuide.direction}`}
+          >
+            <span aria-hidden="true">
+              {activeGuide.direction === "left" ? "↰" : "↱"}
+            </span>
+            {activeGuide.street && <strong>{activeGuide.street}</strong>}
+            <small>
+              {Math.max(0, Math.round(activeGuide.turnDistance ?? 0))} m
+            </small>
+          </div>
+        )}
         {driving && route && ["Chase", "Hood", "Orbit"].includes(camera) && (
           <RouteInset route={route} progress={progress} />
         )}

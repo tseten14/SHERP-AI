@@ -9,9 +9,11 @@ const slow = speedArgument === "slow";
 const speed = slow ? 1 : Number(speedArgument);
 
 try {
+  const errors = [];
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
   });
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
     window.addEventListener("map-drive-benchmark", (event) => {
       window.driveBenchmark = event.detail;
@@ -110,7 +112,11 @@ try {
             map
               .queryRenderedFeatures({ layers: ["turn-street"] })
               .some((feature) => feature.properties.street === "Hill Street");
-          if (guide && firstGuide === null)
+          const arrow =
+            map.getLayer("turn-arrow") &&
+            map.queryRenderedFeatures({ layers: ["turn-arrow"] }).length > 0 &&
+            map.queryRenderedFeatures({ layers: ["turn-tip"] }).length > 0;
+          if (guide && arrow && firstGuide === null)
             firstGuide = Math.round(junction - along);
           if (along >= junction + 4) {
             exitRoadVisible ||= Boolean(
@@ -147,7 +153,9 @@ try {
       slow,
       delayedTiles,
       ...result,
+      errors,
       pass:
+        errors.length === 0 &&
         result.firstGuide >= 100 &&
         result.frames === result.visibleCar &&
         result.buildingDrops === 0 &&
@@ -157,6 +165,16 @@ try {
         (!slow || delayedTiles > 0),
     }),
   );
+  if (process.env.MAP_BENCHMARK_CAPTURE) {
+    await button("Show panel").click();
+    await button("Pause").click();
+    await page
+      .getByRole("slider", { name: /Route progress/ })
+      .fill(String(Math.round(((junction - 105) / total) * 1000)));
+    await button("Hide panel").click();
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: process.env.MAP_BENCHMARK_CAPTURE });
+  }
 } finally {
   await browser.close();
 }
