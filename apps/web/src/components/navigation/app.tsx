@@ -10,6 +10,7 @@ import type { vehicle } from "./car";
 
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
 import { JourneyPlayback } from "./journey-playback";
+import { chaseCamera, chaseFrame } from "./chase-camera";
 import { streetCamera } from "./street-camera";
 import {
   cityHitLayers,
@@ -238,8 +239,8 @@ export default function NavigationApp() {
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1),
     [camera, setCamera] = useState("Chase"),
-    [pitch, setPitch] = useState(66),
-    [zoom, setZoom] = useState(19);
+    [pitch, setPitch] = useState<number>(chaseCamera.pitch),
+    [zoom, setZoom] = useState<number>(chaseCamera.zoom);
   const selected = useRef<Coord | null>(null);
   const [inspect, setInspect] = useState(""),
     [hover, setHover] = useState("");
@@ -485,6 +486,7 @@ export default function NavigationApp() {
     pos: { at: Coord; bearing: number },
     dt: number,
     snap: boolean,
+    framing?: ReturnType<typeof chaseFrame>,
   ) {
     const m = map.current;
     if (!m?.getLayer("paper")) return;
@@ -492,18 +494,39 @@ export default function NavigationApp() {
     car.current?.set(pos.at, pos.bearing, !eye);
     m.triggerRepaint();
     if (camera === "Orbit") return;
-    const heading = camera === "Top-down" ? 0 : pos.bearing;
+    const heading =
+      camera === "Top-down" ? 0 : (framing?.heading ?? pos.bearing);
+    const headingStep =
+      angleDelta(m.getBearing(), heading) *
+      (snap ? 1 : 1 - Math.exp(-dt / chaseCamera.headingDampingMs));
     const bearing =
       m.getBearing() +
-      angleDelta(m.getBearing(), heading) *
-        (snap ? 1 : 1 - Math.exp(-dt / 290));
+      (snap
+        ? headingStep
+        : Math.max(
+            -chaseCamera.maxHeadingStep,
+            Math.min(chaseCamera.maxHeadingStep, headingStep),
+          ));
+    const ease = snap ? 1 : 1 - Math.exp(-dt / chaseCamera.framingDampingMs);
+    const targetPitch = camera === "Top-down" ? 0 : (framing?.pitch ?? pitch);
+    const targetZoom = framing?.zoom ?? zoom;
+    const targetLead =
+      m.getCanvas().clientHeight *
+      (framing?.lead ?? chaseCamera.leadScreenFraction);
+    const nextPitch = m.getPitch() + (targetPitch - m.getPitch()) * ease;
+    const nextZoom = m.getZoom() + (targetZoom - m.getZoom()) * ease;
+    const currentLead = m.getPadding().top ?? 0;
+    const lead = currentLead + (targetLead - currentLead) * ease;
     // A parked car needs sensor updates but no repeated camera move and tile queries.
     if (
       !snap &&
+      !eye &&
       m.getCenter().lng === pos.at[0] &&
       m.getCenter().lat === pos.at[1] &&
       Math.abs(angleDelta(m.getBearing(), heading)) < 0.01 &&
-      !eye
+      Math.abs(targetPitch - m.getPitch()) < 0.01 &&
+      Math.abs(targetZoom - m.getZoom()) < 0.001 &&
+      Math.abs(targetLead - currentLead) < 0.25
     )
       return;
     if (eye) {
@@ -515,10 +538,10 @@ export default function NavigationApp() {
       m.jumpTo({
         center: pos.at,
         bearing,
-        pitch: camera === "Top-down" ? 0 : pitch,
-        zoom,
+        pitch: nextPitch,
+        zoom: nextZoom,
         padding: {
-          top: Math.round(m.getCanvas().clientHeight * 0.33),
+          top: lead,
           left: 0,
           right: 0,
           bottom: 0,
@@ -536,7 +559,12 @@ export default function NavigationApp() {
   ) {
     const pos = sample(r, p);
     benchmarkPose.current = pos;
-    vehicleCamera(pos, dt, snap);
+    vehicleCamera(
+      pos,
+      dt,
+      snap,
+      camera === "Chase" ? chaseFrame(r, pos, pitch, zoom) : undefined,
+    );
     if (car.current) {
       car.current.sensors.group.visible = mode === "Autonomous";
       if (mode === "Autonomous")
@@ -769,8 +797,8 @@ export default function NavigationApp() {
     setProgress(0);
     resetDrive();
     setCamera("Chase");
-    setPitch(66);
-    setZoom(19);
+    setPitch(chaseCamera.pitch);
+    setZoom(chaseCamera.zoom);
     setThree(true);
     switchMode(perception ? "Autonomous" : "Drive");
     setPlaying(true);
@@ -798,8 +826,8 @@ export default function NavigationApp() {
     setFreeStart(freeOrigin.current);
     setFreeReadout("Finding the nearest mapped road…");
     setCamera("Chase");
-    setPitch(66);
-    setZoom(19);
+    setPitch(chaseCamera.pitch);
+    setZoom(chaseCamera.zoom);
     setThree(true);
     if (!driving) {
       elapsed.current = 0;
@@ -1472,8 +1500,8 @@ export default function NavigationApp() {
               setThree(true);
               if (driving) {
                 setCamera("Chase");
-                setZoom(19);
-                setPitch(66);
+                setZoom(chaseCamera.zoom);
+                setPitch(chaseCamera.pitch);
                 if (camera === "Chase" && zoom === 19 && pitch === 66 && route)
                   move(route, fraction.current, 0, true);
               } else if (mode === "Street" && map.current) {

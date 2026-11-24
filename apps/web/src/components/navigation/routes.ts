@@ -12,6 +12,7 @@ export type Turn = {
   begin_shape_index: number;
   instruction: string;
   street_names?: string[];
+  bearing_after?: number;
   time: number;
 };
 export type Journey = {
