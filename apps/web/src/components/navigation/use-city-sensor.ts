@@ -152,7 +152,13 @@ export function useCityModels(map: CityMap | null, visible: LayerVisibility) {
       const nearest = (p: SensorObject) =>
         (p.at[0] - center.lng) ** 2 * 0.55 + (p.at[1] - center.lat) ** 2;
       objects.sort((a, b) => nearest(a) - nearest(b));
-      model.set(objects.slice(0, 1400), zoom);
+      let trees = 0;
+      model.set(
+        objects
+          .filter((object) => object.subclass !== "tree" || trees++ < 140)
+          .slice(0, 1400),
+        zoom,
+      );
       map.triggerRepaint();
     }
     const queue = () => {

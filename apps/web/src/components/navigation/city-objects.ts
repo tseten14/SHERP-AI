@@ -75,43 +75,71 @@ function pointLayers(group: CityClass): LayerSpecification[] {
   const icon = mainId.replace("-low", "");
   // Tile-level generalized dots, then category symbols and place labels.
   return [
-    {
-      id: mainId,
-      type: "circle",
-      source: citySource,
-      "source-layer": "objects",
-      minzoom: 13,
-      maxzoom: 17,
-      filter: [
-        "all",
-        ["==", ["get", "class"], group],
-        ["==", ["geometry-type"], "Point"],
-      ],
-      paint: {
-        "circle-color": cityClasses[group].color,
-        "circle-radius": [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          13,
-          [
-            "case",
-            ["has", "point_count"],
-            [
-              "min",
-              10,
-              ["+", 3, ["sqrt", ["to-number", ["get", "point_count"]]]],
+    ...(group === "greenery"
+      ? [
+          {
+            id: mainId,
+            type: "symbol",
+            source: citySource,
+            "source-layer": "objects",
+            minzoom: 13,
+            maxzoom: 15,
+            filter: [
+              "all",
+              ["==", ["get", "class"], group],
+              ["has", "point_count"],
             ],
-            1.5,
-          ],
-          16.9,
-          4,
-        ],
-        "circle-opacity": group === "greenery" ? 0.48 : 0.76,
-        "circle-stroke-width": group === "greenery" ? 0 : 0.7,
-        "circle-stroke-color": "#fffdf3",
-      },
-    },
+            layout: {
+              "text-field": ["concat", ["to-string", ["get", "point_count"]]],
+              "text-font": ["Noto Sans Regular"],
+              "text-size": 12,
+            },
+            paint: {
+              "text-color": "#225536",
+              "text-halo-color": "#fffdf3",
+              "text-halo-width": 2,
+            },
+          } as LayerSpecification,
+        ]
+      : [
+          {
+            id: mainId,
+            type: "circle",
+            source: citySource,
+            "source-layer": "objects",
+            minzoom: 13,
+            maxzoom: 17,
+            filter: [
+              "all",
+              ["==", ["get", "class"], group],
+              ["==", ["geometry-type"], "Point"],
+            ],
+            paint: {
+              "circle-color": cityClasses[group].color,
+              "circle-radius": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                13,
+                [
+                  "case",
+                  ["has", "point_count"],
+                  [
+                    "min",
+                    10,
+                    ["+", 3, ["sqrt", ["to-number", ["get", "point_count"]]]],
+                  ],
+                  1.5,
+                ],
+                16.9,
+                4,
+              ],
+              "circle-opacity": 0.76,
+              "circle-stroke-width": 0.7,
+              "circle-stroke-color": "#fffdf3",
+            },
+          } as LayerSpecification,
+        ]),
     {
       id: icon,
       type: "symbol",
@@ -482,7 +510,16 @@ export function cityIcons(map: CityMap) {
     c.strokeStyle = "#fffdf3";
     c.lineWidth = 2.4;
     c.beginPath();
-    if (group === "stop") {
+    if (group === "greenery") {
+      c.moveTo(16, 2);
+      c.lineTo(29, 23);
+      c.lineTo(19, 23);
+      c.lineTo(19, 30);
+      c.lineTo(13, 30);
+      c.lineTo(13, 23);
+      c.lineTo(3, 23);
+      c.closePath();
+    } else if (group === "stop") {
       for (let i = 0; i < 8; i++) {
         const a = ((i + 0.5) * Math.PI) / 4,
           x = 16 + 14 * Math.cos(a),
@@ -498,7 +535,7 @@ export function cityIcons(map: CityMap) {
     c.font = "bold 19px system-ui";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(icon, 16, 16.5);
+    if (group !== "greenery") c.fillText(icon, 16, 16.5);
     map.addImage(id, c.getImageData(0, 0, 32, 32));
   }
 }

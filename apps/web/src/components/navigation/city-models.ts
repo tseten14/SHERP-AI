@@ -31,7 +31,11 @@ export function cityModels() {
     new THREE.CylinderGeometry(0.1, 0.15, 1, 6).rotateX(Math.PI / 2),
     0x7c573e,
   );
-  const canopy = instances(new THREE.IcosahedronGeometry(1, 0), 0x608353);
+  const canopy = instances(new THREE.DodecahedronGeometry(1, 0), 0x668e46);
+  const conifer = instances(
+    new THREE.ConeGeometry(1, 2, 6).rotateX(Math.PI / 2),
+    0x365e43,
+  );
   const pole = instances(
     new THREE.CylinderGeometry(0.07, 0.09, 1, 5).rotateX(Math.PI / 2),
     0x617775,
@@ -43,7 +47,7 @@ export function cityModels() {
   const signal = instances(new THREE.BoxGeometry(0.28, 0.34, 0.61), 0x273e44);
   const lamp = instances(new THREE.BoxGeometry(0.2, 0.63, 0.14), 0xffdf8a);
   const bench = instances(new THREE.BoxGeometry(1.4, 0.52, 0.5), 0x896647);
-  const meshes = [trunk, canopy, pole, sign, signal, lamp, bench];
+  const meshes = [trunk, canopy, conifer, pole, sign, signal, lamp, bench];
   const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
   sun.position.set(-10, -6, 12);
   scene.add(new THREE.AmbientLight(0xe8f9f6, 1.6), sun);
@@ -103,9 +107,21 @@ export function cityModels() {
       };
       if (o.subclass === "tree") {
         let height = 7,
-          trunkScale = 1;
+          trunkScale = 1,
+          narrow = false,
+          spread: number | undefined;
         try {
           const attributes = JSON.parse(o.tags ?? "{}");
+          narrow =
+            /pinus|picea|abies|thuja|tsuga|juniper|spruce|pine|fir|cedar/i.test(
+              [attributes.species, attributes.genus, o.name]
+                .filter(Boolean)
+                .join(" "),
+            );
+          const diameter = Number(attributes["diameter:crown"]);
+          if (diameter > 0) spread = Math.min(12, diameter / 2);
+          const mappedHeight = Number(attributes.height);
+          if (mappedHeight > 0) height = Math.min(25, mappedHeight);
           if (o.source === "ann_arbor_trees" && Number(attributes.diameter) > 0)
             trunkScale = Math.max(
               0.65,
@@ -122,11 +138,11 @@ export function cityModels() {
         } catch {}
         place(trunk, height * 0.27, trunkScale, trunkScale, height * 0.54);
         place(
-          canopy,
-          height * 0.7,
-          height * 0.21,
-          height * 0.24,
-          height * 0.41,
+          narrow ? conifer : canopy,
+          height * (narrow ? 0.6 : 0.68),
+          spread ?? height * (narrow ? 0.16 : 0.3),
+          spread ?? height * (narrow ? 0.16 : 0.27),
+          height * (narrow ? 0.4 : 0.32),
         );
       } else if (
         o.subclass === "stop" ||
