@@ -1,5 +1,25 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { FilterSpecification, StyleSpecification } from "maplibre-gl";
 import { cityBounds, citySource, objectLayers } from "./city-objects";
+// Explore uses the local inventory in its extent. Navigate uses one continuous
+// building source as its camera approaches and crosses tile boundaries.
+export const outsideLocalBuildings: FilterSpecification = [
+  "!",
+  [
+    "within",
+    {
+      type: "Polygon",
+      coordinates: [
+        [
+          [cityBounds[0], cityBounds[1]],
+          [cityBounds[2], cityBounds[1]],
+          [cityBounds[2], cityBounds[3]],
+          [cityBounds[0], cityBounds[3]],
+          [cityBounds[0], cityBounds[1]],
+        ],
+      ],
+    },
+  ],
+];
 export function cityStyle(): StyleSpecification {
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   return {
@@ -93,24 +113,7 @@ export function cityStyle(): StyleSpecification {
         source: "city",
         "source-layer": "building",
         minzoom: 13,
-        filter: [
-          "!",
-          [
-            "within",
-            {
-              type: "Polygon",
-              coordinates: [
-                [
-                  [-83.835, 42.205],
-                  [-83.645, 42.205],
-                  [-83.645, 42.345],
-                  [-83.835, 42.345],
-                  [-83.835, 42.205],
-                ],
-              ],
-            },
-          ],
-        ],
+        filter: outsideLocalBuildings,
         paint: {
           "fill-extrusion-color": "#bdbaaa",
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 0],

@@ -5,7 +5,7 @@ import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
 import dynamic from "next/dynamic";
-import { cityStyle } from "./style";
+import { cityStyle, outsideLocalBuildings } from "./style";
 import type { vehicle } from "./car";
 
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
@@ -184,12 +184,23 @@ export default function NavigationApp() {
           ready.setLayoutProperty(
             layer,
             "visibility",
-            visibleCity[group] && (group !== "buildings" || three)
+            visibleCity[group] && (group !== "buildings" || (three && !driving))
               ? "visible"
               : "none",
           );
       }
-  }, [ready, visibleCity, three]);
+    ready.setFilter("buildings", driving ? null : outsideLocalBuildings);
+    ready.setLayoutProperty(
+      "buildings",
+      "visibility",
+      three && (!driving || visibleCity.buildings) ? "visible" : "none",
+    );
+    ready.setPaintProperty(
+      "buildings",
+      "fill-extrusion-opacity",
+      driving ? 1 : 0.92,
+    );
+  }, [ready, visibleCity, three, driving]);
   const [carReady, setCarReady] = useState(false);
   useEffect(() => {
     const m = loadedStyle?.map;
@@ -287,6 +298,8 @@ export default function NavigationApp() {
           [-83.45, 42.5],
         ],
         maxPitch: 85,
+        maxTileCacheZoomLevels: 8,
+        cancelPendingTileRequestsWhileZooming: false,
         maxZoom: 24,
         pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       });
@@ -425,7 +438,6 @@ export default function NavigationApp() {
       "line-opacity",
       style === "Satellite" ? 0.4 : 1,
     );
-    m.setLayoutProperty("buildings", "visibility", three ? "visible" : "none");
   }, [style, three, loadedStyle]);
   useEffect(() => {
     const m = loadedStyle?.map;
