@@ -10,7 +10,7 @@ import type { vehicle } from "./car";
 
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
 import { JourneyPlayback } from "./journey-playback";
-import { chaseCamera, chaseFrame } from "./chase-camera";
+import { chaseCamera, chaseFrame, turnDirection } from "./chase-camera";
 import { turnGuide } from "./turn-guidance";
 import { streetCamera } from "./street-camera";
 import {
@@ -27,9 +27,19 @@ import {
   drivingFeatures,
   profileDistance,
   profileTime,
+  projectPoint,
   type DriveProfile,
 } from "./drive-model";
 import { RoadDrive } from "./free-drive";
+import { FixedClock } from "./vehicle/dynamics";
+import { parkedMotion, type VehicleMotion } from "./vehicle/motion";
+import {
+  DriveRate,
+  VehicleOptions,
+  readVehicleSettings,
+  saveVehicleSettings,
+  type VehicleSettings,
+} from "./vehicle/settings";
 import { useCityModels, useCitySensor } from "./use-city-sensor";
 import type { DetectionEvent } from "./city-sensor";
 import { CVVerification } from "./cv-verification";
@@ -117,6 +127,14 @@ export default function NavigationApp() {
   const gameThree = useRef(true);
   const priorMode = useRef<Mode>("Explore");
   const gameView = useRef<maplibregl.JumpToOptions | null>(null);
+  const [vehicleSettings, setVehicleSettings] = useState(readVehicleSettings);
+  const [manualRate, setManualRate] = useState(1);
+  function tuneVehicle(settings: VehicleSettings) {
+    saveVehicleSettings(settings);
+    setVehicleSettings(settings);
+    if (car.current?.setPaint(settings.paint)) map.current?.triggerRepaint();
+  }
+  const currentPaint = useEffectEvent(() => vehicleSettings.paint);
   const street = mode === "Street";
   const vehicleActive = driving || street;
   const resizeForMode = useEffectEvent((map: CityMap) =>
@@ -168,10 +186,13 @@ export default function NavigationApp() {
       view: maplibregl.EaseToOptions;
       three: boolean;
     } | null>(null),
-    freeReturn = useRef<Mode>("Explore"),
+    [freeReturn, setFreeReturn] = useState<Mode>("Explore"),
     freeCamera = useRef("Chase"),
+    freeResume = useRef(false),
+    freeSeed = useRef({ heading: 0, speed: 0 }),
+    routeMotion = useRef(parkedMotion),
     keys = useRef(new Set<string>()),
-    pedal = useRef(0),
+    pedals = useRef(new Map<number, string>()),
     [freeStart, setFreeStart] = useState<Coord | null>(null),
     [freeReadout, setFreeReadout] = useState(
       "Finding the nearest mapped road…",
@@ -237,6 +258,7 @@ export default function NavigationApp() {
       .then(({ vehicle }) => {
         if (cancelled || m !== map.current || !m.getLayer("paper")) return;
         const model = vehicle();
+        model.setPaint(currentPaint());
         m.addLayer(model.layer);
         car.current = model;
         setCarReady(true);
@@ -258,6 +280,7 @@ export default function NavigationApp() {
     [progress, setProgress] = useState(0),
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1),
+    [routeSpeed, setRouteSpeed] = useState(0),
     [camera, setCamera] = useState("Chase"),
     [pitch, setPitch] = useState<number>(chaseCamera.pitch),
     [zoom, setZoom] = useState<number>(chaseCamera.zoom);
@@ -522,7 +545,7 @@ export default function NavigationApp() {
     }
   }, [loadedStyle, driving, route, progress, speed]);
   function vehicleCamera(
-    pos: { at: Coord; bearing: number },
+    pos: { at: Coord; bearing: number; motion?: VehicleMotion },
     dt: number,
     snap: boolean,
     framing?: ReturnType<typeof chaseFrame>,
@@ -530,7 +553,7 @@ export default function NavigationApp() {
     const m = map.current;
     if (!m?.getLayer("paper")) return;
     const eye = camera === "Hood";
-    const changed = car.current?.set(pos.at, pos.bearing, !eye);
+    const changed = car.current?.set(pos.at, pos.bearing, !eye, pos.motion, dt);
     if (camera === "Orbit") {
       if (changed) m.triggerRepaint();
       return;
@@ -540,7 +563,7 @@ export default function NavigationApp() {
       camera === "Top-down" ? 0 : (framing?.heading ?? pos.bearing);
     const headingStep =
       angleDelta(currentBearing, heading) *
-      (snap ? 1 : 1 - Math.exp(-dt / chaseCamera.headingDampingMs));
+      (snap ? 1 : 1 - Math.exp(-dt / vehicleSettings.tuning.cameraLag));
     const bearing =
       currentBearing +
       (snap
@@ -605,9 +628,37 @@ export default function NavigationApp() {
     record = false,
   ) {
     const pos = sample(r, p);
+    const previous = routeMotion.current;
+    const routeTurn = r.turns[pos.next];
+    const toTurn = routeTurn
+      ? r.offsets[routeTurn.begin_shape_index] - pos.d
+      : Infinity;
+    const direction = toTurn <= 46 ? turnDirection(routeTurn) : undefined;
+    const frameTime = Math.max(1 / 120, (dt * speed) / 1000);
+    const yaw =
+      benchmarkPose.current && !snap
+        ? angleDelta(benchmarkPose.current.bearing, pos.bearing)
+        : 0;
+    const advance = Math.max(0.01, pos.d - previous.travel);
+    routeMotion.current = {
+      speed: speedMps,
+      acceleration: snap
+        ? 0
+        : Math.max(-8, Math.min(5, (speedMps - previous.speed) / frameTime)),
+      steering: snap
+        ? 0
+        : Math.max(
+            -0.5,
+            Math.min(0.5, Math.atan((2.74 * yaw * Math.PI) / (180 * advance))),
+          ),
+      travel: pos.d,
+      time: elapsed.current,
+      signal: direction === "left" ? -1 : direction === "right" ? 1 : 0,
+      braking: speedMps === 0 && !snap,
+    };
     benchmarkPose.current = pos;
     vehicleCamera(
-      pos,
+      { ...pos, motion: routeMotion.current },
       dt,
       snap,
       camera === "Chase" ? chaseFrame(r, pos, pitch, zoom) : undefined,
@@ -637,19 +688,24 @@ export default function NavigationApp() {
     }
     frame(route, fraction.current, 0, true);
     if (!playing) return;
+    const routeClock = new FixedClock();
+    let previousTime = clock.current;
     let last = performance.now(),
       raf = 0,
       tick = 0;
     function step(now: number) {
-      const dt = Math.min(500, now - last);
+      const dt = Math.min(120, now - last);
       last = now;
-      const advance = (dt * speed) / 1000;
-      clock.current += advance;
-      elapsed.current += advance;
+      const alpha = routeClock.advance(dt / 1000, speed, (step) => {
+        previousTime = clock.current;
+        clock.current += step;
+        elapsed.current += step;
+      });
+      const drawTime = previousTime + (clock.current - previousTime) * alpha;
       const state = programmed
-        ? profileDistance(programmed, clock.current)
+        ? profileDistance(programmed, drawTime)
         : {
-            fraction: Math.min(1, clock.current / route.seconds),
+            fraction: Math.min(1, drawTime / route.seconds),
             holding: false,
             metresPerSecond: route.offsets.at(-1)! / route.seconds,
           };
@@ -659,11 +715,23 @@ export default function NavigationApp() {
         (f) => f > fraction.current && f <= state.fraction && f < 1,
       );
       fraction.current = stop ?? state.fraction;
-      frame(route, fraction.current, dt, false, state.metresPerSecond, true);
+      frame(
+        route,
+        fraction.current,
+        dt,
+        false,
+        state.fraction >= 1 ? 0 : state.metresPerSecond,
+        true,
+      );
       if (now - tick > 180 || fraction.current === 1 || stop !== undefined) {
         tick = now;
         setProgress(fraction.current);
         setHolding(state.holding);
+        setRouteSpeed(
+          stop !== undefined || fraction.current >= 1
+            ? 0
+            : state.metresPerSecond,
+        );
       }
       if (stop !== undefined) {
         clock.current = programmed
@@ -866,8 +934,15 @@ export default function NavigationApp() {
       },
       three,
     };
-    freeReturn.current = mode;
+    setFreeReturn(mode);
     freeCamera.current = camera;
+    freeResume.current = driving && playing;
+    freeSeed.current = {
+      heading: driving
+        ? (benchmarkPose.current?.bearing ?? m.getBearing())
+        : m.getBearing(),
+      speed: driving && playing ? routeMotion.current.speed : 0,
+    };
     freeOrigin.current =
       driving && route
         ? sample(route, fraction.current).at
@@ -885,31 +960,67 @@ export default function NavigationApp() {
     switchMode("Street");
   }
   function returnFromFree() {
+    const returning = freeReturn;
+    const position = roadDrive.current?.pose().at;
+    const journey = tour ?? routes[idx];
     setCamera(freeCamera.current);
-    switchMode(freeReturn.current);
+    switchMode(returning);
+    if (
+      (returning === "Drive" || returning === "Autonomous") &&
+      journey &&
+      position
+    ) {
+      let near = 12;
+      let progress: number | undefined;
+      for (let i = 1; i < journey.points.length; i++) {
+        const hit = projectPoint(
+          position,
+          journey.points[i - 1],
+          journey.points[i],
+        );
+        if (hit.gap >= near) continue;
+        near = hit.gap;
+        const distance =
+          journey.offsets[i - 1] +
+          hit.fraction * (journey.offsets[i] - journey.offsets[i - 1]);
+        progress = distance / journey.offsets.at(-1)!;
+      }
+      if (progress !== undefined) {
+        seek(journey, progress);
+        setPlaying(freeResume.current && progress < 1);
+      } else {
+        setMessage("Route paused · the manual drive left the planned route.");
+      }
+    }
   }
   const freeFrame = useEffectEvent((dt: number, snap: boolean) => {
     const drive = roadDrive.current;
     if (!drive) return;
     const movement = keys.current;
-    const accelerate = movement.has("w") || movement.has("arrowup");
-    const reverse = movement.has("s") || movement.has("arrowdown");
+    const touch = pedals.current.size ? [...pedals.current.values()] : [];
+    const held = (key: string) => movement.has(key) || touch.includes(key);
+    const accelerate = held("w") || held("arrowup");
+    const reverse = held("s") || held("arrowdown");
     const turn =
-      Number(movement.has("d") || movement.has("arrowright")) -
-      Number(movement.has("a") || movement.has("arrowleft"));
+      Number(held("d") || held("arrowright")) -
+      Number(held("a") || held("arrowleft"));
     const pose = drive.step(
       dt / 1000,
-      accelerate ? 1 : reverse ? -1 : pedal.current,
+      Number(accelerate) - Number(reverse),
       turn,
+      held(" "),
+      manualRate,
+      vehicleSettings.tuning,
     );
     vehicleCamera(pose, dt, snap);
     if (car.current) car.current.sensors.group.visible = false;
+    if (freeReturn === "Explore") elapsed.current = pose.motion.time;
     sensor.sample(
       pose.at,
       pose.bearing,
       pose.speed,
       elapsed.current,
-      freeReturn.current === "Explore",
+      freeReturn === "Explore",
     );
     return pose;
   });
@@ -918,12 +1029,11 @@ export default function NavigationApp() {
     const current = loadedStyle.map,
       ctrl = new AbortController();
     let raf = 0,
-      last = performance.now(),
+      last: number | undefined,
       previousReport = 0;
     function step(now: number) {
-      const dt = Math.min(80, now - last);
+      const dt = last === undefined ? 0 : Math.min(80, now - last);
       last = now;
-      if (freeReturn.current === "Explore") elapsed.current += dt / 1000;
       const pose = freeFrame(dt, false);
       if (pose && now - previousReport > 250) {
         previousReport = now;
@@ -939,7 +1049,8 @@ export default function NavigationApp() {
         roadDrive.current = new RoadDrive(
           features,
           freeStart,
-          current.getBearing(),
+          freeSeed.current.heading,
+          freeSeed.current.speed,
         );
         freeFrame(0, true);
         raf = requestAnimationFrame(step);
@@ -964,12 +1075,16 @@ export default function NavigationApp() {
       "arrowleft",
       "arrowdown",
       "arrowright",
+      " ",
     ]);
     const down = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       if (
         !valid.has(key) ||
         textInput(e.target) ||
+        (key === " " &&
+          e.target instanceof HTMLElement &&
+          !!e.target.closest("button")) ||
         e.ctrlKey ||
         e.metaKey ||
         e.altKey
@@ -981,7 +1096,7 @@ export default function NavigationApp() {
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
     const clear = () => {
       keys.current.clear();
-      pedal.current = 0;
+      pedals.current.clear();
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -1095,8 +1210,13 @@ export default function NavigationApp() {
             session={gameSession}
             start={gameStart}
             show={panel}
-            draw={(at, bearing) => {
-              car.current?.set(at, bearing);
+            rate={manualRate}
+            changeRate={setManualRate}
+            settings={vehicleSettings}
+            changeSettings={tuneVehicle}
+            draw={(at, bearing, motion, dt) => {
+              if (car.current?.set(at, bearing, true, motion, dt))
+                ready.triggerRepaint();
               if (car.current) car.current.sensors.group.visible = false;
             }}
           />
@@ -1124,7 +1244,11 @@ export default function NavigationApp() {
             </div>
           )}
           {mode === "Street" && (
-            <button onClick={returnFromFree}>Return to map</button>
+            <button onClick={returnFromFree}>
+              {freeReturn === "Drive" || freeReturn === "Autonomous"
+                ? "Return to route"
+                : "Return to map"}
+            </button>
           )}
           {mode === "Optimization" && (
             <button onClick={() => switchMode("Route")}>Back to route</button>
@@ -1349,6 +1473,9 @@ export default function NavigationApp() {
                   setPlaying(true);
                 }}
               />
+              <output aria-label="Vehicle speed">
+                {playing ? Math.round(routeSpeed * 2.23694) : 0} mph
+              </output>
               <label>
                 Speed
                 <select
@@ -1362,6 +1489,13 @@ export default function NavigationApp() {
                   ))}
                 </select>
               </label>
+              <button
+                aria-pressed={speed === 8}
+                onClick={() => setSpeed(speed === 8 ? 1 : 8)}
+              >
+                Fast preview
+              </button>
+              <VehicleOptions value={vehicleSettings} change={tuneVehicle} />
               <label>
                 Camera
                 <select
@@ -1373,7 +1507,7 @@ export default function NavigationApp() {
                   ))}
                 </select>
               </label>
-              <button onClick={startFree}>Free drive</button>
+              <button onClick={startFree}>Take manual control</button>
               {attributes?.route === route && attributes.profile === null && (
                 <small>
                   Using the routing estimate while mapped road controls are
@@ -1459,8 +1593,12 @@ export default function NavigationApp() {
           )}
           {mode === "Street" && (
             <>
-              <small>Road-snapped free drive · WASD or arrow keys</small>
+              <small>
+                Road-snapped free drive · WASD or arrows · Space to brake
+              </small>
               <output>{freeReadout}</output>
+              <DriveRate value={manualRate} change={setManualRate} />
+              <VehicleOptions value={vehicleSettings} change={tuneVehicle} />
               <label>
                 Camera
                 <select
@@ -1472,29 +1610,40 @@ export default function NavigationApp() {
                   ))}
                 </select>
               </label>
-              <div className="context-tabs">
+              <div
+                className="context-tabs"
+                aria-label="Manual driving controls"
+              >
                 {[
-                  ["Reverse", -1],
-                  ["Drive", 1],
-                ].map(([label, value]) => (
+                  ["Steer left", "a", "←"],
+                  ["Reverse", "s", "Reverse"],
+                  ["Brake", " ", "Brake"],
+                  ["Drive", "w", "Drive"],
+                  ["Steer right", "d", "→"],
+                ].map(([label, key, text]) => (
                   <button
                     key={label}
+                    aria-label={label}
+                    style={{ touchAction: "none" }}
                     onPointerDown={(e) => {
                       e.currentTarget.setPointerCapture(e.pointerId);
-                      pedal.current = Number(value);
+                      pedals.current.set(e.pointerId, key);
                     }}
-                    onLostPointerCapture={() => {
-                      pedal.current = 0;
+                    onLostPointerCapture={(e) => {
+                      pedals.current.delete(e.pointerId);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === " " || e.key === "Enter")
-                        pedal.current = Number(value);
+                        keys.current.add(key);
                     }}
                     onKeyUp={() => {
-                      pedal.current = 0;
+                      keys.current.delete(key);
+                    }}
+                    onBlur={() => {
+                      keys.current.delete(key);
                     }}
                   >
-                    {label}
+                    {text}
                   </button>
                 ))}
               </div>

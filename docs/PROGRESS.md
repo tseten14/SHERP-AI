@@ -47,3 +47,13 @@ The South Main to Hill Street drive used live Valhalla at 1×. The turn cue appe
 - The connected Supabase account lists `Database-Geolocation`, but the checkout has no verified hosted target. Hosted load and application tile cutover are pending.
 
 **Exact next step.** Confirm the hosted Supabase project name or ref, provide the connection through ignored dotenv configuration, and verify the target schema read-only. Continue Stage 2 publication and source intake before Stage 3.
+
+## Stage 3 · Car and driving controller verified
+
+- The user advanced to the car stage while the hosted Stage 2 target remained unconfirmed. The Stage 2 local inventory and preview are available for future publication.
+- The original 61 KiB GLB has paint, rolling and steering wheels, body motion, responsive brake lamps, turn indicators and a soft shadow. The fallback uses procedural geometry. Vehicle settings and paint persist in browser storage.
+- Street and Game Mode share fixed 30 Hz road-guided dynamics with interpolation, speed limits, corner braking and 1×–8× controls. Navigate uses interpolated speeds, a speed readout, 8× Fast preview and nearby rejoining after manual takeover.
+- Production and 31 Playwright tests passed, including 30/60/120 Hz invariance, braking and reversing, a rounded junction, manual takeover and blocked-GLB operation. The live Hill Street drive preserved the cue and car framing. On matched fresh runs the p95 frame interval was 33.4 ms before and after. [Stage 3 measurements and screenshots](map/vehicle-stage-three.md)
+- Drive paths use road geometry and mapped control stops. Lane centerlines, phase-aware signals, rerouting after detours and the full traffic simulation are pending Stage 5.
+
+**Exact next step.** On “continue,” start Stage 4 with the matched camera captures, the original Reality palette, road legibility, the Data overlay and distance-based detail. Obtain the approved Supabase project before hosted Stage 2 publication.

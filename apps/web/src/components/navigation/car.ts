@@ -196,7 +196,7 @@ export function vehicle() {
       at: Coord | null,
       bearing = 0,
       showBody = true,
-      motion = parkedMotion,
+      motion: VehicleMotion = parkedMotion,
       dt = 0,
     ) {
       const moved = at

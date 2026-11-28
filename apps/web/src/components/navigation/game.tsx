@@ -9,6 +9,12 @@ import { cityClasses, citySource } from "./city-objects";
 import { tileObjects } from "./use-city-sensor";
 import { GAME_RADIUS, type Detection } from "./city-sensor";
 import { RoadDrive } from "./free-drive";
+import type { VehicleMotion } from "./vehicle/motion";
+import {
+  DriveRate,
+  VehicleOptions,
+  type VehicleSettings,
+} from "./vehicle/settings";
 import { angleDelta, drivingFeatures } from "./drive-model";
 import { distance, places, type Coord } from "./routes";
 import { CityObjectDetails } from "./city-panel";
@@ -49,13 +55,21 @@ export function Game({
   session,
   start,
   show,
+  rate,
+  changeRate,
+  settings,
+  changeSettings,
   draw,
 }: {
   map: CityMap;
   session: ReturnType<typeof newSession>;
   start: Coord | null;
   show: boolean;
-  draw: (at: Coord, bearing: number) => void;
+  rate: number;
+  changeRate: (rate: number) => void;
+  settings: VehicleSettings;
+  changeSettings: (settings: VehicleSettings) => void;
+  draw: (at: Coord, bearing: number, motion: VehicleMotion, dt: number) => void;
 }) {
   const [scan, setScan] = useState(false),
     [log, setLog] = useState(false),
@@ -70,6 +84,18 @@ export function Game({
     inspecting = useRef(false),
     drive = useRef<RoadDrive | null>(null);
   const paint = useEffectEvent(draw);
+  const advance = useEffectEvent(
+    (car: RoadDrive, dt: number, input: Set<string>) =>
+      car.step(
+        dt,
+        Number(input.has("up")) - Number(input.has("down")),
+        Number(input.has("right")) - Number(input.has("left")),
+        input.has("brake"),
+        rate,
+        settings.tuning,
+      ),
+  );
+  const cameraLag = useEffectEvent(() => settings.tuning.cameraLag);
   const boot = useEffectEvent(
     () => session.pose ?? { at: start ?? places[3].at, bearing: 0 },
   );
@@ -280,17 +306,13 @@ export function Game({
         last = now;
         const keys = new Set(held.current.values()),
           old = car.pose(),
-          pose = car.step(
-            dt,
-            Number(keys.has("up")) - Number(keys.has("down")),
-            Number(keys.has("right")) - Number(keys.has("left")),
-            keys.has("brake"),
-          );
+          pose = advance(car, dt, keys);
         session.metres += distance(old.at, pose.at);
         displayHeading +=
-          angleDelta(displayHeading, pose.bearing) * (1 - Math.exp(-dt * 8));
+          angleDelta(displayHeading, pose.bearing) *
+          (1 - Math.exp((-dt * 1000) / cameraLag()));
         session.pose = pose;
-        paint(pose.at, displayHeading);
+        paint(pose.at, pose.bearing, pose.motion, dt * 1000);
         if (
           !inspecting.current &&
           (stamp === 0 ||
@@ -500,7 +522,13 @@ export function Game({
               <button onClick={() => exportLog("geojson")}>GeoJSON</button>
             </>
           ) : (
-            <small>Arrows or WASD to drive · Space to brake · G to scan</small>
+            <>
+              <small>
+                Arrows or WASD to drive · Space to brake · G to scan
+              </small>
+              <DriveRate value={rate} change={changeRate} />
+              <VehicleOptions value={settings} change={changeSettings} />
+            </>
           )}
           <div>
             <button onClick={recenter}>Recenter car</button>{" "}

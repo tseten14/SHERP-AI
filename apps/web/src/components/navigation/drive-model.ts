@@ -29,10 +29,10 @@ type Segment = {
 export type RoadSegment = Segment;
 const defaults: Record<string, number> = {
   motorway: 65,
-  trunk: 45,
+  trunk: 35,
   primary: 35,
-  secondary: 30,
-  tertiary: 30,
+  secondary: 35,
+  tertiary: 35,
   residential: 25,
   living_street: 15,
   service: 15,
@@ -151,7 +151,7 @@ type Control = {
   id: string;
 };
 export type DriveProfile = {
-  samples: { metres: number; seconds: number }[];
+  samples: { metres: number; seconds: number; speed: number }[];
   controls: Control[];
   seconds: number;
   metres: number;
@@ -222,9 +222,19 @@ export function buildDriveProfile(
             (other) => other.kind === entry.kind && entry.at - other.at < 14,
           ),
     );
-  const breaks = new Set<number>([0, metres, ...ordered.map((c) => c.at)]);
+  const stops = new Set([
+    0,
+    metres,
+    ...ordered.filter((c) => c.kind !== "crossing").map((c) => c.at),
+  ]);
+  const breaks = new Set<number>([...stops, ...ordered.map((c) => c.at)]);
   for (let metre = 8; metre < metres; metre += 8) breaks.add(metre);
-  const nodes = [...breaks].sort((a, b) => a - b);
+  const sorted = [...breaks].sort((a, b) => a - b);
+  const nodes = sorted.flatMap((d, i) =>
+    i > 0 && stops.has(d) && stops.has(sorted[i - 1])
+      ? [(sorted[i - 1] + d) / 2, d]
+      : [d],
+  );
   const limits = nodes.map((d) => {
     const at = sample(route, d / metres),
       before = sample(route, Math.max(0, d - 10) / metres),
@@ -253,7 +263,7 @@ export function buildDriveProfile(
           : Math.max(0.6, Math.sqrt(4.4 * gap)),
       );
     }
-    return d === 0 || d === metres ? 0.6 : limit;
+    return stops.has(d) ? 0 : limit;
   });
   for (let i = 1; i < nodes.length; i++)
     limits[i] = Math.min(
@@ -266,13 +276,13 @@ export function buildDriveProfile(
       Math.sqrt(limits[i + 1] ** 2 + 5 * (nodes[i + 1] - nodes[i])),
     );
   let seconds = 0;
-  const samples = [{ metres: 0, seconds: 0 }];
+  const samples = [{ metres: 0, seconds: 0, speed: 0 }];
   for (let i = 1; i < nodes.length; i++) {
     seconds += (2 * (nodes[i] - nodes[i - 1])) / (limits[i] + limits[i - 1]);
-    samples.push({ metres: nodes[i], seconds });
+    samples.push({ metres: nodes[i], seconds, speed: limits[i] });
     if (ordered.some((c) => c.at === nodes[i] && c.kind !== "crossing")) {
       seconds += 2.5;
-      samples.push({ metres: nodes[i], seconds });
+      samples.push({ metres: nodes[i], seconds, speed: 0 });
     }
   }
   return { samples, seconds, metres, controls: ordered };
@@ -289,14 +299,16 @@ export function profileDistance(profile: DriveProfile, seconds: number) {
   }
   const a = items[left],
     b = items[right];
-  const fraction = Math.max(
-    0,
-    Math.min(1, (seconds - a.seconds) / (b.seconds - a.seconds || 1)),
-  );
+  if (seconds >= profile.seconds)
+    return { fraction: 1, holding: false, metresPerSecond: 0 };
+  const duration = b.seconds - a.seconds;
+  const elapsed = Math.max(0, Math.min(duration, seconds - a.seconds));
+  const speed = a.speed + (b.speed - a.speed) * (elapsed / (duration || 1));
+  const metres = a.metres + (a.speed + speed) * 0.5 * elapsed;
   return {
-    fraction: (a.metres + (b.metres - a.metres) * fraction) / profile.metres,
-    holding: a.metres === b.metres,
-    metresPerSecond: (b.metres - a.metres) / (b.seconds - a.seconds || 1),
+    fraction: Math.min(1, metres / profile.metres),
+    holding: duration > 0 && a.metres === b.metres,
+    metresPerSecond: speed,
   };
 }
 export function profileTime(profile: DriveProfile, progress: number) {
@@ -311,9 +323,11 @@ export function profileTime(profile: DriveProfile, progress: number) {
   }
   const a = items[left],
     b = items[right];
-  return (
-    a.seconds +
-    (b.seconds - a.seconds) *
-      Math.max(0, Math.min(1, (d - a.metres) / (b.metres - a.metres || 1)))
+  const partial = Math.max(0, Math.min(b.metres - a.metres, d - a.metres));
+  if (!partial) return a.seconds;
+  const acceleration = (b.speed - a.speed) / (b.seconds - a.seconds);
+  const speed = Math.sqrt(
+    Math.max(0, a.speed ** 2 + 2 * acceleration * partial),
   );
+  return a.seconds + (2 * partial) / (a.speed + speed);
 }
