@@ -5,11 +5,13 @@ import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
 import dynamic from "next/dynamic";
-import { cityStyle } from "./style";
+import { cityStyle, outsideLocalBuildings } from "./style";
 import type { vehicle } from "./car";
 
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
 import { JourneyPlayback } from "./journey-playback";
+import { chaseCamera, chaseFrame } from "./chase-camera";
+import { turnGuide } from "./turn-guidance";
 import { streetCamera } from "./street-camera";
 import {
   cityHitLayers,
@@ -85,6 +87,7 @@ export default function NavigationApp() {
   const host = useRef<HTMLDivElement>(null),
     shell = useRef<HTMLDivElement>(null),
     map = useRef<CityMap | null>(null),
+    benchmarkPose = useRef<ReturnType<typeof sample> | null>(null),
     car = useRef<ReturnType<typeof vehicle> | null>(null);
   const [loadedStyle, setLoadedStyle] = useState<{ map: CityMap } | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
@@ -202,12 +205,23 @@ export default function NavigationApp() {
           ready.setLayoutProperty(
             layer,
             "visibility",
-            visibleCity[group] && (group !== "buildings" || three)
+            visibleCity[group] && (group !== "buildings" || (three && !driving))
               ? "visible"
               : "none",
           );
       }
-  }, [ready, visibleCity, three]);
+    ready.setFilter("buildings", driving ? null : outsideLocalBuildings);
+    ready.setLayoutProperty(
+      "buildings",
+      "visibility",
+      three && (!driving || visibleCity.buildings) ? "visible" : "none",
+    );
+    ready.setPaintProperty(
+      "buildings",
+      "fill-extrusion-opacity",
+      driving ? 1 : 0.92,
+    );
+  }, [ready, visibleCity, three, driving]);
   const [carReady, setCarReady] = useState(false);
   useEffect(() => {
     const m = loadedStyle?.map;
@@ -245,8 +259,8 @@ export default function NavigationApp() {
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1),
     [camera, setCamera] = useState("Chase"),
-    [pitch, setPitch] = useState(66),
-    [zoom, setZoom] = useState(19);
+    [pitch, setPitch] = useState<number>(chaseCamera.pitch),
+    [zoom, setZoom] = useState<number>(chaseCamera.zoom);
   const selected = useRef<Coord | null>(null);
   const [inspect, setInspect] = useState(""),
     [hover, setHover] = useState("");
@@ -305,6 +319,8 @@ export default function NavigationApp() {
           [-83.45, 42.5],
         ],
         maxPitch: 85,
+        maxTileCacheZoomLevels: 8,
+        cancelPendingTileRequestsWhileZooming: false,
         maxZoom: 24,
         pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       });
@@ -317,6 +333,12 @@ export default function NavigationApp() {
       return;
     }
     map.current = m;
+    if (["localhost", "127.0.0.1"].includes(window.location.hostname))
+      window.dispatchEvent(
+        new CustomEvent("map-drive-benchmark", {
+          detail: { map: m, pose: () => benchmarkPose.current },
+        }),
+      );
     m.addControl(new maplibregl.NavigationControl(), "bottom-right");
     if (shell.current)
       m.addControl(
@@ -440,7 +462,6 @@ export default function NavigationApp() {
       "line-opacity",
       style === "Satellite" ? 0.4 : 1,
     );
-    m.setLayoutProperty("buildings", "visibility", three ? "visible" : "none");
   }, [style, three, loadedStyle]);
   useEffect(() => {
     const m = loadedStyle?.map;
@@ -466,28 +487,45 @@ export default function NavigationApp() {
     if (mode !== "Explore" && mode !== "Map Lab")
       update(map.current, "selected", empty);
   }, [mode]);
-  const percent = Math.round(progress * 10000) / 100;
+  const activeGuide = driving && route ? turnGuide(route, progress) : undefined;
+  const guideKey = activeGuide?.id;
+  const drawGuide = useEffectEvent((m: CityMap) =>
+    update(m, "turn-guide", activeGuide?.data ?? empty),
+  );
+  useEffect(() => {
+    if (loadedStyle?.map === map.current && loadedStyle?.map)
+      drawGuide(loadedStyle.map);
+  }, [loadedStyle, route, guideKey]);
+
   useEffect(() => {
     const m = loadedStyle?.map;
-    if (m && m === map.current && m.getLayer("path-line"))
+    if (!m || m !== map.current || !m.getLayer("path-line")) return;
+    const total = route?.offsets.at(-1) ?? 0;
+    // Allow for hood length plus progress quantization between React updates.
+    const ahead = Math.max(
+      0.00001,
+      Math.min(0.99999, progress + (total ? (4.5 + 2 * speed) / total : 0)),
+    );
+    for (const [id, color] of [
+      ["path-line", "#1679db"],
+      ["route-casing", "#133948"],
+    ]) {
       m.setPaintProperty(
-        "path-line",
+        id,
         "line-gradient",
-        driving
-          ? [
-              "step",
-              ["line-progress"],
-              "#a5bdbb",
-              Math.max(0.00001, percent / 100),
-              "#1679db",
-            ]
-          : undefined,
+        !driving
+          ? undefined
+          : progress >= 1
+            ? ["rgba", 0, 0, 0, 0]
+            : ["step", ["line-progress"], "rgba(0,0,0,0)", ahead, color],
       );
-  }, [loadedStyle, driving, percent]);
+    }
+  }, [loadedStyle, driving, route, progress, speed]);
   function vehicleCamera(
     pos: { at: Coord; bearing: number },
     dt: number,
     snap: boolean,
+    framing?: ReturnType<typeof chaseFrame>,
   ) {
     const m = map.current;
     if (!m?.getLayer("paper")) return;
@@ -497,13 +535,30 @@ export default function NavigationApp() {
       if (changed) m.triggerRepaint();
       return;
     }
-    const heading = camera === "Top-down" ? 0 : pos.bearing;
     const currentBearing = m.getBearing();
-    const turn = angleDelta(currentBearing, heading);
+    const heading =
+      camera === "Top-down" ? 0 : (framing?.heading ?? pos.bearing);
+    const headingStep =
+      angleDelta(currentBearing, heading) *
+      (snap ? 1 : 1 - Math.exp(-dt / chaseCamera.headingDampingMs));
     const bearing =
-      snap || Math.abs(turn) < 0.01
-        ? heading
-        : currentBearing + turn * (1 - Math.exp(-dt / 290));
+      currentBearing +
+      (snap
+        ? headingStep
+        : Math.max(
+            -chaseCamera.maxHeadingStep,
+            Math.min(chaseCamera.maxHeadingStep, headingStep),
+          ));
+    const ease = snap ? 1 : 1 - Math.exp(-dt / chaseCamera.framingDampingMs);
+    const targetPitch =
+      camera === "Top-down"
+        ? 0
+        : (framing?.pitch ?? (street ? streetChasePitch : pitch));
+    const targetZoom = framing?.zoom ?? zoom;
+    const targetLead =
+      m.getCanvas().clientHeight *
+      (framing?.lead ?? chaseCamera.leadScreenFraction);
+    const currentLead = m.getPadding().top ?? 0;
     const view = eye
       ? {
           ...streetCamera(m, pos.at, bearing),
@@ -512,10 +567,10 @@ export default function NavigationApp() {
       : {
           center: pos.at,
           bearing,
-          pitch: camera === "Top-down" ? 0 : street ? streetChasePitch : pitch,
-          zoom,
+          pitch: m.getPitch() + (targetPitch - m.getPitch()) * ease,
+          zoom: m.getZoom() + (targetZoom - m.getZoom()) * ease,
           padding: {
-            top: Math.round(m.getContainer().clientHeight * 0.33),
+            top: currentLead + (targetLead - currentLead) * ease,
             left: 0,
             right: 0,
             bottom: 0,
@@ -523,15 +578,18 @@ export default function NavigationApp() {
         };
     const center = m.getCenter();
     const at = maplibregl.LngLat.convert(view.center ?? pos.at);
-    const padding = m.getPadding();
-    // Center round-trips through the projection, so allow sub-centimeter noise.
+    // Allow sub-centimetre projection noise when a parked camera has settled.
     if (
       !snap &&
       Math.abs(center.lng - at.lng) < 1e-8 &&
       Math.abs(center.lat - at.lat) < 1e-8 &&
-      Math.abs(angleDelta(currentBearing, bearing)) < 0.001 &&
-      Math.abs(m.getPitch() - (view.pitch ?? m.getPitch())) < 0.001 &&
-      padding.top === view.padding.top
+      Math.abs(angleDelta(currentBearing, heading)) < 0.01 &&
+      Math.abs(
+        m.getPitch() - (eye ? (view.pitch ?? m.getPitch()) : targetPitch),
+      ) < 0.01 &&
+      Math.abs(m.getZoom() - (eye ? (view.zoom ?? m.getZoom()) : targetZoom)) <
+        0.001 &&
+      Math.abs(currentLead - (eye ? 0 : targetLead)) < 0.25
     ) {
       if (changed) m.triggerRepaint();
       return;
@@ -547,7 +605,13 @@ export default function NavigationApp() {
     record = false,
   ) {
     const pos = sample(r, p);
-    vehicleCamera(pos, dt, snap);
+    benchmarkPose.current = pos;
+    vehicleCamera(
+      pos,
+      dt,
+      snap,
+      camera === "Chase" ? chaseFrame(r, pos, pitch, zoom) : undefined,
+    );
     if (car.current) {
       car.current.sensors.group.visible = mode === "Autonomous";
       if (mode === "Autonomous") {
@@ -782,8 +846,8 @@ export default function NavigationApp() {
     setProgress(0);
     resetDrive();
     setCamera("Chase");
-    setPitch(66);
-    setZoom(19);
+    setPitch(chaseCamera.pitch);
+    setZoom(chaseCamera.zoom);
     setThree(true);
     switchMode(perception ? "Autonomous" : "Drive");
     setPlaying(true);
@@ -811,8 +875,8 @@ export default function NavigationApp() {
     setFreeStart(freeOrigin.current);
     setFreeReadout("Finding the nearest mapped road…");
     setCamera("Chase");
-    setPitch(66);
-    setZoom(19);
+    setPitch(chaseCamera.pitch);
+    setZoom(chaseCamera.zoom);
     setThree(true);
     if (!driving) {
       elapsed.current = 0;
@@ -1485,8 +1549,8 @@ export default function NavigationApp() {
               setThree(true);
               if (driving) {
                 setCamera("Chase");
-                setZoom(19);
-                setPitch(66);
+                setZoom(chaseCamera.zoom);
+                setPitch(chaseCamera.pitch);
                 if (camera === "Chase" && zoom === 19 && pitch === 66 && route)
                   move(route, fraction.current, 0, true);
               } else if (mode === "Street" && map.current) {
@@ -1524,6 +1588,20 @@ export default function NavigationApp() {
             {three ? "Switch to 2D" : "Switch to 3D"}
           </button>
         </div>
+        {activeGuide?.direction && !activeGuide.passed && (
+          <div
+            className="nav-maneuver-cue"
+            aria-label={`Turn ${activeGuide.direction}`}
+          >
+            <span aria-hidden="true">
+              {activeGuide.direction === "left" ? "↰" : "↱"}
+            </span>
+            {activeGuide.street && <strong>{activeGuide.street}</strong>}
+            <small>
+              {Math.max(0, Math.round(activeGuide.turnDistance ?? 0))} m
+            </small>
+          </div>
+        )}
         {driving && route && ["Chase", "Hood", "Orbit"].includes(camera) && (
           <RouteInset route={route} progress={progress} />
         )}

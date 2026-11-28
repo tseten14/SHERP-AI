@@ -707,3 +707,35 @@ body:has(.nav-app) > main {
     bottom: 64px;
   }
 }
+
+.nav-maneuver-cue {
+  position: absolute;
+  inset: 1rem auto auto 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(20rem, 85%);
+  padding: 0.3rem 0.75rem;
+  border: 1px solid #60775c;
+  border-radius: 0.45rem;
+  background: #15281e;
+  color: #f9ffdf;
+  pointer-events: none;
+}
+
+.nav-maneuver-cue span {
+  color: #ddfa62;
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.nav-maneuver-cue small {
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .nav-maneuver-cue {
+    inset-block-start: 4.4rem;
+  }
+}

@@ -80,6 +80,52 @@ function addOverlay(map: CityMap, id: string) {
     data: empty,
     lineMetrics: id === "path",
   });
+  if (id === "turn-guide") {
+    map.addLayer({
+      id: "turn-arrow-casing",
+      type: "line",
+      source: id,
+      filter: ["==", ["get", "kind"], "shaft"],
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#153928", "line-width": 10 },
+    });
+    map.addLayer({
+      id: "turn-arrow",
+      type: "line",
+      source: id,
+      filter: ["==", ["get", "kind"], "shaft"],
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#ddfa62", "line-width": 7 },
+    });
+    map.addLayer({
+      id: "turn-tip",
+      type: "fill",
+      source: id,
+      filter: ["==", ["get", "kind"], "tip"],
+      paint: { "fill-color": "#ddfa62", "fill-outline-color": "#153928" },
+    });
+    map.addLayer({
+      id: "turn-street",
+      type: "symbol",
+      source: id,
+      filter: ["==", ["get", "kind"], "label"],
+      layout: {
+        "text-field": ["get", "street"],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 16,
+        "text-anchor": "left",
+        "text-offset": [0.2, 0],
+        "text-allow-overlap": true,
+        "text-ignore-placement": true,
+      },
+      paint: {
+        "text-color": "#143623",
+        "text-halo-color": "#f9ffdf",
+        "text-halo-width": 2.5,
+      },
+    });
+    return;
+  }
   if (id === "sensed") {
     map.addLayer({
       id: "sensed-ring",
