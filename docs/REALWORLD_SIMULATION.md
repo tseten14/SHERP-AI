@@ -30,13 +30,13 @@ Reviewed the [upstream source at 2c42aa2](https://github.com/perezjoan/opengeowo
 2. A worker requests a bounded square in a metric frame, extending the selected radius in each cardinal direction. Ann Arbor uses a read-only PostGIS query or bundled archive. The local view includes the selected lidar corrections. Global coverage uses OpenFreeMap's OpenMapTiles layers.
 3. The worker acquires the elevation tiles and builds a terrain grid, geometry batches, road centrelines and collision rings. The rendering and ground queries sample the same grid triangles. Input is local metres with X east, Y up, Z south. Each generated world has a fresh geographic origin.
 4. The main thread uploads the transferred buffers to Three.js, builds a spatial index and synchronizes the camera, player, vehicle and minimap. The route uses SherpAI's existing adapter and interpolates positions on its polyline. The short heading chord smooths turns while retaining road positions.
-5. A radius change or nearby-area request replaces the active scene and disposes its buffers. Graphics presets cap drawing resolution and change vegetation density and view distance. Visibility also uses Three.js frustum culling. The status panel reports source, terrain fallback, render estimates and truncation.
+5. A radius change replaces the scene. During travel, the worker prepares the next overlapping scene in the background and the renderer disposes the outgoing geometry after the handoff. Graphics presets cap drawing resolution and change vegetation density and view distance. Visibility also uses Three.js frustum culling. The status panel reports source, terrain fallback, render estimates and truncation.
 
 OpenStreetMap supplies mapped geometry under the ODbL. OpenFreeMap and OpenMapTiles are credited when serving tile data. In Ann Arbor, the city tree inventory supplies mapped trees and USGS 3DEP supplies the pilot building-height derivation. Explicit OSM height tags are reported separately from lidar-derived heights and estimated or unspecified values. The [AWS Terrain Tiles dataset](https://registry.opendata.aws/terrain-tiles/) has source-specific attribution and vertical datums. The simulator shows metres above its rendered ground, and it identifies flat-ground fallback. Road widths, facades, some roof dimensions and model scale are illustrative. Route playback offers road-level guidance.
 
 ## Current bounds
 
-- The scene moves between bounded reconstructions. There is no continuous world streaming or floating-origin rebase during active movement. A route must fit inside the loaded scene.
+- World loading uses overlapping bounded reconstructions with a local origin per window. The app still fetches and builds each window as a unit. Independent feature and mesh tile caching and long-session memory verification are pending.
 - Global imagery and routing, national terrain/roof providers, lane guidance, bridge-grade driving and tunnel interiors are pending. The bridge deck is an approximate rendering offset. Motion currently follows sampled ground, and navigation uses the routing provider's overall time rather than a speed profile.
 - Physics handles terrain, building footprint/height volumes and courtyards. It approximates pitched roofs with their maximum height for collision and does not model moving traffic or suspension.
 - The minimap shows loaded road geometry, pose and route. Broader POI search on the minimap, voice guidance, persistent tiles, exports, weather effects and AI commands are pending.
@@ -79,3 +79,11 @@ Live browser verification opened Azalea at 312 South Main Street, used it as a d
 
 - Main Street [before](screens/realworld-detail-main-before.png) and [after](screens/realworld-detail-main-after.png)
 - State Street [before](screens/realworld-detail-state-before.png) and [after](screens/realworld-detail-state-after.png)
+
+## Directional scene loading and longer routes
+
+Drone, Walk, Drive and active Navigate sessions request the next overlapping window in the direction of motion. During Navigate, the lookahead follows the route. Terrain and inventory requests run in the worker, and the prior geometry stays visible while the renderer prepares the replacement. A window handoff rebases the camera and both simulation poses in the same move. Local elevation changes preserve the actor's height above ground. The minimap uses the geographic position so its player marker remains aligned after rebasing.
+
+Routes can begin outside the initial scene. The worker loads the route origin and then prepares subsequent windows during playback. The 3D ribbon is clipped to each window while the minimap retains the complete route. If a new window is late, playback holds position and progress at the loaded boundary. A failed request leaves the current area available and retries after a short delay when needed.
+
+Chrome verification completed the live 1.562 km route from Main Street downtown to Michigan Stadium at 8× with a 250 m radius. It visited 12 windows and reached 100% progress without a reset. A separate Drone check automatically loaded the next area while flying with a 100 m radius. [Route screenshot](screens/realworld-streamed-route.png)

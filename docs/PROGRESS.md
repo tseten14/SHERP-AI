@@ -72,3 +72,10 @@ The South Main to Hill Street drive used live Valhalla at 1×. The turn cue appe
 The user directed the flagship experience to a separate route and asked to preserve the original map. The former Stage 4 visual change to the existing map is outside this release. The new route has its own native Three.js scene, worker, inputs and collision state. It reads laptop PostGIS or the bundled archive, uses OpenFreeMap outside Ann Arbor, and calls the unchanged Ann Arbor routing API.
 
 **Next step.** Continue in the independent RealWorld route with progressive tile loading along the direction of travel, then route corridors larger than the pilot scene. The [implementation guide](REALWORLD_SIMULATION.md) records the upstream audit and pilot limits.
+
+## RealWorld Simulation · Neighborhood detail and streamed routes
+
+- `e0bcead` adds mapped place labels, selection and sharper graphics on the separate RealWorld screen. The original map toolbar links to the screen next to Explore.
+- The viewer now loads overlapping windows during travel and plays Ann Arbor routes beyond the starting scene. The browser completed a live 1.562 km route and verified automatic Drone loading. [Implementation and verification](REALWORLD_SIMULATION.md#directional-scene-loading-and-longer-routes)
+
+**Next step.** Replace repeated whole-window reconstruction with reusable geographic mesh tiles and measure memory and handoff performance over long sessions. Keep that work in RealWorld.

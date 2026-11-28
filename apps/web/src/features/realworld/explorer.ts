@@ -11,6 +11,7 @@ import { wheelbase } from "@/components/navigation/vehicle/model";
 import { clamp, frame, type Coord, type Mode, type XY } from "./geo";
 import { Physics, roadSpawn } from "./physics";
 import { SceneView, type Layers, type Quality } from "./render";
+import { clipRoute, nextWindow } from "./streaming";
 import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
 
@@ -28,7 +29,6 @@ export type Snapshot = {
   triangles: number;
   drawCalls: number;
   objects: number;
-  edge: boolean;
 };
 type Moving = "Drone" | "Walk" | "Drive" | "Navigate";
 const cameras: Record<Moving, string[]> = {
@@ -107,13 +107,19 @@ export class Explorer {
     r: number;
     b: number;
   }[] = [];
-  private routeLabels: [number, number, number][] = [];
+  private waitingStart?: Coord;
+  private lastPrefetch = 0;
+  private routeLabels: ([number, number, number] | null)[] = [];
 
   constructor(
     canvas: HTMLCanvasElement,
     private readonly onFrame: (value: Snapshot) => void,
     private readonly onCamera: (value: string) => void,
     private readonly onLabels: (value: ScreenPlace[]) => void,
+    private readonly requestWindow: (
+      at: Coord,
+      radius: World["radius"],
+    ) => void,
   ) {
     this.view = new SceneView(canvas);
     const signal = this.hooks.signal;
@@ -221,6 +227,116 @@ export class Explorer {
     this.applyGraphics();
   }
 
+  streamWorld(world: World) {
+    if (!this.world || this.mode === "Overview") return false;
+    if (world.originElevation === null && this.world.originElevation !== null)
+      throw Error("Elevation for the next area is unavailable.");
+    const local = frame(world.center);
+    const current = local.toLocal(this.local.toGeo(this.pose.x, this.pose.z));
+    const origin = this.waitingStart && local.toLocal(this.waitingStart);
+    const covers = ([x, z]: XY) =>
+      Math.max(Math.abs(x), Math.abs(z)) < world.radius - 4;
+    if (origin ? !covers(origin) : !covers(current)) return false;
+    if (origin) {
+      this.world = world;
+      this.local = local;
+      this.physics = new Physics(world.colliders);
+      this.view.setWorld(world);
+      this.reset();
+    } else {
+      const oldGround = this.floor(this.pose.x, this.pose.z);
+      const dy = surfaceAt(world.grid, ...current) - oldGround;
+      const shift = new Vector3(
+        current[0] - this.pose.x,
+        dy,
+        current[1] - this.pose.z,
+      );
+      const rebase = (pose: Pose) => {
+        const [x, z] = local.toLocal(this.local.toGeo(pose.x, pose.z));
+        return {
+          ...pose,
+          x,
+          z,
+          y:
+            surfaceAt(world.grid, x, z) + (pose.y - this.floor(pose.x, pose.z)),
+        };
+      };
+      this.pose = rebase(this.pose);
+      this.previous = rebase(this.previous);
+      this.target = local.toLocal(this.local.toGeo(...this.target));
+      this.view.camera.position.add(shift);
+      this.goal.add(shift);
+      this.world = world;
+      this.local = local;
+      this.physics = new Physics(world.colliders);
+      this.view.setWorld(world, shift);
+    }
+    this.drawJourney();
+    this.applyGraphics();
+    return true;
+  }
+
+  private prefetch(now: number) {
+    if (
+      !this.world ||
+      this.mode === "Overview" ||
+      now - this.lastPrefetch < 350
+    )
+      return;
+    this.lastPrefetch = now;
+    if (this.waitingStart) {
+      this.requestWindow(this.waitingStart, this.world.radius);
+      return;
+    }
+    const { x, z, yaw } = this.pose,
+      radius = this.world.radius;
+    let ahead: XY;
+    if (this.mode === "Navigate") {
+      if (
+        !this.journey ||
+        !this.playing ||
+        this.routeClock >= this.journey.seconds
+      )
+        return;
+      const lookahead = Math.min(
+        12,
+        (radius / Math.max(1, this.speed * this.rate)) * 0.5,
+      );
+      ahead = this.local.toLocal(
+        sample(
+          this.journey,
+          (this.routeClock + lookahead * this.rate) / this.journey.seconds,
+        ).at,
+      );
+    } else {
+      const dx = x - this.previous.x,
+        dz = z - this.previous.z;
+      const step = Math.hypot(dx, dz);
+      const throttle =
+        +this.pressed("KeyW", "ArrowUp") - +this.pressed("KeyS", "ArrowDown");
+      const sideways =
+        this.mode === "Drive"
+          ? 0
+          : +this.pressed("KeyD", "ArrowRight") -
+            +this.pressed("KeyA", "ArrowLeft");
+      if (step < 0.001 && !throttle && !sideways) return;
+      const scale = Math.min(
+        radius * 0.45,
+        Math.max(radius * 0.24, Math.abs(this.speed) * 5),
+      );
+      ahead =
+        step >= 0.001
+          ? [x + (dx / step) * scale, z + (dz / step) * scale]
+          : [
+              x + (Math.sin(yaw) * throttle + Math.cos(yaw) * sideways) * scale,
+              z +
+                (-Math.cos(yaw) * throttle + Math.sin(yaw) * sideways) * scale,
+            ];
+    }
+    const next = nextWindow([x, z], ahead, radius);
+    if (next) this.requestWindow(this.local.toGeo(...next), radius);
+  }
+
   private applyGraphics() {
     this.view.settings(
       this.graphics,
@@ -246,6 +362,7 @@ export class Explorer {
     if (this.mode === mode) return;
     const at: XY = [this.pose.x, this.pose.z];
     this.mode = mode;
+    this.waitingStart = undefined;
     this.camera = 0;
     this.input.clear();
     this.pitch = mode === "Drone" ? -0.24 : 0;
@@ -265,14 +382,26 @@ export class Explorer {
     this.journey = journey;
     this.routeClock = 0;
     this.playing = false;
-    if (!this.world) return;
-    this.view.setRoute(this.world, journey?.points ?? []);
-    this.routeLabels =
-      journey?.points.map((at) => {
-        const [x, z] = this.local.toLocal(at);
-        return [x, this.floor(x, z) + 0.5, z];
-      }) ?? [];
+    this.waitingStart = undefined;
+    this.drawJourney();
     if (this.mode === "Navigate") this.reset();
+  }
+
+  private drawJourney() {
+    if (!this.world) return;
+    const points = this.journey?.points ?? [];
+    this.view.setRoute(this.world, points);
+    this.routeLabels = clipRoute(
+      points.map(this.local.toLocal),
+      this.world.radius,
+    ).flatMap((chunk, index) => [
+      ...(index ? [null] : []),
+      ...chunk.map(([x, z]): [number, number, number] => [
+        x,
+        this.floor(x, z) + 0.5,
+        z,
+      ]),
+    ]);
   }
 
   setPlayback(playing: boolean, rate: number) {
@@ -321,6 +450,8 @@ export class Explorer {
         ? this.safeSpawn(start, this.mode === "Drive")
         : { at: start, yaw: 0.45 };
     const [x, z] = nav ? this.local.toLocal(nav.at) : spawn.at;
+    this.waitingStart = nav && !this.inWorld(x, z) ? nav.at : undefined;
+    if (this.waitingStart) return;
     const y = this.floor(x, z) + (this.mode === "Drone" ? 26 : 0);
     this.pose = { x, y, z, yaw: nav ? nav.bearing * rad : spawn.yaw };
     this.previous = { ...this.pose };
@@ -366,21 +497,26 @@ export class Explorer {
     this.previous = { ...this.pose };
     if (this.mode === "Navigate") {
       const route = this.journey;
-      if (!route || !this.playing || this.routeClock >= route.seconds) {
+      if (
+        !route ||
+        !this.playing ||
+        this.waitingStart ||
+        this.routeClock >= route.seconds
+      ) {
         this.speed = 0;
         return;
       }
-      this.routeClock = Math.min(
+      const nextClock = Math.min(
         route.seconds,
         this.routeClock + dt * this.rate,
       );
-      const r = sample(route, this.routeClock / route.seconds);
+      const r = sample(route, nextClock / route.seconds);
       const [x, z] = this.local.toLocal(r.at);
       if (!this.inWorld(x, z)) {
-        this.playing = false;
         this.speed = 0;
         return;
       }
+      this.routeClock = nextClock;
       this.speed = route.offsets.at(-1)! / route.seconds;
       this.pose = { x, y: this.floor(x, z), z, yaw: r.bearing * rad };
       return;
@@ -512,6 +648,7 @@ export class Explorer {
     this.last = now;
     if (!this.world || document.hidden) return;
     const t = this.clock.advance(dt, 1, this.tick);
+    this.prefetch(now);
     const x = blend(this.previous.x, this.pose.x, t),
       y = blend(this.previous.y, this.pose.y, t),
       z = blend(this.previous.z, this.pose.z, t);
@@ -630,7 +767,6 @@ export class Explorer {
       objects: this.view.renderer.info.memory.geometries,
       progress,
       maneuver: upcoming?.instruction ?? "",
-      edge: !this.inWorld(mx * 1.09, mz * 1.09),
     });
   };
 
@@ -708,7 +844,7 @@ export class Explorer {
         h,
         w < 720 ? 9 : 23,
         this.labelBounds,
-        this.routeLabels.map(([x, y, z]) => project(x, y, z)),
+        this.routeLabels.map((point) => (point ? project(...point) : null)),
       ),
     );
   }

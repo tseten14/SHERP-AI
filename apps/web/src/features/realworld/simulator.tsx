@@ -16,7 +16,6 @@ import { Explorer, type Snapshot } from "./explorer";
 import {
   annArbor,
   campus,
-  frame,
   radii,
   type Mode,
   type Radius,
@@ -64,6 +63,8 @@ export default function Simulator() {
     sequence = useRef(0);
   const query = useRef<AbortController | null>(null),
     loadStart = useRef(0);
+  const stream = useRef({ id: 0, retryAt: 0, replacing: true });
+  const [streamStatus, setStreamStatus] = useState("");
   const [labels, setLabels] = useState<ScreenPlace[]>([]);
   const [selected, setSelected] = useState<ScenePlace>();
   const pickPlace = useCallback((item: ScenePlace) => setSelected(item), []);
@@ -123,6 +124,20 @@ export default function Simulator() {
         },
         setCamera,
         setLabels,
+        (center, radius) => {
+          const status = stream.current;
+          if (
+            !worker.current ||
+            status.replacing ||
+            status.id ||
+            performance.now() < status.retryAt
+          )
+            return;
+          const id = ++sequence.current;
+          status.id = id;
+          setStreamStatus("Loading next area…");
+          worker.current.postMessage({ id, center, radius });
+        },
       );
     } catch (error) {
       reportFailure(
@@ -148,10 +163,25 @@ export default function Simulator() {
     builder.onmessage = (event: MessageEvent<WorldMessage>) => {
       const packet = event.data;
       if (packet.id !== sequence.current) return;
+      const status = stream.current;
+      if (status.id === packet.id) {
+        if ("progress" in packet) return;
+        status.id = 0;
+        try {
+          if ("error" in packet) throw Error(packet.error);
+          if (instance.streamWorld(packet.world)) setWorld(packet.world);
+          setStreamStatus("");
+        } catch {
+          status.retryAt = performance.now() + 3500;
+          setStreamStatus("Next area unavailable. Retrying as needed.");
+        }
+        return;
+      }
       if ("progress" in packet) {
         setMessage(packet.progress);
         return;
       }
+      status.replacing = false;
       setMessage("");
       if ("error" in packet) {
         setFault(packet.error);
@@ -169,6 +199,8 @@ export default function Simulator() {
       }
     };
     builder.onerror = () => {
+      stream.current = { id: 0, retryAt: 0, replacing: false };
+      setStreamStatus("");
       setMessage("");
       setFault("World generation stopped. Try a smaller radius.");
     };
@@ -199,13 +231,15 @@ export default function Simulator() {
   }, [mode]);
   useEffect(() => {
     engine.current?.setJourney(trip);
-  }, [trip, world]);
+  }, [trip]);
   useEffect(() => {
     engine.current?.setPlayback(playing, rate);
   }, [playing, rate]);
 
   function generate(p: Place, range = radius) {
     if (!worker.current) return;
+    stream.current = { id: 0, retryAt: 0, replacing: true };
+    setStreamStatus("");
     setLocation(p);
     setSelected(undefined);
     sceneName.current = p.name;
@@ -284,17 +318,9 @@ export default function Simulator() {
       const data = await response.json();
       if (request.signal.aborted) return;
       if (!response.ok) throw Error(data.error ?? "Routing unavailable.");
-      const project = frame(world.center);
-      const options = (data.routes as Journey[]).filter((route) =>
-        route.points.every(
-          (at) =>
-            Math.max(...project.toLocal(at).map(Math.abs)) < world.radius - 3,
-        ),
-      );
+      const options = data.routes as Journey[];
       if (!options.length) {
-        setRouteNote(
-          "This route leaves the loaded scene. Generate an area with a larger radius around the route.",
-        );
+        setRouteNote("The routing service returned no routes.");
         return;
       }
       setRoutes(options);
@@ -326,6 +352,7 @@ export default function Simulator() {
         aria-label="Interactive 3D world"
         data-ready={!!world}
         data-coordinates={fingerprint}
+        data-scene-center={world?.center.join(",")}
       />
       <PlaceLabels labels={labels} onPick={pickPlace} />
       <header className="rw-top">
@@ -617,14 +644,9 @@ export default function Simulator() {
               </button>
             </div>
           )}
-          {hud?.edge && mode !== "Overview" && (
-            <div className="rw-card rw-edge">
-              <small>Near the scene boundary</small>
-              <button
-                onClick={() => generate({ at: hud.at, name: "Nearby area" })}
-              >
-                Load nearby area
-              </button>
+          {streamStatus && mode !== "Overview" && (
+            <div className="rw-card rw-edge" role="status">
+              <small>{streamStatus}</small>
             </div>
           )}
           <Minimap

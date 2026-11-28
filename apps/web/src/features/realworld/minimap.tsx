@@ -60,9 +60,8 @@ export function Minimap({
     }
     return base;
   }, [world]);
-  const x = position?.x ?? 0,
-    z = position?.z ?? 0,
-    bearing = ((position?.heading ?? 0) * Math.PI) / 180;
+  const [x, z] = position ? project.toLocal(position.at) : [0, 0];
+  const bearing = ((position?.heading ?? 0) * Math.PI) / 180;
   const theta = headingUp ? -bearing : 0;
   const scale = (pixels * zoom) / (world.radius * 2);
 

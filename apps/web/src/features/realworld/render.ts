@@ -4,6 +4,7 @@ import {
   wheelRadius,
 } from "@/components/navigation/vehicle/model";
 import { frame, type Coord, type XY } from "./geo";
+import { clipRoute } from "./streaming";
 import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
 
@@ -63,6 +64,7 @@ export class SceneView {
   private readonly light: THREE.DirectionalLight;
   private readonly sky = new THREE.Color("#90a9ad");
   private landscape = new THREE.Group();
+  private retiring?: THREE.Group;
   private trunk?: THREE.InstancedMesh;
   private canopy?: THREE.InstancedMesh;
   private course?: THREE.Mesh;
@@ -245,17 +247,28 @@ export class SceneView {
     }
   }
 
-  setWorld(world: World) {
-    this.landscape.removeFromParent();
-    this.trunk?.dispose();
-    this.canopy?.dispose();
-    this.landscape.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      mesh.geometry?.dispose();
-      if (mesh === this.trunk || mesh === this.canopy)
+  private releaseLandscape(group: THREE.Group) {
+    group.removeFromParent();
+    for (const child of group.children) {
+      const mesh = child as THREE.Mesh;
+      mesh.geometry.dispose();
+      if (mesh instanceof THREE.InstancedMesh) {
+        mesh.dispose();
         (mesh.material as THREE.Material).dispose();
-    });
+      }
+    }
+  }
+
+  setWorld(world: World, shift?: THREE.Vector3) {
+    if (this.retiring) this.releaseLandscape(this.retiring);
+    this.retiring = undefined;
+    if (shift && this.landscape.children.length) {
+      this.retiring = this.landscape;
+      this.retiring.position.copy(shift);
+      this.retiring.visible = true;
+    } else this.releaseLandscape(this.landscape);
     this.landscape = new THREE.Group();
+    this.landscape.visible = !this.retiring;
     this.scene.add(this.landscape);
     const order = (item: World["meshes"][number]) =>
       Math.hypot(item.positions[0], item.positions[2]) +
@@ -339,43 +352,49 @@ export class SceneView {
     }
     if (points.length < 2) return;
     const proj = frame(world.center);
-    const verts: number[] = [],
-      samples: XY[] = [proj.toLocal(points[0])];
-    for (let i = 1; i < points.length; i++) {
-      const [x, z] = samples.at(-1)!,
-        [nx, nz] = proj.toLocal(points[i]);
-      const distance = Math.hypot(nx - x, nz - z);
-      if (distance < 0.01) continue;
-      const steps = Math.ceil(distance / 2);
-      for (let j = 1; j <= steps; j++)
-        samples.push([x + ((nx - x) * j) / steps, z + ((nz - z) * j) / steps]);
-    }
-    const edges = samples.map(([x, z], i) => {
-      const before = samples[Math.max(0, i - 1)],
-        after = samples[Math.min(samples.length - 1, i + 1)];
-      const directions = [
-        [x - before[0], z - before[1]],
-        [after[0] - x, after[1] - z],
-      ];
-      const normals = directions.map(([a, b]) => {
-        const length = Math.hypot(a, b) || 1;
-        return [b / length, -a / length];
+    const verts: number[] = [];
+    for (const chunk of clipRoute(points.map(proj.toLocal), world.radius)) {
+      const samples: XY[] = [chunk[0]];
+      for (let i = 1; i < chunk.length; i++) {
+        const [x, z] = samples.at(-1)!,
+          [nx, nz] = chunk[i];
+        const distance = Math.hypot(nx - x, nz - z);
+        if (distance < 0.01) continue;
+        const steps = Math.ceil(distance / 2);
+        for (let j = 1; j <= steps; j++)
+          samples.push([
+            x + ((nx - x) * j) / steps,
+            z + ((nz - z) * j) / steps,
+          ]);
+      }
+      const edges = samples.map(([x, z], i) => {
+        const before = samples[Math.max(0, i - 1)],
+          after = samples[Math.min(samples.length - 1, i + 1)];
+        const directions = [
+          [x - before[0], z - before[1]],
+          [after[0] - x, after[1] - z],
+        ];
+        const normals = directions.map(([a, b]) => {
+          const length = Math.hypot(a, b) || 1;
+          return [b / length, -a / length];
+        });
+        const dx = normals[0][0] + normals[1][0],
+          dz = normals[0][1] + normals[1][1];
+        const length = Math.hypot(dx, dz);
+        const factor = 0.55 / Math.max(0.45, length);
+        return [-1, 1].map((side) => {
+          const a = x + dx * factor * side,
+            b = z + dz * factor * side;
+          return [a, surfaceAt(world.grid, a, b) + 0.48, b];
+        });
       });
-      const dx = normals[0][0] + normals[1][0],
-        dz = normals[0][1] + normals[1][1];
-      const length = Math.hypot(dx, dz);
-      const factor = 0.55 / Math.max(0.45, length);
-      return [-1, 1].map((side) => {
-        const a = x + dx * factor * side,
-          b = z + dz * factor * side;
-        return [a, surfaceAt(world.grid, a, b) + 0.48, b];
-      });
-    });
-    for (let i = 1; i < edges.length; i++) {
-      const [a, b] = edges[i - 1],
-        [c, d] = edges[i];
-      verts.push(...a, ...c, ...b, ...b, ...c, ...d);
+      for (let i = 1; i < edges.length; i++) {
+        const [a, b] = edges[i - 1],
+          [c, d] = edges[i];
+        verts.push(...a, ...c, ...b, ...b, ...c, ...d);
+      }
     }
+    if (!verts.length) return;
     const geom = new THREE.BufferGeometry();
     geom.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
     this.course = new THREE.Mesh(
@@ -400,6 +419,12 @@ export class SceneView {
   draw() {
     if (this.closed) return;
     if (this.pendingMeshes.length) this.uploadMeshes();
+    if (this.retiring && !this.pendingMeshes.length) {
+      this.releaseLandscape(this.retiring);
+      this.retiring = undefined;
+      this.landscape.visible = true;
+    }
+    if (this.course) this.course.visible = !this.retiring;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -409,6 +434,7 @@ export class SceneView {
     this.resize.disconnect();
     this.trunk?.dispose();
     this.canopy?.dispose();
+    if (this.retiring) this.releaseLandscape(this.retiring);
     dispose(this.scene);
     this.walls.dispose();
     this.urbanWalls.dispose();
