@@ -24,6 +24,10 @@ Run these commands from the repository root. Run `npm ci` after a fresh checkout
 
 Run `npm run dev:local` from the repository root and open `/map`. It starts the dedicated PostgreSQL instance and the web app. The first run imports the bundled Ann Arbor archive, including its search and road data. The verified setup uses Node 26, PostgreSQL 17 with PostGIS, and GDAL. Use `npm run db:status` to check it and `npm run db:stop` to stop it. Database files persist in the ignored `.local-db/` directory. [Local database commands and migration guide](data-pipeline/README.md)
 
+## RealWorld Simulation
+
+Open `/maps/realworld-simulation` for the separate 3D world, with Overview, Drone, Walk, Drive and Navigate modes. [Run instructions, architecture and verification](docs/REALWORLD_SIMULATION.md)
+
 ## Repository map
 
 - `apps/web` — public website (Next.js App Router).

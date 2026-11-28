@@ -1,0 +1,216 @@
+import { expect, test } from "@playwright/test";
+import {
+  campus,
+  frame,
+  tileBounds,
+  tilesFor,
+} from "../src/features/realworld/geo";
+import { Physics } from "../src/features/realworld/physics";
+import { roof } from "../src/features/realworld/roof";
+import { surfaceAt } from "../src/features/realworld/terrain";
+import type { Journey } from "../src/components/navigation/routes";
+
+test("metric coordinates, tile coverage, terrain triangles, pitched roofs and courtyard collision", () => {
+  const projection = frame(campus);
+  const at = projection.toGeo(105, -230);
+  expect(projection.toLocal(at)[0]).toBeCloseTo(105, 5);
+  expect(projection.toLocal(at)[1]).toBeCloseTo(-230, 5);
+  const tiles = tilesFor(projection.bounds(500), 15);
+  expect(
+    tiles.some((tile) => {
+      const [w, s, e, n] = tileBounds(tile);
+      return (
+        campus[0] >= w && campus[0] <= e && campus[1] >= s && campus[1] <= n
+      );
+    }),
+  ).toBe(true);
+  expect(
+    tilesFor([179.99, -0.01, 180.01, 0.01], 14).some((t) => t[1] === 0),
+  ).toBe(true);
+  const grid = {
+    size: 10,
+    steps: 1,
+    heights: new Float32Array([0, 10, 20, 40]),
+  };
+  expect(surfaceAt(grid, 0, 0)).toBe(15);
+  expect(surfaceAt(grid, 10, 10)).toBe(40);
+  const profile = roof(
+    [
+      [0, 0],
+      [20, 0],
+      [20, 10],
+      [0, 10],
+    ],
+    "gabled",
+    12,
+    2,
+  );
+  expect(profile.faces).toHaveLength(2);
+  expect(profile.at([4, 5])).toBeCloseTo(2);
+  expect(profile.at([4, 0])).toBeCloseTo(0);
+  const physics = new Physics([
+    {
+      rings: [
+        [
+          [0, 0],
+          [20, 0],
+          [20, 20],
+          [0, 20],
+        ],
+        [
+          [8, 8],
+          [12, 8],
+          [12, 12],
+          [8, 12],
+        ],
+      ],
+      bottom: 0,
+      top: 8,
+    },
+  ]);
+  expect(physics.blocked(4, 4, 0, 1.8, 0.4)).toBe(true);
+  expect(physics.blocked(10, 10, 0, 1.8, 0.4)).toBe(false);
+  expect(physics.blocked(8.1, 10, 0, 1.8, 0.4)).toBe(true);
+  expect(physics.blocked(4, 4, 8.2, 9.5, 0.4)).toBe(false);
+});
+
+test("bounded Ann Arbor API serves mapped footprints and roads", async ({
+  request,
+}) => {
+  const base = "/api/realworld/world?center=" + campus.join(",");
+  expect((await request.get(base + "&radius=99999")).status()).toBe(400);
+  expect(
+    (
+      await request.get("/api/realworld/world?center=12,14&radius=100")
+    ).status(),
+  ).toBe(404);
+  expect(
+    (await request.get("/api/realworld/tiles/dem/15/65536/0")).status(),
+  ).toBe(400);
+  const response = await request.get(base + "&radius=250");
+  expect(response.ok()).toBe(true);
+  const data = await response.json();
+  expect(
+    data.features.some(
+      (f: { properties: { class: string }; geometry: { type: string } }) =>
+        f.properties.class === "buildings" && /Polygon/.test(f.geometry.type),
+    ),
+  ).toBe(true);
+  expect(
+    data.features.some(
+      (f: { properties: { drive?: boolean }; geometry: { type: string } }) =>
+        f.properties.drive && /LineString/.test(f.geometry.type),
+    ),
+  ).toBe(true);
+});
+
+test("independent world loads, supports flying, walking, driving and route playback", async ({
+  page,
+}) => {
+  test.setTimeout(80000);
+  const failures: string[] = [];
+  page.on("pageerror", (e) => failures.push(e.message));
+  const pathname = "/maps/realworld-simulation";
+  let worldRequests = 0;
+  page.on("request", (req) => {
+    if (req.url().includes("/api/realworld/world")) worldRequests++;
+  });
+  await page.goto("/");
+  expect(worldRequests).toBe(0);
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "RealWorld Simulation" })
+    .click();
+  await expect(page).toHaveURL(pathname);
+  const world = page
+    .getByRole("img", { name: "Interactive 3D world" })
+    .or(page.locator("canvas.rw-world"));
+  await expect(world).toHaveAttribute("data-ready", "true", { timeout: 30000 });
+  expect(worldRequests).toBeGreaterThan(0);
+  await expect(
+    page
+      .getByText(/buildings$/, { exact: false })
+      .filter({ has: page.locator("strong") })
+      .first(),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Drone", exact: true }).click();
+  const starting = await world.getAttribute("data-coordinates");
+  await page.keyboard.down("KeyW");
+  await expect
+    .poll(() => world.getAttribute("data-coordinates"), { timeout: 10000 })
+    .not.toBe(starting);
+  await page.keyboard.up("KeyW");
+  await expect(page.getByText("m above ground")).toBeVisible();
+  await page.keyboard.press("KeyC");
+  await expect(
+    page.getByRole("button", { name: "Follow", exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Walk", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "First person", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Chase", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("KeyC");
+  await expect(
+    page.getByRole("button", { name: "Dashboard", exact: true }),
+  ).toBeVisible();
+
+  const journey: Journey = {
+    points: [
+      [-83.7411, 42.2762],
+      [-83.7408, 42.2762],
+      [-83.7408, 42.2754],
+      [-83.74079, 42.27506],
+    ],
+    offsets: [0, 24, 113, 150],
+    turns: [
+      { begin_shape_index: 0, instruction: "Head east.", time: 4 },
+      {
+        begin_shape_index: 1,
+        instruction: "Turn right onto State Street.",
+        time: 40,
+      },
+      {
+        begin_shape_index: 3,
+        instruction: "Arrive at Michigan Union.",
+        time: 0,
+      },
+    ],
+    seconds: 44,
+    km: 0.15,
+  };
+  await page.route("**/api/map/route?*", (route) =>
+    route.fulfill({ json: { routes: [journey] } }),
+  );
+  await page.getByRole("button", { name: "Navigate", exact: true }).click();
+  await page.getByLabel("Destination", { exact: true }).fill("Michigan Union");
+  await page.getByRole("button", { name: "Search destination" }).click();
+  await page
+    .getByRole("button", { name: "Michigan Union", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Calculate route" }).click();
+  await page.getByLabel("Playback speed").selectOption("8");
+  await page.getByRole("button", { name: "Start route" }).click();
+  await expect
+    .poll(() =>
+      page
+        .getByLabel("Route progress")
+        .evaluate((el) => (el as HTMLProgressElement).value),
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Switch to heading up" }).click();
+
+  await page.getByRole("link", { name: "Original map" }).click();
+  await expect(page).toHaveURL("/map");
+  await expect(
+    page.getByRole("navigation", { name: "Map modes" }),
+  ).toBeVisible();
+  expect(worldRequests).toBe(1);
+  expect(failures).toEqual([]);
+});

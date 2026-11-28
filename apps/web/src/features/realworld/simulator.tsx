@@ -1,0 +1,710 @@
+"use client";
+
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  distance,
+  type Journey,
+  type Place,
+} from "@/components/navigation/routes";
+import { Explorer, type Snapshot } from "./explorer";
+import {
+  annArbor,
+  campus,
+  frame,
+  radii,
+  type Mode,
+  type Radius,
+  type Coord,
+} from "./geo";
+import { Minimap } from "./minimap";
+import { quality, type Quality } from "./render";
+import { LocationSearch } from "./search";
+import type { World, WorldMessage } from "./world.worker";
+
+const start: Place = { at: campus, name: "Ann Arbor, Michigan" };
+const modes: { id: Mode; icon: string }[] = [
+  { id: "Overview", icon: "◈" },
+  { id: "Drone", icon: "✥" },
+  { id: "Walk", icon: "♟" },
+  { id: "Drive", icon: "▰" },
+  { id: "Navigate", icon: "➤" },
+];
+const guide: Record<Mode, string> = {
+  Overview: "Drag to orbit · scroll to zoom · shift-drag to pan",
+  Drone:
+    "WASD to fly · drag to look · Space and Q to climb or descend · Shift to boost",
+  Walk: "WASD to walk · drag to look · Shift to run · Space to jump",
+  Drive:
+    "W/S to accelerate or reverse · A/D to steer · Space to brake · R to reset",
+  Navigate:
+    "Choose start and destination, or pick a destination on the minimap",
+};
+const none: Coord[] = [];
+const radiusLabel = (value: number) =>
+  value < 1000 ? value + " m" : value / 1000 + " km";
+const dataLabel: Record<World["source"], string> = {
+  "local-postgis": "Laptop PostGIS",
+  "ann-arbor-archive": "Ann Arbor archive",
+  openfreemap: "OpenFreeMap",
+};
+
+export default function Simulator() {
+  const shell = useRef<HTMLElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null);
+  const engine = useRef<Explorer | null>(null),
+    worker = useRef<Worker | null>(null),
+    sequence = useRef(0);
+  const query = useRef<AbortController | null>(null),
+    loadStart = useRef(0);
+  const [world, setWorld] = useState<World>();
+  const [location, setLocation] = useState(start),
+    [activeName, setActiveName] = useState(start.name);
+  const [radius, setRadius] = useState<Radius>(500),
+    [mode, setMode] = useState<Mode>("Overview");
+  const [graphics, setGraphics] = useState<Quality>("Medium"),
+    [details, setDetails] = useState(true),
+    [dusk, setDusk] = useState(false);
+  const [layers, setLayers] = useState({
+    buildings: true,
+    roads: true,
+    vegetation: true,
+  });
+  const [camera, setCamera] = useState("Orbit"),
+    [hud, setHud] = useState<Snapshot>();
+  const [message, setMessage] = useState(
+      "Preparing the geographic reconstruction…",
+    ),
+    [fault, setFault] = useState("");
+  const [fatal, setFatal] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [from, setFrom] = useState<Place>(),
+    [to, setTo] = useState<Place>();
+  const [routes, setRoutes] = useState<Journey[]>([]),
+    [choice, setChoice] = useState(0),
+    [routeNote, setRouteNote] = useState("");
+  const [playing, setPlaying] = useState(false),
+    [rate, setRate] = useState(1);
+  const trip = routes[choice];
+  const sceneName = useRef(start.name);
+
+  useEffect(() => {
+    let instance: Explorer;
+    const element = canvas.current!;
+    const reportFailure = (reason: string) =>
+      queueMicrotask(() => {
+        setFatal(true);
+        setMessage("");
+        setFault(reason);
+      });
+    const lost = (e: Event) => {
+      e.preventDefault();
+      instance.close();
+      reportFailure(
+        "Graphics context lost. Reopen the simulation or return to the original map.",
+      );
+    };
+    try {
+      instance = new Explorer(
+        element,
+        (snapshot) => {
+          setHud(snapshot);
+          if (snapshot.progress === 1) setPlaying(false);
+        },
+        setCamera,
+      );
+    } catch (error) {
+      reportFailure(
+        error instanceof Error
+          ? error.message
+          : "The graphics renderer could not start.",
+      );
+      return;
+    }
+    element.addEventListener("webglcontextlost", lost);
+    engine.current = instance;
+    let builder: Worker;
+    try {
+      builder = new Worker(new URL("./world.worker.ts", import.meta.url));
+    } catch {
+      instance.close();
+      engine.current = null;
+      element.removeEventListener("webglcontextlost", lost);
+      reportFailure("The world generation worker could not start.");
+      return;
+    }
+    worker.current = builder;
+    builder.onmessage = (event: MessageEvent<WorldMessage>) => {
+      const packet = event.data;
+      if (packet.id !== sequence.current) return;
+      if ("progress" in packet) {
+        setMessage(packet.progress);
+        return;
+      }
+      setMessage("");
+      if ("error" in packet) {
+        setFault(packet.error);
+        return;
+      }
+      try {
+        instance.setWorld(packet.world);
+        setWorld(packet.world);
+        setActiveName(sceneName.current);
+        setElapsed(performance.now() - loadStart.current);
+      } catch {
+        setFault(
+          "The scene could not be uploaded to the graphics device. Try a smaller radius.",
+        );
+      }
+    };
+    builder.onerror = () => {
+      setMessage("");
+      setFault("World generation stopped. Try a smaller radius.");
+    };
+    loadStart.current = performance.now();
+    builder.postMessage({
+      id: ++sequence.current,
+      center: campus,
+      radius: 500,
+    });
+    return () => {
+      builder.terminate();
+      instance.close();
+      query.current?.abort();
+      worker.current = null;
+      engine.current = null;
+      element.removeEventListener("webglcontextlost", lost);
+    };
+  }, []);
+
+  useEffect(() => {
+    engine.current?.settings(graphics, details, dusk);
+  }, [graphics, details, dusk]);
+  useEffect(() => {
+    engine.current?.setLayers(layers);
+  }, [layers, world]);
+  useEffect(() => {
+    engine.current?.setMode(mode);
+  }, [mode]);
+  useEffect(() => {
+    engine.current?.setJourney(trip);
+  }, [trip, world]);
+  useEffect(() => {
+    engine.current?.setPlayback(playing, rate);
+  }, [playing, rate]);
+
+  function generate(p: Place, range = radius) {
+    if (!worker.current) return;
+    setLocation(p);
+    sceneName.current = p.name;
+    setRadius(range);
+    setMessage("Loading geographic layers…");
+    setFault("");
+    query.current?.abort();
+    setPlaying(false);
+    setRoutes([]);
+    setChoice(0);
+    setRouteNote("");
+    setFrom(undefined);
+    setTo(undefined);
+    loadStart.current = performance.now();
+    worker.current.postMessage({
+      center: p.at,
+      radius: range,
+      id: ++sequence.current,
+    });
+  }
+
+  function chooseMode(next: Mode) {
+    setPlaying(false);
+    setMode(next);
+    canvas.current?.focus({ preventScroll: true });
+  }
+
+  function changeEndpoint(value: Place, origin: boolean) {
+    query.current?.abort();
+    if (origin) setFrom(value);
+    else setTo(value);
+    setRoutes([]);
+    setChoice(0);
+    setPlaying(false);
+    setRouteNote("");
+  }
+
+  async function planRoute() {
+    const origin = from ?? {
+      name: "Current position",
+      at: hud?.at ?? world?.center ?? campus,
+    };
+    if (!to || !world) return;
+    const isLocal = [origin.at, to.at].every(([lon, lat]) =>
+      annArbor([lon, lat, lon, lat]),
+    );
+    if (!isLocal) {
+      setRouteNote(
+        "Route playback currently uses the Ann Arbor routing service.",
+      );
+      return;
+    }
+    if (distance(origin.at, to.at) < 15) {
+      setRouteNote("Choose a destination at least 15 m away.");
+      return;
+    }
+    query.current?.abort();
+    const request = new AbortController();
+    query.current = request;
+    setPlaying(false);
+    setRoutes([]);
+    setChoice(0);
+    setRouteNote("Calculating routes…");
+    try {
+      const response = await fetch(
+        "/api/map/route?" +
+          new URLSearchParams({
+            from: origin.at.join(","),
+            to: to.at.join(","),
+            mode: "auto",
+          }),
+        {
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(16000)]),
+        },
+      );
+      const data = await response.json();
+      if (request.signal.aborted) return;
+      if (!response.ok) throw Error(data.error ?? "Routing unavailable.");
+      const project = frame(world.center);
+      const options = (data.routes as Journey[]).filter((route) =>
+        route.points.every(
+          (at) =>
+            Math.max(...project.toLocal(at).map(Math.abs)) < world.radius - 3,
+        ),
+      );
+      if (!options.length) {
+        setRouteNote(
+          "This route leaves the loaded scene. Generate an area with a larger radius around the route.",
+        );
+        return;
+      }
+      setRoutes(options);
+      setRouteNote("");
+    } catch (e) {
+      if (!request.signal.aborted)
+        setRouteNote(e instanceof Error ? e.message : "Routing unavailable.");
+    }
+  }
+
+  function touch(
+    event: PointerEvent<HTMLButtonElement>,
+    code: string,
+    enabled: boolean,
+  ) {
+    if (enabled) event.currentTarget.setPointerCapture(event.pointerId);
+    engine.current?.touch(code, enabled);
+  }
+
+  const motion = mode === "Drone" || mode === "Walk" || mode === "Drive";
+  const fraction = hud?.progress ?? 0;
+  const fingerprint = hud && hud.at.map((v) => v.toFixed(5)).join(", ");
+  return (
+    <section className="rw-shell" ref={shell} aria-label="RealWorld Simulation">
+      <canvas
+        className="rw-world"
+        ref={canvas}
+        tabIndex={0}
+        aria-label="Interactive 3D world"
+        data-ready={!!world}
+        data-coordinates={fingerprint}
+      />
+      <header className="rw-top">
+        <div className="rw-topline">
+          <a href="/map" className="rw-back">
+            ← <span>Original map</span>
+          </a>
+          <span className="rw-separator" aria-hidden="true" />
+          <h1>RealWorld Simulation</h1>
+        </div>
+        <div className="rw-top-actions">
+          <button type="button" onClick={() => engine.current?.recenter()}>
+            Recenter
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (document.fullscreenElement)
+                void document.exitFullscreen().catch(() => {});
+              else void shell.current?.requestFullscreen?.().catch(() => {});
+            }}
+          >
+            Fullscreen
+          </button>
+        </div>
+      </header>
+
+      <div className="rw-rail">
+        <section className="rw-card rw-location" aria-label="Scene location">
+          <div className="rw-index">
+            <span className="rw-dot" />{" "}
+            {world && !message ? "SCENE READY" : "GEOGRAPHIC RECONSTRUCTION"}
+          </div>
+          <h2>{activeName}</h2>
+          <LocationSearch label="Find a location" onPick={(p) => generate(p)} />
+          <label className="rw-select-row">
+            Scene radius
+            <select
+              value={radius}
+              onChange={(e) =>
+                generate(location, Number(e.target.value) as Radius)
+              }
+            >
+              {radii.map((r) => (
+                <option key={r} value={r}>
+                  {radiusLabel(r)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {world && (
+            <div className="rw-data-count">
+              <span>
+                <strong>{world.counts.buildings.toLocaleString()}</strong>{" "}
+                buildings
+              </span>
+              <span>
+                <strong>{world.counts.roads.toLocaleString()}</strong> road
+                &amp; path segments
+              </span>
+            </div>
+          )}
+        </section>
+
+        {mode === "Navigate" && (
+          <section className="rw-card rw-navigation" aria-label="Route planner">
+            <h2>Route planner</h2>
+            <LocationSearch
+              label="Origin"
+              placeholder={from?.name ?? "Current position"}
+              onPick={(p) => changeEndpoint(p, true)}
+            />
+            <LocationSearch
+              label="Destination"
+              placeholder={to?.name ?? "Search or pick on the minimap"}
+              onPick={(p) => changeEndpoint(p, false)}
+            />
+            {to && <small className="rw-selection">To {to.name}</small>}
+            <button
+              className="rw-primary"
+              type="button"
+              disabled={!to || Boolean(message)}
+              onClick={() => void planRoute()}
+            >
+              Calculate route
+            </button>
+            {routeNote && <small role="status">{routeNote}</small>}
+            {trip && (
+              <>
+                {routes.length > 1 && (
+                  <label className="rw-select-row">
+                    Route
+                    <select
+                      value={choice}
+                      onChange={(e) => {
+                        setPlaying(false);
+                        setChoice(Number(e.target.value));
+                      }}
+                    >
+                      {routes.map((r, i) => (
+                        <option key={i} value={i}>
+                          Route {i + 1} · {r.km.toFixed(1)} km
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <p className="rw-maneuver">
+                  {fraction >= 1
+                    ? "Arrived"
+                    : hud?.maneuver || "Follow the highlighted route"}
+                </p>
+                <progress
+                  max={1}
+                  value={fraction}
+                  aria-label="Route progress"
+                />
+                <small>
+                  {(trip.km * (1 - fraction)).toFixed(2)} km remaining ·{" "}
+                  {Math.ceil((trip.seconds * (1 - fraction)) / 60)} min
+                </small>
+                <div className="rw-playback">
+                  <button
+                    className="rw-primary"
+                    onClick={() => {
+                      if (fraction >= 1) engine.current?.reset();
+                      setPlaying(!playing);
+                    }}
+                  >
+                    {playing
+                      ? "Pause"
+                      : fraction > 0 && fraction < 1
+                        ? "Resume"
+                        : "Start route"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      engine.current?.reset();
+                      setPlaying(false);
+                    }}
+                  >
+                    Restart
+                  </button>
+                  <select
+                    aria-label="Playback speed"
+                    value={rate}
+                    onChange={(e) => setRate(Number(e.target.value))}
+                  >
+                    {[1, 2, 4, 8].map((n) => (
+                      <option key={n} value={n}>
+                        {n}×
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        <details className="rw-card rw-settings">
+          <summary>Layers &amp; graphics</summary>
+          <div>
+            <label className="rw-select-row">
+              Quality
+              <select
+                value={graphics}
+                onChange={(e) => setGraphics(e.target.value as Quality)}
+              >
+                {Object.keys(quality).map((q) => (
+                  <option key={q}>{q}</option>
+                ))}
+              </select>
+            </label>
+            {Object.entries(layers).map(([key, enabled]) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) =>
+                    setLayers({ ...layers, [key]: e.target.checked })
+                  }
+                />{" "}
+                {key}
+              </label>
+            ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={details}
+                onChange={(e) => setDetails(e.target.checked)}
+              />{" "}
+              Facade textures and estimated markings
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={dusk}
+                onChange={(e) => setDusk(e.target.checked)}
+              />{" "}
+              Simulated dusk
+            </label>
+          </div>
+        </details>
+      </div>
+
+      {(message || fault) && (
+        <div
+          className="rw-status rw-card"
+          role={fault && !message ? "alert" : "status"}
+        >
+          {message && <span className="rw-spinner" aria-hidden="true" />}
+          <div>
+            {message || fault}
+            {fatal ? (
+              <p>
+                <a href="/map">Open the original map</a>
+              </p>
+            ) : (
+              fault &&
+              !message && (
+                <p>
+                  <button onClick={() => generate(location)}>
+                    Retry scene
+                  </button>
+                </p>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {world && (
+        <div className="rw-right">
+          {mode !== "Overview" && hud && (
+            <div className="rw-card rw-meters">
+              <div>
+                <strong>{Math.round(hud.kmh)}</strong>
+                <span>km/h</span>
+              </div>
+              {mode === "Drone" && (
+                <div>
+                  <strong>{Math.round(hud.agl)}</strong>
+                  <span>m above ground</span>
+                </div>
+              )}
+              <button
+                onClick={() => engine.current?.cycleCamera()}
+                title="Change camera (C)"
+              >
+                {camera}
+              </button>
+            </div>
+          )}
+          {hud?.edge && mode !== "Overview" && (
+            <div className="rw-card rw-edge">
+              <small>Near the scene boundary</small>
+              <button
+                onClick={() => generate({ at: hud.at, name: "Nearby area" })}
+              >
+                Load nearby area
+              </button>
+            </div>
+          )}
+          <Minimap
+            world={world}
+            position={hud}
+            route={trip?.points ?? none}
+            recenter={() => engine.current?.recenter()}
+            pick={
+              mode === "Navigate"
+                ? (at) =>
+                    changeEndpoint({ at, name: "Minimap destination" }, false)
+                : undefined
+            }
+          />
+        </div>
+      )}
+
+      {world && motion && (
+        <div className="rw-touch" aria-label="Touch movement controls">
+          {(mode === "Drone"
+            ? [
+                ["KeyW", "↑"],
+                ["KeyA", "←"],
+                ["KeyS", "↓"],
+                ["KeyD", "→"],
+                ["Space", "Climb"],
+                ["KeyQ", "Descend"],
+              ]
+            : [
+                ["KeyW", "↑"],
+                ["KeyA", "←"],
+                ["KeyS", "↓"],
+                ["KeyD", "→"],
+                ["Space", mode === "Walk" ? "Jump" : "Brake"],
+              ]
+          ).map(([code, text]) => (
+            <button
+              key={code}
+              onPointerDown={(e) => touch(e, code, true)}
+              onPointerUp={(e) => touch(e, code, false)}
+              onPointerCancel={(e) => touch(e, code, false)}
+              onLostPointerCapture={(e) => touch(e, code, false)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="rw-bottom">
+        <nav aria-label="Exploration modes" className="rw-modes">
+          {modes.map(({ id, icon }) => (
+            <button
+              key={id}
+              disabled={!world}
+              aria-pressed={mode === id}
+              onClick={() => chooseMode(id)}
+            >
+              <span aria-hidden="true">{icon}</span> {id}
+            </button>
+          ))}
+        </nav>
+        <p className="rw-guide">{guide[mode]}</p>
+      </div>
+
+      <details className="rw-card rw-credits">
+        <summary>Data &amp; performance</summary>
+        <div>
+          {world && (
+            <p>
+              {dataLabel[world.source]} ·{" "}
+              {world.originElevation === null
+                ? "Flat ground fallback"
+                : "Terrain Tiles elevation"}
+              {world.truncated ? " · Inventory capped" : ""}
+              {world.missing ? " · Some map tiles unavailable" : ""}
+            </p>
+          )}
+          {world && (
+            <p>
+              {world.counts.mappedHeights} tagged heights ·{" "}
+              {world.counts.lidarHeights} lidar-derived ·{" "}
+              {world.counts.estimatedHeights} estimated or unspecified
+            </p>
+          )}
+          {hud && (
+            <p>
+              {Math.round(hud.fps)} fps · p95 {hud.p95.toFixed(1)} ms ·{" "}
+              {hud.drawCalls} draws · {hud.triangles.toLocaleString()} triangles
+              · {hud.objects} GPU geometries
+            </p>
+          )}
+          {world && (
+            <p>
+              {Math.round(elapsed)} ms scene ready ·{" "}
+              {Math.round(world.acquireMs)} ms data · {Math.round(world.meshMs)}{" "}
+              ms worker mesh
+            </p>
+          )}
+          <p>
+            <a href="https://www.openstreetmap.org/copyright">
+              OpenStreetMap contributors
+            </a>{" "}
+            · <a href="https://openfreemap.org/">OpenFreeMap</a> ·{" "}
+            <a href="https://openmaptiles.org/">OpenMapTiles</a> ·{" "}
+            <a href="https://registry.opendata.aws/terrain-tiles/">
+              AWS Terrain Tiles
+            </a>
+          </p>
+          {world?.source !== "openfreemap" && (
+            <p>
+              <a href="https://data.a2gov.org/city-of-ann-arbor/street-trees">
+                Ann Arbor trees
+              </a>{" "}
+              ·{" "}
+              <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>
+            </p>
+          )}
+          <p>
+            Illustrative facade textures and markings.{" "}
+            <a href="/realworld/OPEN_GEO_WORLD_LICENSE.txt">
+              OpenGeoWorld license
+            </a>
+          </p>
+        </div>
+      </details>
+      <div className="rw-attribution">
+        <a href="https://www.openstreetmap.org/copyright">
+          © OpenStreetMap contributors
+        </a>
+      </div>
+    </section>
+  );
+}

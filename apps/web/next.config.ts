@@ -3,6 +3,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/map/city/**/*": ["./map-data/ann-arbor.mbtiles"],
     "/api/map/city": ["./map-data/ann-arbor.mbtiles"],
+    "/api/realworld/world": ["./map-data/ann-arbor.mbtiles"],
   },
   transpilePackages: ["@sherpai/content", "@sherpai/map", "@sherpai/tokens"],
   async redirects() {
@@ -43,6 +44,18 @@ const nextConfig: NextConfig = {
     ];
     return [
       ...common,
+      {
+        source: "/maps/realworld-simulation",
+        headers: common[0].headers
+          .filter((h) => h.key === "Content-Security-Policy")
+          .map((h) => ({
+            ...h,
+            value: h.value.replace(
+              "connect-src 'self'",
+              "worker-src 'self' blob:; connect-src 'self' https://photon.komoot.io",
+            ),
+          })),
+      },
       ...["/map", "/map-runtime/:file*"].map((source) => ({
         source,
         headers: common[0].headers

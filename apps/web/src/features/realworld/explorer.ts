@@ -1,0 +1,624 @@
+import { Vector3 } from "three";
+import { sample, type Journey } from "@/components/navigation/routes";
+import {
+  defaultTuning,
+  FixedClock,
+  updateVehicle,
+} from "@/components/navigation/vehicle/dynamics";
+import { parkedMotion } from "@/components/navigation/vehicle/motion";
+import { wheelbase } from "@/components/navigation/vehicle/model";
+import { clamp, frame, type Coord, type Mode, type XY } from "./geo";
+import { Physics, roadSpawn } from "./physics";
+import { SceneView, type Layers, type Quality } from "./render";
+import { surfaceAt } from "./terrain";
+import type { World } from "./world.worker";
+
+export type Snapshot = {
+  at: Coord;
+  x: number;
+  z: number;
+  heading: number;
+  kmh: number;
+  agl: number;
+  progress: number;
+  maneuver: string;
+  fps: number;
+  p95: number;
+  triangles: number;
+  drawCalls: number;
+  objects: number;
+  edge: boolean;
+};
+type Moving = "Drone" | "Walk" | "Drive" | "Navigate";
+const cameras: Record<Moving, string[]> = {
+  Drone: ["First person", "Follow"],
+  Walk: ["First person", "Follow"],
+  Drive: ["Chase", "Dashboard", "Overhead"],
+  Navigate: ["Chase", "Dashboard", "Overhead"],
+};
+const controls = new Set([
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "ArrowUp",
+  "ArrowLeft",
+  "ArrowDown",
+  "ArrowRight",
+  "Space",
+  "ShiftLeft",
+  "ShiftRight",
+  "KeyQ",
+  "KeyE",
+  "KeyR",
+  "KeyC",
+]);
+const up = new Vector3(0, 1, 0);
+const rad = Math.PI / 180;
+type Pose = { x: number; y: number; z: number; yaw: number };
+const zero = { x: 0, y: 0, z: 0, yaw: 0 };
+const blend = (a: number, b: number, t: number) => a + (b - a) * t;
+const angle = (a: number, b: number) =>
+  Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+export class Explorer {
+  private readonly view: SceneView;
+  private readonly clock = new FixedClock();
+  private readonly input = new Set<string>();
+  private readonly hooks = new AbortController();
+  private loop = 0;
+  private last = 0;
+  private lastSnapshot = 0;
+  private readonly timing: number[] = [];
+  private world?: World;
+  private local = frame([0, 0]);
+  private physics = new Physics([]);
+  private mode: Mode = "Overview";
+  private pose: Pose = { ...zero };
+  private previous: Pose = { ...zero };
+  private target: XY = [0, 0];
+  private orbit = 0.48;
+  private tilt = 0.68;
+  private distance = 400;
+  private pitch = 0;
+  private camera = 0;
+  private jump = 0;
+  private speed = 0;
+  private drivetrain = { ...parkedMotion };
+  private journey?: Journey;
+  private routeClock = 0;
+  private rate = 1;
+  private playing = false;
+  private drag?: { x: number; y: number; id: number; pan: boolean };
+  private graphics: Quality = "Medium";
+  private details = true;
+  private dusk = false;
+  private tracking = false;
+  private goal = new Vector3();
+  private eye = new Vector3();
+  private look = new Vector3();
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly onFrame: (value: Snapshot) => void,
+    private readonly onCamera: (value: string) => void,
+  ) {
+    this.view = new SceneView(canvas);
+    const signal = this.hooks.signal;
+    const keydown = (e: KeyboardEvent) => {
+      if (
+        !controls.has(e.code) ||
+        this.mode === "Overview" ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest("input,select,textarea,button,[contenteditable]"))
+      )
+        return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      if (e.code === "KeyR" && !e.repeat) this.reset();
+      if (e.code === "KeyC" && !e.repeat) this.cycleCamera();
+      this.input.add(e.code);
+    };
+    window.addEventListener("keydown", keydown, { signal });
+    window.addEventListener("keyup", (e) => this.input.delete(e.code), {
+      signal,
+    });
+    window.addEventListener("blur", () => this.input.clear(), { signal });
+    document.addEventListener("visibilitychange", () => this.input.clear(), {
+      signal,
+    });
+    canvas.addEventListener(
+      "pointerdown",
+      (e) => {
+        canvas.focus({ preventScroll: true });
+        canvas.setPointerCapture(e.pointerId);
+        this.drag = {
+          x: e.clientX,
+          y: e.clientY,
+          id: e.pointerId,
+          pan: e.button === 2 || e.shiftKey,
+        };
+      },
+      { signal },
+    );
+    canvas.addEventListener(
+      "pointermove",
+      (e) => {
+        if (this.drag?.id !== e.pointerId) return;
+        const dx = e.clientX - this.drag.x,
+          dy = e.clientY - this.drag.y;
+        this.drag.x = e.clientX;
+        this.drag.y = e.clientY;
+        if (this.mode === "Overview") {
+          if (this.drag.pan) {
+            const scale = this.distance * 0.0018;
+            this.target = [
+              this.target[0] -
+                dx * Math.cos(this.orbit) * scale +
+                dy * Math.sin(this.orbit) * scale,
+              this.target[1] +
+                dx * Math.sin(this.orbit) * scale +
+                dy * Math.cos(this.orbit) * scale,
+            ];
+          } else {
+            this.orbit -= dx * 0.005;
+            this.tilt = clamp(this.tilt + dy * 0.005, 0.17, 1.48);
+          }
+        } else if (this.mode === "Walk" || this.mode === "Drone") {
+          this.pose.yaw += dx * 0.004;
+          this.previous.yaw = this.pose.yaw;
+          this.pitch = clamp(this.pitch - dy * 0.0038, -1.4, 1.4);
+        }
+      },
+      { signal },
+    );
+    const release = () => {
+      this.drag = undefined;
+    };
+    canvas.addEventListener("pointerup", release, { signal });
+    canvas.addEventListener("pointercancel", release, { signal });
+    canvas.addEventListener("lostpointercapture", release, { signal });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault(), {
+      signal,
+    });
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (this.mode !== "Overview") return;
+        e.preventDefault();
+        this.distance = clamp(
+          this.distance * Math.exp(e.deltaY * 0.0014),
+          16,
+          (this.world?.radius ?? 500) * 2.8,
+        );
+      },
+      { passive: false, signal },
+    );
+    this.loop = requestAnimationFrame(this.animate);
+  }
+
+  setWorld(world: World) {
+    this.world = world;
+    this.local = frame(world.center);
+    this.physics = new Physics(world.colliders);
+    this.target = [0, 0];
+    this.distance = world.radius * 1.36;
+    this.view.setWorld(world);
+    this.setJourney(undefined);
+    this.reset();
+    this.applyGraphics();
+  }
+
+  private applyGraphics() {
+    this.view.settings(
+      this.graphics,
+      this.details,
+      this.dusk,
+      this.mode,
+      this.world?.radius ?? 500,
+    );
+  }
+
+  settings(graphics: Quality, details: boolean, dusk: boolean) {
+    this.graphics = graphics;
+    this.details = details;
+    this.dusk = dusk;
+    this.applyGraphics();
+  }
+
+  setLayers(layers: Layers) {
+    this.view.setLayers(layers);
+  }
+
+  setMode(mode: Mode) {
+    if (this.mode === mode) return;
+    const at: XY = [this.pose.x, this.pose.z];
+    this.mode = mode;
+    this.camera = 0;
+    this.input.clear();
+    this.pitch = mode === "Drone" ? -0.24 : 0;
+    this.playing = false;
+    this.onCamera(mode === "Overview" ? "Orbit" : cameras[mode][0]);
+    if (mode === "Overview") {
+      this.target = at;
+      this.pose = this.previous = { ...this.pose, y: this.floor(...at) };
+      this.speed = 0;
+    } else {
+      this.reset(at);
+    }
+    this.applyGraphics();
+  }
+
+  setJourney(journey: Journey | undefined) {
+    this.journey = journey;
+    this.routeClock = 0;
+    this.playing = false;
+    if (!this.world) return;
+    this.view.setRoute(this.world, journey?.points ?? []);
+    if (this.mode === "Navigate") this.reset();
+  }
+
+  setPlayback(playing: boolean, rate: number) {
+    this.playing = playing;
+    this.rate = rate;
+  }
+
+  touch(code: string, enabled: boolean) {
+    if (enabled) this.input.add(code);
+    else this.input.delete(code);
+  }
+
+  cycleCamera() {
+    if (this.mode === "Overview") return;
+    const options = cameras[this.mode];
+    this.camera = (this.camera + 1) % options.length;
+    this.onCamera(options[this.camera]);
+  }
+
+  recenter() {
+    if (this.mode === "Overview") {
+      this.target = [0, 0];
+      this.orbit = 0.48;
+      this.tilt = 0.68;
+      this.distance = (this.world?.radius ?? 500) * 1.36;
+    } else {
+      this.pitch = 0;
+      this.tracking = false;
+    }
+  }
+
+  reset(start: XY = [0, 0]) {
+    if (this.mode === "Overview") this.recenter();
+    this.clock.reset();
+    this.speed = 0;
+    this.jump = 0;
+    this.drivetrain = { ...parkedMotion };
+    this.routeClock = 0;
+    this.tracking = false;
+    const nav =
+      this.mode === "Navigate" && this.journey
+        ? sample(this.journey, 0)
+        : undefined;
+    const spawn =
+      this.mode === "Drive" || this.mode === "Walk"
+        ? this.safeSpawn(start, this.mode === "Drive")
+        : { at: start, yaw: 0.45 };
+    const [x, z] = nav ? this.local.toLocal(nav.at) : spawn.at;
+    const y = this.floor(x, z) + (this.mode === "Drone" ? 26 : 0);
+    this.pose = { x, y, z, yaw: nav ? nav.bearing * rad : spawn.yaw };
+    this.previous = { ...this.pose };
+  }
+
+  private safeSpawn(at: XY, drive: boolean) {
+    if (!this.world) return { at, yaw: 0 };
+    const road = roadSpawn(this.world.roads, at, drive);
+    const open = ([x, z]: XY) => {
+      const floor = this.floor(x, z);
+      return (
+        !this.physics.blocked(x, z, floor, floor + 1.8, drive ? 1.45 : 0.42) &&
+        this.inWorld(x, z)
+      );
+    };
+    if (!drive && open(at)) return { at, yaw: road.yaw };
+    if (open(road.at)) return road;
+    for (let r = 2; r <= 100; r += 2) {
+      for (let a = 0; a < 8; a++) {
+        const offset = (a * Math.PI) / 4;
+        const p: XY = [
+          road.at[0] + Math.sin(offset) * r,
+          road.at[1] + Math.cos(offset) * r,
+        ];
+        if (open(p)) return { at: p, yaw: road.yaw };
+      }
+    }
+    return road;
+  }
+
+  private floor(x: number, z: number) {
+    return this.world ? surfaceAt(this.world.grid, x, z) : 0;
+  }
+  private inWorld(x: number, z: number) {
+    return Math.max(Math.abs(x), Math.abs(z)) < (this.world?.radius ?? 0) - 1;
+  }
+  private pressed(...keys: string[]) {
+    return keys.some((key) => this.input.has(key));
+  }
+
+  private tick = (dt: number) => {
+    if (!this.world || this.mode === "Overview") return;
+    this.previous = { ...this.pose };
+    if (this.mode === "Navigate") {
+      const route = this.journey;
+      if (!route || !this.playing || this.routeClock >= route.seconds) {
+        this.speed = 0;
+        return;
+      }
+      this.routeClock = Math.min(
+        route.seconds,
+        this.routeClock + dt * this.rate,
+      );
+      const r = sample(route, this.routeClock / route.seconds);
+      const [x, z] = this.local.toLocal(r.at);
+      if (!this.inWorld(x, z)) {
+        this.playing = false;
+        this.speed = 0;
+        return;
+      }
+      this.speed = route.offsets.at(-1)! / route.seconds;
+      this.pose = { x, y: this.floor(x, z), z, yaw: r.bearing * rad };
+      return;
+    }
+    const { x, y, z, yaw } = this.pose;
+    const forward =
+      +this.pressed("KeyW", "ArrowUp") - +this.pressed("KeyS", "ArrowDown");
+    const turn =
+      +this.pressed("KeyD", "ArrowRight") - +this.pressed("KeyA", "ArrowLeft");
+    let dx = 0,
+      dz = 0,
+      nextY = y,
+      facing = yaw;
+    if (this.mode === "Drive") {
+      this.drivetrain = updateVehicle(
+        this.drivetrain,
+        dt,
+        {
+          throttle: forward,
+          steering: turn,
+          brake: this.pressed("Space"),
+          limit: 15.65,
+          signal: 0,
+        },
+        defaultTuning,
+      );
+      this.speed = this.drivetrain.speed;
+      const delta =
+        (this.speed / wheelbase) * Math.tan(this.drivetrain.steering) * dt;
+      dx = Math.sin(yaw + delta * 0.5) * this.speed * dt;
+      dz = -Math.cos(yaw + delta * 0.5) * this.speed * dt;
+      facing += delta;
+    } else {
+      const flying = this.mode === "Drone";
+      const boost = this.pressed("ShiftLeft", "ShiftRight");
+      const rate = flying ? (boost ? 28 : 13) : boost ? 5.2 : 2.15;
+      const target = Math.min(1, Math.hypot(forward, turn)) * rate;
+      this.speed = blend(
+        this.speed,
+        target,
+        1 - Math.exp(-dt * (flying ? 4 : 9)),
+      );
+      const norm = Math.hypot(forward, turn) || 1;
+      dx =
+        ((Math.sin(yaw) * forward + Math.cos(yaw) * turn) / norm) *
+        this.speed *
+        dt;
+      dz =
+        ((-Math.cos(yaw) * forward + Math.sin(yaw) * turn) / norm) *
+        this.speed *
+        dt;
+      if (flying) {
+        nextY = clamp(
+          y +
+            (+this.pressed("Space", "KeyE") - +this.pressed("KeyQ")) * dt * 11,
+          this.floor(x, z) + 0.8,
+          420,
+        );
+      } else {
+        if (
+          this.pressed("Space") &&
+          y <= this.floor(x, z) + 0.06 &&
+          this.jump <= 0
+        )
+          this.jump = 4.5;
+        this.jump -= dt * 9.81;
+        nextY = Math.max(this.floor(x, z), y + this.jump * dt);
+        if (nextY === this.floor(x, z)) this.jump = 0;
+      }
+    }
+    const drive = this.mode === "Drive";
+    const flying = this.mode === "Drone";
+    const radius = drive ? 1.22 : flying ? 0.58 : 0.33;
+    const test = (nx: number, nz: number, ny: number) => {
+      const bottom = drive ? this.floor(nx, nz) : ny;
+      return (
+        this.inWorld(nx, nz) &&
+        !this.physics.blocked(
+          nx,
+          nz,
+          bottom,
+          bottom + (flying ? 0.6 : 1.8),
+          radius,
+        ) &&
+        (!drive ||
+          (!this.physics.blocked(
+            nx + Math.sin(facing) * 1.1,
+            nz - Math.cos(facing) * 1.1,
+            bottom,
+            bottom + 1.6,
+            0.85,
+          ) &&
+            !this.physics.blocked(
+              nx - Math.sin(facing) * 1.1,
+              nz + Math.cos(facing) * 1.1,
+              bottom,
+              bottom + 1.6,
+              0.85,
+            )))
+      );
+    };
+    let nx = x + dx,
+      nz = z + dz;
+    if (!test(nx, nz, nextY)) {
+      if (drive) {
+        this.drivetrain = { ...this.drivetrain, speed: 0, braking: true };
+        this.speed = 0;
+        facing = yaw;
+        nx = x;
+        nz = z;
+      } else {
+        nx = test(nx, z, nextY) ? nx : x;
+        nz = test(nx, nz, nextY) ? nz : z;
+        if (!test(nx, nz, nextY)) nextY = y;
+      }
+    }
+    const ground = this.floor(nx, nz);
+    this.pose = {
+      x: nx,
+      z: nz,
+      y: drive ? ground : Math.max(ground + (flying ? 0.8 : 0), nextY),
+      yaw: facing,
+    };
+  };
+
+  private animate = (now: number) => {
+    this.loop = requestAnimationFrame(this.animate);
+    const dt = this.last ? (now - this.last) / 1000 : 1 / 60;
+    this.last = now;
+    if (!this.world || document.hidden) return;
+    const t = this.clock.advance(dt, 1, this.tick);
+    const x = blend(this.previous.x, this.pose.x, t),
+      y = blend(this.previous.y, this.pose.y, t),
+      z = blend(this.previous.z, this.pose.z, t);
+    const yaw = this.previous.yaw + angle(this.previous.yaw, this.pose.yaw) * t;
+    const { camera, vehicle, person, drone } = this.view;
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
+    const driving =
+      this.mode === "Drive" ||
+      (this.mode === "Navigate" && Boolean(this.journey));
+    person.visible = this.mode === "Walk" && this.camera === 1;
+    person.position.set(x, y, z);
+    person.rotation.y = -yaw;
+    vehicle.visible = driving && this.camera !== 1;
+    vehicle.position.set(x, y + 0.16, z);
+    vehicle.rotation.y = -yaw;
+    drone.visible = this.mode === "Drone" && this.camera === 1;
+    if (drone.visible) {
+      drone.position.set(x, y, z);
+      drone.rotation.y = -yaw;
+    }
+    const travel =
+      this.mode === "Navigate" && this.journey
+        ? (this.routeClock / this.journey.seconds) *
+          this.journey.offsets.at(-1)!
+        : this.drivetrain.travel;
+    this.view.animateActors(this.drivetrain.steering, travel, now);
+    if (this.mode === "Overview") {
+      const [tx, tz] = this.target,
+        ty = this.floor(tx, tz);
+      const h = this.distance * Math.cos(this.tilt);
+      this.eye.set(
+        tx + h * Math.sin(this.orbit),
+        ty + this.distance * Math.sin(this.tilt),
+        tz + h * Math.cos(this.orbit),
+      );
+      this.look.set(tx, ty, tz);
+    } else if (driving && this.camera === 2) {
+      this.eye.set(x, y + 33, z + 2);
+      this.look.set(x, y, z - 0.8);
+    } else if (driving && this.camera === 0) {
+      const length = 8.8 + Math.abs(this.speed) * 0.23;
+      this.eye.set(
+        x - sin * length,
+        y + 4.3 + Math.abs(this.speed) * 0.07,
+        z + cos * length,
+      );
+      this.look.set(x + sin * 5, y + 1.3, z - cos * 5);
+    } else if (
+      (this.mode === "Walk" || this.mode === "Drone") &&
+      this.camera === 1
+    ) {
+      this.eye.set(x - sin * 4, y + 2.2, z + cos * 4);
+      this.look.set(x + sin * 7, y + 1.6 + this.pitch * 5, z - cos * 7);
+    } else if (this.mode === "Navigate" && !this.journey) {
+      this.eye.set(x + 90, y + 105, z + 115);
+      this.look.set(x, y, z);
+    } else {
+      const offset = driving ? 0.65 : 0;
+      const h = this.mode === "Drone" ? 0.15 : 1.65;
+      this.eye.set(x + sin * offset, y + h, z - cos * offset);
+      this.look.set(
+        x + sin * 20,
+        y + h + Math.tan(this.pitch) * 20,
+        z - cos * 20,
+      );
+    }
+    this.eye.y = Math.max(
+      this.eye.y,
+      this.floor(this.eye.x, this.eye.z) + 0.35,
+    );
+    const dtSmooth = this.tracking
+      ? 1 -
+        Math.exp(
+          -dt *
+            (this.mode === "Overview"
+              ? 12
+              : driving && this.camera !== 1
+                ? 7
+                : 19),
+        )
+      : 1;
+    camera.position.lerp(this.eye, dtSmooth);
+    this.goal.lerp(this.look, dtSmooth);
+    camera.up.copy(up);
+    camera.lookAt(this.goal);
+    this.tracking = true;
+    this.view.draw();
+    if (dt > 0 && dt < 0.5) {
+      this.timing.push(dt * 1000);
+      if (this.timing.length > 120) this.timing.shift();
+    }
+    if (now - this.lastSnapshot < 180) return;
+    this.lastSnapshot = now;
+    const frames = [...this.timing].sort((a, b) => a - b);
+    const [mx, mz] = this.mode === "Overview" ? this.target : [x, z];
+    const meter = this.view.renderer.info.render;
+    const progress = this.journey ? this.routeClock / this.journey.seconds : 0;
+    const upcoming = this.journey?.turns[sample(this.journey, progress).next];
+    this.onFrame({
+      at: this.local.toGeo(mx, mz),
+      x: mx,
+      z: mz,
+      heading:
+        ((((this.mode === "Overview" ? -this.orbit : yaw) / rad) % 360) + 360) %
+        360,
+      kmh: this.mode === "Overview" ? 0 : Math.abs(this.speed) * 3.6,
+      agl: Math.max(0, y - this.floor(x, z)),
+      fps:
+        1000 /
+        (frames.reduce((a, b) => a + b, 0) / (frames.length || 1) || 16.7),
+      p95: frames[Math.floor((frames.length - 1) * 0.95)] || 0,
+      triangles: meter.triangles,
+      drawCalls: meter.calls,
+      objects: this.view.renderer.info.memory.geometries,
+      progress,
+      maneuver: upcoming?.instruction ?? "",
+      edge: !this.inWorld(mx * 1.09, mz * 1.09),
+    });
+  };
+
+  close() {
+    cancelAnimationFrame(this.loop);
+    this.hooks.abort();
+    this.view.close();
+  }
+}

@@ -20,6 +20,8 @@ function snapshot() {
   return (archive ??= new DatabaseSync(path, { readOnly: true }));
 }
 
+export { snapshot as readCityArchive };
+
 export async function cityTile(z: number, x: number, y: number) {
   if (database) {
     const [row] = await database<

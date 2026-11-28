@@ -14,12 +14,14 @@
     "predev": "node scripts/prepare-map.mjs"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
     "@sherpai/content": "*",
     "@sherpai/map": "*",
     "@sherpai/tokens": "*",
     "@turf/turf": "^7.4.0",
     "maplibre-gl": "^6.19.0",
     "next": "^16.1.0",
+    "pbf": "5.2.0",
     "postgres": "^4.1.1",
     "rbush": "^3.0.1",
     "react": "^19.2.0",

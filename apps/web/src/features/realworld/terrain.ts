@@ -1,0 +1,113 @@
+// Terrarium decode and adjacent-tile interpolation adapted from OpenGeoWorld data.js (MIT).
+import { frame, tilePixel, tilesFor, type Coord, type Tile } from "./geo";
+
+const pixels = 256;
+const cache = new Map<string, Float32Array>();
+const key = (x: number, y: number) => [x, y].join("/");
+
+async function loadTile([z, x, y]: Tile, signal: AbortSignal) {
+  const id = [z, x, y].join("/");
+  const cached = cache.get(id);
+  if (cached) return cached;
+  const res = await fetch("/api/realworld/tiles/dem/" + id, { signal });
+  if (!res.ok) throw Error("Elevation tile unavailable.");
+  const bitmap = await createImageBitmap(await res.blob());
+  try {
+    const context = new OffscreenCanvas(pixels, pixels).getContext("2d", {
+      willReadFrequently: true,
+    })!;
+    context.drawImage(bitmap, 0, 0);
+    const rgba = context.getImageData(0, 0, pixels, pixels).data;
+    const heights = new Float32Array(pixels * pixels);
+    for (let i = 0; i < heights.length; i++) {
+      const j = i * 4;
+      heights[i] = rgba[j] * 256 + rgba[j + 1] + rgba[j + 2] / 256 - 32768;
+    }
+    if (cache.size >= 32) cache.delete(cache.keys().next().value!);
+    cache.set(id, heights);
+    return heights;
+  } finally {
+    bitmap.close();
+  }
+}
+
+export async function elevation(
+  center: Coord,
+  radius: number,
+  signal: AbortSignal,
+) {
+  const local = frame(center);
+  const bounds = local.bounds(radius + 20);
+  let zoom = radius > 1000 ? 14 : 15;
+  while (tilesFor(bounds, zoom).length > 32) zoom--;
+  const tiles = new Map<string, Float32Array>();
+  const pending = tilesFor(bounds, zoom);
+  for (let i = 0; i < pending.length; i += 8) {
+    await Promise.all(
+      pending.slice(i, i + 8).map(async (tile) => {
+        const dem = await loadTile(tile, signal).catch(() => null);
+        if (dem) tiles.set(key(tile[1], tile[2]), dem);
+      }),
+    );
+    signal.throwIfAborted();
+  }
+  // A partially loaded DEM is flattened rather than introducing cliffs between missing tiles.
+  if (tiles.size !== pending.length || !tiles.size)
+    return { at: () => 0, origin: null };
+  const count = 2 ** zoom;
+  const pixel = (x: number, y: number, fallback: number) => {
+    const fx = Math.floor(x / pixels);
+    const fy = Math.floor(y / pixels);
+    return (
+      tiles.get(key((fx + count) % count, fy))?.[
+        (y - fy * pixels) * pixels + x - fx * pixels
+      ] ?? fallback
+    );
+  };
+  const read = (lon: number, lat: number) => {
+    const [tx, ty] = tilePixel(lon, lat, zoom);
+    const x = tx * pixels - 0.5,
+      y = ty * pixels - 0.5;
+    const i = Math.floor(x),
+      j = Math.floor(y);
+    const a = pixel(i, j, 0),
+      b = pixel(i + 1, j, a),
+      c = pixel(i, j + 1, a),
+      d = pixel(i + 1, j + 1, a);
+    const fx = x - i,
+      fy = y - j;
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+  };
+  const origin = read(...center);
+  return {
+    at: (x: number, z: number) => read(...local.toGeo(x, z)) - origin,
+    origin,
+  };
+}
+
+export type SurfaceGrid = {
+  size: number;
+  steps: number;
+  heights: Float32Array;
+};
+
+export function surfaceAt(
+  { size, steps, heights }: SurfaceGrid,
+  x: number,
+  z: number,
+) {
+  const fx = Math.min(steps, Math.max(0, ((x / size + 1) * steps) / 2));
+  const fz = Math.min(steps, Math.max(0, ((z / size + 1) * steps) / 2));
+  const i = Math.min(steps - 1, Math.floor(fx)),
+    j = Math.min(steps - 1, Math.floor(fz));
+  const top = j * (steps + 1) + i;
+  const u = fx - i,
+    v = fz - j;
+  const a = heights[top],
+    b = heights[top + 1],
+    c = heights[top + steps + 1],
+    d = heights[top + steps + 2];
+  return u + v <= 1
+    ? a + (b - a) * u + (c - a) * v
+    : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+}

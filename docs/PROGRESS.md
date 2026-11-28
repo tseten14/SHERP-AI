@@ -66,3 +66,9 @@ The South Main to Hill Street drive used live Valhalla at 1×. The turn cue appe
 - PostgreSQL backup and a configurable connection preserve the option of a later migration. The remaining source intake and A2 mirror checks are tracked in [data coverage](DATA_COVERAGE.md).
 
 **Exact next step.** Continue with Stage 4's Reality palette, road legibility, Data overlay and distance-based detail using the laptop map inventory.
+
+## RealWorld Simulation · Independent initial release
+
+The user directed the flagship experience to a separate route and asked to preserve the original map. The former Stage 4 visual change to the existing map is outside this release. The new route has its own native Three.js scene, worker, inputs and collision state. It reads laptop PostGIS or the bundled archive, uses OpenFreeMap outside Ann Arbor, and calls the unchanged Ann Arbor routing API.
+
+**Next step.** Continue in the independent RealWorld route with progressive tile loading along the direction of travel, then route corridors larger than the pilot scene. The [implementation guide](REALWORLD_SIMULATION.md) records the upstream audit and pilot limits.

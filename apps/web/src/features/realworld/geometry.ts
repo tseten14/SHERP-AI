@@ -1,0 +1,470 @@
+import { Color, ShapeUtils, Vector2 } from "three";
+import {
+  clamp,
+  frame,
+  tagsOf,
+  type Coord,
+  type Radius,
+  type WorldFeature,
+  type XY,
+} from "./geo";
+import { area, roof } from "./roof";
+import { surfaceAt, type SurfaceGrid } from "./terrain";
+
+type Point = [number, number, number];
+type Builder = { position: number[]; color: number[]; uv: number[] };
+type Kind =
+  | "terrain"
+  | "walls"
+  | "walls-urban"
+  | "roofs"
+  | "road"
+  | "marking"
+  | "water"
+  | "park"
+  | "fixture";
+export type MeshData = {
+  kind: Kind;
+  positions: Float32Array;
+  colors: Float32Array;
+  uvs: Float32Array;
+};
+export type Collider = { rings: XY[][]; bottom: number; top: number };
+export type Road = { points: XY[]; drive: boolean };
+export type WorldGeometry = ReturnType<typeof geometry>;
+
+function tri(
+  builder: Builder,
+  a: Point,
+  b: Point,
+  c: Point,
+  color: Color,
+  uv?: number[],
+) {
+  builder.position.push(...a, ...b, ...c);
+  for (let i = 0; i < 3; i++) builder.color.push(color.r, color.g, color.b);
+  if (uv) builder.uv.push(...uv);
+}
+
+function flatPolygon(
+  builder: Builder,
+  rings: XY[][],
+  height: (point: XY) => number,
+  color: Color,
+) {
+  const points = rings.flat();
+  const [outer, ...holes] = rings.map((ring) =>
+    ring.map(([x, z]) => new Vector2(x, z)),
+  );
+  for (const [a, b, c] of ShapeUtils.triangulateShape(outer, holes)) {
+    const pt = ([x, z]: XY): Point => [x, height([x, z]), z];
+    const [p, q, r] = [pt(points[a]), pt(points[b]), pt(points[c])];
+    const cross = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]);
+    tri(builder, p, cross > 0 ? q : r, cross > 0 ? r : q, color);
+  }
+}
+
+function stableNumber(s: string) {
+  let n = 2166136261;
+  for (let i = 0; i < s.length; i++)
+    n = Math.imul(n ^ s.charCodeAt(i), 16777619);
+  return (n >>> 0) / 4294967296;
+}
+
+function roadWidth(feature: WorldFeature, tags: Record<string, string>) {
+  const width = Number(tags.width?.replace(/ *m$/, ""));
+  if (width >= 0.7 && width <= 40) return width;
+  const lanes = Number(tags.lanes) || feature.properties.lanes || 0;
+  const cls = tags.highway || feature.properties.subclass || "";
+  if (feature.properties.drive) {
+    if (lanes > 0 && lanes <= 10) return lanes * 3.25 + 0.8;
+    if (/motorway|trunk|primary|secondary/.test(cls)) return 10.4;
+    return /service/.test(cls) ? 4.9 : 7.4;
+  }
+  return /cycleway|crossing|pedestrian/.test(cls) ? 2.6 : 1.8;
+}
+
+function densify(points: XY[]) {
+  const result = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const [x, z] = points[i - 1],
+      dx = points[i][0] - x,
+      dz = points[i][1] - z;
+    const length = Math.hypot(dx, dz);
+    if (length < 0.01) continue;
+    const pieces = Math.ceil(length / 4);
+    for (let p = 1; p <= pieces; p++)
+      result.push([x + (dx * p) / pieces, z + (dz * p) / pieces]);
+  }
+  return result;
+}
+
+function ribbon(
+  points: XY[],
+  width: number,
+  height: (p: XY) => number,
+  paint: Color,
+  batch: (p: XY) => Builder,
+  dashed = false,
+) {
+  let previous: [Point, Point] | null = null;
+  let distance = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [x, z] = points[i],
+      from = points[Math.max(0, i - 1)],
+      to = points[Math.min(points.length - 1, i + 1)];
+    const dx = to[0] - from[0],
+      dz = to[1] - from[1];
+    const factor = (width * 0.5) / Math.max(1e-5, Math.hypot(dx, dz));
+    const a: XY = [x - dz * factor, z + dx * factor],
+      b: XY = [x + dz * factor, z - dx * factor];
+    const cross: [Point, Point] = [
+      [a[0], height(a), a[1]],
+      [b[0], height(b), b[1]],
+    ];
+    if (previous && (!dashed || Math.floor(distance / 4) % 2 === 0)) {
+      const builder = batch([x, z]);
+      tri(builder, previous[0], cross[0], previous[1], paint);
+      tri(builder, previous[1], cross[0], cross[1], paint);
+    }
+    if (i) distance += Math.hypot(x - from[0], z - from[1]);
+    previous = cross;
+  }
+}
+
+export function geometry(
+  center: Coord,
+  radius: Radius,
+  features: WorldFeature[],
+  dem: (x: number, z: number) => number,
+) {
+  const project = frame(center);
+  const steps = Math.min(160, Math.ceil((radius * 2) / 7));
+  const grid: SurfaceGrid = {
+    size: radius,
+    steps,
+    heights: new Float32Array((steps + 1) ** 2),
+  };
+  const batches = new Map<string, { kind: Kind; data: Builder }>();
+  const colliders: Collider[] = [],
+    roads: Road[] = [],
+    trees: Point[] = [];
+  let buildings = 0,
+    mappedHeights = 0,
+    lidarHeights = 0,
+    estimatedHeights = 0;
+  const ground = new Color("#263c38"),
+    park = new Color("#35564b"),
+    water = new Color("#285b6c");
+  const pavement = new Color("#465257"),
+    sidewalk = new Color("#767871"),
+    stripe = new Color("#aa9b68");
+  const get = (kind: Kind, [x, z]: XY) => {
+    const key = [kind, Math.floor(x / 180), Math.floor(z / 180)].join("/");
+    let entry = batches.get(key);
+    if (!entry) {
+      entry = { kind, data: { position: [], color: [], uv: [] } };
+      batches.set(key, entry);
+    }
+    return entry.data;
+  };
+  const step = (radius * 2) / steps;
+  for (let j = 0; j <= steps; j++)
+    for (let i = 0; i <= steps; i++)
+      grid.heights[j * (steps + 1) + i] = dem(
+        -radius + i * step,
+        -radius + j * step,
+      );
+  const yAt = (x: number, z: number) => surfaceAt(grid, x, z);
+  for (let j = 0; j < steps; j++)
+    for (let i = 0; i < steps; i++) {
+      const x = -radius + i * step,
+        z = -radius + j * step;
+      const point = (a: number, b: number): Point => [a, yAt(a, b), b];
+      const [a, b, c, d] = [
+        point(x, z),
+        point(x + step, z),
+        point(x, z + step),
+        point(x + step, z + step),
+      ];
+      const terrain = get("terrain", [x, z]);
+      tri(terrain, a, c, b, ground);
+      tri(terrain, c, d, b, ground);
+    }
+
+  const near = ([x, z]: XY) =>
+    Math.max(Math.abs(x), Math.abs(z)) <= radius + 0.5;
+  const pos = (p: number[]) => project.toLocal([p[0], p[1]]);
+  const intersects = (points: XY[], padding = 0) => {
+    if (!points.length) return false;
+    let west = Infinity,
+      east = -Infinity,
+      north = Infinity,
+      south = -Infinity;
+    for (const [x, z] of points) {
+      west = Math.min(west, x);
+      east = Math.max(east, x);
+      north = Math.min(north, z);
+      south = Math.max(south, z);
+    }
+    const edge = radius + padding;
+    return west <= edge && east >= -edge && north <= edge && south >= -edge;
+  };
+  for (const f of features) {
+    const p = f.properties,
+      shape = f.geometry,
+      tags = tagsOf(f),
+      cls = p.subclass ?? "";
+    if (!shape || p.outline_only) continue;
+    const hash = stableNumber(p.id ?? "");
+    if (shape.type === "Point") {
+      const point = pos(shape.coordinates),
+        [x, z] = point;
+      if (!near(point)) continue;
+      const y = yAt(x, z);
+      if (cls === "tree" && !/vacant|stump|removed|dead/i.test(p.name ?? "")) {
+        if (trees.length >= 9500) continue;
+        const h = clamp(Number(tags.height) || 5.5 + hash * 6.5, 2.5, 32);
+        trees.push([x, z, h]);
+      }
+      if (["traffic_signals", "stop", "street_lamp"].includes(cls)) {
+        const h = cls === "stop" ? 2.1 : cls === "street_lamp" ? 6 : 4.2;
+        const pole = get("fixture", point),
+          tone = new Color("#80918d");
+        const top: Point = [x, y + h, z],
+          bottom: Point = [x, y, z];
+        tri(pole, bottom, [x + 0.13, y, z], top, tone);
+        tri(pole, bottom, top, [x, y, z + 0.13], tone);
+        const face = new Color(
+          cls === "stop"
+            ? "#bd534c"
+            : cls === "traffic_signals"
+              ? "#dca359"
+              : "#e9dab4",
+        );
+        tri(
+          pole,
+          [x - 0.25, y + h, z],
+          [x + 0.25, y + h, z],
+          [x, y + h + 0.46, z],
+          face,
+        );
+      }
+      continue;
+    }
+    if (shape.type === "LineString" || shape.type === "MultiLineString") {
+      if (
+        p.class !== "ground" ||
+        cls === "railway" ||
+        (!p.drive &&
+          !/sidewalk|footway|crossing|path|pedestrian|cycleway|steps|track/.test(
+            cls,
+          ))
+      )
+        continue;
+      if (tags.tunnel && tags.tunnel !== "no") continue;
+      for (const line of shape.type === "LineString"
+        ? [shape.coordinates]
+        : shape.coordinates) {
+        const original = line.map(pos);
+        if (!intersects(original, 8)) continue;
+        // Bound densification for long ways crossing the scene, keeping one segment beyond each edge.
+        const retained = original.filter((_, i) =>
+          intersects(original.slice(Math.max(0, i - 1), i + 2), 8),
+        );
+        if (retained.length < 2) continue;
+        const points = densify(retained);
+        if (points.length < 2) continue;
+        const drive = Boolean(p.drive);
+        const deck = tags.bridge && tags.bridge !== "no" ? 2.4 : 0;
+        const width = roadWidth(f, tags);
+        const surface = (at: XY) => yAt(...at) + deck + (drive ? 0.22 : 0.24);
+        ribbon(points, width, surface, drive ? pavement : sidewalk, (at) =>
+          get("road", at),
+        );
+        if (
+          drive &&
+          Number(tags.lanes || p.lanes) >= 2 &&
+          tags.oneway !== "yes"
+        )
+          ribbon(
+            points,
+            0.14,
+            (at) => surface(at) + 0.045,
+            stripe,
+            (at) => get("marking", at),
+            true,
+          );
+        roads.push({ points: retained, drive });
+      }
+      continue;
+    }
+    if (shape.type !== "Polygon" && shape.type !== "MultiPolygon") continue;
+    for (const polygon of shape.type === "Polygon"
+      ? [shape.coordinates]
+      : shape.coordinates) {
+      const rings = polygon
+        .map((ring) => ring.slice(0, -1).map(pos))
+        .filter((ring) => ring.length >= 3);
+      if (!rings.length) continue;
+      const outer = rings[0];
+      const centerLocal = outer.reduce<XY>(
+        (out, [x, z]) => [out[0] + x / outer.length, out[1] + z / outer.length],
+        [0, 0],
+      );
+      if (!intersects(outer, 5)) continue;
+      if (p.class !== "buildings") {
+        const isWater = /water|riverbank|reservoir/.test(cls),
+          parking = cls === "parking";
+        if (
+          !isWater &&
+          !parking &&
+          !/park|garden|grass|wood|forest|meadow|pitch|scrub|cemetery/.test(cls)
+        )
+          continue;
+        flatPolygon(
+          get(isWater ? "water" : parking ? "road" : "park", centerLocal),
+          rings,
+          (at) => yAt(...at) + (isWater ? 0.1 : parking ? 0.14 : 0.075),
+          isWater ? water : parking ? pavement : park,
+        );
+        continue;
+      }
+      const footprint = Math.abs(area(outer));
+      if (footprint < 2) continue;
+      const base = clamp(Number(p.base_m) || 0, 0, 450);
+      const total = clamp(
+        Number(p.height_m) || 3 + Math.min(19, Math.sqrt(footprint) * 0.13),
+        base + 0.5,
+        560,
+      );
+      const height = total - base,
+        reference = yAt(...centerLocal);
+      const bottom = reference + base;
+      const profile =
+        rings.length > 1
+          ? roof(outer, "flat", height, 0)
+          : roof(
+              outer,
+              tags["roof:shape"] || "flat",
+              height,
+              parseFloat(tags["roof:height"] ?? ""),
+            );
+      const eaves = bottom + height - profile.rise;
+      const walls = get(height >= 19 ? "walls-urban" : "walls", centerLocal),
+        tops = get("roofs", centerLocal);
+      const mapColor = tags["building:colour"];
+      const color = new Color(
+        /^#[0-9a-fA-F]{6}$/.test(mapColor ?? "")
+          ? mapColor
+          : hash > 0.74
+            ? "#7d8d91"
+            : hash > 0.46
+              ? "#ad9c88"
+              : hash > 0.16
+                ? "#a49081"
+                : "#a9a69b",
+      );
+      const slab = new Color(hash > 0.55 ? "#647473" : "#727670");
+      for (const face of profile.faces)
+        flatPolygon(
+          tops,
+          profile.rise ? [face] : rings,
+          (at) => eaves + profile.at(at),
+          slab,
+        );
+      const seam = p.seamBounds;
+      for (const ring of rings) {
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i],
+            b = ring[(i + 1) % ring.length];
+          if (seam) {
+            const ga = project.toGeo(...a),
+              gb = project.toGeo(...b);
+            if (
+              [0, 1, 2, 3].some(
+                (axis) =>
+                  Math.abs(ga[axis % 2] - seam[axis]) < 2e-7 &&
+                  Math.abs(gb[axis % 2] - seam[axis]) < 2e-7,
+              )
+            )
+              continue;
+          }
+          const split = profile.split(a, b);
+          const points = split ? [a, split, b] : [a, b];
+          let u = 0;
+          for (let j = 1; j < points.length; j++) {
+            const [x, z] = points[j - 1],
+              [nx, nz] = points[j];
+            const v = u + Math.hypot(nx - x, nz - z) / 3.1;
+            const lowA = base
+              ? bottom
+              : Math.min(bottom - 0.7, yAt(x, z) - 1.1);
+            const lowB = base
+              ? bottom
+              : Math.min(bottom - 0.7, yAt(nx, nz) - 1.1);
+            const topA = eaves + profile.at(points[j - 1]),
+              topB = eaves + profile.at(points[j]);
+            const l: Point = [x, lowA, z],
+              r: Point = [nx, lowB, nz],
+              lt: Point = [x, topA, z],
+              rt: Point = [nx, topB, nz];
+            const origin = bottom / 3;
+            tri(walls, l, r, lt, color, [
+              u,
+              lowA / 3 - origin,
+              v,
+              lowB / 3 - origin,
+              u,
+              topA / 3 - origin,
+            ]);
+            tri(walls, r, rt, lt, color, [
+              v,
+              lowB / 3 - origin,
+              v,
+              topB / 3 - origin,
+              u,
+              topA / 3 - origin,
+            ]);
+            u = v;
+          }
+        }
+      }
+      colliders.push({
+        rings,
+        bottom: base ? bottom : bottom - 5,
+        top: bottom + height,
+      });
+      buildings++;
+      if (/lidar/i.test(p.height_basis ?? "")) lidarHeights++;
+      else if (/explicit|^OSM height$/i.test(p.height_basis ?? ""))
+        mappedHeights++;
+      else estimatedHeights++;
+    }
+  }
+  const meshes: MeshData[] = [];
+  for (const { kind, data } of batches.values()) {
+    if (!data.position.length) continue;
+    meshes.push({
+      kind,
+      positions: new Float32Array(data.position),
+      colors: new Float32Array(data.color),
+      uvs: new Float32Array(data.uv),
+    });
+  }
+  return {
+    grid,
+    meshes,
+    roads,
+    colliders,
+    trees,
+    counts: {
+      buildings,
+      roads: roads.length,
+      trees: trees.length,
+      mappedHeights,
+      lidarHeights,
+      estimatedHeights,
+    },
+  };
+}
