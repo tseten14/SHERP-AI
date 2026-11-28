@@ -81,8 +81,16 @@ export function vehicle() {
     layer,
     sensors,
     set(at: Coord | null, bearing = 0, showBody = true) {
+      const changed = at
+        ? pose?.at[0] !== at[0] ||
+          pose?.at[1] !== at[1] ||
+          pose?.bearing !== bearing ||
+          car.visible !== showBody
+        : pose !== null;
+      if (!changed) return false;
       car.visible = showBody;
       pose = at ? { at, bearing } : null;
+      return true;
     },
   };
 }

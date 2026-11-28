@@ -54,6 +54,21 @@ type Mode =
   | "Map Matching"
   | "Optimization"
   | "Autonomous";
+const streetChasePitch = 58;
+const streetPixelBudget = 1_600_000;
+
+function resizeMap(map: CityMap, street: boolean) {
+  const container = map.getContainer();
+  const pixels = Math.max(1, container.clientWidth * container.clientHeight);
+  const ratio = Math.min(
+    window.devicePixelRatio || 1,
+    2,
+    street ? Math.sqrt(streetPixelBudget / pixels) : Infinity,
+  );
+  if (map.getPixelRatio() !== ratio) map.setPixelRatio(ratio);
+  else map.resize();
+}
+
 function TourStatus({ route, progress }: { route: Journey; progress: number }) {
   const next = route.stopFractions?.filter((f) => f <= progress).length ?? 0,
     stops = route.deliveries ?? [];
@@ -99,7 +114,11 @@ export default function NavigationApp() {
   const gameThree = useRef(true);
   const priorMode = useRef<Mode>("Explore");
   const gameView = useRef<maplibregl.JumpToOptions | null>(null);
-  const vehicleActive = driving || mode === "Street";
+  const street = mode === "Street";
+  const vehicleActive = driving || street;
+  const resizeForMode = useEffectEvent((map: CityMap) =>
+    resizeMap(map, street),
+  );
   const [visibleCity, setVisibleCity] = useState(visibleCityLayers);
   const [object, setObject] = useState<CityProperties | null>(null);
   const [attributes, setAttributes] = useState<{
@@ -374,7 +393,7 @@ export default function NavigationApp() {
         setHover(info(e.point.x, e.point.y));
       }
     });
-    const ro = new ResizeObserver(() => m.resize());
+    const ro = new ResizeObserver(() => resizeForMode(m));
     ro.observe(host.current);
     return () => {
       ro.disconnect();
@@ -386,6 +405,9 @@ export default function NavigationApp() {
       m.remove();
     };
   }, []);
+  useEffect(() => {
+    if (ready) resizeMap(ready, street);
+  }, [ready, street]);
   useEffect(() => {
     const m = loadedStyle?.map;
     if (!m || m !== map.current || !m.getLayer("paper")) return;
@@ -470,42 +492,51 @@ export default function NavigationApp() {
     const m = map.current;
     if (!m?.getLayer("paper")) return;
     const eye = camera === "Hood";
-    car.current?.set(pos.at, pos.bearing, !eye);
-    m.triggerRepaint();
-    if (camera === "Orbit") return;
+    const changed = car.current?.set(pos.at, pos.bearing, !eye);
+    if (camera === "Orbit") {
+      if (changed) m.triggerRepaint();
+      return;
+    }
     const heading = camera === "Top-down" ? 0 : pos.bearing;
+    const currentBearing = m.getBearing();
+    const turn = angleDelta(currentBearing, heading);
     const bearing =
-      m.getBearing() +
-      angleDelta(m.getBearing(), heading) *
-        (snap ? 1 : 1 - Math.exp(-dt / 290));
-    // A parked car needs sensor updates but no repeated camera move and tile queries.
+      snap || Math.abs(turn) < 0.01
+        ? heading
+        : currentBearing + turn * (1 - Math.exp(-dt / 290));
+    const view = eye
+      ? {
+          ...streetCamera(m, pos.at, bearing),
+          padding: { top: 0, left: 0, right: 0, bottom: 0 },
+        }
+      : {
+          center: pos.at,
+          bearing,
+          pitch: camera === "Top-down" ? 0 : street ? streetChasePitch : pitch,
+          zoom,
+          padding: {
+            top: Math.round(m.getContainer().clientHeight * 0.33),
+            left: 0,
+            right: 0,
+            bottom: 0,
+          },
+        };
+    const center = m.getCenter();
+    const at = maplibregl.LngLat.convert(view.center ?? pos.at);
+    const padding = m.getPadding();
+    // Center round-trips through the projection, so allow sub-centimeter noise.
     if (
       !snap &&
-      m.getCenter().lng === pos.at[0] &&
-      m.getCenter().lat === pos.at[1] &&
-      Math.abs(angleDelta(m.getBearing(), heading)) < 0.01 &&
-      !eye
-    )
+      Math.abs(center.lng - at.lng) < 1e-8 &&
+      Math.abs(center.lat - at.lat) < 1e-8 &&
+      Math.abs(angleDelta(currentBearing, bearing)) < 0.001 &&
+      Math.abs(m.getPitch() - (view.pitch ?? m.getPitch())) < 0.001 &&
+      padding.top === view.padding.top
+    ) {
+      if (changed) m.triggerRepaint();
       return;
-    if (eye) {
-      m.jumpTo({
-        ...streetCamera(m, pos.at, bearing),
-        padding: { top: 0, left: 0, right: 0, bottom: 0 },
-      });
-    } else {
-      m.jumpTo({
-        center: pos.at,
-        bearing,
-        pitch: camera === "Top-down" ? 0 : pitch,
-        zoom,
-        padding: {
-          top: Math.round(m.getCanvas().clientHeight * 0.33),
-          left: 0,
-          right: 0,
-          bottom: 0,
-        },
-      });
     }
+    m.jumpTo(view);
   }
   function move(
     r: Journey,
@@ -519,8 +550,10 @@ export default function NavigationApp() {
     vehicleCamera(pos, dt, snap);
     if (car.current) {
       car.current.sensors.group.visible = mode === "Autonomous";
-      if (mode === "Autonomous")
+      if (mode === "Autonomous") {
         car.current.sensors.update(actors(r, p), layers);
+        if (camera === "Orbit") map.current?.triggerRepaint();
+      }
     }
     sensor.sample(pos.at, pos.bearing, speedMps, elapsed.current, record);
   }

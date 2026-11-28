@@ -14,11 +14,27 @@ import {
 } from "./city-sensor";
 import type { Coord } from "./routes";
 
+function cityDataChanged(event: MapSourceDataEvent) {
+  return (
+    event.sourceId === citySource &&
+    (event.sourceDataType === "content" || event.coord != null)
+  );
+}
+
 export function tileObjects(map: CityMap, shapes = false) {
   const records: SensorObject[] = [];
   const seen = new Set<string>();
   for (const f of map.querySourceFeatures(citySource, {
     sourceLayer: "objects",
+    filter: shapes
+      ? ["!=", ["get", "class"], "buildings"]
+      : [
+          "match",
+          ["get", "subclass"],
+          ["tree", "stop", "traffic_signals", "street_lamp", "bus_stop", "bench"],
+          true,
+          false,
+        ],
   })) {
     const props = f.properties as CityProperties;
     if (!props.id || props.source === "aggregate" || props.source === "cv" || props.class === "buildings") continue;
@@ -49,6 +65,12 @@ export function useCitySensor(map: CityMap | null, enabled: boolean) {
     [counts, setCounts] = useState<Record<string, number>>({}),
     generation = useRef(0),
     last = useRef(-Infinity),
+    lastPose = useRef<{
+      at: Coord;
+      heading: number;
+      speed: number;
+      record: boolean;
+    } | null>(null),
     [reading, setReading] = useState<Detection[]>([]);
   useEffect(() => {
     if (!map || !enabled || !map.getSource(citySource)) return;
@@ -78,11 +100,12 @@ export function useCitySensor(map: CityMap | null, enabled: boolean) {
       setReading(data.reading);
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () =>
+    const refresh = () => {
       process.postMessage({ type: "index", objects: tileObjects(map, true) });
+      lastPose.current = null;
+    };
     const sourcedata = (event: MapSourceDataEvent) => {
-      if (event.sourceId !== citySource || event.sourceDataType !== "content")
-        return;
+      if (!cityDataChanged(event)) return;
       clearTimeout(timer);
       timer = setTimeout(refresh, 130);
     };
@@ -97,8 +120,19 @@ export function useCitySensor(map: CityMap | null, enabled: boolean) {
   }, [map, enabled]);
   const sample = useCallback(
     (at: Coord, heading: number, speed: number, t: number, record = true) => {
-      if (!worker.current || performance.now() - last.current < 160) return;
-      last.current = performance.now();
+      const now = performance.now();
+      if (!worker.current || now - last.current < 160) return;
+      const previous = lastPose.current;
+      if (
+        previous?.at[0] === at[0] &&
+        previous.at[1] === at[1] &&
+        previous.heading === heading &&
+        previous.speed === speed &&
+        previous.record === record
+      )
+        return;
+      last.current = now;
+      lastPose.current = { at, heading, speed, record };
       worker.current.postMessage({
         type: "sample",
         at,
@@ -116,6 +150,7 @@ export function useCitySensor(map: CityMap | null, enabled: boolean) {
     log.current = [];
     seen.current.clear();
     last.current = -Infinity;
+    lastPose.current = null;
     setReading([]);
     setCounts({});
   }, []);
@@ -178,8 +213,7 @@ export function useCityModels(map: CityMap | null, visible: LayerVisibility) {
       }, 185);
     };
     const source = (event: MapSourceDataEvent) => {
-      if (event.sourceId === citySource && event.sourceDataType === "content")
-        queue();
+      if (cityDataChanged(event)) queue();
     };
     map.on("zoom", queue);
     const moved = () => {
