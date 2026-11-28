@@ -8,6 +8,15 @@ export const cityClasses = {
   transit: { label: "Transit & parking", color: "#265e8c", icon: "B" },
   furniture: { label: "Street furniture", color: "#88643c", icon: "•" },
   ground: { label: "Roads & land use", color: "#456c6f", icon: "R" },
+  utilities: { label: "Utilities & infrastructure", color: "#765431", icon: "ϟ" },
+  barriers: { label: "Barriers & gates", color: "#705952", icon: "║" },
+  waterways: { label: "Waterways", color: "#26718b", icon: "≈" },
+  recreation: { label: "Sport & recreation", color: "#446c40", icon: "★" },
+  flood: { label: "FEMA flood zones", color: "#52779b", icon: "≋" },
+  heritage: { label: "Historic features", color: "#795332", icon: "H" },
+  landuse: { label: "Land use", color: "#73794b", icon: "▧" },
+  addresses: { label: "Addresses & entrances", color: "#435c6a", icon: "#" },
+  facilities: { label: "EPA registered facilities", color: "#58537e", icon: "F" },
   buildings: { label: "Buildings", color: "#928679", icon: "▦" },
 } as const;
 export type CityClass = keyof typeof cityClasses;
@@ -31,7 +40,14 @@ export type CityProperties = {
   height_basis?: string;
   drive?: boolean;
 };
-export type SensorObject = CityProperties & { at: Coord };
+export type SensorGeometry = Extract<GeoJSON.Geometry, {type: "LineString" | "MultiLineString" | "Polygon" | "MultiPolygon"}>;
+export type SensorObject = CityProperties & { at: Coord; geometry?: SensorGeometry };
+
+export const extraGroups = ["utilities", "barriers", "waterways", "recreation", "heritage", "landuse", "addresses", "facilities", "flood"] as const;
+
+function thematicIds(group: CityClass) {
+  return ["area", "line", "low", "symbol"].map((kind) => "city-" + group + "-" + kind);
+}
 
 export const cityLayerIds: Record<CityClass, string[]> = {
   greenery: ["city-wood", "city-trees-low", "city-trees"],
@@ -47,9 +63,20 @@ export const cityLayerIds: Record<CityClass, string[]> = {
     "city-lanes",
   ],
   buildings: ["city-buildings"],
+  utilities: thematicIds("utilities"),
+  barriers: thematicIds("barriers"),
+  waterways: thematicIds("waterways"),
+  recreation: thematicIds("recreation"),
+  heritage: thematicIds("heritage"),
+  landuse: thematicIds("landuse"),
+  addresses: thematicIds("addresses"),
+  flood: thematicIds("flood"),
+  facilities: thematicIds("facilities"),
+
 };
 
 export const cityHitLayers = [
+  ...extraGroups.flatMap(thematicIds),
   "city-cv-review",
   "city-wood",
   "city-traffic-low",
@@ -194,6 +221,27 @@ function pointLayers(group: CityClass): LayerSpecification[] {
   ];
 }
 
+function thematicLayers(group: typeof extraGroups[number]): LayerSpecification[] {
+  const [area, line, low, symbol] = thematicIds(group);
+  const base = { source: citySource, "source-layer": "objects" };
+  const color = cityClasses[group].color;
+  return [
+    { ...base, id: area, type: "fill", minzoom: 15,
+      filter: ["all", ["==", ["get", "class"], group], ["==", ["geometry-type"], "Polygon"]],
+      paint: {"fill-color": color, "fill-opacity": 0.14} },
+    { ...base, id: line, type: "line", minzoom: 15,
+      filter: ["all", ["==", ["get", "class"], group], ["!=", ["geometry-type"], "Point"]],
+      paint: {"line-color": color, "line-opacity": 0.75, "line-width": ["interpolate", ["linear"], ["zoom"], 15, 0.7, 19, 2]} },
+    { ...base, id: low, type: "symbol", minzoom: 13, maxzoom: 15,
+      filter: ["all", ["==", ["get", "class"], group], ["has", "point_count"]],
+      layout: {"text-field": ["concat", cityClasses[group].icon + " ", ["to-string", ["get", "point_count"]]], "text-size": 11, "text-font": ["Noto Sans Regular"]},
+      paint: {"text-color": color, "text-halo-color":"#fffdf3", "text-halo-width":1.2} },
+    { ...base, id: symbol, type: "symbol", minzoom: group === "addresses" ? 18 : 16,
+      filter: ["all", ["==", ["get", "class"], group], ["==", ["geometry-type"], "Point"], ["!", ["has","point_count"]]],
+      layout: {"icon-image": "city-icon-" + group, "icon-size": 0.68, "icon-padding": 4} },
+  ];
+}
+
 export function objectLayers(): LayerSpecification[] {
   const layers: LayerSpecification[] = [
     {
@@ -241,6 +289,7 @@ export function objectLayers(): LayerSpecification[] {
       ],
       paint: { "fill-color": "#a2c293", "fill-opacity": 0.64 },
     },
+    ...extraGroups.flatMap(thematicLayers),
     {
       id: "city-parking",
       type: "fill",
@@ -353,8 +402,8 @@ export function objectLayers(): LayerSpecification[] {
       type: "fill-extrusion",
       source: citySource,
       "source-layer": "objects",
-      minzoom: 15,
-      filter: ["==", ["get", "class"], "buildings"],
+      minzoom: 13,
+      filter: ["all", ["==", ["get", "class"], "buildings"], ["!=", ["get", "outline_only"], true]],
       paint: {
         "fill-extrusion-height": ["coalesce", ["get", "height_m"], 5],
         "fill-extrusion-base": ["coalesce", ["get", "base_m"], 0],
@@ -372,7 +421,7 @@ export function objectLayers(): LayerSpecification[] {
           "#91a7a5",
         ],
         "fill-extrusion-vertical-gradient": true,
-        "fill-extrusion-opacity": 0.94,
+        "fill-extrusion-opacity": 1,
       },
     },
     ...(
@@ -528,6 +577,8 @@ export function cityIcons(map: CityMap) {
         else c.lineTo(x, y);
       }
       c.closePath();
+    } else if (extraGroups.some((key) => key === group)) {
+      c.roundRect(2, 2, 28, 28, 5);
     } else c.arc(16, 16, 13.5, 0, Math.PI * 2);
     c.fill();
     c.stroke();

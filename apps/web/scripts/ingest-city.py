@@ -8,6 +8,11 @@ import hashlib
 import json
 import math
 import sqlite3
+import io
+import zipfile
+from datetime import date
+from shapely import STRtree, make_valid, union_all, prepare, intersects_xy
+from shapely.geometry import shape, mapping, MultiPolygon
 import subprocess
 import tempfile
 from collections import Counter
@@ -167,6 +172,117 @@ def classify(tags, kind):
     return None
 
 
+def extra_category(tags, kind):
+    # Checked after existing categories to retain canonical identities on refresh.
+    for key, group in (("power", "utilities"), ("barrier", "barriers"),
+                       ("waterway", "waterways"), ("leisure", "recreation"),
+                       ("sport", "recreation"), ("historic", "heritage"),
+                       ("man_made", "utilities"), ("landuse", "landuse")):
+        value = tags.get(key)
+        if value and value not in {"no", "abandoned", "construction"}:
+            return group, value
+    if kind == "Point":
+        if tags.get("entrance") and tags.get("entrance") != "no":
+            return "addresses", "entrance"
+        if tags.get("addr:housenumber"):
+            return "addresses", "address"
+        if tags.get("emergency"):
+            return "furniture", tags["emergency"]
+        if tags.get("highway") in {"elevator", "turning_circle", "trailhead"}:
+            return "recreation", tags["highway"]
+    return None
+
+
+def polygonal(geom):
+    if geom.geom_type in {"MultiPolygon", "Polygon"}:
+        return geom
+    return MultiPolygon([part for part in getattr(geom, "geoms", [])
+                         if part.geom_type == "Polygon" and not part.is_empty])
+
+
+def resolve_buildings(objects):
+    """Remove overlapping ground-level part volumes from the outline mesh only."""
+    buildings = [f for f in objects if f["properties"]["class"] == "buildings"]
+    parts = []
+    shells = []
+    for f in buildings:
+        p = f["properties"]
+        if json.loads(p["tags"]).get("building:part") not in {None, "no"}:
+            if p["base_m"] == 0:
+                parts.append(make_valid(shape(f["geometry"])))
+        else:
+            shells.append(f)
+    index = STRtree(parts)
+    for f in shells:
+        if f["properties"].get("outline_only"):
+            continue
+        footprint = make_valid(shape(f["geometry"]))
+        overlaps = [parts[i] for i in index.query(footprint)
+                    if footprint.covers(parts[i])]
+        if overlaps:
+            remainder = polygonal(footprint.difference(union_all(overlaps)))
+            f["properties"]["outline_only"] = remainder.is_empty
+            if not remainder.is_empty:
+                f["geometry"] = mapping(remainder)
+    return objects
+
+
+def overture_places(data, boundary):
+    for row in data["places"]:
+        x, y = row["coordinates"]
+        if not intersects_xy(boundary, x, y) or row.get("operating_status") == "permanently_closed":
+            continue
+        sources = row.get("sources") or []
+        if not sources or any(source.get("license") not in {"CDLA-Permissive-2.0", "CC0-1.0", "Apache-2.0"}
+                              for source in sources):
+            continue
+        kind = (row.get("taxonomy") or {}).get("primary") or row.get("basic_category") or "place"
+        tags = {"name": (row.get("names") or {}).get("primary") or "", "release": data["release"],
+                "operating_status": row.get("operating_status"), "version": row["version"],
+                "address": (row.get("addresses") or [{}])[0].get("freeform"),
+                "website": (row.get("websites") or [None])[0]}
+        result = feature("overture", row["id"], ("places", kind), "Point", [x, y],
+                         {k: v for k,v in tags.items() if v is not None}, {"confidence": row["confidence"]})
+        refs = json.loads(result["properties"]["source_refs"])
+        refs[0].update(release=data["release"], confidence=row["confidence"])
+        refs.extend({"source": src["dataset"], "source_id": src.get("record_id") or row["id"],
+                     "version": src.get("version"), "license": src["license"]}
+                    for src in sources)
+        result["properties"]["source_refs"] = json.dumps(refs, separators=(",", ":"))
+        yield result
+
+
+def flood_zones(path, boundary):
+    for record in json.loads(path.read_text())["features"]:
+        props = record["properties"]
+        geom = polygonal(make_valid(shape(record["geometry"])).intersection(boundary))
+        if geom.is_empty:
+            continue
+        ident = props["GlobalID"] or (props["DFIRM_ID"] + "/" + props["FLD_AR_ID"])
+        yield feature("fema_nfhl", ident, ("flood", "flood_zone"), geom.geom_type,
+                      mapping(geom)["coordinates"], {"name": "Flood zone " + props["FLD_ZONE"],
+                      "zone": props["FLD_ZONE"], "subtype": props.get("ZONE_SUBTY"),
+                      "source_citation": props["SOURCE_CIT"], "version": props["VERSION_ID"]})
+
+
+def epa_facilities(path, boundary):
+    with zipfile.ZipFile(path) as archive:
+        with archive.open("MI_FACILITY_FILE.CSV") as raw:
+            for row in csv.DictReader(io.TextIOWrapper(raw, encoding="latin-1")):
+                try:
+                    x, y = float(row["LONGITUDE83"]), float(row["LATITUDE83"])
+                except ValueError:
+                    continue
+                if not local((x, y)) or not intersects_xy(boundary, x, y):
+                    continue
+                fields = {"name": "PRIMARY_NAME", "address": "LOCATION_ADDRESS",
+                          "location_method": "COLLECT_DESC", "accuracy_m": "ACCURACY_VALUE",
+                          "updated": "UPDATE_DATE", "reference_point": "REF_POINT_DESC",
+                          "datum": "HDATUM_DESC", "programs": "PGM_SYS_ACRNMS"}
+                yield feature("epa_frs", row["REGISTRY_ID"], ("facilities", "registered_facility"),
+                              "Point", [x, y], {k: row[v] for k, v in fields.items() if row[v]})
+
+
 def metre_value(value):
     if not value:
         return None
@@ -229,9 +345,13 @@ def feature(source, ident, category, kind, coordinates, tags, extra=None):
 
 
 class Extract(osmium.SimpleHandler):
-    def __init__(self):
+    def __init__(self, boundary):
         super().__init__()
         self.objects = []
+        self.boundary = boundary
+        self.restrictions = []
+        self.relation_outlines = {}
+        self.assembled = set()
 
     def node(self, item):
         if not item.tags or not item.location.valid():
@@ -240,6 +360,8 @@ class Extract(osmium.SimpleHandler):
         if not local(point):
             return
         category = classify(item.tags, "Point")
+        if not category and intersects_xy(self.boundary, *point):
+            category = extra_category(item.tags, "Point")
         if category:
             self.objects.append(
                 feature(
@@ -258,7 +380,8 @@ class Extract(osmium.SimpleHandler):
             "building:part"
         ) not in {None, "no"}
         category = classify(tags, "LineString")
-        if not building and not category:
+        extra = None if category or building else extra_category(tags, "LineString")
+        if not building and not category and not extra:
             return
         points = [
             (round(n.lon, 7), round(n.lat, 7)) for n in item.nodes if n.location.valid()
@@ -273,6 +396,9 @@ class Extract(osmium.SimpleHandler):
                 or (
                     not tags.get("highway")
                     and not tags.get("railway")
+                    and not tags.get("barrier")
+                    and tags.get("power") not in {"line", "minor_line", "cable"}
+                    and tags.get("waterway") not in {"river", "stream", "ditch", "drain"}
                     and tags.get("natural") != "tree_row"
                 )
                 or tags.get("area") == "yes"
@@ -300,6 +426,15 @@ class Extract(osmium.SimpleHandler):
                     },
                 )
             )
+        if extra:
+            geom = make_valid(shape({"type": "Polygon" if polygon else "LineString",
+                                     "coordinates": [points] if polygon else points}))
+            clipped = geom.intersection(self.boundary)
+            if not clipped.is_empty and clipped.geom_type in (
+                    ("Polygon", "MultiPolygon") if polygon else ("LineString", "MultiLineString")):
+                self.objects.append(feature("osm", oid, extra, clipped.geom_type,
+                                            mapping(clipped)["coordinates"], kept))
+            return
         if not category:
             return
         if category[0] in {"places", "traffic", "furniture"} or (
@@ -340,7 +475,28 @@ class Extract(osmium.SimpleHandler):
             )
         )
 
+    def area(self, area):
+        if area.from_way() or not (area.tags.get("building") or area.tags.get("building:part")):
+            return
+        outer = next(iter(area.outer_rings()), None)
+        if outer is None or not local((outer[0].lon, outer[0].lat)):
+            return
+        geom = json.loads(osmium.geom.GeoJSONFactory().create_multipolygon(area))
+        height, basis = building_height(dict(area.tags), geom["coordinates"][0][0])
+        tags = {k: v for k, v in area.tags if k in TAGS}
+        base = metre_value(tags.get("min_height"))
+        if base is None:
+            base = (metre_value(tags.get("building:min_level")) or 0) * 3.2
+        ident = area.orig_id()
+        self.objects.append(feature("osm", f"relation/{ident}", ("buildings", tags.get("building") or "building_part"),
+                                    geom["type"], geom["coordinates"], tags,
+                                    {"height_m": height, "base_m": max(0, min(base, height)), "height_basis": basis}))
+        self.assembled.add(ident)
+
     def relation(self, item):
+        if item.tags.get("type") == "multipolygon" and item.tags.get("building"):
+            self.relation_outlines[item.id] = [f"osm/way/{m.ref}" for m in item.members if m.type == "w" and m.role == "outer"]
+
         if item.tags.get("type") == "restriction":
             # Routing engine enforces restrictions on planned routes; retain member IDs for free driving.
             members = [(m.type, m.ref, m.role) for m in item.members]
@@ -433,6 +589,8 @@ def deduplicate(features):
             for dj in (-1, 0, 1)
             for a, b, other in bins.get((*key, i + di, j + dj), [])
             if other["source"] != p["source"]
+            and (p["class"] != "places" or (p["name"] and p["name"].casefold() == other["name"].casefold()))
+            and all(ref["source"] != p["source"] for ref in json.loads(other["source_refs"]))
         ]
         gap, same = min(candidates, default=(math.inf, None), key=lambda o: o[0])
         if gap <= 5:
@@ -452,6 +610,8 @@ def bbox(geometry):
         return x, y, x, y
     if geometry["type"] == "Polygon":
         coords = coords[0]
+    if geometry["type"].startswith("Multi"):
+        return shape(geometry).bounds
     xs, ys = zip(*coords)
     return min(xs), min(ys), max(xs), max(ys)
 
@@ -539,10 +699,13 @@ CREATE TEMP TABLE ingest_map_objects (id text, source text, source_id text, clas
   name text, brand text, tags jsonb, source_refs jsonb, geom_json jsonb, properties jsonb);
 \\copy ingest_map_objects FROM '{data.name}' WITH (FORMAT csv)
 DELETE FROM map_objects WHERE source IN ('osm','ann_arbor_trees','ann_arbor_parks')
+  OR (source='overture' AND {str('overture' in manifest['sources']).upper()})
+  OR (source='fema_nfhl' AND {str('fema_nfhl' in manifest['sources']).upper()})
+  OR (source='epa_frs' AND {str('epa_frs' in manifest['sources']).upper()})
   OR (source='mapillary' AND {str('mapillary' in manifest['sources']).upper()});
-INSERT INTO map_objects(id,source,source_id,class,subclass,name,brand,tags,source_refs,geom,properties)
+INSERT INTO map_objects(id,source,source_id,class,subclass,name,brand,tags,source_refs,geom,properties,confidence)
 SELECT id,source,source_id,class,subclass,COALESCE(name,''),COALESCE(brand,''),tags,source_refs,
-  ST_SetSRID(ST_GeomFromGeoJSON(geom_json),4326),properties FROM ingest_map_objects;
+  ST_SetSRID(ST_GeomFromGeoJSON(geom_json),4326),properties,(properties->>'confidence')::real FROM ingest_map_objects;
 INSERT INTO map_catalog(id,manifest) VALUES (1,'{literal}'::jsonb)
 ON CONFLICT(id) DO UPDATE SET manifest=excluded.manifest;
 COMMIT;
@@ -569,6 +732,10 @@ ANALYZE map_objects;
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("osm", type=Path)
+    parser.add_argument("--boundary", required=True, type=Path)
+    parser.add_argument("--epa", type=Path)
+    parser.add_argument("--overture", type=Path)
+    parser.add_argument("--flood", type=Path)
     parser.add_argument("--trees", type=Path)
     parser.add_argument("--parks", type=Path)
     parser.add_argument("--mapillary", action="store_true")
@@ -578,18 +745,30 @@ def run():
     parser.add_argument("--database", default=os.environ.get("MAP_DATABASE_URL"))
     parser.add_argument("--database-only", action="store_true")
     args = parser.parse_args()
-    extract = Extract()
-    extract.restrictions = []
+    boundary = union_all([shape(f["geometry"]) for f in json.loads(args.boundary.read_text())["features"]])
+    if boundary.is_empty or not intersects_xy(boundary, -83.743, 42.28):
+        parser.error("Expected an Ann Arbor municipal boundary in WGS84")
+    prepare(boundary)
+    extract = Extract(boundary)
     extract.apply_file(str(args.osm), locations=True, idx="flex_mem")
     from mapillary_features import download
 
     image_features = download(BOUNDS, feature) if args.mapillary else []
+    outlines = {way for rel in extract.assembled for way in extract.relation_outlines.get(rel, [])}
+    for f in extract.objects:
+        if f["properties"]["class"] == "buildings" and f["properties"]["id"] in outlines:
+            f["properties"]["outline_only"] = True
+    resolve_buildings(extract.objects)
+    overture = json.loads(args.overture.read_text()) if args.overture else None
     items = deduplicate(
         [
             *(trees(args.trees) if args.trees else []),
             *(park_amenities(args.parks) if args.parks else []),
             *extract.objects,
             *image_features,
+            *(overture_places(overture, boundary) if overture else []),
+            *(flood_zones(args.flood, boundary) if args.flood else []),
+            *(epa_facilities(args.epa, boundary) if args.epa else []),
         ]
     )
     counts = dict(Counter(item["properties"]["class"] for item in items))
@@ -609,6 +788,11 @@ def run():
     manifest = {
         "counts": counts,
         "osm_sha256": checksum,
+        "overture_release": overture["release"] if overture else None,
+        "built_on": date.today().isoformat(),
+        "input_sha256": {p: hashlib.sha256(path.read_bytes()).hexdigest() for p, path in
+                         (("boundary", args.boundary), ("epa_frs", args.epa), ("fema_nfhl", args.flood), ("overture", args.overture)) if path},
+        "subclass_counts": dict(sorted(Counter((f["properties"]["class"] + "/" + f["properties"]["subclass"]) for f in items).items())),
         "osm_timestamp": timestamp,
         "bounds": BOUNDS,
         "sources": sorted({f["properties"]["source"] for f in items}),
@@ -681,7 +865,7 @@ def run():
             clusters.append(cluster)
         lower = Path(tmp) / "low.mbtiles"
         geojson.write_text(
-            json.dumps({"type": "FeatureCollection", "features": clusters})
+            json.dumps({"type": "FeatureCollection", "features": clusters + [f for f in items if f["properties"]["class"] == "buildings" and not f["properties"].get("outline_only")]})
         )
         subprocess.run(
             [

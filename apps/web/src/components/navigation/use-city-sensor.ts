@@ -3,6 +3,7 @@ import type { Map as CityMap, MapSourceDataEvent } from "maplibre-gl";
 import type { LayerVisibility } from "./city-panel";
 import {
   citySource,
+  extraGroups,
   type CityProperties,
   type SensorObject,
 } from "./city-objects";
@@ -13,22 +14,30 @@ import {
 } from "./city-sensor";
 import type { Coord } from "./routes";
 
-export function tileObjects(map: CityMap) {
+export function tileObjects(map: CityMap, shapes = false) {
   const records: SensorObject[] = [];
   const seen = new Set<string>();
   for (const f of map.querySourceFeatures(citySource, {
     sourceLayer: "objects",
   })) {
-    if (
-      f.geometry.type !== "Point" ||
-      !f.properties.id ||
-      seen.has(f.properties.id)
-    )
+    const props = f.properties as CityProperties;
+    if (!props.id || props.source === "aggregate" || props.source === "cv" || props.class === "buildings") continue;
+    const geom = f.geometry;
+    if (geom.type !== "Point") {
+      if (shapes && extraGroups.some((g) => g === props.class) &&
+          (geom.type === "LineString" || geom.type === "MultiLineString" || geom.type === "Polygon" || geom.type === "MultiPolygon")) {
+        // A canonical way may have several tile fragments. Index each, deduplicate after distance testing.
+        const first = geom.type === "LineString" ? geom.coordinates[0] :
+          geom.type === "MultiPolygon" ? geom.coordinates[0]?.[0]?.[0] : geom.coordinates[0]?.[0];
+        if (first) records.push({...props, at: first as Coord, geometry: geom});
+      }
       continue;
+    }
+    if (seen.has(props.id)) continue;
     seen.add(f.properties.id);
     records.push({
       ...(f.properties as CityProperties),
-      at: f.geometry.coordinates as Coord,
+      at: geom.coordinates as Coord,
     });
   }
   return records;
@@ -70,7 +79,7 @@ export function useCitySensor(map: CityMap | null, enabled: boolean) {
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () =>
-      process.postMessage({ type: "index", objects: tileObjects(map) });
+      process.postMessage({ type: "index", objects: tileObjects(map, true) });
     const sourcedata = (event: MapSourceDataEvent) => {
       if (event.sourceId !== citySource || event.sourceDataType !== "content")
         return;

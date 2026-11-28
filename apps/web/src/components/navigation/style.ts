@@ -19,7 +19,7 @@ export function cityStyle(): StyleSpecification {
         maxzoom: 16,
         bounds: [...cityBounds],
         attribution:
-          'City objects · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://data.a2gov.org/city-of-ann-arbor/street-trees">Ann Arbor trees</a> · <a href="https://data.a2gov.org/city-of-ann-arbor/park-amenities">Park amenities</a>',
+          'City objects · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <a href="https://data.a2gov.org/city-of-ann-arbor/street-trees">Ann Arbor trees</a> · <a href="https://data.a2gov.org/city-of-ann-arbor/park-amenities">Park amenities</a> · <a href="https://www.epa.gov/frs">US EPA FRS</a> · FEMA NFHL · <a href="/map-licenses/credits.html">Overture Places &amp; contributors</a>',
       },
       city: {
         type: "vector",
@@ -116,7 +116,7 @@ export function cityStyle(): StyleSpecification {
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 0],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
           "fill-extrusion-vertical-gradient": true,
-          "fill-extrusion-opacity": 0.92,
+          "fill-extrusion-opacity": 1,
         },
       },
       ...objectLayers(),

@@ -8,7 +8,7 @@ import {
 
 export type LayerVisibility = Record<CityClass | "cv", boolean>;
 export const visibleCityLayers = Object.fromEntries(
-  [...groups, "cv"].map((group) => [group, true]),
+  [...groups, "cv"].map((group) => [group, group !== "flood"]),
 ) as LayerVisibility;
 export function CityLayers({
   visible,
@@ -66,6 +66,9 @@ const sources: Record<string, string> = {
   osm: "OpenStreetMap",
   ann_arbor_parks: "City of Ann Arbor park amenities",
   ann_arbor_trees: "City of Ann Arbor tree inventory",
+  overture: "Overture Maps Places",
+  fema_nfhl: "FEMA National Flood Hazard Layer",
+  epa_frs: "US EPA Facility Registry Service",
   cv: "Imagery CV",
   mapillary: "Mapillary",
 };
@@ -107,7 +110,15 @@ export function CityObjectDetails({
       </p>
       <dl>
         {[
-          ["Address", address],
+          ["Address", address || tags.address],
+          ["Flood zone subtype", tags.subtype],
+          ["Map source citation", tags.source_citation],
+          ["Release", tags.release],
+          ["Operating status", tags.operating_status],
+          ["Location method", tags.location_method],
+          ["Reported accuracy", tags.accuracy_m && tags.accuracy_m + " m"],
+          ["Source updated", tags.updated],
+          ["Object ID", object.id],
           ["Hours", tags.opening_hours],
           ["Phone", tags.phone || tags["contact:phone"]],
           ["Species", tags.species],

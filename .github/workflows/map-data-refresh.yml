@@ -20,14 +20,18 @@ jobs:
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y gdal-bin postgresql-client
-          python -m pip install 'osmium>=4,<5'
+          python -m pip install 'osmium>=4,<5' 'shapely>=2.1,<3' pyarrow
       - run: |
           curl --fail --location --retry 3 -o "$RUNNER_TEMP/michigan.osm.pbf" https://download.geofabrik.de/north-america/us/michigan-latest.osm.pbf
           curl --fail --location --retry 3 -o "$RUNNER_TEMP/trees.json" https://ckan.a2gov.org/dataset/653f6c44-95a6-4ca7-a4dc-a88cbe1025a3/resource/f9aa233d-374d-4ad3-9ea5-a1a0e645843e/download/aa_trees.json
           curl --fail --location --retry 3 -o "$RUNNER_TEMP/parks.geojson" https://ckan.a2gov.org/dataset/40f63488-56b8-4afc-8b9d-7aad1010de1f/resource/36bd6f19-422c-4fde-9032-76e07f1fe9af/download/aa_parkamenities.geojson
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/boundary.geojson" "https://services8.arcgis.com/CBiB2HwHGXUi8D4Y/arcgis/rest/services/Ann_Arbor_City_Boundary/FeatureServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson"
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/epa.zip" https://ordsext.epa.gov/FLA/www3/state_files/state_combined_mi.zip
           ogr2ogr -t_srs EPSG:4326 "$RUNNER_TEMP/trees.geojson" "$RUNNER_TEMP/trees.json"
+          python apps/web/scripts/fetch-overture-places.py 2026-11-18.0 "$RUNNER_TEMP/places.json"
+          python apps/web/scripts/fetch-flood-zones.py "$RUNNER_TEMP/flood.json"
           python apps/web/scripts/test-ingestion.py
-          python apps/web/scripts/ingest-city.py "$RUNNER_TEMP/michigan.osm.pbf" --trees "$RUNNER_TEMP/trees.geojson" --parks "$RUNNER_TEMP/parks.geojson" --out "$RUNNER_TEMP/ann-arbor.mbtiles"
+          python apps/web/scripts/ingest-city.py "$RUNNER_TEMP/michigan.osm.pbf" --trees "$RUNNER_TEMP/trees.geojson" --parks "$RUNNER_TEMP/parks.geojson" --boundary "$RUNNER_TEMP/boundary.geojson" --epa "$RUNNER_TEMP/epa.zip" --overture "$RUNNER_TEMP/places.json" --flood "$RUNNER_TEMP/flood.json" --out "$RUNNER_TEMP/ann-arbor.mbtiles"
       - uses: actions/upload-artifact@v4
         with:
           name: ann-arbor-snapshot

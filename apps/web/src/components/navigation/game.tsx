@@ -34,24 +34,15 @@ const controls: Record<string, string> = {
   d: "right",
   " ": "brake",
 };
-const eligible = (h: Detection) =>
-  h.subclass === "tree" ||
-  [
-    "stop",
-    "traffic_signals",
-    "fire_hydrant",
-    "bench",
-    "street_lamp",
-    "bus_stop",
-    "bicycle_parking",
-  ].includes(h.subclass) ||
-  (h.class === "places" && !!h.name);
 const title = (r: Detection) => r.name || r.subclass.replaceAll("_", " ");
 const sourceName = (s: string) =>
   ({
     ann_arbor_trees: "City of Ann Arbor tree inventory",
     ann_arbor_parks: "City park inventory",
     osm: "OpenStreetMap",
+    overture: "Overture Maps Places",
+    fema_nfhl: "FEMA National Flood Hazard Layer",
+    epa_frs: "US EPA Facility Registry Service",
   })[s] ?? s;
 export function Game({
   map,
@@ -169,7 +160,7 @@ export function Game({
       revision++;
       worker.postMessage({
         type: "index",
-        objects: tileObjects(map).filter((h) => h.source !== "aggregate"),
+        objects: tileObjects(map, true),
       });
     }
     function updated(e: MapSourceDataEvent) {
@@ -190,7 +181,7 @@ export function Game({
     }) => {
       if (ctrl.signal.aborted || !on.current || data.run !== epoch.current)
         return;
-      const hits = data.reading.filter(eligible),
+      const hits = data.reading,
         fresh = hits.filter((h) => !session.items.has(h.id));
       if (fresh.length) {
         for (const h of fresh)

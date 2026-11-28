@@ -55,7 +55,7 @@ export async function findCityObjects(q: string) {
     const rows = await database<{ feature: Feature }[]>`
       SELECT jsonb_build_object('type','Feature','geometry',ST_AsGeoJSON(ST_PointOnSurface(geom))::jsonb,
        'properties',properties || jsonb_build_object('verified',verified,'confidence',confidence)) AS feature
-      FROM map_objects WHERE class IN ('places','transit','traffic','furniture','greenery','ground')
+      FROM map_objects WHERE class <> 'buildings'
         AND lower(concat_ws(' ',name,brand,replace(subclass,'_',' '))) LIKE ${query}
       ORDER BY CASE WHEN lower(name)=${q} THEN 0 WHEN name<>'' THEN 1 ELSE 2 END,name,id LIMIT 30`;
     return rows.map((r) => r.feature);
@@ -63,7 +63,7 @@ export async function findCityObjects(q: string) {
   return snapshot()
     .prepare(
       `
-    SELECT feature FROM objects WHERE class IN ('places','transit','traffic','furniture','greenery','ground')
+    SELECT feature FROM objects WHERE class <> 'buildings'
       AND searchable LIKE ? ESCAPE '\\'
     ORDER BY CASE WHEN lower(name)=? THEN 0 WHEN name<>'' THEN 1 ELSE 2 END,name,id LIMIT 30
   `,

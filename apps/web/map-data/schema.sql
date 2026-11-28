@@ -57,7 +57,8 @@ LANGUAGE sql STABLE PARALLEL SAFE AS $body$
       ST_AsMVTGeom(ST_Transform(geom,3857),tile,4096,64,true) AS geom
     FROM map_objects, bounds
     WHERE ST_Transform(geom,3857) && ST_Expand(tile, (ST_XMax(tile)-ST_XMin(tile))/64)
-      AND z>=15
+      AND COALESCE((properties->>'outline_only')::boolean,false)=false
+      AND (z>=15 OR class='buildings')
   ), clusters AS (
     SELECT class, 'cluster' AS subclass, 'aggregate' AS source, count(*)::int AS point_count,
        ST_AsMVTGeom(ST_Transform(ST_Centroid(ST_Collect(geom)),3857),tile,4096,64,true) AS geom
@@ -65,8 +66,13 @@ LANGUAGE sql STABLE PARALLEL SAFE AS $body$
     WHERE z<15 AND GeometryType(geom)='POINT' AND ST_Transform(geom,3857) && tile
     GROUP BY tile,class,floor(ST_X(geom)/.004),floor(ST_Y(geom)/.004)
   )
-  SELECT CASE WHEN z<15 THEN (SELECT ST_AsMVT(clusters,'objects',4096,'geom') FROM clusters)
-    ELSE (SELECT ST_AsMVT(layer,'objects',4096,'geom') FROM layer WHERE geom IS NOT NULL) END;
+  , features AS (
+    SELECT l.*, NULL::int AS point_count FROM layer l
+    UNION ALL
+    SELECT NULL, c.source, NULL, c.class, c.subclass, NULL, NULL, NULL, NULL, NULL,
+      NULL, NULL, NULL, NULL, NULL, NULL, NULL, c.geom, c.point_count FROM clusters c
+  )
+  SELECT ST_AsMVT(features,'objects',4096,'geom') FROM features WHERE geom IS NOT NULL;
 $body$;
 
 CREATE TABLE IF NOT EXISTS cv_observations (
