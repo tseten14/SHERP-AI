@@ -10,6 +10,50 @@ export type LayerVisibility = Record<CityClass | "cv", boolean>;
 export const visibleCityLayers = Object.fromEntries(
   [...groups, "cv"].map((group) => [group, group !== "flood"]),
 ) as LayerVisibility;
+
+const mapSources: Record<string, [name: string, terms: string, url: string]> = {
+  openfreemap: [
+    "OpenFreeMap and OpenMapTiles",
+    "Basemap attribution",
+    "https://openfreemap.org/",
+  ],
+  osm: [
+    "OpenStreetMap contributors",
+    "ODbL 1.0",
+    "https://www.openstreetmap.org/copyright",
+  ],
+  ann_arbor_trees: [
+    "City of Ann Arbor street trees",
+    "City dataset terms",
+    "https://data.a2gov.org/@city-of-ann-arbor/street-trees",
+  ],
+  ann_arbor_parks: [
+    "City of Ann Arbor park amenities",
+    "City dataset terms",
+    "https://data.a2gov.org/@city-of-ann-arbor/park-amenities",
+  ],
+  epa_frs: [
+    "US EPA Facility Registry Service",
+    "US government data",
+    "https://www.epa.gov/frs",
+  ],
+  fema_nfhl: [
+    "FEMA National Flood Hazard Layer",
+    "US government data",
+    "https://www.fema.gov/flood-maps/national-flood-hazard-layer",
+  ],
+  overture: [
+    "Overture Maps Places and contributors",
+    "Contributor licenses",
+    "/map-licenses/credits.html",
+  ],
+  mapillary: [
+    "Mapillary map features",
+    "Map data terms",
+    "https://help.mapillary.com/hc/en-us/articles/4407521157138-Downloading-map-data-via-the-Mapillary-web-app",
+  ],
+};
+
 export function CityLayers({
   visible,
   change,
@@ -17,47 +61,82 @@ export function CityLayers({
   visible: LayerVisibility;
   change: (next: LayerVisibility) => void;
 }) {
-  const [counts, setCounts] = useState<Partial<Record<CityClass, number>>>({});
+  const [catalog, setCatalog] = useState<{
+    counts?: Partial<Record<CityClass, number>>;
+    sources?: string[];
+  } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/map/city", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.counts) setCounts(data.counts);
+        if (data)
+          setCatalog({
+            counts: data.counts,
+            sources: Array.isArray(data.sources)
+              ? data.sources.filter(
+                  (source: unknown) => typeof source === "string",
+                )
+              : undefined,
+          });
       })
       .catch(() => {});
     return () => controller.abort();
   }, []);
+  const counts = catalog?.counts ?? {};
+  const sourceIds = new Set([
+    "openfreemap",
+    "osm",
+    ...(catalog?.sources ?? []),
+  ]);
   return (
-    <details className="city-layers">
-      <summary>City layers</summary>
-      <label className="inline-control">
-        <input
-          type="checkbox"
-          checked={visible.cv}
-          onChange={(e) => change({ ...visible, cv: e.target.checked })}
-        />
-        <span className="city-key" style={{ background: "#ac4a86" }} />
-        CV review candidates
-      </label>
-      {groups.map((key) => (
-        <label key={key} className="inline-control">
+    <>
+      <details className="city-layers">
+        <summary>City layers</summary>
+        <label className="inline-control">
           <input
             type="checkbox"
-            checked={visible[key]}
-            onChange={(e) => change({ ...visible, [key]: e.target.checked })}
+            checked={visible.cv}
+            onChange={(e) => change({ ...visible, cv: e.target.checked })}
           />
-          <span
-            className="city-key"
-            style={{ background: cityClasses[key].color }}
-          />
-          {cityClasses[key].label}
-          {counts[key] !== undefined && (
-            <small>{counts[key]?.toLocaleString()}</small>
-          )}
+          <span className="city-key" style={{ background: "#ac4a86" }} />
+          CV review candidates
         </label>
-      ))}
-    </details>
+        {groups.map((key) => (
+          <label key={key} className="inline-control">
+            <input
+              type="checkbox"
+              checked={visible[key]}
+              onChange={(e) => change({ ...visible, [key]: e.target.checked })}
+            />
+            <span
+              className="city-key"
+              style={{ background: cityClasses[key].color }}
+            />
+            {cityClasses[key].label}
+            {counts[key] !== undefined && (
+              <small>{counts[key]?.toLocaleString()}</small>
+            )}
+          </label>
+        ))}
+      </details>
+      <details>
+        <summary>Map data sources</summary>
+        <ul>
+          {[...sourceIds].map((source) => {
+            if (!Object.hasOwn(mapSources, source))
+              return <li key={source}>{source}</li>;
+            const entry = mapSources[source];
+            const [name, terms, url] = entry;
+            return (
+              <li key={source}>
+                <a href={url}>{name}</a> · {terms}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+    </>
   );
 }
 const label = (text: string) =>

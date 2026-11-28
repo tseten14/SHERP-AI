@@ -42,6 +42,7 @@ The South Main to Hill Street drive used live Valhalla at 1×. The turn cue appe
 
 - Local PostGIS release `5b376d0f5ba4f8e66f38b823` stages the buffered OSM inventory and 800 new heights from downtown Washtenaw lidar. The [coverage report](DATA_COVERAGE.md) has city and buffer counts, attribution, known gaps and matched previews. The [pipeline guide](../data-pipeline/README.md) has reproduction commands.
 - Martin served both the inventory and height tiles through a read-only role. Resubmission returned the same versions and counts. The app's packaged archive remains the current default.
+- Explore and Map Lab list sources from the current inventory manifest. The Overture contributor credits link resolves.
 - City building footprints have a downloadable height field and unspecified item license. Further licensed source imports, multi-source conflation, citywide lidar, terrain tiles and the A2 mirror are pending. The companion editor controls geometry and review.
 - The connected Supabase account lists `Database-Geolocation`, but the checkout has no verified hosted target. Hosted load and application tile cutover are pending.
 

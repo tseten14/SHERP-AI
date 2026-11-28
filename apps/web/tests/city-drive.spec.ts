@@ -120,6 +120,30 @@ test("serves decodable city vector tiles, inventory, and downtown place search",
   ).toBe(true);
 });
 
+test("lists the current archive sources and serves contributor credits", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/map");
+  await page.getByText("Map data sources", { exact: true }).click();
+  await expect(
+    page.getByRole("link", {
+      name: "US EPA Facility Registry Service",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const manifest = await (await request.get("/api/map/city")).json();
+  await expect(
+    page.getByRole("link", {
+      name: "FEMA National Flood Hazard Layer",
+      exact: true,
+    }),
+  ).toHaveCount(manifest.sources.includes("fema_nfhl") ? 1 : 0);
+  const credits = await request.get("/map-licenses/credits.html");
+  expect(credits.ok()).toBe(true);
+  expect(await credits.text()).toContain("Foursquare-NOTICE.txt");
+});
+
 test("game circle includes its boundary in every direction and ignores heading", () => {
   for (const heading of [0, 90, 180, 270])
     for (const sign of [-1, 1]) {
