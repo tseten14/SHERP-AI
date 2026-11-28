@@ -1,0 +1,17 @@
+listen_addresses: 127.0.0.1:3051
+cache: disable
+postgres:
+  connection_string: ${MAP_TILE_DATABASE_URL}
+  auto_publish: false
+  pool_size: 3
+  functions:
+    ann-arbor-buildings:
+      schema: ann_arbor
+      function: building_tiles
+      minzoom: 13
+      maxzoom: 19
+    ann-arbor-inventory:
+      schema: ann_arbor
+      function: inventory_tiles
+      minzoom: 15
+      maxzoom: 19

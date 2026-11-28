@@ -37,3 +37,12 @@ The South Main to Hill Street drive used live Valhalla at 1×. The turn cue appe
 - The original GLB, fixed-timestep vehicle dynamics, default Reality style and runtime budgets remain future-stage deliverables.
 
 **Exact next step.** On “continue,” re-read this log and prepare the Stage 2 plan for height-first ingestion, source licenses and provenance, coverage reporting, tile serving, and safe hosted publication. Present that plan for approval before implementation.
+
+## Stage 2 · Local pipeline checkpoint verified
+
+- Local PostGIS release `5b376d0f5ba4f8e66f38b823` stages the buffered OSM inventory and 800 new heights from downtown Washtenaw lidar. The [coverage report](DATA_COVERAGE.md) has city and buffer counts, attribution, known gaps and matched previews. The [pipeline guide](../data-pipeline/README.md) has reproduction commands.
+- Martin served both the inventory and height tiles through a read-only role. Resubmission returned the same versions and counts. The app's packaged archive remains the current default.
+- City building footprints have a downloadable height field and unspecified item license. Further licensed source imports, multi-source conflation, citywide lidar, terrain tiles and the A2 mirror are pending. The companion editor controls geometry and review.
+- The connected Supabase account lists `Database-Geolocation`, but the checkout has no verified hosted target. Hosted load and application tile cutover are pending.
+
+**Exact next step.** Confirm the hosted Supabase project name or ref, provide the connection through ignored dotenv configuration, and verify the target schema read-only. Continue Stage 2 publication and source intake before Stage 3.
