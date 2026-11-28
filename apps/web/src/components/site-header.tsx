@@ -20,7 +20,6 @@ export function SiteHeader() {
         <Wordmark />
         <nav aria-label="Main navigation">
           <a href="/map">MAP</a>
-          <a href="/maps/realworld-simulation">RealWorld Simulation</a>
           <Link href="/work">Work</Link>
           <Link href="/capabilities">Capabilities</Link>
           <Link href="/approach">Approach</Link>

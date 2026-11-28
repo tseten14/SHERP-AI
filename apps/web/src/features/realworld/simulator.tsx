@@ -36,6 +36,8 @@ const modes: { id: Mode; icon: string }[] = [
   { id: "Drive", icon: "▰" },
   { id: "Navigate", icon: "➤" },
 ];
+type ManualMode = "Drone" | "Walk" | "Drive";
+const movementRates = [0.5, 1, 1.5, 2];
 const guide: Record<Mode, string> = {
   Overview: "Drag to orbit · scroll to zoom · shift-drag to pan",
   Drone:
@@ -96,6 +98,11 @@ export default function Simulator() {
     [routeNote, setRouteNote] = useState("");
   const [playing, setPlaying] = useState(false),
     [rate, setRate] = useState(1);
+  const [movementSpeed, setMovementSpeed] = useState<
+    Record<ManualMode, number>
+  >({ Drone: 1, Walk: 1, Drive: 1 });
+  const motion = mode === "Drone" || mode === "Walk" || mode === "Drive";
+  const movementRate = motion ? movementSpeed[mode] : 1;
   const trip = routes[choice];
   const sceneName = useRef(start.name);
 
@@ -235,6 +242,9 @@ export default function Simulator() {
   useEffect(() => {
     engine.current?.setPlayback(playing, rate);
   }, [playing, rate]);
+  useEffect(() => {
+    engine.current?.setMovementRate(movementRate);
+  }, [movementRate]);
 
   function generate(p: Place, range = radius) {
     if (!worker.current) return;
@@ -340,7 +350,6 @@ export default function Simulator() {
     engine.current?.touch(code, enabled);
   }
 
-  const motion = mode === "Drone" || mode === "Walk" || mode === "Drive";
   const fraction = hud?.progress ?? 0;
   const fingerprint = hud && hud.at.map((v) => v.toFixed(5)).join(", ");
   return (
@@ -635,6 +644,28 @@ export default function Simulator() {
                   <strong>{Math.round(hud.agl)}</strong>
                   <span>m above ground</span>
                 </div>
+              )}
+              {motion && (
+                <label className="rw-movement-speed">
+                  Speed
+                  <select
+                    aria-label={mode + " speed"}
+                    value={movementRate}
+                    onChange={(event) => {
+                      const value = Number(event.target.value);
+                      setMovementSpeed((current) => ({
+                        ...current,
+                        [mode]: value,
+                      }));
+                    }}
+                  >
+                    {movementRates.map((value) => (
+                      <option key={value} value={value}>
+                        {value}×
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
               <button
                 onClick={() => engine.current?.cycleCamera()}

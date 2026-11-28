@@ -627,3 +627,21 @@ body:has(.rw-shell) > :is(.site-header, .site-footer) {
 .rw-selected h2 {
   font-size: 19px;
 }
+
+.rw-movement-speed {
+  display: grid;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--rw-muted);
+}
+.rw-movement-speed select {
+  color: var(--rw-ink);
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .rw-meters {
+    max-width: calc(100vw - 16px);
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

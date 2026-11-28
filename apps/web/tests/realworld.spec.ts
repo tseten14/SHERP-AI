@@ -118,8 +118,14 @@ test("independent world loads, supports flying, walking, driving and route playb
   });
   await page.goto("/");
   expect(worldRequests).toBe(0);
+  const header = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(
+    header.getByRole("link", { name: "RealWorld Simulation" }),
+  ).toHaveCount(0);
+  await header.getByRole("link", { name: "MAP", exact: true }).click();
+  await expect(page).toHaveURL("/map");
   await page
-    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("navigation", { name: "Map modes" })
     .getByRole("link", { name: "RealWorld Simulation" })
     .click();
   await expect(page).toHaveURL(pathname);
@@ -143,6 +149,20 @@ test("independent world loads, supports flying, walking, driving and route playb
     .not.toBe(starting);
   await page.keyboard.up("KeyW");
   await expect(page.getByText("m above ground")).toBeVisible();
+  const droneSpeed = page.getByRole("combobox", { name: "Drone speed" });
+  await droneSpeed.selectOption("2");
+  await droneSpeed.blur();
+  await page.keyboard.down("KeyW");
+  try {
+    await expect
+      .poll(async () =>
+        Number(await page.locator(".rw-meters strong").first().innerText()),
+      )
+      .toBeGreaterThan(55);
+  } finally {
+    await page.keyboard.up("KeyW");
+  }
+
   await page.keyboard.press("KeyC");
   await expect(
     page.getByRole("button", { name: "Follow", exact: true }),
@@ -152,7 +172,15 @@ test("independent world loads, supports flying, walking, driving and route playb
   await expect(
     page.getByRole("button", { name: "First person", exact: true }),
   ).toBeVisible();
+  const walkSpeed = page.getByRole("combobox", { name: "Walk speed" });
+  await expect(walkSpeed).toHaveValue("1");
+  await walkSpeed.selectOption("1.5");
   await page.getByRole("button", { name: "Drive", exact: true }).click();
+  const driveSpeed = page.getByRole("combobox", { name: "Drive speed" });
+  await expect(driveSpeed).toHaveValue("1");
+  await driveSpeed.selectOption("2");
+  await driveSpeed.blur();
+
   await expect(
     page.getByRole("button", { name: "Chase", exact: true }),
   ).toBeVisible();
@@ -160,6 +188,13 @@ test("independent world loads, supports flying, walking, driving and route playb
   await expect(
     page.getByRole("button", { name: "Dashboard", exact: true }),
   ).toBeVisible();
+
+  await page.getByRole("button", { name: "Drone", exact: true }).click();
+  await expect(droneSpeed).toHaveValue("2");
+  await page.getByRole("button", { name: "Walk", exact: true }).click();
+  await expect(walkSpeed).toHaveValue("1.5");
+  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await expect(driveSpeed).toHaveValue("2");
 
   const journey: Journey = {
     points: [

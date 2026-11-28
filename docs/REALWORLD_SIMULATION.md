@@ -4,13 +4,13 @@ RealWorld is a native, separate SherpAI mapping experience at `/maps/realworld-s
 
 ## Run locally
 
-Run `npm run dev:local` from the repository root to use the laptop PostGIS instance. Open [RealWorld Simulation](http://localhost:3000/maps/realworld-simulation). The homepage navigation also links to the simulator. `npm run dev` uses the bundled Ann Arbor archive when `MAP_DATABASE_URL` is unset. Terrain, worldwide search, out-of-area vector tiles and routing use online providers. No database changes or credentials are required for the bundled archive.
+Run `npm run dev:local` from the repository root to use the laptop PostGIS instance. Open [RealWorld Simulation](http://localhost:3000/maps/realworld-simulation). In the map toolbar, select **RealWorld Simulation** next to **Explore**. `npm run dev` uses the bundled Ann Arbor archive when `MAP_DATABASE_URL` is unset. Terrain, worldwide search, out-of-area vector tiles and routing use online providers. No database changes or credentials are required for the bundled archive.
 
 Try **University of Michigan Diag** to **Michigan Union** with the default 500 m scene. Choose Navigate, select both locations, calculate a route and start playback. The minimap can also set the destination. Use **Data & performance** to inspect the active source, height coverage and frame timing.
 
 ## Relationship to the original map
 
-The shared site header adds a plain navigation link. The new page dynamically imports its client and worker. Existing map controls, CSS, renderer, routing API, local ingestion and the editor integration retain their existing entry points. The simulation reads the same inventory and calls the current Valhalla adapter. It reuses pure route interpolation, vehicle dynamics and the original procedural car model. It has its own GPU context, collision index, controls, camera, state and data panel.
+The map toolbar links to the simulation next to Explore. The new page dynamically imports its client and worker. Existing map controls, CSS, renderer, routing API, local ingestion and the editor integration retain their existing entry points. The simulation reads the same inventory and calls the current Valhalla adapter. It reuses pure route interpolation, vehicle dynamics and the original procedural car model. It has its own GPU context, collision index, controls, camera, state and data panel.
 
 ## OpenGeoWorld source audit
 
@@ -79,6 +79,10 @@ Live browser verification opened Azalea at 312 South Main Street, used it as a d
 
 - Main Street [before](screens/realworld-detail-main-before.png) and [after](screens/realworld-detail-main-after.png)
 - State Street [before](screens/realworld-detail-state-before.png) and [after](screens/realworld-detail-state-after.png)
+
+## Manual movement speed
+
+The Speed menu beside the speedometer offers 0.5×, 1×, 1.5× and 2× for Drone, Walk and Drive. Each mode remembers its own selection while the simulator is open. Navigate keeps its separate route playback speed.
 
 ## Directional scene loading and longer routes
 

@@ -89,6 +89,8 @@ export class Explorer {
   private journey?: Journey;
   private routeClock = 0;
   private rate = 1;
+  private movementRate = 1;
+  private movementTuning = defaultTuning;
   private playing = false;
   private drag?: { x: number; y: number; id: number; pan: boolean };
   private graphics: Quality = "Balanced";
@@ -409,6 +411,15 @@ export class Explorer {
     this.rate = rate;
   }
 
+  setMovementRate(rate: number) {
+    this.movementRate = rate;
+    this.movementTuning = {
+      ...defaultTuning,
+      acceleration: defaultTuning.acceleration * rate,
+      braking: defaultTuning.braking * rate,
+    };
+  }
+
   touch(code: string, enabled: boolean) {
     if (enabled) this.input.add(code);
     else this.input.delete(code);
@@ -538,10 +549,10 @@ export class Explorer {
           throttle: forward,
           steering: turn,
           brake: this.pressed("Space"),
-          limit: 15.65,
+          limit: 15.65 * this.movementRate,
           signal: 0,
         },
-        defaultTuning,
+        this.movementTuning,
       );
       this.speed = this.drivetrain.speed;
       const delta =
@@ -553,7 +564,8 @@ export class Explorer {
       const flying = this.mode === "Drone";
       const boost = this.pressed("ShiftLeft", "ShiftRight");
       const rate = flying ? (boost ? 28 : 13) : boost ? 5.2 : 2.15;
-      const target = Math.min(1, Math.hypot(forward, turn)) * rate;
+      const target =
+        Math.min(1, Math.hypot(forward, turn)) * rate * this.movementRate;
       this.speed = blend(
         this.speed,
         target,
@@ -571,7 +583,10 @@ export class Explorer {
       if (flying) {
         nextY = clamp(
           y +
-            (+this.pressed("Space", "KeyE") - +this.pressed("KeyQ")) * dt * 11,
+            (+this.pressed("Space", "KeyE") - +this.pressed("KeyQ")) *
+              dt *
+              11 *
+              this.movementRate,
           this.floor(x, z) + 0.8,
           420,
         );
@@ -618,9 +633,27 @@ export class Explorer {
             )))
       );
     };
+    const clearPath = (nx: number, nz: number, ny: number) => {
+      const steps = Math.max(
+        1,
+        Math.ceil(Math.hypot(nx - x, nz - z, ny - y) / 0.75),
+      );
+      for (let i = 1; i <= steps; i++) {
+        const fraction = i / steps;
+        if (
+          !test(
+            blend(x, nx, fraction),
+            blend(z, nz, fraction),
+            blend(y, ny, fraction),
+          )
+        )
+          return false;
+      }
+      return true;
+    };
     let nx = x + dx,
       nz = z + dz;
-    if (!test(nx, nz, nextY)) {
+    if (!clearPath(nx, nz, nextY)) {
       if (drive) {
         this.drivetrain = { ...this.drivetrain, speed: 0, braking: true };
         this.speed = 0;
@@ -628,9 +661,9 @@ export class Explorer {
         nx = x;
         nz = z;
       } else {
-        nx = test(nx, z, nextY) ? nx : x;
-        nz = test(nx, nz, nextY) ? nz : z;
-        if (!test(nx, nz, nextY)) nextY = y;
+        nx = clearPath(nx, z, nextY) ? nx : x;
+        nz = clearPath(nx, nz, nextY) ? nz : z;
+        if (!clearPath(nx, nz, nextY)) nextY = y;
       }
     }
     const ground = this.floor(nx, nz);
