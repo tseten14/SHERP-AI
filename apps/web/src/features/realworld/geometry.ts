@@ -13,7 +13,12 @@ import { area, roof } from "./roof";
 import { surfaceAt, type SurfaceGrid } from "./terrain";
 
 type Point = [number, number, number];
-type Builder = { position: number[]; color: number[]; uv: number[] };
+type Builder = {
+  position: number[];
+  color: number[];
+  uv: number[];
+  depth: number[];
+};
 type Kind =
   | "terrain"
   | "walls"
@@ -29,6 +34,7 @@ export type MeshData = {
   positions: Float32Array;
   colors: Float32Array;
   uvs: Float32Array;
+  depth: Float32Array;
 };
 export type Collider = { rings: XY[][]; bottom: number; top: number };
 export type Road = { points: XY[]; drive: boolean };
@@ -41,10 +47,12 @@ function tri(
   c: Point,
   color: Color,
   uv?: number[],
+  depth?: number,
 ) {
   builder.position.push(...a, ...b, ...c);
   for (let i = 0; i < 3; i++) builder.color.push(color.r, color.g, color.b);
   if (uv) builder.uv.push(...uv);
+  if (depth !== undefined) builder.depth.push(depth, depth, depth);
 }
 
 function flatPolygon(
@@ -52,6 +60,7 @@ function flatPolygon(
   rings: XY[][],
   height: (point: XY) => number,
   color: Color,
+  depth?: number,
 ) {
   const points = rings.flat();
   const [outer, ...holes] = rings.map((ring) =>
@@ -61,7 +70,15 @@ function flatPolygon(
     const pt = ([x, z]: XY): Point => [x, height([x, z]), z];
     const [p, q, r] = [pt(points[a]), pt(points[b]), pt(points[c])];
     const cross = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]);
-    tri(builder, p, cross > 0 ? q : r, cross > 0 ? r : q, color);
+    tri(
+      builder,
+      p,
+      cross > 0 ? q : r,
+      cross > 0 ? r : q,
+      color,
+      undefined,
+      depth,
+    );
   }
 }
 
@@ -164,7 +181,7 @@ export function geometry(
     const key = [kind, Math.floor(x / 180), Math.floor(z / 180)].join("/");
     let entry = batches.get(key);
     if (!entry) {
-      entry = { kind, data: { position: [], color: [], uv: [] } };
+      entry = { kind, data: { position: [], color: [], uv: [], depth: [] } };
       batches.set(key, entry);
     }
     return entry.data;
@@ -366,6 +383,12 @@ export function geometry(
                 ? "#a49081"
                 : "#a9a69b",
       );
+      // Overlapping outlines and parts can describe the same facade. Favor the
+      // part at shared depths and keep the tie-break independent of camera motion.
+      const isPart = Boolean(
+        tags["building:part"] && tags["building:part"] !== "no",
+      );
+      const depth = ((isPart ? -1 : 1) + hash) * 1.6e-6;
       const slab = new Color(hash > 0.55 ? "#647473" : "#727670");
       for (const face of profile.faces)
         flatPolygon(
@@ -373,9 +396,16 @@ export function geometry(
           profile.rise ? [face] : rings,
           (at) => eaves + profile.at(at),
           slab,
+          depth,
         );
       const seam = p.seamBounds;
-      for (const ring of rings) {
+      for (let ringIndex = 0; ringIndex < rings.length; ringIndex++) {
+        const outline = rings[ringIndex];
+        // In the X/Z plane the left side of each edge is the rendered front.
+        const ring =
+          area(outline) < 0 === (ringIndex === 0)
+            ? outline
+            : [...outline].reverse();
         for (let i = 0; i < ring.length; i++) {
           const a = ring[i],
             b = ring[(i + 1) % ring.length];
@@ -411,22 +441,38 @@ export function geometry(
               lt: Point = [x, topA, z],
               rt: Point = [nx, topB, nz];
             const origin = bottom / 3;
-            tri(walls, l, r, lt, color, [
-              u,
-              lowA / 3 - origin,
-              v,
-              lowB / 3 - origin,
-              u,
-              topA / 3 - origin,
-            ]);
-            tri(walls, r, rt, lt, color, [
-              v,
-              lowB / 3 - origin,
-              v,
-              topB / 3 - origin,
-              u,
-              topA / 3 - origin,
-            ]);
+            tri(
+              walls,
+              l,
+              r,
+              lt,
+              color,
+              [
+                u,
+                lowA / 3 - origin,
+                v,
+                lowB / 3 - origin,
+                u,
+                topA / 3 - origin,
+              ],
+              depth,
+            );
+            tri(
+              walls,
+              r,
+              rt,
+              lt,
+              color,
+              [
+                v,
+                lowB / 3 - origin,
+                v,
+                topB / 3 - origin,
+                u,
+                topA / 3 - origin,
+              ],
+              depth,
+            );
             u = v;
           }
         }
@@ -451,6 +497,7 @@ export function geometry(
       positions: new Float32Array(data.position),
       colors: new Float32Array(data.color),
       uvs: new Float32Array(data.uv),
+      depth: new Float32Array(data.depth),
     });
   }
   return {

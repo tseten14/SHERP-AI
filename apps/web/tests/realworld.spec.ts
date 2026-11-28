@@ -4,7 +4,9 @@ import {
   frame,
   tileBounds,
   tilesFor,
+  type WorldFeature,
 } from "../src/features/realworld/geo";
+import { geometry } from "../src/features/realworld/geometry";
 import { Physics } from "../src/features/realworld/physics";
 import { roof } from "../src/features/realworld/roof";
 import { clipRoute, nextWindow } from "../src/features/realworld/streaming";
@@ -254,6 +256,50 @@ test("independent world loads, supports flying, walking, driving and route playb
   await expect(simulator).toHaveAttribute("href", pathname);
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
+});
+
+test("coincident building parts render with consistent outward faces and depth", () => {
+  const frameAt = frame(campus);
+  const ring = [
+    [10, 10],
+    [20, 10],
+    [20, 20],
+    [10, 20],
+    [10, 10],
+  ].map(([x, z]) => frameAt.toGeo(x, z));
+  const outline: WorldFeature = {
+    type: "Feature",
+    geometry: { type: "Polygon", coordinates: [ring] },
+    properties: { id: "shell", class: "buildings", height_m: 10 },
+  };
+  const part: WorldFeature = {
+    ...outline,
+    geometry: { type: "Polygon", coordinates: [[...ring].reverse()] },
+    properties: {
+      id: "part",
+      class: "buildings",
+      height_m: 10,
+      tags: { "building:part": "yes" },
+    },
+  };
+  const { meshes } = geometry(campus, 100, [outline, part], () => 0);
+  const walls = meshes.find((mesh) => mesh.kind === "walls")!;
+  const roofs = meshes.find((mesh) => mesh.kind === "roofs")!;
+  for (const mesh of [walls, roofs]) {
+    expect(mesh.depth.length).toBe(mesh.positions.length / 3);
+    const midpoint = mesh.depth.length / 2;
+    expect(mesh.depth[0]).toBeGreaterThan(0);
+    expect(mesh.depth[midpoint]).toBeLessThan(0);
+  }
+  for (let i = 0; i < walls.positions.length; i += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = walls.positions.slice(
+      i,
+      i + 9,
+    );
+    const normalX = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+    const normalZ = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    expect(normalX * (ax - 15) + normalZ * (az - 15)).toBeGreaterThan(0);
+  }
 });
 
 test("window planning anticipates travel and clips disconnected route sections", () => {

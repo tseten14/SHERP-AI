@@ -60,6 +60,7 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
         item.positions.buffer,
         item.colors.buffer,
         item.uvs.buffer,
+        item.depth.buffer,
       ]),
     ]);
   } catch (error) {

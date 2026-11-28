@@ -5,10 +5,12 @@ export const PlaceLabels = memo(function PlaceLabels({
   labels,
   onPick,
   mini = false,
+  onElement,
 }: {
   labels: ScreenPlace[];
   onPick: (item: ScenePlace) => void;
   mini?: boolean;
+  onElement?: (id: string, element: HTMLElement | null) => void;
 }) {
   return (
     <div
@@ -20,7 +22,22 @@ export const PlaceLabels = memo(function PlaceLabels({
           <span
             className="rw-street-label"
             key={item.id}
-            style={{ left: x, top: y }}
+            ref={
+              onElement
+                ? (el) => {
+                    onElement(item.id, el);
+                  }
+                : undefined
+            }
+            style={
+              onElement
+                ? {
+                    left: 0,
+                    top: 0,
+                    transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`,
+                  }
+                : { left: x, top: y }
+            }
           >
             {item.name}
           </span>
@@ -30,7 +47,22 @@ export const PlaceLabels = memo(function PlaceLabels({
             className="rw-place-label"
             data-kind={item.kind}
             key={item.id}
-            style={{ left: x, top: y }}
+            ref={
+              onElement
+                ? (el) => {
+                    onElement(item.id, el);
+                  }
+                : undefined
+            }
+            style={
+              onElement
+                ? {
+                    left: 0,
+                    top: 0,
+                    transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`,
+                  }
+                : { left: x, top: y }
+            }
             onClick={() => onPick(item)}
             title={item.name}
             aria-label={item.name}

@@ -33,6 +33,19 @@ export function dispose(root: THREE.Object3D) {
   materials.forEach((material) => material.dispose());
 }
 
+function buildingSurface() {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "attribute float buildingDepth;\n" +
+      shader.vertexShader.replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\n gl_Position.z += buildingDepth * gl_Position.w;",
+      );
+  };
+  return material;
+}
+
 export class SceneView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -43,10 +56,8 @@ export class SceneView {
   private readonly wheelSteering: THREE.Object3D[] = [];
   private readonly wheelSpin: THREE.Object3D[] = [];
   private readonly rotors: THREE.Object3D[] = [];
-  private readonly walls = new THREE.MeshLambertMaterial({
-    side: THREE.DoubleSide,
-    vertexColors: true,
-  });
+  private readonly walls = buildingSurface();
+  private readonly roofs = buildingSurface();
   private readonly basic = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -161,7 +172,7 @@ export class SceneView {
       );
       Object.assign(texture, { colorSpace: "srgb" });
     }
-    this.urbanWalls = this.walls.clone();
+    this.urbanWalls = buildingSurface();
     this.resize = new ResizeObserver(() => this.size());
     this.resize.observe(canvas);
     this.size();
@@ -325,6 +336,11 @@ export class SceneView {
       );
       if (entry.uvs.length)
         geometry.setAttribute("uv", new THREE.BufferAttribute(entry.uvs, 2));
+      if (entry.depth.length)
+        geometry.setAttribute(
+          "buildingDepth",
+          new THREE.BufferAttribute(entry.depth, 1),
+        );
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
       const material =
@@ -332,9 +348,11 @@ export class SceneView {
           ? this.walls
           : entry.kind === "walls-urban"
             ? this.urbanWalls
-            : ["road", "marking", "park", "water"].includes(entry.kind)
-              ? this.road
-              : this.basic;
+            : entry.kind === "roofs"
+              ? this.roofs
+              : ["road", "marking", "park", "water"].includes(entry.kind)
+                ? this.road
+                : this.basic;
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = entry.kind;
       this.landscape.add(mesh);
@@ -437,6 +455,7 @@ export class SceneView {
     if (this.retiring) this.releaseLandscape(this.retiring);
     dispose(this.scene);
     this.walls.dispose();
+    this.roofs.dispose();
     this.urbanWalls.dispose();
     this.road.dispose();
     this.basic.dispose();

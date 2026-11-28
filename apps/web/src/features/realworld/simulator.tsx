@@ -69,6 +69,9 @@ export default function Simulator() {
   const [streamStatus, setStreamStatus] = useState("");
   const [labels, setLabels] = useState<ScreenPlace[]>([]);
   const [selected, setSelected] = useState<ScenePlace>();
+  const bindLabel = useCallback((id: string, el: HTMLElement | null) => {
+    engine.current?.attachLabel(id, el);
+  }, []);
   const pickPlace = useCallback((item: ScenePlace) => setSelected(item), []);
   const [world, setWorld] = useState<World>();
   const [location, setLocation] = useState(start),
@@ -363,7 +366,7 @@ export default function Simulator() {
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
       />
-      <PlaceLabels labels={labels} onPick={pickPlace} />
+      <PlaceLabels labels={labels} onPick={pickPlace} onElement={bindLabel} />
       <header className="rw-top">
         <div className="rw-topline">
           <a href="/map" className="rw-back">

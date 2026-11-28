@@ -102,6 +102,9 @@ export class Explorer {
   private look = new Vector3();
   private labelPoint = new Vector3();
   private lastLabels = 0;
+  private visibleLabels: ScreenPlace[] = [];
+  private readonly labelElements = new Map<string, HTMLElement>();
+  private readonly hiddenUntil = new Map<string, number>();
   private labelBounds: {
     kind: string;
     l: number;
@@ -217,7 +220,15 @@ export class Explorer {
     this.loop = requestAnimationFrame(this.animate);
   }
 
+  attachLabel(id: string, element: HTMLElement | null) {
+    if (element) this.labelElements.set(id, element);
+    else this.labelElements.delete(id);
+  }
+
   setWorld(world: World) {
+    this.visibleLabels = [];
+    this.hiddenUntil.clear();
+    this.onLabels([]);
     this.world = world;
     this.local = frame(world.center);
     this.physics = new Physics(world.colliders);
@@ -771,6 +782,7 @@ export class Explorer {
     this.tracking = true;
     this.view.draw();
     this.updateLabels(now, x, z);
+    this.positionLabels();
     if (dt > 0 && dt < 0.5) {
       this.timing.push(dt * 1000);
       if (this.timing.length > 120) this.timing.shift();
@@ -803,9 +815,27 @@ export class Explorer {
     });
   };
 
+  private positionLabels() {
+    const { camera, canvas } = this.view;
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    for (const { item } of this.visibleLabels) {
+      const element = this.labelElements.get(item.id);
+      if (!element) continue;
+      const p = this.labelPoint
+        .set(item.x, item.height, item.z)
+        .project(camera);
+      const visible =
+        p.z >= -1 && p.z <= 1 && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1;
+      element.style.visibility = visible ? "" : "hidden";
+      if (visible)
+        element.style.transform = `translate3d(${(((p.x + 1) * w) / 2).toFixed(2)}px, ${(((1 - p.y) * h) / 2).toFixed(2)}px, 0) translate(-50%, -50%)`;
+    }
+  }
+
   private updateLabels(now: number, x: number, z: number) {
     const world = this.world;
-    if (!world || now - this.lastLabels < 65) return;
+    if (!world || now - this.lastLabels < 90) return;
     const { camera, canvas } = this.view;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -833,6 +863,11 @@ export class Explorer {
       });
     }
     this.lastLabels = now;
+    const driving = this.mode === "Drive" || this.mode === "Navigate";
+    const previous = new Set(this.visibleLabels.map(({ item }) => item.id));
+    for (const [id, until] of this.hiddenUntil) {
+      if (until <= now) this.hiddenUntil.delete(id);
+    }
     const [fx, fz] = this.mode === "Overview" ? this.target : [x, z];
     const range =
       this.mode === "Overview"
@@ -841,7 +876,9 @@ export class Explorer {
           : this.distance < 540
             ? 115
             : 0
-        : 155;
+        : driving
+          ? 95
+          : 155;
     const project = (x: number, y: number, z: number): XY | null => {
       const p = this.labelPoint.set(x, y, z).project(camera);
       if (p.z < -1 || p.z > 1) return null;
@@ -849,16 +886,19 @@ export class Explorer {
     };
     const candidates: ScreenPlace[] = [];
     for (const item of world.places) {
+      if (driving && this.hiddenUntil.has(item.id)) continue;
       const distance = Math.hypot(item.x - fx, item.z - fz);
       const minor =
         item.kind === "food" ||
         item.kind === "cafe" ||
         item.kind === "shop" ||
         item.kind === "place";
+      const retention = driving && previous.has(item.id) ? 12 : 0;
       if (
         minor
-          ? distance > range || !range
-          : distance > Math.max(230, this.distance * 0.75)
+          ? distance > range + retention || !range
+          : distance >
+            (driving ? 175 : Math.max(230, this.distance * 0.75)) + retention
       )
         continue;
       const at = project(item.x, item.height, item.z);
@@ -867,19 +907,29 @@ export class Explorer {
     }
     const score = ({ item, distance }: ScreenPlace) =>
       item.rank +
+      (driving && previous.has(item.id) ? 18 : 0) +
       (item.kind === "street" && this.mode === "Overview" ? 16 : 0) -
       distance / (range ? 6 : 22);
     candidates.sort((a, b) => score(b) - score(a));
-    this.onLabels(
-      declutter(
-        candidates,
-        w,
-        h,
-        w < 720 ? 9 : 23,
-        this.labelBounds,
-        this.routeLabels.map((point) => (point ? project(...point) : null)),
-      ),
+    const next = declutter(
+      candidates,
+      w,
+      h,
+      driving ? (w < 720 ? 5 : 9) : w < 720 ? 9 : 23,
+      this.labelBounds,
+      this.routeLabels.map((point) => (point ? project(...point) : null)),
     );
+    const retained = new Set(next.map(({ item }) => item.id));
+    if (driving)
+      for (const id of previous) {
+        if (!retained.has(id)) this.hiddenUntil.set(id, now + 320);
+      }
+    this.visibleLabels = next;
+    if (
+      retained.size !== previous.size ||
+      next.some(({ item }) => !previous.has(item.id))
+    )
+      this.onLabels(next);
   }
 
   close() {
