@@ -1,6 +1,6 @@
 # Ann Arbor city inventory
 
-The packaged snapshot covers longitude −83.835 to −83.645 and latitude 42.205 to 42.345. The API serves generalized clusters at zooms 13–14 and object tiles at 15–16, overzoomed by MapLibre. The build expands the archive. Search and driving work with that snapshot on Node 22.13 or later. Set `MAP_DATABASE_URL` to use PostGIS for live data and `MAP_RECORD_RUNS=1` to persist completed trips.
+The packaged snapshot covers longitude −83.835 to −83.645 and latitude 42.205 to 42.345. The API serves generalized clusters at zooms 13–14 and object tiles at 15–16, overzoomed by MapLibre. The build expands the archive. Search and driving work with that snapshot on Node 22.13 or later. Run `npm run dev:local` from the repository root to use the laptop PostGIS inventory, or set `MAP_DATABASE_URL` to the generated local connection. Set `MAP_RECORD_RUNS=1` to persist completed trips.
 
 ## Sources and redistribution
 
@@ -11,7 +11,7 @@ The packaged snapshot covers longitude −83.835 to −83.645 and latitude 42.20
 | [Ann Arbor Transportation Map](https://data.a2gov.org/city-of-ann-arbor/transportation-map), [Washtenaw County](https://www.washtenaw.org/maps) | Other published viewers exist. The snapshot uses OSM for bike infrastructure, signals and bus stops. Layer-specific redistribution rights for third-party transit and county assets were not established here. |
 | [Mapillary map features](https://help.mapillary.com/hc/en-us/articles/4407521157138-Downloading-map-data-via-the-Mapillary-web-app) | Optional authenticated v4 point/sign tile import. Mapillary applies its map-data and commercial terms. The public snapshot excludes these records. Image licensing is distinct from feature licensing. |
 
-The manifest at `/api/map/city` records exact class counts, extraction bounds, source names and the OSM input checksum and timestamp. The ingestion script preserves cross-source point matches by subclass within five metres. The scheduled GitHub workflow downloads the Michigan extract and both City inventories each Monday and builds a snapshot artifact. Configure the repository's `MAP_DATABASE_URL` secret to refresh the serving database. The bundled offline snapshot changes when a refreshed artifact is committed.
+The manifest at `/api/map/city` records exact class counts, extraction bounds, source names and the OSM input checksum and timestamp. The ingestion script preserves cross-source point matches by subclass within five metres. The scheduled GitHub workflow downloads the Michigan extract and both City inventories each Monday and builds a snapshot artifact. The workflow builds an archive artifact. The laptop database loads the packaged inventory on its first startup. [Local database guide](../../../data-pipeline/README.md)
 
 For an authorized Mapillary refresh, install `mercantile` and `mapbox-vector-tile` alongside `osmium`, supply `MAP_MAPILLARY_TOKEN`, and add `--mapillary` to the ingestion command in the workflow. Use a separate database/archive if the intended distribution differs. The OSM extract supplies way and node data and turn restriction references. Rendering beyond the extraction bounds uses OpenFreeMap.
 

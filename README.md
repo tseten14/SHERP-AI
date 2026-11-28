@@ -20,6 +20,10 @@ npm run dev
 
 Run these commands from the repository root. Run `npm ci` after a fresh checkout or when dependencies change. For everyday use, run `npm run dev` and open the **Local** URL printed by Next.js. It normally uses `http://localhost:3000` and picks another available port if 3000 is busy. The site can start without environment variables. Build with `npm run build`.
 
+## Run the map database on this laptop
+
+Run `npm run dev:local` from the repository root and open `/map`. It starts the dedicated PostgreSQL instance and the web app. The first run imports the bundled Ann Arbor archive, including its search and road data. The verified setup uses Node 26, PostgreSQL 17 with PostGIS, and GDAL. Use `npm run db:status` to check it and `npm run db:stop` to stop it. Database files persist in the ignored `.local-db/` directory. [Local database commands and migration guide](data-pipeline/README.md)
+
 ## Repository map
 
 - `apps/web` — public website (Next.js App Router).

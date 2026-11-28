@@ -38,9 +38,24 @@ export async function cityTile(z: number, x: number, y: number) {
 export async function cityCatalog() {
   if (database) {
     const [row] = await database<
-      { manifest: object }[]
+      { manifest: { storage?: string; sources?: string[] } }[]
     >`SELECT manifest FROM map_catalog WHERE id=1`;
-    return row?.manifest;
+    const manifest = row?.manifest;
+    if (manifest?.storage !== "local-postgis") return manifest;
+    const [release] = await database<{ id: string }[]>`
+      SELECT r.id FROM ann_arbor.local_release r
+      WHERE EXISTS (
+        SELECT 1 FROM ann_arbor.buildings b WHERE b.revision=r.id
+          AND b.properties->>'height_basis'='Estimated from USGS lidar'
+      )
+    `;
+    return release
+      ? {
+          ...manifest,
+          height_release: release.id,
+          sources: [...new Set([...(manifest.sources ?? []), "usgs_3dep"])],
+        }
+      : manifest;
   }
   return JSON.parse(
     String(

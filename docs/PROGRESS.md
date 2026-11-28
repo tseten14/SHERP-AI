@@ -46,7 +46,7 @@ The South Main to Hill Street drive used live Valhalla at 1×. The turn cue appe
 - City building footprints have a downloadable height field and unspecified item license. Further licensed source imports, multi-source conflation, citywide lidar, terrain tiles and the A2 mirror are pending. The companion editor controls geometry and review.
 - The connected Supabase account lists `Database-Geolocation`, but the checkout has no verified hosted target. Hosted load and application tile cutover are pending.
 
-**Exact next step.** Confirm the hosted Supabase project name or ref, provide the connection through ignored dotenv configuration, and verify the target schema read-only. Continue Stage 2 publication and source intake before Stage 3.
+**Stage 2 follow-up.** Extend usable licensed sources and the verified height coverage. The later deployment decision below selects the laptop database for publication.
 
 ## Stage 3 · Car and driving controller verified
 
@@ -56,4 +56,13 @@ The South Main to Hill Street drive used live Valhalla at 1×. The turn cue appe
 - Production and 31 Playwright tests passed, including 30/60/120 Hz invariance, braking and reversing, a rounded junction, manual takeover and blocked-GLB operation. The live Hill Street drive preserved the cue and car framing. On matched fresh runs the p95 frame interval was 33.4 ms before and after. [Stage 3 measurements and screenshots](map/vehicle-stage-three.md)
 - Drive paths use road geometry and mapped control stops. Lane centerlines, phase-aware signals, rerouting after detours and the full traffic simulation are pending Stage 5.
 
-**Exact next step.** On “continue,” start Stage 4 with the matched camera captures, the original Reality palette, road legibility, the Data overlay and distance-based detail. Obtain the approved Supabase project before hosted Stage 2 publication.
+**Exact next step.** On “continue,” start Stage 4 with the matched camera captures, the original Reality palette, road legibility, the Data overlay and distance-based detail. Use the local PostGIS inventory as the data backend.
+
+## Deployment decision · Laptop PostGIS
+
+- The user selected laptop-only map storage for now. The dedicated PostgreSQL instance uses a private Unix socket and an ignored `.local-db/` directory. The web app and pipeline use separate roles. [Run commands](../data-pipeline/README.md)
+- The laptop database has 214,514 source inventory records and the verified normalized Stage 2 release `5b376d0f5ba4f8e66f38b823`. The existing tile endpoint serves 800 lidar height corrections. The local search and driving inputs retain the bundled sources.
+- The refresh workflow produces an archive artifact. The app can still use the bundled snapshot in environments with no map database URL. The editor continues to own SAM 3 geometry and review data.
+- PostgreSQL backup and a configurable connection preserve the option of a later migration. The remaining source intake and A2 mirror checks are tracked in [data coverage](DATA_COVERAGE.md).
+
+**Exact next step.** Continue with Stage 4's Reality palette, road legibility, Data overlay and distance-based detail using the laptop map inventory.

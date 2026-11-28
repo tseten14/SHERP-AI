@@ -5,6 +5,11 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "dev": "npm run dev --workspace=@sherpai/web",
+    "dev:local": "node data-pipeline/local-db.ts dev",
+    "start:local": "node data-pipeline/local-db.ts web",
+    "db:start": "node data-pipeline/local-db.ts start",
+    "db:status": "node data-pipeline/local-db.ts status",
+    "db:stop": "node data-pipeline/local-db.ts stop",
     "build": "npm run build --workspace=@sherpai/web",
     "lint": "npm run lint --workspace=@sherpai/web",
     "typecheck": "npm run typecheck --workspace=@sherpai/web",

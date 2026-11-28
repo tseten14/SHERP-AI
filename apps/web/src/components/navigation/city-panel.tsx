@@ -12,6 +12,11 @@ export const visibleCityLayers = Object.fromEntries(
 ) as LayerVisibility;
 
 const mapSources: Record<string, [name: string, terms: string, url: string]> = {
+  usgs_3dep: [
+    "USGS 3DEP Washtenaw lidar",
+    "US public domain",
+    "https://www.usgs.gov/3d-elevation-program",
+  ],
   openfreemap: [
     "OpenFreeMap and OpenMapTiles",
     "Basemap attribution",

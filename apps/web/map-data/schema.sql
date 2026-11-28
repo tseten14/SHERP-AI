@@ -45,6 +45,15 @@ CREATE TABLE IF NOT EXISTS drive_detections (
   PRIMARY KEY (run_id, ordinal)
 );
 
+DO $render$
+BEGIN
+  IF to_regclass('public.map_objects_render') IS NULL THEN
+    CREATE VIEW public.map_objects_render WITH (security_invoker=true) AS
+      SELECT * FROM public.map_objects;
+  END IF;
+END
+$render$;
+
 CREATE OR REPLACE FUNCTION city_objects_mvt(z int, x int, y int) RETURNS bytea
 LANGUAGE sql STABLE PARALLEL SAFE AS $body$
   WITH bounds AS (SELECT ST_TileEnvelope(z,x,y) AS tile),
@@ -55,7 +64,7 @@ LANGUAGE sql STABLE PARALLEL SAFE AS $body$
       (properties->>'height_m')::real AS height_m, (properties->>'base_m')::real AS base_m,
       (properties->>'lanes')::int AS lanes, tags->>'oneway' AS oneway,
       ST_AsMVTGeom(ST_Transform(geom,3857),tile,4096,64,true) AS geom
-    FROM map_objects, bounds
+    FROM map_objects_render, bounds
     WHERE ST_Transform(geom,3857) && ST_Expand(tile, (ST_XMax(tile)-ST_XMin(tile))/64)
       AND COALESCE((properties->>'outline_only')::boolean,false)=false
       AND (z>=15 OR class='buildings')

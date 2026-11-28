@@ -19,7 +19,7 @@ The input was 288 USGS EPT nodes. The survey metadata describes the original Was
 
 Examples include Ann Arbor City Hall at 9.4 → 20.7 m and the University of Michigan Museum of Art at 8.7 → 14.8 m. The Legacy at Ann Arbor retained its 60.8 m level estimate after the 2016 lidar suggested 7.7 m. Roof-level variation, vegetation beside buildings, newer construction and parts require further checks before citywide use. [Before preview](screens/stage-2-lidar-before.png) · [After preview](screens/stage-2-lidar-after.png)
 
-The screenshots use the same production app camera and show the local Martin height layer injected for comparison. The shipped map configuration still serves the existing archive. Navigate's current basemap height coverage is outside the paired counts.
+The screenshots use the same production app camera and show the local Martin height layer injected for comparison. The laptop map now serves the complete base inventory with the selected lidar height overrides from local PostGIS. Navigate's current basemap height coverage is outside the paired counts.
 
 ## Local PostGIS inventory
 
@@ -63,4 +63,4 @@ Road records retain available source lane attributes. Lane centerline geometry, 
 
 ## Verification
 
-Local staging was repeated with identical release IDs and counts. Martin's dedicated role served 580 features in the downtown inventory tile and returned HTTP 204 outside the release. It had no write or private provenance access. The browser preview loaded the real Martin tiles and rendered the modified heights. Hosted Supabase publication, production tile cutover and multi-source conflation remain pending. [Run commands](../data-pipeline/README.md)
+Local staging was repeated with identical release IDs and counts. Martin's dedicated role served 580 features in the downtown inventory tile and returned HTTP 204 outside the release. It had no write or private provenance access. The browser preview loaded the real Martin tiles and rendered the modified heights. The laptop PostGIS serving catalog contains 214,514 archived features and exposes all 800 verified height overrides. Further multi-source conflation remains pending. [Run commands](../data-pipeline/README.md)

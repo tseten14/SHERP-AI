@@ -10,8 +10,6 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      MAP_DATABASE_URL: ${{ secrets.MAP_DATABASE_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -34,7 +34,7 @@ The planned TypeScript pipeline caches source inputs by version and checksum, re
 | `signals`, `signs`, `street_lights`, `poles`, `hydrants`, `trees`, `poi_shops`, `transit_stops` | Spatial controls, assets and destinations with source attributes and spatial indexes. |
 | `parks`, `water`, `terrain_meta` | Surface polygons and raster footprints with source revision, resolution, units and vertical datum. |
 
-Each published row carries `source`, `source_id`, `license`, `confidence` and `fetched_at`. Stage a complete revision, validate it, then atomically select the active revision. Keep prior releases available for replay and rollback. Use a separate read role for Martin and allowlist the published tile functions. Evaluate versioned PMTiles for offline distribution alongside the current archive. Keep large imagery and terrain in raster storage. The Stage 2 plan must identify the hosted project, mirror input and schema permissions before a live load. The current importer can delete selected sources during refresh.
+Each published row carries `source`, `source_id`, `license`, `confidence` and `fetched_at`. Stage a complete revision, validate it, then atomically select the active revision. Keep prior releases available for replay and rollback. Use a separate read role for Martin and allowlist the published tile functions. Evaluate versioned PMTiles for offline distribution alongside the current archive. Keep large imagery and terrain in raster storage. The laptop PostGIS cluster stores the map inventory, releases and optional run and CV records. The server reads through a limited application role over a private Unix socket. The active local release supplies matching building heights to the existing tile contract. The A2 mirror still needs an authorized input.
 
 ## Simulation, scene and style design
 
@@ -52,6 +52,6 @@ Each published row carries `source`, `source_id`, `license`, `confidence` and `f
 
 ## Delivery checks
 
-Stage 2 verifies repeatable ingestion, before/after heights and decoded tiles before selecting a hosted release. Stage 3 compares the vehicle and handling on the same drive. Stage 4 captures the Reality scene and checks its frame cost. Stage 5 verifies deterministic route events, signal stops and traffic. Stage 6 exercises camera transitions, styles, temporal history and fallbacks. Stage 7 measures the full budgets and publishes run instructions and a repeatable drive script. Each stage needs a working production build and a separate local commit. The next stage starts after review.
+Stage 2 verifies repeatable ingestion, before/after heights and decoded tiles before selecting the local release. Stage 3 compares the vehicle and handling on the same drive. Stage 4 captures the Reality scene and checks its frame cost. Stage 5 verifies deterministic route events, signal stops and traffic. Stage 6 exercises camera transitions, styles, temporal history and fallbacks. Stage 7 measures the full budgets and publishes run instructions and a repeatable drive script. Each stage needs a working production build and a separate local commit. The next stage starts after review.
 
 See the [Stage 1 audit and plan](STAGE_1_PLAN.md), [progress log](PROGRESS.md) and [Hill Street benchmark](map/navigate-phase-one.md).
