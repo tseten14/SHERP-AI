@@ -211,6 +211,11 @@ test("independent world loads, supports flying, walking, driving and route playb
   await expect(
     page.getByRole("navigation", { name: "Map modes" }),
   ).toBeVisible();
+  const modes = page.getByRole("navigation", { name: "Map modes" });
+  await expect(modes.locator(":scope > *").nth(0)).toHaveText("Explore");
+  const simulator = modes.locator(":scope > *").nth(1);
+  await expect(simulator).toHaveText("RealWorld Simulation");
+  await expect(simulator).toHaveAttribute("href", pathname);
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
 });

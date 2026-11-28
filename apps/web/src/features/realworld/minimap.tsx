@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { frame, type Coord } from "./geo";
+import { PlaceLabels } from "./place-labels";
+import { declutter, type ScenePlace } from "./places";
 import type { Snapshot } from "./explorer";
 import type { World } from "./world.worker";
 
@@ -11,14 +13,25 @@ export function Minimap({
   route,
   recenter,
   pick,
+  onPlace,
 }: {
   world: World;
   position?: Snapshot;
   route: Coord[];
   recenter: () => void;
   pick?: (at: Coord) => void;
+  onPlace: (item: ScenePlace) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [width, setWidth] = useState(182);
+  useEffect(() => {
+    const node = canvas.current!;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry.contentRect.width),
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const [zoom, setZoom] = useState(1);
   const [headingUp, setHeadingUp] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -98,6 +111,46 @@ export function Minimap({
     c.restore();
   }, [base, bearing, scale, theta, track, world.radius, x, z]);
 
+  const mini = ([u, v]: [number, number]): [number, number] => {
+    const dx = u - x,
+      dz = v - z,
+      factor = (scale * width) / pixels;
+    return [
+      width / 2 + (dx * Math.cos(theta) - dz * Math.sin(theta)) * factor,
+      width / 2 + (dx * Math.sin(theta) + dz * Math.cos(theta)) * factor,
+    ];
+  };
+  const labels = declutter(
+    world.places
+      .filter((item) => item.kind !== "street" && (expanded || item.rank >= 28))
+      .map((item) => {
+        const [px, py] = mini([item.x, item.z]);
+        return {
+          item,
+          x: px,
+          y: py,
+          distance: Math.hypot(item.x - x, item.z - z),
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.item.rank - b.distance / 10 - (a.item.rank - a.distance / 10),
+      ),
+    width,
+    width,
+    expanded ? 10 : 4,
+    [
+      { l: 0, t: 0, r: width, b: 31 },
+      { l: width - 88, t: width - 31, r: width, b: width },
+      {
+        l: width / 2 - 8,
+        t: width / 2 - 8,
+        r: width / 2 + 8,
+        b: width / 2 + 8,
+      },
+    ],
+    track.map(mini),
+  );
   return (
     <aside
       className={"rw-minimap" + (expanded ? " rw-minimap-expanded" : "")}
@@ -141,6 +194,7 @@ export function Minimap({
             pick(project.toGeo(tx, tz));
         }}
       />
+      <PlaceLabels labels={labels} onPick={onPlace} mini />
       <div className="rw-minimap-bottom">
         <button aria-label="Recenter scene" onClick={recenter}>
           ⌖

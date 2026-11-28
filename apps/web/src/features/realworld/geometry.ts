@@ -1,3 +1,4 @@
+import { scenePlaces } from "./places";
 import { Color, ShapeUtils, Vector2 } from "three";
 import {
   clamp,
@@ -453,6 +454,7 @@ export function geometry(
     });
   }
   return {
+    places: scenePlaces(features, project.toLocal, yAt, radius),
     grid,
     meshes,
     roads,

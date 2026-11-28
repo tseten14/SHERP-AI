@@ -553,3 +553,77 @@ body:has(.rw-shell) > :is(.site-header, .site-footer) {
     animation: none;
   }
 }
+
+.rw-place-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rw-place-labels :is(.rw-place-label, .rw-street-label) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  max-width: 194px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.rw-shell .rw-place-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  background: #152723f5;
+  border-color: #a6bfb27a;
+  box-shadow: 0 2px 6px #0b161c8c;
+  padding: 4px 7px;
+  min-height: 24px;
+  font-weight: 650;
+}
+.rw-place-label span,
+.rw-street-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rw-place-label i {
+  color: #dbf889;
+  font-style: normal;
+}
+.rw-place-label[data-kind="cafe"] i,
+.rw-place-label[data-kind="food"] i {
+  color: #ffc384;
+}
+.rw-shell .rw-place-label:hover {
+  background: #315244;
+}
+.rw-street-label {
+  color: #fff;
+  text-shadow:
+    0 1px 2px #101e25,
+    0 1px 4px #101e25,
+    0 0 3px #101e25;
+  font-weight: 750;
+}
+.rw-shell .rw-mini-labels .rw-place-label {
+  max-width: 105px;
+  font-size: 9px;
+  min-height: 18px;
+  padding: 2px 4px;
+}
+.rw-minimap-top,
+.rw-minimap-bottom {
+  z-index: 1;
+}
+.rw-selected {
+  padding: 12px;
+  display: grid;
+  gap: 5px;
+}
+.rw-selected-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rw-selected h2 {
+  font-size: 19px;
+}

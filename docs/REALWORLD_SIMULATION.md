@@ -59,3 +59,23 @@ Chrome on Apple M5 Pro with ANGLE Metal, 1440 × 900 at 1× pixel ratio, Medium 
 The 100 m, 250 m and 1 km presets also loaded. The 2 km inventory reached the cap and the viewer displayed that limit. These are local desktop observations, with shader and network timing dependent on the device and cache. Extended memory stability and city-scale streaming still need dedicated tests.
 
 [Overview](screens/realworld-overview.png) · [Drone](screens/realworld-drone.png) · [Live route playback](screens/realworld-navigation.png)
+
+## Ann Arbor neighborhood detail
+
+The map toolbar links to RealWorld immediately after Explore. Within RealWorld, streets and landmarks show at overview distances. Closer views add restaurant, café and shop labels. Select a label in the scene or on the minimap, then choose **Use as destination** to open the existing route planner. Place cards show source and mapped address when available.
+
+The laptop database and bundled archive each contain 3,778 place records, including 2,780 named records. In PostGIS, 1,888 place records carry a house number. The archive's raw point catalog stores coordinates and names without address tags. RealWorld supplements those records with attributes from matching zoom-16 tile IDs when available. Archive building footprints and parts come from those same tiles. At tile boundaries RealWorld retains the largest buffered copy for each source building ID, so an unusually large footprint may be clipped in archive mode. Laptop PostGIS remains the source for the existing lidar height pilot.
+
+| 500 m matched scene | PostGIS place records, named | Archive place records, named | Deduplicated named places and buildings in laptop scene | p95 frame interval, before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Main Street downtown | 376, 291 | 370, 291 | 349 | 16.8 → 16.8 ms |
+| State Street near campus | 312, 242 | 312, 242 | 334 | 16.8 → 16.7 ms |
+
+Counts include overlapping map extracts and are per scene. The final display count includes buildings and landmarks and excludes street label anchors. Close records with different names or mapped addresses remain distinct. A building and business can share a label only with a shared source record or matching name, address and proximity. Unmapped businesses, entrances and addresses remain gaps. No additional provider was needed for these scenes.
+
+Matched captures use Chrome at 1440 × 900 CSS pixels, DPR 2, the same centers, camera inputs, radius and 3.4-second settling window. The prior default rendered a 1440 × 900 canvas. Balanced renders at 2088 × 1305, with a drawing-buffer pixel cap and more anisotropic texture filtering. Sharp reached 2880 × 1800 and Low 1080 × 675. Label text stayed at 12 CSS pixels across those two settings. Mesh batches upload progressively near the scene center while preserving footprint, part, height and sidewalk geometry. Frame timings are short local samples.
+
+Live browser verification opened Azalea at 312 South Main Street, used it as a destination and started playback on a 66 m route. The State Street check opened Burton Memorial Tower and verified labels while flying. The production build and all 34 browser tests passed, including the original map's independent load and toolbar order.
+
+- Main Street [before](screens/realworld-detail-main-before.png) and [after](screens/realworld-detail-main-after.png)
+- State Street [before](screens/realworld-detail-state-before.png) and [after](screens/realworld-detail-state-after.png)

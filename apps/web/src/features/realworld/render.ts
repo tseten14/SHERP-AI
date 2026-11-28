@@ -9,9 +9,9 @@ import type { World } from "./world.worker";
 
 export const quality = {
   Low: { scale: 0.75, trees: 0.24, distance: 360 },
-  Medium: { scale: 1, trees: 0.63, distance: 700 },
-  High: { scale: 1.35, trees: 1, distance: 1300 },
-  Ultra: { scale: 1.65, trees: 1, distance: 2500 },
+  Balanced: { scale: 1.45, trees: 0.63, distance: 700 },
+  Sharp: { scale: 2, trees: 1, distance: 1300 },
+  Ultra: { scale: 2, trees: 1, distance: 2500 },
 };
 export type Quality = keyof typeof quality;
 export type Layers = {
@@ -66,8 +66,9 @@ export class SceneView {
   private trunk?: THREE.InstancedMesh;
   private canopy?: THREE.InstancedMesh;
   private course?: THREE.Mesh;
+  private pendingMeshes: World["meshes"] = [];
   private totalTrees = 0;
-  private graphics: Quality = "Medium";
+  private graphics: Quality = "Balanced";
   private layers: Layers = { buildings: true, roads: true, vegetation: true };
   private details = true;
   private closed = false;
@@ -153,7 +154,7 @@ export class SceneView {
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       // The texturing is illustrative. Keep it visible against the mesh's vertex colours.
       texture.anisotropy = Math.min(
-        4,
+        12,
         this.renderer.capabilities.getMaxAnisotropy(),
       );
       Object.assign(texture, { colorSpace: "srgb" });
@@ -168,7 +169,16 @@ export class SceneView {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
     this.renderer.setPixelRatio(
-      Math.min(quality[this.graphics].scale, devicePixelRatio),
+      Math.min(
+        quality[this.graphics].scale,
+        devicePixelRatio,
+        Math.sqrt(
+          (this.graphics === "Sharp" || this.graphics === "Ultra"
+            ? 6500000
+            : 4200000) /
+            (w * h),
+        ),
+      ),
     );
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -247,32 +257,10 @@ export class SceneView {
     });
     this.landscape = new THREE.Group();
     this.scene.add(this.landscape);
-    for (const entry of world.meshes) {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new THREE.BufferAttribute(entry.positions, 3),
-      );
-      geometry.setAttribute(
-        "color",
-        new THREE.BufferAttribute(entry.colors, 3),
-      );
-      if (entry.uvs.length)
-        geometry.setAttribute("uv", new THREE.BufferAttribute(entry.uvs, 2));
-      geometry.computeVertexNormals();
-      geometry.computeBoundingSphere();
-      const material =
-        entry.kind === "walls"
-          ? this.walls
-          : entry.kind === "walls-urban"
-            ? this.urbanWalls
-            : ["road", "marking", "park", "water"].includes(entry.kind)
-              ? this.road
-              : this.basic;
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.name = entry.kind;
-      this.landscape.add(mesh);
-    }
+    const order = (item: World["meshes"][number]) =>
+      Math.hypot(item.positions[0], item.positions[2]) +
+      (item.kind === "terrain" ? -100 : 0);
+    this.pendingMeshes = [...world.meshes].sort((a, b) => order(b) - order(a));
     const n = world.trees.length;
     this.totalTrees = n;
     this.trunk = new THREE.InstancedMesh(
@@ -306,6 +294,39 @@ export class SceneView {
     }
     this.trunk.name = this.canopy.name = "trees";
     this.landscape.add(this.trunk, this.canopy);
+    this.setLayers(this.layers);
+  }
+
+  private uploadMeshes() {
+    const start = performance.now();
+    for (let i = 0; i < 24 && this.pendingMeshes.length; i++) {
+      const entry = this.pendingMeshes.pop()!;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        "position",
+        new THREE.BufferAttribute(entry.positions, 3),
+      );
+      geometry.setAttribute(
+        "color",
+        new THREE.BufferAttribute(entry.colors, 3),
+      );
+      if (entry.uvs.length)
+        geometry.setAttribute("uv", new THREE.BufferAttribute(entry.uvs, 2));
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+      const material =
+        entry.kind === "walls"
+          ? this.walls
+          : entry.kind === "walls-urban"
+            ? this.urbanWalls
+            : ["road", "marking", "park", "water"].includes(entry.kind)
+              ? this.road
+              : this.basic;
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = entry.kind;
+      this.landscape.add(mesh);
+      if (performance.now() - start > 3) break;
+    }
     this.setLayers(this.layers);
   }
 
@@ -377,11 +398,14 @@ export class SceneView {
   }
 
   draw() {
-    if (!this.closed) this.renderer.render(this.scene, this.camera);
+    if (this.closed) return;
+    if (this.pendingMeshes.length) this.uploadMeshes();
+    this.renderer.render(this.scene, this.camera);
   }
 
   close() {
     this.closed = true;
+    this.pendingMeshes = [];
     this.resize.disconnect();
     this.trunk?.dispose();
     this.canopy?.dispose();

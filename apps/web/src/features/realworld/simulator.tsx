@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import {
   distance,
   type Journey,
@@ -16,6 +22,8 @@ import {
   type Radius,
   type Coord,
 } from "./geo";
+import { PlaceLabels } from "./place-labels";
+import type { ScenePlace, ScreenPlace } from "./places";
 import { Minimap } from "./minimap";
 import { quality, type Quality } from "./render";
 import { LocationSearch } from "./search";
@@ -56,12 +64,15 @@ export default function Simulator() {
     sequence = useRef(0);
   const query = useRef<AbortController | null>(null),
     loadStart = useRef(0);
+  const [labels, setLabels] = useState<ScreenPlace[]>([]);
+  const [selected, setSelected] = useState<ScenePlace>();
+  const pickPlace = useCallback((item: ScenePlace) => setSelected(item), []);
   const [world, setWorld] = useState<World>();
   const [location, setLocation] = useState(start),
     [activeName, setActiveName] = useState(start.name);
   const [radius, setRadius] = useState<Radius>(500),
     [mode, setMode] = useState<Mode>("Overview");
-  const [graphics, setGraphics] = useState<Quality>("Medium"),
+  const [graphics, setGraphics] = useState<Quality>("Balanced"),
     [details, setDetails] = useState(true),
     [dusk, setDusk] = useState(false);
   const [layers, setLayers] = useState({
@@ -111,6 +122,7 @@ export default function Simulator() {
           if (snapshot.progress === 1) setPlaying(false);
         },
         setCamera,
+        setLabels,
       );
     } catch (error) {
       reportFailure(
@@ -195,6 +207,7 @@ export default function Simulator() {
   function generate(p: Place, range = radius) {
     if (!worker.current) return;
     setLocation(p);
+    setSelected(undefined);
     sceneName.current = p.name;
     setRadius(range);
     setMessage("Loading geographic layers…");
@@ -314,6 +327,7 @@ export default function Simulator() {
         data-ready={!!world}
         data-coordinates={fingerprint}
       />
+      <PlaceLabels labels={labels} onPick={pickPlace} />
       <header className="rw-top">
         <div className="rw-topline">
           <a href="/map" className="rw-back">
@@ -340,6 +354,43 @@ export default function Simulator() {
       </header>
 
       <div className="rw-rail">
+        {selected && (
+          <section className="rw-card rw-selected" aria-label="Selected place">
+            <div className="rw-selected-heading">
+              <h2>{selected.name}</h2>
+              <button
+                type="button"
+                aria-label="Close place"
+                onClick={() => setSelected(undefined)}
+              >
+                ×
+              </button>
+            </div>
+            <p>
+              {selected.kind === "building" ? "Building · " : ""}
+              {selected.category}
+            </p>
+            {selected.address && <p>{selected.address}</p>}
+            <small>
+              {selected.source === "osm"
+                ? "OpenStreetMap"
+                : selected.source === "ann_arbor_parks"
+                  ? "City of Ann Arbor Parks"
+                  : selected.source}
+            </small>
+            <button
+              className="rw-primary"
+              type="button"
+              onClick={() => {
+                changeEndpoint({ at: selected.at, name: selected.name }, false);
+                setMode("Navigate");
+                setSelected(undefined);
+              }}
+            >
+              Use as destination
+            </button>
+          </section>
+        )}
         <section className="rw-card rw-location" aria-label="Scene location">
           <div className="rw-index">
             <span className="rw-dot" />{" "}
@@ -580,6 +631,7 @@ export default function Simulator() {
             world={world}
             position={hud}
             route={trip?.points ?? none}
+            onPlace={pickPlace}
             recenter={() => engine.current?.recenter()}
             pick={
               mode === "Navigate"
@@ -664,6 +716,16 @@ export default function Simulator() {
               {Math.round(hud.fps)} fps · p95 {hud.p95.toFixed(1)} ms ·{" "}
               {hud.drawCalls} draws · {hud.triangles.toLocaleString()} triangles
               · {hud.objects} GPU geometries
+            </p>
+          )}
+          {world && (
+            <p>
+              {world.places
+                .filter((item) => item.kind !== "street")
+                .length.toLocaleString()}{" "}
+              named places and buildings ·{" "}
+              {world.places.filter((item) => item.kind === "street").length}{" "}
+              street label anchors
             </p>
           )}
           {world && (

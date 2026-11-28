@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
@@ -1157,35 +1157,44 @@ export default function NavigationApp() {
         <h1>MAP</h1>
         <nav aria-label="Map modes">
           {(["Explore", "Navigate", "Game Mode", "Labs"] as const).map((x) => (
-            <button
-              key={x}
-              aria-pressed={primary === x}
-              onClick={() => {
-                if (primary === x) {
-                  setPanel(true);
-                  return;
-                }
-                switchMode(
-                  x === "Game Mode"
-                    ? "Game Mode"
-                    : x === "Navigate"
-                      ? mode === "Game Mode" &&
-                        [
-                          "Autonomous",
-                          "Drive",
-                          "Route",
-                          "Optimization",
-                        ].includes(priorMode.current)
-                        ? priorMode.current
-                        : "Route"
-                      : x === "Labs"
-                        ? "Map Matching"
-                        : "Explore",
-                );
-              }}
-            >
-              {x}
-            </button>
+            <Fragment key={x}>
+              <button
+                aria-pressed={primary === x}
+                onClick={() => {
+                  if (primary === x) {
+                    setPanel(true);
+                    return;
+                  }
+                  switchMode(
+                    x === "Game Mode"
+                      ? "Game Mode"
+                      : x === "Navigate"
+                        ? mode === "Game Mode" &&
+                          [
+                            "Autonomous",
+                            "Drive",
+                            "Route",
+                            "Optimization",
+                          ].includes(priorMode.current)
+                          ? priorMode.current
+                          : "Route"
+                        : x === "Labs"
+                          ? "Map Matching"
+                          : "Explore",
+                  );
+                }}
+              >
+                {x}
+              </button>
+              {x === "Explore" && (
+                <a
+                  className="nav-realworld-link"
+                  href="/maps/realworld-simulation"
+                >
+                  RealWorld Simulation
+                </a>
+              )}
+            </Fragment>
           ))}
         </nav>
         <button onClick={() => setPanel(!panel)} aria-expanded={panel}>

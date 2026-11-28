@@ -1,3 +1,4 @@
+import { declutter, type ScreenPlace } from "./places";
 import { Vector3 } from "three";
 import { sample, type Journey } from "@/components/navigation/routes";
 import {
@@ -90,18 +91,29 @@ export class Explorer {
   private rate = 1;
   private playing = false;
   private drag?: { x: number; y: number; id: number; pan: boolean };
-  private graphics: Quality = "Medium";
+  private graphics: Quality = "Balanced";
   private details = true;
   private dusk = false;
   private tracking = false;
   private goal = new Vector3();
   private eye = new Vector3();
   private look = new Vector3();
+  private labelPoint = new Vector3();
+  private lastLabels = 0;
+  private labelBounds: {
+    kind: string;
+    l: number;
+    t: number;
+    r: number;
+    b: number;
+  }[] = [];
+  private routeLabels: [number, number, number][] = [];
 
   constructor(
     canvas: HTMLCanvasElement,
     private readonly onFrame: (value: Snapshot) => void,
     private readonly onCamera: (value: string) => void,
+    private readonly onLabels: (value: ScreenPlace[]) => void,
   ) {
     this.view = new SceneView(canvas);
     const signal = this.hooks.signal;
@@ -255,6 +267,11 @@ export class Explorer {
     this.playing = false;
     if (!this.world) return;
     this.view.setRoute(this.world, journey?.points ?? []);
+    this.routeLabels =
+      journey?.points.map((at) => {
+        const [x, z] = this.local.toLocal(at);
+        return [x, this.floor(x, z) + 0.5, z];
+      }) ?? [];
     if (this.mode === "Navigate") this.reset();
   }
 
@@ -583,6 +600,7 @@ export class Explorer {
     camera.lookAt(this.goal);
     this.tracking = true;
     this.view.draw();
+    this.updateLabels(now, x, z);
     if (dt > 0 && dt < 0.5) {
       this.timing.push(dt * 1000);
       if (this.timing.length > 120) this.timing.shift();
@@ -615,6 +633,85 @@ export class Explorer {
       edge: !this.inWorld(mx * 1.09, mz * 1.09),
     });
   };
+
+  private updateLabels(now: number, x: number, z: number) {
+    const world = this.world;
+    if (!world || now - this.lastLabels < 65) return;
+    const { camera, canvas } = this.view;
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    // Read UI bounds less often than the projection refresh.
+    if (Math.floor(now / 500) !== Math.floor(this.lastLabels / 500)) {
+      this.labelBounds = Array.from(
+        canvas.parentElement!.querySelectorAll(
+          ".rw-top, .rw-rail, .rw-right, .rw-bottom, .rw-touch, .rw-credits",
+        ),
+      ).flatMap((element) => {
+        const rect = element.getBoundingClientRect(),
+          host = canvas.getBoundingClientRect();
+        return rect.width && rect.height
+          ? [
+              {
+                kind: element.className.toString(),
+                l: rect.left - host.left - 4,
+                t: rect.top - host.top - 4,
+                r: rect.right - host.left + 4,
+                b: rect.bottom - host.top + 4,
+              },
+            ]
+          : [];
+      });
+    }
+    this.lastLabels = now;
+    const [fx, fz] = this.mode === "Overview" ? this.target : [x, z];
+    const range =
+      this.mode === "Overview"
+        ? this.distance < 300
+          ? 210
+          : this.distance < 540
+            ? 115
+            : 0
+        : 155;
+    const project = (x: number, y: number, z: number): XY | null => {
+      const p = this.labelPoint.set(x, y, z).project(camera);
+      if (p.z < -1 || p.z > 1) return null;
+      return [((p.x + 1) * w) / 2, ((1 - p.y) * h) / 2];
+    };
+    const candidates: ScreenPlace[] = [];
+    for (const item of world.places) {
+      const distance = Math.hypot(item.x - fx, item.z - fz);
+      const minor =
+        item.kind === "food" ||
+        item.kind === "cafe" ||
+        item.kind === "shop" ||
+        item.kind === "place";
+      if (
+        minor
+          ? distance > range || !range
+          : distance > Math.max(230, this.distance * 0.75)
+      )
+        continue;
+      const at = project(item.x, item.height, item.z);
+      if (at && at[0] >= 0 && at[0] <= w && at[1] >= 0 && at[1] <= h)
+        candidates.push({ item, x: at[0], y: at[1], distance });
+    }
+    const score = ({ item, distance }: ScreenPlace) =>
+      item.rank +
+      (item.kind === "street" && this.mode === "Overview" ? 16 : 0) -
+      distance / (range ? 6 : 22);
+    candidates.sort((a, b) => score(b) - score(a));
+    this.onLabels(
+      declutter(
+        candidates,
+        w,
+        h,
+        w < 720 ? 9 : 23,
+        this.labelBounds,
+        this.routeLabels.map(([x, y, z]) => project(x, y, z)),
+      ),
+    );
+  }
 
   close() {
     cancelAnimationFrame(this.loop);
