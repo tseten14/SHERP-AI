@@ -1216,6 +1216,17 @@ export default function NavigationApp() {
                   >
                     CV Scan Satellite
                   </a>
+                  <a
+                    className="nav-realworld-link"
+                    href={
+                      process.env.NEXT_PUBLIC_THERMALPREDICT_URL ||
+                      "http://127.0.0.1:8083/demo"
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    ThermalPredict AI
+                  </a>
                 </>
               )}
             </Fragment>

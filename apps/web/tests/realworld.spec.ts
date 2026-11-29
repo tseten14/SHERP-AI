@@ -340,6 +340,13 @@ test("independent world loads, supports flying, walking, driving and route playb
     "href",
     process.env.NEXT_PUBLIC_CV_SCAN_SATELLITE_URL || "http://127.0.0.1:8082",
   );
+  const thermal = modes.locator(":scope > *").nth(4);
+  await expect(thermal).toHaveText("ThermalPredict AI");
+  await expect(thermal).toHaveAttribute("target", "_blank");
+  await expect(thermal).toHaveAttribute(
+    "href",
+    process.env.NEXT_PUBLIC_THERMALPREDICT_URL || "http://127.0.0.1:8083/demo",
+  );
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
 });

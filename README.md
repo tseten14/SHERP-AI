@@ -34,6 +34,15 @@ Open `/maps/realworld-simulation` for the separate 3D world, with Overview, Dron
 
 **CV Scan Satellite** sits immediately after A2 Building Footprints and opens the separate `CV-Scan-Satellite` app in a new browser tab. From that project, run `npm --prefix frontend run dev -- --host 127.0.0.1 --port 8082 --strictPort` and start its FastAPI backend on port 8000 using its setup guide. Set `NEXT_PUBLIC_CV_SCAN_SATELLITE_URL` in the SherpAI web environment to use another address.
 
+**ThermalPredict AI** sits immediately after CV Scan Satellite and opens the `thermalpredict-AI` demo in a new browser tab. Set up that project using its README, then start its backend on port 8001 and its frontend on port 8083 so both companion apps can run together. From the ThermalPredict project root, run these in separate terminals:
+
+```sh
+(cd backend && ../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8001)
+VITE_API_URL=http://127.0.0.1:8001 npm --prefix frontend run dev -- --host 127.0.0.1 --port 8083 --strictPort
+```
+
+Set `NEXT_PUBLIC_THERMALPREDICT_URL` in the SherpAI web environment to link to another ThermalPredict demo address.
+
 **NDC Data Explorer** sits next to MAP in the main site navigation. The full tracked source snapshot from NDC commit `ef2c96a` lives in `products/ndc-data-explorer` with its own dependency lock, frontend, API, tests, documentation and bundled data. The copy excludes local credentials, Git metadata, dependencies and runtime output. The original checkout remains separate.
 
 ```sh
