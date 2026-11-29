@@ -222,6 +222,8 @@ test("independent world loads, supports flying, walking, driving and route playb
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Drone", exact: true }).click();
+  const cameraControl = page.getByTitle("Change camera (C)");
+  await expect(cameraControl).toHaveCount(0);
   const starting = await world.getAttribute("data-coordinates");
   await page.keyboard.down("KeyW");
   await expect
@@ -243,15 +245,8 @@ test("independent world loads, supports flying, walking, driving and route playb
     await page.keyboard.up("KeyW");
   }
 
-  await page.keyboard.press("KeyC");
-  await expect(
-    page.getByRole("button", { name: "Follow", exact: true }),
-  ).toBeVisible();
-
   await page.getByRole("button", { name: "Walk", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "First person", exact: true }),
-  ).toBeVisible();
+  await expect(cameraControl).toHaveCount(0);
   const walkSpeed = page.getByRole("combobox", { name: "Walk speed" });
   await expect(walkSpeed).toHaveValue("1");
   await walkSpeed.selectOption("1.5");
@@ -261,13 +256,11 @@ test("independent world loads, supports flying, walking, driving and route playb
   await driveSpeed.selectOption("2");
   await driveSpeed.blur();
 
-  await expect(
-    page.getByRole("button", { name: "Chase", exact: true }),
-  ).toBeVisible();
+  await expect(cameraControl).toHaveText("Chase");
   await page.keyboard.press("KeyC");
-  await expect(
-    page.getByRole("button", { name: "Dashboard", exact: true }),
-  ).toBeVisible();
+  await expect(cameraControl).toHaveText("Overhead");
+  await page.keyboard.press("KeyC");
+  await expect(cameraControl).toHaveText("Chase");
 
   await page.getByRole("button", { name: "Drone", exact: true }).click();
   await expect(droneSpeed).toHaveValue("2");
@@ -304,6 +297,7 @@ test("independent world loads, supports flying, walking, driving and route playb
     route.fulfill({ json: { routes: [journey] } }),
   );
   await page.getByRole("button", { name: "Navigate", exact: true }).click();
+  await expect(cameraControl).toHaveText("Chase");
   await page.getByLabel("Destination", { exact: true }).fill("Michigan Union");
   await page.getByRole("button", { name: "Search destination" }).click();
   await page
@@ -320,6 +314,10 @@ test("independent world loads, supports flying, walking, driving and route playb
     )
     .toBeGreaterThan(0);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await cameraControl.click();
+  await expect(cameraControl).toHaveText("Overhead");
+  await cameraControl.click();
+  await expect(cameraControl).toHaveText("Chase");
   await page.getByRole("button", { name: "Switch to heading up" }).click();
 
   await page.getByRole("link", { name: "Original map" }).click();

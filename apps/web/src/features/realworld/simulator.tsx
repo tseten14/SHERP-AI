@@ -672,12 +672,14 @@ export default function Simulator() {
                   </select>
                 </label>
               )}
-              <button
-                onClick={() => engine.current?.cycleCamera()}
-                title="Change camera (C)"
-              >
-                {camera}
-              </button>
+              {(mode === "Drive" || mode === "Navigate") && (
+                <button
+                  onClick={() => engine.current?.cycleCamera()}
+                  title="Change camera (C)"
+                >
+                  {camera}
+                </button>
+              )}
             </div>
           )}
           {streamStatus && mode !== "Overview" && (

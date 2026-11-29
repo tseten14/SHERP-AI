@@ -30,12 +30,12 @@ export type Snapshot = {
   drawCalls: number;
   objects: number;
 };
-type Moving = "Drone" | "Walk" | "Drive" | "Navigate";
-const cameras: Record<Moving, string[]> = {
-  Drone: ["First person", "Follow"],
-  Walk: ["First person", "Follow"],
-  Drive: ["Chase", "Dashboard", "Overhead"],
-  Navigate: ["Chase", "Dashboard", "Overhead"],
+const defaultCamera: Record<Mode, string> = {
+  Overview: "Orbit",
+  Drone: "Follow",
+  Walk: "Follow",
+  Drive: "Chase",
+  Navigate: "Chase",
 };
 const controls = new Set([
   "KeyW",
@@ -82,7 +82,7 @@ export class Explorer {
   private tilt = 0.68;
   private distance = 400;
   private pitch = 0;
-  private camera = 0;
+  private overhead = false;
   private jump = 0;
   private speed = 0;
   private drivetrain = { ...parkedMotion };
@@ -378,11 +378,11 @@ export class Explorer {
     const at: XY = [this.pose.x, this.pose.z];
     this.mode = mode;
     this.waitingStart = undefined;
-    this.camera = 0;
+    this.overhead = false;
     this.input.clear();
     this.pitch = mode === "Drone" ? -0.24 : 0;
     this.playing = false;
-    this.onCamera(mode === "Overview" ? "Orbit" : cameras[mode][0]);
+    this.onCamera(defaultCamera[mode]);
     if (mode === "Overview") {
       this.target = at;
       this.pose = this.previous = { ...this.pose, y: this.floor(...at) };
@@ -439,10 +439,9 @@ export class Explorer {
   }
 
   cycleCamera() {
-    if (this.mode === "Overview") return;
-    const options = cameras[this.mode];
-    this.camera = (this.camera + 1) % options.length;
-    this.onCamera(options[this.camera]);
+    if (this.mode !== "Drive" && this.mode !== "Navigate") return;
+    this.overhead = !this.overhead;
+    this.onCamera(this.overhead ? "Overhead" : "Chase");
   }
 
   recenter() {
@@ -706,13 +705,13 @@ export class Explorer {
     const driving =
       this.mode === "Drive" ||
       (this.mode === "Navigate" && Boolean(this.journey));
-    person.visible = this.mode === "Walk" && this.camera === 1;
+    person.visible = this.mode === "Walk";
     person.position.set(x, y + 0.055, z);
     person.rotation.y = -yaw;
-    vehicle.visible = driving && this.camera !== 1;
+    vehicle.visible = driving;
     vehicle.position.set(x, y + 0.075, z);
     vehicle.rotation.y = -yaw;
-    drone.visible = this.mode === "Drone" && this.camera === 1;
+    drone.visible = this.mode === "Drone";
     if (drone.visible) {
       drone.position.set(x, y, z);
       drone.rotation.y = -yaw;
@@ -744,10 +743,10 @@ export class Explorer {
         tz + h * Math.cos(this.orbit),
       );
       this.look.set(tx, ty, tz);
-    } else if (driving && this.camera === 2) {
+    } else if (driving && this.overhead) {
       this.eye.set(x, y + 33, z + 2);
       this.look.set(x, y, z - 0.8);
-    } else if (driving && this.camera === 0) {
+    } else if (driving) {
       const length = 8.8 + Math.abs(this.speed) * 0.23;
       this.eye.set(
         x - sin * length,
@@ -755,7 +754,7 @@ export class Explorer {
         z + cos * length,
       );
       this.look.set(x + sin * 5, y + 1.3, z - cos * 5);
-    } else if (this.mode === "Walk" && this.camera === 1) {
+    } else if (this.mode === "Walk") {
       const followLength = 4.1,
         shoulder = 0.48;
       this.eye.set(
@@ -784,36 +783,19 @@ export class Explorer {
         );
         break;
       }
-    } else if (this.mode === "Drone" && this.camera === 1) {
+    } else if (this.mode === "Drone") {
       this.eye.set(x - sin * 4, y + 2.2, z + cos * 4);
       this.look.set(x + sin * 7, y + 1.6 + this.pitch * 5, z - cos * 7);
-    } else if (this.mode === "Navigate" && !this.journey) {
+    } else {
       this.eye.set(x + 90, y + 105, z + 115);
       this.look.set(x, y, z);
-    } else {
-      const offset = driving ? 0.65 : 0;
-      const h = this.mode === "Drone" ? 0.15 : 1.65;
-      this.eye.set(x + sin * offset, y + h, z - cos * offset);
-      this.look.set(
-        x + sin * 20,
-        y + h + Math.tan(this.pitch) * 20,
-        z - cos * 20,
-      );
     }
     this.eye.y = Math.max(
       this.eye.y,
       this.floor(this.eye.x, this.eye.z) + 0.35,
     );
     const dtSmooth = this.tracking
-      ? 1 -
-        Math.exp(
-          -dt *
-            (this.mode === "Overview"
-              ? 12
-              : driving && this.camera !== 1
-                ? 7
-                : 19),
-        )
+      ? 1 - Math.exp(-dt * (this.mode === "Overview" ? 12 : driving ? 7 : 19))
       : 1;
     camera.position.lerp(this.eye, dtSmooth);
     this.goal.lerp(this.look, dtSmooth);
