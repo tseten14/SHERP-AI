@@ -4,6 +4,7 @@ import {
   wheelRadius,
 } from "@/components/navigation/vehicle/model";
 import { frame, type Coord, type XY } from "./geo";
+import { streetLayers, type StreetLayer } from "./street-inventory";
 import { clipRoute } from "./streaming";
 import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
@@ -19,6 +20,17 @@ export type Layers = {
   buildings: boolean;
   roads: boolean;
   vegetation: boolean;
+} & Record<StreetLayer, boolean>;
+
+export const defaultLayers: Layers = {
+  buildings: true,
+  roads: true,
+  vegetation: true,
+  furniture: true,
+  transit: true,
+  traffic: true,
+  barriers: true,
+  parking: true,
 };
 
 export function dispose(root: THREE.Object3D) {
@@ -82,7 +94,7 @@ export class SceneView {
   private pendingMeshes: World["meshes"] = [];
   private totalTrees = 0;
   private graphics: Quality = "Balanced";
-  private layers: Layers = { buildings: true, roads: true, vegetation: true };
+  private layers: Layers = defaultLayers;
   private details = true;
   private closed = false;
   private fog: THREE.Fog;
@@ -237,7 +249,9 @@ export class SceneView {
 
   setLayers(layers: Layers) {
     this.layers = layers;
-    for (const mesh of this.landscape.children) {
+    for (const mesh of [this.landscape, this.retiring].flatMap(
+      (group) => group?.children ?? [],
+    )) {
       switch (mesh.name) {
         case "walls":
         case "walls-urban":
@@ -254,6 +268,9 @@ export class SceneView {
         case "trees":
           mesh.visible = layers.vegetation;
           break;
+        default:
+          if (Object.hasOwn(streetLayers, mesh.name))
+            mesh.visible = layers[mesh.name as StreetLayer];
       }
     }
   }
@@ -350,7 +367,9 @@ export class SceneView {
             ? this.urbanWalls
             : entry.kind === "roofs"
               ? this.roofs
-              : ["road", "marking", "park", "water"].includes(entry.kind)
+              : ["road", "marking", "park", "water", "parking"].includes(
+                    entry.kind,
+                  )
                 ? this.road
                 : this.basic;
       const mesh = new THREE.Mesh(geometry, material);

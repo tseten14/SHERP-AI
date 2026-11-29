@@ -7,6 +7,12 @@ import {
   type Bounds,
   type WorldFeature,
 } from "@/features/realworld/geo";
+import { bbox } from "@turf/turf";
+import {
+  streetClasses,
+  streetKeys,
+  streetLayer,
+} from "@/features/realworld/street-inventory";
 import { cityTile, database, readCityArchive } from "./city-store";
 
 const limit = 22000;
@@ -23,9 +29,7 @@ export async function realWorldFeatures(bounds: Bounds) {
       AND (
         (class='buildings' AND (name <> '' OR (properties->>'outline_only') IS DISTINCT FROM 'true'))
         OR class IN ('ground', 'greenery', 'places', 'heritage')
-        OR (class='traffic' AND subclass IN ('traffic_signals', 'stop'))
-        OR (class IN ('utilities', 'furniture') AND subclass='street_lamp')
-        OR (class='transit' AND subclass='parking')
+        OR (class || '/' || subclass) = ANY(${streetKeys}::text[])
       )
       ORDER BY CASE WHEN subclass='tree' THEN 1 ELSE 0 END, id
       LIMIT ${limit + 1}
@@ -43,9 +47,6 @@ export async function realWorldFeatures(bounds: Bounds) {
     WHERE b.minx <= ? AND b.maxx >= ? AND b.miny <= ? AND b.maxy >= ?
       AND (
         o.class IN ('ground','greenery')
-        OR (o.class='traffic' AND o.subclass IN ('traffic_signals','stop'))
-        OR (o.class IN ('utilities','furniture') AND o.subclass='street_lamp')
-        OR (o.class='transit' AND o.subclass='parking')
       )
     ORDER BY CASE WHEN o.subclass='tree' THEN 1 ELSE 0 END, o.id LIMIT ?
   `,
@@ -56,22 +57,34 @@ export async function realWorldFeatures(bounds: Bounds) {
     .map((row) => JSON.parse(String(row.feature)) as WorldFeature);
   // The archive R-tree indexes driving and ground records. Place points live in
   // the raw object catalog and carry their richer tags in zoom-16 tiles.
+  const groups = ["places", "heritage", ...Object.keys(streetClasses)];
   const placeRows = readCityArchive()
     .prepare(
-      "SELECT feature FROM objects WHERE class IN ('places', 'heritage')",
+      "SELECT feature FROM objects WHERE class IN (" +
+        groups.map(() => "?").join(",") +
+        ")",
     )
-    .all();
+    .all(...groups);
   const points = placeRows
     .map((row) => JSON.parse(String(row.feature)) as WorldFeature)
     .filter(
-      ({ geometry }) =>
+      ({ geometry, properties }) =>
+        (properties.class === "places" ||
+          properties.class === "heritage" ||
+          streetLayer(properties.class ?? "", properties.subclass ?? "")) &&
         geometry.type === "Point" &&
         geometry.coordinates[0] >= west &&
         geometry.coordinates[0] <= east &&
         geometry.coordinates[1] >= south &&
         geometry.coordinates[1] <= north,
     );
-  features.push(...points);
+  const details = new Map<string, { size: number; record: WorldFeature }>();
+  for (const point of points) {
+    const { class: group, subclass, id } = point.properties;
+    if (id && streetLayer(group ?? "", subclass ?? ""))
+      details.set(id, { size: 0, record: point });
+    else features.push(point);
+  }
   const byId = new Map(
     features
       .filter((f) => f.properties.class === "places")
@@ -91,6 +104,18 @@ export async function realWorldFeatures(bounds: Bounds) {
         const original = byId.get(props.id);
         if (original && !original.properties.tags)
           original.properties.tags = props.tags;
+      }
+      if (streetLayer(props.class ?? "", props.subclass ?? "")) {
+        if (item.type === 1) continue;
+        const record: WorldFeature = {
+          ...item.toGeoJSON(x, y, z),
+          properties: props,
+        };
+        const [w, s, e, n] = bbox(record);
+        if (w > east || e < west || s > north || n < south) continue;
+        const size = e - w + (n - s);
+        if ((details.get(props.id)?.size ?? -1) < size)
+          details.set(props.id, { size, record });
       }
       if (props.class !== "buildings" || item.type !== 3) continue;
       const area = Math.abs(
@@ -115,6 +140,7 @@ export async function realWorldFeatures(bounds: Bounds) {
   return {
     features: features.concat(
       [...buildings.values()].map(({ record }) => record),
+      [...details.values()].map(({ record }) => record),
     ),
     truncated: rows.length > limit,
     source: "ann-arbor-archive" as const,

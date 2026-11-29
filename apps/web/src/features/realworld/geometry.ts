@@ -1,3 +1,7 @@
+import { feature, pointOnFeature } from "@turf/turf";
+import { streetLayer, type StreetLayer } from "./street-inventory";
+import { streetModel } from "./street-models";
+import { clipRoute } from "./streaming";
 import { scenePlaces } from "./places";
 import { Color, ShapeUtils, Vector2 } from "three";
 import {
@@ -28,7 +32,7 @@ type Kind =
   | "marking"
   | "water"
   | "park"
-  | "fixture";
+  | StreetLayer;
 export type MeshData = {
   kind: Kind;
   positions: Float32Array;
@@ -228,6 +232,37 @@ export function geometry(
     const edge = radius + padding;
     return west <= edge && east >= -edge && north <= edge && south >= -edge;
   };
+  const streetCounts: Record<StreetLayer, number> = {
+    furniture: 0,
+    transit: 0,
+    traffic: 0,
+    barriers: 0,
+    parking: 0,
+  };
+  const streetSeen = new Set<string>();
+  const modelPaint = new Map<string, Color>();
+  const addModel = (kind: string, layer: StreetLayer, at: number[]) => {
+    const point = pos(at);
+    if (!near(point)) return;
+    const key = [kind, at[0].toFixed(5), at[1].toFixed(5)].join("/");
+    if (streetSeen.has(key)) return;
+    const [x, z] = point;
+    const batch = get(layer, point);
+    const rendered = streetModel(kind, [x, yAt(x, z), z], (a, b, c, hex) => {
+      let color = modelPaint.get(hex);
+      if (!color) {
+        color = new Color(hex);
+        modelPaint.set(hex, color);
+      }
+      tri(batch, a, b, c, color);
+    });
+    if (rendered) {
+      streetSeen.add(key);
+      streetCounts[layer]++;
+    }
+  };
+  const fence = new Color("#75877e"),
+    wall = new Color("#93938b");
   for (const f of features) {
     const p = f.properties,
       shape = f.geometry,
@@ -235,42 +270,55 @@ export function geometry(
       cls = p.subclass ?? "";
     if (!shape || p.outline_only) continue;
     const hash = stableNumber(p.id ?? "");
+    const detailLayer = streetLayer(p.class ?? "", cls);
     if (shape.type === "Point") {
       const point = pos(shape.coordinates),
         [x, z] = point;
       if (!near(point)) continue;
-      const y = yAt(x, z);
       if (cls === "tree" && !/vacant|stump|removed|dead/i.test(p.name ?? "")) {
         if (trees.length >= 9500) continue;
         const h = clamp(Number(tags.height) || 5.5 + hash * 6.5, 2.5, 32);
         trees.push([x, z, h]);
       }
-      if (["traffic_signals", "stop", "street_lamp"].includes(cls)) {
-        const h = cls === "stop" ? 2.1 : cls === "street_lamp" ? 6 : 4.2;
-        const pole = get("fixture", point),
-          tone = new Color("#80918d");
-        const top: Point = [x, y + h, z],
-          bottom: Point = [x, y, z];
-        tri(pole, bottom, [x + 0.13, y, z], top, tone);
-        tri(pole, bottom, top, [x, y, z + 0.13], tone);
-        const face = new Color(
-          cls === "stop"
-            ? "#bd534c"
-            : cls === "traffic_signals"
-              ? "#dca359"
-              : "#e9dab4",
-        );
-        tri(
-          pole,
-          [x - 0.25, y + h, z],
-          [x + 0.25, y + h, z],
-          [x, y + h + 0.46, z],
-          face,
-        );
-      }
+      if (
+        detailLayer &&
+        detailLayer !== "barriers" &&
+        detailLayer !== "parking"
+      )
+        addModel(cls, detailLayer, shape.coordinates);
       continue;
     }
     if (shape.type === "LineString" || shape.type === "MultiLineString") {
+      if (detailLayer === "barriers") {
+        let rendered = false;
+        const height = cls === "kerb" ? 0.16 : cls === "fence" ? 1.12 : 0.85;
+        const paint = cls === "fence" ? fence : wall;
+        for (const line of shape.type === "LineString"
+          ? [shape.coordinates]
+          : shape.coordinates)
+          for (const clipped of clipRoute(line.map(pos), radius)) {
+            const points = densify(clipped);
+            for (let i = 1; i < points.length; i++) {
+              const a = points[i - 1],
+                b = points[i];
+              const floor = ([x, z]: XY, offset: number): Point => [
+                x,
+                yAt(x, z) + offset,
+                z,
+              ];
+              const batch = get("barriers", a);
+              const pa = floor(a, 0),
+                pb = floor(b, 0),
+                qa = floor(a, height),
+                qb = floor(b, height);
+              tri(batch, pa, pb, qa, paint);
+              tri(batch, pb, qb, qa, paint);
+              rendered = true;
+            }
+          }
+        if (rendered) streetCounts.barriers++;
+        continue;
+      }
       if (
         p.class !== "ground" ||
         cls === "railway" ||
@@ -297,9 +345,15 @@ export function geometry(
         const deck = tags.bridge && tags.bridge !== "no" ? 2.4 : 0;
         const width = roadWidth(f, tags);
         const surface = (at: XY) => yAt(...at) + deck + (drive ? 0.22 : 0.24);
-        ribbon(points, width, surface, drive ? pavement : sidewalk, (at) =>
-          get("road", at),
+        const crossing = cls === "crossing";
+        ribbon(
+          points,
+          width,
+          surface,
+          crossing ? new Color("#9d9b83") : drive ? pavement : sidewalk,
+          (at) => get(crossing ? "traffic" : "road", at),
         );
+        if (crossing) streetCounts.traffic++;
         if (
           drive &&
           Number(tags.lanes || p.lanes) >= 2 &&
@@ -318,6 +372,15 @@ export function geometry(
       continue;
     }
     if (shape.type !== "Polygon" && shape.type !== "MultiPolygon") continue;
+    if (detailLayer === "transit" && cls === "bicycle_parking") {
+      addModel(
+        cls,
+        detailLayer,
+        pointOnFeature(feature(shape)).geometry.coordinates,
+      );
+      continue;
+    }
+    let parkingDrawn = false;
     for (const polygon of shape.type === "Polygon"
       ? [shape.coordinates]
       : shape.coordinates) {
@@ -341,11 +404,12 @@ export function geometry(
         )
           continue;
         flatPolygon(
-          get(isWater ? "water" : parking ? "road" : "park", centerLocal),
+          get(isWater ? "water" : parking ? "parking" : "park", centerLocal),
           rings,
           (at) => yAt(...at) + (isWater ? 0.1 : parking ? 0.14 : 0.075),
           isWater ? water : parking ? pavement : park,
         );
+        parkingDrawn ||= parking;
         continue;
       }
       const footprint = Math.abs(area(outer));
@@ -488,6 +552,7 @@ export function geometry(
         mappedHeights++;
       else estimatedHeights++;
     }
+    if (parkingDrawn) streetCounts.parking++;
   }
   const meshes: MeshData[] = [];
   for (const { kind, data } of batches.values()) {
@@ -507,6 +572,7 @@ export function geometry(
     roads,
     colliders,
     trees,
+    streetCounts,
     counts: {
       buildings,
       roads: roads.length,

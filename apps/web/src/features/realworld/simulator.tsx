@@ -24,7 +24,8 @@ import {
 import { PlaceLabels } from "./place-labels";
 import type { ScenePlace, ScreenPlace } from "./places";
 import { Minimap } from "./minimap";
-import { quality, type Quality } from "./render";
+import { defaultLayers, quality, type Quality } from "./render";
+import { streetLayers, type StreetLayer } from "./street-inventory";
 import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
@@ -81,11 +82,7 @@ export default function Simulator() {
   const [graphics, setGraphics] = useState<Quality>("Balanced"),
     [details, setDetails] = useState(true),
     [dusk, setDusk] = useState(false);
-  const [layers, setLayers] = useState({
-    buildings: true,
-    roads: true,
-    vegetation: true,
-  });
+  const [layers, setLayers] = useState(defaultLayers);
   const [camera, setCamera] = useState("Orbit"),
     [hud, setHud] = useState<Snapshot>();
   const [message, setMessage] = useState(
@@ -585,7 +582,12 @@ export default function Simulator() {
                     setLayers({ ...layers, [key]: e.target.checked })
                   }
                 />{" "}
-                {key}
+                {streetLayers[key as StreetLayer] ?? key}
+                {world && Object.hasOwn(streetLayers, key) && (
+                  <small aria-hidden="true">
+                    ({world.streetCounts[key as StreetLayer]})
+                  </small>
+                )}
               </label>
             ))}
             <label>
@@ -811,7 +813,8 @@ export default function Simulator() {
             </p>
           )}
           <p>
-            Illustrative facade textures and markings.{" "}
+            Illustrative façades, markings and street fixtures. Mapped objects
+            use recorded locations.{" "}
             <a href="/realworld/OPEN_GEO_WORLD_LICENSE.txt">
               OpenGeoWorld license
             </a>

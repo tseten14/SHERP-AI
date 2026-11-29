@@ -645,3 +645,11 @@ body:has(.rw-shell) > :is(.site-header, .site-footer) {
     gap: 6px;
   }
 }
+
+.rw-shell:has(.rw-credits[open]) .rw-rail {
+  max-height: max(114px, calc(100% - 415px));
+}
+.rw-credits[open] {
+  max-height: min(320px, 40dvh);
+  overflow: auto;
+}

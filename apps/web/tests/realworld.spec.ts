@@ -107,6 +107,40 @@ test("bounded Ann Arbor API serves mapped footprints and roads", async ({
   ).toBe(true);
 });
 
+test("mapped street detail renders in separate layers and deduplicates point objects", () => {
+  const local = frame(campus);
+  const inside = local.toGeo(12, 15);
+  const bench: WorldFeature = {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: inside },
+    properties: { id: "bench", class: "furniture", subclass: "bench" },
+  };
+  const stop: WorldFeature = {
+    ...bench,
+    properties: { id: "bus", class: "transit", subclass: "bus_stop" },
+  };
+  const wall: WorldFeature = {
+    type: "Feature",
+    geometry: {
+      type: "LineString",
+      coordinates: [local.toGeo(-150, 40), local.toGeo(150, 40)],
+    },
+    properties: { id: "wall", class: "barriers", subclass: "wall" },
+  };
+  const { streetCounts, meshes } = geometry(
+    campus,
+    100,
+    [bench, bench, stop, wall],
+    () => 0,
+  );
+  expect(streetCounts).toMatchObject({ furniture: 1, transit: 1, barriers: 1 });
+  for (const kind of ["furniture", "transit", "barriers"]) {
+    expect(
+      meshes.some((mesh) => mesh.kind === kind && mesh.positions.length > 0),
+    ).toBe(true);
+  }
+});
+
 test("independent world loads, supports flying, walking, driving and route playback", async ({
   page,
 }) => {
@@ -136,6 +170,15 @@ test("independent world loads, supports flying, walking, driving and route playb
     .or(page.locator("canvas.rw-world"));
   await expect(world).toHaveAttribute("data-ready", "true", { timeout: 30000 });
   expect(worldRequests).toBeGreaterThan(0);
+  const settings = page.getByText("Layers & graphics", { exact: true });
+  await settings.click();
+  const fixtures = page.getByRole("checkbox", { name: "Street furniture" });
+  await expect(fixtures).toBeChecked();
+  await fixtures.uncheck();
+  await expect(fixtures).not.toBeChecked();
+  await fixtures.check();
+  await settings.click();
+
   await expect(
     page
       .getByText(/buildings$/, { exact: false })
