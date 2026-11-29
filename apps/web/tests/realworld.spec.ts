@@ -333,6 +333,13 @@ test("independent world loads, supports flying, walking, driving and route playb
   const a2 = modes.locator(":scope > *").nth(2);
   await expect(a2).toHaveText("A2 Building Footprints");
   await expect(a2).toHaveAttribute("target", "_blank");
+  const satellite = modes.locator(":scope > *").nth(3);
+  await expect(satellite).toHaveText("CV Scan Satellite");
+  await expect(satellite).toHaveAttribute("target", "_blank");
+  await expect(satellite).toHaveAttribute(
+    "href",
+    process.env.NEXT_PUBLIC_CV_SCAN_SATELLITE_URL || "http://127.0.0.1:8082",
+  );
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
 });

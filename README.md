@@ -32,6 +32,8 @@ Open `/maps/realworld-simulation` for the separate 3D world, with Overview, Dron
 
 **A2 Building Footprints** sits immediately after RealWorld Simulation in the map toolbar. It opens the existing editor from `CV_BuildingFootprints_A2` in a new browser tab. Run that project's `npm run dev` to serve it at `http://127.0.0.1:5181`. Set `NEXT_PUBLIC_CV_A2_URL` in the SherpAI web environment to use another editor address.
 
+**CV Scan Satellite** sits immediately after A2 Building Footprints and opens the separate `CV-Scan-Satellite` app in a new browser tab. From that project, run `npm --prefix frontend run dev -- --host 127.0.0.1 --port 8082 --strictPort` and start its FastAPI backend on port 8000 using its setup guide. Set `NEXT_PUBLIC_CV_SCAN_SATELLITE_URL` in the SherpAI web environment to use another address.
+
 **NDC Data Explorer** sits next to MAP in the main site navigation. The full tracked source snapshot from NDC commit `ef2c96a` lives in `products/ndc-data-explorer` with its own dependency lock, frontend, API, tests, documentation and bundled data. The copy excludes local credentials, Git metadata, dependencies and runtime output. The original checkout remains separate.
 
 ```sh

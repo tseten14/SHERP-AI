@@ -1205,6 +1205,17 @@ export default function NavigationApp() {
                   >
                     A2 Building Footprints
                   </a>
+                  <a
+                    className="nav-realworld-link"
+                    href={
+                      process.env.NEXT_PUBLIC_CV_SCAN_SATELLITE_URL ||
+                      "http://127.0.0.1:8082"
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    CV Scan Satellite
+                  </a>
                 </>
               )}
             </Fragment>
