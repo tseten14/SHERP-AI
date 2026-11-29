@@ -189,6 +189,7 @@ test("independent world loads, supports flying, walking, driving and route playb
   ).toHaveCount(0);
   const ndc = header.getByRole("link", { name: "NDC Data Explorer" });
   await expect(ndc).not.toHaveAttribute("target", "_blank");
+  await expect(ndc).toHaveAttribute("href", "/tools/ndc-data-explorer");
   expect(await header.locator("a").allTextContents()).toEqual(
     expect.arrayContaining(["MAP", "NDC Data Explorer"]),
   );
@@ -333,32 +334,19 @@ test("independent world loads, supports flying, walking, driving and route playb
   const a2 = modes.locator(":scope > *").nth(2);
   await expect(a2).toHaveText("A2 Building Footprints");
   await expect(a2).not.toHaveAttribute("target", "_blank");
-  await expect(a2).toHaveAttribute(
-    "href",
-    process.env.NEXT_PUBLIC_CV_A2_URL || "http://127.0.0.1:8181",
-  );
+  await expect(a2).toHaveAttribute("href", "/tools/a2-footprints");
   const satellite = modes.locator(":scope > *").nth(3);
   await expect(satellite).toHaveText("CV Scan Satellite");
   await expect(satellite).not.toHaveAttribute("target", "_blank");
-  await expect(satellite).toHaveAttribute(
-    "href",
-    process.env.NEXT_PUBLIC_CV_SCAN_SATELLITE_URL || "http://127.0.0.1:8182",
-  );
+  await expect(satellite).toHaveAttribute("href", "/tools/cv-scan-satellite");
   const thermal = modes.locator(":scope > *").nth(4);
   await expect(thermal).toHaveText("ThermalPredict AI");
   await expect(thermal).not.toHaveAttribute("target", "_blank");
-  await expect(thermal).toHaveAttribute(
-    "href",
-    process.env.NEXT_PUBLIC_THERMALPREDICT_URL || "http://127.0.0.1:8183/demo",
-  );
+  await expect(thermal).toHaveAttribute("href", "/tools/thermalpredict-ai");
   const traffic = modes.locator(":scope > *").nth(5);
   await expect(traffic).toHaveText("Traffic GeoAI");
   await expect(traffic).not.toHaveAttribute("target", "_blank");
-  await expect(traffic).toHaveAttribute(
-    "href",
-    process.env.NEXT_PUBLIC_TRAFFIC_GEOAI_URL ||
-      "http://127.0.0.1:8184/traffic/",
-  );
+  await expect(traffic).toHaveAttribute("href", "/tools/traffic-geoai");
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
 });

@@ -5,6 +5,7 @@ import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
 import dynamic from "next/dynamic";
+import { mapCompanionLinks } from "@/lib/companion-apps";
 import { cityStyle, outsideLocalBuildings } from "./style";
 import type { vehicle } from "./car";
 
@@ -1194,42 +1195,11 @@ export default function NavigationApp() {
                   >
                     RealWorld Simulation
                   </a>
-                  <a
-                    className="nav-realworld-link"
-                    href={
-                      process.env.NEXT_PUBLIC_CV_A2_URL ||
-                      "http://127.0.0.1:8181"
-                    }
-                  >
-                    A2 Building Footprints
-                  </a>
-                  <a
-                    className="nav-realworld-link"
-                    href={
-                      process.env.NEXT_PUBLIC_CV_SCAN_SATELLITE_URL ||
-                      "http://127.0.0.1:8182"
-                    }
-                  >
-                    CV Scan Satellite
-                  </a>
-                  <a
-                    className="nav-realworld-link"
-                    href={
-                      process.env.NEXT_PUBLIC_THERMALPREDICT_URL ||
-                      "http://127.0.0.1:8183/demo"
-                    }
-                  >
-                    ThermalPredict AI
-                  </a>
-                  <a
-                    className="nav-realworld-link"
-                    href={
-                      process.env.NEXT_PUBLIC_TRAFFIC_GEOAI_URL ||
-                      "http://127.0.0.1:8184/traffic/"
-                    }
-                  >
-                    Traffic GeoAI
-                  </a>
+                  {mapCompanionLinks.map(({ id, label, href }) => (
+                    <a key={id} className="nav-realworld-link" href={href}>
+                      {label}
+                    </a>
+                  ))}
                 </>
               )}
             </Fragment>

@@ -11,7 +11,7 @@ const child = spawn("npm", ["run", "dev:servers"], {
     API_PORT: "8789",
     NDC_WEB_HOST: host,
     NDC_WEB_PORT: webPort,
-    FRONTEND_ORIGIN: "http://" + host + ":" + webPort,
+    FRONTEND_ORIGIN: `http://${host}:${webPort},http://localhost:${webPort}`,
   },
   stdio: "inherit",
 });

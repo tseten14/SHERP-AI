@@ -30,7 +30,7 @@ Open `/maps/realworld-simulation` for the separate 3D world, with Overview, Dron
 
 ## Companion tools
 
-The companion apps live under `products/`. Their links open in the current browser tab. Use the browser's Back button to return to SherpAI. The local apps use dedicated loopback ports and can run alongside the original checkouts.
+The companion apps live under `products/`. Their links open at `/tools/<project>` in the SherpAI workspace. Use the workspace toolbar to switch projects or return to Map and RealWorld Simulation. Each workspace embeds its companion's existing interface and offers a same-tab standalone link. The local apps use dedicated loopback ports and can run alongside the original checkouts.
 
 | App                    | Source directory                                | Local URL                        | Launcher name |
 | ---------------------- | ----------------------------------------------- | -------------------------------- | ------------- |
@@ -50,7 +50,7 @@ npm run dev:ndc
 
 The launcher reserves API ports 8111 and 8112 for A2, 8100 for CV Scan, 8101 for ThermalPredict, and 8789 for NDC. Traffic builds and serves both Traffic Insights and Geocoded Database with its API on port 8184. Install dependencies in both Traffic frontend packages and run local MongoDB before launching. A2 uses its own private PostGIS socket. If you have an A2 database to carry over, back up the original and restore it into the copy before opening the editor.
 
-Additional model checkpoints, datasets outside the source trees, local database files, and credentials are runtime inputs. For CV Scan Street View, supply `GOOGLE_STREET_VIEW_API_KEY` in the launch environment. For A2 SAM 3 and ThermalPredict, configure model checkpoints as described in the respective setup guides. See [the web environment example](apps/web/.env.example) for optional hosted URL overrides.
+Additional model checkpoints, datasets outside the source trees, local database files, and credentials are runtime inputs. For CV Scan Street View, supply `GOOGLE_STREET_VIEW_API_KEY` in the launch environment. For A2 SAM 3 and ThermalPredict, configure model checkpoints as described in the respective setup guides. A workspace shows the launcher command when its local service is offline. Hosted overrides must permit embedding by the SherpAI origin for the workspace view. See [the web environment example](apps/web/.env.example) for those URLs and [the local verification notes](docs/PROGRESS.md) for coverage.
 
 ## Repository map
 

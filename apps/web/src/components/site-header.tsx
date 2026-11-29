@@ -1,3 +1,4 @@
+import { ndcHref } from "@/lib/companion-apps";
 import Link from "next/link";
 
 export function Wordmark() {
@@ -20,14 +21,7 @@ export function SiteHeader() {
         <Wordmark />
         <nav aria-label="Main navigation">
           <a href="/map">MAP</a>
-          <a
-            href={
-              process.env.NEXT_PUBLIC_NDC_EXPLORER_URL ||
-              "http://127.0.0.1:8086"
-            }
-          >
-            NDC Data Explorer
-          </a>
+          <a href={ndcHref}>NDC Data Explorer</a>
           <Link href="/work">Work</Link>
           <Link href="/capabilities">Capabilities</Link>
           <Link href="/approach">Approach</Link>

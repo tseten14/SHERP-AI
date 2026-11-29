@@ -1,4 +1,9 @@
 import type { NextConfig } from "next";
+import {
+  companions,
+  companionUrl,
+  localhostAlias,
+} from "./src/lib/companion-apps";
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/map/city/**/*": ["./map-data/ann-arbor.mbtiles"],
@@ -44,6 +49,33 @@ const nextConfig: NextConfig = {
     ];
     return [
       ...common,
+      ...companions.map((app) => {
+        const url = companionUrl(app);
+        const alias = url && localhostAlias(app, url);
+        const origins = url
+          ? [url.origin, ...(alias ? [alias.origin] : [])]
+          : [];
+        const policy = common[0].headers.find(
+          ({ key }) => key === "Content-Security-Policy",
+        )!;
+        return {
+          source: app.href,
+          headers: [
+            {
+              ...policy,
+              value: `${policy.value}; frame-src ${origins.join(" ") || "'none'"}`,
+            },
+            ...(origins.length && "geolocation" in app
+              ? [
+                  {
+                    key: "Permissions-Policy",
+                    value: `camera=(), microphone=(), geolocation=(self ${origins.map((origin) => `"${origin}"`).join(" ")})`,
+                  },
+                ]
+              : []),
+          ],
+        };
+      }),
       {
         source: "/maps/realworld-simulation",
         headers: common[0].headers

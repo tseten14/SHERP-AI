@@ -59,6 +59,13 @@ const tools = {
       REVIEW_API_PORT: "8111",
       SAM3_PORT: "8112",
       CVSCAN_API_URL: process.env.CVSCAN_API_URL || "http://127.0.0.1:8112",
+      CORS_ORIGINS: [
+        "http://127.0.0.1:8181",
+        "http://localhost:8181",
+        process.env.CORS_ORIGINS,
+      ]
+        .filter(Boolean)
+        .join(","),
     }),
   satellite: () =>
     Promise.race([
@@ -73,7 +80,10 @@ const tools = {
       }),
     ]),
   traffic: async () => {
-    const [code] = await start("traffic-geoai", "npm", ["run", "build:companion"]);
+    const [code] = await start("traffic-geoai", "npm", [
+      "run",
+      "build:companion",
+    ]);
     if (stopping) return [null];
     if (code !== 0) throw new Error("Traffic GeoAI build failed");
     return start("traffic-geoai", "npm", ["start"], { PORT: "8184" });

@@ -87,3 +87,10 @@ The user directed the flagship experience to a separate route and asked to prese
 - CV Scan defaults to SAM 3 and shows the selected engine's failure when a model is unavailable. An uploaded test image returned a real detection response. ThermalPredict rendered a thermal image with its local checkpoint. CV Scan's Street View import requires a Google key, and SMP U-Net requires its own checkpoint.
 - Traffic GeoAI serves both the analysis and contacts frontends. Radius analysis now requests mapped infrastructure in one Overpass query. A live downtown Ann Arbor check returned 116 features and 40 signals. Mirror retries still affect response time.
 - NDC country selection and tool navigation have stronger text contrast. The NDC suite passed 376 unit tests and 31 browser tests, with one configured skip in each suite.
+
+## Shared project workspace
+
+- The five copied companion interfaces now open under SherpAI `/tools/<project>` routes with a toolbar for switching projects and returning to Map or RealWorld Simulation. The existing services remain separately runnable.
+- Added a recovery panel for stopped local services. The launcher trusts only the workspace's explicit local origins by default. A2 import and NDC scan requests reached payload validation on both loopback hostnames, and both rejected an unrelated origin.
+- The SherpAI production build and 40 browser regression tests passed, including phone-width workspace navigation. Companion unit, backend, and NDC browser suites passed with the two existing NDC skips.
+- Live workspace checks covered the A2 editor and database panel, CV Scan and ThermalPredict image inference, Traffic GeoAI geolocation and a 116-feature Ann Arbor analysis, and NDC's Uganda home. The project stays reachable while an inference API is busy.
