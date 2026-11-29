@@ -17,9 +17,6 @@ export default function SuiteNav() {
         <NavLink to="/venues" className="sherp-nav-link">
           Venues
         </NavLink>
-        <NavLink to="/spatial" className="sherp-nav-link">
-          Spatial Visualizer
-        </NavLink>
       </nav>
     </header>
   );

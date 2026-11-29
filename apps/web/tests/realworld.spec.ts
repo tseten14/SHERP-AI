@@ -183,18 +183,7 @@ test("independent world loads, supports flying, walking, driving and route playb
   });
   await page.goto("/");
   expect(worldRequests).toBe(0);
-  const header = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(
-    header.getByRole("link", { name: "RealWorld Simulation" }),
-  ).toHaveCount(0);
-  const ndc = header.getByRole("link", { name: "NDC" });
-  await expect(ndc).not.toHaveAttribute("target", "_blank");
-  await expect(ndc).toHaveAttribute("href", "/tools/ndc-data-explorer");
-  expect(await header.locator("a").allTextContents()).toEqual(
-    expect.arrayContaining(["MAP", "NDC"]),
-  );
-  await expect(header.locator("a").nth(1)).toHaveText("NDC");
-  await header.getByRole("link", { name: "MAP", exact: true }).click();
+  await page.goto("/map");
   await expect(page).toHaveURL("/map");
   await page
     .getByRole("navigation", { name: "Map modes" })

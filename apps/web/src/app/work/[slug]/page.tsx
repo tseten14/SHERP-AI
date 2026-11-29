@@ -92,9 +92,6 @@ export default async function CasePage({ params }: Props) {
               </li>
             ))}
           </ul>
-          <Link className="text-link" href="/contact">
-            Discuss a related pilot
-          </Link>
         </aside>
       </div>
     </article>

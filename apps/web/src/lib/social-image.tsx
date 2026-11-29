@@ -23,7 +23,7 @@ export function socialImage(title: string, label: string) {
           color: "#d8f360",
         }}
       >
-        SHERP / AI
+        SherpAI
       </div>
       <div
         style={{

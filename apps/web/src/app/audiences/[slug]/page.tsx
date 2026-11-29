@@ -75,9 +75,6 @@ export default async function AudiencePage({ params }: Props) {
             <h2>What you get</h2>
             <p>{item.output}</p>
           </section>
-          <Link className="button primary" href="/contact">
-            Discuss a pilot
-          </Link>
         </div>
         <aside className="source-panel">
           <h2>Related work</h2>

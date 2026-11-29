@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/site";
 export const metadata = pageMetadata(
   "/work",
   "Selected work",
-  "Case studies and project notes from SHERP-AI, with methods, sources and limitations.",
+  "Case studies and project notes from SherpAI, with methods, sources and limitations.",
 );
 
 export default function WorkPage() {

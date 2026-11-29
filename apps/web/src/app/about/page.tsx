@@ -10,10 +10,10 @@ export const metadata = pageMetadata(
 export default function AboutPage() {
   return (
     <section className="page wrap">
-      <p className="eyebrow">About SHERP-AI</p>
+      <p className="eyebrow">About SherpAI</p>
       <h1>A founder-led geospatial studio.</h1>
       <p className="page-lede">
-        SHERP-AI brings geospatial engineering, energy data and applied research
+        SherpAI brings geospatial engineering, energy data and applied research
         into software that reviewers can inspect and GIS teams can carry
         forward.
       </p>

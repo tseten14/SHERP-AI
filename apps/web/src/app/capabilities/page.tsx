@@ -14,8 +14,8 @@ const offers = [
       "A reference layer, a defined area, permissioned imagery and a reviewer who knows the area.",
     output:
       "A candidate layer, a review log and a GIS export with agreed fields and coordinate system.",
-    href: "/work/molokai-footprints",
-    project: "Building-footprint gap review",
+    href: "/work/ann-arbor-footprints",
+    project: "Ann Arbor footprint workflow",
   },
   {
     name: "Energy evidence and policy data",
@@ -66,9 +66,6 @@ export default function CapabilitiesPage() {
           </section>
         ))}
       </div>
-      <Link className="button primary" href="/contact">
-        Discuss a pilot
-      </Link>
     </section>
   );
 }

@@ -12,11 +12,18 @@ const VenueCard = ({
   venue,
   isActive,
   onClick,
+  transitEntranceCount,
 }: {
   venue: VenueDetection;
   isActive: boolean;
   onClick: () => void;
+  /** Points from GTFS data files (matches map); `null` while loading */
+  transitEntranceCount?: number | null;
 }) => {
+  const entranceLabel =
+    transitEntranceCount === null
+      ? "…"
+      : (transitEntranceCount ?? venue.entrances.length).toLocaleString();
   const Icon = venueIcons[venue.type];
 
   return (
@@ -53,7 +60,7 @@ const VenueCard = ({
         <div className="flex items-center gap-1.5">
           <MapPin className="w-3 h-3 text-primary" />
           <span className="text-xs font-mono text-primary">
-            {venue.entrances.length} entrances
+            {entranceLabel} entrances
           </span>
         </div>
         <div className="flex items-center gap-1.5">

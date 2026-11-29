@@ -32,7 +32,7 @@ export const caseStudies: Record<ProjectSlug, CaseStudy> = {
           "Publisher reference for machine-generated US building polygons, including Hawaiʻi. The study’s exact snapshot and imagery dates are held from this release.",
       },
       {
-        label: "SHERP-AI sample v1",
+        label: "SherpAI sample v1",
         href: "/platform",
         description:
           "Original studio illustration. Local x/y in drawing units; fictional geography, no CRS or observation period. No actual footprint data or imagery is reproduced.",

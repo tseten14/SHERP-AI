@@ -12,9 +12,8 @@ const output = resolve(
 const routes = {
   home: "/",
   work: "/work",
-  footprints: "/work/molokai-footprints",
+  footprints: "/work/ann-arbor-footprints",
   platform: "/platform",
-  contact: "/contact",
 };
 const profiles = {
   desktop: { viewport: { width: 1440, height: 1000 } },

@@ -91,6 +91,11 @@
   width: 100%;
   min-height: 44px;
   margin-top: 0.35rem;
+  border: 1px solid #6f8275;
+  border-radius: 0.12rem;
+  background: var(--color-raised);
+  color: var(--color-ink);
+  padding: 0.58rem 0.7rem;
 }
 .review-actions {
   display: flex;
@@ -113,48 +118,6 @@
   background: #ebf0eb;
   font: 0.85rem/1.5 var(--font-data);
 }
-.contact-form {
-  display: grid;
-  gap: 1.05rem;
-  max-width: 38rem;
-}
-.contact-form label {
-  display: grid;
-  gap: 0.25rem;
-  font-weight: 700;
-}
-.contact-form label small {
-  font-weight: 400;
-}
-.contact-form input,
-.contact-form textarea,
-.review-panel select {
-  border: 1px solid #6f8275;
-  border-radius: 0.12rem;
-  background: var(--color-raised);
-  color: var(--color-ink);
-  padding: 0.58rem 0.7rem;
-  width: 100%;
-}
-.contact-form textarea {
-  resize: vertical;
-}
-.contact-form .button {
-  justify-self: start;
-}
-.honeypot {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.form-message {
-  border-left: 3px solid var(--color-signal);
-  padding: 0.8rem;
-  background: #eaf0e8;
-  overflow-wrap: anywhere;
-}
 .sr-live {
   position: absolute;
   width: 1px;
@@ -170,7 +133,4 @@
 
 .case-visual {
   align-items: center;
-}
-.form-message h2 {
-  font-size: 1.55rem;
 }

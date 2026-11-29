@@ -12,12 +12,12 @@ import { pageMetadata, siteOrigin } from "@/lib/site";
 export const metadata: Metadata = {
   ...pageMetadata(
     "/",
-    "SHERP-AI | Geospatial and energy-data studio",
+    "SherpAI | Geospatial and energy-data studio",
     "Reviewable maps, energy data tools and GIS-ready outputs for government, development and GIS teams.",
   ),
   title: {
-    default: "SHERP-AI | Geospatial and energy-data studio",
-    template: "%s | SHERP-AI",
+    default: "SherpAI | Geospatial and energy-data studio",
+    template: "%s | SherpAI",
   },
   metadataBase: new URL(siteOrigin ?? "http://localhost:3000"),
 };

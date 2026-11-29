@@ -1,10 +1,13 @@
 import { useState, useEffect } from "react";
-import Navbar from "@/components/Navbar";
 import VenueMap from "@/components/VenueMap";
 import VenueCard from "@/components/VenueCard";
 import EntranceDetail from "@/components/EntranceDetail";
 import { MOCK_VENUES, type EntranceMarker } from "@/data/venues";
-import { type TransitEntrance, loadTransitData } from "@/lib/transit-data";
+import {
+  type TransitEntrance,
+  loadTransitData,
+  countTransitEntrancesForVenue,
+} from "@/lib/transit-data";
 import { ScanLine, Target, Layers, Train, Loader2, MapPin } from "lucide-react";
 
 const VenuesPage = () => {
@@ -14,6 +17,13 @@ const VenuesPage = () => {
   const [extraLayers, setExtraLayers] = useState<{ entrances: TransitEntrance[]; color: string; label: string }[]>([]);
   const [cityLoading, setCityLoading] = useState(false);
   const [cityError, setCityError] = useState<string | null>(null);
+  const [transitEntranceCounts, setTransitEntranceCounts] = useState<
+    Record<string, number | null>
+  >(() =>
+    Object.fromEntries(
+      MOCK_VENUES.map((v) => [v.id, v.dataFile ? null : v.entrances.length])
+    )
+  );
 
   const activeVenue = MOCK_VENUES.find((v) => v.id === selectedVenueId) ?? MOCK_VENUES[0];
   const hasDataFile = !!activeVenue.dataFile;
@@ -61,16 +71,40 @@ const VenuesPage = () => {
     if (cityEntrances.length === 0 && !cityLoading) loadCityData();
   }, [selectedVenueId]);
 
+  // Prefetch entrance totals for city cards (same sources as the map)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const pairs = await Promise.all(
+        MOCK_VENUES.map(async (venue) => {
+          if (!venue.dataFile) {
+            return [venue.id, venue.entrances.length] as const;
+          }
+          try {
+            const count = await countTransitEntrancesForVenue(venue);
+            return [venue.id, count] as const;
+          } catch {
+            return [venue.id, venue.entrances.length] as const;
+          }
+        })
+      );
+      if (!cancelled) {
+        setTransitEntranceCounts(Object.fromEntries(pairs));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleEntranceSelect = (entrance: EntranceMarker) => {
     setSelectedEntrance(entrance.id);
   };
 
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-background">
-      <Navbar />
-
       {/* Dashboard Section */}
-      <section className="relative py-12 px-6 pt-8">
+      <section className="relative py-12 px-6">
         <div className="max-w-7xl mx-auto">
           {/* Section header */}
           <div className="mb-10">
@@ -129,6 +163,7 @@ const VenuesPage = () => {
                     venue={venue}
                     isActive={venue.id === selectedVenueId}
                     onClick={() => handleVenueSelect(venue.id)}
+                    transitEntranceCount={transitEntranceCounts[venue.id]}
                   />
                 ))}
               </div>

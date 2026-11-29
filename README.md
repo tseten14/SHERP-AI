@@ -1,13 +1,15 @@
-# SHERP-AI
+# SherpAI
 
-SHERP-AI is a founder-led geospatial and energy-data studio. This repository is the home for the public website and the shared foundation for bringing the founder’s mapping, routing, energy, thermal-imagery, and policy-data projects into one platform.
+SherpAI is a founder-led geospatial and energy-data studio. This repository is the home for the public website and the shared foundation for bringing the founder’s mapping, routing, energy, thermal-imagery, and policy-data projects into one platform.
 
-The public site presents project methods and sources, a synthetic footprint review workflow, and a server-side pilot inquiry form. The authenticated product is a separate milestone.
+The public site presents project methods and sources and a synthetic footprint review workflow. The authenticated product is a separate milestone.
 
 ## Documentation
 
-- [Customer overview](docs/CUSTOMER_OVERVIEW.md) explains what SHERP-AI does, what customers can explore today, and how a pilot could work.
-- [Developer guide](docs/DEVELOPER_GUIDE.md) covers local setup, the codebase, system diagrams, development workflows, and the planned product architecture.
+**Contributors:** start with the [code map](docs/CODEMAP.md), then the [developer guide](docs/DEVELOPER_GUIDE.md). Folder entry points: [apps/](apps/README.md), [apps/web](apps/web/README.md), [packages/](packages/README.md), [products/](products/README.md), [docs index](docs/README.md).
+
+- [Customer overview](docs/CUSTOMER_OVERVIEW.md) explains what SherpAI does, what customers can explore today, and how a pilot could work.
+- [Developer guide](docs/DEVELOPER_GUIDE.md) covers local setup, verification, inquiries, and publication.
 
 ## Start the website
 
@@ -40,7 +42,7 @@ The companion apps live under `products/`. Their links open at `/tools/<project>
 | Traffic GeoAI          | [traffic-geoai](products/traffic-geoai)         | `http://127.0.0.1:8184/traffic/` | `traffic`     |
 | NDC                    | [ndc-data-explorer](products/ndc-data-explorer) | `http://127.0.0.1:8086/emissions-map` | `ndc`    |
 
-After completing the companion setup guides, run `npm run dev` from the SHERP-AI root to start the main site and all five tools together. Use `npm run dev:local` to also start the map's PostGIS database. To run only the main site, use `npm run dev --workspace=@sherpai/web`. Use the companion launcher to run individual tools without starting another copy of the main site.
+After completing the companion setup guides, run `npm run dev` from the repository root to start the main site and all five tools together. Use `npm run dev:local` to also start the map's PostGIS database. To run only the main site, use `npm run dev --workspace=@sherpai/web`. Use the companion launcher to run individual tools without starting another copy of the main site.
 
 ```sh
 npm run dev:companions -- a2 satellite thermal traffic
@@ -54,14 +56,18 @@ Additional model checkpoints, datasets outside the source trees, local database 
 
 ## Repository map
 
-- `apps/web` — public website (Next.js App Router).
-- `apps/app` — future authenticated product shell and integration plan.
-- `packages/ui` — shared accessible components.
-- `packages/tokens` — cross-platform design tokens.
-- `packages/map` — map layer and interaction contracts.
-- `packages/content` — typed project, capability, and audience content.
-- `docs` — decisions, assumptions, proof matrix, and project/market plans.
-- `research` — public-source captures and evidence notes; no private buyer data.
+| Path | Role | Read more |
+| --- | --- | --- |
+| `apps/web` | Public website and map (Next.js) | [apps/web/README.md](apps/web/README.md) |
+| `apps/app` | Future authenticated product | [apps/app/README.md](apps/app/README.md) |
+| `packages/*` | Shared content, tokens, map contracts | [packages/README.md](packages/README.md) |
+| `products/*` | Five companion tool codebases | [products/README.md](products/README.md) |
+| `data-pipeline/` | Local PostGIS and inventory staging | [data-pipeline/README.md](data-pipeline/README.md) |
+| `scripts/` | Root dev launcher (`dev-companions.mjs`) | [docs/CODEMAP.md](docs/CODEMAP.md) |
+| `docs/` | Architecture, plans, evidence | [docs/README.md](docs/README.md) |
+| `research/` | Public-source captures (not runtime) | [research/raw/README.md](research/raw/README.md) |
+
+Feature-level “where is the code?” tables live in [docs/CODEMAP.md](docs/CODEMAP.md).
 
 ## Project references
 

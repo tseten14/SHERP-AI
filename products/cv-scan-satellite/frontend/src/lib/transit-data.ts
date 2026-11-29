@@ -1,3 +1,5 @@
+import type { VenueDetection } from "@/data/venues";
+
 /**
  * Generic loader for transit entrance data files (CSV format).
  * Handles both formats:
@@ -69,4 +71,21 @@ export async function loadTransitData(
     });
   }
   return out;
+}
+
+/** Total entrance points on the map for a city (primary + extra data files). */
+export async function countTransitEntrancesForVenue(
+  venue: Pick<VenueDetection, "dataFile" | "sourceLabel" | "extraDataFiles" | "entrances">
+): Promise<number> {
+  if (!venue.dataFile || !venue.sourceLabel) {
+    return venue.entrances.length;
+  }
+  let total = (await loadTransitData(venue.dataFile, venue.sourceLabel)).length;
+  if (venue.extraDataFiles?.length) {
+    const extras = await Promise.all(
+      venue.extraDataFiles.map((extra) => loadTransitData(extra.file, extra.label))
+    );
+    for (const list of extras) total += list.length;
+  }
+  return total;
 }

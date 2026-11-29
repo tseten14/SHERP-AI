@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -14,7 +13,7 @@ test("the homepage and Work use the same linked project cards", async ({
   for (const path of ["/", "/work"]) {
     await page.goto(path);
     const gallery = page.locator(".project-gallery");
-    await expect(gallery.locator(".project-feature")).toHaveCount(7);
+    await expect(gallery.locator(".project-feature")).toHaveCount(6);
     for (const name of projectNames) {
       const card = gallery.locator(".project-feature").filter({
         has: page.getByRole("link", { name, exact: true }),
@@ -34,17 +33,17 @@ test("the homepage and Work use the same linked project cards", async ({
 
 test("the site header appears only on the homepage", async ({ page }) => {
   await page.goto("/");
-  const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(navigation).toBeVisible();
-  await navigation.getByRole("link", { name: "Work", exact: true }).click();
-  await expect(page).toHaveURL("/work");
-  await expect(navigation).toHaveCount(0);
+  const header = page.locator("body > .site-header");
+  await expect(header).toBeVisible();
+  await page.getByRole("link", { name: "Open maps" }).click();
+  await expect(page).toHaveURL("/map");
+  await expect(header).toHaveCount(0);
   await page
     .getByRole("contentinfo")
-    .getByRole("link", { name: "SHERP-AI home" })
+    .getByRole("link", { name: "SherpAI home" })
     .click();
   await expect(page).toHaveURL("/");
-  await expect(navigation).toBeVisible();
+  await expect(header).toBeVisible();
 });
 
 test("visitor sees the offer, opens work, and finds the sources and limits", async ({
@@ -74,15 +73,15 @@ test("visitor sees the offer, opens work, and finds the sources and limits", asy
   ).toBeChecked();
   await expect(map.locator(".candidate-overlay")).toHaveCSS("opacity", "1");
   await page
-    .getByRole("link", { name: "Building-footprint gap review" })
+    .getByRole("link", { name: "Ann Arbor footprint workflow" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Building-footprint gap review" }),
+    page.getByRole("heading", { name: "Ann Arbor footprint workflow" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Limits" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Microsoft US Building Footprints" }),
-  ).toHaveAttribute("href", /github.com\/microsoft/);
+    page.getByRole("link", { name: "Ann Arbor workflow project record" }),
+  ).toBeVisible();
 });
 
 test("keyboard comparison and candidate review produce a real sample export", async ({
@@ -113,91 +112,6 @@ test("keyboard comparison and candidate review produce a real sample export", as
   await expect(page.getByRole("status")).toContainText("Pending");
 });
 
-test("test-mode inquiry fails, preserves fields and retries with the same key", async ({
-  page,
-}) => {
-  await page.goto("/contact");
-  await expect(
-    page.getByText("Local test mode", { exact: false }),
-  ).toBeVisible();
-  await page.getByLabel("Your name").fill("Test Reviewer");
-  await page.getByLabel("Reply email").fill("retry@example.test");
-  const context = page.getByLabel(/What are you trying/);
-  await context.fill(
-    "Review candidate footprints against our reference layer.",
-  );
-  const keys: (string | undefined)[] = [];
-  page.on("request", (request) => {
-    if (request.method() === "POST" && request.url().endsWith("/api/inquiries"))
-      keys.push(request.headers()["idempotency-key"]);
-  });
-
-  const failure = page.waitForResponse((response) =>
-    response.url().endsWith("/api/inquiries"),
-  );
-  await page.getByRole("button", { name: "Send pilot inquiry" }).click();
-  expect((await failure).status()).toBe(502);
-  await expect(page.locator("form").getByRole("alert")).toContainText(
-    "could not confirm acceptance",
-  );
-  await expect(context).toHaveValue(
-    "Review candidate footprints against our reference layer.",
-  );
-  const success = page.waitForResponse((response) =>
-    response.url().endsWith("/api/inquiries"),
-  );
-  await page.getByRole("button", { name: "Retry inquiry" }).click();
-  expect((await success).status()).toBe(202);
-  await expect(page.getByRole("status")).toContainText(
-    "The test adapter accepted your inquiry. No email was sent.",
-  );
-  expect(keys).toHaveLength(2);
-  expect(keys[0]).toBeTruthy();
-  expect(keys[1]).toBe(keys[0]);
-});
-
-test("server enforces content type, origin, request key, size and validation", async ({
-  request,
-  baseURL,
-}) => {
-  const headers = {
-    origin: baseURL!,
-    "idempotency-key": randomUUID(),
-    "content-type": "application/json",
-  };
-  const valid = {
-    name: "Reviewer",
-    email: "reviewer@example.test",
-    context: "Pilot planning",
-    website: "",
-  };
-  const post = (data: Buffer | object, variant: Partial<typeof headers> = {}) =>
-    request.post("/api/inquiries", {
-      data,
-      headers: { ...headers, ...variant },
-    });
-  expect(
-    (await post(valid, { origin: "https://other.example" })).status(),
-  ).toBe(403);
-  expect((await post(valid, { "content-type": "text/plain" })).status()).toBe(
-    415,
-  );
-  expect((await post(valid, { "idempotency-key": "bad" })).status()).toBe(400);
-  expect((await post(Buffer.from("{broken json"))).status()).toBe(400);
-  expect((await post({ ...valid, context: "x".repeat(13000) })).status()).toBe(
-    413,
-  );
-  expect((await post({ ...valid, email: "incorrect" })).status()).toBe(422);
-  expect((await post({ ...valid, website: "filled" })).status()).toBe(422);
-  const response = await post(valid);
-  expect(response.status()).toBe(202);
-  expect(response.headers()["cache-control"]).toBe("no-store");
-  expect(await response.json()).toMatchObject({
-    mode: "test",
-    requestId: expect.any(String),
-  });
-});
-
 test("case study route and social image use the canonical project entry", async ({
   page,
   request,
@@ -208,7 +122,7 @@ test("case study route and social image use the canonical project entry", async 
   expect(redirect.status()).toBe(308);
   expect(redirect.headers().location).toBe("/work/traffic-routing");
   await page.goto("/work/traffic-routing");
-  await expect(page).toHaveTitle("Geotraffic AI | SHERP-AI");
+  await expect(page).toHaveTitle("Geotraffic AI | SherpAI");
   await expect(
     page.getByRole("heading", { name: "Geotraffic AI" }),
   ).toBeVisible();
@@ -232,9 +146,8 @@ test("case study route and social image use the canonical project entry", async 
 
 for (const route of [
   "/",
-  "/work/molokai-footprints",
+  "/work/ann-arbor-footprints",
   "/platform",
-  "/contact",
 ]) {
   test(`${route} has no automated accessibility violations`, async ({
     page,
@@ -272,10 +185,7 @@ test("touch layout reflows and the candidate control is usable", async ({
         (el) => getComputedStyle(el, "::after").animationName,
       ),
     ).toBe("none");
-    await page
-      .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("link", { name: "Preview" })
-      .tap();
+    await page.goto("/platform");
     await page
       .getByRole("combobox", { name: "Candidate", exact: true })
       .selectOption("C03");

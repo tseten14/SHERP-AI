@@ -25,6 +25,8 @@ logger = logging.getLogger("uvicorn.error")
 STREETVIEW_PROMPTS = [
     "door",
     "building entrance",
+    "entrance",
+    "front door",
 ]
 
 # Optional second pass (off by default for speed). Minimal prompts when enabled.
@@ -43,8 +45,8 @@ SATELLITE_PROMPTS = [
 ]
 
 _BATCH_SIZE = 2
-# Default 384: faster CPU runs (~<20s target on typical tiles); raise SAM3_STREET_MAX_DIM for quality.
-_DEFAULT_STREET_MAX_DIM = 384
+# Default 448: balance CPU time vs door recall on uploads; raise SAM3_STREET_MAX_DIM for quality.
+_DEFAULT_STREET_MAX_DIM = 448
 _DEFAULT_VEHICLE_INFER_MAX_DIM = 288
 # Legacy alias used in comments / env docs
 _MAX_INFER_DIM = _DEFAULT_STREET_MAX_DIM
@@ -765,15 +767,15 @@ def _drop_entrances_when_only_foreground_band(
     cys = [(d["bbox"]["ymin"] + d["bbox"]["ymax"]) / (2.0 * max(img_h, 1)) for d in ent]
     mc = min(cys)
     try:
-        thresh_multi = float((os.environ.get("SAM3_MIN_FACADE_CY_ANY") or "0.52").strip())
+        thresh_multi = float((os.environ.get("SAM3_MIN_FACADE_CY_ANY") or "0.58").strip())
     except ValueError:
-        thresh_multi = 0.52
+        thresh_multi = 0.58
     try:
-        thresh_single = float((os.environ.get("SAM3_SINGLE_ENTRANCE_MAX_CY") or "0.52").strip())
+        thresh_single = float((os.environ.get("SAM3_SINGLE_ENTRANCE_MAX_CY") or "0.72").strip())
     except ValueError:
-        thresh_single = 0.52
-    thresh_multi = max(0.32, min(0.55, thresh_multi))
-    thresh_single = max(0.42, min(0.62, thresh_single))
+        thresh_single = 0.72
+    thresh_multi = max(0.32, min(0.65, thresh_multi))
+    thresh_single = max(0.45, min(0.85, thresh_single))
     drop = (len(ent) >= 2 and mc > thresh_multi) or (len(ent) == 1 and mc > thresh_single)
     if drop:
         logger.warning(
@@ -1505,10 +1507,10 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
         veh_infer_max = max(256, min(448, veh_infer_max))
 
         try:
-            confidence_threshold = float((os.environ.get("SAM3_STREET_CONF") or "0.30").strip())
+            confidence_threshold = float((os.environ.get("SAM3_STREET_CONF") or "0.24").strip())
         except ValueError:
-            confidence_threshold = 0.30
-        confidence_threshold = max(0.15, min(0.50, confidence_threshold))
+            confidence_threshold = 0.24
+        confidence_threshold = max(0.12, min(0.50, confidence_threshold))
 
         street_mask_threshold = 0.45
 
@@ -1542,6 +1544,10 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
             batch_size=_BATCH_SIZE,
         )
         ent_dets = _nms(ent_dets, iou_threshold=0.6)
+        logger.info(
+            "Streetview pass1 raw entrance candidates: %d (before filters)",
+            len(ent_dets),
+        )
 
         all_dets = ent_dets
         if _street_vehicle_pass_enabled():
@@ -1584,15 +1590,15 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
         all_dets = _filter_street_entrance_foreground_clutter(all_dets, w, h)
         all_dets = _merge_entrance_detections(all_dets)
         try:
-            y_lo = float((os.environ.get("SAM3_STREET_GROUND_DOOR_MIN_Y") or "0.38").strip())
+            y_lo = float((os.environ.get("SAM3_STREET_GROUND_DOOR_MIN_Y") or "0.28").strip())
         except ValueError:
-            y_lo = 0.38
+            y_lo = 0.28
         try:
-            y_hi = float((os.environ.get("SAM3_STREET_GROUND_DOOR_MAX_Y") or "0.50").strip())
+            y_hi = float((os.environ.get("SAM3_STREET_GROUND_DOOR_MAX_Y") or "0.78").strip())
         except ValueError:
-            y_hi = 0.50
-        y_lo = max(0.22, min(0.52, y_lo))
-        y_hi = max(0.50, min(0.88, y_hi))
+            y_hi = 0.78
+        y_lo = max(0.18, min(0.52, y_lo))
+        y_hi = max(0.55, min(0.92, y_hi))
         if y_hi <= y_lo + 0.06:
             y_hi = y_lo + 0.06
         all_dets = _filter_first_floor_entrances(
@@ -1642,6 +1648,12 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
     if mode == "streetview" and not _env_truthy("SAM3_MULTI_STREET_ENTRANCE"):
         detections = _drop_entrances_far_below_best_confidence(detections, h)
         detections = _collapse_api_entrances_to_one(detections, w, h)
+
+    if mode == "streetview" and len(detections) == 0:
+        logger.warning(
+            "SAM3 streetview: 0 detections after filters — "
+            "try SAM3_MULTI_STREET_ENTRANCE=1 or lower SAM3_STREET_CONF",
+        )
 
     logger.info(
         "Detection complete: %d objects in %.3fs (%s)",

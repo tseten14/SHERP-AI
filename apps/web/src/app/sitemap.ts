@@ -12,7 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/capabilities",
     "/approach",
     "/about",
-    "/contact",
     "/privacy",
     "/accessibility",
     "/audiences/development",

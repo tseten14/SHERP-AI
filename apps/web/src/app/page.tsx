@@ -14,15 +14,16 @@ export default function Home() {
               <br className="atlas-line-break" /> start with <em>evidence.</em>
             </h1>
             <p className="lede">
-              SHERP-AI helps government, development and GIS teams build
+              SherpAI helps government, development and GIS teams build
               reviewable maps, energy data tools and GIS-ready outputs.
             </p>
             <div className="hero-actions">
-              <Link className="button primary" href="/contact">
-                Discuss a pilot
-              </Link>
-              <Link className="text-link" href="/work">
-                Explore the work
+              <Link
+                className="button primary hero-maps"
+                href="/map"
+                aria-label="Open maps"
+              >
+                MAPS
               </Link>
             </div>
           </div>

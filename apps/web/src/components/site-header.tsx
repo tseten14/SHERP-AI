@@ -1,11 +1,10 @@
-import { ndcLink } from "@/lib/companion-apps";
 import Link from "next/link";
 
 export function Wordmark() {
   return (
-    <Link className="wordmark" href="/" aria-label="SHERP-AI home">
+    <Link className="wordmark" href="/" aria-label="SherpAI home">
       <span className="sherp-mark" aria-hidden="true" />
-      SHERP<span className="wordmark-ai">/ AI</span>
+      Sherp<span className="wordmark-ai">AI</span>
     </Link>
   );
 }
@@ -15,17 +14,6 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="wrap header-inner">
         <Wordmark />
-        <nav aria-label="Main navigation">
-          <a href="/map">MAP</a>
-          <a href={ndcLink.href}>{ndcLink.label}</a>
-          <Link href="/work">Work</Link>
-          <Link href="/capabilities">Capabilities</Link>
-          <Link href="/approach">Approach</Link>
-          <Link href="/platform">Preview</Link>
-        </nav>
-        <Link className="button header-pilot" href="/contact">
-          Discuss a pilot
-        </Link>
       </div>
     </header>
   );

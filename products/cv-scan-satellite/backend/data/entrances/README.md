@@ -6,7 +6,7 @@ GPS-located transit station entrance points derived from GTFS (General Transit F
 
 ## Overview
 
-The dataset contains **15,525 entrance records** across **10 transit agencies** spanning **2,399 unique station names** in **8 cities** across **North America and Europe**. Each row represents a single physical entrance point — a door, stairway, elevator, or accessibility ramp — at a transit station, identified by its station name, route/line ID, and precise GPS coordinates.
+The dataset contains **16,597 entrance records** across **11 transit agencies** spanning **2,399+ unique stop/station names** in **9 cities** across **North America and Europe** (Ann Arbor uses GTFS bus stops from TheRide/AAATA). Each row represents a single physical entrance point — a door, stairway, elevator, or accessibility ramp — at a transit station, identified by its station name, route/line ID, and precise GPS coordinates.
 
 The data was extracted from publicly available GTFS feeds published by each transit agency. GTFS (General Transit Feed Specification) is the industry-standard format used by Google Maps, Apple Maps, and other transit applications to describe transit routes, schedules, and stop locations.
 
@@ -63,9 +63,10 @@ Abbesses,22059,48.882285642979824,2.3379168705488924
 | `mta.txt` | MTA (Metropolitan Transportation Authority) | New York City | USA | 2,120 | 372 | 5.7 | 95.8 KB |
 | `parismetro.txt` | Paris Métro (RATP) | Paris | France | 11,111 | 1,193 | 9.3 | 670.2 KB |
 | `sfmta.txt` | SFMTA (San Francisco Municipal Transportation Agency) | San Francisco | USA | 230 | 73 | 3.2 | 14.4 KB |
+| `theride.txt` | AAATA (TheRide) | Ann Arbor | USA | 1,072 | 1,072 | 1.0 | ~63 KB |
 | `tfl.txt` | TfL (Transport for London) | London | UK | 513 | 221 | 2.3 | 34.4 KB |
 | `wmata.txt` | WMATA (Washington Metropolitan Area Transit Authority) | Washington D.C. | USA | 239 | 98 | 2.4 | 12.4 KB |
-| **Total** | **10 agencies** | **8 cities** | **3 countries** | **15,525** | **2,399** | — | **900.4 KB** |
+| **Total** | **11 agencies** | **9 cities** | **3 countries** | **16,597** | — | — | **~960 KB** |
 
 ### Bounding Box Index
 

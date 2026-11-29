@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/site";
 export const metadata = pageMetadata(
   "/approach",
   "Approach",
-  "How SHERP-AI scopes an evidence review and hands off a useful map or dataset.",
+  "How SherpAI scopes an evidence review and hands off a useful map or dataset.",
 );
 
 export default function ApproachPage() {

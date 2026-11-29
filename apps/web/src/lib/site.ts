@@ -41,7 +41,7 @@ export function pageMetadata(
     robots: { index: indexable && !noIndex, follow: indexable },
     openGraph: {
       type: "website",
-      siteName: "SHERP-AI",
+      siteName: "SherpAI",
       title,
       description,
       images: [{ url: image, width: 1200, height: 630, alt: title }],

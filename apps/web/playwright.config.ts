@@ -13,7 +13,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: "npm run start -- --hostname 127.0.0.1 --port 3001",
-    env: { INQUIRY_MODE: "test" },
+    env: {},
     url: "http://127.0.0.1:3001",
     reuseExistingServer: false,
     timeout: 120000,

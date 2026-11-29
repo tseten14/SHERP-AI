@@ -97,7 +97,7 @@ export default async function ToolPage(props: Props) {
           {url ? (
             <p>
               {localWorkspace
-                ? "This tool may still be starting. To start it separately, run this command from the SHERP-AI repository."
+                ? "This tool may still be starting. To start it separately, run this command from the SherpAI repository."
                 : "This workspace needs a hosted address for the project."}
               {localWorkspace && (
                 <code>npm run dev:companions -- {app.launcher}</code>

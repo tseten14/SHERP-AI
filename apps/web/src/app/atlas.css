@@ -43,6 +43,19 @@
 .atlas-intro .button {
   box-shadow: 4px 4px 0 #688034;
 }
+.atlas-intro .hero-actions {
+  justify-content: flex-start;
+  margin-top: 2rem;
+  margin-left: max(-0.35rem, calc(-1 * clamp(0rem, 1.5vw, 0.75rem)));
+}
+.atlas-intro .hero-maps {
+  font-size: clamp(1.55rem, 3.2vw, 2.15rem);
+  padding: 1rem 2.35rem;
+  min-height: 4.25rem;
+  min-width: 13.5rem;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
 .atlas-hero :focus-visible {
   outline-color: #e9ff92;
 }
@@ -635,11 +648,4 @@
   display: inline-block;
   padding-left: 0.65rem;
   border-left: 3px solid #688034;
-}
-.contact-context {
-  position: relative;
-  background-image:
-    linear-gradient(90deg, #52765911 1px, transparent 1px),
-    linear-gradient(#52765911 1px, transparent 1px);
-  background-size: 24px 24px;
 }

@@ -1,6 +1,8 @@
-# SHERP-AI developer guide
+# SherpAI developer guide
 
 The public website lives in `apps/web` and builds with npm workspaces and the Next.js App Router. The authenticated product is tracked in `apps/app` for a separate milestone.
+
+**Navigate the tree:** [CODEMAP.md](CODEMAP.md) (routes → files), [apps/web/README.md](../apps/web/README.md) (web layout), [products/README.md](../products/README.md) (companions).
 
 ## Run and verify
 

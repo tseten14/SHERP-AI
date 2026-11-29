@@ -82,7 +82,7 @@ export default function CountrySelect() {
         </div>}
         <div className="grid items-center gap-10 lg:grid-cols-[1fr,minmax(0,420px)] lg:gap-16">
           <div className="min-w-0 text-left">
-            <p className="sherp-brand text-foreground"><span className="sherp-mark" aria-hidden="true" /> SHERP-AI</p>
+            <p className="sherp-brand text-foreground"><span className="sherp-mark" aria-hidden="true" /> SherpAI</p>
             <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
               NDC Data Explorer
             </h1>

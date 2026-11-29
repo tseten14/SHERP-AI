@@ -1,4 +1,4 @@
-# SHERP-AI product application
+# SherpAI product application
 
 Reserved for the authenticated, unified geospatial workspace. The first increment should connect reviewed modules through stable APIs and shared identity, not embed every legacy app wholesale. The integration sequence and boundaries are in [`../../docs/ROADMAP.md`](../../docs/ROADMAP.md).
 

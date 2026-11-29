@@ -27,8 +27,8 @@ export const projects = [
     summary:
       "Compare a reference map with model-generated building candidates and record which shapes a reviewer accepts.",
     buyers: ["public-development", "private-geospatial"],
-    published: true,
-    featured: true,
+    published: false,
+    featured: false,
   },
   {
     slug: "ndc-data-explorer",
