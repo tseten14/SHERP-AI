@@ -2,6 +2,36 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+test("the homepage and Work use the same linked project cards", async ({
+  page,
+}) => {
+  const projectNames = [
+    "Satellite scanning engine",
+    "Ann Arbor footprint workflow",
+    "Geotraffic AI",
+    "SolarTrace",
+  ];
+  for (const path of ["/", "/work"]) {
+    await page.goto(path);
+    const gallery = page.locator(".project-gallery");
+    await expect(gallery.locator(".project-feature")).toHaveCount(7);
+    for (const name of projectNames) {
+      const card = gallery.locator(".project-feature").filter({
+        has: page.getByRole("link", { name, exact: true }),
+      });
+      await expect(card.locator(".project-plate")).toBeVisible();
+    }
+  }
+  const solarCard = page.locator(".project-feature").filter({
+    has: page.getByRole("link", { name: "SolarTrace", exact: true }),
+  });
+  const plate = solarCard.locator(".project-plate");
+  await plate.scrollIntoViewIfNeeded();
+  const area = (await plate.boundingBox())!;
+  await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2);
+  await expect(page).toHaveURL("/work/solartrace");
+});
+
 test("the site header appears only on the homepage", async ({ page }) => {
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });

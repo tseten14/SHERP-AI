@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AtlasPlate } from "@/components/atlas-plate";
-import { FeaturedProjects, MapFeature } from "@/components/project-plates";
+import { ProjectGallery, MapFeature } from "@/components/project-plates";
 
 export default function Home() {
   return (
@@ -36,7 +36,7 @@ export default function Home() {
             All projects
           </Link>
         </div>
-        <FeaturedProjects />
+        <ProjectGallery />
         <MapFeature />
       </section>
     </>
