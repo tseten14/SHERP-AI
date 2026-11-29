@@ -22,20 +22,22 @@ export async function runBackendDetection(
   const timeoutId = setTimeout(() => controller.abort(), DETECTION_TIMEOUT_MS);
 
   // POST /detect — engines: smp | sam3 | yolo | yolo_world
-  const response = await fetch(`${API_BASE}/detect?mode=${mode}&engine=${engine}`, {
-    method: "POST",
-    body: formData,
-    signal: controller.signal,
-  });
-  clearTimeout(timeoutId);
-
-  if (!response.ok) {
-    // Surface server errors (including validation errors) as a human-readable string.
-    const err = await response.text();
-    throw new Error(err || `Detection failed: ${response.status}`);
+  try {
+    const response = await fetch(`${API_BASE}/detect?mode=${mode}&engine=${engine}`, {
+      method: "POST",
+      body: formData,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      throw new Error(
+        typeof error?.detail === "string"
+          ? error.detail
+          : `Detection failed: ${response.status}`,
+      );
+    }
+    return (await response.json()) as DetectionResult;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  // The server returns a DetectionResult JSON payload that the UI renders as polygons.
-  const result = (await response.json()) as DetectionResult;
-  return result;
 }

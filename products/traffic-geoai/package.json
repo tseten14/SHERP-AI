@@ -7,6 +7,8 @@
     "dev": "node scripts/free-dev-ports.mjs && concurrently -n api,web,traffic -c blue,magenta,green \"npm run dev --prefix backend\" \"npm run dev --prefix frontend/contacts\" \"npm run dev --prefix frontend/traffic\"",
     "start": "npm start --prefix backend",
     "build": "npm run build --prefix frontend/contacts",
+    "build:companion": "npm run build && npm --prefix frontend/traffic run build",
+    "test:api": "node --test backend/test/*.test.js",
     "build:traffic": "cd frontend/traffic && npm ci && npm run build",
     "dev:traffic": "cd frontend/traffic && npm run dev",
     "install:all": "npm install --prefix backend && npm install --prefix frontend/contacts && npm install --prefix frontend/traffic",

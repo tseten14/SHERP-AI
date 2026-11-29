@@ -21,6 +21,12 @@ import {
 } from "@/lib/exportBuildingPoints";
 
 type DetectionMode = "streetview" | "satellite";
+const engineNames: Record<DetectionEngineId, string> = {
+  smp: "SMP U-Net",
+  sam3: "SAM 3",
+  yolo: "YOLO v9",
+  yolo_world: "YOLO v8-world",
+};
 
 const Index = () => {
   const [selectedPin, setSelectedPin] = useState<MapPinType | null>(null);
@@ -34,7 +40,7 @@ const Index = () => {
   const [detectionResult, setDetectionResult] = useState<DetectionResult | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [detectionMode, setDetectionMode] = useState<DetectionMode>("streetview");
-  const [detectionEngine, setDetectionEngine] = useState<DetectionEngineId>("smp");
+  const [detectionEngine, setDetectionEngine] = useState<DetectionEngineId>("sam3");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mapPanelRef = useRef<MapPanelHandle>(null);
   /** Seconds remaining for long-running work; 0 = show "OOPS!"; null = idle */
@@ -90,14 +96,11 @@ const Index = () => {
         console.warn("Backend detection failed:", backendErr);
         const hint =
           backendErr instanceof Error ? backendErr.message : String(backendErr);
-        if (detectionEngine === "yolo" || detectionEngine === "yolo_world") {
-          setStatusMessage(
-            `${detectionEngine === "yolo_world" ? "YOLO v8-world" : "YOLO v9"} backend error: ${hint.slice(0, 260)}. Run backend on :8000 (pip install -r requirements.txt).`,
-          );
-          result = null;
-        } else {
+        if (detectionEngine === "sam3") {
           setStatusMessage(`SAM 3 unavailable — mock preview. ${hint.slice(0, 160)}`);
           result = await runMockDetection(file, { mode: activeMode, engine: "sam3" });
+        } else {
+          setStatusMessage(`${engineNames[detectionEngine]} unavailable. ${hint.slice(0, 260)}`);
         }
       }
       if (result) {
@@ -315,16 +318,21 @@ const Index = () => {
         const res = await fetch(
           `${API_BASE}/streetview-image?lat=${pin.lat}&lng=${pin.lng}&heading=${heading}`
         );
-        if (!res.ok) throw new Error("Failed to fetch street view image");
+        if (!res.ok) {
+          const error = await res.json().catch(() => null);
+          throw new Error(
+            typeof error?.detail === "string" ? error.detail : "Could not load Street View imagery",
+          );
+        }
         const blob = await res.blob();
         const file = new File([blob], "streetview.jpg", { type: blob.type || "image/jpeg" });
         setIsProcessing(false);
         runDetectionOnFile(file, "streetview");
       } catch (err) {
         console.error("Street view fetch failed:", err);
-        setStatusMessage("Could not fetch street view — try pasting a screenshot (⌘V)");
+        const message = err instanceof Error ? err.message : "Could not load Street View imagery";
+        setStatusMessage(`${message}. You can upload or paste an image instead.`);
         setIsProcessing(false);
-        setTimeout(() => setStatusMessage(""), 4000);
       }
       return;
     }
@@ -553,6 +561,11 @@ const Index = () => {
           </div>
 
           <div className="flex flex-1 flex-col overflow-auto">
+            {statusMessage && !isProcessing && (detectionResult || !imageUrl) && (
+              <p role="status" className="px-4 py-2 text-sm text-foreground">
+                {statusMessage}
+              </p>
+            )}
             {detectionResult && imageUrl ? (
               <DetectionOverlay
                 imageUrl={imageUrl}

@@ -154,13 +154,13 @@ export default function CountrySelect() {
                               Coming soon
                             </span>
                           ) : (
-                            <span className="text-[10px] text-sidebar-primary mt-0.5 font-medium">
+                            <span className="text-[10px] text-primary mt-0.5 font-medium">
                               Full cockpit available
                             </span>
                           )}
                         </span>
                         {c.available ? (
-                          <Badge className="hidden min-[400px]:inline-flex shrink-0 bg-sidebar-primary/15 text-sidebar-primary border-sidebar-primary/30 hover:bg-sidebar-primary/20 text-[10px]">
+                          <Badge className="hidden min-[400px]:inline-flex shrink-0 bg-primary/15 text-primary border-primary/30 hover:bg-primary/20 text-[10px]">
                             Available
                           </Badge>
                         ) : (
@@ -185,7 +185,7 @@ export default function CountrySelect() {
           </div>
         </div>
 
-        <p className="mt-10 text-center text-[10px] text-muted-foreground/80 landing-fade-up landing-stagger-5">
+        <p className="mt-10 text-center text-[10px] text-muted-foreground landing-fade-up landing-stagger-5">
           Data: Climate TRACE (CC BY 4.0) · NDC alignment: Uganda Updated NDC (2022)
         </p>
       </div>

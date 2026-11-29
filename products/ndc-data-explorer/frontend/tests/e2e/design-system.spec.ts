@@ -108,6 +108,7 @@ for (const width of [320, 390, 768, 1280, 1920]) {
 }
 
 test("country selection, home, and shared navigation meet automated accessibility rules", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/select-country");
   await expect(page.getByRole("heading", { name: "Select country" })).toBeVisible();
   let results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -125,6 +126,7 @@ test("country selection, home, and shared navigation meet automated accessibilit
 });
 
 test("dashboard, map, planning, and document pages meet automated accessibility rules", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await seedUgandaSession(page);
   for (const route of ["/dashboard", "/map", "/scenario-analysis", "/docs"]) {
     await page.goto(route);

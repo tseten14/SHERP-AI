@@ -121,7 +121,7 @@ export function TopNav() {
                     <p className="mb-2 px-3 text-sm font-bold text-foreground">{group}</p>
                     {items.map((item) => <NavLink key={item.url} to={item.url} end={item.url === "/"} onClick={() => { menuNavigation.current = true; setOpen(false); }} className="block border-l-4 border-transparent px-3 py-2 text-foreground" activeClassName="border-primary bg-muted font-bold">
                       <span className="block text-base">{item.title}</span>
-                      <span className="mt-0.5 block text-sm text-muted-foreground">{item.description}</span>
+                      <span className="mt-0.5 block text-sm font-normal text-foreground">{item.description}</span>
                     </NavLink>)}
                   </div>;
                 })}

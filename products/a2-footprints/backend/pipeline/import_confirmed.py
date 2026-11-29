@@ -28,6 +28,7 @@ import json
 import math
 from typing import Any, Literal
 
+from psycopg import sql
 from shapely.geometry import shape
 
 import db
@@ -214,24 +215,29 @@ def import_confirmed_detections(
         # Reserve above ALL explicit IDs first, including those later in the file.
         # Never move the sequence backwards (retired IDs must not be reused).
         seq = con.execute(
-            "SELECT pg_get_serial_sequence('detection', 'id')"
-        ).fetchone()[0]
+            "SELECT n.nspname AS schema_name, c.relname AS sequence_name"
+            " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+            " WHERE c.oid = pg_get_serial_sequence('detection', 'id')::regclass"
+        ).fetchone()
         if seq:
-            sch, name = seq.split(".", 1) if "." in seq else ("public", seq)
             seq_row = con.execute(
-                "SELECT last_value, is_called FROM pg_sequences"
-                " WHERE schemaname=%s AND sequencename=%s",
-                (sch, name),
+                sql.SQL("SELECT last_value, is_called FROM {}").format(
+                    sql.Identifier(seq["schema_name"], seq["sequence_name"])
+                )
             ).fetchone()
             next_cur = int(seq_row["last_value"])
             if seq_row["is_called"]:
                 next_cur += 1
             max_id = int(
-                con.execute("SELECT COALESCE(MAX(id), 0) FROM detection").fetchone()[0]
+                con.execute("SELECT COALESCE(MAX(id), 0) AS max_id FROM detection")
+                .fetchone()["max_id"]
             )
             need_next = max(next_cur, max_id + 1, max(explicit, default=0) + 1)
             if need_next > next_cur:
-                con.execute("SELECT setval(%s::regclass, %s, true)", (seq, need_next - 1))
+                con.execute(
+                    "SELECT setval(pg_get_serial_sequence('detection', 'id')::regclass, %s, true)",
+                    (need_next - 1,),
+                )
         for row in rows:
             det_id = row["det_id"]
             before = None

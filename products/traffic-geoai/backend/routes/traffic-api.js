@@ -165,20 +165,6 @@ function parseOverpassResponse(data) {
     return { elements, remark };
 }
 
-/** Approximate OSM bbox (south,west,north,east) for fallback queries when around: is finicky. */
-function bboxAroundPoint(lat, lon, radiusMeters) {
-    const rKm = radiusMeters / 1000;
-    const dLat = rKm / 111.32;
-    const cosLat = Math.cos((lat * Math.PI) / 180);
-    const dLon = rKm / (111.32 * Math.max(0.2, Math.abs(cosLat)));
-    return {
-        south: lat - dLat,
-        west: lon - dLon,
-        north: lat + dLat,
-        east: lon + dLon,
-    };
-}
-
 /**
  * Driving routes longer than this skip the heavy road-way Overpass union and fetch traffic signals in
  * small sequential queries (one short polyline per request) so public Overpass does not time out.
@@ -485,7 +471,6 @@ router.post('/traffic-analysis', async (req, res) => {
 
         const isRouteMode = destLat != null && destLon != null && destLat !== '' && destLon !== '';
         let routeData = null;
-        let queryAreaStr = '';
         let searchRadiusMeters = 0;
         let routeGeoJsonCoordsList = [];
 
@@ -494,7 +479,8 @@ router.post('/traffic-analysis', async (req, res) => {
         if (isRouteMode) {
             destLatN = parseFloat(destLat);
             destLonN = parseFloat(destLon);
-            if (!Number.isFinite(destLatN) || !Number.isFinite(destLonN)) {
+            if (!Number.isFinite(destLatN) || !Number.isFinite(destLonN) ||
+                Math.abs(destLatN) > 90 || Math.abs(destLonN) > 180) {
                 return res.status(400).json({ success: false, error: 'Invalid destination coordinates' });
             }
         }
@@ -502,6 +488,7 @@ router.post('/traffic-analysis', async (req, res) => {
         let roadsQuery;
         let trafficSignalsQuery;
         let otherInfraQuery;
+        let radiusQuery;
         let isLiteCorridor = false;
         let useChunkedRouteSignals = false;
         let routeChunkedSampleCoords = null;
@@ -554,33 +541,21 @@ router.post('/traffic-analysis', async (req, res) => {
             console.log(`Analyzing radius around (${latN}, ${lonN}) with radius ${radiusMi} miles (${Math.round(searchRadiusMeters)} m)`);
             const queryAreaStr = `(around:${searchRadiusMeters},${latN},${lonN})`;
 
-            roadsQuery = `
-      [out:json][timeout:60];
-      way["highway"~"${HIGHWAY_ROAD_RE}"]${queryAreaStr};
-      out body;
-    `;
-
-            trafficSignalsQuery = `
+            radiusQuery = `
       [out:json][timeout:35];
       (
+        way["highway"~"${HIGHWAY_ROAD_RE}"]${queryAreaStr};
         node["highway"="traffic_signals"]${queryAreaStr};
         node["crossing"="traffic_signals"]${queryAreaStr};
         way["highway"="traffic_signals"]${queryAreaStr};
         way["crossing"="traffic_signals"]${queryAreaStr};
-      );
-      out center;
-    `;
-
-            otherInfraQuery = `
-      [out:json][timeout:45];
-      (
         node["highway"="bus_stop"]${queryAreaStr};
         node["railway"="station"]${queryAreaStr};
         way["amenity"="parking"]${queryAreaStr};
         way["bridge"="yes"]["highway"]${queryAreaStr};
         way["tunnel"="yes"]["highway"]${queryAreaStr};
       );
-      out body;
+      out body center;
     `;
         }
 
@@ -641,39 +616,23 @@ router.post('/traffic-analysis', async (req, res) => {
                 }
             }
         } else {
-            console.log('Fetching OSM data (roads, then traffic signals, then other infra)...');
-            if (roadsQuery) {
-                roadElements = await queryOverpassWithRetry(roadsQuery, 8, 0);
-                roadElements = dedupeOverpassElements(roadElements);
-            }
-            await sleep(400);
-            signalElements = await queryOverpassWithRetry(trafficSignalsQuery, 8, 0);
-            signalElements = dedupeOverpassElements(signalElements);
-            if (signalElements.length === 0) {
-                const bb = bboxAroundPoint(latN, lonN, searchRadiusMeters);
-                const bboxStr = `(${bb.south},${bb.west},${bb.north},${bb.east})`;
-                const trafficSignalsBboxQuery = `
-      [out:json][timeout:35];
-      (
-        node["highway"="traffic_signals"]${bboxStr};
-        node["crossing"="traffic_signals"]${bboxStr};
-        way["highway"="traffic_signals"]${bboxStr};
-        way["crossing"="traffic_signals"]${bboxStr};
-      );
-      out center;
-    `;
-                console.log('Traffic-signal around-query returned 0 elements; retrying with bbox fallback...');
-                signalElements = await queryOverpassWithRetry(trafficSignalsBboxQuery, 8, 0);
-            }
-            await sleep(400);
-            if (otherInfraQuery) {
-                otherInfraElements = await queryOverpassWithRetry(otherInfraQuery, 8, 0);
-                otherInfraElements = dedupeOverpassElements(otherInfraElements);
-            }
+            const elements = dedupeOverpassElements(await queryOverpassWithRetry(radiusQuery, 5));
+            const roadTypes = new RegExp(HIGHWAY_ROAD_RE);
+            roadElements = elements.filter(({ type, tags }) =>
+                type === 'way' && roadTypes.test(tags?.highway ?? '')
+            );
+            signalElements = elements.filter(({ tags }) =>
+                tags?.highway === 'traffic_signals' || tags?.crossing === 'traffic_signals'
+            );
+            otherInfraElements = elements.filter(({ type, tags }) =>
+                (type === 'node' && (tags?.highway === 'bus_stop' || tags?.railway === 'station')) ||
+                (type === 'way' && (tags?.amenity === 'parking' ||
+                    (tags?.highway && (tags.bridge === 'yes' || tags.tunnel === 'yes'))))
+            );
         }
 
-        const infraElements = signalElements.concat(otherInfraElements);
-        const allElements = roadElements.concat(infraElements);
+        const infraElements = dedupeOverpassElements(signalElements.concat(otherInfraElements));
+        const allElements = dedupeOverpassElements(roadElements.concat(infraElements));
         console.log(
             `Retrieved ${roadElements.length} road ways, ${signalElements.length} traffic-signal nodes, ${otherInfraElements.length} other infra elements`
         );

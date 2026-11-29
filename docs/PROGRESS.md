@@ -79,3 +79,11 @@ The user directed the flagship experience to a separate route and asked to prese
 - The viewer now loads overlapping windows during travel and plays Ann Arbor routes beyond the starting scene. The browser completed a live 1.562 km route and verified automatic Drone loading. [Implementation and verification](REALWORLD_SIMULATION.md#directional-scene-loading-and-longer-routes)
 
 **Next step.** Replace repeated whole-window reconstruction with reusable geographic mesh tiles and measure memory and handoff performance over long sessions. Keep that work in RealWorld.
+
+## Companion apps · Local verification
+
+- All five companion links opened in the same Chrome tab and Back returned to SherpAI. The copied apps ran together from the root launcher. The SherpAI build and all 39 regression tests passed.
+- A2 confirmed-building GeoJSON imports now read sequence state correctly. All 186 frontend tests and 260 backend tests passed. Backend write tests used a disposable PostGIS database.
+- CV Scan defaults to SAM 3 and shows the selected engine's failure when a model is unavailable. An uploaded test image returned a real detection response. ThermalPredict rendered a thermal image with its local checkpoint. CV Scan's Street View import requires a Google key, and SMP U-Net requires its own checkpoint.
+- Traffic GeoAI serves both the analysis and contacts frontends. Radius analysis now requests mapped infrastructure in one Overpass query. A live downtown Ann Arbor check returned 116 features and 40 signals. Mirror retries still affect response time.
+- NDC country selection and tool navigation have stronger text contrast. The NDC suite passed 376 unit tests and 31 browser tests, with one configured skip in each suite.

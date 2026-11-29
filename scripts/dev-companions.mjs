@@ -73,12 +73,7 @@ const tools = {
       }),
     ]),
   traffic: async () => {
-    const [code] = await start("traffic-geoai", "npm", [
-      "--prefix",
-      "frontend/traffic",
-      "run",
-      "build",
-    ]);
+    const [code] = await start("traffic-geoai", "npm", ["run", "build:companion"]);
     if (stopping) return [null];
     if (code !== 0) throw new Error("Traffic GeoAI build failed");
     return start("traffic-geoai", "npm", ["start"], { PORT: "8184" });

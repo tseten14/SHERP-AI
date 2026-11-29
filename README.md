@@ -48,7 +48,7 @@ npm run dev:companions -- a2 satellite thermal traffic
 npm run dev:ndc
 ```
 
-The launcher reserves API ports 8111 and 8112 for A2, 8100 for CV Scan, 8101 for ThermalPredict, and 8789 for NDC. Traffic serves its built frontend and API together on port 8184 and requires local MongoDB. A2 uses its own private PostGIS socket. If you have an A2 database to carry over, back up the original and restore it into the copy before opening the editor.
+The launcher reserves API ports 8111 and 8112 for A2, 8100 for CV Scan, 8101 for ThermalPredict, and 8789 for NDC. Traffic builds and serves both Traffic Insights and Geocoded Database with its API on port 8184. Install dependencies in both Traffic frontend packages and run local MongoDB before launching. A2 uses its own private PostGIS socket. If you have an A2 database to carry over, back up the original and restore it into the copy before opening the editor.
 
 Additional model checkpoints, datasets outside the source trees, local database files, and credentials are runtime inputs. For CV Scan Street View, supply `GOOGLE_STREET_VIEW_API_KEY` in the launch environment. For A2 SAM 3 and ThermalPredict, configure model checkpoints as described in the respective setup guides. See [the web environment example](apps/web/.env.example) for optional hosted URL overrides.
 
