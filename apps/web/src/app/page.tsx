@@ -39,35 +39,6 @@ export default function Home() {
         <FeaturedProjects />
         <MapFeature />
       </section>
-      <section className="studio-band section">
-        <div className="wrap pilot-band">
-          <div>
-            <h2>Start with one area and one decision.</h2>
-            <p>
-              Bring a map layer, energy dataset or policy document. We can
-              define a review method and a handoff your team can inspect.
-            </p>
-            <Link className="button primary" href="/contact">
-              Discuss a pilot
-            </Link>
-          </div>
-          <ul className="link-list">
-            <li>
-              <Link href="/audiences/government">
-                Government and energy agencies
-              </Link>
-            </li>
-            <li>
-              <Link href="/audiences/development">
-                Development organizations
-              </Link>
-            </li>
-            <li>
-              <Link href="/audiences/mapping">Mapping and GIS teams</Link>
-            </li>
-          </ul>
-        </div>
-      </section>
     </>
   );
 }

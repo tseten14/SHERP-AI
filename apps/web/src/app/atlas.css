@@ -448,17 +448,6 @@
 .case-plate p {
   max-width: 30rem;
 }
-.pilot-band {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 2rem 4rem;
-  background: #1e3428;
-  border: 1px solid #6f8876;
-  padding: clamp(1.3rem, 4.5vw, 4.5rem);
-}
-.pilot-band h2 {
-  max-width: 17ch;
-}
 
 @media (max-width: 850px) {
   .atlas-hero-inner {
@@ -486,8 +475,7 @@
 }
 @media (max-width: 570px) {
   .project-gallery,
-  .case-plate,
-  .pilot-band {
+  .case-plate {
     grid-template-columns: 1fr;
   }
   .atlas-hero-inner {
