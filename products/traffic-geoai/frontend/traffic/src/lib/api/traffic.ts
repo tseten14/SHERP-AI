@@ -69,8 +69,8 @@ export interface TrafficResponse {
 export async function analyzeTraffic(
   lat: number,
   lon: number,
-  destLat?: number,
-  destLon?: number,
+  destLat?: number | string,
+  destLon?: number | string,
   radiusMiles: number = 0.1
 ): Promise<TrafficResponse> {
   try {

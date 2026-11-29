@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
+import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
+import { setWorkerUrl } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import 'leaflet.heat'; // Import the heatmap plugin
 import { POIMarker, RouteData } from '@/lib/api/traffic';
 import { filterPoisWithinRadiusMiles } from '@/lib/geo';
+
+setWorkerUrl(workerUrl);
 
 /** Leaflet expects [lat, lng]. Decode is normally lat-first; swap if any vertex has invalid latitude magnitude. */
 function normalizeRouteLatLngs(coords: [number, number][] | undefined): L.LatLngExpression[] {
@@ -71,13 +77,12 @@ export function MapView({
       center: center,
       zoom: 11,
       zoomControl: true,
+      maxZoom: 20,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      subdomains: 'abcd',
-      maxZoom: 20,
+    maplibreGL({
+      style: 'https://tiles.openfreemap.org/styles/positron',
+      interactive: false,
     }).addTo(map);
 
     layersRef.current = L.layerGroup().addTo(map);
@@ -192,7 +197,6 @@ export function MapView({
       if (poiDisplayMode === 'heatmap') {
         const heatData = poisForMap.map((poi) => [poi.lat, poi.lon, 1] as [number, number, number]);
 
-        // @ts-expect-error leaflet.heat extends L
         heatLayerRef.current = L.heatLayer(heatData, {
           radius: 24,
           blur: 30,
