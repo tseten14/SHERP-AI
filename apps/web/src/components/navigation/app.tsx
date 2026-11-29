@@ -1227,6 +1227,17 @@ export default function NavigationApp() {
                   >
                     ThermalPredict AI
                   </a>
+                  <a
+                    className="nav-realworld-link"
+                    href={
+                      process.env.NEXT_PUBLIC_TRAFFIC_GEOAI_URL ||
+                      "http://127.0.0.1:8084/traffic/"
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Traffic GeoAI
+                  </a>
                 </>
               )}
             </Fragment>

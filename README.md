@@ -43,6 +43,15 @@ VITE_API_URL=http://127.0.0.1:8001 npm --prefix frontend run dev -- --host 127.0
 
 Set `NEXT_PUBLIC_THERMALPREDICT_URL` in the SherpAI web environment to link to another ThermalPredict demo address.
 
+**Traffic GeoAI** sits immediately after ThermalPredict AI and opens the `Traffic-GeoAI` app in a new browser tab. After installing that project's dependencies and starting its local MongoDB, run these commands from the Traffic GeoAI project root. The project serves its built Traffic UI and API together on port 8084.
+
+```sh
+npm --prefix frontend/traffic run build
+PORT=8084 npm start
+```
+
+Set `NEXT_PUBLIC_TRAFFIC_GEOAI_URL` in the SherpAI web environment to link to another Traffic GeoAI address.
+
 **NDC Data Explorer** sits next to MAP in the main site navigation. The full tracked source snapshot from NDC commit `ef2c96a` lives in `products/ndc-data-explorer` with its own dependency lock, frontend, API, tests, documentation and bundled data. The copy excludes local credentials, Git metadata, dependencies and runtime output. The original checkout remains separate.
 
 ```sh

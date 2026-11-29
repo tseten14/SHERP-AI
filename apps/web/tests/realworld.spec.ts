@@ -347,6 +347,14 @@ test("independent world loads, supports flying, walking, driving and route playb
     "href",
     process.env.NEXT_PUBLIC_THERMALPREDICT_URL || "http://127.0.0.1:8083/demo",
   );
+  const traffic = modes.locator(":scope > *").nth(5);
+  await expect(traffic).toHaveText("Traffic GeoAI");
+  await expect(traffic).toHaveAttribute("target", "_blank");
+  await expect(traffic).toHaveAttribute(
+    "href",
+    process.env.NEXT_PUBLIC_TRAFFIC_GEOAI_URL ||
+      "http://127.0.0.1:8084/traffic/",
+  );
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
 });
