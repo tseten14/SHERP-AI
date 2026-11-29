@@ -30,7 +30,7 @@ Open `/maps/realworld-simulation` for the separate 3D world, with Overview, Dron
 
 ## Companion tools
 
-The companion apps live under `products/`. Their links open at `/tools/<project>` in the SherpAI workspace. Use the workspace toolbar to switch projects or return to Map and RealWorld Simulation. Each workspace embeds its companion's existing interface and offers a same-tab standalone link. The local apps use dedicated loopback ports and can run alongside the original checkouts.
+The companion apps live under `products/`. Their links open at `/tools/<project>` in the SherpAI workspace. Use the workspace toolbar to switch projects or return to Map and RealWorld Simulation. Each workspace embeds its companion's interface. The local apps use dedicated loopback ports and can run alongside the original checkouts.
 
 | App                    | Source directory                                | Local URL                        | Launcher name |
 | ---------------------- | ----------------------------------------------- | -------------------------------- | ------------- |

@@ -57,11 +57,6 @@ export default async function ToolPage(props: Props) {
     <section className="companion-workspace" aria-labelledby="workspace-title">
       <div className="workspace-toolbar sherp-bar">
         <h1 id="workspace-title">{app.label}</h1>
-        {ready && (
-          <a href={href} className="workspace-direct sherp-nav-link">
-            Open standalone
-          </a>
-        )}
         <nav aria-label="Project workspace">
           <a href="/map" className="sherp-nav-link">
             Map

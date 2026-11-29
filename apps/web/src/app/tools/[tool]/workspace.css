@@ -24,9 +24,8 @@ body:has(.companion-workspace) > .site-footer {
 
 .workspace-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.25rem 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
   padding: 0.6rem clamp(0.6rem, 2vw, 1.5rem);
 }
 
@@ -37,7 +36,6 @@ body:has(.companion-workspace) > .site-footer {
 }
 
 .workspace-toolbar nav {
-  grid-column: 1 / -1;
   display: flex;
   gap: 0.2rem;
   overflow-x: auto;
@@ -48,12 +46,6 @@ body:has(.companion-workspace) > .site-footer {
 .workspace-toolbar a {
   flex: none;
   white-space: nowrap;
-}
-
-.workspace-toolbar .workspace-direct {
-  grid-column: 2;
-  grid-row: 1;
-  border: 1px solid hsl(var(--sherp-dark-line));
 }
 
 .workspace-frame {
