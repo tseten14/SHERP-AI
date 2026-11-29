@@ -1,7 +1,6 @@
 .nav-app {
   background: var(--color-surface);
   color: #18271e;
-  border-bottom: 1px solid #adbcae;
 }
 .nav-bar {
   min-height: 62px;
@@ -113,7 +112,7 @@
   width: 100%;
 }
 .nav-style {
-  top: 1rem;
+  top: 72px;
   right: 1rem;
   display: flex;
   align-items: end;
@@ -469,11 +468,11 @@
 /* Let the sheet scroll independently so its controls cannot push the map header off screen. */
 body:has(.nav-app) {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
 }
-body:has(.nav-app) > .site-footer {
+body:has(.nav-app) > :is(.site-header, .site-footer) {
   display: none;
 }
 body:has(.nav-app) > main {

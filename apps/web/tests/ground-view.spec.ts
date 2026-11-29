@@ -9,6 +9,32 @@ test.use({
   },
 });
 
+test("the map toolbar is the only header and the map fills the viewport", async ({
+  page,
+}) => {
+  await page.goto("/map");
+  const toolbar = page.getByRole("navigation", { name: "Map modes" });
+  const map = page.getByLabel("Interactive map of Ann Arbor");
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 375, height: 812 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(page.locator("body > .site-header")).toBeHidden();
+    await expect(page.locator("body > .site-footer")).toBeHidden();
+    await expect(toolbar).toBeVisible();
+    await expect(
+      toolbar.getByRole("link", { name: "Traffic GeoAI" }),
+    ).toHaveAttribute("href", "/tools/traffic-geoai");
+    await expect
+      .poll(() => map.boundingBox())
+      .toMatchObject({
+        y: 0,
+        height: viewport.height,
+      });
+  }
+});
+
 test("opens simulated ground view from the homepage MAP card", async ({
   page,
 }) => {

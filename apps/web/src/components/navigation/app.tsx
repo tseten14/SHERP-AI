@@ -71,13 +71,19 @@ const streetChasePitch = 58;
 const streetPixelBudget = 1_600_000;
 
 function resizeMap(map: CityMap, street: boolean) {
-  const container = map.getContainer();
-  const pixels = Math.max(1, container.clientWidth * container.clientHeight);
-  const ratio = Math.min(
-    window.devicePixelRatio || 1,
-    2,
-    street ? Math.sqrt(streetPixelBudget / pixels) : Infinity,
-  );
+  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  if (street) {
+    const container = map.getContainer();
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+    const budgetRatio = Math.sqrt(streetPixelBudget / (width * height));
+    // MapLibre rounds each backing-store dimension to the nearest pixel.
+    ratio = Math.min(
+      ratio,
+      Math.floor(width * budgetRatio) / width,
+      Math.floor(height * budgetRatio) / height,
+    );
+  }
   if (map.getPixelRatio() !== ratio) map.setPixelRatio(ratio);
   else map.resize();
 }
