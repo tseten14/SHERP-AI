@@ -2,6 +2,21 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+test("the site header appears only on the homepage", async ({ page }) => {
+  await page.goto("/");
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(navigation).toBeVisible();
+  await navigation.getByRole("link", { name: "Work", exact: true }).click();
+  await expect(page).toHaveURL("/work");
+  await expect(navigation).toHaveCount(0);
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "SHERP-AI home" })
+    .click();
+  await expect(page).toHaveURL("/");
+  await expect(navigation).toBeVisible();
+});
+
 test("visitor sees the offer, opens work, and finds the sources and limits", async ({
   page,
 }) => {

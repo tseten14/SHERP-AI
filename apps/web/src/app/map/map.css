@@ -472,7 +472,7 @@ body:has(.nav-app) {
   height: 100dvh;
   overflow: hidden;
 }
-body:has(.nav-app) > :is(.site-header, .site-footer) {
+body:has(.nav-app) > .site-footer {
   display: none;
 }
 body:has(.nav-app) > main {

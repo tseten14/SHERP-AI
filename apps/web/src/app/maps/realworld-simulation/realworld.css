@@ -1,7 +1,7 @@
 body:has(.rw-shell) {
   overflow: hidden;
 }
-body:has(.rw-shell) > :is(.site-header, .site-footer) {
+body:has(.rw-shell) > .site-footer {
   display: none;
 }
 .rw-shell {
