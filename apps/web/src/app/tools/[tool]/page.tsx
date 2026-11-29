@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { companions, companionUrl, localhostAlias } from "@/lib/companion-apps";
 import { pageMetadata } from "@/lib/site";
+import { RetryLocalService } from "./retry-local-service";
 import "./workspace.css";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,7 @@ export default async function ToolPage(props: Props) {
   const host = (await headers()).get("host") ?? "";
   const alias =
     url && /^localhost(?::\d+)?$/i.test(host) && localhostAlias(app, url);
+  const localWorkspace = /^(localhost|127\.0\.0\.1)(?::\d+)?$/i.test(host);
   const href = alias ? alias.href : url?.href;
 
   return (
@@ -93,13 +95,18 @@ export default async function ToolPage(props: Props) {
         />
       ) : (
         <div className="workspace-unavailable">
+          {url && localWorkspace && <RetryLocalService />}
           <h2>
             {url ? "Local service unavailable" : "Invalid project address"}
           </h2>
           {url ? (
             <p>
-              Start the project from the SherpAI repository, then try again.
-              <code>npm run dev:companions -- {app.launcher}</code>
+              {localWorkspace
+                ? "This tool may still be starting. To start it separately, run this command from the SHERP-AI repository."
+                : "This workspace needs a hosted address for the project."}
+              {localWorkspace && (
+                <code>npm run dev:companions -- {app.launcher}</code>
+              )}
             </p>
           ) : (
             <p>Set a valid HTTP or HTTPS address for this project.</p>

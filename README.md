@@ -40,7 +40,7 @@ The companion apps live under `products/`. Their links open at `/tools/<project>
 | Traffic GeoAI          | [traffic-geoai](products/traffic-geoai)         | `http://127.0.0.1:8184/traffic/` | `traffic`     |
 | NDC Data Explorer      | [ndc-data-explorer](products/ndc-data-explorer) | `http://127.0.0.1:8086`          | `ndc`         |
 
-Follow the copied projects' setup guides before launching. From the SherpAI root, run `npm run dev:companions` to start them all, or pass names after `--` to start a subset. Run `npm run dev` or `npm run dev:local` in another terminal for SherpAI.
+After completing the companion setup guides, run `npm run dev` from the SHERP-AI root to start the main site and all five tools together. Use `npm run dev:local` to also start the map's PostGIS database. To run only the main site, use `npm run dev --workspace=@sherpai/web`. Use the companion launcher to run individual tools without starting another copy of the main site.
 
 ```sh
 npm run dev:companions -- a2 satellite thermal traffic

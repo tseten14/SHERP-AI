@@ -2,15 +2,14 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
-const products = new URL("../products/", import.meta.url);
-const processes = new Set();
+const root = new URL("../", import.meta.url);
+const products = new URL("products/", root);
+const groups = new Map();
 const useProcessGroups = process.platform !== "win32";
 let stopping = false;
 
-function stop(signal = "SIGTERM") {
-  if (stopping) return;
-  stopping = true;
-  for (const child of processes) {
+function stopGroup(group, signal = "SIGTERM") {
+  for (const child of group) {
     try {
       if (useProcessGroups) process.kill(-child.pid, signal);
       else child.kill(signal);
@@ -20,19 +19,26 @@ function stop(signal = "SIGTERM") {
   }
 }
 
-function start(directory, command, args, env = {}) {
+function stop(signal) {
+  if (stopping) return;
+  stopping = true;
+  for (const group of groups.values()) stopGroup(group, signal);
+}
+
+function start(group, directory, command, args, env = {}) {
   const child = spawn(command, args, {
     cwd: fileURLToPath(new URL(directory, products)),
     env: { ...process.env, ...env },
     stdio: "inherit",
     detached: useProcessGroups,
   });
-  if (child.pid) processes.add(child);
-  child.once("exit", () => processes.delete(child));
-  return once(child, "exit");
+  if (child.pid) group.add(child);
+  const exited = once(child, "exit");
+  child.once("close", () => group.delete(child));
+  return exited;
 }
 
-function vite(directory, port, env) {
+function vite(start, directory, port, env) {
   return start(
     directory,
     "npm",
@@ -41,7 +47,7 @@ function vite(directory, port, env) {
   );
 }
 
-function uvicorn(directory, python, port) {
+function uvicorn(start, directory, python, port) {
   return start(directory, python, [
     "-m",
     "uvicorn",
@@ -54,7 +60,7 @@ function uvicorn(directory, python, port) {
 }
 
 const tools = {
-  a2: () =>
+  a2: (start) =>
     start("a2-footprints", "npm", ["run", "dev", "--", "--port", "8181"], {
       REVIEW_API_PORT: "8111",
       SAM3_PORT: "8112",
@@ -67,19 +73,26 @@ const tools = {
         .filter(Boolean)
         .join(","),
     }),
-  satellite: () =>
+  satellite: (start) =>
     Promise.race([
-      uvicorn("cv-scan-satellite/backend", "venv/bin/python", "8100"),
-      vite("cv-scan-satellite/frontend", "8182", { CV_SCAN_API_PORT: "8100" }),
+      uvicorn(start, "cv-scan-satellite/backend", "venv/bin/python", "8100"),
+      vite(start, "cv-scan-satellite/frontend", "8182", {
+        CV_SCAN_API_PORT: "8100",
+      }),
     ]),
-  thermal: () =>
+  thermal: (start) =>
     Promise.race([
-      uvicorn("thermalpredict-ai/backend", "../.venv/bin/python", "8101"),
-      vite("thermalpredict-ai/frontend", "8183", {
+      uvicorn(
+        start,
+        "thermalpredict-ai/backend",
+        "../.venv/bin/python",
+        "8101",
+      ),
+      vite(start, "thermalpredict-ai/frontend", "8183", {
         THERMALPREDICT_API_PORT: "8101",
       }),
     ]),
-  traffic: async () => {
+  traffic: async (start) => {
     const [code] = await start("traffic-geoai", "npm", [
       "run",
       "build:companion",
@@ -88,31 +101,61 @@ const tools = {
     if (code !== 0) throw new Error("Traffic GeoAI build failed");
     return start("traffic-geoai", "npm", ["start"], { PORT: "8184" });
   },
-  ndc: () => start("ndc-data-explorer", "node", ["scripts/dev_sherpai.mjs"]),
+  ndc: (start) =>
+    start("ndc-data-explorer", "node", ["scripts/dev_sherpai.mjs"]),
 };
 
-const requested = process.argv.slice(2);
+const [option, ...args] = process.argv.slice(2);
+const web =
+  option === "--dev-web" ? "dev" : option === "--start-web" ? "start" : null;
+const requested = web ? [] : process.argv.slice(2);
 const selected = requested.length
   ? [...new Set(requested)]
   : Object.keys(tools);
+
+async function launch(name, run) {
+  const group = new Set();
+  groups.set(name, group);
+  try {
+    const [code, signal] = await run(start.bind(null, group));
+    if (stopping) return;
+    if (name === "SHERP-AI") {
+      process.exitCode = code ?? 1;
+    } else {
+      throw new Error("exited with " + (signal ?? "status " + code));
+    }
+  } catch (error) {
+    if (!stopping) {
+      console.error(name + ": " + error.message);
+      if (!web || name === "SHERP-AI") process.exitCode = 1;
+    }
+  } finally {
+    stopGroup(group);
+    groups.delete(name);
+    if (name === "SHERP-AI") stop();
+  }
+}
+
 if (selected.some((name) => !Object.hasOwn(tools, name))) {
   console.error("Choose from " + Object.keys(tools).join(", "));
   process.exitCode = 1;
 } else {
   process.once("SIGINT", () => stop("SIGINT"));
   process.once("SIGTERM", () => stop("SIGTERM"));
-  try {
-    await Promise.all(
-      selected.map(async (name) => {
-        const [code] = await tools[name]();
-        if (!stopping) throw new Error(name + " exited with status " + code);
-      }),
+
+  const running = selected.map((name) => launch(name, tools[name]));
+  if (web) {
+    running.push(
+      launch("SHERP-AI", (start) =>
+        start("..", "npm", [
+          "run",
+          web,
+          "--workspace=@sherpai/web",
+          "--",
+          ...args,
+        ]),
+      ),
     );
-  } catch (error) {
-    if (!stopping) {
-      console.error(error.message);
-      process.exitCode = 1;
-      stop();
-    }
   }
+  await Promise.all(running);
 }

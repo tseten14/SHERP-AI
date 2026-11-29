@@ -168,12 +168,10 @@ switch (action) {
     await start();
     process.exitCode = await new Promise<number>((resolve, reject) => {
       spawn(
-        "npm",
+        process.execPath,
         [
-          "run",
-          action === "dev" ? "dev" : "start",
-          "--workspace=@sherpai/web",
-          "--",
+          "scripts/dev-companions.mjs",
+          action === "dev" ? "--dev-web" : "--start-web",
           "--hostname",
           "127.0.0.1",
           ...args,
