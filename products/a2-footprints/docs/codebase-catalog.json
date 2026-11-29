@@ -1,0 +1,848 @@
+{
+  "groups": [
+    {
+      "title": "Browser entry and configuration",
+      "description": "Starts the Ann Arbor workspace and shared map defaults.",
+      "files": [
+        {
+          "path": "frontend/src/App.boot.test.tsx",
+          "purpose": "Checks App boot behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/App.selection.test.tsx",
+          "purpose": "Checks App selection behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/App.tsx",
+          "purpose": "Connects the map, tool panels, building selection, shared data, imports, and exports for one area."
+        },
+        {
+          "path": "frontend/src/AreaApp.tsx",
+          "purpose": "Chooses the correct area before any child starts loading data; changing areas starts a new workspace."
+        },
+        {
+          "path": "frontend/src/areas.ts",
+          "purpose": "Lists available study areas and their map, coordinate, schema, and reference-data settings."
+        },
+        {
+          "path": "frontend/src/config.ts",
+          "purpose": "Defines shared defaults, service addresses, paths, map styling, and scan/filter settings."
+        },
+        {
+          "path": "frontend/src/main.tsx",
+          "purpose": "Starts the browser app, its routes, global styling, and loading screens."
+        },
+        {
+          "path": "frontend/src/types.ts",
+          "purpose": "Defines the shapes of data passed between parts of the application so mistakes can be caught before running."
+        },
+        {
+          "path": "frontend/src/vite-env.d.ts",
+          "purpose": "Declares the browser build-time environment fields and Vite import support for TypeScript."
+        }
+      ]
+    },
+    {
+      "title": "Browser feature logic",
+      "description": "Coordinates scan tools, review queue, grid review, and layer state.",
+      "files": [
+        {
+          "path": "frontend/src/hooks/useBatchScanFeed.ts",
+          "purpose": "Polls the batch-scanner progress file and updates the map as overnight work finishes."
+        },
+        {
+          "path": "frontend/src/hooks/useCityLayers.test.ts",
+          "purpose": "Automated tests for useCityLayers.test.ts."
+        },
+        {
+          "path": "frontend/src/hooks/useCityLayers.ts",
+          "purpose": "Loads Ann Arbor city grid, baseline, and QA comparison layers for the map."
+        },
+        {
+          "path": "frontend/src/hooks/useGridReview.test.ts",
+          "purpose": "Checks useGridReview behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/hooks/useGridReview.ts",
+          "purpose": "Loads grid cells and their review progress, selects cells, and saves cell status changes."
+        },
+        {
+          "path": "frontend/src/hooks/useReviewQueue.test.ts",
+          "purpose": "Checks useReviewQueue behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/hooks/useReviewQueue.ts",
+          "purpose": "Manages pending-building review, keyboard shortcuts, optimistic decisions, and undo."
+        },
+        {
+          "path": "frontend/src/hooks/useScanTools.test.ts",
+          "purpose": "Checks useScanTools behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/hooks/useScanTools.ts",
+          "purpose": "Runs Square, Multi, Paint now, Paint later, and Points. Paint now saves confirmed roofs. Paint later stores pins and later saves pending roofs without recoloring the cell."
+        },
+        {
+          "path": "frontend/src/hooks/useSharedSync.test.ts",
+          "purpose": "Checks useSharedSync behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/hooks/useSharedSync.ts",
+          "purpose": "Refreshes the browser when another reviewer changes the shared database."
+        },
+        {
+          "path": "frontend/src/hooks/useSidebarMode.test.ts",
+          "purpose": "Checks useSidebarMode behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/hooks/useSidebarMode.ts",
+          "purpose": "Remembers which sidebar mode is active and switches it to suit the selected tool."
+        }
+      ]
+    },
+    {
+      "title": "Browser pages and map shell",
+      "description": "Full-page views and map-adjacent UI.",
+      "files": [
+        {
+          "path": "frontend/src/components/arcgis.css",
+          "purpose": "Defines the arcgis layout, colors, typography, and responsive presentation."
+        },
+        {
+          "path": "frontend/src/components/ArcGisGuidePage.tsx",
+          "purpose": "Explains how to load exported confirmed buildings into ArcGIS Pro."
+        },
+        {
+          "path": "frontend/src/components/CodebaseGuide.tsx",
+          "purpose": "Searchable in-app catalog backed by docs/codebase-catalog.json."
+        },
+        {
+          "path": "frontend/src/components/ConfirmDialog.test.tsx",
+          "purpose": "Checks ConfirmDialog behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/components/ConfirmDialog.tsx",
+          "purpose": "Asks for an explicit decision before an operation changes many buildings or removes data."
+        },
+        {
+          "path": "frontend/src/components/database.css",
+          "purpose": "Defines the database layout, colors, typography, and responsive presentation."
+        },
+        {
+          "path": "frontend/src/components/DatabasePage.tsx",
+          "purpose": "Displays downloadable datasets, their columns, household-frame freshness, and recent review history."
+        },
+        {
+          "path": "frontend/src/components/documentation.css",
+          "purpose": "Defines the documentation layout, colors, typography, and responsive presentation."
+        },
+        {
+          "path": "frontend/src/components/DocumentationPage.tsx",
+          "purpose": "Shows user and developer guides inside the browser with a table of contents."
+        },
+        {
+          "path": "frontend/src/components/FootprintMap.selection.test.tsx",
+          "purpose": "Checks MolokaiMap selection behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/components/FootprintMap.tsx",
+          "purpose": "Draws satellite imagery, building layers, scan grid, and city-specific overlays."
+        },
+        {
+          "path": "frontend/src/components/FootprintMap.viewport.test.tsx",
+          "purpose": "Checks MolokaiMap viewport behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/components/Icon.tsx",
+          "purpose": "Draws consistent button icons without depending on platform-specific emoji."
+        },
+        {
+          "path": "frontend/src/components/MapChrome.tsx",
+          "purpose": "Shows map overlays such as API connection errors, review shortcuts, and panel reopen controls."
+        },
+        {
+          "path": "frontend/src/components/ReviewActivityPanel.test.tsx",
+          "purpose": "Checks reviewer filtering, live client updates, pagination, failed refreshes, and stale-response guards in the shared activity panel."
+        },
+        {
+          "path": "frontend/src/components/ReviewActivityPanel.tsx",
+          "purpose": "Shows shared reviewer activity with a reviewer filter, live polling, and older pages; distinguishes full building history from latest saved marks."
+        }
+      ]
+    },
+    {
+      "title": "Map rendering helpers",
+      "description": "Leaflet helpers for styled GeoJSON, scale bar, and navigation.",
+      "files": [
+        {
+          "path": "frontend/src/components/map/MapNavigation.test.tsx",
+          "purpose": "Checks MapNavigation behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/components/map/MapNavigation.tsx",
+          "purpose": "Moves the map for explicit navigation commands while keeping routine selection updates from moving the camera."
+        },
+        {
+          "path": "frontend/src/components/map/MapScale.test.tsx",
+          "purpose": "Checks scale-bar creation and cleanup when the map mounts and unmounts."
+        },
+        {
+          "path": "frontend/src/components/map/MapScale.tsx",
+          "purpose": "Adds a metric scale bar to the map for judging building size."
+        },
+        {
+          "path": "frontend/src/components/map/StyledGeoJSON.tsx",
+          "purpose": "Updates the appearance of existing map shapes without rebuilding the whole layer."
+        }
+      ]
+    },
+    {
+      "title": "Tool and review panels",
+      "description": "Sidebar cards for scan, review, layers, and exports.",
+      "files": [
+        {
+          "path": "frontend/src/components/sidebar/CoveragePanel.tsx",
+          "purpose": "Summarizes scan coverage and the amount of work still remaining."
+        },
+        {
+          "path": "frontend/src/components/sidebar/DuplicateReviewPanel.tsx",
+          "purpose": "Finds overlapping confirmed pairs in the current map view for merge review."
+        },
+        {
+          "path": "frontend/src/components/sidebar/EditFootprintsPanel.test.tsx",
+          "purpose": "Checks EditFootprintsPanel behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/components/sidebar/EditFootprintsPanel.tsx",
+          "purpose": "Shows selected buildings and provides merge, delete, and clear-selection controls."
+        },
+        {
+          "path": "frontend/src/components/sidebar/EntrancePanel.tsx",
+          "purpose": "Submits a street-view image for optional entrance detection."
+        },
+        {
+          "path": "frontend/src/components/sidebar/GridCellPicker.test.tsx",
+          "purpose": "Checks GridCellPicker behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/components/sidebar/GridCellPicker.tsx",
+          "purpose": "Jumps to a saved grid cell using its row/column identifier."
+        },
+        {
+          "path": "frontend/src/components/sidebar/GridReviewActionsPanel.tsx",
+          "purpose": "Marks the selected cell purple (AI reviewed), green (approved), yellow (needs community review), or light blue (community reviewed)."
+        },
+        {
+          "path": "frontend/src/components/sidebar/GridReviewPanel.test.tsx",
+          "purpose": "Checks GridReviewPanel behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/components/sidebar/GridReviewPanel.tsx",
+          "purpose": "Shows green, purple, yellow, and light-blue counts, plus cell navigation and a shortcut to the section actions."
+        },
+        {
+          "path": "frontend/src/components/sidebar/JobsStrip.tsx",
+          "purpose": "Lists active scan/paint jobs and offers cancellation for queued work."
+        },
+        {
+          "path": "frontend/src/components/sidebar/LayersExportPanel.tsx",
+          "purpose": "Controls visible layers, including manually added roofs waiting for approval, plus grid review, imports, and downloads."
+        },
+        {
+          "path": "frontend/src/components/sidebar/ReviewQueuePanel.tsx",
+          "purpose": "Shows pending buildings, review decisions, sorting, focus, and review history."
+        },
+        {
+          "path": "frontend/src/components/sidebar/ScanToolsPanel.tsx",
+          "purpose": "Shows Paint now, Paint later, and the other map tools, plus placed pins, busy messages, and failed-save retry controls."
+        },
+        {
+          "path": "frontend/src/components/sidebar/SidebarModeTabs.tsx",
+          "purpose": "Switches the left sidebar between Scan, Review, and Layers."
+        },
+        {
+          "path": "frontend/src/components/sidebar/StudyLayersPanel.tsx",
+          "purpose": "Toggles city scan grid, baseline, and QA overlays on the map."
+        }
+      ]
+    },
+    {
+      "title": "Browser API and data helpers",
+      "description": "HTTP clients, geometry helpers, and export/import utilities.",
+      "files": [
+        {
+          "path": "frontend/src/lib/apiClient.test.ts",
+          "purpose": "Checks apiClient behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/apiClient.ts",
+          "purpose": "Adds the study-area and reviewer headers to requests and translates failures into readable messages."
+        },
+        {
+          "path": "frontend/src/lib/circleSelect.test.ts",
+          "purpose": "Checks that each part of a multi-part footprint can be lassoed on its own."
+        },
+        {
+          "path": "frontend/src/lib/circleSelect.ts",
+          "purpose": "Checks which building outlines intersect the circle drawn for multi-selection."
+        },
+        {
+          "path": "frontend/src/lib/confirmedExport.test.ts",
+          "purpose": "Checks confirmedExport behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/confirmedExport.ts",
+          "purpose": "Converts confirmed footprints to the stable fields used by downloads and dataset previews."
+        },
+        {
+          "path": "frontend/src/lib/detectionsApi.paint.test.ts",
+          "purpose": "Checks detectionsApi paint behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/detectionsApi.test.ts",
+          "purpose": "Checks detectionsApi behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/detectionsApi.ts",
+          "purpose": "Calls building, paint, edit, coverage, and export endpoints; Paint retries a lost preview ticket once."
+        },
+        {
+          "path": "frontend/src/lib/eraseSafety.test.ts",
+          "purpose": "Checks eraseSafety behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/exportSchemas.ts",
+          "purpose": "Explains each exported column and generates downloadable field dictionaries."
+        },
+        {
+          "path": "frontend/src/lib/geo.ts",
+          "purpose": "Converts scan distances and map bounds between meters and longitude/latitude."
+        },
+        {
+          "path": "frontend/src/lib/gridCellStyle.test.ts",
+          "purpose": "Checks grid-cell colors and selected-cell transparency across review states."
+        },
+        {
+          "path": "frontend/src/lib/gridCellStyle.ts",
+          "purpose": "Paints a scanned cell green, purple, yellow, or light blue, and clears the fill when the Select tool is inspecting it."
+        },
+        {
+          "path": "frontend/src/lib/gridReviewApi.test.ts",
+          "purpose": "Checks gridReviewApi behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/gridReviewApi.ts",
+          "purpose": "Calls the section-review endpoints and translates database progress into grid states."
+        },
+        {
+          "path": "frontend/src/lib/importConfirmedGeoJSON.test.ts",
+          "purpose": "Checks importConfirmedGeoJSON behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/importConfirmedGeoJSON.ts",
+          "purpose": "Validates imported confirmed-building files and preserves database building identifiers."
+        },
+        {
+          "path": "frontend/src/lib/jobsApi.test.ts",
+          "purpose": "Checks jobsApi behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/jobsApi.ts",
+          "purpose": "Submits slow jobs, polls their tickets, reports progress, and handles lost, failed, or cancelled jobs."
+        },
+        {
+          "path": "frontend/src/lib/layerScope.test.ts",
+          "purpose": "Checks layerScope behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/layerScope.ts",
+          "purpose": "Chooses between loading the full building layer and loading only the current map view."
+        },
+        {
+          "path": "frontend/src/lib/loadGeoJSON.ts",
+          "purpose": "Loads static reference layers and falls back gracefully if a file is unavailable."
+        },
+        {
+          "path": "frontend/src/lib/mapStyleTouch.test.ts",
+          "purpose": "Checks mapStyleTouch behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/mapStyleTouch.ts",
+          "purpose": "Finds only the shapes whose selection/review styling needs to change."
+        },
+        {
+          "path": "frontend/src/lib/paintLaterApi.ts",
+          "purpose": "Saves, lists, and closes Paint-later roof pins. Does not start segmentation or change a cell's color."
+        },
+        {
+          "path": "frontend/src/lib/reviewApi.ts",
+          "purpose": "Calls the older candidate-review and household-frame endpoints."
+        },
+        {
+          "path": "frontend/src/lib/reviewerId.test.ts",
+          "purpose": "Checks reviewerId behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/reviewerId.ts",
+          "purpose": "Stores a local reviewer label and attaches it to changes so the audit trail can identify the actor."
+        },
+        {
+          "path": "frontend/src/lib/reviewQueue.test.ts",
+          "purpose": "Checks reviewQueue behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/lib/reviewQueue.ts",
+          "purpose": "Calculates queue transitions without involving the browser, network, or database."
+        },
+        {
+          "path": "frontend/src/lib/scanApi.ts",
+          "purpose": "Submits scan squares and requests confirmed results when the map tools ask for them."
+        }
+      ]
+    },
+    {
+      "title": "Optional browser chat",
+      "description": "Natural-language agent UI and map action bridge.",
+      "files": [
+        {
+          "path": "frontend/src/agent/agent.test.ts",
+          "purpose": "Checks agent behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/agent/AgentActionsProvider.tsx",
+          "purpose": "Makes the map actions available to the chat panel through React context."
+        },
+        {
+          "path": "frontend/src/agent/AgentActivityFeed.tsx",
+          "purpose": "Displays the agent action history and lets readers collapse it."
+        },
+        {
+          "path": "frontend/src/agent/AgentConfirmCard.tsx",
+          "purpose": "Displays an agent operation that is waiting for the reviewer to approve or reject it."
+        },
+        {
+          "path": "frontend/src/agent/agentContext.ts",
+          "purpose": "Builds the map snapshot sent with a chat request, including selected buildings and active tools."
+        },
+        {
+          "path": "frontend/src/agent/AgentInput.tsx",
+          "purpose": "Handles typed chat requests, suggested prompts, sending, and stopping a response."
+        },
+        {
+          "path": "frontend/src/agent/agentMarkdown.tsx",
+          "purpose": "Safely displays the supported basic formatting inside assistant messages."
+        },
+        {
+          "path": "frontend/src/agent/AgentMessageList.tsx",
+          "purpose": "Shows conversation messages, streaming text, and pending action confirmations."
+        },
+        {
+          "path": "frontend/src/agent/AgentPanel.tsx",
+          "purpose": "Connects the chat display to the latest map context and available map actions."
+        },
+        {
+          "path": "frontend/src/agent/agentStorage.ts",
+          "purpose": "Saves and restores the chat session identifier in browser storage."
+        },
+        {
+          "path": "frontend/src/agent/suggestedPrompts.ts",
+          "purpose": "Provides example questions and requests for the optional agent panel."
+        },
+        {
+          "path": "frontend/src/agent/types.ts",
+          "purpose": "Defines the shapes of data passed between parts of the application so mistakes can be caught before running."
+        },
+        {
+          "path": "frontend/src/agent/useAgentActions.ts",
+          "purpose": "Translates agent requests into the same guarded map operations used by the visible controls."
+        },
+        {
+          "path": "frontend/src/agent/useAgentChat.cancel.test.ts",
+          "purpose": "Checks useAgentChat cancel behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "frontend/src/agent/useAgentChat.ts",
+          "purpose": "Reads streaming chat events, runs client map tools, resumes the conversation, and handles cancellation."
+        }
+      ]
+    },
+    {
+      "title": "Agent backend",
+      "description": "OpenAI/Anthropic tool-calling session handler.",
+      "files": [
+        {
+          "path": "backend/pipeline/agent/__init__.py",
+          "purpose": "Marks this folder as a Python package and exposes its public entry points."
+        },
+        {
+          "path": "backend/pipeline/agent/executor.py",
+          "purpose": "Checks an agent tool request, protects writes, and runs database tools or returns a browser map action."
+        },
+        {
+          "path": "backend/pipeline/agent/llm_anthropic.py",
+          "purpose": "Adapts the optional Anthropic fallback provider to the common agent conversation format."
+        },
+        {
+          "path": "backend/pipeline/agent/llm.py",
+          "purpose": "Converts provider messages/tool calls into the common conversation format; OpenAI is the primary adapter."
+        },
+        {
+          "path": "backend/pipeline/agent/prompts.py",
+          "purpose": "Builds agent instructions using available tools and the current map context."
+        },
+        {
+          "path": "backend/pipeline/agent/router.py",
+          "purpose": "Exposes agent streaming endpoints and manages tool execution, confirmation, continuation, and cancellation."
+        },
+        {
+          "path": "backend/pipeline/agent/schemas.py",
+          "purpose": "Validates chat requests, map snapshots, tool results, and saved agent session records."
+        },
+        {
+          "path": "backend/pipeline/agent/session.py",
+          "purpose": "Caches chat sessions and persists them in the correct area schema with pending actions and cancellation state."
+        },
+        {
+          "path": "backend/pipeline/agent/tools.py",
+          "purpose": "Defines agent tool names, input schemas, and which actions run on the server or in the browser."
+        }
+      ]
+    },
+    {
+      "title": "Review API and persistence",
+      "description": "FastAPI routes, PostGIS writes, and CV model adapters.",
+      "files": [
+        {
+          "path": "backend/pipeline/ai_review.py",
+          "purpose": "Shared Claude vision helpers for building and duplicate QA scripts."
+        },
+        {
+          "path": "backend/pipeline/ai_triage.py",
+          "purpose": "Offline batch: Claude second opinion on confirmed detections."
+        },
+        {
+          "path": "backend/pipeline/api_security.py",
+          "purpose": "Checks API keys, area names, allowed origins, request sizes, and per-client rate limits."
+        },
+        {
+          "path": "backend/pipeline/areas.py",
+          "purpose": "Lists available study areas and their map, coordinate, schema, and reference-data settings."
+        },
+        {
+          "path": "backend/pipeline/attribute_table.py",
+          "purpose": "Queries bounded metadata/counts and checks row revisions under transaction locks."
+        },
+        {
+          "path": "backend/pipeline/city_geometry.py",
+          "purpose": "Ann Arbor boundary, metric projection, and grid cell math."
+        },
+        {
+          "path": "backend/pipeline/city_scan.py",
+          "purpose": "Iterates 500 m grid cells and persists SAM 3 scan results into PostGIS."
+        },
+        {
+          "path": "backend/pipeline/config.py",
+          "purpose": "Defines shared defaults, service addresses, paths, map styling, and scan/filter settings."
+        },
+        {
+          "path": "backend/pipeline/db.py",
+          "purpose": "Opens pooled Postgres connections, binds each request to its area, and blocks writes to unintended local copies."
+        },
+        {
+          "path": "backend/pipeline/dedup_confirmed.py",
+          "purpose": "Offline duplicate detection merge and Claude pair review."
+        },
+        {
+          "path": "backend/pipeline/enumerate_frame.py",
+          "purpose": "Builds the household frame, keeps house ids stable and non-geographic, and marks whether each building sits in a community-reviewed cell."
+        },
+        {
+          "path": "backend/pipeline/export_confirmed.py",
+          "purpose": "GeoPackage, GDB, GeoJSON, and CSV export writers used by the API."
+        },
+        {
+          "path": "backend/pipeline/grid_cells.py",
+          "purpose": "Creates the shared row/column grid and locates coordinates within its cells."
+        },
+        {
+          "path": "backend/pipeline/imagery.py",
+          "purpose": "Fetches NAIP/Esri imagery crops clipped to the city boundary for scanning."
+        },
+        {
+          "path": "backend/pipeline/import_confirmed.py",
+          "purpose": "Validates and merges uploaded confirmed-building GeoJSON."
+        },
+        {
+          "path": "backend/pipeline/job_queue.py",
+          "purpose": "Runs scan/paint work in background threads, limits queue size, and retains results temporarily in memory."
+        },
+        {
+          "path": "backend/pipeline/models/__init__.py",
+          "purpose": "Marks this folder as a Python package and exposes its public entry points."
+        },
+        {
+          "path": "backend/pipeline/models/base.py",
+          "purpose": "Defines the shared model input/output contract and converts pixel outlines into map coordinates."
+        },
+        {
+          "path": "backend/pipeline/models/cvscan_remote.py",
+          "purpose": "Sends images to the separate model service and parses its detected outlines."
+        },
+        {
+          "path": "backend/pipeline/models/registry.py",
+          "purpose": "Maps model names to their adapters; the visible map uses SAM 3 and alternate adapters remain registered."
+        },
+        {
+          "path": "backend/pipeline/review_activity.py",
+          "purpose": "Reads shared building audit history and latest section, community, and Paint later records with reviewer filtering and cursor pagination."
+        },
+        {
+          "path": "backend/pipeline/review_api.py",
+          "purpose": "Defines the web endpoints for health, scans, paint, review, grid progress, exports, and frame rebuilds."
+        },
+        {
+          "path": "backend/pipeline/scan_store.py",
+          "purpose": "Saves scans and review decisions, keeps audit history, prevents duplicates, and calculates coverage/statistics."
+        }
+      ]
+    },
+    {
+      "title": "Backend tests",
+      "description": "pytest modules guarding API, scans, exports, and safety rules.",
+      "files": [
+        {
+          "path": "backend/pipeline/tests/__init__.py",
+          "purpose": "Marks this folder as a Python package and exposes its public entry points."
+        },
+        {
+          "path": "backend/pipeline/tests/conftest.py",
+          "purpose": "Creates a uniquely named test schema, resets data between tests, and refuses non-local database targets."
+        },
+        {
+          "path": "backend/pipeline/tests/helpers.py",
+          "purpose": "Creates small reproducible building geometries and test database rows."
+        },
+        {
+          "path": "backend/pipeline/tests/test_agent_continue.py",
+          "purpose": "Checks agent continue behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_agent_tools.py",
+          "purpose": "Checks agent tools behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_ai_qa_sql.py",
+          "purpose": "Checks that offline QA reads and writes PostGIS instead of leftover SQLite statements."
+        },
+        {
+          "path": "backend/pipeline/tests/test_ann_arbor.py",
+          "purpose": "Backend integration/unit test module."
+        },
+        {
+          "path": "backend/pipeline/tests/test_api_security.py",
+          "purpose": "Checks api security behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_data_safety.py",
+          "purpose": "Checks data safety behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_db_errors.py",
+          "purpose": "Checks db errors behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_detection_audit.py",
+          "purpose": "Checks detection audit behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_detection_cache.py",
+          "purpose": "Checks that cached footprint outlines refresh after geometry or status changes, repeated transaction edits, rollbacks, and reused detection IDs."
+        },
+        {
+          "path": "backend/pipeline/tests/test_detection_summary.py",
+          "purpose": "Checks detection summary behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_enumerate_overlap.py",
+          "purpose": "Checks enumerate overlap behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_export_confirmed_csv.py",
+          "purpose": "Checks export confirmed csv behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_export_confirmed_gdb.py",
+          "purpose": "Checks export confirmed gdb behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_frame_and_audit_api.py",
+          "purpose": "Checks frame and audit api behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_frame_stability.py",
+          "purpose": "Checks frame stability behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_grid_cells.py",
+          "purpose": "Checks grid cells behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_grid_review.py",
+          "purpose": "Checks grid review behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_import_confirmed.py",
+          "purpose": "Checks import confirmed behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_job_queue.py",
+          "purpose": "Checks job queue behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_merge_status_guard.py",
+          "purpose": "Checks merge status guard behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_paint_later.py",
+          "purpose": "Checks that a Paint-later pin can be saved and closed without changing a cell's green or light-blue status."
+        },
+        {
+          "path": "backend/pipeline/tests/test_scan_store_accuracy.py",
+          "purpose": "Checks scan store accuracy behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_shared_database.py",
+          "purpose": "Checks shared database behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_stats_performance.py",
+          "purpose": "Checks stats performance behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_tag_multipolygon.py",
+          "purpose": "Checks tag multipolygon behavior, including regressions that should not return after a change."
+        },
+        {
+          "path": "backend/pipeline/tests/test_undo_scan.py",
+          "purpose": "Checks undo scan behavior, including regressions that should not return after a change."
+        }
+      ]
+    },
+    {
+      "title": "SAM 3 model service",
+      "description": "Separate process that runs SAM 3 inference on imagery crops.",
+      "files": [
+        {
+          "path": "backend/model_service/app.py",
+          "purpose": "SAM 3 model worker module."
+        },
+        {
+          "path": "backend/model_service/sam3_service.py",
+          "purpose": "SAM 3 model worker module."
+        }
+      ]
+    },
+    {
+      "title": "Scripts and operations",
+      "description": "Development launchers, database tools, scans, and QA.",
+      "files": [
+        {
+          "path": "scripts/checks/check_history.py",
+          "purpose": "Scans git history for forbidden blobs and possible credentials."
+        },
+        {
+          "path": "scripts/checks/sync_codebase_docs.mjs",
+          "purpose": "Keeps FILE_REFERENCE.md and API_REFERENCE.md aligned with JSON catalogs."
+        },
+        {
+          "path": "scripts/data/export_dataset.py",
+          "purpose": "Exports confirmed footprints to GeoJSON, GPKG, or CSV without the UI."
+        },
+        {
+          "path": "scripts/data/fetch_baseline.py",
+          "purpose": "Downloads Microsoft building footprints for baseline comparison."
+        },
+        {
+          "path": "scripts/data/fetch_boundary.py",
+          "purpose": "Downloads Census TIGER and writes the city boundary GeoJSON."
+        },
+        {
+          "path": "scripts/database/backup_database.py",
+          "purpose": "Creates a compressed backup of the local ann_arbor database."
+        },
+        {
+          "path": "scripts/database/local_postgres.py",
+          "purpose": "Starts and manages the project-owned local PostgreSQL + PostGIS instance."
+        },
+        {
+          "path": "scripts/database/migrate_database.py",
+          "purpose": "Applies Supabase SQL migrations to a hosted database."
+        },
+        {
+          "path": "scripts/dev/dev-model.sh",
+          "purpose": "Starts the local SAM 3 Uvicorn worker with MPS-friendly defaults."
+        },
+        {
+          "path": "scripts/dev/dev.sh",
+          "purpose": "Starts local Postgres, review API, SAM 3 worker, and Vite dev server."
+        },
+        {
+          "path": "scripts/dev/setup.sh",
+          "purpose": "Creates Python venv, installs pipeline deps, and runs npm ci for the frontend."
+        },
+        {
+          "path": "scripts/dev/test-backend.sh",
+          "purpose": "Runs pytest against backend/pipeline/tests."
+        },
+        {
+          "path": "scripts/lib/load_env.sh",
+          "purpose": "Sources repo-root .env for maintenance shell scripts."
+        },
+        {
+          "path": "scripts/load_settings.py",
+          "purpose": "Loads .env and adds backend/pipeline to sys.path for nested CLI scripts."
+        },
+        {
+          "path": "scripts/qa/run_ai_qa.sh",
+          "purpose": "Runs dedup_confirmed.py then ai_triage.py for offline Claude QA."
+        },
+        {
+          "path": "scripts/scan/scan_city.py",
+          "purpose": "CLI for sample cells, baseline-gap rescan, or operator-approved full-city scan."
+        }
+      ]
+    },
+    {
+      "title": "Database schema",
+      "description": "SQL migrations and reviewer-role grants for hosted Postgres.",
+      "files": [
+        {
+          "path": "supabase/migrations/20261122232428_ann_arbor_footprints.sql",
+          "purpose": "Defines the a2_footprints PostGIS schema for Ann Arbor."
+        },
+        {
+          "path": "supabase/reviewer_role.sql",
+          "purpose": "Project source for reviewer_role.sql."
+        }
+      ]
+    },
+    {
+      "title": "Frontend build and styling",
+      "description": "Global CSS, Vite config, and test setup.",
+      "files": [
+        {
+          "path": "frontend/src/index.css",
+          "purpose": "Global styles for the review workspace, map overlays, and sidebar."
+        },
+        {
+          "path": "frontend/src/test/setup.ts",
+          "purpose": "Vitest DOM setup shared by frontend unit tests."
+        },
+        {
+          "path": "frontend/vite.config.ts",
+          "purpose": "Vite dev server, API proxy to port 8011, and Vitest configuration."
+        }
+      ]
+    }
+  ]
+}

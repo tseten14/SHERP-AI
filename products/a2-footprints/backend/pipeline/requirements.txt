@@ -1,0 +1,43 @@
+# =============================================================================
+# Python dependencies for backend/pipeline (review API + offline GIS scripts)
+#
+# What: Package list installed into backend/pipeline/venv
+# Why: Pins the geospatial + FastAPI stack the pipeline and review API need.
+# How:  cd backend/pipeline && python3.11 -m venv venv && pip install -r requirements.txt
+# Note: Use Python 3.11 or 3.12 — geopandas/fiona wheels often lag on 3.14.
+# =============================================================================
+
+-c security-constraints.txt
+
+# Geospatial stack (use Python 3.11 or 3.12 — wheels for 3.14 may not exist yet)
+geopandas>=0.14
+pyogrio>=0.7.2
+shapely>=2.0
+pyproj>=3.6
+fiona>=1.9
+requests>=2.31
+tqdm>=4.66
+
+
+# Review API (Phase 3) — Postgres-backed review service
+fastapi>=0.109
+uvicorn[standard]>=0.27
+
+# Scan persistence (scan_store.py): moving from stdlib sqlite3 to Postgres/PostGIS
+# on Supabase. The old note here said PostGIS was deliberately avoided because one
+# machine ran the whole pipeline — that stopped being true once a second reviewer
+# needed to work the queue at the same time, which a SQLite file on one laptop
+# cannot support. Geometry math stays in shapely (EPSG:32617) for now; only
+# storage and the spatial index move.
+psycopg[binary,pool]>=3.2
+
+# Image-surface filters in review_api (vegetation / open-field heuristics).
+pillow>=10.0
+numpy>=1.26
+
+# Claude-vision QA assist (ai_review.py, ai_triage.py, dedup_confirmed.py) —
+# second-opinion classification of confirmed detections and duplicate pairs.
+# Needs ANTHROPIC_API_KEY in .env.
+anthropic>=0.110
+openai>=1.68.0
+pytest

@@ -188,7 +188,7 @@ test("independent world loads, supports flying, walking, driving and route playb
     header.getByRole("link", { name: "RealWorld Simulation" }),
   ).toHaveCount(0);
   const ndc = header.getByRole("link", { name: "NDC Data Explorer" });
-  await expect(ndc).toHaveAttribute("target", "_blank");
+  await expect(ndc).not.toHaveAttribute("target", "_blank");
   expect(await header.locator("a").allTextContents()).toEqual(
     expect.arrayContaining(["MAP", "NDC Data Explorer"]),
   );
@@ -332,28 +332,32 @@ test("independent world loads, supports flying, walking, driving and route playb
   await expect(simulator).toHaveAttribute("href", pathname);
   const a2 = modes.locator(":scope > *").nth(2);
   await expect(a2).toHaveText("A2 Building Footprints");
-  await expect(a2).toHaveAttribute("target", "_blank");
+  await expect(a2).not.toHaveAttribute("target", "_blank");
+  await expect(a2).toHaveAttribute(
+    "href",
+    process.env.NEXT_PUBLIC_CV_A2_URL || "http://127.0.0.1:8181",
+  );
   const satellite = modes.locator(":scope > *").nth(3);
   await expect(satellite).toHaveText("CV Scan Satellite");
-  await expect(satellite).toHaveAttribute("target", "_blank");
+  await expect(satellite).not.toHaveAttribute("target", "_blank");
   await expect(satellite).toHaveAttribute(
     "href",
-    process.env.NEXT_PUBLIC_CV_SCAN_SATELLITE_URL || "http://127.0.0.1:8082",
+    process.env.NEXT_PUBLIC_CV_SCAN_SATELLITE_URL || "http://127.0.0.1:8182",
   );
   const thermal = modes.locator(":scope > *").nth(4);
   await expect(thermal).toHaveText("ThermalPredict AI");
-  await expect(thermal).toHaveAttribute("target", "_blank");
+  await expect(thermal).not.toHaveAttribute("target", "_blank");
   await expect(thermal).toHaveAttribute(
     "href",
-    process.env.NEXT_PUBLIC_THERMALPREDICT_URL || "http://127.0.0.1:8083/demo",
+    process.env.NEXT_PUBLIC_THERMALPREDICT_URL || "http://127.0.0.1:8183/demo",
   );
   const traffic = modes.locator(":scope > *").nth(5);
   await expect(traffic).toHaveText("Traffic GeoAI");
-  await expect(traffic).toHaveAttribute("target", "_blank");
+  await expect(traffic).not.toHaveAttribute("target", "_blank");
   await expect(traffic).toHaveAttribute(
     "href",
     process.env.NEXT_PUBLIC_TRAFFIC_GEOAI_URL ||
-      "http://127.0.0.1:8084/traffic/",
+      "http://127.0.0.1:8184/traffic/",
   );
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);

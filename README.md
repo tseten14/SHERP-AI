@@ -30,36 +30,27 @@ Open `/maps/realworld-simulation` for the separate 3D world, with Overview, Dron
 
 ## Companion tools
 
-**A2 Building Footprints** sits immediately after RealWorld Simulation in the map toolbar. It opens the existing editor from `CV_BuildingFootprints_A2` in a new browser tab. Run that project's `npm run dev` to serve it at `http://127.0.0.1:5181`. Set `NEXT_PUBLIC_CV_A2_URL` in the SherpAI web environment to use another editor address.
+The companion apps live under `products/`. Their links open in the current browser tab. Use the browser's Back button to return to SherpAI. The local apps use dedicated loopback ports and can run alongside the original checkouts.
 
-**CV Scan Satellite** sits immediately after A2 Building Footprints and opens the separate `CV-Scan-Satellite` app in a new browser tab. From that project, run `npm --prefix frontend run dev -- --host 127.0.0.1 --port 8082 --strictPort` and start its FastAPI backend on port 8000 using its setup guide. Set `NEXT_PUBLIC_CV_SCAN_SATELLITE_URL` in the SherpAI web environment to use another address.
+| App                    | Source directory                                | Local URL                        | Launcher name |
+| ---------------------- | ----------------------------------------------- | -------------------------------- | ------------- |
+| A2 Building Footprints | [a2-footprints](products/a2-footprints)         | `http://127.0.0.1:8181`          | `a2`          |
+| CV Scan Satellite      | [cv-scan-satellite](products/cv-scan-satellite) | `http://127.0.0.1:8182`          | `satellite`   |
+| ThermalPredict AI      | [thermalpredict-ai](products/thermalpredict-ai) | `http://127.0.0.1:8183/demo`     | `thermal`     |
+| Traffic GeoAI          | [traffic-geoai](products/traffic-geoai)         | `http://127.0.0.1:8184/traffic/` | `traffic`     |
+| NDC Data Explorer      | [ndc-data-explorer](products/ndc-data-explorer) | `http://127.0.0.1:8086`          | `ndc`         |
 
-**ThermalPredict AI** sits immediately after CV Scan Satellite and opens the `thermalpredict-AI` demo in a new browser tab. Set up that project using its README, then start its backend on port 8001 and its frontend on port 8083 so both companion apps can run together. From the ThermalPredict project root, run these in separate terminals:
-
-```sh
-(cd backend && ../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8001)
-VITE_API_URL=http://127.0.0.1:8001 npm --prefix frontend run dev -- --host 127.0.0.1 --port 8083 --strictPort
-```
-
-Set `NEXT_PUBLIC_THERMALPREDICT_URL` in the SherpAI web environment to link to another ThermalPredict demo address.
-
-**Traffic GeoAI** sits immediately after ThermalPredict AI and opens the `Traffic-GeoAI` app in a new browser tab. After installing that project's dependencies and starting its local MongoDB, run these commands from the Traffic GeoAI project root. The project serves its built Traffic UI and API together on port 8084.
+Follow the copied projects' setup guides before launching. From the SherpAI root, run `npm run dev:companions` to start them all, or pass names after `--` to start a subset. Run `npm run dev` or `npm run dev:local` in another terminal for SherpAI.
 
 ```sh
-npm --prefix frontend/traffic run build
-PORT=8084 npm start
-```
-
-Set `NEXT_PUBLIC_TRAFFIC_GEOAI_URL` in the SherpAI web environment to link to another Traffic GeoAI address.
-
-**NDC Data Explorer** sits next to MAP in the main site navigation. The full tracked source snapshot from NDC commit `ef2c96a` lives in `products/ndc-data-explorer` with its own dependency lock, frontend, API, tests, documentation and bundled data. The copy excludes local credentials, Git metadata, dependencies and runtime output. The original checkout remains separate.
-
-```sh
-npm ci --prefix products/ndc-data-explorer
+npm run dev:companions -- a2 satellite thermal traffic
+# Equivalent standalone command for the NDC copy
 npm run dev:ndc
 ```
 
-The copy serves its UI at `http://127.0.0.1:8086` and proxies the API to loopback port 8789. The included launcher uses those dedicated ports so it can run alongside the original explorer. Set `NEXT_PUBLIC_NDC_EXPLORER_URL` to link to a separately hosted instance. [NDC source guide](products/ndc-data-explorer/README.md)
+The launcher reserves API ports 8111 and 8112 for A2, 8100 for CV Scan, 8101 for ThermalPredict, and 8789 for NDC. Traffic serves its built frontend and API together on port 8184 and requires local MongoDB. A2 uses its own private PostGIS socket. If you have an A2 database to carry over, back up the original and restore it into the copy before opening the editor.
+
+Additional model checkpoints, datasets outside the source trees, local database files, and credentials are runtime inputs. For CV Scan Street View, supply `GOOGLE_STREET_VIEW_API_KEY` in the launch environment. For A2 SAM 3 and ThermalPredict, configure model checkpoints as described in the respective setup guides. See [the web environment example](apps/web/.env.example) for optional hosted URL overrides.
 
 ## Repository map
 

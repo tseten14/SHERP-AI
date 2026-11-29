@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="6" fill="#0c0c0f"/>
+  <!-- RGB / thermal split: drone-style dual pane -->
+  <path d="M6 8h9v16H6V8z" fill="url(#g1)"/>
+  <path d="M17 8h9v16h-9V8z" fill="url(#g2)"/>
+  <defs>
+    <linearGradient id="g1" x1="6" y1="8" x2="15" y2="24" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#14532d"/>
+      <stop offset="0.5" stop-color="#22c55e"/>
+      <stop offset="1" stop-color="#064e3b"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="17" y1="24" x2="26" y2="8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4c1d95"/>
+      <stop offset="0.35" stop-color="#c026d3"/>
+      <stop offset="0.65" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#facc15"/>
+    </linearGradient>
+  </defs>
+</svg>

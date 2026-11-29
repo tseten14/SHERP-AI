@@ -1,0 +1,62 @@
+{
+  "lat_norm": {
+    "mean": -8.192330386637142e-14,
+    "std": 1.0
+  },
+  "lng_norm": {
+    "mean": -3.235689228515193e-14,
+    "std": 1.0
+  },
+  "temperature_2m": {
+    "mean": 28.44808612440191,
+    "std": 0.2865546404450252
+  },
+  "relative_humidity_2m": {
+    "mean": 60.0,
+    "std": 1.0
+  },
+  "total_cloud_cover": {
+    "mean": 20.0,
+    "std": 1.0
+  },
+  "wind_speed_10m": {
+    "mean": 5.0,
+    "std": 1.0
+  },
+  "direct_radiation": {
+    "mean": 800.0,
+    "std": 1.0
+  },
+  "diffuse_radiation": {
+    "mean": 100.0,
+    "std": 1.0
+  },
+  "weather_code": {
+    "mean": 0.0,
+    "std": 1.0
+  },
+  "hour_sin": {
+    "mean": 1.2246467991473532e-16,
+    "std": 1.0
+  },
+  "hour_cos": {
+    "mean": -1.0,
+    "std": 1.0
+  },
+  "doy_sin": {
+    "mean": -0.6979441547663434,
+    "std": 1.0
+  },
+  "doy_cos": {
+    "mean": -0.7161521883143935,
+    "std": 1.0
+  },
+  "wind_dir_sin": {
+    "mean": 1.2246467991473532e-16,
+    "std": 1.0
+  },
+  "wind_dir_cos": {
+    "mean": -1.0,
+    "std": 1.0
+  }
+}

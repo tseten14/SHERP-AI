@@ -1,0 +1,13 @@
+# Extra deps for thermalgen_end_to_end.ipynb (use backend venv or a dedicated venv)
+# pip install -r requirements-notebook.txt
+pandas>=2.0
+scikit-learn>=1.3
+opencv-python-headless>=4.8
+tifffile>=2023.7
+lpips>=0.1.4
+pytorch-msssim>=1.0
+matplotlib>=3.8
+torchmetrics>=1.0
+jupyter>=1.0
+nbconvert>=7.0
+ipykernel>=6.0

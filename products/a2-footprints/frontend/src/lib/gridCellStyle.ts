@@ -1,0 +1,114 @@
+/**
+ * Grid cell colours for the scanned-section overlay.
+ *
+ * What: Turns a cell's review state into a Leaflet fill and edge.
+ * Why: Reviewers need to tell four states apart while standing on the imagery.
+ *   Green is approved with no extra community review. Purple is AI reviewed and
+ *   still waiting for a person. Yellow, with a dashed edge, needs community
+ *   review. Light blue means community members have already reviewed it.
+ *   A community mark replaces green or purple so the cell cannot look "done"
+ *   and "waiting on the community" at the same time.
+ * Fits: Called by FootprintMap for every scanned cell. The Select tool passes
+ *   clearFill so the selected square keeps its colored edge but drops the tint,
+ *   which is what makes the roofs visible during a community walkthrough.
+ */
+
+import type { CommunityStatus, GridReviewState } from "./gridReviewApi";
+
+export interface GridCellPaint {
+  color: string;
+  weight: number;
+  fill: boolean;
+  fillColor: string;
+  fillOpacity: number;
+  /** Empty string clears a previous dash. Leaflet merges styles in place. */
+  dashArray: string;
+}
+
+const YELLOW_FILL = "#fbbf24";
+const YELLOW_STROKE = "#f59e0b";
+const BLUE_FILL = "#7dd3fc";
+const BLUE_STROKE = "#38bdf8";
+
+/**
+ * Paint one cell.
+ *
+ * `community` wins over `status`: a flagged or reviewed cell is yellow or light
+ * blue even when the underlying section is already green or purple.
+ * `clearFill` is only for the cell the Select tool is inspecting.
+ */
+export function gridCellPaint(
+  status: GridReviewState,
+  community: CommunityStatus | null,
+  active: boolean,
+  clearFill = false,
+): GridCellPaint {
+  const paint = basePaint(status, community, active);
+  if (!clearFill) return paint;
+  return { ...paint, fill: false, fillOpacity: 0 };
+}
+
+function basePaint(
+  status: GridReviewState,
+  community: CommunityStatus | null,
+  active: boolean,
+): GridCellPaint {
+  if (community === "reviewed") {
+    return {
+      color: BLUE_STROKE,
+      weight: 2.5,
+      fill: true,
+      fillColor: BLUE_FILL,
+      fillOpacity: 0.34,
+      dashArray: "",
+    };
+  }
+  if (community === "flagged") {
+    return {
+      color: YELLOW_STROKE,
+      weight: 2.5,
+      fill: true,
+      fillColor: YELLOW_FILL,
+      fillOpacity: active ? 0.42 : 0.48,
+      dashArray: "8 6",
+    };
+  }
+  if (status === "ai_reviewed") {
+    return {
+      color: "#c084fc",
+      weight: 2,
+      fill: !active,
+      fillColor: "#a855f7",
+      fillOpacity: active ? 0 : 0.16,
+      dashArray: "",
+    };
+  }
+  if (status === "complete") {
+    return {
+      color: "#86efac",
+      weight: 1.5,
+      fill: true,
+      fillColor: "#bbf7d0",
+      fillOpacity: 0.22,
+      dashArray: "",
+    };
+  }
+  if (active) {
+    return {
+      color: "#86efac",
+      weight: 1.5,
+      fill: false,
+      fillColor: YELLOW_FILL,
+      fillOpacity: 0,
+      dashArray: "",
+    };
+  }
+  return {
+    color: YELLOW_STROKE,
+    weight: 2,
+    fill: true,
+    fillColor: YELLOW_FILL,
+    fillOpacity: 0.14,
+    dashArray: "",
+  };
+}

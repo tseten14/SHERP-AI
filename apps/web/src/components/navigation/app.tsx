@@ -1198,10 +1198,8 @@ export default function NavigationApp() {
                     className="nav-realworld-link"
                     href={
                       process.env.NEXT_PUBLIC_CV_A2_URL ||
-                      "http://127.0.0.1:5181"
+                      "http://127.0.0.1:8181"
                     }
-                    target="_blank"
-                    rel="noopener noreferrer"
                   >
                     A2 Building Footprints
                   </a>
@@ -1209,10 +1207,8 @@ export default function NavigationApp() {
                     className="nav-realworld-link"
                     href={
                       process.env.NEXT_PUBLIC_CV_SCAN_SATELLITE_URL ||
-                      "http://127.0.0.1:8082"
+                      "http://127.0.0.1:8182"
                     }
-                    target="_blank"
-                    rel="noopener noreferrer"
                   >
                     CV Scan Satellite
                   </a>
@@ -1220,10 +1216,8 @@ export default function NavigationApp() {
                     className="nav-realworld-link"
                     href={
                       process.env.NEXT_PUBLIC_THERMALPREDICT_URL ||
-                      "http://127.0.0.1:8083/demo"
+                      "http://127.0.0.1:8183/demo"
                     }
-                    target="_blank"
-                    rel="noopener noreferrer"
                   >
                     ThermalPredict AI
                   </a>
@@ -1231,10 +1225,8 @@ export default function NavigationApp() {
                     className="nav-realworld-link"
                     href={
                       process.env.NEXT_PUBLIC_TRAFFIC_GEOAI_URL ||
-                      "http://127.0.0.1:8084/traffic/"
+                      "http://127.0.0.1:8184/traffic/"
                     }
-                    target="_blank"
-                    rel="noopener noreferrer"
                   >
                     Traffic GeoAI
                   </a>

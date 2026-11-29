@@ -1,0 +1,14 @@
+# Pin versions to match your PyTorch install where needed.
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+pillow>=10.0
+matplotlib>=3.8
+torch>=2.0
+torchvision>=0.15
+torchdiffeq>=0.2
+diffusers>=0.25
+huggingface-hub>=0.20
+pyyaml>=6.0
+torchmetrics>=1.0
+timm>=0.9

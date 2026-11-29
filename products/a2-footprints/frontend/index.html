@@ -1,0 +1,27 @@
+<!--
+  Ann Arbor Footprints — Building Footprint Review Map (HTML shell)
+
+  What: Minimal page scaffold: fonts, a single #root mount point, and the Vite
+  entry script. The visible UI is entirely rendered by React (see src/main.tsx).
+
+  Why: Browsers need a static HTML document; Vite injects/hot-reloads the TS bundle.
+
+  Fits: Multi-area tool for finding buildings missing from public map data —
+  satellite map + sidebar for scan, review, and export, scoped to whichever
+  area the user picks on the Choose Area screen (src/areas.ts).
+
+  Non-technical: This file is the empty picture frame; the app paints inside #root.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ann Arbor Footprints</title>
+    <meta name="theme-color" content="#14271f" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

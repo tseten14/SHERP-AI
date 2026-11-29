@@ -1,0 +1,14 @@
+{
+  "name": "cv-scan-satellite",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "lint": "npm --prefix frontend run lint",
+    "test": "npm --prefix frontend run test",
+    "backend": "npm --prefix frontend run backend",
+    "install:frontend": "npm --prefix frontend install"
+  }
+}
+

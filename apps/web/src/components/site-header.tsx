@@ -25,8 +25,6 @@ export function SiteHeader() {
               process.env.NEXT_PUBLIC_NDC_EXPLORER_URL ||
               "http://127.0.0.1:8086"
             }
-            target="_blank"
-            rel="noopener noreferrer"
           >
             NDC Data Explorer
           </a>

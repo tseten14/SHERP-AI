@@ -1,0 +1,52 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+.venv/
+**/__pycache__/
+backend/.venv
+backend/.matplotlib-cache/
+ML/checkpoints/
+ML/logs/
+ML/oof_preds/
+ML/test_preds/
+ML/submissions/
+ML/artifacts/
+backend/ml/checkpoints/
+backend/ml/logs/
+backend/ml/oof_preds/
+backend/ml/test_preds/
+backend/ml/submissions/
+backend/ml/artifacts/
+# Local dataset (large images, do not commit)
+ML/data/Train_2 2/Data/
+backend/ml/data/Train_2 2/Data/
+backend/Dataset/
+# Legacy / duplicate artifact dirs at repo root
+/artifacts/
+/checkpoints/
+/oof_preds/
+/test_preds/
+/submissions/
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+backend/package-lock.json
+backend/ml/ThermalGen/thermalgen_end_to_end_output.ipynb

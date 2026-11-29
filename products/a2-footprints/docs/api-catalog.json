@@ -1,0 +1,599 @@
+{
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "purpose": "Liveness + database readiness for the review UI.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sync-state",
+      "purpose": "Cheap change tokens so each open browser notices the other reviewer's edits.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "sync_state"
+    },
+    {
+      "method": "GET",
+      "path": "/api/models",
+      "purpose": "List footprint models the reviewer can select in the scan UI.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "list_models"
+    },
+    {
+      "method": "POST",
+      "path": "/api/scan",
+      "purpose": "Live CV scan, run on the request thread.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "scan"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detections",
+      "purpose": "Stored detections as GeoJSON (WGS84), filterable by review status and bbox.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "detections"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detections/summary",
+      "purpose": "Queue rows for one review status, without polygon geometry.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "detection_summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detections/{det_id}/history",
+      "purpose": "Everything that has ever happened to one detection, oldest first.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "detection_history"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detection-events",
+      "purpose": "Recent audit events across the shared Supabase detection_event table.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "detection_events"
+    },
+    {
+      "method": "GET",
+      "path": "/api/review-activity",
+      "purpose": "Shared reviewer activity: building history and latest section, community, and Paint later records, with reviewer filtering and cursor pagination.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "shared_review_activity"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detections/export/confirmed.gpkg",
+      "purpose": "Confirmed buildings as a GeoPackage — drag into ArcGIS Pro (Add Data).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "export_confirmed_gpkg"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detections/export/confirmed.gdb.zip",
+      "purpose": "Confirmed buildings as a zipped File Geodatabase (Esri-native For ArcGIS).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "export_confirmed_gdb_zip"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detections/export/confirmed",
+      "purpose": "Confirmed buildings export with ``?format=geojson|gpkg|gdb``.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "export_confirmed_by_format"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detections/export/confirmed.csv",
+      "purpose": "Download confirmed buildings as CSV (tabular columns only, no geometry).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "export_confirmed_csv"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/import",
+      "purpose": "Import a confirmed-buildings FeatureCollection from Download JSON.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "import_confirmed"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/{det_id}/confirm",
+      "purpose": "Mark one detection as a real building (reviewer approved).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "confirm_detection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/{det_id}/reject",
+      "purpose": "Mark one detection as a false positive (not a building).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "reject_detection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/{det_id}/restore",
+      "purpose": "Back to pending — undoes reject / erase mistakes.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "restore_detection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/confirm-batch",
+      "purpose": "Decide many at once. status defaults to confirmed (\"Accept all\"); rejected and",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "confirm_batch"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/erase",
+      "purpose": "Reject explicitly selected footprints and return the audit records needed to undo the change.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "erase_selected"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/undo-erase",
+      "purpose": "Restore the prior statuses recorded by an erase without overwriting later reviewer decisions.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "undo_erased"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/erase-circle",
+      "purpose": "Reject all pending/confirmed footprints whose centroid is inside the circle.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "erase_circle"
+    },
+    {
+      "method": "POST",
+      "path": "/api/scans/{scan_id}/undo",
+      "purpose": "Undo one persisted scan: drop its untouched detections and coverage footprint.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "undo_scan"
+    },
+    {
+      "method": "POST",
+      "path": "/api/paint",
+      "purpose": "Click-to-segment, run on the request thread (see /api/jobs/paint).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "paint"
+    },
+    {
+      "method": "POST",
+      "path": "/api/jobs/scan",
+      "purpose": "Queue a CV scan; returns immediately with a job id to poll.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "submit_scan_job"
+    },
+    {
+      "method": "POST",
+      "path": "/api/jobs/paint",
+      "purpose": "Queue a click-to-segment preview; returns immediately with a job id.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "submit_paint_job"
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/{job_id}",
+      "purpose": "Poll one job. Carries the result once done, or the failure once not.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "job_status"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/jobs/{job_id}",
+      "purpose": "Cancel a job that has not started yet.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "cancel_job"
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs",
+      "purpose": "Recent jobs, oldest first — a queue view for the UI and for debugging.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "list_jobs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/manual",
+      "purpose": "Persist a painted / hand-added footprint as pending (or confirmed).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "manual_detection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/merge",
+      "purpose": "Union 2+ pending or confirmed footprints into one polygon.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "merge_detections"
+    },
+    {
+      "method": "GET",
+      "path": "/api/coverage",
+      "purpose": "Union of every scanned area (GeoJSON, WGS84).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "coverage"
+    },
+    {
+      "method": "GET",
+      "path": "/api/coverage/remaining",
+      "purpose": "Island minus scanned areas — the \"not yet scanned\" overlay. Shrinks toward",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "coverage_remaining"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detection-stats",
+      "purpose": "Live counts for the persisted scan loop: pending / confirmed / rejected,",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "detection_stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai-review/building-checks",
+      "purpose": "Claude second-opinion verdicts on confirmed detections, joined with geometry.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "ai_building_checks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ai-review/duplicate-checks",
+      "purpose": "Claude verdicts on ambiguous close-together detection pairs.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "ai_duplicate_checks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai-review/building-checks/{det_id}/dismiss",
+      "purpose": "Human disagrees with an AI not_building/uncertain flag — keep the building.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "dismiss_building_check"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai-review/duplicate-checks/dismiss",
+      "purpose": "Human disagrees with a same_building/uncertain pair flag — keep both.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "dismiss_duplicate_check"
+    },
+    {
+      "method": "GET",
+      "path": "/api/candidates",
+      "purpose": "Batch-pipeline candidate footprints with human review status (legacy path).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "candidates"
+    },
+    {
+      "method": "POST",
+      "path": "/api/review",
+      "purpose": "Save or update a human decision on one batch-pipeline candidate.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "review"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stats",
+      "purpose": "Count batch-pipeline review decisions by status (legacy path).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/households",
+      "purpose": "The enumerated, stratified frame (Phase 4) as GeoJSON.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "households"
+    },
+    {
+      "method": "GET",
+      "path": "/api/frame-stats",
+      "purpose": "Household sampling frame counts by stratum (Phase 4 summary).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "frame_stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/frame/drift",
+      "purpose": "Rows from v_frame_drift — confirmed missing from frame or stale in frame.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "frame_drift"
+    },
+    {
+      "method": "GET",
+      "path": "/api/households.csv",
+      "purpose": "Download the study household CSV: house id, Strata, Latitude, Longitude, additional community review, then frame_key and source. Latitude and Longitude are text. additional community review is yes only for a light-blue cell.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "households_csv"
+    },
+    {
+      "method": "GET",
+      "path": "/api/hard-fn-status",
+      "purpose": "Persisted Hard-FN paint queue decisions (visited / no_structure).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "hard_fn_status_get"
+    },
+    {
+      "method": "POST",
+      "path": "/api/hard-fn-status",
+      "purpose": "Save visited or no-structure marks for the hard-miss QA queue.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "hard_fn_status_post"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ms-miss-status",
+      "purpose": "Persisted MS-miss paint queue decisions.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "ms_miss_status_get"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ms-miss-status",
+      "purpose": "Save progress marks for Microsoft footprints still missing a confirmed match.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "ms_miss_status_post"
+    },
+    {
+      "method": "GET",
+      "path": "/api/grid-review/sections",
+      "purpose": "Land-grid GeoJSON with human review status (pending|complete).",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_review_sections"
+    },
+    {
+      "method": "GET",
+      "path": "/api/grid-review/statuses",
+      "purpose": "Every non-pending cell's status, without the cell geometry.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_review_statuses"
+    },
+    {
+      "method": "GET",
+      "path": "/api/grid-review/with-buildings",
+      "purpose": "Land-grid cells that contain at least ``min_count`` confirmed buildings.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_review_with_buildings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/grid-review/summary",
+      "purpose": "Counts for Grid Review Mode progress HUD.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_review_summary"
+    },
+    {
+      "method": "GET",
+      "path": "/api/grid-review/next",
+      "purpose": "First unreviewed land section (stable cell_id order), or done=true.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_review_next"
+    },
+    {
+      "method": "POST",
+      "path": "/api/grid-review/sections/{cell_id}/complete",
+      "purpose": "Mark one grid section complete and return the next unreviewed cell.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_review_complete"
+    },
+    {
+      "method": "POST",
+      "path": "/api/grid-review/sections/{cell_id}/ai-reviewed",
+      "purpose": "Record AI review; the existing reviewer field keeps it purple until approval.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_review_ai_reviewed"
+    },
+    {
+      "method": "POST",
+      "path": "/api/grid-review/sections/{cell_id}/pending",
+      "purpose": "Undo section-complete — restore pending so the cell can be reviewed again.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_review_reopen"
+    },
+    {
+      "method": "POST",
+      "path": "/api/frame/rebuild",
+      "purpose": "Re-run enumerate_frame so household exports match live confirmed detections.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "frame_rebuild"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agent/chat",
+      "purpose": "Stream an agent turn as Server-Sent Events.",
+      "source": "backend/pipeline/agent/router.py",
+      "handler": "agent_chat"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agent/continue",
+      "purpose": "Resume agent turn after a deferred client tool completes.",
+      "source": "backend/pipeline/agent/router.py",
+      "handler": "agent_continue"
+    },
+    {
+      "method": "GET",
+      "path": "/api/agent/session/{session_id}",
+      "purpose": "Return the area-local saved chat state for restoring the browser panel.",
+      "source": "backend/pipeline/agent/router.py",
+      "handler": "get_agent_session"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/agent/session/{session_id}",
+      "purpose": "Delete the requested area-local conversation.",
+      "source": "backend/pipeline/agent/router.py",
+      "handler": "remove_agent_session"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agent/tools/invoke",
+      "purpose": "Debug endpoint: invoke a single tool without the LLM.",
+      "source": "backend/pipeline/agent/router.py",
+      "handler": "invoke_tool"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agent/confirm/{action_id}",
+      "purpose": "Execute or reject a pending destructive tool.",
+      "source": "backend/pipeline/agent/router.py",
+      "handler": "confirm_action"
+    },
+    {
+      "method": "POST",
+      "path": "/api/agent/cancel/{session_id}",
+      "purpose": "Cancel an in-flight agent turn.",
+      "source": "backend/pipeline/agent/router.py",
+      "handler": "agent_cancel"
+    },
+    {
+      "method": "POST",
+      "path": "/api/grid-review/sections/{cell_id}/community-flag",
+      "purpose": "Mark a grid cell for community review. The map draws it yellow. Clears a previous light-blue reviewed mark. Does not change green or purple completion.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_community_flag"
+    },
+    {
+      "method": "POST",
+      "path": "/api/grid-review/sections/{cell_id}/community-reviewed",
+      "purpose": "Mark a cell community reviewed. The map draws it light blue. Keeps who originally flagged it.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_community_reviewed"
+    },
+    {
+      "method": "POST",
+      "path": "/api/grid-review/sections/{cell_id}/community-clear",
+      "purpose": "Remove the community review mark without changing grid completion.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "grid_community_clear"
+    },
+    {
+      "method": "GET",
+      "path": "/api/paint-later",
+      "purpose": "List Paint-later pins. Does not start segmentation. queued still needs a run, failed can be retried, done already has a pending building.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "paint_later_list"
+    },
+    {
+      "method": "POST",
+      "path": "/api/paint-later",
+      "purpose": "Save one missing-roof click with its grid cell. Does not run the model and does not change the cell color.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "paint_later_add"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/paint-later/{point_id}",
+      "purpose": "Remove a Paint-later pin the reviewer no longer wants drawn. Cell status stays as it is.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "paint_later_delete"
+    },
+    {
+      "method": "POST",
+      "path": "/api/paint-later/{point_id}/save",
+      "source": "backend/pipeline/review_api.py",
+      "purpose": "Atomically save a queued roof as pending and close its pin. Concurrent saves and retries return the same building.",
+      "handler": "paint_later_save"
+    },
+    {
+      "method": "POST",
+      "path": "/api/paint-later/{point_id}/result",
+      "purpose": "Record that a pin was segmented into a pending building, or why it failed. Does not change grid colors.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "paint_later_result"
+    },
+    {
+      "method": "GET",
+      "path": "/api/detections/table",
+      "purpose": "Returns bounded, filtered/sorted footprint metadata, count, and optimistic revision tokens without geometry.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "detection_table"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/import-check",
+      "purpose": "Snapshots existing import IDs for revision-safe replacement after explicit confirmation.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "import_revision_check"
+    },
+    {
+      "method": "POST",
+      "path": "/api/jobs/scan-grid",
+      "purpose": "Background job that scans every unscanned 500 m city grid cell.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "submit_scan_grid_job"
+    },
+    {
+      "method": "GET",
+      "path": "/api/city-grid",
+      "purpose": "Returns the 500 m scan grid with per-cell scan status.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "city_grid"
+    },
+    {
+      "method": "GET",
+      "path": "/api/city-grid/progress",
+      "purpose": "Aggregate counts of scanned, failed, and remaining grid cells.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "city_grid_progress"
+    },
+    {
+      "method": "POST",
+      "path": "/api/city-grid/scan-next",
+      "purpose": "Scan the next visible unscanned grid cell in the current map view.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "city_grid_scan_next"
+    },
+    {
+      "method": "GET",
+      "path": "/api/baseline",
+      "purpose": "Microsoft baseline footprints for visual comparison.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "baseline_footprints"
+    },
+    {
+      "method": "GET",
+      "path": "/api/reference",
+      "purpose": "Optional reference layer metadata for the study area.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "reference_layer"
+    },
+    {
+      "method": "GET",
+      "path": "/api/qa/candidate-missing",
+      "purpose": "Baseline buildings with no overlapping confirmed detection.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "qa_candidate_missing"
+    },
+    {
+      "method": "GET",
+      "path": "/api/qa/baseline-gaps",
+      "purpose": "Grid cells where baseline coverage suggests missing scans.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "qa_baseline_gaps"
+    },
+    {
+      "method": "GET",
+      "path": "/api/qa/duplicate-pairs",
+      "purpose": "Confirmed detections with high overlap for human dedup review.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "qa_duplicate_pairs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/detections/{det_id}/split",
+      "purpose": "Split one footprint polygon along a reviewer-drawn line.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "split_detection"
+    },
+    {
+      "method": "POST",
+      "path": "/api/entrances/detect",
+      "purpose": "Optional street-view entrance segmentation request.",
+      "source": "backend/pipeline/review_api.py",
+      "handler": "entrances_detect"
+    }
+  ]
+}
