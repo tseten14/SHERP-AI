@@ -5,6 +5,7 @@ import {
   localhostAlias,
 } from "./src/lib/companion-apps";
 const nextConfig: NextConfig = {
+  devIndicators: false,
   outputFileTracingIncludes: {
     "/api/map/city/**/*": ["./map-data/ann-arbor.mbtiles"],
     "/api/map/city": ["./map-data/ann-arbor.mbtiles"],
