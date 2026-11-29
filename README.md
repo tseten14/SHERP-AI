@@ -38,7 +38,7 @@ The companion apps live under `products/`. Their links open at `/tools/<project>
 | CV Scan Satellite      | [cv-scan-satellite](products/cv-scan-satellite) | `http://127.0.0.1:8182`          | `satellite`   |
 | ThermalPredict AI      | [thermalpredict-ai](products/thermalpredict-ai) | `http://127.0.0.1:8183/demo`     | `thermal`     |
 | Traffic GeoAI          | [traffic-geoai](products/traffic-geoai)         | `http://127.0.0.1:8184/traffic/` | `traffic`     |
-| NDC Data Explorer      | [ndc-data-explorer](products/ndc-data-explorer) | `http://127.0.0.1:8086`          | `ndc`         |
+| NDC                    | [ndc-data-explorer](products/ndc-data-explorer) | `http://127.0.0.1:8086/emissions-map` | `ndc`    |
 
 After completing the companion setup guides, run `npm run dev` from the SHERP-AI root to start the main site and all five tools together. Use `npm run dev:local` to also start the map's PostGIS database. To run only the main site, use `npm run dev --workspace=@sherpai/web`. Use the companion launcher to run individual tools without starting another copy of the main site.
 

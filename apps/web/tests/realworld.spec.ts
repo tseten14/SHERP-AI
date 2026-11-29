@@ -187,13 +187,13 @@ test("independent world loads, supports flying, walking, driving and route playb
   await expect(
     header.getByRole("link", { name: "RealWorld Simulation" }),
   ).toHaveCount(0);
-  const ndc = header.getByRole("link", { name: "NDC Data Explorer" });
+  const ndc = header.getByRole("link", { name: "NDC" });
   await expect(ndc).not.toHaveAttribute("target", "_blank");
   await expect(ndc).toHaveAttribute("href", "/tools/ndc-data-explorer");
   expect(await header.locator("a").allTextContents()).toEqual(
-    expect.arrayContaining(["MAP", "NDC Data Explorer"]),
+    expect.arrayContaining(["MAP", "NDC"]),
   );
-  await expect(header.locator("a").nth(1)).toHaveText("NDC Data Explorer");
+  await expect(header.locator("a").nth(1)).toHaveText("NDC");
   await header.getByRole("link", { name: "MAP", exact: true }).click();
   await expect(page).toHaveURL("/map");
   await page

@@ -55,7 +55,7 @@ function aggregateByDistrict(points: MapSourcePoint[]): Float64Array {
   return sums;
 }
 
-export default function MapExplorer() {
+export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) {
   const [year, setYear] = useState<number>(2025);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [highlightedSector, setHighlightedSector] = useState<string | null>(null);
@@ -71,7 +71,7 @@ export default function MapExplorer() {
   });
 
   const trendQueries = useQueries({
-    queries: YEARS.map((y) => ({
+    queries: mapOnly ? [] : YEARS.map((y) => ({
       queryKey: ["emissions", "map", y],
       queryFn: ({ signal }) => emissionsApi.map(undefined, y, signal),
       staleTime: 60 * 60 * 1000,
@@ -178,6 +178,7 @@ export default function MapExplorer() {
                   {YEARS.map((y) => (
                     <button
                       key={y}
+                      aria-pressed={y === year}
                       onClick={() => setYear(y)}
                       className={cn(
                         "min-h-11 border-r border-border px-3 py-2 text-sm font-medium tabular-nums",
@@ -195,46 +196,47 @@ export default function MapExplorer() {
           </div>
         </div>
 
-        {/* KPI row */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Card className="border border-border bg-card">
-            <CardContent className="p-4 relative">
-              <p className="text-sm font-semibold text-muted-foreground">Net emissions in mapped records</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                {query.isLoading || data?.total_mtco2e == null ? (
-                  query.isLoading ? "…" : "Unavailable"
-                ) : (
-                  <>
-                    <CountUpNumber value={data.total_mtco2e} format={(v) => fmtMt(v, 1)} durationMs={1000} />
-                    <span className="text-sm font-medium text-muted-foreground ml-1">CO₂e</span>
-                  </>
-                )}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="border border-border bg-card">
-            <CardContent className="p-4 relative">
-              <p className="text-sm font-semibold text-muted-foreground">Tracked sources</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                {query.isLoading ? "…" : data ? data.point_count.toLocaleString() : "Unavailable"}
-              </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
-                {data ? `${data.asset_count} individual assets` : ""}
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="border border-border bg-card">
-            <CardContent className="p-4 relative">
-              <p className="text-sm font-semibold text-muted-foreground">Leading sector</p>
-              <p className="mt-1 text-lg sm:text-xl font-bold text-foreground truncate">
-                {topSector ? titleize(topSector.sector) : "—"}
-              </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
-                {topSectorPct != null ? `${topSectorPct.toFixed(1)}% of mapped total` : "—"}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        {!mapOnly && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Card className="border border-border bg-card">
+              <CardContent className="p-4 relative">
+                <p className="text-sm font-semibold text-muted-foreground">Net emissions in mapped records</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                  {query.isLoading || data?.total_mtco2e == null ? (
+                    query.isLoading ? "…" : "Unavailable"
+                  ) : (
+                    <>
+                      <CountUpNumber value={data.total_mtco2e} format={(v) => fmtMt(v, 1)} durationMs={1000} />
+                      <span className="text-sm font-medium text-muted-foreground ml-1">CO₂e</span>
+                    </>
+                  )}
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="border border-border bg-card">
+              <CardContent className="p-4 relative">
+                <p className="text-sm font-semibold text-muted-foreground">Tracked sources</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                  {query.isLoading ? "…" : data ? data.point_count.toLocaleString() : "Unavailable"}
+                </p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">
+                  {data ? `${data.asset_count} individual assets` : ""}
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="border border-border bg-card">
+              <CardContent className="p-4 relative">
+                <p className="text-sm font-semibold text-muted-foreground">Leading sector</p>
+                <p className="mt-1 text-lg sm:text-xl font-bold text-foreground truncate">
+                  {topSector ? titleize(topSector.sector) : "—"}
+                </p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">
+                  {topSectorPct != null ? `${topSectorPct.toFixed(1)}% of mapped total` : "—"}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         {/* 3D satellite map — bubble size ∝ emissions */}
         <div className="mx-auto w-full max-w-6xl px-1">
@@ -389,58 +391,59 @@ export default function MapExplorer() {
           </Card>
         </div>
 
-        {/* Bottom row: insights */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Card className="border-border/80 ">
-              <CardContent className="p-4">
-                <h3 className="text-xs font-semibold text-foreground mb-2">Where emissions are changing</h3>
-                <p className="text-[10px] text-muted-foreground mb-2">Year-over-year by sector ({year - 1} → {year})</p>
-                {sectorChanges.up.length + sectorChanges.down.length > 0 ? (
-                  <div className="space-y-2">
-                    {sectorChanges.down.map((c) => (
-                      <div key={c.sector} className="flex items-center gap-2 text-[11px]">
-                        <TrendingDown className="h-3.5 w-3.5 text-on-track shrink-0" />
-                        <span className="flex-1 truncate">{c.label}</span>
-                        <span className="font-semibold tabular-nums text-on-track">{c.pct!.toFixed(1)}%</span>
-                      </div>
-                    ))}
-                    {sectorChanges.up.map((c) => (
-                      <div key={c.sector} className="flex items-center gap-2 text-[11px]">
-                        <TrendingUp className="h-3.5 w-3.5 text-off-track shrink-0" />
-                        <span className="flex-1 truncate">{c.label}</span>
-                        <span className="font-semibold tabular-nums text-off-track">+{c.pct!.toFixed(1)}%</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-muted-foreground">Not enough prior-year data to compare.</p>
-                )}
-              </CardContent>
-            </Card>
+        {!mapOnly && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Card className="border-border/80 ">
+                <CardContent className="p-4">
+                  <h3 className="text-xs font-semibold text-foreground mb-2">Where emissions are changing</h3>
+                  <p className="text-[10px] text-muted-foreground mb-2">Year-over-year by sector ({year - 1} → {year})</p>
+                  {sectorChanges.up.length + sectorChanges.down.length > 0 ? (
+                    <div className="space-y-2">
+                      {sectorChanges.down.map((c) => (
+                        <div key={c.sector} className="flex items-center gap-2 text-[11px]">
+                          <TrendingDown className="h-3.5 w-3.5 text-on-track shrink-0" />
+                          <span className="flex-1 truncate">{c.label}</span>
+                          <span className="font-semibold tabular-nums text-on-track">{c.pct!.toFixed(1)}%</span>
+                        </div>
+                      ))}
+                      {sectorChanges.up.map((c) => (
+                        <div key={c.sector} className="flex items-center gap-2 text-[11px]">
+                          <TrendingUp className="h-3.5 w-3.5 text-off-track shrink-0" />
+                          <span className="flex-1 truncate">{c.label}</span>
+                          <span className="font-semibold tabular-nums text-off-track">+{c.pct!.toFixed(1)}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">Not enough prior-year data to compare.</p>
+                  )}
+                </CardContent>
+              </Card>
 
-            <Card className="border-border/80 ">
-              <CardContent className="p-4">
-                <h3 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
-                  <Factory className="h-3.5 w-3.5 text-primary" />
-                  Top emitting sources
-                </h3>
-                <ul className="space-y-2">
-                  {topSources.map((s, i) => (
-                    <li key={`${s.id}-${i}`} className="flex items-start gap-2">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground">
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[11px] font-medium text-foreground truncate leading-tight">{s.name ?? "Unnamed"}</p>
-                        <p className="text-[9px] text-muted-foreground">{titleize(s.sector)}</p>
-                      </div>
-                      <span className="text-[11px] font-semibold tabular-nums text-foreground shrink-0">{fmtMt(s.mtco2e)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-        </div>
+              <Card className="border-border/80 ">
+                <CardContent className="p-4">
+                  <h3 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                    <Factory className="h-3.5 w-3.5 text-primary" />
+                    Top emitting sources
+                  </h3>
+                  <ul className="space-y-2">
+                    {topSources.map((s, i) => (
+                      <li key={`${s.id}-${i}`} className="flex items-start gap-2">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground">
+                          {i + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-medium text-foreground truncate leading-tight">{s.name ?? "Unnamed"}</p>
+                          <p className="text-[9px] text-muted-foreground">{titleize(s.sector)}</p>
+                        </div>
+                        <span className="text-[11px] font-semibold tabular-nums text-foreground shrink-0">{fmtMt(s.mtco2e)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+          </div>
+        )}
 
         {/* Sector filter panel */}
         <Card className="border-border/80">

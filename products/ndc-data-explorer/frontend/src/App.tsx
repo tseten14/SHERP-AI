@@ -268,6 +268,18 @@ const App = () => (
                   }
                 />
                 <Route
+                  path="/emissions-map"
+                  element={
+                    <AuthGate>
+                      <main className="h-dvh min-w-0 bg-background">
+                        <ErrorBoundary label="Emissions map">
+                          <LazyPage><MapExplorer mapOnly /></LazyPage>
+                        </ErrorBoundary>
+                      </main>
+                    </AuthGate>
+                  }
+                />
+                <Route
                   path="/*"
                   element={
                     <AuthGate>

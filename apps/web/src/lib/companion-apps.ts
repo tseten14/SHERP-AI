@@ -30,11 +30,13 @@ const mapCompanions = [
   },
 ] as const;
 
+const ndcMapPath = "/emissions-map";
+
 const ndc = {
   id: "ndc-data-explorer",
-  label: "NDC Data Explorer",
+  label: "NDC",
   url: process.env.NEXT_PUBLIC_NDC_EXPLORER_URL,
-  local: "http://127.0.0.1:8086",
+  local: `http://127.0.0.1:8086${ndcMapPath}`,
   launcher: "ndc",
   geolocation: true,
 } as const;
@@ -45,12 +47,15 @@ export const companions = [...mapCompanions, ndc].map((app) => ({
 }));
 
 export const mapCompanionLinks = companions.slice(0, mapCompanions.length);
-export const ndcHref = `/tools/${ndc.id}`;
+export const ndcLink = { href: `/tools/${ndc.id}`, label: ndc.label };
 
 export function companionUrl(app: (typeof companions)[number]) {
   try {
     const url = new URL(app.url?.trim() || app.local);
     if (/^https?:$/.test(url.protocol) && !url.username && !url.password) {
+      if (app.id === ndc.id && ["/", "/map", "/map/"].includes(url.pathname)) {
+        url.pathname = ndcMapPath;
+      }
       return url;
     }
   } catch {
