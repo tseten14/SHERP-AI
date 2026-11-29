@@ -7,7 +7,7 @@ export function SiteFooter() {
       <div className="wrap footer-inner">
         <div>
           <Wordmark />
-          <p>Geospatial and energy-data studio</p>
+          <p>Geospatial Data Studio</p>
         </div>
         <nav aria-label="Studio">
           <Link href="/about">About</Link>
