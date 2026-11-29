@@ -1,0 +1,233 @@
+[
+  {
+    "url": "https://api.climatetrace.org/v7/definitions/sectors",
+    "raw_file": "raw/001.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.056841+00:00",
+    "sha256": "506a407d0589a767117b7caebef0e9096f8c8af12c69521a64758966b9466a7f",
+    "bytes": 167
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/definitions/subsectors",
+    "raw_file": "raw/002.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.113168+00:00",
+    "sha256": "8cd05c497333647a9357b41e7a7df90bb0678b50e4ef0cd3cc403dbc12316377",
+    "bytes": 1566
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA",
+    "raw_file": "raw/003.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.238068+00:00",
+    "sha256": "740579b8b41b7306cf7c96ec14f58c3c4e65870784451ddf92d74edc36d349b0",
+    "bytes": 135561
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=agriculture",
+    "raw_file": "raw/004.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.313418+00:00",
+    "sha256": "ac32a9d1061df00cda379e151542d8a568da4a91e11ba4243146ad917d398fc3",
+    "bytes": 25354
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=buildings",
+    "raw_file": "raw/005.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.406052+00:00",
+    "sha256": "865e5603880b4853ea89b0907688e05f604b7fab05c80780a34d184703d1e535",
+    "bytes": 7953
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=fluorinated-gases",
+    "raw_file": "raw/006.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.503834+00:00",
+    "sha256": "fa45529e116fcf0ccd430b55763e93f80b85ee32cafe8faee7b3fedc9ed16804",
+    "bytes": 3882
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=forestry-and-land-use",
+    "raw_file": "raw/007.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.614065+00:00",
+    "sha256": "07908552f910145d2f27138b99adfe8c8673dffb0e0b961b9245e751b0b6a2d2",
+    "bytes": 23196
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=fossil-fuel-operations",
+    "raw_file": "raw/008.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.701110+00:00",
+    "sha256": "70ff07075d927586b41fe315fc96f7d6ccd30c777d6eee26cb414bb8272ea78f",
+    "bytes": 10886
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=manufacturing",
+    "raw_file": "raw/009.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.809441+00:00",
+    "sha256": "310cd37cb73538c04e9551d36280ca5abb55ea5254ddc2da8e229f9dabebae8a",
+    "bytes": 26103
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=mineral-extraction",
+    "raw_file": "raw/010.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.890057+00:00",
+    "sha256": "219e79c906fb30768845cdcbc0df6e95ce58b2119431c23605767834d28ca3ae",
+    "bytes": 13019
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=power",
+    "raw_file": "raw/011.json",
+    "retrieved_at_utc": "2026-11-02T04:39:19.992493+00:00",
+    "sha256": "4b2bac8df694ccf958a5b19e4815479c6633c7a9d65d60f180ef86d9d9b6d1fe",
+    "bytes": 7195
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=transportation",
+    "raw_file": "raw/012.json",
+    "retrieved_at_utc": "2026-11-02T04:39:20.068400+00:00",
+    "sha256": "bc4208c0e4d8d6a8da30225f234202e7b23f4967f9d07268ba545ad81a0e965e",
+    "bytes": 16413
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=waste",
+    "raw_file": "raw/013.json",
+    "retrieved_at_utc": "2026-11-02T04:39:20.146723+00:00",
+    "sha256": "ac7f04c5953060f03ebf630ee6016dd304137e522992425aa3c3e6bf77230704",
+    "bytes": 11985
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources/emissions?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=all_no_forest",
+    "raw_file": "raw/014.json",
+    "retrieved_at_utc": "2026-11-02T04:39:20.243180+00:00",
+    "sha256": "8d2f813f09b7bd4125a471ea1f4ef0f1e8cdaeb6a9646960d1916c5f6b9b39fa",
+    "bytes": 113447
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&limit=10000&offset=0",
+    "raw_file": "raw/015.json",
+    "retrieved_at_utc": "2026-11-02T04:39:20.504873+00:00",
+    "sha256": "96f3bee416b34def4e244da7f4e3e03db2ca4874a24c6fa94e5a5ca92d34a4bc",
+    "bytes": 2177524
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&limit=10000&offset=3864",
+    "raw_file": "raw/016.json",
+    "retrieved_at_utc": "2026-11-02T04:39:20.742250+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=agriculture&limit=10000&offset=0",
+    "raw_file": "raw/017.json",
+    "retrieved_at_utc": "2026-11-02T04:39:21.033823+00:00",
+    "sha256": "a52250127186295920b8ccb3575a1aece49567c0ff11ae124ee8dc6e965847c5",
+    "bytes": 630528
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=agriculture&limit=10000&offset=1162",
+    "raw_file": "raw/018.json",
+    "retrieved_at_utc": "2026-11-02T04:39:21.237671+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=buildings&limit=10000&offset=0",
+    "raw_file": "raw/019.json",
+    "retrieved_at_utc": "2026-11-02T04:39:21.456227+00:00",
+    "sha256": "38ec5a07dc1bb447ee42499e49e1af08c4283fdb5453e418b974d7da2a8bd3b0",
+    "bytes": 179034
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=buildings&limit=10000&offset=332",
+    "raw_file": "raw/020.json",
+    "retrieved_at_utc": "2026-11-02T04:39:21.582197+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=fluorinated-gases&limit=10000&offset=0",
+    "raw_file": "raw/021.json",
+    "retrieved_at_utc": "2026-11-02T04:39:21.704505+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=forestry-and-land-use&limit=10000&offset=0",
+    "raw_file": "raw/022.json",
+    "retrieved_at_utc": "2026-11-02T04:39:22.087269+00:00",
+    "sha256": "17469dea3bc9c93e3d7cd463f72c4a3bca0afc940b8fea19e2d160cfe55c31cb",
+    "bytes": 919440
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=forestry-and-land-use&limit=10000&offset=1660",
+    "raw_file": "raw/023.json",
+    "retrieved_at_utc": "2026-11-02T04:39:22.318301+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=fossil-fuel-operations&limit=10000&offset=0",
+    "raw_file": "raw/024.json",
+    "retrieved_at_utc": "2026-11-02T04:39:22.444105+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=manufacturing&limit=10000&offset=0",
+    "raw_file": "raw/025.json",
+    "retrieved_at_utc": "2026-11-02T04:39:22.555616+00:00",
+    "sha256": "f54da872c2f8dd1f1681318b9ba2feac0ae6d99dbe19772ab6352d5220ebdd5a",
+    "bytes": 3333
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=manufacturing&limit=10000&offset=6",
+    "raw_file": "raw/026.json",
+    "retrieved_at_utc": "2026-11-02T04:39:22.672764+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=mineral-extraction&limit=10000&offset=0",
+    "raw_file": "raw/027.json",
+    "retrieved_at_utc": "2026-11-02T04:39:22.794955+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=power&limit=10000&offset=0",
+    "raw_file": "raw/028.json",
+    "retrieved_at_utc": "2026-11-02T04:39:22.899701+00:00",
+    "sha256": "9aa92907c0270d54084fc71fec36f26ac46671fbd8cc4dfc5bd332191bbe68af",
+    "bytes": 2819
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=power&limit=10000&offset=6",
+    "raw_file": "raw/029.json",
+    "retrieved_at_utc": "2026-11-02T04:39:23.029796+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=transportation&limit=10000&offset=0",
+    "raw_file": "raw/030.json",
+    "retrieved_at_utc": "2026-11-02T04:39:23.175192+00:00",
+    "sha256": "05c56a4485d15235e7c7cda8fbbc2d629c8fa655e5f52dbf267e122ae281923a",
+    "bytes": 99142
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=transportation&limit=10000&offset=178",
+    "raw_file": "raw/031.json",
+    "retrieved_at_utc": "2026-11-02T04:39:23.294847+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=waste&limit=10000&offset=0",
+    "raw_file": "raw/032.json",
+    "retrieved_at_utc": "2026-11-02T04:39:23.552526+00:00",
+    "sha256": "fceae3f51c3b64b3a4cfd90fee34b15cbd29d760155916c3a5024cd9198e9310",
+    "bytes": 343240
+  },
+  {
+    "url": "https://api.climatetrace.org/v7/sources?year=2024&gas=co2e_100yr&gadmId=UGA&sectors=waste&limit=10000&offset=520",
+    "raw_file": "raw/033.json",
+    "retrieved_at_utc": "2026-11-02T04:39:23.689378+00:00",
+    "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+    "bytes": 5
+  }
+]

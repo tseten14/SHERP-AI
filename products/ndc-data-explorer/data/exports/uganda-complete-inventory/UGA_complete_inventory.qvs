@@ -1,0 +1,117 @@
+///$tab Settings
+// Uganda complete inventory: Climate TRACE national aggregates plus source detail.
+// Built by scripts/build_uganda_complete_inventory.py, which copies this script into the package.
+// Load these files only. Never append climate-trace-uganda-sources-2021-2025.csv:
+// its 2022-2025 rows were derived from 2021.
+// Residual rows are precomputed in Fact_Emissions.csv; this script loads and checks them.
+
+SET ThousandSep=',';
+SET DecimalSep='.';
+LET vDataPath = 'lib://Data/uganda-complete-inventory/';
+LET vHeadlineGas = 'co2e_100yr';
+
+///$tab Fact_Emissions
+// Grain: asset x year x gas. emissions_quantity is in tonnes of the selected gas.
+Fact_Emissions:
+LOAD
+    country,
+    asset_id,
+    asset_name,
+    sector,
+    subsector,
+    Num(year) AS year,
+    gas,
+    Num#(emissions_quantity, '', '.', ',') AS emissions_quantity,
+    If(Len(lat) > 0, Num#(lat, '', '.', ',')) AS lat,
+    If(Len(lon) > 0, Num#(lon, '', '.', ',')) AS lon,
+    district,
+    admin_level,
+    ct_source_type,
+    source_type,
+    allocation_method,
+    Num(is_land_use) AS is_land_use,
+    data_version,
+    release_date,
+    download_date,
+    subsector & '|' & year & '|' & gas AS %GroupKey
+FROM [$(vDataPath)Fact_Emissions.csv]
+(txt, utf8, embedded labels, delimiter is ',', msq);
+
+///$tab Ref_National
+// Authoritative national totals: for validation only, never added to Fact_Emissions.
+Ref_National:
+LOAD
+    subsector & '|' & year & '|' & gas AS %GroupKey,
+    sector AS ref_sector,
+    subsector AS ref_subsector,
+    Num(year) AS ref_year,
+    gas AS ref_gas,
+    Num#(national_emissions, '', '.', ',') AS national_emissions
+FROM [$(vDataPath)Ref_National.csv]
+(txt, utf8, embedded labels, delimiter is ',', msq);
+
+///$tab Validation
+// Every subsector, year and gas must match the national aggregate (within 0.01 t).
+Tmp_FactSum:
+LOAD %GroupKey, Sum(emissions_quantity) AS fact_sum
+RESIDENT Fact_Emissions
+GROUP BY %GroupKey;
+
+Tmp_Check:
+LOAD %GroupKey, national_emissions AS chk_national
+RESIDENT Ref_National;
+
+LEFT JOIN (Tmp_Check)
+LOAD %GroupKey, fact_sum AS chk_fact_sum
+RESIDENT Tmp_FactSum;
+
+Chk_Reconciliation:
+LOAD
+    %GroupKey,
+    chk_national,
+    Alt(chk_fact_sum, 0) AS chk_fact_sum,
+    Alt(chk_fact_sum, 0) - chk_national AS chk_difference,
+    If(Fabs(Alt(chk_fact_sum, 0) - chk_national) <= 0.01,
+       'Pass', 'Fail') AS chk_status
+RESIDENT Tmp_Check;
+
+DROP TABLES Tmp_FactSum, Tmp_Check;
+
+Tmp_Failures:
+LOAD Count(%GroupKey) AS failure_count
+RESIDENT Chk_Reconciliation
+WHERE chk_status = 'Fail';
+
+LET vReconciliationFailures = Alt(Peek('failure_count', 0, 'Tmp_Failures'), 0);
+DROP TABLE Tmp_Failures;
+
+IF $(vReconciliationFailures) > 0 THEN
+    TRACE Reconciliation failed for $(vReconciliationFailures) subsector/year/gas groups. Do not publish.;
+    EXIT SCRIPT;
+END IF
+
+///$tab Footer
+Tmp_Version:
+FIRST 1 LOAD data_version, release_date, download_date RESIDENT Fact_Emissions;
+LET vFooter = 'Climate TRACE | ' & Peek('data_version', 0, 'Tmp_Version')
+    & ' | released ' & Peek('release_date', 0, 'Tmp_Version')
+    & ' | downloaded ' & Peek('download_date', 0, 'Tmp_Version')
+    & ' | GWP: AR6 (Climate TRACE); AR5 (Uganda national inventory, SBUR 2025)';
+DROP TABLE Tmp_Version;
+
+///$tab Expressions
+// Written with @( and switched to $( below, so they expand when charts render, not at load.
+// Toggle: bind a variable input to vInventoryView with values 'Facilities only' and 'Complete inventory'.
+LET vInventoryView = 'Complete inventory';
+SET vViewFilter = =If(vInventoryView = 'Facilities only', 'Facility', '*');
+
+// Headline: total excluding forestry and land use, MtCO2e (100-yr GWP).
+SET eHeadlineMt = Sum({<gas={'@(vHeadlineGas)'}, is_land_use={0}, source_type={"@(vViewFilter)"}>} emissions_quantity) / 1e6;
+// Land-use balance, shown on its own panel because it swings strongly between years.
+SET eLandUseMt = Sum({<gas={'@(vHeadlineGas)'}, is_land_use={1}, source_type={"@(vViewFilter)"}>} emissions_quantity) / 1e6;
+// Share of the total that is national residual, not attributed to individual sources.
+SET eResidualShare = Sum({<gas={'@(vHeadlineGas)'}, is_land_use={0}, source_type={'National residual'}>} emissions_quantity) / Sum({<gas={'@(vHeadlineGas)'}, is_land_use={0}>} emissions_quantity);
+
+LET eHeadlineMt = Replace(eHeadlineMt, '@(', '$(');
+LET eLandUseMt = Replace(eLandUseMt, '@(', '$(');
+LET eResidualShare = Replace(eResidualShare, '@(', '$(');

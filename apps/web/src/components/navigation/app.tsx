@@ -1187,12 +1187,25 @@ export default function NavigationApp() {
                 {x}
               </button>
               {x === "Explore" && (
-                <a
-                  className="nav-realworld-link"
-                  href="/maps/realworld-simulation"
-                >
-                  RealWorld Simulation
-                </a>
+                <>
+                  <a
+                    className="nav-realworld-link"
+                    href="/maps/realworld-simulation"
+                  >
+                    RealWorld Simulation
+                  </a>
+                  <a
+                    className="nav-realworld-link"
+                    href={
+                      process.env.NEXT_PUBLIC_CV_A2_URL ||
+                      "http://127.0.0.1:5181"
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    A2 Building Footprints
+                  </a>
+                </>
               )}
             </Fragment>
           ))}

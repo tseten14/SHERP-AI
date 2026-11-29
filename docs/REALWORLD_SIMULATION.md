@@ -97,3 +97,9 @@ Drone, Walk, Drive and active Navigate sessions request the next overlapping win
 Routes can begin outside the initial scene. The worker loads the route origin and then prepares subsequent windows during playback. The 3D ribbon is clipped to each window while the minimap retains the complete route. If a new window is late, playback holds position and progress at the loaded boundary. A failed request leaves the current area available and retries after a short delay when needed.
 
 Chrome verification completed the live 1.562 km route from Main Street downtown to Michigan Stadium at 8× with a 250 m radius. It visited 12 windows and reached 100% progress without a reset. A separate Drone check automatically loaded the next area while flying with a 100 m radius. [Route screenshot](screens/realworld-streamed-route.png)
+
+## Street-level realism
+
+Road and sidewalk meshes, parking and park polygons now follow the exact triangles of the elevation surface. This keeps paths visible across terrain ridges without raising them far above the ground. The viewer uses mapped road centers, width and surface tags where available. It shows zebra markings only on crossings with a zebra tag. Stripe dimensions and widths without survey tags are illustrative.
+
+Walk's Follow camera uses an over-the-shoulder view and pulls in near building walls. The original articulated pedestrian animates from actual movement and leaves a soft contact shadow. Façade selection uses material tags where available, with type-based choices for towers and other buildings. The brick, glass and stone textures are illustrative OpenGeoWorld assets covered by the existing license notice.

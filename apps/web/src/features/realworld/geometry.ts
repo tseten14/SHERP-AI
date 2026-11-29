@@ -1,5 +1,6 @@
 import { feature, pointOnFeature } from "@turf/turf";
 import { streetLayer, type StreetLayer } from "./street-inventory";
+import { drapeTriangle } from "./ground-mesh";
 import { streetModel } from "./street-models";
 import { clipRoute } from "./streaming";
 import { scenePlaces } from "./places";
@@ -17,6 +18,13 @@ import { area, roof } from "./roof";
 import { surfaceAt, type SurfaceGrid } from "./terrain";
 
 type Point = [number, number, number];
+type Triangle = (
+  builder: Builder,
+  a: Point,
+  b: Point,
+  c: Point,
+  color: Color,
+) => void;
 type Builder = {
   position: number[];
   color: number[];
@@ -27,8 +35,10 @@ type Kind =
   | "terrain"
   | "walls"
   | "walls-urban"
+  | "walls-stone"
   | "roofs"
   | "road"
+  | "path"
   | "marking"
   | "water"
   | "park"
@@ -65,6 +75,7 @@ function flatPolygon(
   height: (point: XY) => number,
   color: Color,
   depth?: number,
+  draw?: Triangle,
 ) {
   const points = rings.flat();
   const [outer, ...holes] = rings.map((ring) =>
@@ -74,15 +85,10 @@ function flatPolygon(
     const pt = ([x, z]: XY): Point => [x, height([x, z]), z];
     const [p, q, r] = [pt(points[a]), pt(points[b]), pt(points[c])];
     const cross = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]);
-    tri(
-      builder,
-      p,
-      cross > 0 ? q : r,
-      cross > 0 ? r : q,
-      color,
-      undefined,
-      depth,
-    );
+    const q1 = cross > 0 ? q : r,
+      r1 = cross > 0 ? r : q;
+    if (draw) draw(builder, p, q1, r1, color);
+    else tri(builder, p, q1, r1, color, undefined, depth);
   }
 }
 
@@ -128,6 +134,7 @@ function ribbon(
   paint: Color,
   batch: (p: XY) => Builder,
   dashed = false,
+  draw: Triangle = tri,
 ) {
   let previous: [Point, Point] | null = null;
   let distance = 0;
@@ -146,8 +153,8 @@ function ribbon(
     ];
     if (previous && (!dashed || Math.floor(distance / 4) % 2 === 0)) {
       const builder = batch([x, z]);
-      tri(builder, previous[0], cross[0], previous[1], paint);
-      tri(builder, previous[1], cross[0], cross[1], paint);
+      draw(builder, previous[0], cross[0], previous[1], paint);
+      draw(builder, previous[1], cross[0], cross[1], paint);
     }
     if (i) distance += Math.hypot(x - from[0], z - from[1]);
     previous = cross;
@@ -175,11 +182,11 @@ export function geometry(
     mappedHeights = 0,
     lidarHeights = 0,
     estimatedHeights = 0;
-  const ground = new Color("#263c38"),
-    park = new Color("#35564b"),
+  const ground = new Color("#4a5038"),
+    park = new Color("#586c42"),
     water = new Color("#285b6c");
-  const pavement = new Color("#465257"),
-    sidewalk = new Color("#767871"),
+  const pavement = new Color("#474950"),
+    sidewalk = new Color("#a6a49a"),
     stripe = new Color("#aa9b68");
   const get = (kind: Kind, [x, z]: XY) => {
     const key = [kind, Math.floor(x / 180), Math.floor(z / 180)].join("/");
@@ -198,6 +205,23 @@ export function geometry(
         -radius + j * step,
       );
   const yAt = (x: number, z: number) => surfaceAt(grid, x, z);
+  const drape =
+    (offset: number): Triangle =>
+    (builder, a, b, c, color) =>
+      drapeTriangle(grid, a, b, c, offset, (pa, pb, pc) =>
+        tri(builder, pa, pb, pc, color),
+      );
+  const roadSurface = drape(0.075),
+    walkSurface = drape(0.12),
+    crossingSurface = drape(0.14);
+  const markings = drape(0.16),
+    waterSurface = drape(0.035),
+    parkSurface = drape(0.025),
+    lotSurface = drape(0.06);
+  const crossingPaint = new Color("#a4a094"),
+    crossStripe = new Color("#e1dfd1"),
+    gravel = new Color("#978d74");
+
   for (let j = 0; j < steps; j++)
     for (let i = 0; i < steps; i++) {
       const x = -radius + i * step,
@@ -332,42 +356,87 @@ export function geometry(
       for (const line of shape.type === "LineString"
         ? [shape.coordinates]
         : shape.coordinates) {
-        const original = line.map(pos);
-        if (!intersects(original, 8)) continue;
-        // Bound densification for long ways crossing the scene, keeping one segment beyond each edge.
-        const retained = original.filter((_, i) =>
-          intersects(original.slice(Math.max(0, i - 1), i + 2), 8),
-        );
-        if (retained.length < 2) continue;
-        const points = densify(retained);
-        if (points.length < 2) continue;
-        const drive = Boolean(p.drive);
-        const deck = tags.bridge && tags.bridge !== "no" ? 2.4 : 0;
-        const width = roadWidth(f, tags);
-        const surface = (at: XY) => yAt(...at) + deck + (drive ? 0.22 : 0.24);
-        const crossing = cls === "crossing";
-        ribbon(
-          points,
-          width,
-          surface,
-          crossing ? new Color("#9d9b83") : drive ? pavement : sidewalk,
-          (at) => get(crossing ? "traffic" : "road", at),
-        );
-        if (crossing) streetCounts.traffic++;
-        if (
-          drive &&
-          Number(tags.lanes || p.lanes) >= 2 &&
-          tags.oneway !== "yes"
-        )
+        for (const retained of clipRoute(line.map(pos), radius)) {
+          const points = densify(retained);
+          if (points.length < 2) continue;
+          const drive = Boolean(p.drive);
+          const deck = tags.bridge && tags.bridge !== "no" ? 2.4 : 0;
+          const width = roadWidth(f, tags);
+          const crossing = cls === "crossing";
+          const surface = (at: XY) =>
+            yAt(...at) + deck + (crossing ? 0.14 : drive ? 0.075 : 0.12);
+          const trails =
+            /gravel|dirt|ground|unpaved|compacted|fine_gravel/.test(
+              tags.surface ?? "",
+            );
           ribbon(
             points,
-            0.14,
-            (at) => surface(at) + 0.045,
-            stripe,
-            (at) => get("marking", at),
-            true,
+            width,
+            surface,
+            crossing
+              ? crossingPaint
+              : trails
+                ? gravel
+                : drive
+                  ? pavement
+                  : sidewalk,
+            (at) => get(crossing ? "traffic" : drive ? "road" : "path", at),
+            false,
+            deck
+              ? tri
+              : crossing
+                ? crossingSurface
+                : drive
+                  ? roadSurface
+                  : walkSurface,
           );
-        roads.push({ points: retained, drive });
+          if (crossing) {
+            streetCounts.traffic++;
+            if (
+              !deck &&
+              /^zebra(?:$|:)/.test(tags["crossing:markings"] ?? "")
+            ) {
+              // The crossing centerline is mapped. Stripe dimensions are a rendering convention.
+              let offset = 0;
+              for (let i = 1; i < points.length; i++) {
+                const a = points[i - 1],
+                  b = points[i],
+                  length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                for (; offset + 0.23 <= length; offset += 0.52) {
+                  const at = (d: number): XY => [
+                    a[0] + ((b[0] - a[0]) * d) / length,
+                    a[1] + ((b[1] - a[1]) * d) / length,
+                  ];
+                  ribbon(
+                    [at(offset), at(offset + 0.23)],
+                    width * 0.89,
+                    (pt) => surface(pt) + 0.02,
+                    crossStripe,
+                    (pt) => get("traffic", pt),
+                    false,
+                    markings,
+                  );
+                }
+                offset = Math.max(0, offset - length);
+              }
+            }
+          }
+          if (
+            drive &&
+            Number(tags.lanes || p.lanes) >= 2 &&
+            tags.oneway !== "yes"
+          )
+            ribbon(
+              points,
+              0.14,
+              (pt) => surface(pt) + 0.045,
+              stripe,
+              (at) => get("marking", at),
+              true,
+              deck ? tri : markings,
+            );
+          roads.push({ points: retained, drive });
+        }
       }
       continue;
     }
@@ -408,6 +477,8 @@ export function geometry(
           rings,
           (at) => yAt(...at) + (isWater ? 0.1 : parking ? 0.14 : 0.075),
           isWater ? water : parking ? pavement : park,
+          undefined,
+          isWater ? waterSurface : parking ? lotSurface : parkSurface,
         );
         parkingDrawn ||= parking;
         continue;
@@ -433,7 +504,18 @@ export function geometry(
               parseFloat(tags["roof:height"] ?? ""),
             );
       const eaves = bottom + height - profile.rise;
-      const walls = get(height >= 19 ? "walls-urban" : "walls", centerLocal),
+      const material = tags["building:material"] ?? "";
+      const face =
+        /stone|limestone|sandstone|granite/.test(material) ||
+        /^(tower|church|cathedral|chapel)$/.test(cls)
+          ? "walls-stone"
+          : /glass/.test(material) ||
+              (!material &&
+                height >= 22 &&
+                /office|commercial|apartments|hotel/.test(cls))
+            ? "walls-urban"
+            : "walls";
+      const walls = get(face, centerLocal),
         tops = get("roofs", centerLocal);
       const mapColor = tags["building:colour"];
       const color = new Color(

@@ -1,0 +1,1502 @@
+[
+  {
+    "id": 1,
+    "group": "Climate and nature",
+    "name": "National GHG inventory by IPCC category",
+    "holder": "Environment ministry / national inventory agency"
+  },
+  {
+    "id": 2,
+    "group": "Climate and nature",
+    "name": "Facility-level GHG emissions",
+    "holder": "Environment regulator / industry ministry"
+  },
+  {
+    "id": 3,
+    "group": "Climate and nature",
+    "name": "District-level emissions estimates",
+    "holder": "Environment ministry / statistics office"
+  },
+  {
+    "id": 4,
+    "group": "Climate and nature",
+    "name": "Power-sector hourly emissions",
+    "holder": "Energy ministry / system operator"
+  },
+  {
+    "id": 5,
+    "group": "Climate and nature",
+    "name": "Methane point-source detections",
+    "holder": "Environment / petroleum regulator"
+  },
+  {
+    "id": 6,
+    "group": "Climate and nature",
+    "name": "National emission factors",
+    "holder": "Environment ministry / research institutes"
+  },
+  {
+    "id": 7,
+    "group": "Climate and nature",
+    "name": "Forest-cover extent",
+    "holder": "Forestry authority"
+  },
+  {
+    "id": 8,
+    "group": "Climate and nature",
+    "name": "Annual forest-cover change",
+    "holder": "Forestry authority"
+  },
+  {
+    "id": 9,
+    "group": "Climate and nature",
+    "name": "Forest degradation indicators",
+    "holder": "Forestry authority"
+  },
+  {
+    "id": 10,
+    "group": "Climate and nature",
+    "name": "Above-ground biomass carbon",
+    "holder": "Forestry authority / survey department"
+  },
+  {
+    "id": 11,
+    "group": "Climate and nature",
+    "name": "Soil organic carbon",
+    "holder": "Agriculture ministry / soil institute"
+  },
+  {
+    "id": 12,
+    "group": "Climate and nature",
+    "name": "Peatland extent and condition",
+    "holder": "Wetlands authority"
+  },
+  {
+    "id": 13,
+    "group": "Climate and nature",
+    "name": "Mangrove extent and condition",
+    "holder": "Coastal authority"
+  },
+  {
+    "id": 14,
+    "group": "Climate and nature",
+    "name": "Land-cover classification",
+    "holder": "Survey/mapping agency"
+  },
+  {
+    "id": 15,
+    "group": "Climate and nature",
+    "name": "Land-use change matrix",
+    "holder": "Forestry / lands ministry"
+  },
+  {
+    "id": 16,
+    "group": "Climate and nature",
+    "name": "Protected areas and OECMs",
+    "holder": "Wildlife authority"
+  },
+  {
+    "id": 17,
+    "group": "Climate and nature",
+    "name": "Biodiversity intactness",
+    "holder": "Wildlife authority"
+  },
+  {
+    "id": 18,
+    "group": "Climate and nature",
+    "name": "Species occurrence records",
+    "holder": "Wildlife authority / museums"
+  },
+  {
+    "id": 19,
+    "group": "Climate and nature",
+    "name": "Fire occurrence and burned area",
+    "holder": "Disaster agency / forestry authority"
+  },
+  {
+    "id": 20,
+    "group": "Climate and nature",
+    "name": "Vegetation health and NDVI",
+    "holder": "Agriculture / meteorological agency"
+  },
+  {
+    "id": 21,
+    "group": "Climate and nature",
+    "name": "Crop type and crop extent",
+    "holder": "Agriculture ministry"
+  },
+  {
+    "id": 22,
+    "group": "Climate and nature",
+    "name": "Crop yield by district",
+    "holder": "Agriculture ministry / statistics office"
+  },
+  {
+    "id": 23,
+    "group": "Climate and nature",
+    "name": "Livestock numbers by species",
+    "holder": "Agriculture ministry / statistics office"
+  },
+  {
+    "id": 24,
+    "group": "Climate and nature",
+    "name": "Enteric methane activity data",
+    "holder": "Livestock department"
+  },
+  {
+    "id": 25,
+    "group": "Climate and nature",
+    "name": "Fertiliser application rates",
+    "holder": "Agriculture ministry / customs"
+  },
+  {
+    "id": 26,
+    "group": "Climate and nature",
+    "name": "Rice cultivation area and water regime",
+    "holder": "Agriculture / irrigation authority"
+  },
+  {
+    "id": 27,
+    "group": "Climate and nature",
+    "name": "Wetland extent and seasonal change",
+    "holder": "Wetlands authority"
+  },
+  {
+    "id": 28,
+    "group": "Climate and nature",
+    "name": "Surface-water extent",
+    "holder": "Water ministry"
+  },
+  {
+    "id": 29,
+    "group": "Climate and nature",
+    "name": "River discharge",
+    "holder": "Water ministry / hydrological service"
+  },
+  {
+    "id": 30,
+    "group": "Climate and nature",
+    "name": "Groundwater levels",
+    "holder": "Water ministry"
+  },
+  {
+    "id": 31,
+    "group": "Climate and nature",
+    "name": "Reservoir storage",
+    "holder": "Water / energy ministry"
+  },
+  {
+    "id": 32,
+    "group": "Climate and nature",
+    "name": "Water withdrawals by sector",
+    "holder": "Water ministry / statistics office"
+  },
+  {
+    "id": 33,
+    "group": "Climate and nature",
+    "name": "Water quality",
+    "holder": "Water utility / environment regulator"
+  },
+  {
+    "id": 34,
+    "group": "Climate and nature",
+    "name": "Air temperature observations",
+    "holder": "Meteorological agency"
+  },
+  {
+    "id": 35,
+    "group": "Climate and nature",
+    "name": "Precipitation observations",
+    "holder": "Meteorological agency"
+  },
+  {
+    "id": 36,
+    "group": "Climate and nature",
+    "name": "Climate projections",
+    "holder": "Meteorological agency / universities"
+  },
+  {
+    "id": 37,
+    "group": "Climate and nature",
+    "name": "Drought indicators",
+    "holder": "Meteorological / disaster agency"
+  },
+  {
+    "id": 38,
+    "group": "Climate and nature",
+    "name": "Flood hazard and exposure",
+    "holder": "Disaster agency / water ministry"
+  },
+  {
+    "id": 39,
+    "group": "Climate and nature",
+    "name": "Cyclone tracks and intensity",
+    "holder": "Meteorological agency"
+  },
+  {
+    "id": 40,
+    "group": "Climate and nature",
+    "name": "Heat-stress days",
+    "holder": "Meteorological / health ministry"
+  },
+  {
+    "id": 41,
+    "group": "Climate and nature",
+    "name": "Sea-level observations",
+    "holder": "Hydrographic service"
+  },
+  {
+    "id": 42,
+    "group": "Climate and nature",
+    "name": "Coastal erosion",
+    "holder": "Coastal authority"
+  },
+  {
+    "id": 43,
+    "group": "Climate and nature",
+    "name": "Glacier and snow cover",
+    "holder": "Water / meteorological agency"
+  },
+  {
+    "id": 44,
+    "group": "Climate and nature",
+    "name": "Urban heat-island intensity",
+    "holder": "City authorities / meteorological agency"
+  },
+  {
+    "id": 45,
+    "group": "Climate and nature",
+    "name": "Ambient air pollution",
+    "holder": "Environment / health ministry"
+  },
+  {
+    "id": 46,
+    "group": "Climate and nature",
+    "name": "Black carbon concentrations",
+    "holder": "Environment ministry"
+  },
+  {
+    "id": 47,
+    "group": "Climate and nature",
+    "name": "Ocean temperature and acidity",
+    "holder": "Marine authority"
+  },
+  {
+    "id": 48,
+    "group": "Climate and nature",
+    "name": "Coral reef condition",
+    "holder": "Marine authority"
+  },
+  {
+    "id": 49,
+    "group": "Climate and nature",
+    "name": "Ecosystem restoration project footprints",
+    "holder": "Environment / forestry ministry"
+  },
+  {
+    "id": 50,
+    "group": "Climate and nature",
+    "name": "Natural-capital accounts",
+    "holder": "Statistics office / environment ministry"
+  },
+  {
+    "id": 51,
+    "group": "Economy",
+    "name": "GDP by sector",
+    "holder": "National statistics office / finance ministry"
+  },
+  {
+    "id": 52,
+    "group": "Economy",
+    "name": "District gross product",
+    "holder": "Statistics office / planning authority"
+  },
+  {
+    "id": 53,
+    "group": "Economy",
+    "name": "Input-output tables",
+    "holder": "Statistics office"
+  },
+  {
+    "id": 54,
+    "group": "Economy",
+    "name": "Business register",
+    "holder": "Statistics office / company registry"
+  },
+  {
+    "id": 55,
+    "group": "Economy",
+    "name": "Industrial production index",
+    "holder": "Statistics office / industry ministry"
+  },
+  {
+    "id": 56,
+    "group": "Economy",
+    "name": "Manufacturing output by subsector",
+    "holder": "Statistics office / industry ministry"
+  },
+  {
+    "id": 57,
+    "group": "Economy",
+    "name": "Agricultural value added",
+    "holder": "Statistics office / agriculture ministry"
+  },
+  {
+    "id": 58,
+    "group": "Economy",
+    "name": "Energy intensity of GDP",
+    "holder": "Energy ministry / statistics office"
+  },
+  {
+    "id": 59,
+    "group": "Economy",
+    "name": "Carbon intensity of GDP",
+    "holder": "Environment / statistics office"
+  },
+  {
+    "id": 60,
+    "group": "Economy",
+    "name": "Employment by sector",
+    "holder": "Statistics office / labour ministry"
+  },
+  {
+    "id": 61,
+    "group": "Economy",
+    "name": "Informal employment",
+    "holder": "Statistics office / labour ministry"
+  },
+  {
+    "id": 62,
+    "group": "Economy",
+    "name": "Labour productivity",
+    "holder": "Statistics office / labour ministry"
+  },
+  {
+    "id": 63,
+    "group": "Economy",
+    "name": "Wages by sector and district",
+    "holder": "Statistics office / labour ministry"
+  },
+  {
+    "id": 64,
+    "group": "Economy",
+    "name": "Enterprise electricity expenditure",
+    "holder": "Statistics office / energy regulator"
+  },
+  {
+    "id": 65,
+    "group": "Economy",
+    "name": "Fuel expenditure by enterprise",
+    "holder": "Statistics office / energy ministry"
+  },
+  {
+    "id": 66,
+    "group": "Economy",
+    "name": "Household consumption expenditure",
+    "holder": "Statistics office"
+  },
+  {
+    "id": 67,
+    "group": "Economy",
+    "name": "Consumer price index",
+    "holder": "Statistics office / central bank"
+  },
+  {
+    "id": 68,
+    "group": "Economy",
+    "name": "Food price index",
+    "holder": "Statistics office / agriculture ministry"
+  },
+  {
+    "id": 69,
+    "group": "Economy",
+    "name": "Fuel prices and taxes",
+    "holder": "Energy ministry / revenue authority"
+  },
+  {
+    "id": 70,
+    "group": "Economy",
+    "name": "Electricity tariffs",
+    "holder": "Energy regulator"
+  },
+  {
+    "id": 71,
+    "group": "Economy",
+    "name": "Trade by commodity",
+    "holder": "Customs / statistics office"
+  },
+  {
+    "id": 72,
+    "group": "Economy",
+    "name": "Import volumes for fuels",
+    "holder": "Customs / energy ministry"
+  },
+  {
+    "id": 73,
+    "group": "Economy",
+    "name": "Import volumes for vehicles",
+    "holder": "Customs / transport ministry"
+  },
+  {
+    "id": 74,
+    "group": "Economy",
+    "name": "Import volumes for solar and batteries",
+    "holder": "Customs / energy ministry"
+  },
+  {
+    "id": 75,
+    "group": "Economy",
+    "name": "Export exposure to carbon-intensive markets",
+    "holder": "Trade ministry / customs"
+  },
+  {
+    "id": 76,
+    "group": "Economy",
+    "name": "Foreign direct investment by sector",
+    "holder": "Central bank / investment authority"
+  },
+  {
+    "id": 77,
+    "group": "Economy",
+    "name": "Domestic investment by sector",
+    "holder": "Statistics office / central bank"
+  },
+  {
+    "id": 78,
+    "group": "Economy",
+    "name": "Public capital expenditure",
+    "holder": "Finance ministry"
+  },
+  {
+    "id": 79,
+    "group": "Economy",
+    "name": "Tax revenue by source",
+    "holder": "Revenue authority / finance ministry"
+  },
+  {
+    "id": 80,
+    "group": "Economy",
+    "name": "Fossil-fuel subsidies",
+    "holder": "Finance / energy ministry"
+  },
+  {
+    "id": 81,
+    "group": "Economy",
+    "name": "Agricultural subsidies",
+    "holder": "Agriculture / finance ministry"
+  },
+  {
+    "id": 82,
+    "group": "Economy",
+    "name": "Public procurement spending",
+    "holder": "Procurement authority / finance ministry"
+  },
+  {
+    "id": 83,
+    "group": "Economy",
+    "name": "Infrastructure project pipeline",
+    "holder": "Planning / finance ministry"
+  },
+  {
+    "id": 84,
+    "group": "Economy",
+    "name": "Construction permits and floor area",
+    "holder": "Local government / works ministry"
+  },
+  {
+    "id": 85,
+    "group": "Economy",
+    "name": "Building materials production",
+    "holder": "Industry ministry / statistics office"
+  },
+  {
+    "id": 86,
+    "group": "Economy",
+    "name": "Cement clinker ratio",
+    "holder": "Industry ministry / plants"
+  },
+  {
+    "id": 87,
+    "group": "Economy",
+    "name": "Steel production and technology route",
+    "holder": "Industry ministry / plants"
+  },
+  {
+    "id": 88,
+    "group": "Economy",
+    "name": "Mining output by commodity",
+    "holder": "Mining ministry / statistics office"
+  },
+  {
+    "id": 89,
+    "group": "Economy",
+    "name": "Tourism arrivals and receipts",
+    "holder": "Tourism ministry / statistics office"
+  },
+  {
+    "id": 90,
+    "group": "Economy",
+    "name": "Freight volumes",
+    "holder": "Transport ministry / customs"
+  },
+  {
+    "id": 91,
+    "group": "Economy",
+    "name": "Passenger-kilometres",
+    "holder": "Transport ministry / statistics office"
+  },
+  {
+    "id": 92,
+    "group": "Economy",
+    "name": "Vehicle fleet composition",
+    "holder": "Transport authority / vehicle registry"
+  },
+  {
+    "id": 93,
+    "group": "Economy",
+    "name": "Telecommunications coverage",
+    "holder": "ICT regulator"
+  },
+  {
+    "id": 94,
+    "group": "Economy",
+    "name": "Mobile-money transactions",
+    "holder": "Central bank / telecom regulator"
+  },
+  {
+    "id": 95,
+    "group": "Economy",
+    "name": "Credit to private sector",
+    "holder": "Central bank"
+  },
+  {
+    "id": 96,
+    "group": "Economy",
+    "name": "SME finance access",
+    "holder": "Central bank / statistics office"
+  },
+  {
+    "id": 97,
+    "group": "Economy",
+    "name": "Insurance penetration",
+    "holder": "Insurance regulator"
+  },
+  {
+    "id": 98,
+    "group": "Economy",
+    "name": "Disaster losses to assets and output",
+    "holder": "Disaster agency / finance ministry"
+  },
+  {
+    "id": 99,
+    "group": "Economy",
+    "name": "Commodity price exposure",
+    "holder": "Central bank / trade ministry"
+  },
+  {
+    "id": 100,
+    "group": "Economy",
+    "name": "Economic complexity and green-product potential",
+    "holder": "Trade ministry / statistics office"
+  },
+  {
+    "id": 101,
+    "group": "People",
+    "name": "Population by age, sex and district",
+    "holder": "National statistics office"
+  },
+  {
+    "id": 102,
+    "group": "People",
+    "name": "Population density grid",
+    "holder": "Statistics office / mapping agency"
+  },
+  {
+    "id": 103,
+    "group": "People",
+    "name": "Urbanisation rate",
+    "holder": "Statistics office / urban ministry"
+  },
+  {
+    "id": 104,
+    "group": "People",
+    "name": "Household income",
+    "holder": "Statistics office"
+  },
+  {
+    "id": 105,
+    "group": "People",
+    "name": "Poverty headcount",
+    "holder": "Statistics office / planning ministry"
+  },
+  {
+    "id": 106,
+    "group": "People",
+    "name": "Multidimensional poverty",
+    "holder": "Statistics office / planning ministry"
+  },
+  {
+    "id": 107,
+    "group": "People",
+    "name": "Employment status",
+    "holder": "Statistics office / labour ministry"
+  },
+  {
+    "id": 108,
+    "group": "People",
+    "name": "Green jobs by sector",
+    "holder": "Labour / environment ministry"
+  },
+  {
+    "id": 109,
+    "group": "People",
+    "name": "Skills and occupations",
+    "holder": "Labour / education ministry"
+  },
+  {
+    "id": 110,
+    "group": "People",
+    "name": "Education attainment",
+    "holder": "Education ministry / statistics office"
+  },
+  {
+    "id": 111,
+    "group": "People",
+    "name": "School enrolment and attendance",
+    "holder": "Education ministry"
+  },
+  {
+    "id": 112,
+    "group": "People",
+    "name": "Health-facility locations and capacity",
+    "holder": "Health ministry"
+  },
+  {
+    "id": 113,
+    "group": "People",
+    "name": "Mortality by cause",
+    "holder": "Health ministry / civil registry"
+  },
+  {
+    "id": 114,
+    "group": "People",
+    "name": "Morbidity by disease",
+    "holder": "Health ministry"
+  },
+  {
+    "id": 115,
+    "group": "People",
+    "name": "Heat-related illness and mortality",
+    "holder": "Health ministry"
+  },
+  {
+    "id": 116,
+    "group": "People",
+    "name": "Air-pollution health burden",
+    "holder": "Health / environment ministry"
+  },
+  {
+    "id": 117,
+    "group": "People",
+    "name": "Waterborne disease incidence",
+    "holder": "Health ministry"
+  },
+  {
+    "id": 118,
+    "group": "People",
+    "name": "Nutrition and food insecurity",
+    "holder": "Health / agriculture ministry"
+  },
+  {
+    "id": 119,
+    "group": "People",
+    "name": "Household energy source",
+    "holder": "Statistics office / energy ministry"
+  },
+  {
+    "id": 120,
+    "group": "People",
+    "name": "Clean cooking access",
+    "holder": "Energy / health ministry"
+  },
+  {
+    "id": 121,
+    "group": "People",
+    "name": "Electricity access",
+    "holder": "Energy ministry / statistics office"
+  },
+  {
+    "id": 122,
+    "group": "People",
+    "name": "Energy affordability burden",
+    "holder": "Statistics office / energy regulator"
+  },
+  {
+    "id": 123,
+    "group": "People",
+    "name": "Water access",
+    "holder": "Water ministry / statistics office"
+  },
+  {
+    "id": 124,
+    "group": "People",
+    "name": "Sanitation access",
+    "holder": "Water ministry / statistics office"
+  },
+  {
+    "id": 125,
+    "group": "People",
+    "name": "Housing materials and quality",
+    "holder": "Statistics office / housing ministry"
+  },
+  {
+    "id": 126,
+    "group": "People",
+    "name": "Informal settlement extent",
+    "holder": "City authorities / housing ministry"
+  },
+  {
+    "id": 127,
+    "group": "People",
+    "name": "Internal migration",
+    "holder": "Statistics office / interior ministry"
+  },
+  {
+    "id": 128,
+    "group": "People",
+    "name": "Climate displacement",
+    "holder": "Disaster agency / interior ministry"
+  },
+  {
+    "id": 129,
+    "group": "People",
+    "name": "Refugee locations and needs",
+    "holder": "Refugee agency / interior ministry"
+  },
+  {
+    "id": 130,
+    "group": "People",
+    "name": "Gender-disaggregated asset ownership",
+    "holder": "Statistics office / gender ministry"
+  },
+  {
+    "id": 131,
+    "group": "People",
+    "name": "Women's labour-force participation",
+    "holder": "Statistics office / labour ministry"
+  },
+  {
+    "id": 132,
+    "group": "People",
+    "name": "Time use",
+    "holder": "Statistics office"
+  },
+  {
+    "id": 133,
+    "group": "People",
+    "name": "Social-protection coverage",
+    "holder": "Social affairs ministry"
+  },
+  {
+    "id": 134,
+    "group": "People",
+    "name": "Farm household livelihoods",
+    "holder": "Agriculture ministry / statistics office"
+  },
+  {
+    "id": 135,
+    "group": "People",
+    "name": "Land tenure and ownership",
+    "holder": "Lands ministry / cadastre"
+  },
+  {
+    "id": 136,
+    "group": "People",
+    "name": "Indigenous/community land rights",
+    "holder": "Lands / local government ministry"
+  },
+  {
+    "id": 137,
+    "group": "People",
+    "name": "Conflict events",
+    "holder": "Interior ministry / police"
+  },
+  {
+    "id": 138,
+    "group": "People",
+    "name": "Crime and public safety",
+    "holder": "Police / justice ministry"
+  },
+  {
+    "id": 139,
+    "group": "People",
+    "name": "Road traffic injuries",
+    "holder": "Health / transport ministry"
+  },
+  {
+    "id": 140,
+    "group": "People",
+    "name": "Public transport accessibility",
+    "holder": "Transport / city authorities"
+  },
+  {
+    "id": 141,
+    "group": "People",
+    "name": "Travel time to services",
+    "holder": "Planning / transport ministry"
+  },
+  {
+    "id": 142,
+    "group": "People",
+    "name": "Mobile-phone mobility patterns",
+    "holder": "Telecom regulator / statistics office"
+  },
+  {
+    "id": 143,
+    "group": "People",
+    "name": "Public perceptions of climate risk",
+    "holder": "Statistics office / environment ministry"
+  },
+  {
+    "id": 144,
+    "group": "People",
+    "name": "Trust in government and institutions",
+    "holder": "Statistics office / public service ministry"
+  },
+  {
+    "id": 145,
+    "group": "People",
+    "name": "Household climate-shock experience",
+    "holder": "Statistics office / disaster agency"
+  },
+  {
+    "id": 146,
+    "group": "People",
+    "name": "Farm adoption of climate-smart practices",
+    "holder": "Agriculture ministry"
+  },
+  {
+    "id": 147,
+    "group": "People",
+    "name": "Digital literacy",
+    "holder": "ICT / education ministry"
+  },
+  {
+    "id": 148,
+    "group": "People",
+    "name": "Internet use and device ownership",
+    "holder": "ICT regulator / statistics office"
+  },
+  {
+    "id": 149,
+    "group": "People",
+    "name": "Distributional effects of energy prices",
+    "holder": "Statistics office / finance ministry"
+  },
+  {
+    "id": 150,
+    "group": "People",
+    "name": "Just-transition vulnerability by place and occupation",
+    "holder": "Labour / planning ministry"
+  },
+  {
+    "id": 151,
+    "group": "Roads, power and services",
+    "name": "Power-plant registry",
+    "holder": "Energy ministry / regulator"
+  },
+  {
+    "id": 152,
+    "group": "Roads, power and services",
+    "name": "Generation by plant and fuel",
+    "holder": "System operator / utility"
+  },
+  {
+    "id": 153,
+    "group": "Roads, power and services",
+    "name": "Hourly electricity demand",
+    "holder": "System operator / utility"
+  },
+  {
+    "id": 154,
+    "group": "Roads, power and services",
+    "name": "Transmission network assets",
+    "holder": "Utility / energy ministry"
+  },
+  {
+    "id": 155,
+    "group": "Roads, power and services",
+    "name": "Distribution network assets",
+    "holder": "Distribution utilities"
+  },
+  {
+    "id": 156,
+    "group": "Roads, power and services",
+    "name": "Grid outages and reliability",
+    "holder": "Energy regulator / utilities"
+  },
+  {
+    "id": 157,
+    "group": "Roads, power and services",
+    "name": "Renewable-resource potential",
+    "holder": "Energy ministry / meteorological agency"
+  },
+  {
+    "id": 158,
+    "group": "Roads, power and services",
+    "name": "Hydropower sites and generation",
+    "holder": "Energy / water ministry"
+  },
+  {
+    "id": 159,
+    "group": "Roads, power and services",
+    "name": "Mini-grid locations and performance",
+    "holder": "Rural electrification agency"
+  },
+  {
+    "id": 160,
+    "group": "Roads, power and services",
+    "name": "Off-grid solar deployment",
+    "holder": "Energy ministry / customs"
+  },
+  {
+    "id": 161,
+    "group": "Roads, power and services",
+    "name": "Battery storage assets",
+    "holder": "Energy ministry / regulator"
+  },
+  {
+    "id": 162,
+    "group": "Roads, power and services",
+    "name": "Petroleum infrastructure",
+    "holder": "Energy / petroleum ministry"
+  },
+  {
+    "id": 163,
+    "group": "Roads, power and services",
+    "name": "Road network and condition",
+    "holder": "Transport / works ministry"
+  },
+  {
+    "id": 164,
+    "group": "Roads, power and services",
+    "name": "Traffic counts and speeds",
+    "holder": "Transport authority / police"
+  },
+  {
+    "id": 165,
+    "group": "Roads, power and services",
+    "name": "Vehicle charging infrastructure",
+    "holder": "Transport / energy ministry"
+  },
+  {
+    "id": 166,
+    "group": "Roads, power and services",
+    "name": "Rail network and freight",
+    "holder": "Transport ministry / railway"
+  },
+  {
+    "id": 167,
+    "group": "Roads, power and services",
+    "name": "Ports, vessel calls and cargo",
+    "holder": "Port authority"
+  },
+  {
+    "id": 168,
+    "group": "Roads, power and services",
+    "name": "Airports and aviation activity",
+    "holder": "Civil aviation authority"
+  },
+  {
+    "id": 169,
+    "group": "Roads, power and services",
+    "name": "Public transport routes and ridership",
+    "holder": "City/transport authority"
+  },
+  {
+    "id": 170,
+    "group": "Roads, power and services",
+    "name": "Walking and cycling infrastructure",
+    "holder": "City/transport authority"
+  },
+  {
+    "id": 171,
+    "group": "Roads, power and services",
+    "name": "Building stock by type and age",
+    "holder": "Housing ministry / local authorities"
+  },
+  {
+    "id": 172,
+    "group": "Roads, power and services",
+    "name": "Building energy use",
+    "holder": "Energy / housing ministry"
+  },
+  {
+    "id": 173,
+    "group": "Roads, power and services",
+    "name": "Building energy certificates",
+    "holder": "Energy regulator / housing ministry"
+  },
+  {
+    "id": 174,
+    "group": "Roads, power and services",
+    "name": "Cooling equipment stock",
+    "holder": "Energy ministry / customs"
+  },
+  {
+    "id": 175,
+    "group": "Roads, power and services",
+    "name": "Water supply network",
+    "holder": "Water utility / ministry"
+  },
+  {
+    "id": 176,
+    "group": "Roads, power and services",
+    "name": "Non-revenue water",
+    "holder": "Water utility / regulator"
+  },
+  {
+    "id": 177,
+    "group": "Roads, power and services",
+    "name": "Wastewater network and treatment",
+    "holder": "Water / sanitation authority"
+  },
+  {
+    "id": 178,
+    "group": "Roads, power and services",
+    "name": "Solid-waste generation",
+    "holder": "Local government / environment ministry"
+  },
+  {
+    "id": 179,
+    "group": "Roads, power and services",
+    "name": "Waste collection coverage",
+    "holder": "Local governments"
+  },
+  {
+    "id": 180,
+    "group": "Roads, power and services",
+    "name": "Landfill and dumpsite locations",
+    "holder": "Local governments / environment regulator"
+  },
+  {
+    "id": 181,
+    "group": "Roads, power and services",
+    "name": "Recycling facilities and material flows",
+    "holder": "Industry / environment ministry"
+  },
+  {
+    "id": 182,
+    "group": "Roads, power and services",
+    "name": "Organic-waste treatment capacity",
+    "holder": "Local government / agriculture ministry"
+  },
+  {
+    "id": 183,
+    "group": "Roads, power and services",
+    "name": "Healthcare waste management",
+    "holder": "Health ministry"
+  },
+  {
+    "id": 184,
+    "group": "Roads, power and services",
+    "name": "Irrigation schemes",
+    "holder": "Agriculture / water ministry"
+  },
+  {
+    "id": 185,
+    "group": "Roads, power and services",
+    "name": "Dams and reservoirs",
+    "holder": "Water / energy ministry"
+  },
+  {
+    "id": 186,
+    "group": "Roads, power and services",
+    "name": "Flood defences and drainage",
+    "holder": "Water / works ministry"
+  },
+  {
+    "id": 187,
+    "group": "Roads, power and services",
+    "name": "Telecom towers and fibre",
+    "holder": "ICT regulator"
+  },
+  {
+    "id": 188,
+    "group": "Roads, power and services",
+    "name": "Data-centre capacity and energy use",
+    "holder": "ICT / energy ministry"
+  },
+  {
+    "id": 189,
+    "group": "Roads, power and services",
+    "name": "Weather-station network",
+    "holder": "Meteorological agency"
+  },
+  {
+    "id": 190,
+    "group": "Roads, power and services",
+    "name": "Hydrological-station network",
+    "holder": "Water ministry"
+  },
+  {
+    "id": 191,
+    "group": "Roads, power and services",
+    "name": "Schools and resilience attributes",
+    "holder": "Education ministry"
+  },
+  {
+    "id": 192,
+    "group": "Roads, power and services",
+    "name": "Hospitals and resilience attributes",
+    "holder": "Health ministry"
+  },
+  {
+    "id": 193,
+    "group": "Roads, power and services",
+    "name": "Food storage and cold chain",
+    "holder": "Agriculture / trade ministry"
+  },
+  {
+    "id": 194,
+    "group": "Roads, power and services",
+    "name": "Market and logistics nodes",
+    "holder": "Trade / local government ministry"
+  },
+  {
+    "id": 195,
+    "group": "Roads, power and services",
+    "name": "Industrial parks and special economic zones",
+    "holder": "Industry / investment authority"
+  },
+  {
+    "id": 196,
+    "group": "Roads, power and services",
+    "name": "Mining and quarry sites",
+    "holder": "Mining ministry"
+  },
+  {
+    "id": 197,
+    "group": "Roads, power and services",
+    "name": "Forest roads and access tracks",
+    "holder": "Forestry authority"
+  },
+  {
+    "id": 198,
+    "group": "Roads, power and services",
+    "name": "Coastal infrastructure",
+    "holder": "Ports / coastal authority"
+  },
+  {
+    "id": 199,
+    "group": "Roads, power and services",
+    "name": "Emergency shelters and evacuation routes",
+    "holder": "Disaster agency / local government"
+  },
+  {
+    "id": 200,
+    "group": "Roads, power and services",
+    "name": "Planned infrastructure projects and lifecycle stage",
+    "holder": "Planning / finance ministry"
+  },
+  {
+    "id": 201,
+    "group": "Money and government plans",
+    "name": "NDC targets and indicators",
+    "holder": "Environment ministry"
+  },
+  {
+    "id": 202,
+    "group": "Money and government plans",
+    "name": "NAP priorities and indicators",
+    "holder": "Environment/planning ministry"
+  },
+  {
+    "id": 203,
+    "group": "Money and government plans",
+    "name": "Long-term low-emission strategy measures",
+    "holder": "Environment/planning ministry"
+  },
+  {
+    "id": 204,
+    "group": "Money and government plans",
+    "name": "National development plan programmes",
+    "holder": "Planning authority"
+  },
+  {
+    "id": 205,
+    "group": "Money and government plans",
+    "name": "Sector strategy measures",
+    "holder": "Line ministries"
+  },
+  {
+    "id": 206,
+    "group": "Money and government plans",
+    "name": "Climate laws and regulations",
+    "holder": "Justice/environment ministry"
+  },
+  {
+    "id": 207,
+    "group": "Money and government plans",
+    "name": "Policy implementation status",
+    "holder": "Cabinet office / line ministries"
+  },
+  {
+    "id": 208,
+    "group": "Money and government plans",
+    "name": "Government mandates and focal points",
+    "holder": "Public service / cabinet office"
+  },
+  {
+    "id": 209,
+    "group": "Money and government plans",
+    "name": "NDC implementation activities",
+    "holder": "Environment ministry / line ministries"
+  },
+  {
+    "id": 210,
+    "group": "Money and government plans",
+    "name": "Project geolocation and status",
+    "holder": "Line ministries / local government"
+  },
+  {
+    "id": 211,
+    "group": "Money and government plans",
+    "name": "Project budgets and disbursements",
+    "holder": "Finance ministry"
+  },
+  {
+    "id": 212,
+    "group": "Money and government plans",
+    "name": "Climate budget tagging",
+    "holder": "Finance ministry"
+  },
+  {
+    "id": 213,
+    "group": "Money and government plans",
+    "name": "Public expenditure reviews",
+    "holder": "Finance ministry"
+  },
+  {
+    "id": 214,
+    "group": "Money and government plans",
+    "name": "Domestic climate-finance flows",
+    "holder": "Finance ministry / central bank"
+  },
+  {
+    "id": 215,
+    "group": "Money and government plans",
+    "name": "International climate-finance commitments",
+    "holder": "Finance ministry"
+  },
+  {
+    "id": 216,
+    "group": "Money and government plans",
+    "name": "International climate-finance disbursements",
+    "holder": "Finance ministry"
+  },
+  {
+    "id": 217,
+    "group": "Money and government plans",
+    "name": "MDB project portfolio",
+    "holder": "Finance/planning ministry"
+  },
+  {
+    "id": 218,
+    "group": "Money and government plans",
+    "name": "Bilateral donor project portfolio",
+    "holder": "Finance/planning ministry"
+  },
+  {
+    "id": 219,
+    "group": "Money and government plans",
+    "name": "Vertical climate-fund projects",
+    "holder": "Environment/finance ministry"
+  },
+  {
+    "id": 220,
+    "group": "Money and government plans",
+    "name": "Private climate investment",
+    "holder": "Central bank / investment authority"
+  },
+  {
+    "id": 221,
+    "group": "Money and government plans",
+    "name": "Commercial bank green lending",
+    "holder": "Central bank"
+  },
+  {
+    "id": 222,
+    "group": "Money and government plans",
+    "name": "Sovereign green bonds",
+    "holder": "Finance ministry / debt office"
+  },
+  {
+    "id": 223,
+    "group": "Money and government plans",
+    "name": "Carbon-market activities and authorisations",
+    "holder": "Environment ministry"
+  },
+  {
+    "id": 224,
+    "group": "Money and government plans",
+    "name": "Article 6 transactions",
+    "holder": "Environment/finance ministry"
+  },
+  {
+    "id": 225,
+    "group": "Money and government plans",
+    "name": "Voluntary carbon projects",
+    "holder": "Environment ministry"
+  },
+  {
+    "id": 226,
+    "group": "Money and government plans",
+    "name": "Project preparation facilities",
+    "holder": "Finance/planning ministry"
+  },
+  {
+    "id": 227,
+    "group": "Money and government plans",
+    "name": "Funder eligibility criteria",
+    "holder": "Finance ministry"
+  },
+  {
+    "id": 228,
+    "group": "Money and government plans",
+    "name": "Funder thematic and geographic preferences",
+    "holder": "Finance ministry"
+  },
+  {
+    "id": 229,
+    "group": "Money and government plans",
+    "name": "Project concept notes",
+    "holder": "Line ministries / project units"
+  },
+  {
+    "id": 230,
+    "group": "Money and government plans",
+    "name": "Feasibility studies",
+    "holder": "Line ministries / procurement authority"
+  },
+  {
+    "id": 231,
+    "group": "Money and government plans",
+    "name": "Environmental and social safeguards",
+    "holder": "Environment regulator / project units"
+  },
+  {
+    "id": 232,
+    "group": "Money and government plans",
+    "name": "Procurement plans and contracts",
+    "holder": "Procurement authority"
+  },
+  {
+    "id": 233,
+    "group": "Money and government plans",
+    "name": "Beneficial ownership of contractors",
+    "holder": "Company registry"
+  },
+  {
+    "id": 234,
+    "group": "Money and government plans",
+    "name": "Implementation milestones",
+    "holder": "Project management units"
+  },
+  {
+    "id": 235,
+    "group": "Money and government plans",
+    "name": "Results frameworks and indicators",
+    "holder": "Project units / statistics office"
+  },
+  {
+    "id": 236,
+    "group": "Money and government plans",
+    "name": "MRV plans and verification records",
+    "holder": "Environment ministry"
+  },
+  {
+    "id": 237,
+    "group": "Money and government plans",
+    "name": "Audit findings",
+    "holder": "Auditor-general office"
+  },
+  {
+    "id": 238,
+    "group": "Money and government plans",
+    "name": "Climate-related financial risks",
+    "holder": "Central bank / financial regulator"
+  },
+  {
+    "id": 239,
+    "group": "Money and government plans",
+    "name": "Physical-risk exposure of assets",
+    "holder": "Finance ministry / regulators"
+  },
+  {
+    "id": 240,
+    "group": "Money and government plans",
+    "name": "Transition-risk exposure by sector",
+    "holder": "Finance ministry / central bank"
+  },
+  {
+    "id": 241,
+    "group": "Money and government plans",
+    "name": "Public debt and fiscal space",
+    "holder": "Finance ministry / central bank"
+  },
+  {
+    "id": 242,
+    "group": "Money and government plans",
+    "name": "Cost of capital by sector and instrument",
+    "holder": "Central bank / finance ministry"
+  },
+  {
+    "id": 243,
+    "group": "Money and government plans",
+    "name": "Insurance coverage and claims",
+    "holder": "Insurance regulator"
+  },
+  {
+    "id": 244,
+    "group": "Money and government plans",
+    "name": "Loss-and-damage needs and expenditures",
+    "holder": "Disaster agency / finance ministry"
+  },
+  {
+    "id": 245,
+    "group": "Money and government plans",
+    "name": "Technology needs assessments",
+    "holder": "Science/technology and environment ministries"
+  },
+  {
+    "id": 246,
+    "group": "Money and government plans",
+    "name": "Technical-assistance requests and delivery",
+    "holder": "Planning/environment ministry"
+  },
+  {
+    "id": 247,
+    "group": "Money and government plans",
+    "name": "Institutional capacity assessments",
+    "holder": "Public service ministry"
+  },
+  {
+    "id": 248,
+    "group": "Money and government plans",
+    "name": "Permitting timelines and bottlenecks",
+    "holder": "Line ministries / local authorities"
+  },
+  {
+    "id": 249,
+    "group": "Money and government plans",
+    "name": "Stakeholder consultation and grievance records",
+    "holder": "Project units / local government"
+  },
+  {
+    "id": 250,
+    "group": "Money and government plans",
+    "name": "NDC-BTR-NAP indicator crosswalk",
+    "holder": "Environment/planning ministry"
+  }
+]

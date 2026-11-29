@@ -1,0 +1,35 @@
+/**
+ * A navigation link that knows when it is the current page.
+ *
+ * Highlights itself when its screen is the one being viewed.
+ */
+import { NavLink as RouterNavLink, NavLinkProps } from "react-router-dom";
+import { forwardRef, memo } from "react";
+import { cn } from "@/lib/utils";
+
+interface NavLinkCompatProps extends Omit<NavLinkProps, "className"> {
+  className?: string;
+  activeClassName?: string;
+  pendingClassName?: string;
+}
+
+const NavLinkInner = forwardRef<HTMLAnchorElement, NavLinkCompatProps>(
+  ({ className, activeClassName, pendingClassName, to, ...props }, ref) => {
+    return (
+      <RouterNavLink
+        ref={ref}
+        to={to}
+        className={({ isActive, isPending }) =>
+          cn(className, isActive && activeClassName, isPending && pendingClassName)
+        }
+        {...props}
+      />
+    );
+  },
+);
+
+NavLinkInner.displayName = "NavLink";
+
+const NavLink = memo(NavLinkInner);
+
+export { NavLink };

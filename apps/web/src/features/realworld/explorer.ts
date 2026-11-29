@@ -88,6 +88,7 @@ export class Explorer {
   private drivetrain = { ...parkedMotion };
   private journey?: Journey;
   private routeClock = 0;
+  private walkFrame?: XY;
   private rate = 1;
   private movementRate = 1;
   private movementTuning = defaultTuning;
@@ -284,6 +285,7 @@ export class Explorer {
       this.physics = new Physics(world.colliders);
       this.view.setWorld(world, shift);
     }
+    this.walkFrame = undefined;
     this.drawJourney();
     this.applyGraphics();
     return true;
@@ -456,6 +458,7 @@ export class Explorer {
   }
 
   reset(start: XY = [0, 0]) {
+    this.walkFrame = undefined;
     if (this.mode === "Overview") this.recenter();
     this.clock.reset();
     this.speed = 0;
@@ -704,10 +707,10 @@ export class Explorer {
       this.mode === "Drive" ||
       (this.mode === "Navigate" && Boolean(this.journey));
     person.visible = this.mode === "Walk" && this.camera === 1;
-    person.position.set(x, y, z);
+    person.position.set(x, y + 0.055, z);
     person.rotation.y = -yaw;
     vehicle.visible = driving && this.camera !== 1;
-    vehicle.position.set(x, y + 0.16, z);
+    vehicle.position.set(x, y + 0.075, z);
     vehicle.rotation.y = -yaw;
     drone.visible = this.mode === "Drone" && this.camera === 1;
     if (drone.visible) {
@@ -720,6 +723,17 @@ export class Explorer {
           this.journey.offsets.at(-1)!
         : this.drivetrain.travel;
     this.view.animateActors(this.drivetrain.steering, travel, now);
+    const step =
+      person.visible && this.walkFrame
+        ? Math.hypot(x - this.walkFrame[0], z - this.walkFrame[1])
+        : 0;
+    this.walkFrame = person.visible ? [x, z] : undefined;
+    this.view.animatePedestrian(
+      step,
+      dt > 0 ? step / dt : 0,
+      dt,
+      this.floor(x, z),
+    );
     if (this.mode === "Overview") {
       const [tx, tz] = this.target,
         ty = this.floor(tx, tz);
@@ -741,10 +755,36 @@ export class Explorer {
         z + cos * length,
       );
       this.look.set(x + sin * 5, y + 1.3, z - cos * 5);
-    } else if (
-      (this.mode === "Walk" || this.mode === "Drone") &&
-      this.camera === 1
-    ) {
+    } else if (this.mode === "Walk" && this.camera === 1) {
+      const followLength = 4.1,
+        shoulder = 0.48;
+      this.eye.set(
+        x - sin * followLength + cos * shoulder,
+        y + 2.3 + Math.sin(this.pitch) * -1.2,
+        z + cos * followLength + sin * shoulder,
+      );
+      this.look.set(
+        x + sin * 6 + cos * shoulder,
+        y + 0.65 + Math.sin(this.pitch) * 4,
+        z - cos * 6 + sin * shoulder,
+      );
+      // Pull inward along the camera boom when a building is behind the player.
+      const anchorY = y + 1.55;
+      for (let n = 1; n <= 8; n++) {
+        const t = n / 8;
+        const lx = blend(x, this.eye.x, t),
+          ly = blend(anchorY, this.eye.y, t),
+          lz = blend(z, this.eye.z, t);
+        if (!this.physics.blocked(lx, lz, ly - 0.12, ly + 0.12, 0.19)) continue;
+        const safe = Math.max(0.14, (n - 1) / 8);
+        this.eye.set(
+          blend(x, this.eye.x, safe),
+          blend(anchorY, this.eye.y, safe),
+          blend(z, this.eye.z, safe),
+        );
+        break;
+      }
+    } else if (this.mode === "Drone" && this.camera === 1) {
       this.eye.set(x - sin * 4, y + 2.2, z + cos * 4);
       this.look.set(x + sin * 7, y + 1.6 + this.pitch * 5, z - cos * 7);
     } else if (this.mode === "Navigate" && !this.journey) {

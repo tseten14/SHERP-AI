@@ -1,0 +1,579 @@
+{
+  "validation_status": "passed",
+  "acceptance": {
+    "every_subsector_year_gas_matches_national": {
+      "passed": true,
+      "detail": "0 failing groups"
+    },
+    "2024_total_excluding_land_use": {
+      "passed": true,
+      "detail": "63.536 Mt (expected 63.5 \u00b1 0.3)"
+    },
+    "2024_agriculture": {
+      "passed": true,
+      "detail": "34.064 Mt (expected 34.1 \u00b1 0.2)"
+    },
+    "version_fields_on_every_row": {
+      "passed": true,
+      "detail": "0 rows missing"
+    },
+    "no_unexpected_year_labels": {
+      "passed": true,
+      "detail": "0 rows"
+    },
+    "every_sector_year_gas_shows_same_mt_as_national": {
+      "passed": true,
+      "detail": "0 sector/year/gas totals differ at 0.1 Mt"
+    },
+    "unique_asset_year_gas": {
+      "passed": true,
+      "detail": "0 duplicates"
+    }
+  },
+  "scope": {
+    "country": "UGA",
+    "years": [
+      2015,
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "gases": [
+      "co2e_100yr",
+      "co2e_20yr",
+      "co2",
+      "ch4",
+      "n2o"
+    ],
+    "headline_gas": "co2e_100yr",
+    "api": "https://api.climatetrace.org/v7"
+  },
+  "residual_rule": "national minus source sum, in every sector, whenever the gap exceeds 0.01 t (either sign); whole subsector when the year/gas has no source list",
+  "data_version": "climate-trace-api-v7; data-release-5.12.0",
+  "release_date": "2026-10-29",
+  "download_date": "2026-11-02",
+  "extraction_started_at_utc": "2026-11-02T20:39:36.906341+00:00",
+  "extraction_completed_at_utc": "2026-11-02T20:40:33.604095+00:00",
+  "request_count": 742,
+  "rows": {
+    "Fact_Emissions": 98047,
+    "Ref_National": 3740,
+    "reconciliation": 3740
+  },
+  "unresolved_district_source_ids": [],
+  "by_year_gas": [
+    {
+      "year": 2015,
+      "gas": "co2e_100yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 43,
+      "national_including_land_use_tonnes": "126937912.658104",
+      "national_excluding_land_use_tonnes": "50783224.48492265758"
+    },
+    {
+      "year": 2015,
+      "gas": "co2e_20yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 43,
+      "national_including_land_use_tonnes": "178590721.14322743",
+      "national_excluding_land_use_tonnes": "102436032.970046370"
+    },
+    {
+      "year": 2015,
+      "gas": "co2",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 29,
+      "national_including_land_use_tonnes": "91039411.6743036",
+      "national_excluding_land_use_tonnes": "14884723.50112236884"
+    },
+    {
+      "year": 2015,
+      "gas": "ch4",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 22,
+      "national_including_land_use_tonnes": "980129.1932661041",
+      "national_excluding_land_use_tonnes": "980129.19326610366656"
+    },
+    {
+      "year": 2015,
+      "gas": "n2o",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 21,
+      "national_including_land_use_tonnes": "33357.82471885703",
+      "national_excluding_land_use_tonnes": "33357.8247188570293501"
+    },
+    {
+      "year": 2016,
+      "gas": "co2e_100yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 45,
+      "national_including_land_use_tonnes": "44216589.205530986",
+      "national_excluding_land_use_tonnes": "51342418.94028519830"
+    },
+    {
+      "year": 2016,
+      "gas": "co2e_20yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 45,
+      "national_including_land_use_tonnes": "95920469.69359687",
+      "national_excluding_land_use_tonnes": "103046299.42835108451"
+    },
+    {
+      "year": 2016,
+      "gas": "co2",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 31,
+      "national_including_land_use_tonnes": "8281969.987875567",
+      "national_excluding_land_use_tonnes": "15407799.72262980999"
+    },
+    {
+      "year": 2016,
+      "gas": "ch4",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 22,
+      "national_including_land_use_tonnes": "981098.301481327",
+      "national_excluding_land_use_tonnes": "981098.30148132748787"
+    },
+    {
+      "year": 2016,
+      "gas": "n2o",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 21,
+      "national_including_land_use_tonnes": "33360.215156372775",
+      "national_excluding_land_use_tonnes": "33360.21515637277707"
+    },
+    {
+      "year": 2017,
+      "gas": "co2e_100yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 44,
+      "national_including_land_use_tonnes": "81360281.41964994",
+      "national_excluding_land_use_tonnes": "51933169.44561107498"
+    },
+    {
+      "year": 2017,
+      "gas": "co2e_20yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 44,
+      "national_including_land_use_tonnes": "133264085.4766483",
+      "national_excluding_land_use_tonnes": "103836973.502609586"
+    },
+    {
+      "year": 2017,
+      "gas": "co2",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 30,
+      "national_including_land_use_tonnes": "45218913.9640279",
+      "national_excluding_land_use_tonnes": "15791801.9899889905"
+    },
+    {
+      "year": 2017,
+      "gas": "ch4",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 22,
+      "national_including_land_use_tonnes": "984891.9175901042",
+      "national_excluding_land_use_tonnes": "984891.9175901040425797"
+    },
+    {
+      "year": 2017,
+      "gas": "n2o",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 21,
+      "national_including_land_use_tonnes": "33706.98533962751",
+      "national_excluding_land_use_tonnes": "33706.9853396275176102"
+    },
+    {
+      "year": 2018,
+      "gas": "co2e_100yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 44,
+      "national_including_land_use_tonnes": "1095156.490342399",
+      "national_excluding_land_use_tonnes": "54549235.91424834065"
+    },
+    {
+      "year": 2018,
+      "gas": "co2e_20yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 44,
+      "national_including_land_use_tonnes": "55435245.32120476",
+      "national_excluding_land_use_tonnes": "108889324.745110709"
+    },
+    {
+      "year": 2018,
+      "gas": "co2",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 29,
+      "national_including_land_use_tonnes": "-36767259.71237104",
+      "national_excluding_land_use_tonnes": "16686819.7115348777"
+    },
+    {
+      "year": 2018,
+      "gas": "ch4",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 22,
+      "national_including_land_use_tonnes": "1031121.2301871415",
+      "national_excluding_land_use_tonnes": "1031121.230187141860121"
+    },
+    {
+      "year": 2018,
+      "gas": "n2o",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 21,
+      "national_including_land_use_tonnes": "35408.39438157152",
+      "national_excluding_land_use_tonnes": "35408.39438157151885"
+    },
+    {
+      "year": 2019,
+      "gas": "co2e_100yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 43,
+      "national_including_land_use_tonnes": "72747978.2665944",
+      "national_excluding_land_use_tonnes": "55320079.974226892"
+    },
+    {
+      "year": 2019,
+      "gas": "co2e_20yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 43,
+      "national_including_land_use_tonnes": "127235610.7119477",
+      "national_excluding_land_use_tonnes": "109807712.41957995462"
+    },
+    {
+      "year": 2019,
+      "gas": "co2",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 28,
+      "national_including_land_use_tonnes": "34671671.633137785",
+      "national_excluding_land_use_tonnes": "17243773.3407702805"
+    },
+    {
+      "year": 2019,
+      "gas": "ch4",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 22,
+      "national_including_land_use_tonnes": "1033920.9192666617",
+      "national_excluding_land_use_tonnes": "1033920.91926666251172"
+    },
+    {
+      "year": 2019,
+      "gas": "n2o",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 21,
+      "national_including_land_use_tonnes": "35927.99027293018",
+      "national_excluding_land_use_tonnes": "35927.99027293017247"
+    },
+    {
+      "year": 2020,
+      "gas": "co2e_100yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 43,
+      "national_including_land_use_tonnes": "-106794795.64543603",
+      "national_excluding_land_use_tonnes": "58185414.81094799949"
+    },
+    {
+      "year": 2020,
+      "gas": "co2e_20yr",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 43,
+      "national_including_land_use_tonnes": "-47920031.06497103",
+      "national_excluding_land_use_tonnes": "117060179.391412932"
+    },
+    {
+      "year": 2020,
+      "gas": "co2",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 28,
+      "national_including_land_use_tonnes": "-147808136.42717037",
+      "national_excluding_land_use_tonnes": "17172074.0292136893"
+    },
+    {
+      "year": 2020,
+      "gas": "ch4",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 22,
+      "national_including_land_use_tonnes": "1117168.20835797",
+      "national_excluding_land_use_tonnes": "1117168.2083579694067393"
+    },
+    {
+      "year": 2020,
+      "gas": "n2o",
+      "source_records": 0,
+      "source_pages": 1,
+      "residual_rows": 21,
+      "national_including_land_use_tonnes": "38372.93892849976",
+      "national_excluding_land_use_tonnes": "38372.9389284997452"
+    },
+    {
+      "year": 2021,
+      "gas": "co2e_100yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 28,
+      "national_including_land_use_tonnes": "41354588.43979401",
+      "national_excluding_land_use_tonnes": "58649304.98056359521"
+    },
+    {
+      "year": 2021,
+      "gas": "co2e_20yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 28,
+      "national_including_land_use_tonnes": "98730497.4602235",
+      "national_excluding_land_use_tonnes": "116025214.00099302731"
+    },
+    {
+      "year": 2021,
+      "gas": "co2",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 15,
+      "national_including_land_use_tonnes": "1081280.473470067",
+      "national_excluding_land_use_tonnes": "18375997.0142396541"
+    },
+    {
+      "year": 2021,
+      "gas": "ch4",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 17,
+      "national_including_land_use_tonnes": "1088726.926383859",
+      "national_excluding_land_use_tonnes": "1088726.92638385951862"
+    },
+    {
+      "year": 2021,
+      "gas": "n2o",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 14,
+      "national_including_land_use_tonnes": "38417.441456275425",
+      "national_excluding_land_use_tonnes": "38417.44145627543948"
+    },
+    {
+      "year": 2022,
+      "gas": "co2e_100yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 27,
+      "national_including_land_use_tonnes": "63653037.97355826",
+      "national_excluding_land_use_tonnes": "58748012.30049756442"
+    },
+    {
+      "year": 2022,
+      "gas": "co2e_20yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 27,
+      "national_including_land_use_tonnes": "120458659.13507138",
+      "national_excluding_land_use_tonnes": "115553633.4620107327"
+    },
+    {
+      "year": 2022,
+      "gas": "co2",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 14,
+      "national_including_land_use_tonnes": "23774031.155095886",
+      "national_excluding_land_use_tonnes": "18869005.4820350800"
+    },
+    {
+      "year": 2022,
+      "gas": "ch4",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 16,
+      "national_including_land_use_tonnes": "1077905.5248863979",
+      "national_excluding_land_use_tonnes": "1077905.5248863984918"
+    },
+    {
+      "year": 2022,
+      "gas": "n2o",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 13,
+      "national_including_land_use_tonnes": "38018.63245383416",
+      "national_excluding_land_use_tonnes": "38018.6324538341600399"
+    },
+    {
+      "year": 2023,
+      "gas": "co2e_100yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 27,
+      "national_including_land_use_tonnes": "55121653.729243405",
+      "national_excluding_land_use_tonnes": "61445771.388268022"
+    },
+    {
+      "year": 2023,
+      "gas": "co2e_20yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 27,
+      "national_including_land_use_tonnes": "113688698.21752931",
+      "national_excluding_land_use_tonnes": "120012815.876554037"
+    },
+    {
+      "year": 2023,
+      "gas": "co2",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 14,
+      "national_including_land_use_tonnes": "14027391.326680794",
+      "national_excluding_land_use_tonnes": "20351508.9857054351"
+    },
+    {
+      "year": 2023,
+      "gas": "ch4",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 16,
+      "national_including_land_use_tonnes": "1111329.1174247826",
+      "national_excluding_land_use_tonnes": "1111329.1174247817863"
+    },
+    {
+      "year": 2023,
+      "gas": "n2o",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 13,
+      "national_including_land_use_tonnes": "39146.72651079379",
+      "national_excluding_land_use_tonnes": "39146.7265107937817701"
+    },
+    {
+      "year": 2024,
+      "gas": "co2e_100yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 27,
+      "national_including_land_use_tonnes": "8356740.312486941",
+      "national_excluding_land_use_tonnes": "63536012.23547317598"
+    },
+    {
+      "year": 2024,
+      "gas": "co2e_20yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 27,
+      "national_including_land_use_tonnes": "68075850.44702484",
+      "national_excluding_land_use_tonnes": "123255122.37001099796"
+    },
+    {
+      "year": 2024,
+      "gas": "co2",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 14,
+      "national_including_land_use_tonnes": "-33520569.268846788",
+      "national_excluding_land_use_tonnes": "21658702.6541394659"
+    },
+    {
+      "year": 2024,
+      "gas": "ch4",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 16,
+      "national_including_land_use_tonnes": "1133189.9456269047",
+      "national_excluding_land_use_tonnes": "1133189.9456269049122"
+    },
+    {
+      "year": 2024,
+      "gas": "n2o",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 13,
+      "national_including_land_use_tonnes": "39852.765256812265",
+      "national_excluding_land_use_tonnes": "39852.7652568122788403"
+    },
+    {
+      "year": 2025,
+      "gas": "co2e_100yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 27,
+      "national_including_land_use_tonnes": "40073488.28898739",
+      "national_excluding_land_use_tonnes": "64037026.41445747898"
+    },
+    {
+      "year": 2025,
+      "gas": "co2e_20yr",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 27,
+      "national_including_land_use_tonnes": "99860528.32910973",
+      "national_excluding_land_use_tonnes": "123824066.45457983996"
+    },
+    {
+      "year": 2025,
+      "gas": "co2",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 14,
+      "national_including_land_use_tonnes": "-1940998.8250988682",
+      "national_excluding_land_use_tonnes": "22022539.3003711861"
+    },
+    {
+      "year": 2025,
+      "gas": "ch4",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 16,
+      "national_including_land_use_tonnes": "1134478.9381427404",
+      "national_excluding_land_use_tonnes": "1134478.93814273992424"
+    },
+    {
+      "year": 2025,
+      "gas": "n2o",
+      "source_records": 3864,
+      "source_pages": 2,
+      "residual_rows": 13,
+      "national_including_land_use_tonnes": "40181.66528492524",
+      "national_excluding_land_use_tonnes": "40181.6652849252415303"
+    }
+  ],
+  "limitations": [
+    "The API does not report a data release; data_version uses the release last checked on climatetrace.org/data and recorded in config/climateTrace.js.",
+    "Residual rows are national estimates with no location; they are not facilities.",
+    "Source lists are not published before 2021, so 2015-2020 are national-only.",
+    "Source lists are fetched unfiltered and checked for duplicates and terminal pages; national aggregates are also checked sector by sector."
+  ],
+  "sha256": {
+    "Fact_Emissions.csv": "11fdab67e2a1bff8ce7ca528b69eae280c39c0f66a48e5215a0cf8a443b1d9e0",
+    "Ref_National.csv": "5c918783bd9578623670d6f2f3ca2c4161c1a4c41a8da75c6b7172a354171e8c",
+    "reconciliation_2015-2025.csv": "780b13c80aeea3bef19c12c3d1ec18f664b8d25a102cf3d8cc82e3da587c8f3f"
+  }
+}

@@ -1,0 +1,660 @@
+================================================================================
+  UGANDA NDC DATA EXPLORER — PROJECT DOCUMENTATION
+================================================================================
+
+PART A — NON-TECHNICAL OVERVIEW
+--------------------------------
+
+A1. WHAT THIS PROJECT IS
+  A web-based decision-support cockpit for Uganda’s NDC and related national
+  strategies. It links targets, activities, observed emissions-style signals,
+  progress indicators, and climate risk in one workspace.
+
+A2. DATA SOURCES
+  • Observed emissions: Climate TRACE (live via Express, using API v7)
+  • NDC targets: Uganda Updated NDC, September 2022 (bundled in frontend/src/data/uganda-ndc-data.ts
+    and config/ndcTargets.js). All sector numbers, conditionality, and BAU references are from
+    the official MWE submission to UNFCCC.
+  • NDC strategies: bundled in the application
+  • Policy documents: Climate Policy Radar CSV export → data/policy/documents.json
+    (~207 Uganda rows: laws, executive plans, UN submissions, multilateral fund projects).
+    Metadata and CPR/PDF links only — no live CPR API yet. Rebuild with npm run build:documents.
+  • Climate risk: unavailable until a verified hazard, exposure, and vulnerability dataset is connected
+  • Delivery activities: saved in the user’s browser (localStorage)
+  • Climate finance: partial register of two provider-sourced commitments; not a national total or disbursement ledger
+  • CPR passage corpus: Climate Policy Radar passage export for key national documents
+    (NDC, NDPIV, NBSAP, etc.) — built with npm run build:passages; searchable topics/passages
+  • MCF project corpus: multilateral climate fund projects — built with npm run build:mcf
+    (~167 Uganda-linked projects in data/policy/mcf-projects.json)
+
+  Note on versions: the application uses Climate TRACE API v7. "v7" is the API
+  version (which endpoints exist), NOT the data version. The Climate TRACE data
+  page listed release 5.11.0 (24 September 2026; monthly data through July)
+  when checked on 25 September 2026. The API does not return a dataset-release
+  identifier in each source reply. Most on-screen tags simply read "Climate TRACE";
+  the District Translator provenance separates verified published release from
+  the unknown release actually served by the API.
+
+A3. USERS
+  Ministry staff, MRV focal points, programme managers, and executive briefings
+  (role switcher in the UI — browser preference). Site-wide Supabase sign-in is
+  temporarily disabled. Protected operator actions still need a separate unlock.
+
+A4. NATIONAL VS DISTRICT VIEW  (plain-language guide)
+  On the main NDC dashboard there is a "Geography" switch with two choices:
+
+    • National  — emissions for the whole of Uganda (data from 2015 onward).
+    • District  — emissions for one selected district (data from 2021 onward).
+
+  How to use it:
+    1. Click "District".
+    2. Pick a district from the drop-down (e.g. Kampala, Wakiso, Gulu).
+       Kampala is selected for you by default.
+    3. The charts update to show that district's observed emissions.
+    4. Click "National" at any time to return to the whole-country view.
+
+  56 Uganda districts are available. They come straight from Climate TRACE,
+  which publishes district-level data using "GADM" map areas.
+
+  IMPORTANT — what district numbers do and do NOT mean:
+    • The numbers show OBSERVED emissions in that district (what satellites and
+      models estimate is actually happening).
+    • Uganda's NDC TARGETS are national. There is no official target for each
+      district. So in District view the app shows emissions "for context" only
+      and does NOT give a district a pass/fail "on-track / off-track" score.
+      A short note on screen explains this.
+    • Some places you might expect (e.g. Fort Portal, Entebbe, newer districts
+      like Mityana) are part of a larger parent district in the map data, so
+      they appear under that parent (e.g. Fort Portal → Kabarole).
+
+A5. HOW ACCURATE ARE THE NUMBERS?
+  The dashboard reads Climate TRACE aggregate emissions and converts tonnes to
+  million tonnes (MtCO2e). It checks the six displayed buckets plus the unmapped
+  mineral-extraction slug against the Climate TRACE country ranking. The API
+  reports the observed delta and missing slugs; an unavailable upstream slug is
+  not silently counted as zero. District dashboard totals use Climate TRACE's
+  unfiltered district aggregate, not a sum of visible map points.
+  The Emissions Map and District Translator use located source records instead.
+  They can omit unlocated emissions and must not be treated as full territorial
+  inventories or expected to sum to dashboard aggregate totals.
+  Note: the app compares these observed numbers to Uganda's NDC 2022 policy targets.
+  NDC targets use national GHG inventory scale; Climate TRACE uses satellite/model
+  data. These will differ — where they diverge significantly the app shows a clear
+  warning. This is a planning tool, not official MRV.
+
+  Important framing: Uganda's NDC 2022 uses BAU-relative targets ("X% below 2030
+  Business-As-Usual"). Because Uganda's economy and emissions grow, the NDC 2030
+  target for growing sectors is HIGHER than the 2015 actual baseline. The progress
+  % on the dashboard therefore measures "how close observed emissions are to the
+  NDC ceiling" rather than "how far emissions have been reduced from 2015". This is
+  by design and is explained in the sector scope notes on screen.
+
+A5b. TOP EMITTING SOURCES (asset-level drill-down)
+  The NDC dashboard has a "Top Emitting Sources" panel. It lists the biggest
+  individual emitters for whatever geography you are viewing (national or a
+  district) — for example a named power station, or a county's forestry/road/
+  building emissions. This comes from Climate TRACE's source-level data.
+  IMPORTANT: these listed sources do NOT add up to the dashboard total. Climate
+  TRACE also includes "spatially-uncertain" emissions (it knows the amount but not
+  the exact location), which are in the total but not tied to a single listed
+  source. The panel says this on screen so the headline total is never misread.
+
+A6a. MAIN SCREENS AND ROUTES (2026)
+
+  The top bar shows shortcuts. All tools opens three groups: Explore,
+  Plan & deliver, and Manage & learn. The list changes with the chosen role.
+  There is no persistent left sidebar. The Q1–Q5 questions below are a guide
+  to deeper decision pages, linked from the in-app Documentation screen.
+
+  Main routes:
+    /              Home — landing + Decision Cockpit quick-links
+    /map           Emissions Map — 3D satellite map of Climate TRACE sources
+    /district-translator  Select a 2020 UBOS district for mapped source insights
+    /sector-classification Reporting code and sector selection
+    /scenario-analysis    Compare actions, timing, and policy evidence
+    /dashboard     NDC cockpit — targets vs observed emissions (core workspace)
+    /ingest        Data ingestion — operator-unlocked Quick Scan + Data Pipeline
+    /ai-2030       2030 sector trend forecast (indicative, with uncertainty)
+    /policy-impact Policy Impact — unavailable until verified quantitative cases are connected
+    /climate-finance Partial sourced climate-finance commitment register
+    /documents     Policy corpus + CPR passages + MCF projects + pathway diagram
+    /documents/view Policy document split-pane viewer + AI Policy Assistant
+    /mwp-marketplace Database-backed user project records; unavailable without persistence
+    /my-work      Browser-local activities and submissions
+    /docs          User guide + complete route directory + codebase guide + system design
+
+  Additional direct routes:
+    /library       Strategy Library
+    /risk          Climate Risk — unavailable until a verified hazard dataset is connected
+    /executive     Executive overview briefing
+    …              Other legacy cockpit slices (delivery, finance, indicators, etc.)
+
+  Q1 — Are we on track?
+    /indicators    Indicator catalogue — unavailable until a confirmed registry is connected
+    /evidence      Evidence & MRV — provenance, QA flags, confidence, export
+    /projections   Scenario projections and growth path sliders
+
+  Q2 — Which interventions work?
+    /project-check       Project registry and output tracking
+    /delivery            Delivery & Accountability — activity → district → indicator chain
+    /causal-chains       Causal chain diagrams
+    /interlinkages       Cross-sector interlinkages
+    /kpis                KPIs & proxies
+    /cost-effectiveness  Unavailable until compatible audited cost and mitigation evidence is connected
+
+  Q3 — Where are the bottlenecks?
+    /delivery            Delivery & Accountability (shared with Q2)
+    /finance             Finance & Investment — conditionality, instruments, investment notes
+    /climate-finance     MAC-style screening + fund pathways + MCF document links
+    /ownership           Ownership & focal points roster
+    /financial-flow      Unavailable until verified transaction records are connected
+
+  Q4 — Where do we invest next?
+    /ai-2030             2030 sector trend forecast (indicative, with uncertainty)
+    /investment          Investment note templates
+    /tenfold             Tenfold Growth Strategy layer
+    /policy-impact       Policy impact engine
+
+  Q5 — Are we aligned?
+    /ownership           Ownership & focal points (shared with Q3)
+    /ndp-iv              NDP IV strategy alignment
+    /vision-2040         Vision 2040 layer
+    /interlinkages       Cross-sector interlinkages (shared with Q2)
+    /institutional-map   Unavailable until a confirmed responsibility roster is connected
+
+  Admin section (role-gated):
+    /admin               System configuration
+    /exports             Exports & API
+    /afolu-mrv           AFOLU MRV detail
+    /library             Strategy Library
+    /risk                Climate Risk — unavailable until verified hazard data is connected
+
+A6b. INTENDED VS MEASURED OUTCOMES (important for briefings)
+
+  The app separates three ideas that stakeholders often conflate:
+
+    INTENDED OUTCOMES     — NDC targets, health/air-quality goals, policy aims (left column;
+                            pathway diagram on /documents; indicator panel for non-CO2 metrics)
+    DELIVERY / PROGRAMMES — Activities and qualitative mitigation concepts in the NDC catalogue;
+                            unsupported costs and reductions remain unavailable
+    MEASURED OUTCOMES     — Climate TRACE observed emissions (centre column, Map, AI 2030 history)
+
+  The urban transport "intervention pathway" on Policy documents is an ILLUSTRATIVE theory of
+  change (interventions → attributes → behaviour → activity shift → outcomes). It explains
+  logic; it does not attribute tonnes of CO2 to each policy instrument. Measured transport CO2
+  remains on the Dashboard.
+
+A6c. POLICY DOCUMENTS (/documents)
+
+  Tab "Document library":
+    • Filter by Category: UN Submissions, Executive, Legislative, MCF (multilateral climate funds), Reports
+    • Search by title or summary; open Climate Policy Radar (CPR) or hosted PDF
+    • "Analyse" button on each row → opens /documents/view in a split-pane with AI Policy Assistant
+    • Result: fast access to national evidence for meetings (Bonn, MRV, finance)
+
+  Tab "Key documents (CPR)":
+    • Searchable passage corpus from Climate Policy Radar export (NDC, NDPIV, NBSAP, etc.)
+    • Passage list hidden until user searches or selects a topic — avoids overwhelming empty browse
+    • Results grouped by document with preview + "See all" link to full passage list
+    • Topic labels deduplicated at build time (npm run build:passages); topic IDs not shown in UI
+    • API: /api/v1/documents/passages/search, /documents/topics, /documents/:id/passages
+
+  Tab "Climate fund projects":
+    • Searchable MCF corpus (~167 projects) from npm run build:mcf
+    • Sector-filtered links from Climate Finance MCF panel
+    • API: /api/v1/documents/mcf/search, /documents/mcf/meta, /documents/mcf/:projectId
+
+  Tab "Intervention pathway":
+    • Six-column diagram (urban transport example from NDC Align / data-driven transitions materials)
+    • "Related documents" on an intervention jumps to library search
+    • Link to Dashboard Transport sector for measured emissions
+
+  Policy Document View (/documents/view):
+    • Stacked vertical layout: document metadata preview on top; AI Policy Assistant below (draggable divider)
+    • Metadata panel shows title, date, source, category, summary — "Type" field removed
+    • AI Policy Assistant uses a configured OpenAI model via REST (backend/routes/policyAi.js): resolves contentUrl
+      from catalog catalogId when needed; fetches and parses the actual PDF, smart-truncates to
+      8,000 chars (first 70% + last 20%), calls the configured model, returns structured JSON analysis
+      with real page citations [p.N]
+    • Each AI bullet = 2 sentences: key fact + plain-language explanation for non-specialists
+    • Quick-action buttons (2×2 grid): Executive Summary, Key Items, Targets, Actions
+    • "Ask the document" free-form chat: PDF text sent to OpenAI; responses grounded in the real document
+    • Requires OPENAI_API_KEY on the API server
+
+  Dashboard "Official sources" panel (right column): small curated list per sector from
+  data/policy/curated.json (NDC, BUR, flagship GCF projects, sector plans).
+
+A6d-NEW. DATA TRACEABILITY (Dashboard)
+
+  Every emissions data point is now traceable to its literal source:
+
+  Click-to-Trace (Observed Data chart):
+    • Clicking any bar on the historical or projection chart shows a DataProvenancePanel below the chart
+    • Panel displays: year + value, methodology, data version, uncertainty %, primary sources,
+      "View on Climate TRACE" link, raw API path
+    • "Click any bar to trace its data source" hint appears when no bar is selected
+
+  View Source button (Observed Data header):
+    • <CodeXml> Source button appears when the sector has a Climate TRACE mapping
+    • Opens ViewSourceModal: Data References (API endpoint, raw table, harmonised view,
+      data version, refresh cadence), Methodology + uncertainty, Pipeline stages (numbered),
+      Primary Sources (badge chips), external Climate TRACE link
+
+  Lineage registry (frontend/src/lib/data-lineage.ts):
+    • SECTOR_LINEAGE record maps all 7 sectors (energy, afolu, agriculture, transport, waste,
+      ippu, economy-wide) to full lineage metadata
+    • getLineage(sector) → SectorLineage | null (null-safe for proxy/indicator series)
+
+  CT Verified / Estimated badges (Top Emitting Sources panel):
+    • is_asset=true rows: green "CT Verified" pill — directly-measured facility cross-verified
+      by Climate TRACE against satellite imagery and EDGAR/IEA
+    • is_asset=false rows: neutral "Estimated" pill — GADM spatial aggregation, activity-data model
+    • Both have tooltips explaining the confidence tier
+
+  NDC/BAU legend tooltips (Observed Data chart and Progress column):
+    • "2030 no-policy level" legend item has ⓘ tooltip: BAU explanation
+    • "NDC ceiling"/"NDC target path" has ⓘ tooltip: ceiling vs reduction-path distinction
+    • CapProgressScale markers (BAU, Cap) have cursor-help tooltips
+    • "Cap {N}" label has underline decoration and tooltip
+
+A6e-NEW. NDC AI (Dashboard dialog)
+
+  Open from the "NDC AI" button on /dashboard — Perplexity-style analysis of the current
+  dashboard view (selected target, sector, geography, live Climate TRACE + NDC context).
+
+  How it works:
+    • Client builds a fact_ledger (frontend/src/lib/dashboard-ai-facts.ts) from live dashboard
+      data before each request — every quotable number has an id, value, claim, and verified URL
+    • POST /api/v1/dashboard/analyze (backend/routes/dashboardAi.js) sends context + fact ledger to
+      the configured OpenAI model; model may only quote numbers from quotable_facts
+    • Backend attaches citations deterministically: fact ids → Climate TRACE API endpoints or
+      UNFCCC NDC PDF URLs; numeric claims in each paragraph matched to ledger entries
+    • Per-paragraph inline citation pills (e.g. climatetrace, unfccc +1) link to the exact source
+    • Requires OPENAI_API_KEY on the API server; responses cached ~30 minutes
+
+  Quick actions: Progress check, Gap vs pledge, Sector emissions, Top priorities.
+  Free-form chat: Ask about NDC progress vs Climate TRACE for the selected target.
+
+  Not: a web search engine, forecasts, or official UNFCCC submission text. Citations point to
+  Climate TRACE v7 API URLs (api.climatetrace.org/v7/...) and the Uganda NDC 2022 PDF on UNFCCC.
+
+A6d. DASHBOARD POP-UP TOOLS (right column buttons)
+
+  Activities / Measures     — NDC catalogue activities for selected target; gaps → IMPL. GAPS
+  Top Emitting Sources    — Climate TRACE named sources; do NOT sum to sector total
+  Spatial Certainty       — located vs spatially uncertain emissions share
+  What CT Can Track       — which NDC variables have direct Climate TRACE coverage
+  Mitigation Options      — indicative abatement options; decision log
+  Official sources        — curated policy document links for current sector
+
+A7. FEATURE GUIDE — PURPOSE, HOW IT WORKS, RESULT (non-technical)
+
+  For each feature: what it is for → what you do → how the app implements it → what you get.
+
+  HOME (/)
+    For: Orientation and decision routing.
+    Steps: Read "Decision Cockpit" quick-links (Q1/Q3/Q5 entry points); scroll to feature cards.
+    How: Static page; ?target= URLs redirect to /dashboard. Decision Cockpit section added (Jun 2026).
+    Result: Navigation and a live/indicative NDC gap summary.
+
+  DISTRICT TRANSLATOR (/district-translator)
+    For: Inspect mapped Climate TRACE source records in one Uganda district.
+    Steps: Choose a district by name or click its boundary; set year and sector
+           filters; read coverage and export CSV or GeoJSON.
+    How: The server filters paginated Climate TRACE v7 source centroids against
+         pinned 2020 UBOS district geometry (135 boundaries). This is distinct
+         from the dashboard's 56 Climate TRACE GADM districts.
+    Result: Mapped source totals, trends, sector split, provenance and exports.
+    Not: A full territorial inventory. Custom Draw mode is temporarily hidden;
+         its code remains for a later release.
+
+  FINANCIAL FLOWS (/financial-flow)
+    Status: Unavailable until dated, sourced commitment, payment, and expenditure records are connected.
+    Safeguard: Project status is not converted into a payment or disbursement estimate.
+
+  COST EFFECTIVENESS (/cost-effectiveness)
+    Status: Unavailable until audited costs and compatible emissions-effect evidence are connected.
+    Safeguard: No project ranking or cost per tonne is calculated from demonstration values.
+
+  INSTITUTIONAL MAP (/institutional-map)
+    Status: Unavailable until a confirmed institutional responsibility and focal-point roster is connected.
+    Safeguard: Ownership and mandate overlap are not inferred from prototype assignments.
+
+  DASHBOARD (/dashboard)
+    For: Compare NDC 2022 pledges to observed emissions; executive and MRV briefings.
+    Steps: Pick sector → click one target (single click) → read centre chart and right progress;
+           optional District geography; open NDC AI for Perplexity-style cited analysis;
+           Export if needed; open pop-ups for activities/sources.
+    How: Targets from bundled NDC config; observed series from Climate TRACE API aggregated
+         to national or GADM district; progress rules compare latest year to 2030 ceiling
+         (BAU-relative framing for growing sectors).
+    Result: Per-target time series, on-track/at-risk/off-track status, sector summary strip.
+    Not: Official UNFCCC submission system; district view is not an NDC pass/fail grade.
+
+  DATA INGESTION (/ingest)
+    For: Profile files or import mapped indicator observations.
+    Steps: Unlock the operator session; use Quick Scan (opens first) or Data
+           Pipeline for mapped CSV/JSON import; review mapping before confirm.
+    How: Server profiles files; confirmed mapped rows persist to Postgres when
+         configured and can appear on indicator targets with provenance.
+    Result: Triage report or saved observations, depending on path.
+    Not: A replacement for Climate TRACE emissions sectors. Quick Scan does not
+         persist observations; mapped import requires Postgres and operator access.
+
+  AI 2030 PREDICTION (/ai-2030)
+    For: Directional view of 2030 if recent trends continue.
+    Steps: Open page; read sector charts and uncertainty band.
+    How: Server fits trend on Climate TRACE history; compares to bundled NDC 2030 values.
+    Result: Indicative gap narrative for planning.
+    Not: Government forecast or climate model with new policies.
+
+  CLIMATE FINANCE (/climate-finance)
+    For: Review the small set of provider-sourced commitments currently checked.
+    Steps: Read the partial-coverage notice; open provider links; export the sourced register.
+    How: Exact commitments for GCF FP034 and World Bank EASP P166685.
+    Result: A traceable partial register.
+    Not: A complete national total, a disbursement ledger, or investment advice.
+
+  POLICY DOCUMENTS (/documents)
+    For: Evidence library + intervention logic model.
+    Steps: Library tab — filter/search/open links; Pathway tab — read diagram; use Related documents.
+    How: Static JSON from CPR export (backend/services/policyDocuments.js); pathway from
+         frontend/src/data/transport-theory-of-change.ts.
+    Result: ~207 linked national documents; illustrative transport pathway for stakeholders.
+    Not: Full-text PDF search until enhanced CPR file (mid-2026); pathway is not attribution.
+
+  EMISSIONS MAP (/map)
+    For: Geographic view of major sources for a year/sector.
+    Steps: Set filters; pan/zoom/tilt the 3D satellite map; hover for tooltip; click a bubble
+           for a compact pinned popup (name, sector, MtCO₂e).
+    How: MapLibre GL JS with Esri World Imagery + AWS terrain DEM (no Mapbox token).
+         Climate TRACE geolocated sources via GET /api/v1/emissions/map; GPU circle layer.
+         Public inventory links use climatetrace.org/inventory?country=UGA&sector=...
+    Result: Map briefing aid with real satellite context.
+    Not: Every tonne appears as a bubble (see Spatial Certainty).
+
+  STRATEGY LIBRARY (/library) [Advanced]
+    For: Link NDP IV / Tenfold / Vision 2040 indicators to NDC where matched.
+    How: Bundled indicator registry with best-effort NDC links.
+    Result: Cross-strategy alignment view.
+
+  MY WORK (/my-work) [Advanced]
+    For: Personal activity drafts.
+    How: localStorage in browser.
+    Result: Private workspace — not national registry.
+
+  CLIMATE RISK (/risk) [Advanced]
+    For: Illustrative hazard screening (adaptation).
+    How: unavailable until verified hazard, exposure, and vulnerability data is connected.
+    Result: Discussion prioritisation — not operational hazard models.
+
+A8. STATUS COLOURS AND BADGES (Dashboard)
+
+  On track / At risk / Off track / Unknown — progress vs NDC 2030 ceiling given trend and data.
+  IMPL. GAPS — no catalogue activity linked to target.
+  MRV GAPS — activities exist but observed data weak or missing.
+  Target badges: Unconditional, Conditional, Mixed; Emissions Reduction (MtCO2e) vs physical indicators.
+
+A9. ROLES (top-right)
+
+  Role switcher changes visible tools and workflow actions. It does NOT change
+  national totals or Climate TRACE figures. It is a browser preference, not an
+  authorization check for server writes. Site-wide login is temporarily off.
+
+A6. EXPORTING DATA
+  The "Export" button on the dashboard produces:
+    • Excel  — targets, observed sector totals, and saved activities.
+    • PDF    — a one-page summary.
+    • CRT/BTR CSV — a reporting-style layout to help prepare biennial reports.
+  Each export is labelled with the geography you are viewing (national or the
+  chosen district), so files are never mixed up.
+
+
+PART B — TECHNICAL OVERVIEW
+---------------------------
+
+B1. ARCHITECTURE
+
+  frontend/     React SPA (Vite)
+  backend/server.js         Local Express API on port 8787 (default)
+  backend/server/createApp.js Shared Express app for local and Vercel
+  backend/routes/          Emissions, translator, documents, ingest, operator auth
+  backend/services/        Climate TRACE client, emissions aggregation, policy
+  api/index.js             Vercel serverless entry
+  database/                Drizzle schema, bootstrap and migrations
+  config/       NDC targets, Climate TRACE helpers, district GADM map, catalog
+  data/         risk seed, policy/documents.json, policy/curated.json
+  scripts/      build_policy_documents.mjs (CPR CSV → JSON)
+  frontend/src/data/user-guide-content.ts — source text for in-app /docs (keep in sync with A7)
+
+B2. EXPRESS API
+
+  GET  /api/v1/emissions/dashboard      (params: since, to, gadm_id | district)
+  GET  /api/v1/emissions/timeseries     (params: sector, gadm_id | district)
+  GET  /api/v1/emissions/progress       (params: sector, gadm_id | district)
+  GET  /api/v1/emissions/districts      (list of 56 mapped Uganda districts)
+  GET  /api/v1/emissions/sources        (asset/source-level emitters; params:
+                                         gadm_id | district, year, limit, offset)
+  GET  /api/v1/emissions/summary
+  GET  /api/v1/emissions/map              (geolocated points for map UI; year, gadm_id|district)
+  GET  /api/v1/emissions/translator/metadata
+  GET  /api/v1/emissions/translator/districts
+  GET  /api/v1/emissions/translator/sources (year-specific mapped source layer)
+  POST /api/v1/emissions/polygon-insights  (selected district_id or retained custom geometry)
+  GET/POST/DELETE /api/v1/auth/session     (operator unlock session)
+  GET  /api/v1/emissions/predictions      (2030 sector forecast bundle)
+  GET  /api/v1/emissions/spatial-confidence
+  GET  /api/v1/emissions/trackability
+  GET  /api/v1/provenance
+  GET  /api/v1/health/climatetrace
+  GET  /api/v1/indicators/panel
+  GET  /api/v1/catalog/activities
+  GET  /api/v1/catalog/mitigation-options
+  GET  /api/v1/documents              (params: category, source, q, limit, offset)
+  GET  /api/v1/documents/meta         (category and source counts)
+  GET  /api/v1/documents/curated      (params: sectorId, context=dashboard|finance)
+  GET  /api/v1/documents/passage-corpus/meta
+  GET  /api/v1/documents/topics
+  GET  /api/v1/documents/passages/search   (params: q, topic, documentId, limit)
+  GET  /api/v1/documents/:cprDocumentId/passages
+  GET  /api/v1/documents/mcf/meta
+  GET  /api/v1/documents/mcf/search
+  GET  /api/v1/documents/mcf/:projectId
+  POST /api/v1/dashboard/analyze      (NDC AI — requires OPENAI_API_KEY; body: action, question, context)
+  POST /api/v1/policy-ai/analyze      (Policy document AI — requires OPENAI_API_KEY)
+  GET  /api/v1/risk/*
+
+  Geography parameters (national is the default):
+    • gadm_id=UGA            → national (whole country)
+    • gadm_id=UGA.16_1       → a district by Climate TRACE GADM id
+    • district=Kampala       → a district by display name (resolved server-side)
+  Unknown/unmapped district names return HTTP 404.
+
+  Climate TRACE API v7: https://api.climatetrace.org/v7/  ("v7" = API version,
+    not data release; published release 5.11.0 verified 25 September 2026).
+  National/district sector totals (Aggregate Emissions, incl. spatially-uncertain):
+    GET /v7/sources/emissions?gadmId=<id>&sectors=...   (accepts GADM level 0/1/2)
+  Asset/source-level rows (located emitters): GET /v7/sources?gadmId=<id>&limit=&offset=
+  District list source: GET /v7/admins/UGA/subdivisions
+  Live rank (national only): GET /v7/rankings/countries
+
+B2a. DISTRICT MAPPING + DATA ACCURACY
+  • config/ugandaDistrictGadm.js — maps 56 Uganda districts to Climate TRACE
+    GADM level-1 ids (+ aliases for spellings/towns). Refresh/verify with
+    `node scripts/discover_uganda_gadm.mjs`.
+  • Sector → Climate TRACE slug mapping lives in config/ndcTargets.js. Ten
+    Climate TRACE slugs are accounted for (updated per NDC 2022 — Transport
+    is now a separate dashboard sector):
+        AFOLU       = forestry-and-land-use
+        Energy      = power + buildings + fossil-fuel-operations   ← excl. transport
+        Transport   = transportation                               ← new sector (NDC 2022)
+        IPPU        = manufacturing + fluorinated-gases
+        Agriculture = agriculture
+        Waste       = waste
+        (mineral-extraction is reconciliation-only, not a UI card)
+  • National reconciliation reports the ten-slug sum, country-ranking total,
+    delta and missing slugs. Equality must be verified per response; unavailable
+    slugs remain unavailable. District totals use the unfiltered aggregate.
+  • Subnational data starts 2021; national starts 2015. Latest inventory year capped at
+    2025 in config/climateTrace.js. Translator offers 2026 as partial-year context.
+    Translator's 135 UBOS boundary IDs are not the dashboard's GADM IDs.
+
+B2b-NDC. NDC TARGET CONFIGURATION (Uganda Updated NDC, September 2022)
+  Source file: config/ndcTargets.js (backend) + frontend/src/data/uganda-ndc-data.ts
+  Reference document: "Updated Nationally Determined Contribution (NDC), Uganda,
+    Ministry of Water and Environment, September 2022."
+
+  All sector targets are expressed relative to 2030 BAU projections (as in the NDC):
+    Sector        | 2015 actual | NDC 2030 target | BAU 2030  | % below BAU
+    ------------- | ----------- | --------------- | --------- | -----------
+    AFOLU         | 77.6 MtCO2e | 91.8 MtCO2e     | 122.2     | -24.9%
+    Energy (stat.)| 5.66 MtCO2e | 10.10 MtCO2e    | 12.44     | -18.8%
+    Transport     | 4.2 MtCO2e  | 6.8 MtCO2e      | 9.6       | -29%
+    Waste         | 2.08 MtCO2e | 2.09 MtCO2e     | 3.19      | -34.8%
+    IPPU          | 0.57 MtCO2e | 0.86 MtCO2e     | 1.0       | -14%
+    TOTAL         | 90.1 MtCO2e | 112.1 MtCO2e    | 148.8     | -24.7%
+
+  Economy-wide headline:
+    Full (conditional + unconditional): 24.7% below BAU → 112.1 MtCO2e in 2030
+    Unconditional: 5.9% → 140.1 MtCO2e (domestic resources)
+    Conditional: additional 18.8% (international finance + technology transfer required)
+
+  Non-CT indicator targets (served via /api/v1/indicators/panel):
+    t2:  Forest cover 12.5% (2020) → 21% by 2030
+    t3:  Electricity generation capacity 1,276 MW (2020) → 4,200 MW by 2030
+    t8:  CSA adoption 31.7% (2020) → 70.7% est. by 2030
+    t9:  Wetlands coverage 8.9% (2020) → 12% by 2030  [new]
+    t10: Electricity access 24% (2020) → 75% by 2030  [new]
+
+  Agriculture is retained as a CT-observed card but has no standalone NDC 2022
+  mitigation target; agricultural measures (agroforestry, livestock, irrigation)
+  are sub-components of the AFOLU sector target.
+
+B2b. ASSET/SOURCE-LEVEL DATA + GADM LEVELS
+  • GET /api/v1/emissions/sources wraps Climate TRACE GET /v7/sources for the
+    active geography (national or district), paginated by limit/offset. Backed by
+    fetchSources() (config/climateTrace.js) + cached getSources()
+    (backend/services/climatetrace.js). Verify shape with `node scripts/verify_sources.mjs`.
+  • Rows mix individual assets (e.g. power stations) and GADM aggregations
+    (forestry, buildings, agriculture, roads). The "Top Emitting Sources" panel
+    surfaces them, sorted by emissions.
+  • GADM levels for Uganda: level-0 = country (UGA); level-1 = districts (our
+    geography selector); level-2 = counties / city councils (appear as named rows
+    in the sources panel, e.g. "Kampala City council", "Bokora County").
+  • /v7/sources/emissions is the "Aggregate Emissions" endpoint and accepts all
+    three GADM levels; its totals INCLUDE spatially-uncertain emissions. Located
+    /v7/sources rows do NOT (verified Kampala 2024: aggregate 1.59 Mt vs sum of
+    located rows 0.88 Mt; ~45% is spatially-uncertain). Therefore dashboard/district
+    totals always come from /sources/emissions, and the sources panel is never summed.
+
+B5. MULTI-COUNTRY NDC TRACKING (FOUNDATION + DESIGN PROPOSAL)
+  Background: Climate TRACE suggested that, because NDC targets are often
+  structurally similar across countries ("reduce sector X by N% below BAU by year
+  Y"), the tool could track many countries from one parameterized system.
+
+  Implemented foundation:
+  • config/measurableVariables.js — a country-agnostic catalog of MEASURABLE
+    VARIABLES (e.g. "Forestry & land-use emissions", "Transport emissions",
+    "Renewable energy share"). Each variable records whether Climate TRACE can
+    measure it directly and from which sector slugs (climate_trace.trackable +
+    sector_slugs). Six emissions variables are now trackable (AFOLU, Energy,
+    Transport, IPPU, Agriculture, Waste); share/capacity variables (forest cover,
+    electricity capacity, CSA adoption, wetlands, electricity access) are flagged
+    not directly trackable.
+  • config/ndcTargets.js — each Uganda target now carries a `variable_id` linking
+    it to the catalog (additive; NDC_TARGETS stays backward-compatible).
+    Transport is a new sector entry (split from Energy per NDC 2022).
+  • COUNTRY_NDC_TARGETS / buildCountryTargets() express Uganda on the new schema
+    and compute reduction_pct + Climate TRACE trackability per sector.
+
+  Proposed follow-up (not yet built):
+  1. Add a country registry (COUNTRY_NDC_TARGETS) entry per country with its own
+     per-sector NDC parameters (baseline year/value, target year/value, condition).
+  2. Parameterize the API/UI by country (gadmId), defaulting to Uganda, so the same
+     dashboard serves Kenya, India, etc. once their parameters are entered.
+  3. Drive a "what we can / cannot track" view directly from the trackability map,
+     making coverage explicit per country.
+  Effort note: this requires per-country NDC parameters and Climate TRACE baselines;
+  it is a phased product expansion, not a one-line config change.
+
+B3. ENVIRONMENT
+
+  VITE_API_BASE_URL=http://localhost:8787
+  API_PORT=8787
+  USE_MOCK_DATA=false
+  INGEST_API_KEY=<server-only operator passphrase>
+  Site login flag: frontend/src/lib/auth-config.ts (LOGIN_AUTH_ENABLED=false)
+  Do not set VITE_INGEST_API_KEY: the browser uses an HttpOnly operator session.
+
+B2c. POLICY DOCUMENT CORPUS
+  • Source: Climate Policy Radar export CSV (not committed; path via CLI or ~/Downloads default)
+  • Build: npm run build:documents [path/to.csv]
+  • Output: data/policy/documents.json, data/policy/curated.json
+  • Filter: rows with geography UGA; dedupe by Document URL
+  • backend/services/policyDocuments.js — load JSON, list/filter/curated
+  • backend/routes/documents.js — REST under /api/v1/documents*
+  • UI: frontend/src/pages/PolicyDocuments.tsx (library + pathway tabs)
+        frontend/src/pages/PolicyDocumentView.tsx (split-pane viewer + AI panel)
+        backend/routes/policyAi.js (OpenAI-backed PDF analysis; OPENAI_API_KEY required)
+  • Sector keyword match for MCF panel: frontend/src/lib/policy-document-match.ts
+
+B2d. DATA TRACEABILITY LAYER
+  • frontend/src/lib/data-lineage.ts — SECTOR_LINEAGE record: 7 sectors × full lineage metadata
+    (API endpoint, raw table, harmonised view, methodology, uncertainty, pipeline stages,
+    primary sources, refresh cadence, Climate TRACE public URL)
+    Public inventory base URL: https://climatetrace.org/inventory?country=UGA
+  • frontend/src/components/DataProvenancePanel.tsx — inline provenance card (below chart after
+    bar click); props: year, value, unit, sector, sectorLabel, onDismiss
+  • frontend/src/components/ViewSourceModal.tsx — full-page Data Lineage modal triggered by
+    Source button in Observed Data header
+  • frontend/src/components/columns/ObservedData.tsx — Bar onClick sets clickedPoint state;
+    CodeXml Source button sets viewSourceOpen state
+
+B2e. NDC AI FACT LEDGER + CITATIONS
+  • frontend/src/lib/dashboard-ai-facts.ts — buildDashboardFactLedger(): maps live dashboard
+    progress/timeseries/NDC targets to quotable facts with exact source_url (Climate TRACE v7
+    API endpoints or UNFCCC NDC PDF) and viewer_url (climatetrace.org inventory pages)
+  • frontend/src/lib/dashboard-ai-context.ts — attaches fact_ledger + quotable_facts to AI context
+  • backend/services/dashboardAiCitations.js — enrichCitationsFromFacts(): resolves fact ids,
+    matches paragraph numbers to ledger, flags unverified figures
+  • backend/routes/dashboardAi.js — POST /dashboard/analyze (OpenAI-backed, 30-min cache)
+  • frontend/src/components/dashboard/DashboardAnalyzePanel.tsx — Perplexity-style UI
+
+B2f. CPR PASSAGES + MCF CORPUS
+  • scripts/build_policy_passages.mjs — npm run build:passages → data/policy/passages.json,
+    passage-documents.json, topics-index.json
+  • scripts/build_mcf_fulltext.mjs — npm run build:mcf → data/policy/mcf-projects.json
+  • backend/services/policyPassages.js, mcfProjects.js — search/list APIs
+  • frontend/src/pages/PolicyDocuments.tsx — Key documents (CPR) + Climate fund projects tabs
+
+B4. NPM SCRIPTS
+
+  npm run dev              — frontend + API (runs scripts/dev_all.mjs: env, deps, verifications, then servers)
+  npm run start:api        — API only
+  npm run build            — production frontend build
+  npm run build:documents  — regenerate policy JSON from CPR CSV export
+  npm run build:passages   — rebuild CPR passage corpus for Key documents tab
+  npm run build:mcf        — rebuild MCF projects corpus
+
+B6. REPOSITORY DOCUMENTATION (2026)
+
+  Canonical long-form reference (this file):
+    PROJECT_DOCUMENTATION.txt — Part A non-technical (features, data honesty, how-to);
+                              Part B technical (API, config, scripts)
+
+  Markdown supplements:
+    README.md                 — quick start, navigation table, NDC target summary
+    docs/README.md               — index of all doc files
+    docs/dev/architecture.md     — routes, folders, state, dev proxy
+    docs/dev/climate-trace-integration.md — upstream API contract, caching, limits
+    docs/dev/district-translator.md — boundary and source selection contract
+    docs/guide/user-guide.md     — abbreviated feature guide (points to this .txt for full detail)
+    docs/guide/data.md           — live vs indicative vs localStorage honesty table
+    docs/dev/deploy.md           — production hosting
+
+  In-app only (not a substitute for this .txt in the repo):
+    /docs tab — renders frontend/src/data/user-guide-content.ts (update A7 and that file together)
+
+================================================================================
+  See README.md for day-to-day developer commands.
+================================================================================

@@ -6,6 +6,10 @@ import {
   tilesFor,
   type WorldFeature,
 } from "../src/features/realworld/geo";
+import {
+  drapeTriangle,
+  type Point3,
+} from "../src/features/realworld/ground-mesh";
 import { geometry } from "../src/features/realworld/geometry";
 import { Physics } from "../src/features/realworld/physics";
 import { roof } from "../src/features/realworld/roof";
@@ -107,6 +111,31 @@ test("bounded Ann Arbor API serves mapped footprints and roads", async ({
   ).toBe(true);
 });
 
+test("draped pavement follows both faces of a terrain cell without holes", () => {
+  const grid = { size: 1, steps: 1, heights: new Float32Array([0, 0, 0, 2]) };
+  const tris: Point3[][] = [];
+  drapeTriangle(
+    grid,
+    [-0.8, 0, -0.5],
+    [0.7, 0, -0.3],
+    [0.3, 0, 0.9],
+    0.12,
+    (...points) => tris.push(points),
+  );
+  expect(tris.length).toBeGreaterThan(1);
+  let area = 0;
+  for (const [a, b, c] of tris) {
+    const centroid = a.map((v, index) => (v + b[index] + c[index]) / 3);
+    expect(centroid[1]).toBeCloseTo(
+      surfaceAt(grid, centroid[0], centroid[2]) + 0.12,
+    );
+    area +=
+      Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) /
+      2;
+  }
+  expect(area).toBeCloseTo(0.94);
+});
+
 test("mapped street detail renders in separate layers and deduplicates point objects", () => {
   const local = frame(campus);
   const inside = local.toGeo(12, 15);
@@ -158,6 +187,12 @@ test("independent world loads, supports flying, walking, driving and route playb
   await expect(
     header.getByRole("link", { name: "RealWorld Simulation" }),
   ).toHaveCount(0);
+  const ndc = header.getByRole("link", { name: "NDC Data Explorer" });
+  await expect(ndc).toHaveAttribute("target", "_blank");
+  expect(await header.locator("a").allTextContents()).toEqual(
+    expect.arrayContaining(["MAP", "NDC Data Explorer"]),
+  );
+  await expect(header.locator("a").nth(1)).toHaveText("NDC Data Explorer");
   await header.getByRole("link", { name: "MAP", exact: true }).click();
   await expect(page).toHaveURL("/map");
   await page
@@ -297,6 +332,9 @@ test("independent world loads, supports flying, walking, driving and route playb
   const simulator = modes.locator(":scope > *").nth(1);
   await expect(simulator).toHaveText("RealWorld Simulation");
   await expect(simulator).toHaveAttribute("href", pathname);
+  const a2 = modes.locator(":scope > *").nth(2);
+  await expect(a2).toHaveText("A2 Building Footprints");
+  await expect(a2).toHaveAttribute("target", "_blank");
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
 });

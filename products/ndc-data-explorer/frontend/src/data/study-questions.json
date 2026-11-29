@@ -1,0 +1,362 @@
+[
+  {
+    "group": "Energy",
+    "ask": "Which generation and grid investments close the NDC electricity gap at the lowest system cost?",
+    "need": [
+      "Power plants and power lines",
+      "How much electricity people use",
+      "What electricity costs"
+    ]
+  },
+  {
+    "group": "Energy",
+    "ask": "Where would renewable additions displace the highest marginal emissions without creating reliability risks?",
+    "need": [
+      "Power plants and power lines",
+      "How much electricity people use",
+      "What electricity costs"
+    ]
+  },
+  {
+    "group": "Energy",
+    "ask": "How would different fossil-fuel subsidy reforms affect demand, household affordability, fiscal space and emissions?",
+    "need": [
+      "Power plants and power lines",
+      "How much electricity people use",
+      "What electricity costs"
+    ]
+  },
+  {
+    "group": "Energy",
+    "ask": "Which districts have the strongest combination of renewable resource, demand growth, grid access and social benefit?",
+    "need": [
+      "Power plants and power lines",
+      "How much electricity people use",
+      "What electricity costs"
+    ]
+  },
+  {
+    "group": "Energy",
+    "ask": "What generation, storage and transmission portfolio meets projected demand under drought and heat scenarios?",
+    "need": [
+      "Power plants and power lines",
+      "How much electricity people use",
+      "What electricity costs"
+    ]
+  },
+  {
+    "group": "Transport",
+    "ask": "Which vehicle classes, routes and districts contribute most to emissions and air pollution?",
+    "need": [
+      "How people and goods travel",
+      "Fuel prices",
+      "Emissions from travel"
+    ]
+  },
+  {
+    "group": "Transport",
+    "ask": "What would electrifying buses, motorcycles or freight corridors do to emissions, electricity demand, fares, jobs and imports?",
+    "need": [
+      "How people and goods travel",
+      "Fuel prices",
+      "Emissions from travel"
+    ]
+  },
+  {
+    "group": "Transport",
+    "ask": "Which public-transport investments deliver the largest access and congestion benefits per unit of public spending?",
+    "need": [
+      "How people and goods travel",
+      "Fuel prices",
+      "Emissions from travel"
+    ]
+  },
+  {
+    "group": "Transport",
+    "ask": "How would fuel-price or tax changes alter travel demand, household burden and emissions across income groups?",
+    "need": [
+      "How people and goods travel",
+      "Fuel prices",
+      "Emissions from travel"
+    ]
+  },
+  {
+    "group": "Transport",
+    "ask": "Where should charging infrastructure be located to maximise utilisation while minimising grid upgrades?",
+    "need": [
+      "How people and goods travel",
+      "Fuel prices",
+      "Emissions from travel"
+    ]
+  },
+  {
+    "group": "Land and forests",
+    "ask": "Are restoration and forest-protection activities occurring where the NDC says they should, and at the required pace?",
+    "need": [
+      "Where trees and farms are",
+      "Whether forest is being gained or lost",
+      "Farm incomes"
+    ]
+  },
+  {
+    "group": "Land and forests",
+    "ask": "Which districts drive forest loss, degradation or agricultural emissions, and what proximate factors correlate with the change?",
+    "need": [
+      "Where trees and farms are",
+      "Whether forest is being gained or lost",
+      "Farm incomes"
+    ]
+  },
+  {
+    "group": "Land and forests",
+    "ask": "What are the likely carbon, income, food-security and biodiversity effects of alternative agroforestry expansion scenarios?",
+    "need": [
+      "Where trees and farms are",
+      "Whether forest is being gained or lost",
+      "Farm incomes"
+    ]
+  },
+  {
+    "group": "Land and forests",
+    "ask": "Where do national forest statistics, field records and satellite observations diverge enough to justify verification?",
+    "need": [
+      "Where trees and farms are",
+      "Whether forest is being gained or lost",
+      "Farm incomes"
+    ]
+  },
+  {
+    "group": "Land and forests",
+    "ask": "Which restoration portfolios provide the strongest combination of mitigation, adaptation, livelihoods and finance readiness?",
+    "need": [
+      "Where trees and farms are",
+      "Whether forest is being gained or lost",
+      "Farm incomes"
+    ]
+  },
+  {
+    "group": "Industry",
+    "ask": "Which facilities and production processes account for the largest industrial emissions and data uncertainty?",
+    "need": [
+      "Which factories emit the most",
+      "What a change would cost",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Industry",
+    "ask": "How would clinker substitution, efficiency, electrification or fuel switching change emissions, costs and output?",
+    "need": [
+      "Which factories emit the most",
+      "What a change would cost",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Industry",
+    "ask": "Which industrial decarbonisation projects are closest to investment readiness and what evidence is missing?",
+    "need": [
+      "Which factories emit the most",
+      "What a change would cost",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Industry",
+    "ask": "How could green public procurement create sufficient demand for low-emission cement, steel or fertiliser?",
+    "need": [
+      "Which factories emit the most",
+      "What a change would cost",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Industry",
+    "ask": "What infrastructure, power and skills constraints could delay industrial transition measures?",
+    "need": [
+      "Which factories emit the most",
+      "What a change would cost",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Waste",
+    "ask": "Which cities and sites drive methane emissions, and how closely do estimates match measured waste flows?",
+    "need": [
+      "Where waste is collected",
+      "Methane from waste sites",
+      "What the service costs"
+    ]
+  },
+  {
+    "group": "Waste",
+    "ask": "What combination of collection, recycling, composting and landfill-gas capture offers the best emissions-cost-health outcome?",
+    "need": [
+      "Where waste is collected",
+      "Methane from waste sites",
+      "What the service costs"
+    ]
+  },
+  {
+    "group": "Waste",
+    "ask": "Where would organic-waste diversion have the greatest methane reduction and agricultural co-benefit?",
+    "need": [
+      "Where waste is collected",
+      "Methane from waste sites",
+      "What the service costs"
+    ]
+  },
+  {
+    "group": "Waste",
+    "ask": "Which unserved settlements face the highest public-health and flood risks from inadequate waste collection?",
+    "need": [
+      "Where waste is collected",
+      "Methane from waste sites",
+      "What the service costs"
+    ]
+  },
+  {
+    "group": "Waste",
+    "ask": "How would alternative tariff, producer-responsibility and concession models affect service coverage and municipal finances?",
+    "need": [
+      "Where waste is collected",
+      "Methane from waste sites",
+      "What the service costs"
+    ]
+  },
+  {
+    "group": "Buildings",
+    "ask": "Which building types and locations drive cooling, cooking and electricity demand growth?",
+    "need": [
+      "How buildings use energy",
+      "What fuel people cook with",
+      "Energy bills"
+    ]
+  },
+  {
+    "group": "Buildings",
+    "ask": "What are the effects of efficiency standards on energy bills, peak load, emissions and thermal comfort?",
+    "need": [
+      "How buildings use energy",
+      "What fuel people cook with",
+      "Energy bills"
+    ]
+  },
+  {
+    "group": "Buildings",
+    "ask": "Where would clean-cooking interventions generate the largest health, gender and forest-pressure benefits?",
+    "need": [
+      "How buildings use energy",
+      "What fuel people cook with",
+      "Energy bills"
+    ]
+  },
+  {
+    "group": "Buildings",
+    "ask": "How would passive cooling, cool roofs and urban greening reduce heat exposure and electricity demand?",
+    "need": [
+      "How buildings use energy",
+      "What fuel people cook with",
+      "Energy bills"
+    ]
+  },
+  {
+    "group": "Buildings",
+    "ask": "Which public-building retrofits offer the fastest financial payback and largest demonstration value?",
+    "need": [
+      "How buildings use energy",
+      "What fuel people cook with",
+      "Energy bills"
+    ]
+  },
+  {
+    "group": "Preparing for climate shocks",
+    "ask": "Which people, assets and NDC/NAP programmes face the highest combined flood, drought, heat or coastal risk?",
+    "need": [
+      "Who and what is in harm's way",
+      "Floods, drought and heat",
+      "Who is responsible"
+    ]
+  },
+  {
+    "group": "Preparing for climate shocks",
+    "ask": "Which adaptation investments avert the greatest expected losses while improving services and livelihoods?",
+    "need": [
+      "Who and what is in harm's way",
+      "Floods, drought and heat",
+      "Who is responsible"
+    ]
+  },
+  {
+    "group": "Preparing for climate shocks",
+    "ask": "Where are climate hazards already disrupting energy, food, water, health and transport systems?",
+    "need": [
+      "Who and what is in harm's way",
+      "Floods, drought and heat",
+      "Who is responsible"
+    ]
+  },
+  {
+    "group": "Preparing for climate shocks",
+    "ask": "How do alternative climate scenarios change district-level water, crop, health and infrastructure risks?",
+    "need": [
+      "Who and what is in harm's way",
+      "Floods, drought and heat",
+      "Who is responsible"
+    ]
+  },
+  {
+    "group": "Preparing for climate shocks",
+    "ask": "Which NAP priorities lack implementation evidence, finance or responsible institutional ownership?",
+    "need": [
+      "Who and what is in harm's way",
+      "Floods, drought and heat",
+      "Who is responsible"
+    ]
+  },
+  {
+    "group": "Money",
+    "ask": "Where is climate finance currently allocated relative to emissions, risks, needs and NDC priorities?",
+    "need": [
+      "Who is already funding which work",
+      "What a funder asks for",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Money",
+    "ask": "Which unfunded implementation gaps have the clearest evidence, ownership, co-benefits and delivery pathway?",
+    "need": [
+      "Who is already funding which work",
+      "What a funder asks for",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Money",
+    "ask": "Which project concepts best match the eligibility and appraisal criteria of specific funds or MDB windows?",
+    "need": [
+      "Who is already funding which work",
+      "What a funder asks for",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Money",
+    "ask": "What missing data, safeguards or institutional arrangements prevent promising concepts from becoming investment-ready?",
+    "need": [
+      "Who is already funding which work",
+      "What a funder asks for",
+      "What a project still lacks"
+    ]
+  },
+  {
+    "group": "Money",
+    "ask": "How would reallocating public expenditure across interventions change expected emissions, resilience and development outcomes?",
+    "need": [
+      "Who is already funding which work",
+      "What a funder asks for",
+      "What a project still lacks"
+    ]
+  }
+]

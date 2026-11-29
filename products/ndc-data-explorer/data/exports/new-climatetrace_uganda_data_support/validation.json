@@ -1,0 +1,695 @@
+{
+  "validation_status": "passed",
+  "country": "UGA",
+  "year": 2024,
+  "gas": "co2e_100yr",
+  "extraction_started_at_utc": "2026-11-02T04:39:18.979360+00:00",
+  "extraction_completed_at_utc": "2026-11-02T04:39:23.753966+00:00",
+  "scope": "Complete published national monthly subsector aggregates; all available annual source-list detail saved separately",
+  "national_monthly_csv_rows": 816,
+  "sector_count": 10,
+  "subsector_count": 68,
+  "months": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+  ],
+  "source_count": 3864,
+  "source_pages_including_terminal_empty": 2,
+  "source_request_page_size": 10000,
+  "independent_source_pages_by_sector": {
+    "agriculture": 2,
+    "buildings": 2,
+    "fluorinated-gases": 1,
+    "forestry-and-land-use": 2,
+    "fossil-fuel-operations": 1,
+    "manufacturing": 2,
+    "mineral-extraction": 1,
+    "power": 2,
+    "transportation": 2,
+    "waste": 2
+  },
+  "zero_annual_source_rows": 512,
+  "zero_monthly_rows": 289,
+  "negative_monthly_rows": 48,
+  "tolerance_tonnes": "0.01",
+  "national_including_land_use_mtco2e": "8.356740312486941",
+  "national_excluding_land_use_mtco2e": "63.53601223547317598",
+  "sector_annual_mtco2e": {
+    "agriculture": "34.0638145146974",
+    "buildings": "5.377906847722",
+    "fluorinated-gases": "0",
+    "forestry-and-land-use": "-55.17927192298624",
+    "fossil-fuel-operations": "0",
+    "manufacturing": "5.727090177768705",
+    "mineral-extraction": "0.043467",
+    "power": "0.13230118756559998",
+    "transportation": "9.441985756520158",
+    "waste": "8.749446751199313"
+  },
+  "checks": [
+    "All live sector and subsector definitions represented",
+    "12 distinct months per subsector; no duplicate keys",
+    "Correct country, year and gas on every observation",
+    "No missing, null or non-finite emissions; reported zeros retained",
+    "Monthly subsectors reconcile to monthly sectors and national totals",
+    "Monthly observations reconcile to every annual subsector and sector",
+    "Annual sector and subsector sums reconcile to national annual total",
+    "All 10 sector-filtered requests reconcile at subsector/month level",
+    "all_no_forest query reconciles to the website default scope",
+    "Source pagination exhausted through an empty/null page; identifiers unique",
+    "All source IDs and fields match an independent extraction by sector",
+    "Saved CSV read back: every field, key, sign and quantity preserved",
+    "Exact tonnes-to-Mt conversions verified on saved rows"
+  ],
+  "national_csv_sha256": "bff1d9d841923259422e63de454a22ee364f99e817c6df38cdb350222076da0a",
+  "source_detail_reconciliation": [
+    {
+      "sector": "agriculture",
+      "subsector": "crop-residues",
+      "national_aggregate_tco2e": "76048.13034000002",
+      "available_source_sum_tco2e": "76048.13033999999905713",
+      "aggregate_minus_available_sources_tco2e": "2.094287E-11",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "cropland-fires",
+      "national_aggregate_tco2e": "314491.04824316996",
+      "available_source_sum_tco2e": "314162.26437000000565245",
+      "aggregate_minus_available_sources_tco2e": "328.78387316995434755",
+      "available_source_count": 166,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "enteric-fermentation-cattle-operation",
+      "national_aggregate_tco2e": "4936281.549288115",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "4936281.549288115",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "enteric-fermentation-cattle-pasture",
+      "national_aggregate_tco2e": "11586104.274219155",
+      "available_source_sum_tco2e": "11575608.236189995331313",
+      "aggregate_minus_available_sources_tco2e": "10496.038029159668687",
+      "available_source_count": 166,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "enteric-fermentation-other",
+      "national_aggregate_tco2e": "3173596.1999999997",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "3173596.1999999997",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "manure-applied-to-soils",
+      "national_aggregate_tco2e": "398641.60517999995",
+      "available_source_sum_tco2e": "398641.60517999999740479",
+      "aggregate_minus_available_sources_tco2e": "-4.740479E-11",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "manure-left-on-pasture-cattle",
+      "national_aggregate_tco2e": "3323829.632726832",
+      "available_source_sum_tco2e": "3320818.5030299986127624",
+      "aggregate_minus_available_sources_tco2e": "3011.1296968333872376",
+      "available_source_count": 166,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "manure-management-cattle-operation",
+      "national_aggregate_tco2e": "802277.0239728288",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "802277.0239728288",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "manure-management-other",
+      "national_aggregate_tco2e": "2963450.099999998",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "2963450.099999998",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "other-agricultural-soil-emissions",
+      "national_aggregate_tco2e": "6127861.984781287",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "6127861.984781287",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "rice-cultivation",
+      "national_aggregate_tco2e": "301376.8259660046",
+      "available_source_sum_tco2e": "301376.825966004535112",
+      "aggregate_minus_available_sources_tco2e": "6.4888E-11",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "agriculture",
+      "subsector": "synthetic-fertilizer-application",
+      "national_aggregate_tco2e": "59856.13998",
+      "available_source_sum_tco2e": "59856.13997999999977958",
+      "aggregate_minus_available_sources_tco2e": "2.2042E-13",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "buildings",
+      "subsector": "non-residential-onsite-fuel-usage",
+      "national_aggregate_tco2e": "294473.481812",
+      "available_source_sum_tco2e": "294473.465994000022599103",
+      "aggregate_minus_available_sources_tco2e": "0.015817999977400897",
+      "available_source_count": 166,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "buildings",
+      "subsector": "other-onsite-fuel-usage",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "buildings",
+      "subsector": "residential-onsite-fuel-usage",
+      "national_aggregate_tco2e": "5083433.36591",
+      "available_source_sum_tco2e": "5083433.3162360000528",
+      "aggregate_minus_available_sources_tco2e": "0.0496739999472",
+      "available_source_count": 166,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "fluorinated-gases",
+      "subsector": "fluorinated-gases",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "forest-land-clearing",
+      "national_aggregate_tco2e": "4029847.4974197294",
+      "available_source_sum_tco2e": "4029847.4971180496741129",
+      "aggregate_minus_available_sources_tco2e": "0.0003016797258871",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "forest-land-degradation",
+      "national_aggregate_tco2e": "103264.51840227481",
+      "available_source_sum_tco2e": "103264.5180757032044362",
+      "aggregate_minus_available_sources_tco2e": "0.0003265716055638",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "forest-land-fires",
+      "national_aggregate_tco2e": "7990226.80605789",
+      "available_source_sum_tco2e": "7990226.805688499549870",
+      "aggregate_minus_available_sources_tco2e": "0.000369390450130",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "net-forest-land",
+      "national_aggregate_tco2e": "-10850656.746490002",
+      "available_source_sum_tco2e": "-10850656.74649000032622",
+      "aggregate_minus_available_sources_tco2e": "-1.67378E-9",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "net-shrubgrass",
+      "national_aggregate_tco2e": "-15308891.772530004",
+      "available_source_sum_tco2e": "-15308891.772529999741494",
+      "aggregate_minus_available_sources_tco2e": "-4.258506E-9",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "net-soil-organic-carbon",
+      "national_aggregate_tco2e": "5931511.38515997",
+      "available_source_sum_tco2e": "5905574.350789999673716",
+      "aggregate_minus_available_sources_tco2e": "25937.034369970326284",
+      "available_source_count": 166,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "net-wetland",
+      "national_aggregate_tco2e": "-4395610.72076",
+      "available_source_sum_tco2e": "-4395610.7209399999777745",
+      "aggregate_minus_available_sources_tco2e": "0.0001799999777745",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "removals",
+      "national_aggregate_tco2e": "-69966745.49516003",
+      "available_source_sum_tco2e": "-69966745.49515999740637",
+      "aggregate_minus_available_sources_tco2e": "-3.259363E-8",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "shrubgrass-fires",
+      "national_aggregate_tco2e": "27004308.680467587",
+      "available_source_sum_tco2e": "27004308.679844499972138",
+      "aggregate_minus_available_sources_tco2e": "0.000623087027862",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "water-reservoirs",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "forestry-and-land-use",
+      "subsector": "wetland-fires",
+      "national_aggregate_tco2e": "283473.92444633244",
+      "available_source_sum_tco2e": "283473.9238764995930765",
+      "aggregate_minus_available_sources_tco2e": "0.0005698328469235",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "fossil-fuel-operations",
+      "subsector": "coal-mining",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "fossil-fuel-operations",
+      "subsector": "oil-and-gas-production",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "fossil-fuel-operations",
+      "subsector": "oil-and-gas-refining",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "fossil-fuel-operations",
+      "subsector": "oil-and-gas-transport",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "fossil-fuel-operations",
+      "subsector": "other-solid-fuels",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "aluminum",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "cement",
+      "national_aggregate_tco2e": "3615745.805472994",
+      "available_source_sum_tco2e": "812026.9275795277",
+      "aggregate_minus_available_sources_tco2e": "2803718.8778934663",
+      "available_source_count": 3,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "chemicals",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "food-beverage-tobacco",
+      "national_aggregate_tco2e": "331785.78320683865",
+      "available_source_sum_tco2e": "34056.81689761696",
+      "aggregate_minus_available_sources_tco2e": "297728.96630922169",
+      "available_source_count": 1,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "glass",
+      "national_aggregate_tco2e": "2983.4926393614082",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "2983.4926393614082",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "iron-and-steel",
+      "national_aggregate_tco2e": "1410000",
+      "available_source_sum_tco2e": "281259.0437433857",
+      "aggregate_minus_available_sources_tco2e": "1128740.9562566143",
+      "available_source_count": 1,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "lime",
+      "national_aggregate_tco2e": "8550.522300839351",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "8550.522300839351",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "other-chemicals",
+      "national_aggregate_tco2e": "97314.78359850572",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "97314.78359850572",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "other-manufacturing",
+      "national_aggregate_tco2e": "250197.7905501656",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "250197.7905501656",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "other-metals",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "petrochemical-steam-cracking",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "pulp-and-paper",
+      "national_aggregate_tco2e": "10512",
+      "available_source_sum_tco2e": "10512",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 1,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "textiles-leather-apparel",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "manufacturing",
+      "subsector": "wood-and-wood-products",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "mineral-extraction",
+      "subsector": "bauxite-mining",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "mineral-extraction",
+      "subsector": "copper-mining",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "mineral-extraction",
+      "subsector": "iron-mining",
+      "national_aggregate_tco2e": "74",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "74",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "mineral-extraction",
+      "subsector": "other-mining-quarrying",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "mineral-extraction",
+      "subsector": "rock-quarrying",
+      "national_aggregate_tco2e": "29808",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "29808",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "mineral-extraction",
+      "subsector": "sand-quarrying",
+      "national_aggregate_tco2e": "13585",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "13585",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "power",
+      "subsector": "electricity-generation",
+      "national_aggregate_tco2e": "131875",
+      "available_source_sum_tco2e": "101372.87",
+      "aggregate_minus_available_sources_tco2e": "30502.13",
+      "available_source_count": 6,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "power",
+      "subsector": "heat-plants",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "power",
+      "subsector": "other-energy-use",
+      "national_aggregate_tco2e": "426.1875656",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "426.1875656",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "transportation",
+      "subsector": "domestic-aviation",
+      "national_aggregate_tco2e": "5249.220465385561",
+      "available_source_sum_tco2e": "5249.22046538555873",
+      "aggregate_minus_available_sources_tco2e": "2.27E-12",
+      "available_source_count": 11,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "transportation",
+      "subsector": "domestic-shipping",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "transportation",
+      "subsector": "international-aviation",
+      "national_aggregate_tco2e": "299413.2637331349",
+      "available_source_sum_tco2e": "299413.26373313495",
+      "aggregate_minus_available_sources_tco2e": "-5E-11",
+      "available_source_count": 1,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "transportation",
+      "subsector": "international-shipping",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "transportation",
+      "subsector": "non-broadcasting-vessels",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "transportation",
+      "subsector": "other-transport",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "transportation",
+      "subsector": "railways",
+      "national_aggregate_tco2e": "128286.84415481603",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "128286.84415481603",
+      "available_source_count": 0,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "transportation",
+      "subsector": "road-transportation",
+      "national_aggregate_tco2e": "9009036.428166822",
+      "available_source_sum_tco2e": "9009036.428166803219298",
+      "aggregate_minus_available_sources_tco2e": "1.8780702E-8",
+      "available_source_count": 166,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "waste",
+      "subsector": "biological-treatment-of-solid-waste-and-biogenic",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "waste",
+      "subsector": "domestic-wastewater-treatment-and-discharge",
+      "national_aggregate_tco2e": "7207770.293184615",
+      "available_source_sum_tco2e": "3387132.379273519768805",
+      "aggregate_minus_available_sources_tco2e": "3820637.913911095231195",
+      "available_source_count": 515,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "waste",
+      "subsector": "incineration-and-open-burning-of-waste",
+      "national_aggregate_tco2e": "0",
+      "available_source_sum_tco2e": "0",
+      "aggregate_minus_available_sources_tco2e": "0",
+      "available_source_count": 0,
+      "source_coverage_status": "reconciled_within_tolerance"
+    },
+    {
+      "sector": "waste",
+      "subsector": "industrial-wastewater-treatment-and-discharge",
+      "national_aggregate_tco2e": "1026098.6954925",
+      "available_source_sum_tco2e": "4040.4921480000002",
+      "aggregate_minus_available_sources_tco2e": "1022058.2033444999998",
+      "available_source_count": 2,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    },
+    {
+      "sector": "waste",
+      "subsector": "solid-waste-disposal",
+      "national_aggregate_tco2e": "515577.7625221946",
+      "available_source_sum_tco2e": "16639.4122758002864",
+      "aggregate_minus_available_sources_tco2e": "498938.3502463943136",
+      "available_source_count": 3,
+      "source_coverage_status": "aggregate_differs_from_available_source_detail"
+    }
+  ],
+  "limitations": [
+    "Completeness means all records published by these API endpoints for Uganda, 2024 and co2e_100yr; it does not establish inventory truth.",
+    "Source-list sums are not national totals. Gaps are reported, not assigned to invented facilities or districts.",
+    "Negative national rows may be net land balances, not gross removals.",
+    "API version v7 is not an inventory release identifier. Raw responses, retrieval times and hashes record this snapshot."
+  ]
+}

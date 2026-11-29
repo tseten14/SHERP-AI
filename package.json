@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "dev": "npm run dev --workspace=@sherpai/web",
+    "dev:ndc": "node products/ndc-data-explorer/scripts/dev_sherpai.mjs",
     "dev:local": "node data-pipeline/local-db.ts dev",
     "start:local": "node data-pipeline/local-db.ts web",
     "db:start": "node data-pipeline/local-db.ts start",
