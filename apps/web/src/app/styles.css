@@ -27,7 +27,7 @@ summary {
   cursor: pointer;
 }
 :focus-visible {
-  outline: 3px solid #88600b;
+  outline: 3px solid var(--color-focus);
   outline-offset: 4px;
 }
 h1,
@@ -94,23 +94,11 @@ svg {
   text-decoration: none;
   white-space: nowrap;
 }
+.wordmark .sherp-mark {
+  margin-right: 0.25rem;
+}
 .wordmark-ai {
   color: var(--color-signal);
-}
-.mark {
-  width: 1.85rem;
-  height: 1.85rem;
-  margin-right: 0.25rem;
-  display: grid;
-  place-content: center;
-  gap: 0.14rem;
-  background: var(--color-chart);
-}
-.mark i {
-  width: 0.9rem;
-  height: 0.15rem;
-  background: var(--color-accent);
-  transform: skewY(-24deg);
 }
 .header-inner nav,
 .footer-inner nav {
@@ -137,7 +125,7 @@ svg {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--color-signal);
-  border-radius: 0.15rem;
+  border-radius: var(--radius-control);
   padding: 0.58rem 1rem;
   color: var(--color-signal);
   background: transparent;

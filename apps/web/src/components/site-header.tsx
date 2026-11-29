@@ -4,11 +4,7 @@ import Link from "next/link";
 export function Wordmark() {
   return (
     <Link className="wordmark" href="/" aria-label="SHERP-AI home">
-      <span className="mark" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
+      <span className="sherp-mark" aria-hidden="true" />
       SHERP<span className="wordmark-ai">/ AI</span>
     </Link>
   );

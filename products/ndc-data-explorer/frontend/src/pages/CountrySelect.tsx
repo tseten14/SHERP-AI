@@ -81,15 +81,15 @@ export default function CountrySelect() {
           </Button>
         </div>}
         <div className="grid items-center gap-10 lg:grid-cols-[1fr,minmax(0,420px)] lg:gap-16">
-          <div className="text-center lg:text-left">
-            <p className="text-sm text-muted-foreground">UN climate promise · independent emissions estimate</p>
-            <h1 className="mt-3 font-display text-4xl font-medium tracking-tight text-foreground sm:text-5xl">
+          <div className="min-w-0 text-left">
+            <p className="sherp-brand text-foreground"><span className="sherp-mark" aria-hidden="true" /> SHERP-AI</p>
+            <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
               NDC Data Explorer
             </h1>
-            <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground mx-auto lg:mx-0">
+            <p className="mt-3 max-w-lg text-base leading-relaxed text-muted-foreground">
               Choose a country. Then see the climate promise, the evidence, and what is still missing.
             </p>
-            <ul className="mx-auto mt-8 max-w-md border-t border-border text-left lg:mx-0">
+            <ul className="mt-8 hidden max-w-md border-t border-border lg:block">
               {HIGHLIGHTS.map(([label, detail], index) => (
                 <li key={label} className="motion-item grid gap-1 border-b border-border py-3 sm:grid-cols-[9rem_1fr]" style={{ ["--i" as string]: index }}>
                   <span className="font-medium">{label}</span>
@@ -102,12 +102,12 @@ export default function CountrySelect() {
           <div className="w-full max-w-md mx-auto lg:max-w-none">
             <Card className="border-border bg-card shadow-none">
               <CardHeader className="pb-3 pt-5">
-                <CardTitle className="font-display text-xl font-medium">Select country</CardTitle>
+                <CardTitle className="font-display text-xl font-bold">Select country</CardTitle>
                 <CardDescription>
                   Your selection applies for this browser session.
                 </CardDescription>
                 <div className="relative mt-2 group/search">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground transition-colors group-focus-within/search:text-sidebar-primary" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground transition-colors group-focus-within/search:text-primary" />
                   <input
                     type="search"
                     value={query}

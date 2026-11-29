@@ -348,11 +348,9 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
 
   return (
     <div ref={rootRef} className="relative h-full w-full">
-      {/* Soft vignette + highlight (visual only) */}
-      <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(900px_circle_at_18%_12%,hsl(var(--primary)/0.10),transparent_40%),radial-gradient(700px_circle_at_90%_18%,hsl(40_90%_55%/0.06),transparent_45%)]" />
       {/* Header bar */}
-      <div className="absolute top-0 left-0 right-0 z-[1000] flex flex-col gap-2.5 border-b border-border/70 bg-card/65 px-4 py-3 backdrop-blur-md">
-        <div className="flex items-center gap-3">
+      <div className="absolute top-0 left-0 right-0 z-[1000] flex flex-col gap-2.5 border-b border-border bg-card px-3 py-3">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="h-2 w-2 rounded-full bg-primary shadow-[0_0_18px_hsl(var(--primary)/0.55)] animate-pulse-glow" />
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">
             {activeView === "streetview" && selectedPin
@@ -402,11 +400,6 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
                 </button>
               )}
             </div>
-            {activeView !== "streetview" && (
-              <span className="font-mono text-[10px] tracking-wide text-muted-foreground/90">
-                Click to place pin
-              </span>
-            )}
           </div>
         </div>
 
@@ -419,7 +412,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
             }}
             className="flex items-center gap-2"
           >
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
@@ -428,7 +421,8 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
                   setSearchQuery(e.target.value);
                   setSearchError(null);
                 }}
-                placeholder="Search address (e.g. 722 Spring St, Ann Arbor)"
+                aria-label="Search address"
+                placeholder="Search address"
                 className="w-full rounded border border-border bg-background/80 py-1.5 pl-8 pr-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary/30"
                 disabled={searching}
               />

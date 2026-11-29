@@ -53,19 +53,24 @@ export default async function ToolPage(props: Props) {
 
   return (
     <section className="companion-workspace" aria-labelledby="workspace-title">
-      <div className="workspace-toolbar">
+      <div className="workspace-toolbar sherp-bar">
         <h1 id="workspace-title">{app.label}</h1>
         {ready && (
-          <a href={href} className="workspace-direct">
+          <a href={href} className="workspace-direct sherp-nav-link">
             Open standalone
           </a>
         )}
         <nav aria-label="Project workspace">
-          <a href="/map">Map</a>
-          <a href="/maps/realworld-simulation">RealWorld Simulation</a>
+          <a href="/map" className="sherp-nav-link">
+            Map
+          </a>
+          <a href="/maps/realworld-simulation" className="sherp-nav-link">
+            RealWorld Simulation
+          </a>
           {companions.map((tool) => (
             <a
               key={tool.id}
+              className="sherp-nav-link"
               href={tool.href}
               aria-current={tool.id === app.id ? "page" : undefined}
             >

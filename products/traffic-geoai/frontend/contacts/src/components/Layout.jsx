@@ -15,15 +15,16 @@ export default function Layout() {
 
   return (
     <>
-      <header className="site-header">
+      <header className="site-header sherp-bar">
         <div className="site-header-inner">
-          <Link to="/contacts" className="site-brand">
-            <span className="site-brand-mark" aria-hidden />
+          <Link to="/contacts" className="sherp-brand">
+            <span className="sherp-mark" aria-hidden />
             Geocoded Database
           </Link>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>
-            Log out
-          </button>
+          <nav aria-label="Traffic GeoAI">
+            <a href="/traffic/" className="sherp-nav-link">Traffic analysis</a>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>Log out</button>
+          </nav>
         </div>
       </header>
       <div className="main-shell">

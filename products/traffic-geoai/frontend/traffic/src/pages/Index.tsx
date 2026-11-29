@@ -187,13 +187,14 @@ export default function Index() {
       <Header />
 
       <main className="geo-main-shell py-6">
+        <h1 className="mb-4 text-2xl font-bold tracking-tight">Traffic analysis</h1>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left Sidebar - Input & Pipeline */}
           <motion.div 
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ type: "spring", stiffness: 300, damping: 20 }}
-            className="lg:col-span-3 space-y-5"
+            className="min-w-0 space-y-5 lg:col-span-3"
           >
             <CoordinateInput
               onSubmit={handleAnalyze}
@@ -214,7 +215,7 @@ export default function Index() {
           </motion.div>
 
           {/* Main Content - Map & Results */}
-          <div className="lg:col-span-9 space-y-5">
+          <div className="min-w-0 space-y-5 lg:col-span-9">
             {/* Map Section */}
             <motion.div
               initial={{ opacity: 0, y: 30 }}

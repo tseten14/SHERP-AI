@@ -176,10 +176,10 @@ export default function App({ area }: { area: AreaConfig }) {
   const showDocs = location.pathname === `/${area.slug}/docs`;
   const showDatabase = location.pathname === `/${area.slug}/database`;
   const showArcGis = location.pathname === `/${area.slug}/arcgis`;
-  /** Collapse the left tools panel to give the map more room (esp. on smaller screens). */
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  /** Right-side AI agent chat panel. */
-  const [agentPanelOpen, setAgentPanelOpen] = useState(true);
+  // Keep the map visible when the workspace opens in a narrow window or frame.
+  const openPanelsByDefault = () => !window.matchMedia?.("(max-width: 900px)").matches;
+  const [sidebarOpen, setSidebarOpen] = useState(openPanelsByDefault);
+  const [agentPanelOpen, setAgentPanelOpen] = useState(openPanelsByDefault);
   // Editing is opt-in: selecting a building must not open another panel.
   const [footprintEditorOpen, setFootprintEditorOpen] = useState(false);
   /** Live map viewport bbox for agent context snapshots. */

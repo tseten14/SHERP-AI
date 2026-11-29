@@ -1,290 +1,304 @@
-import { useState, useCallback } from "react";
-import { Upload, Loader2, AlertCircle, ChevronDown } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { predict, type PredictOutput, type ModelInfo } from "@/api/predict";
-import AnimatedCounter from "@/components/AnimatedCounter";
-import ScrollReveal from "@/components/ScrollReveal";
+import { useEffect, useState } from "react";
+import { Upload } from "lucide-react";
+import { predict, type PredictOutput } from "@/api/predict";
 import { demoApiMetadata } from "@/data/projectData";
+
+function ImagePreview({ file, label }: { file: File; label: string }) {
+  const [url, setUrl] = useState("");
+
+  useEffect(() => {
+    const preview = URL.createObjectURL(file);
+    setUrl(preview);
+    return () => URL.revokeObjectURL(preview);
+  }, [file]);
+
+  return url ? (
+    <img src={url} alt={label} className="max-h-96 w-full object-contain" />
+  ) : null;
+}
+
+function readImage(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () =>
+      reject(new Error(`Could not read ${file.name}. Choose the file again.`));
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function Demo() {
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [refThermalFile, setRefThermalFile] = useState<File | null>(null);
-  const [refThermalPreview, setRefThermalPreview] = useState<string | null>(null);
+  const [reference, setReference] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PredictOutput | null>(null);
-  const [selectedModel, setSelectedModel] = useState("thermalgen");
-  const [models] = useState<ModelInfo[]>([
-    { id: "thermalgen", name: "ThermalGen Baseline", status: "available" },
-  ]);
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleFile = useCallback((f: File) => {
-    setFile(f);
-    const reader = new FileReader();
-    reader.onload = (e) => setPreview(e.target?.result as string);
-    reader.readAsDataURL(f);
+  function selectImage(image: File, setImage: (value: File) => void) {
+    if (loading) return;
+    if (image.type && !image.type.startsWith("image/")) {
+      setError("Choose an image file.");
+      return;
+    }
+    setImage(image);
     setResult(null);
     setError(null);
-  }, []);
+  }
 
-  const handleRefThermal = useCallback((f: File) => {
-    setRefThermalFile(f);
-    const reader = new FileReader();
-    reader.onload = (e) => setRefThermalPreview(e.target?.result as string);
-    reader.readAsDataURL(f);
-    setResult(null);
-    setError(null);
-  }, []);
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    const f = e.dataTransfer.files[0];
-    if (f && f.type.startsWith("image/")) handleFile(f);
-  }, [handleFile]);
-
-  const handlePredict = async () => {
-    if (!preview) return;
+  async function handlePredict() {
+    if (!file || loading) return;
     setLoading(true);
+    setResult(null);
     setError(null);
     try {
-      const refB64 =
-        refThermalPreview != null
-          ? refThermalPreview.split(",")[1] || refThermalPreview
-          : undefined;
-      const res = await predict({
-        image: preview.split(",")[1] || preview,
+      const [image, groundTruth] = await Promise.all([
+        readImage(file),
+        reference ? readImage(reference) : undefined,
+      ]);
+      const output = await predict({
+        image,
         metadata: {
           lat: demoApiMetadata.lat,
           lng: demoApiMetadata.lng,
           timestamp: new Date().toISOString(),
           weather: { ...demoApiMetadata.weather },
         },
-        ground_truth_thermal: refB64,
+        ground_truth_thermal: groundTruth,
       });
-      if (!res.thermal_image || !res.thermal_image.trim()) {
-        throw new Error("Backend returned an empty thermal output. Check backend logs and retry with a different image.");
+      if (!output.thermal_image.trim()) {
+        throw new Error(
+          "The model returned an empty image. Try again with a different image.",
+        );
       }
-      setResult(res);
-    } catch (e) {
-      setResult(null);
-      setError(e instanceof Error ? e.message : "Prediction failed");
+      setResult(output);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Prediction failed");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div className="min-h-screen pt-24 pb-16">
-      <div className="container mx-auto px-4">
-        <ScrollReveal>
-          <div className="text-center mb-12">
-            <h1 className="text-3xl sm:text-4xl font-bold mb-3">Live Demo</h1>
-            <p className="text-muted-foreground max-w-xl mx-auto">
-              Upload an RGB aerial image to generate a thermal prediction. Optionally add a <strong className="text-foreground/90">reference thermal</strong> of the
-              same scene (e.g. paired <code className="text-xs">0.JPG</code>) so the API can return PSNR, SSIM, and LPIPS vs that ground truth.
-            </p>
-          </div>
-        </ScrollReveal>
+    <main className="mx-auto max-w-6xl px-4 pb-12 pt-24 sm:px-6">
+      <header className="mb-6 border-b border-border pb-5">
+        <p className="mb-2 font-mono text-sm text-primary">
+          ThermalGen Baseline
+        </p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          Live Demo
+        </h1>
+        <p className="mt-3 max-w-2xl text-base text-muted-foreground">
+          Upload an RGB aerial image to generate a thermal prediction. Add a
+          thermal image of the same scene to compare the result with the
+          reference.
+        </p>
+      </header>
 
-        {/* Model selector */}
-        <ScrollReveal delay={0.1}>
-          <div className="flex justify-center mb-8">
-            <div className="relative">
-              <select
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                className="appearance-none glass-card px-4 py-2.5 pr-10 text-sm font-medium bg-card border border-border/60 rounded-lg cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground"
+      {error && (
+        <p
+          role="alert"
+          className="mb-5 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          {error}
+        </p>
+      )}
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <section
+          aria-labelledby="rgb-input"
+          className="glass-card min-w-0 p-4 sm:p-5"
+        >
+          <h2 id="rgb-input" className="mb-3 text-lg font-bold">
+            RGB input
+          </h2>
+          <label
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (!loading) setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragOver(false);
+              const image = event.dataTransfer.files[0];
+              if (image) selectImage(image, setFile);
+            }}
+            className={`grid min-h-64 cursor-pointer place-items-center gap-3 border border-dashed p-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary ${dragOver ? "border-primary bg-secondary" : "border-border bg-background"}`}
+          >
+            <input
+              id="file-input"
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              disabled={loading}
+              onChange={(event) => {
+                const image = event.currentTarget.files?.[0];
+                if (image) selectImage(image, setFile);
+                event.currentTarget.value = "";
+              }}
+            />
+            {file && <ImagePreview file={file} label="RGB input preview" />}
+            <span className="grid justify-items-center gap-2 text-center text-sm font-semibold text-primary">
+              {!file && <Upload className="h-6 w-6" aria-hidden="true" />}
+              {file ? "Replace RGB image" : "Choose or drop an RGB image"}
+            </span>
+            {file && (
+              <span className="max-w-full break-all text-center text-sm text-muted-foreground">
+                {file.name}
+              </span>
+            )}
+          </label>
+
+          {file && (
+            <div className="mt-5 border-t border-border pt-4">
+              <label
+                htmlFor="reference-thermal"
+                className="block text-sm font-semibold"
               >
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-            </div>
-          </div>
-        </ScrollReveal>
-
-        {error && (
-          <ScrollReveal delay={0.05}>
-            <div className="max-w-2xl mx-auto mb-6 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive flex items-start gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          </ScrollReveal>
-        )}
-
-        {/* Upload & Result panels */}
-        <div className="grid lg:grid-cols-2 gap-6 mb-12">
-          {/* Upload */}
-          <ScrollReveal direction="left">
-            <div
-              onDrop={handleDrop}
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-              onDragLeave={() => setDragOver(false)}
-              className={`dashed-panel min-h-[360px] transition-all duration-200 cursor-pointer ${
-                dragOver ? "border-primary bg-primary/5" : "hover:border-muted-foreground/40"
-              }`}
-              onClick={() => document.getElementById("file-input")?.click()}
-            >
+                Reference thermal image (optional)
+              </label>
+              <p
+                id="reference-note"
+                className="my-2 text-sm text-muted-foreground"
+              >
+                Match the RGB image’s alignment and size for the PSNR, SSIM and
+                LPIPS comparisons.
+              </p>
               <input
-                id="file-input"
+                id="reference-thermal"
+                aria-describedby="reference-note"
                 type="file"
                 accept="image/*"
-                className="hidden"
-                onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+                disabled={loading}
+                className="block max-w-full text-sm file:mr-3 file:cursor-pointer file:border-0 file:bg-secondary file:px-3 file:py-2 file:font-semibold file:text-foreground"
+                onChange={(event) => {
+                  const image = event.currentTarget.files?.[0];
+                  if (image) selectImage(image, setReference);
+                  event.currentTarget.value = "";
+                }}
               />
-              {preview ? (
-                <div className="relative w-full h-full p-4">
-                  <img src={preview} alt="Upload" className="w-full h-full object-contain rounded-lg" />
-                  <div className="absolute top-6 left-6 badge-yellow text-[10px]">RGB Input</div>
-                </div>
-              ) : (
-                <div className="text-center p-8">
-                  <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-sm font-medium text-foreground">Drag & drop an aerial RGB image</p>
-                  <p className="text-xs text-muted-foreground mt-1">or click to browse</p>
+              {reference && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                  <div className="w-14 shrink-0">
+                    <ImagePreview
+                      file={reference}
+                      label="Reference thermal preview"
+                    />
+                  </div>
+                  <span className="min-w-0 break-all">{reference.name}</span>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    className="min-h-10 text-primary underline"
+                    onClick={() => {
+                      setReference(null);
+                      setResult(null);
+                      setError(null);
+                    }}
+                  >
+                    Clear reference
+                  </button>
                 </div>
               )}
             </div>
-            {preview && (
-              <div className="mt-4 rounded-lg border border-border/50 bg-card/40 px-4 py-3">
-                <p className="text-xs font-medium text-foreground mb-2">Reference thermal (optional — for metrics)</p>
-                <p className="text-[11px] text-muted-foreground mb-2">
-                  Same alignment/size as the RGB if possible. PSNR / SSIM / LPIPS compare the prediction to this image.
-                </p>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="text-xs text-muted-foreground file:mr-2 file:rounded-md file:border file:border-yellow-300/70 file:bg-yellow-300 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-black file:shadow-sm hover:file:bg-yellow-200"
-                  onChange={(e) => e.target.files?.[0] && handleRefThermal(e.target.files[0])}
-                />
-                {refThermalPreview && (
-                  <div className="mt-2 flex items-center gap-3">
-                    <img src={refThermalPreview} alt="Reference thermal" className="h-14 w-auto rounded border border-border/40 object-contain" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRefThermalFile(null);
-                        setRefThermalPreview(null);
-                      }}
-                      className="text-[11px] text-muted-foreground underline hover:text-foreground"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </ScrollReveal>
-
-          {/* Thermal Output */}
-          <ScrollReveal direction="right">
-            <div className="dashed-panel min-h-[360px] relative">
-              <AnimatePresence mode="wait">
-                {loading ? (
-                  <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center">
-                    <Loader2 className="h-10 w-10 text-primary animate-spin mx-auto mb-3" />
-                    <p className="text-sm text-muted-foreground">Generating thermal prediction...</p>
-                  </motion.div>
-                ) : result?.thermal_image ? (
-                  <motion.div
-                    key="result"
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="relative w-full h-full min-h-[360px] p-4"
-                  >
-                    <img
-                      src={`data:image/png;base64,${result.thermal_image}`}
-                      alt="Predicted thermal"
-                      className="w-full h-full object-contain rounded-lg"
-                    />
-                    <div className="absolute top-6 right-6 badge-yellow text-[10px]">Thermal Output</div>
-                  </motion.div>
-                ) : (
-                  <motion.div key="empty" className="text-center p-8">
-                    <div className="w-16 h-16 rounded-xl border-2 border-dashed border-border/50 mx-auto mb-4 flex items-center justify-center">
-                      <div className="w-6 h-6 rounded thermal-gradient-bg opacity-40" />
-                    </div>
-                    <p className="text-sm font-medium text-muted-foreground">Thermal Output</p>
-                    <p className="text-xs text-muted-foreground/70 mt-1">ML Model Response Will Render Here</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </ScrollReveal>
-        </div>
-
-        {/* Predict button */}
-        {preview && !loading && (
-          <ScrollReveal>
-            <div className="flex justify-center mb-12">
-              <button
-                onClick={handlePredict}
-                className="px-8 py-3 rounded-lg bg-primary text-primary-foreground font-semibold text-sm transition-all duration-200 hover:shadow-lg hover:shadow-primary/25 active:scale-[0.97]"
-              >
-                Generate Thermal Prediction
-              </button>
-            </div>
-          </ScrollReveal>
-        )}
-
-        {/* Metrics only when a reference thermal was uploaded (optional) */}
-        <AnimatePresence>
-          {result && refThermalFile && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="max-w-3xl mx-auto space-y-6"
-            >
-              <div className="grid sm:grid-cols-3 gap-6">
-                {[
-                  {
-                    label: "PSNR",
-                    value: result.psnr,
-                    suffix: " dB",
-                    short: "Higher is better",
-                    detail:
-                      "Peak Signal-to-Noise Ratio: relates max signal to RMSE vs the reference. Higher means closer pixel-wise match.",
-                  },
-                  {
-                    label: "SSIM",
-                    value: result.ssim,
-                    suffix: "",
-                    short: "Higher is better",
-                    detail:
-                      "Structural Similarity Index: edges, texture, and layout vs the reference. Higher means more structural agreement.",
-                  },
-                  {
-                    label: "LPIPS",
-                    value: result.lpips,
-                    suffix: "",
-                    short: "Lower is better",
-                    detail:
-                      "Learned Perceptual Patch Similarity (AlexNet): perceptual distance between patches. Lower means more similar to the reference.",
-                  },
-                ].map((m) => (
-                  <div key={m.label} className="metric-card text-left">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">{m.label}</div>
-                    <div className="text-2xl font-bold text-primary">
-                      {typeof m.value === "number" && Number.isFinite(m.value) ? (
-                        <AnimatedCounter end={m.value} suffix={m.suffix} decimals={m.label === "SSIM" || m.label === "LPIPS" ? 4 : 2} />
-                      ) : (
-                        <span className="text-muted-foreground font-medium">—</span>
-                      )}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground/80 mt-1 font-medium">{m.short}</div>
-                    <div className="text-[10px] text-muted-foreground/60 mt-2 leading-snug">{m.detail}</div>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
           )}
-        </AnimatePresence>
+          <button
+            type="button"
+            onClick={handlePredict}
+            disabled={!file || loading}
+            className="mt-5 min-h-11 rounded-[var(--radius)] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground enabled:hover:bg-primary/90 disabled:opacity-60"
+          >
+            Generate Thermal Prediction
+          </button>
+        </section>
+
+        <section
+          aria-labelledby="thermal-output"
+          className="glass-card min-w-0 p-4 sm:p-5"
+        >
+          <h2 id="thermal-output" className="mb-3 text-lg font-bold">
+            Thermal output
+          </h2>
+          <div
+            role="status"
+            className="grid min-h-64 place-items-center border border-border bg-background p-4 text-center text-sm text-muted-foreground"
+          >
+            {loading ? (
+              "Generating thermal prediction…"
+            ) : result ? (
+              <img
+                src={`data:image/png;base64,${result.thermal_image}`}
+                alt="Predicted thermal"
+                className="max-h-96 w-full object-contain"
+              />
+            ) : (
+              "Your prediction will appear here."
+            )}
+          </div>
+        </section>
       </div>
-    </div>
+
+      {result && reference && (
+        <section aria-labelledby="thermal-metrics" className="mt-6">
+          <h2 id="thermal-metrics" className="mb-3 text-lg font-bold">
+            Reference comparison
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              {
+                label: "PSNR",
+                value: result.psnr,
+                suffix: " dB",
+                decimals: 2,
+                short: "Higher is better",
+                detail:
+                  "Peak Signal-to-Noise Ratio: relates max signal to RMSE vs the reference. Higher means closer pixel-wise match.",
+              },
+              {
+                label: "SSIM",
+                value: result.ssim,
+                suffix: "",
+                decimals: 4,
+                short: "Higher is better",
+                detail:
+                  "Structural Similarity Index: edges, texture, and layout vs the reference. Higher means more structural agreement.",
+              },
+              {
+                label: "LPIPS",
+                value: result.lpips,
+                suffix: "",
+                decimals: 4,
+                short: "Lower is better",
+                detail:
+                  "Learned Perceptual Patch Similarity (AlexNet): perceptual distance between patches. Lower means more similar to the reference.",
+              },
+            ].map((m) => (
+              <div key={m.label} className="glass-card p-5">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">
+                  {m.label}
+                </div>
+                <div className="text-2xl font-bold text-primary">
+                  {typeof m.value === "number" && Number.isFinite(m.value) ? (
+                    <span className="tabular-nums">
+                      {m.value.toFixed(m.decimals)}
+                      {m.suffix}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground font-medium">—</span>
+                  )}
+                </div>
+                <div className="text-sm text-muted-foreground mt-1 font-medium">
+                  {m.short}
+                </div>
+                <div className="text-sm text-muted-foreground mt-2 leading-snug">
+                  {m.detail}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
   );
 }

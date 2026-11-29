@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "@sherpai/tokens/styles.css";
+import "@sherpai/tokens/chrome.css";
 import "./styles.css";
 import "./foundation.css";
 import "./atlas.css";

@@ -15,10 +15,10 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-        display: ['Outfit', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-        brand: ['Montserrat', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        sans: ["var(--font-body)"],
+        display: ["var(--font-display)"],
+        brand: ["var(--font-display)"],
+        mono: ["var(--font-data)"],
       },
       colors: {
         border: "hsl(var(--border))",

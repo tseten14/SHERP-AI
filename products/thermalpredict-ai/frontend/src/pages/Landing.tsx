@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, Satellite, Thermometer, Cloud, Maximize2 } from "lucide-react";
+import { Satellite, Thermometer, Cloud, Maximize2 } from "lucide-react";
 import ScrollReveal from "@/components/ScrollReveal";
 import { heroThermalTileColors, landingStats } from "@/data/projectData";
 
@@ -10,13 +10,9 @@ export default function Landing() {
   return (
     <div className="min-h-screen">
       {/* Hero */}
-      <section className="relative min-h-screen flex items-center overflow-hidden">
-        {/* Animated background */}
-        <div className="absolute inset-0 hero-shimmer" />
-        <div className="absolute top-1/4 -left-32 w-96 h-96 rounded-full bg-thermal-purple/10 blur-3xl animate-float" />
-        <div className="absolute bottom-1/4 -right-32 w-96 h-96 rounded-full bg-thermal-orange/10 blur-3xl animate-float" style={{ animationDelay: "1.5s" }} />
+      <section className="relative flex items-center overflow-hidden border-b border-border">
 
-        <div className="container mx-auto px-4 pt-24 pb-16 relative z-10">
+        <div className="container mx-auto px-4 pt-28 pb-12 lg:pt-36 lg:pb-20 relative z-10">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             {/* Left - Text */}
             <div className="space-y-8">
@@ -25,7 +21,7 @@ export default function Landing() {
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
               >
-                <span className="badge-yellow text-xs uppercase tracking-wider">
+                <span className="font-mono text-sm text-primary">
                   UMich × AWS Hackathon 2026
                 </span>
               </motion.div>
@@ -37,7 +33,7 @@ export default function Landing() {
                 transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
               >
                 Predicting Urban Heat{" "}
-                <span className="thermal-gradient-text">from the Sky</span>
+                <span className="text-primary">from the Sky</span>
               </motion.h1>
 
               <motion.p
@@ -58,13 +54,13 @@ export default function Landing() {
               >
                 <Link
                   to="/demo"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-primary text-primary-foreground font-semibold text-sm transition-all duration-200 hover:shadow-lg hover:shadow-primary/25 active:scale-[0.97]"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-[var(--radius)] bg-primary text-primary-foreground font-semibold text-sm transition-all duration-200 hover:shadow-lg hover:shadow-primary/25 active:scale-[0.97]"
                 >
-                  Try the Demo <ArrowRight className="h-4 w-4" />
+                  Try the Demo
                 </Link>
                 <Link
                   to="/docs"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg border border-border text-foreground font-semibold text-sm transition-all duration-200 hover:bg-muted/30 active:scale-[0.97]"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-[var(--radius)] border border-border text-foreground font-semibold text-sm transition-all duration-200 hover:bg-muted/30 active:scale-[0.97]"
                 >
                   Read the Docs
                 </Link>
@@ -78,7 +74,7 @@ export default function Landing() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.8, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
             >
-              <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-border/50 shadow-2xl shadow-black/30">
+              <div className="relative aspect-[4/3] overflow-hidden border border-border">
                 {/* RGB side */}
                 <div className="absolute inset-0 bg-gradient-to-br from-emerald-800/80 via-emerald-600/60 to-emerald-900/80">
                   <div className="absolute inset-0 grid grid-cols-6 grid-rows-4 gap-px opacity-30">
@@ -122,7 +118,7 @@ export default function Landing() {
       </section>
 
       {/* Stats */}
-      <section className="py-24 border-t border-border/30">
+      <section className="py-12">
         <div className="container mx-auto px-4">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {landingStats.map((stat, i) => {

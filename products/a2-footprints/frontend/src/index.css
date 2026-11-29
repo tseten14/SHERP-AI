@@ -9,7 +9,7 @@
  * chrome/review float rise-in. Honors prefers-reduced-motion.
  */
 
-/* ---- Design tokens (shim → SHERP-AI; see styles/sherp-tokens.css) ---- */
+/* ---- Design tokens (shim → SHERP-AI; see packages/tokens/src/styles.css) ---- */
 :root {
   --bg: var(--color-surface);
   --bg-deep: var(--color-chart);

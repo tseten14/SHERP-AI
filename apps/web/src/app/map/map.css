@@ -1,5 +1,5 @@
 .nav-app {
-  background: #f4f5eb;
+  background: var(--color-surface);
   color: #18271e;
   border-bottom: 1px solid #adbcae;
 }
@@ -9,14 +9,14 @@
   align-items: center;
   gap: 1rem;
   padding: 0.4rem 2vw;
-  background: #16261d;
+  background: var(--color-chart);
   color: white;
   flex-wrap: wrap;
 }
 .nav-bar h1 {
   font: 800 2rem/1 var(--font-display);
   margin: 0;
-  color: #d8f360;
+  color: var(--color-accent);
   letter-spacing: -0.07em;
 }
 .nav-bar nav {
@@ -44,7 +44,7 @@
 }
 .nav-bar [aria-pressed="true"],
 .nav-panel .nav-primary {
-  background: #d8f360;
+  background: var(--color-accent);
   color: #17251a;
 }
 .nav-body {

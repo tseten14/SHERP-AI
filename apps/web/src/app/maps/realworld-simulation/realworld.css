@@ -9,7 +9,7 @@ body:has(.rw-shell) > :is(.site-header, .site-footer) {
   --rw-muted: #afc0ba;
   --rw-line: #b9d2c32b;
   --rw-panel: #132622f2;
-  --rw-accent: #d9f77d;
+  --rw-accent: var(--color-accent);
   width: 100%;
   height: 100dvh;
   overflow: hidden;
@@ -17,7 +17,7 @@ body:has(.rw-shell) > :is(.site-header, .site-footer) {
   isolation: isolate;
   background: #213732;
   color: var(--rw-ink);
-  font-family: var(--font-sans, system-ui, sans-serif);
+  font-family: var(--font-body);
   font-size: 13px;
   line-height: 1.4;
 }

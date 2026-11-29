@@ -38,8 +38,6 @@ body,
   align-items: center;
   gap: 0.65rem 1rem;
   padding: 0.4rem 2vw;
-  background: #16261d;
-  color: white;
   flex-wrap: wrap;
   flex-shrink: 0;
   z-index: 20;
@@ -55,6 +53,10 @@ body,
 .nav-bar-brand .wordmark {
   color: #f5f7ed;
   font-size: 1.15rem;
+}
+
+.nav-bar-brand .wordmark-ai {
+  color: var(--color-accent);
 }
 
 .nav-bar-subtitle {
@@ -77,7 +79,7 @@ body,
   padding: 0.1rem 0.35rem;
   border-radius: 2px;
   background: #2d4a3a;
-  color: #d8f360;
+  color: var(--color-accent);
 }
 
 .nav-bar-resources {
@@ -106,7 +108,7 @@ body,
 .sherp-workspace .nav-bar [aria-pressed="true"],
 .sherp-workspace .nav-bar-modes button[aria-selected="true"],
 .sherp-workspace .tools-sidebar .nav-primary {
-  background: #d8f360;
+  background: var(--color-accent);
   color: #17251a;
   border-color: #17251a;
 }
@@ -130,6 +132,11 @@ body,
 .sherp-workspace .footprint-editor {
   contain: none;
   transition: width 0.12s ease-out, opacity 0.12s ease-out, border-color 0.12s ease-out;
+}
+
+.sherp-workspace.sidebar-collapsed .tools-sidebar.sidebar,
+.sherp-workspace.agent-collapsed .agent-panel {
+  visibility: hidden;
 }
 
 .sherp-workspace .tools-sidebar.sidebar::before,
@@ -160,7 +167,7 @@ body,
 }
 
 .map-reopen-chip:focus-visible {
-  outline: 3px solid #d8f360;
+  outline: 3px solid var(--color-accent);
 }
 
 .sherp-workspace .agent-panel,
@@ -211,9 +218,9 @@ body,
 
   .sherp-workspace .map-wrap .map-reopen-bar {
     top: auto;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    left: 12px;
-    right: 12px;
+    bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+    inset-inline: 3rem;
+    justify-content: center;
   }
 
   .sherp-workspace:not(.sidebar-collapsed) .map-wrap .review-touch-bar {

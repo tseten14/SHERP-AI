@@ -5,15 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Spatial Visualizer</title>
     <link rel="icon" type="image/svg+xml" href="/brand-mark.svg" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700&display=swap"
-      rel="stylesheet"
-    />
   </head>
   <body>
     <div id="app">
-      <header id="header">
+      <header id="header" class="sherp-bar">
         <div class="header-left">
+          <span class="sherp-mark" aria-hidden="true"></span>
           <h1>Spatial Visualizer</h1>
           <span class="subtitle">DuckDB WASM + spatial extension + MapLibre</span>
         </div>
@@ -22,7 +19,7 @@
             <input type="file" id="file-input" accept=".geojson,.json" multiple hidden />
             <span class="btn-icon">📂</span> Upload GeoJSON <span class="upload-hint">(max 3)</span>
           </label>
-          <div id="status" class="status loading">Initializing DuckDB...</div>
+          <div id="status" class="status loading" role="status">Initializing DuckDB...</div>
         </div>
       </header>
 

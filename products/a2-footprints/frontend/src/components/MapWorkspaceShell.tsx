@@ -51,7 +51,7 @@ export default function MapWorkspaceShell({
 
   return (
     <section className={shellClass}>
-      <header className="nav-bar">
+      <header className="nav-bar sherp-bar">
         <div className="nav-bar-brand">
           <Wordmark to={`/${areaSlug}`} />
           <p className="nav-bar-subtitle">{areaLabel}</p>

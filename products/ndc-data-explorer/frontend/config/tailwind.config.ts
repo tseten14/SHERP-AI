@@ -27,9 +27,9 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"Source Sans 3"', "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        brand: ['"Source Sans 3"', "system-ui", "sans-serif"],
-        display: ['"Source Serif 4"', "Georgia", "serif"],
+        sans: ["var(--font-body)"],
+        brand: ["var(--font-display)"],
+        display: ["var(--font-display)"],
       },
       colors: {
         border: "hsl(var(--border))",

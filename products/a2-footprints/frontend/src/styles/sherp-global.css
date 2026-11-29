@@ -113,25 +113,12 @@ svg {
   font-family: var(--font-display);
 }
 
+.wordmark .sherp-mark {
+  margin-right: 0.25rem;
+}
+
 .wordmark-ai {
   color: var(--color-signal);
-}
-
-.mark {
-  width: 1.85rem;
-  height: 1.85rem;
-  margin-right: 0.25rem;
-  display: grid;
-  place-content: center;
-  gap: 0.14rem;
-  background: var(--color-chart);
-}
-
-.mark i {
-  width: 0.9rem;
-  height: 0.15rem;
-  background: var(--color-accent);
-  transform: skewY(-24deg);
 }
 
 .header-inner nav,

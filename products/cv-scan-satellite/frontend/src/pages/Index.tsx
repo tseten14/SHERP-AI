@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { MapPin, Eye, Upload, Building2, DoorOpen, ScanSearch, Boxes, Sparkles } from "lucide-react";
-import { GeoAiMark } from "@/components/GeoAiMark";
 import html2canvas from "html2canvas";
 import MapPanel from "@/components/MapPanel";
 import type { MapPanelHandle } from "@/components/MapPanel";
@@ -372,28 +371,10 @@ const Index = () => {
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
-      {/* Ambient background (purely visual) */}
-      <div className="pointer-events-none absolute inset-0 opacity-[0.55] grid-bg" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(1100px_circle_at_18%_12%,hsl(var(--primary)/0.16),transparent_45%),radial-gradient(900px_circle_at_85%_22%,hsl(150_70%_45%/0.10),transparent_45%),radial-gradient(1200px_circle_at_50%_85%,hsl(40_90%_55%/0.08),transparent_55%)]" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-24 scanline opacity-70" />
 
       {/* Top bar */}
-      <header className="relative z-30 flex items-center justify-between border-b border-border/70 bg-card/70 px-6 py-3 backdrop-blur-md">
-        <div className="flex items-center gap-3.5">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-border/60 bg-gradient-to-br from-primary/20 via-background/20 to-background/10 shadow-[0_0_0_1px_hsl(var(--primary)/0.12),0_16px_34px_-22px_hsl(var(--primary)/0.55)]">
-            <div className="pointer-events-none absolute inset-0 rounded-xl bg-[radial-gradient(14px_circle_at_30%_30%,hsl(var(--primary)/0.35),transparent_60%)]" />
-            <GeoAiMark className="relative h-7 w-7 shrink-0 drop-shadow-[0_0_14px_hsl(var(--primary)/0.4)]" />
-          </div>
-          <div>
-            <h1 className="font-brand text-[19px] leading-none sm:text-[23px]">
-              <span className="text-foreground">CV-</span>
-              <span className="text-[#81e6d9] drop-shadow-[0_0_14px_hsl(173_80%_50%/0.35)]">
-                SCAN-Satellite
-              </span>
-            </h1>
-          </div>
-        </div>
-
+      <header className="relative z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-3">
+        <h1 className="font-display text-xl font-bold tracking-tight">Facade Mapper</h1>
         <div className="flex items-center gap-4">
           <StatusIndicator
             icon={<MapPin className="h-3 w-3" />}
@@ -412,11 +393,11 @@ const Index = () => {
       </header>
 
       {/* Split panes */}
-      <div className="relative z-20 flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div className="relative z-20 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* Left: Map */}
-        <div className="min-w-0 w-1/2 shrink-0 overflow-hidden border-r border-border/70 bg-card/20">
+        <div className="h-96 w-full min-w-0 shrink-0 border-b border-border bg-card md:h-full md:w-1/2 md:border-b-0 md:border-r">
           <div className="h-full w-full p-3">
-            <div className="h-full w-full overflow-hidden rounded-xl border border-border/70 bg-card/40 shadow-[0_10px_30px_-18px_hsl(var(--primary)/0.22)]">
+            <div className="h-full w-full overflow-hidden rounded-[var(--radius)] border border-border">
               <MapPanel
                 ref={mapPanelRef}
                 onPinDrop={setSelectedPin}
@@ -428,7 +409,7 @@ const Index = () => {
         </div>
 
         {/* Right: Image analysis */}
-        <div className="relative z-20 flex min-h-0 min-w-0 w-1/2 shrink-0 flex-col overflow-hidden bg-card/20">
+        <div className="relative z-20 flex w-full min-w-0 shrink-0 flex-col bg-card md:min-h-0 md:w-1/2 md:overflow-hidden">
           {/* Panel header — flex-wrap + min-w-0 so controls are never clipped horizontally */}
           <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border/70 bg-card/70 px-3 py-2.5 backdrop-blur-md sm:gap-x-3 sm:px-4 sm:py-3 md:px-5">
             <div className="flex shrink-0 items-center gap-2">

@@ -1,3 +1,5 @@
+@import "../../../../packages/tokens/src/companion.css";
+
 /* Defines global dashboard colors, typography and reusable light and dark theme styles. */
 @tailwind base;
 @tailwind components;
@@ -5,36 +7,8 @@
 
 @layer base {
   :root {
-    /* ── Core UI (harmonized with #1e2a24 — hsl 150 17% 14%) ── */
-    --background: 150 8% 98%;
-    --foreground: 150 22% 14%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 150 22% 14%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 150 22% 14%;
-
-    --primary: 160 58% 26%;
-    --primary-foreground: 150 8% 98%;
-
-    --secondary: 150 7% 94%;
-    --secondary-foreground: 150 22% 14%;
-
-    --muted: 150 6% 93%;
-    --muted-foreground: 150 10% 42%;
-
-    --accent: 152 30% 32%;
-    --accent-foreground: 0 0% 100%;
-
     --destructive: 4 72% 56%;
     --destructive-foreground: 0 0% 100%;
-
-    --border: 150 9% 88%;
-    --input: 150 9% 88%;
-    --ring: 152 30% 34%;
-
-    --radius: 0.375rem;
 
     scroll-behavior: smooth;
 
@@ -50,48 +24,21 @@
     --coral: 12 82% 60%;
     --ocean: 202 72% 44%;
 
-    /* Sidebar: base = #1e2a24 */
-    --sidebar-bg: 150 17% 14%;
-    --sidebar-fg: 150 6% 90%;
-    --sidebar-active: 152 34% 44%;
-    --sidebar-hover: 150 12% 21%;
+    --sidebar-bg: var(--sidebar-background);
+    --sidebar-fg: var(--sidebar-foreground);
+    --sidebar-active: var(--sidebar-primary);
+    --sidebar-hover: var(--sidebar-accent);
 
     --chart-1: 152 32% 28%;
     --chart-2: 38 92% 50%;
     --chart-3: 4 72% 56%;
     --chart-4: 164 26% 36%;
     --chart-5: 150 10% 68%;
-
-    --sidebar-background: 150 17% 14%;
-    --sidebar-foreground: 150 6% 90%;
-    --sidebar-primary: 152 34% 44%;
-    --sidebar-primary-foreground: 150 14% 10%;
-    --sidebar-accent: 150 12% 21%;
-    --sidebar-accent-foreground: 150 6% 92%;
-    --sidebar-border: 150 12% 24%;
-    --sidebar-ring: 152 32% 38%;
   }
 
   .dark {
-    --background: 160 18% 8%;
-    --foreground: 150 6% 92%;
-    --card: 158 15% 12%;
-    --card-foreground: 150 6% 92%;
-    --popover: 158 15% 12%;
-    --popover-foreground: 150 6% 92%;
-    --primary: 158 48% 62%;
-    --primary-foreground: 160 30% 10%;
-    --secondary: 150 11% 22%;
-    --secondary-foreground: 150 6% 92%;
-    --muted: 150 11% 22%;
-    --muted-foreground: 150 8% 68%;
-    --accent: 152 30% 34%;
-    --accent-foreground: 0 0% 100%;
     --destructive: 4 72% 56%;
     --destructive-foreground: 0 0% 100%;
-    --border: 155 12% 23%;
-    --input: 155 12% 30%;
-    --ring: 158 48% 62%;
 
     --highlight: 38 92% 56%;
     --highlight-foreground: 35 60% 12%;
@@ -1068,4 +1015,16 @@
   .ndc-summary-target { grid-column: 1; grid-row: var(--target-row); }
   .ndc-summary-progress { grid-column: 3; grid-row: var(--target-row); }
   .ndc-summary-evidence { order: 0; grid-column: 2; grid-row: 1 / span var(--target-count); }
+}
+
+/* The brand row is dark in both themes. Portaled menus keep the page theme. */
+.ndc-top-row button {
+  background: transparent;
+  border-color: hsl(var(--sherp-dark-line));
+  color: inherit;
+}
+
+.ndc-top-row button:hover {
+  background: hsl(var(--sherp-dark-subtle));
+  color: inherit;
 }

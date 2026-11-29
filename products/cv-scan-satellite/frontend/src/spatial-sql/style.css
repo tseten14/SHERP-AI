@@ -1,23 +1,24 @@
 @import 'maplibre-gl/dist/maplibre-gl.css';
 
-/* Match React app GeoAI-dark tokens (near-black base + cyan accent) */
+@import "../../../../../packages/tokens/src/styles.css";
+@import "../../../../../packages/tokens/src/chrome.css";
+
 :root {
-  --bg-primary: hsl(222, 24%, 3.5%);
-  --bg-secondary: hsl(220, 22%, 5.5%);
-  --bg-tertiary: hsl(220, 18%, 8%);
-  --border: hsl(220, 14%, 14%);
-  --text-primary: hsl(210, 18%, 92%);
-  --text-secondary: hsl(215, 14%, 52%);
-  --accent: hsl(185, 80%, 50%);
-  --accent-hover: hsl(185, 80%, 58%);
+  color-scheme: dark;
+  --bg-primary: hsl(var(--sherp-dark-surface));
+  --bg-secondary: hsl(var(--sherp-dark-raised));
+  --bg-tertiary: hsl(var(--sherp-dark-subtle));
+  --border: hsl(var(--sherp-dark-line));
+  --text-primary: hsl(var(--sherp-dark-ink));
+  --text-secondary: hsl(var(--sherp-dark-muted));
+  --accent: var(--color-accent);
+  --accent-hover: color-mix(in srgb, var(--color-accent), white 20%);
   --success: hsl(150, 70%, 45%);
-  --error: hsl(0, 70%, 55%);
+  --error: hsl(0, 70%, 65%);
   --warning: hsl(40, 90%, 55%);
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'Consolas', monospace;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: 'Outfit', 'Plus Jakarta Sans', sans-serif;
-  --radius: 8px;
-  --header-height: 52px;
+  --font-mono: var(--font-data);
+  --font-sans: var(--font-body);
+  --radius: var(--radius-control);
 }
 
 * {
@@ -45,17 +46,22 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--header-height);
-  padding: 0 16px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border);
+  min-height: 3.25rem;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  padding: 0.4rem 1rem;
   flex-shrink: 0;
 }
 
+.header-right,
 .header-left {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.header-right {
+  flex-wrap: wrap;
 }
 
 .header-left h1 {
@@ -178,7 +184,7 @@ html, body {
   gap: 6px;
   padding: 5px 14px;
   background: var(--accent);
-  color: white;
+  color: var(--color-ink);
   border: none;
   border-radius: 5px;
   font-size: 12px;
@@ -340,7 +346,7 @@ html, body {
 #feature-count {
   font-size: 11px;
   padding: 4px 8px;
-  background: rgba(15, 17, 23, 0.85);
+  background: hsl(var(--sherp-dark-surface) / 0.92);
   color: var(--text-secondary);
   border-radius: 4px;
   backdrop-filter: blur(4px);
@@ -421,7 +427,7 @@ html, body {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  background: rgba(15, 17, 23, 0.85);
+  background: hsl(var(--sherp-dark-surface) / 0.92);
   border: 1px solid var(--border);
   border-radius: 4px;
   font-size: 11px;
@@ -473,17 +479,31 @@ html, body {
 @media (max-width: 768px) {
   #main {
     flex-direction: column;
+    overflow-y: auto;
   }
 
   #left-panel {
     width: 100%;
-    height: 50%;
+    min-width: 0;
+    min-height: 18rem;
+    flex: 0 0 52%;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
 
   #right-panel {
-    min-height: 300px;
+    min-width: 0;
+    min-height: 18rem;
+  }
+
+  .panel-header,
+  .editor-controls {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  #run-btn kbd {
+    display: none;
   }
 
   #resize-handle {
