@@ -58,3 +58,9 @@ Five fresh Chromium contexts per page and version, alternating baseline and rede
 | Home | 32 → 44 ms | 23 → 39 ms |
 | Work | 28 → 36 ms | 20 → 31 ms |
 | Footprint review exercise | 28 → 40 ms | 21 → 33 ms |
+
+### Regression and release status
+
+The integrated working checkout passed the Next.js production build, ESLint, TypeScript and all 37 Playwright regressions. These cover map context recovery, same-tab workspace switching, vehicle handoff, camera modes, seeking and streamed routes, as well as the keyboard-operated footprint review and CSV export. The six companion frontend builds passed. Companion suites reported 567 passes and one skip across A2, CV, Thermal, Traffic and NDC.
+
+The redesign is committed locally. Verification included the existing uncommitted engineering changes in the working checkout. Opening a different mapping document keeps the user in the SherpAI workspace and can reinitialize module-local state. Temporal thermal comparisons and calibrated temperature uncertainty require data the current prediction service does not supply. Traffic estimates and simulated motion retain their source limitations. The [verification report](design-qa/README.md) records device, accessibility and credentialed-workflow coverage.
