@@ -18,6 +18,8 @@ import { chaseCamera, chaseFrame, turnDirection } from "./chase-camera";
 import { turnGuide } from "./turn-guidance";
 import { streetCamera } from "./street-camera";
 import {
+  cityCircleLowLayerIds,
+  cityDetailSymbolLayerIds,
   cityHitLayers,
   cityIcons,
   cityLayerIds,
@@ -198,6 +200,8 @@ export default function NavigationApp() {
 
   useEffect(() => {
     if (!ready) return;
+    const circleLow = (id: string) =>
+      (cityCircleLowLayerIds as readonly string[]).includes(id);
     const pointMarker = (id: string) =>
       id === "city-cv-review" ||
       id.endsWith("-low") ||
@@ -217,9 +221,15 @@ export default function NavigationApp() {
       );
     for (const group of groups)
       for (const layer of cityLayerIds[group]) {
+        const hideLowIn3d =
+          circleLow(layer) ||
+          layer === "city-trees-low" ||
+          layer.endsWith("-low");
         const showGeometry = three
-          ? group !== "buildings" ||
-            (!driving && layer !== "city-building-footprints")
+          ? hideLowIn3d
+            ? false
+            : group !== "buildings" ||
+              (!driving && layer !== "city-building-footprints")
           : !pointMarker(layer) && layer !== "city-buildings";
         if (ready.getLayer(layer))
           ready.setLayoutProperty(
@@ -254,6 +264,28 @@ export default function NavigationApp() {
     ready.setPaintProperty("city-building-footprints", "fill-opacity", buildingOpacity / 100);
     ready.setPaintProperty("city-buildings", "fill-extrusion-opacity", buildingOpacity / 100);
   }, [ready, visibleCity, three, driving, buildingOpacity]);
+  useEffect(() => {
+    if (!ready) return;
+    const symbolMinZoom = (id: string) => {
+      if (!three) {
+        if (id === "city-cv-review") return 15;
+        if (id === "city-trees") return 17;
+        if (id.endsWith("-symbol"))
+          return id === "city-addresses-symbol" ? 18 : 16;
+        return 17;
+      }
+      if (id === "city-cv-review") return 15;
+      if (id === "city-trees") return 13;
+      if (id.endsWith("-symbol"))
+        return id === "city-addresses-symbol" ? 17 : 15;
+      return 13;
+    };
+    for (const id of cityDetailSymbolLayerIds) {
+      if (!ready.getLayer(id)) continue;
+      const max = id === "city-trees" && !three ? 18.15 : 24;
+      ready.setLayerZoomRange(id, symbolMinZoom(id), max);
+    }
+  }, [ready, three]);
   useEffect(() => {
     if (!ready) return;
     if (!terrain || mode !== "Explore") {

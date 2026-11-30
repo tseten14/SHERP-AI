@@ -45,6 +45,30 @@ export type SensorObject = CityProperties & { at: Coord; geometry?: SensorGeomet
 
 export const extraGroups = ["utilities", "barriers", "waterways", "recreation", "heritage", "landuse", "addresses", "facilities", "flood"] as const;
 
+/** Zoom-generalized dots that sit flat on the map and clip badly when pitched. */
+export const cityCircleLowLayerIds = [
+  "city-traffic-low",
+  "city-places-low",
+  "city-transit-low",
+  "city-furniture-low",
+] as const;
+
+export const cityDetailSymbolLayerIds = [
+  "city-trees",
+  "city-traffic",
+  "city-places",
+  "city-transit",
+  "city-furniture",
+  "city-cv-review",
+  ...extraGroups.map((group) => `city-${group}-symbol`),
+] as const;
+
+const cityMarkerLayout = {
+  "icon-anchor": "bottom",
+  "icon-pitch-alignment": "viewport",
+  "icon-rotation-alignment": "viewport",
+} as const;
+
 function thematicIds(group: CityClass) {
   return ["area", "line", "low", "symbol"].map((kind) => "city-" + group + "-" + kind);
 }
@@ -217,6 +241,7 @@ function pointLayers(group: CityClass): LayerSpecification[] {
         "icon-size": ["interpolate", ["linear"], ["zoom"], 17, 0.57, 20, 0.86],
         "icon-allow-overlap": false,
         "icon-ignore-placement": group === "greenery" || group === "traffic",
+        ...cityMarkerLayout,
       },
     },
   ];
@@ -239,7 +264,12 @@ function thematicLayers(group: typeof extraGroups[number]): LayerSpecification[]
       paint: {"text-color": color, "text-halo-color":"#fffdf3", "text-halo-width":1.2} },
     { ...base, id: symbol, type: "symbol", minzoom: group === "addresses" ? 18 : 16,
       filter: ["all", ["==", ["get", "class"], group], ["==", ["geometry-type"], "Point"], ["!", ["has","point_count"]]],
-      layout: {"icon-image": "city-icon-" + group, "icon-size": 0.68, "icon-padding": 4} },
+      layout: {
+        "icon-image": "city-icon-" + group,
+        "icon-size": 0.68,
+        "icon-padding": 4,
+        ...cityMarkerLayout,
+      } },
   ];
 }
 
@@ -468,16 +498,16 @@ export function objectLayers(): LayerSpecification[] {
   }
   layers.push({
     id: "city-cv-review",
-    type: "circle",
+    type: "symbol",
     source: citySource,
     "source-layer": "objects",
     minzoom: 15,
     filter: ["==", ["get", "source"], "cv"],
-    paint: {
-      "circle-color": "#ac4a86",
-      "circle-radius": 6,
-      "circle-stroke-width": 2,
-      "circle-stroke-color": "#fff8df",
+    layout: {
+      "icon-image": "city-icon-cv",
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 15, 0.62, 20, 0.88],
+      "icon-allow-overlap": true,
+      ...cityMarkerLayout,
     },
   });
   return layers;
@@ -539,6 +569,27 @@ function roadWidth(
   ];
 }
 
+function drawMapPin(
+  c: CanvasRenderingContext2D,
+  color: string,
+  stroke = "#fffdf3",
+) {
+  c.fillStyle = color;
+  c.strokeStyle = stroke;
+  c.lineWidth = 2.2;
+  c.beginPath();
+  c.moveTo(16, 30.5);
+  c.bezierCurveTo(5.8, 21.2, 5.8, 10.2, 16, 5.2);
+  c.bezierCurveTo(26.2, 10.2, 26.2, 21.2, 16, 30.5);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  c.fillStyle = "#fffdf3";
+  c.arc(16, 11.5, 5.2, 0, Math.PI * 2);
+  c.fill();
+}
+
 export function cityIcons(map: CityMap) {
   const icons: { group: string; color: string; icon: string }[] =
     Object.entries(cityClasses).map(([group, { color, icon }]) => ({
@@ -554,6 +605,7 @@ export function cityIcons(map: CityMap) {
     { group: "signal", color: "#2d4d4b", icon: "⋮" },
     { group: "crossing", color: "#3c626a", icon: "≡" },
     { group: "lamp", color: "#866037", icon: "✦" },
+    { group: "cv", color: "#ac4a86", icon: "✓" },
   );
   for (const { group, color, icon } of icons) {
     const id = "city-icon-" + group;
@@ -561,38 +613,40 @@ export function cityIcons(map: CityMap) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 32;
     const c = canvas.getContext("2d")!;
+    drawMapPin(c, color);
     c.fillStyle = color;
-    c.strokeStyle = "#fffdf3";
-    c.lineWidth = 2.4;
-    c.beginPath();
+    c.font = "bold 14px system-ui";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
     if (group === "greenery") {
-      c.moveTo(16, 2);
-      c.lineTo(29, 23);
-      c.lineTo(19, 23);
-      c.lineTo(19, 30);
-      c.lineTo(13, 30);
-      c.lineTo(13, 23);
-      c.lineTo(3, 23);
+      c.fillStyle = "#fffdf3";
+      c.beginPath();
+      c.moveTo(16, 5.5);
+      c.lineTo(24.5, 14);
+      c.lineTo(19, 14);
+      c.lineTo(19, 16.5);
+      c.lineTo(13, 16.5);
+      c.lineTo(13, 14);
+      c.lineTo(7.5, 14);
       c.closePath();
+      c.fill();
     } else if (group === "stop") {
+      c.fillStyle = "#fffdf3";
+      c.beginPath();
       for (let i = 0; i < 8; i++) {
         const a = ((i + 0.5) * Math.PI) / 4,
-          x = 16 + 14 * Math.cos(a),
-          y = 16 + 14 * Math.sin(a);
+          x = 16 + 8.5 * Math.cos(a),
+          y = 11.5 + 8.5 * Math.sin(a);
         if (i === 0) c.moveTo(x, y);
         else c.lineTo(x, y);
       }
       c.closePath();
-    } else if (extraGroups.some((key) => key === group)) {
-      c.roundRect(2, 2, 28, 28, 5);
-    } else c.arc(16, 16, 13.5, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#fffdf3";
-    c.font = "bold 19px system-ui";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    if (group !== "greenery") c.fillText(icon, 16, 16.5);
-    map.addImage(id, c.getImageData(0, 0, 32, 32));
+      c.fill();
+    } else {
+      c.fillStyle = "#fffdf3";
+      c.font = group === "crossing" ? "bold 16px system-ui" : "bold 14px system-ui";
+      c.fillText(icon, 16, group === "lamp" ? 12 : 11.8);
+    }
+    map.addImage(id, c.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
   }
 }
