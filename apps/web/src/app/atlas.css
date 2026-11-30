@@ -167,20 +167,14 @@
   min-height: 14rem;
   transition: transform 420ms ease;
 }
-.map-feature:hover .project-plate-navigation svg {
-  transform: scale(1.035);
-}
 .project-plate-map .map-art {
   width: 100%;
   min-height: 100%;
   transform: scale(1.13);
   transition: transform 420ms ease;
 }
-.project-feature:hover .project-plate-map .map-art {
-  transform: scale(1.22);
-}
 .project-plate-policy {
-  background-color: #e1e9cf;
+  background-color: var(--color-line);
   background-image: radial-gradient(#4b6c4c60 1px, transparent 1px);
   background-size: 12px 12px;
 }
@@ -195,8 +189,8 @@
   padding: 0.62rem;
   color: #213a28;
   background: #f5f7ec;
-  border: 1px solid #5b785c;
-  box-shadow: 0.35rem 0.4rem 0 #5b785c44;
+  border: 1px solid var(--color-muted);
+
   transition: transform 360ms ease;
 }
 .policy-sheet strong,
@@ -206,19 +200,13 @@
 .policy-sheet-first {
   left: 11%;
   top: 13%;
-  transform: rotate(-8deg);
+
 }
 .policy-sheet-second {
   right: 9%;
-  top: 19%;
-  transform: rotate(7deg);
-  background: #c9e1a7;
-}
-.project-feature:hover .policy-sheet-first {
-  transform: translate(-4%, -4%) rotate(-12deg);
-}
-.project-feature:hover .policy-sheet-second {
-  transform: translate(5%, -3%) rotate(12deg);
+  top: 13%;
+
+  background: var(--color-surface);
 }
 .policy-sheet span,
 .policy-sheet i {
@@ -234,7 +222,7 @@
   background: repeating-linear-gradient(
     90deg,
     #416e49 0 1rem,
-    #c9e1a7 1rem 1.32rem
+    var(--color-surface) 1rem 1.32rem
   );
 }
 .policy-join {
@@ -303,7 +291,7 @@
     #f3e6c1 52%
   );
   outline: 2px solid #403930;
-  box-shadow: 8px 13px 0 #2d33295e;
+
   transform: rotate(-18deg);
   transition: transform 360ms ease;
 }
@@ -315,9 +303,6 @@
     #f8c37b 54%
   );
   outline-color: #552852;
-}
-.project-feature:hover .thermal-roof {
-  transform: scale(1.08) rotate(-12deg);
 }
 .project-plate-scan {
   display: grid;
@@ -389,7 +374,7 @@
   background-image: linear-gradient(#8fb3ad 1px, transparent 1px),
     linear-gradient(90deg, #8fb3ad 1px, transparent 1px);
   background-size: 100% 50%, 12.5% 100%;
-  box-shadow: 2px 3px #22383255;
+
 }
 .case-plate {
   display: grid;

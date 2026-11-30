@@ -18,7 +18,7 @@ export default function Home() {
             Explore street-level inventories, review satellite detections and
             simulate journeys through mapped environments.
           </p>
-          <a className="button primary" href="/map" aria-label="Open maps">
+          <a className="button primary" href="/map">
             Open Explore Map <span aria-hidden="true">↗</span>
           </a>
         </div>

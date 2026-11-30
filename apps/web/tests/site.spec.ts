@@ -37,7 +37,7 @@ test("studio navigation gives way to workspace navigation on the map", async ({
   await page.goto("/");
   const header = page.locator("body > .site-header");
   await expect(header).toBeVisible();
-  await page.getByRole("link", { name: "Open maps" }).click();
+  await page.getByRole("link", { name: "Open Explore Map" }).click();
   await expect(page).toHaveURL("/map");
   await expect(header).toHaveCount(0);
   await page.getByText("Workspaces", { exact: true }).click();

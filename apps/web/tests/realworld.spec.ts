@@ -301,10 +301,16 @@ test("independent world loads, supports flying, walking, driving and route playb
     .poll(() =>
       page
         .getByLabel("Route progress")
-        .evaluate((el) => (el as HTMLProgressElement).value),
+        .evaluate((el) => (el as HTMLInputElement).valueAsNumber),
     )
     .toBeGreaterThan(0);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const timeline = page.getByRole("slider", { name: "Route progress" });
+  await timeline.focus();
+  await timeline.press("Home");
+  await expect(timeline).toHaveValue("0");
+  await timeline.press("ArrowRight");
+  await expect(timeline).toHaveValue("0.001");
   await cameraControl.click();
   await expect(cameraControl).toHaveText("Overhead");
   await cameraControl.click();
@@ -460,7 +466,7 @@ test("route playback loads an off-scene origin and crosses scene windows without
       async () => {
         center.add((await canvas.getAttribute("data-scene-center"))!);
         const value = await progress.evaluate(
-          (el: HTMLProgressElement) => el.value,
+          (el: HTMLInputElement) => el.valueAsNumber,
         );
         expect(value).toBeGreaterThanOrEqual(previous);
         previous = value;

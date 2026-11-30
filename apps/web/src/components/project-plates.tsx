@@ -221,8 +221,8 @@ export function MapFeature() {
           <a href="/map">MAP · Ann Arbor</a>
         </h3>
         <p>
-          Match a GPS trace to Ann Arbor streets, compare delivery tours, or
-          follow a simulated vehicle and its sensor view in 3D.
+          Inspect the city inventory, compare routes or follow a simulated
+          vehicle and its sensor view in 3D.
         </p>
       </div>
     </article>

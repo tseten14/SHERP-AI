@@ -131,8 +131,9 @@ export const caseStudies: Record<ProjectSlug, CaseStudy> = {
     sources: [
       {
         label: "Ann Arbor workflow project record",
+        href: "/tools/a2-footprints",
         description:
-          "Local project README describes its geography and review architecture. No geometry or counts are reproduced.",
+          "Open Docs in the A2 workspace for the project geography, review workflow and database architecture.",
       },
     ],
   },
