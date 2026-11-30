@@ -29,4 +29,7 @@ apps/web/public/map-runtime/
 /data-pipeline/__pycache__/
 /data-pipeline/da3-cache/
 /data-pipeline/.venv-da3/
+/data-pipeline/.venv-triposr/
+/data-pipeline/.venv-florence2/
+/data-pipeline/triposr-cache/
 /apps/web/public/realworld/da3-pilot/

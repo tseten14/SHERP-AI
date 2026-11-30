@@ -1,0 +1,14 @@
+---
+description: Keep mapped geometry, provenance, and coordinate claims separate from model guesses.
+globs: apps/web/src/features/realworld/**/*.{ts,tsx},data-pipeline/**/*.py,apps/web/src/app/api/**/*.ts
+alwaysApply: false
+---
+
+# Geographic integrity
+
+- OSM, the city archive, 3DEP, and tagged heights are the map. Model output does not replace them.
+- Store source, license, date, CRS, and resolution with any new geographic file.
+- Attach coordinates only when the source has them. Two distant photo positions are not a camera heading.
+- Refuse to fuse street views whose positions are more than 25 m apart.
+- Label features as mapped, imagery-derived, model-estimated, procedural, or simulated.
+- Do not invent buildings, roads, or evaluation scores. Missing imagery stays missing.

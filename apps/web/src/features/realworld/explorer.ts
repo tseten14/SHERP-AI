@@ -525,7 +525,7 @@ export class Explorer {
 
   setExperimentalGround(
     enabled: boolean,
-    report?: (status: "off" | "shown" | "missing") => void,
+    report?: (status: "off" | "withheld" | "missing") => void,
   ) {
     this.view.setExperimentalGround(enabled, report);
   }

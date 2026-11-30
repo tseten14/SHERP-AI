@@ -1,0 +1,14 @@
+---
+description: Keep RealWorld frame time stable and keep heavy work off the driving loop.
+globs: apps/web/src/features/realworld/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Performance
+
+- Keep heavy inference and mesh extraction in offline scripts.
+- Upload the next ground before discarding the current window.
+- Reuse instanced street furniture. Do not build a unique mesh per repeated bench or lamp.
+- After a rendering change, measure a moving downtown drive: median, p95, and frames over 33 ms.
+- A 120 fps HUD sample is not a drive test. Quote `docs/architecture/PERFORMANCE_BENCHMARKS.md` only for that session, then remeasure.
+- Preserve vehicle, pedestrian, and camera behavior while changing materials.

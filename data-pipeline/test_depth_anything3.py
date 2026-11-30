@@ -21,7 +21,55 @@ metric_depth = _module.metric_depth
 world_points = _module.world_points
 
 
+_sam = importlib.util.spec_from_file_location(
+    "sam3_depth", Path(__file__).with_name("sam3-depth.py")
+)
+_sam_module = importlib.util.module_from_spec(_sam)
+assert _sam and _sam.loader
+_sam.loader.exec_module(_sam_module)
+
+
 class DepthExportTest(unittest.TestCase):
+    def test_distant_views_are_not_treated_as_overlapping(self):
+        main_street = [
+            (42.27964444, -83.74851389),
+            (42.27828333, -83.74874722),
+        ]
+        distance = _module.separation_meters(*main_street)
+        self.assertGreater(distance, 140)
+        self.assertFalse(_module.views_can_overlap(main_street, 25))
+        close = [(42.27964, -83.74851), (42.27970, -83.74851)]
+        self.assertTrue(_module.views_can_overlap(close, 25))
+
+    def test_confidence_filter_follows_the_measured_distribution(self):
+        uniform = np.full((4, 4), 1.2, np.float32)
+        summary = _module.confidence_summary(uniform)
+        self.assertAlmostEqual(summary["min"], 1.2)
+        self.assertAlmostEqual(_module.adaptive_minimum(uniform), summary["p10"])
+        mixed = np.array([[0.1, 0.2], [1.4, 1.5]], np.float32)
+        self.assertEqual(_module.adaptive_minimum(mixed), 0.4)
+
+    def test_cloud_cleanup_keeps_nearby_points(self):
+        points = np.array(
+            [[i * 0.1, 0, 1 + (i % 3) * 0.05] for i in range(8)] + [[4, 4, 40]],
+            np.float32,
+        )
+        kept = _module.remove_depth_outliers(points, 3.5)
+        self.assertEqual(len(kept), 8)
+        down = _module.voxel_downsample(kept, 1)
+        self.assertLessEqual(len(down), len(kept))
+        fused = _module.fuse_clouds([kept, kept[:1]])
+        self.assertEqual(len(fused), 9)
+        normals = _module.estimate_normals(kept)
+        self.assertEqual(normals.shape, kept.shape)
+
+    def test_dynamic_mask_clears_depth_confidence(self):
+        confidence = np.ones((2, 2), np.float32)
+        dynamic = np.array([[0, 255], [0, 0]], np.uint8)
+        filtered = _sam_module.exclude_dynamic(confidence, dynamic)
+        self.assertEqual(float(filtered[0, 1]), 0)
+        self.assertEqual(float(filtered[1, 1]), 1)
+
     def test_exclusion_mask_removes_marked_pixels(self):
         confidence = np.ones((2, 2), np.float32)
         masked = apply_exclusion(confidence, np.array([[0, 255], [0, 0]], np.uint8))

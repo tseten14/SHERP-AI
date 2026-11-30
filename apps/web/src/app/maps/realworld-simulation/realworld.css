@@ -1,5 +1,5 @@
 .rw-shell {
-  --rw-ink: var(--color-surface);
+  --rw-ink: hsl(var(--sherp-dark-ink));
   --rw-muted: hsl(var(--sherp-dark-muted));
   --rw-line: hsl(var(--sherp-dark-line));
   --rw-panel: var(--color-chart);

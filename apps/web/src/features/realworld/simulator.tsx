@@ -85,6 +85,51 @@ export default function Simulator() {
     />
   );
 }
+function FlorenceNotes() {
+  const [text, setText] = useState("Loading cached Florence-2 notes…");
+  useEffect(() => {
+    let cancel = false;
+    fetch("/realworld/da3-pilot/florence.json")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (cancel) return;
+        if (!data) {
+          setText("No cached Florence-2 observations.");
+          return;
+        }
+        const notes = data.observations ?? [];
+        const caption = notes.find(
+          (item: { task?: string }) => item.task === "<CAPTION>",
+        )?.parsed?.["<CAPTION>"];
+        const labels: string[] =
+          notes.find((item: { task?: string }) => item.task === "<OD>")?.parsed?.[
+            "<OD>"
+          ]?.labels ?? [];
+        const counts = new Map<string, number>();
+        for (const label of labels)
+          counts.set(label, (counts.get(label) ?? 0) + 1);
+        const inventory = [...counts.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .map(([label, count]) => `${label} ${count}`)
+          .join(", ");
+        setText(
+          `${caption || "No caption."} Observed boxes: ${inventory || "none"}. These are model outputs from one photograph, not verified map facts.`,
+        );
+      })
+      .catch(() => {
+        if (!cancel) setText("No cached Florence-2 observations.");
+      });
+    return () => {
+      cancel = true;
+    };
+  }, []);
+  return (
+    <p className="rw-diagnostic">
+      <small>{text}</small>
+    </p>
+  );
+}
+
 function SimulationDesk({
   initial,
   onRecover,
@@ -186,10 +231,10 @@ function SimulationDesk({
   const [experimentalGround, setExperimentalGround] = useState(false);
   const [detailedStreet, setDetailedStreet] = useState(true);
   const [reconstructionView, setReconstructionView] = useState<
-    "off" | "depth" | "points" | "confidence"
+    "off" | "depth" | "points" | "confidence" | "semantic" | "florence"
   >("off");
   const [experimentalStatus, setExperimentalStatus] = useState<
-    "off" | "shown" | "missing"
+    "off" | "withheld" | "missing"
   >("off");
   const [camera, setCamera] = useState("Chase"),
     [hud, setHud] = useState<Snapshot>();
@@ -1346,8 +1391,8 @@ function SimulationDesk({
               />{" "}
               Experimental depth reconstruction
               <small>
-                {experimentalStatus === "shown"
-                  ? "Relative-scale surface is on the terrain at the photograph, 42.27964, -83.74851. It is about 4 m long. Depth Anything 3 did not supply metres or a compass heading."
+                {experimentalStatus === "withheld"
+                  ? "Cached depth and SAM 3 classes stay in Reconstruction view. The relative sheet is not drawn on the mapped road."
                   : experimentalStatus === "missing"
                     ? "No cached Ann Arbor pilot mesh. The original simulation is unchanged."
                     : "Off. The Main Street photograph has relative depth and no compass heading, so its mesh stays out of the road."}
@@ -1371,7 +1416,13 @@ function SimulationDesk({
                 value={reconstructionView}
                 onChange={(e) =>
                   setReconstructionView(
-                    e.target.value as "off" | "depth" | "points" | "confidence",
+                    e.target.value as
+                      | "off"
+                      | "depth"
+                      | "points"
+                      | "confidence"
+                      | "semantic"
+                      | "florence",
                   )
                 }
               >
@@ -1379,9 +1430,13 @@ function SimulationDesk({
                 <option value="depth">Depth</option>
                 <option value="points">Point cloud</option>
                 <option value="confidence">Confidence</option>
+                <option value="semantic">Semantic classes</option>
+                <option value="florence">Florence-2 notes</option>
               </select>
             </label>
-            {reconstructionView !== "off" && (
+            {reconstructionView === "florence" ? (
+              <FlorenceNotes />
+            ) : reconstructionView !== "off" ? (
               <figure className="rw-diagnostic">
                 <img
                   src={`/realworld/da3-pilot/${reconstructionView}.png`}
@@ -1390,7 +1445,9 @@ function SimulationDesk({
                       ? "Relative depth of the Main Street photograph. Near pavement is darker."
                       : reconstructionView === "points"
                         ? "Point cloud from the same photograph, in the camera frame."
-                        : "Model confidence for the same photograph."
+                        : reconstructionView === "semantic"
+                          ? "SAM 3 classes for the same photograph. Cars and people are marked for removal from permanent geometry."
+                          : "Model confidence for the same photograph."
                   }
                 />
                 <small>
@@ -1399,7 +1456,7 @@ function SimulationDesk({
                   on the street. Frame time stays in Data &amp; performance.
                 </small>
               </figure>
-            )}
+            ) : null}
             <label>
               <input
                 type="checkbox"

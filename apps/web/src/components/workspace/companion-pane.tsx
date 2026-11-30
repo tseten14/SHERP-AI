@@ -107,7 +107,7 @@ export function CompanionPane({ app }: { app: (typeof companions)[number] }) {
                   : "Check the service address and connection, then retry."}
               </p>
               {status.localWorkspace && !status.mounted && (
-                <code>npm run dev:companions -- {app.launcher}</code>
+                <code>npm run dev</code>
               )}
               <button
                 className="button"

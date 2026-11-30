@@ -1,0 +1,13 @@
+---
+description: Keep studio and simulation UI on the existing SherpAI tokens and pages.
+globs: apps/web/src/**/*.{tsx,css}
+alwaysApply: false
+---
+
+# Design
+
+- Use the existing `--sherp-*` tokens, including the `html.dark` palette. Do not add a second color system.
+- Put simulation controls in the current RealWorld panel. Do not add a new product page for a diagnostic.
+- Experimental model output is off by default and must say it is not a verified map fact.
+- Homepage `/` hides the studio nav. Other studio pages keep Work, Insights, and Studio.
+- Match the density of the current panels. One new select or note is enough for a cached model result.

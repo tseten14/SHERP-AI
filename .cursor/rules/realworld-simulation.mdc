@@ -1,0 +1,14 @@
+---
+description: RealWorld Simulation frame, controls, and the rule against live model inference.
+globs: apps/web/src/features/realworld/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# RealWorld Simulation
+
+- Keep the local frame in `geo.ts`: X east, Y up, Z south. Roads and vehicles share `surfaceAt`.
+- Car is the label for mode `Drive`. Truck uses the existing `truck` GLB. Tab descends only in Drone mode.
+- Do not call SAM, DA3, Florence, or TripoSR from render, physics, or the worker.
+- Diagnostic images stay in the Layers menu. `setExperimentalGround` must not put the relative-depth sheet on the street.
+- Generated or procedural detail is illustrative. Collision stays on mapped surfaces and the authored vehicle meshes.
+- See `docs/architecture/REALWORLD_SIMULATION.md`.

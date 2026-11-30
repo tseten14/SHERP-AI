@@ -113,7 +113,7 @@ export class Atmosphere {
       far: 440,
     });
     this.sun.shadow.camera.updateProjectionMatrix();
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.normalBias = 0.24;
     this.sun.shadow.bias = -0.00035;
   }

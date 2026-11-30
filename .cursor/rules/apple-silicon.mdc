@@ -1,0 +1,14 @@
+---
+description: Run new local models on Apple MPS first, with a measured CPU fallback and no CUDA.
+globs: data-pipeline/**/*.py
+alwaysApply: false
+---
+
+# Apple Silicon
+
+- Target machine: M5 Pro, 24 GB unified memory, MPS, no NVIDIA GPU.
+- Verify a model with a real local run before the web app references it.
+- Use the existing venv for that model. DA3 needs Python 3.11. Florence-2 needs Transformers 4.46.3.
+- If MPS fails, record the exception and try CPU only when the runtime is practical.
+- Do not install CUDA wheels, cloud GPU clients, or a second copy of a working model.
+- Record device, seconds, and memory in `docs/architecture/HARDWARE_COMPATIBILITY.md` only after the run.

@@ -1,0 +1,15 @@
+---
+description: Local Apple Silicon model rules for SAM 3, DA3, Florence-2, and TripoSR.
+globs: data-pipeline/**/*.py,products/**/sam3_service.py
+alwaysApply: false
+---
+
+# AI models
+
+- Status lives in `docs/architecture/AI_MODEL_REGISTRY.md`. A downloaded weight is not an integration.
+- Reuse A2's SAM 3 service and the existing Hugging Face login. Never print, commit, or copy the token.
+- DA3-BASE output is relative depth. Do not label it as metres or draw it over mapped roads.
+- Florence-2 text and boxes are observations. The checkpoint needs Transformers 4.46 in `.venv-florence2`.
+- TripoSR output must set `geographic_verified: false`. Do not replace vehicle GLBs with it.
+- DINOv3 Satellite returned HTTP 403. Do not vendor it until access succeeds and a local MPS run is measured.
+- One heavy model process at a time. No CUDA packages and no paid inference APIs.

@@ -39,6 +39,100 @@ def confident(confidence: np.ndarray, minimum: float) -> np.ndarray:
     return np.asarray(confidence) >= minimum
 
 
+def confidence_summary(confidence: np.ndarray) -> dict[str, float]:
+    """Describe the measured confidence distribution. The filter follows it."""
+    values = np.asarray(confidence, np.float32)
+    values = values[np.isfinite(values)]
+    if values.size == 0:
+        raise ValueError("Confidence has no finite values.")
+    low, mid, high = np.percentile(values, [10, 50, 90])
+    return {
+        "min": float(values.min()),
+        "p10": float(low),
+        "median": float(mid),
+        "p90": float(high),
+        "max": float(values.max()),
+    }
+
+
+def adaptive_minimum(confidence: np.ndarray, floor: float = 0.4) -> float:
+    """Keep the lower tail only when it is actually below the rest of the map."""
+    summary = confidence_summary(confidence)
+    if summary["p10"] <= floor:
+        return floor
+    # The whole map is above the floor, so a fixed 0.5 cutoff would be arbitrary.
+    return float(summary["p10"])
+
+
+def separation_meters(first: tuple[float, float], second: tuple[float, float]) -> float:
+    """Distance between two WGS84 points, in metres. Order is latitude, longitude."""
+    lat1, lon1 = first
+    lat2, lon2 = second
+    mean = np.radians((lat1 + lat2) / 2)
+    north = (lat2 - lat1) * 111_320
+    east = (lon2 - lon1) * 111_320 * float(np.cos(mean))
+    return float(np.hypot(north, east))
+
+
+def views_can_overlap(
+    locations: list[tuple[float, float]], maximum_meters: float = 25
+) -> bool:
+    """True only when every consecutive pair is close enough to share the scene."""
+    if len(locations) < 2:
+        return False
+    return all(
+        separation_meters(left, right) <= maximum_meters
+        for left, right in zip(locations, locations[1:])
+    )
+
+
+def remove_depth_outliers(points: np.ndarray, deviations: float = 3.5) -> np.ndarray:
+    """Drop points whose depth is far from the robust centre of the cloud."""
+    points = np.asarray(points, np.float32)
+    if len(points) < 8:
+        return points
+    depth = points[:, 2]
+    centre = np.median(depth)
+    spread = np.median(np.abs(depth - centre)) * 1.4826
+    if spread <= 1e-6:
+        return points
+    return points[np.abs(depth - centre) <= deviations * spread]
+
+
+def voxel_downsample(points: np.ndarray, size: float) -> np.ndarray:
+    """Keep one point per voxel. The voxel size is in the same units as the cloud."""
+    points = np.asarray(points, np.float32)
+    if len(points) == 0 or size <= 0:
+        return points
+    keys = np.floor(points / size).astype(np.int64)
+    _, index = np.unique(keys, axis=0, return_index=True)
+    return points[np.sort(index)]
+
+
+def estimate_normals(points: np.ndarray) -> np.ndarray:
+    """Estimate a normal from each point and its two nearest later neighbours."""
+    points = np.asarray(points, np.float32)
+    normals = np.zeros_like(points)
+    if len(points) < 3:
+        return normals
+    for index in range(len(points) - 2):
+        edge_a = points[index + 1] - points[index]
+        edge_b = points[index + 2] - points[index]
+        normal = np.cross(edge_a, edge_b)
+        length = float(np.linalg.norm(normal))
+        normals[index] = normal / length if length > 1e-8 else 0
+    normals[-2:] = normals[-3] if len(points) > 2 else 0
+    return normals
+
+
+def fuse_clouds(clouds: list[np.ndarray]) -> np.ndarray:
+    """Join camera clouds that have already been placed in one coordinate frame."""
+    usable = [np.asarray(cloud, np.float32) for cloud in clouds if len(cloud)]
+    if not usable:
+        return np.zeros((0, 3), np.float32)
+    return np.concatenate(usable, axis=0)
+
+
 def apply_exclusion(confidence: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """Drop pixels marked by an external mask, such as a SAM 3 vehicle label."""
     confidence = np.asarray(confidence, np.float32).copy()

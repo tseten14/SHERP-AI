@@ -592,82 +592,24 @@ export class SceneView {
 
   setExperimentalGround(
     enabled: boolean,
-    report: (status: "off" | "shown" | "missing") => void = () => {},
+    report: (status: "off" | "withheld" | "missing") => void = () => {},
   ) {
     this.experimentalToken += 1;
-    const token = this.experimentalToken;
     if (!enabled) {
       this.experimental?.removeFromParent();
       report("off");
       return;
     }
-    if (this.experimental) {
-      this.scene.add(this.experimental);
-      report("shown");
-      this.draw();
-      return;
-    }
-    void (async () => {
-      try {
-        const [mesh, place] = await Promise.all([
-          fetch("/realworld/da3-pilot/ground.glb"),
-          fetch("/realworld/da3-pilot/placement.json"),
-        ]);
-        if (!mesh.ok || !place.ok) throw Error("missing");
-        const buffer = await mesh.arrayBuffer();
-        const located = (await place.json()) as {
-          longitude?: number;
-          latitude?: number;
-        };
-        if (
-          typeof located.longitude !== "number" ||
-          typeof located.latitude !== "number"
-        )
-          throw Error("missing");
-        const { GLTFLoader } = await import(
-          "three/examples/jsm/loaders/GLTFLoader.js"
-        );
-        const gltf = await new Promise<{ scene: THREE.Group }>(
-          (resolve, reject) =>
-            new GLTFLoader().parse(
-              buffer,
-              "/realworld/da3-pilot/",
-              resolve,
-              reject,
-            ),
-        );
-        if (this.closed || token !== this.experimentalToken) {
-          dispose(gltf.scene);
-          return;
-        }
-        const material = new THREE.MeshStandardMaterial({
-          color: "#e4d2b0",
-          roughness: 0.84,
-          side: THREE.DoubleSide,
-          polygonOffset: true,
-          polygonOffsetFactor: -2,
-          polygonOffsetUnits: -2,
-        });
-        gltf.scene.name = "DA3 pilot";
-        gltf.scene.traverse((part) => {
-          if (part instanceof THREE.Mesh) {
-            part.material = material;
-            part.receiveShadow = true;
-          }
-        });
-        this.pilotPlace = {
-          longitude: located.longitude,
-          latitude: located.latitude,
-        };
-        this.experimental = gltf.scene;
-        this.scene.add(gltf.scene);
-        this.seatExperimental();
-        report("shown");
-        this.draw();
-      } catch {
-        if (!this.closed && token === this.experimentalToken) report("missing");
-      }
-    })();
+    // The cached sheet is relative depth from one photograph. It is not drawn
+    // over the mapped road.
+    void fetch("/realworld/da3-pilot/placement.json")
+      .then((response) => {
+        if (!response.ok) throw Error("missing");
+        report("withheld");
+      })
+      .catch(() => {
+        if (!this.closed) report("missing");
+      });
   }
 
   /** The cached mesh is already in local east/up/south metres around the photograph. */

@@ -353,10 +353,20 @@ server.prependListener("upgrade", (req, socket) => {
     socket.destroy();
 });
 
+function packageDir(dir) {
+  let current = dir;
+  while (!existsSync(join(current, "package.json"))) {
+    const parent = dirname(current);
+    if (parent === current) return dir;
+    current = parent;
+  }
+  return current;
+}
+
 async function frontend(directory, base) {
   try {
     const dir = join(products, directory);
-    const resolve = createRequire(join(dir, "package.json"));
+    const resolve = createRequire(join(packageDir(dir), "package.json"));
     const viteModule = pathToFileURL(
       join(dirname(resolve.resolve("vite/package.json")), "dist/node/index.js"),
     );
@@ -473,7 +483,10 @@ try {
     },
   );
 
-  console.log(`\nSherpAI running at ${origin}\n`);
+  console.log(`\nSherpAI running at ${origin}`);
+  console.log(
+    "Starting analysis tools: A2, CV Scan, ThermalPredict, Traffic GeoAI, NDC, Autonomy Roadmate.\n",
+  );
   // Traffic Insights has a nested base and must be matched before contact pages.
   await frontend("traffic-geoai/frontend/traffic", traffic + "traffic/");
   await Promise.all([
@@ -484,6 +497,11 @@ try {
     frontend("ndc-data-explorer/frontend", ndc),
     frontend("autonomy-roadmate", roadmate),
   ]);
+  for (const mount of mounts) {
+    console.log(
+      `[${mount}] ${frontends.has(mount) ? "ready" : "did not start"}`,
+    );
+  }
 } catch (error) {
   console.error(
     error.code === "EADDRINUSE"

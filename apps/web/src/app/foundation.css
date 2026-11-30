@@ -1,7 +1,7 @@
 .map-figure {
   margin: 0;
   background: var(--color-chart);
-  color: var(--color-surface);
+  color: hsl(var(--sherp-dark-ink));
   border: 1px solid var(--color-chart);
   min-width: 0;
 }

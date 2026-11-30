@@ -109,18 +109,7 @@ Details: [packages/README.md](../packages/README.md).
 
 ## Local development topology
 
-When you run `npm run dev` from the repo root:
-
-1. **Next.js** serves the site on **port 3000** (or the next free port).
-2. **Each companion** runs its own dev server on a fixed loopback port (see table above).
-3. **Python/Node APIs** for companions bind additional ports (CORS expects those origins).
-
-You normally browse only `http://localhost:3000`; companion ports exist so Vite HMR, FastAPI, and legacy apps keep working without merging five codebases into one bundler. To run less:
-
-```sh
-npm run dev --workspace=@sherpai/web          # site + map only
-npm run dev:companions -- a2                  # one companion + its APIs
-```
+`npm run dev` from the repository root, or from `apps/web`, starts the site, Explore Map, RealWorld, and the analysis tools on one local URL. `npm run dev:all` is the same command. The analysis apps are mounted at `/local-tools/…` and their APIs stay in that process. `npm run dev:site --workspace=@sherpai/web` starts only the Next.js site. `npm run dev:companions` can still launch one tool on its own port.
 
 ## Tests and quality gates
 
@@ -143,3 +132,4 @@ Spec files are named by feature: `site.spec.ts`, `city-drive.spec.ts`, `realworl
 | Evidence and synthetic data policy | [WEBSITE_EVIDENCE.md](WEBSITE_EVIDENCE.md) |
 | Inquiry / Resend / Redis | [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) |
 | Decisions log | [DECISIONS.md](DECISIONS.md) |
+| Current platform audit | [architecture/SHERPAI_SYSTEM_ARCHITECTURE.md](architecture/SHERPAI_SYSTEM_ARCHITECTURE.md) |

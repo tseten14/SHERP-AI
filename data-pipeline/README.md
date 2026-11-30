@@ -63,4 +63,6 @@ python3 data-pipeline/test_depth_anything3.py
 data-pipeline/.venv-da3/bin/python data-pipeline/depth-anything3.py ./street-photos data-pipeline/da3-cache
 ```
 
+`street-imagery.py` indexes a local photo directory. Consecutive camera positions more than 25 metres apart are not treated as overlapping. The two Commons Main Street frames are 152 metres apart, so they stay separate views. Mapillary was not queried because no access token is configured.
+
 `--masks` takes a directory of SAM 3 label images named like the photos. Nonzero pixels, such as vehicles, are removed before meshing. Copy a checked `ground.glb` to `apps/web/public/realworld/da3-pilot/ground.glb` only after the photos and alignment have been reviewed. The comparison control stays off until that file exists. Exported depth is not survey elevation. On this Mac, `pycolmap` aborts the interpreter through a second OpenMP runtime, so that import is deferred until a COLMAP export is requested. `xformers` and Gaussian splatting are not installed; the network uses its PyTorch MLP.

@@ -1662,3 +1662,93 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
         "processing_time_s": elapsed_s,
         "engine": "sam3",
     }
+
+
+# Street classes used to separate permanent surfaces from traffic.
+# Each entry is one text prompt so the existing model is not loaded again per synonym.
+STREET_SURFACE_PROMPTS = [
+    "road",
+    "sidewalk",
+    "building",
+    "tree",
+    "car",
+    "person",
+    "traffic light",
+]
+DYNAMIC_STREET_LABELS = {"car", "person"}
+
+
+def segment_street_classes(
+    image: Image.Image,
+    prompts: list[str] | None = None,
+    max_dim: int = 384,
+) -> dict:
+    """Segment one street photograph with the already loaded SAM 3 model.
+
+    Returns combined instance masks at the working resolution. Dynamic labels
+    are flagged so a depth pipeline can drop them from permanent geometry.
+    """
+    if not load_sam3():
+        raise RuntimeError("SAM 3 model not loaded")
+    import torch
+
+    prompts = prompts or STREET_SURFACE_PROMPTS
+    image = image.convert("RGB")
+    width, height = image.size
+    if max(width, height) > max_dim:
+        scale = max_dim / max(width, height)
+        infer = image.resize(
+            (max(1, int(width * scale)), max(1, int(height * scale))),
+            Image.Resampling.BILINEAR,
+        )
+    else:
+        infer = image
+    infer_w, infer_h = infer.size
+    masks: dict[str, np.ndarray] = {}
+    scores: dict[str, float] = {}
+    started = time.perf_counter()
+    for prompt in prompts:
+        inputs = _processor(images=[infer], text=[prompt], return_tensors="pt").to(_device)
+        with torch.inference_mode():
+            outputs = _model(**inputs)
+        results = _processor.post_process_instance_segmentation(
+            outputs,
+            threshold=0.3,
+            mask_threshold=0.45,
+            target_sizes=[[infer_h, infer_w]],
+        )
+        combined = np.zeros((infer_h, infer_w), np.uint8)
+        best = 0.0
+        result = results[0] if results else {}
+        raw_masks = result.get("masks", [])
+        raw_scores = result.get("scores", [])
+        count = min(_tensor_batch_len(raw_masks), _tensor_batch_len(raw_scores))
+        for index in range(count):
+            score = _to_float_score(raw_scores[index])
+            best = max(best, score)
+            mask = raw_masks[index]
+            if hasattr(mask, "cpu"):
+                mask = mask.detach().cpu().numpy()
+            mask = np.squeeze(np.asarray(mask))
+            if mask.shape != combined.shape:
+                mask = np.asarray(
+                    Image.fromarray(mask.astype(np.uint8)).resize(
+                        (infer_w, infer_h), Image.Resampling.NEAREST
+                    )
+                )
+            combined[mask > 0] = 255
+        masks[prompt] = combined
+        scores[prompt] = best
+        logger.info("SAM 3 %s score %.3f pixels %d", prompt, best, int((combined > 0).sum()))
+    return {
+        "width": infer_w,
+        "height": infer_h,
+        "source_width": width,
+        "source_height": height,
+        "device": _device,
+        "model": _model_id,
+        "seconds": time.perf_counter() - started,
+        "masks": masks,
+        "scores": scores,
+        "dynamic": sorted(DYNAMIC_STREET_LABELS),
+    }

@@ -612,7 +612,7 @@ html.dark .game-pedals button {
 .nav-app .nav-bar > nav > button,
 .nav-app .nav-bar > button:last-child {
   background: transparent;
-  color: var(--color-surface);
+  color: hsl(var(--sherp-dark-ink));
 }
 .nav-app .nav-bar > nav > button[aria-pressed="true"] {
   color: var(--ink);
@@ -627,6 +627,16 @@ html.dark .game-pedals button {
 }
 .nav-app .nav-map .maplibregl-ctrl button {
   padding: 0;
+}
+.nav-app .maplibregl-ctrl-group,
+.nav-app .maplibregl-ctrl-group button {
+  background: #f7faf6;
+  color: #1b2a22;
+}
+@media (prefers-color-scheme: dark) {
+  .nav-app .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+    filter: invert(1);
+  }
 }
 @media (max-width: 360px) {
   .nav-bar {
