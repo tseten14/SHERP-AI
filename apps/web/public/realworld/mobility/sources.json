@@ -1,0 +1,98 @@
+{
+  "sedan": {
+    "model": "Family Sedan",
+    "url": "https://tevy.dev/models/family-sedan/v1/lod2.glb",
+    "sha256": "5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38",
+    "rigged": false
+  },
+  "suv": {
+    "model": "Mid-Size SUV",
+    "url": "https://tevy.dev/models/suv/v1/lod2.glb",
+    "sha256": "58e1dd78021bd9d10c21980ae447b686d8a79cf9b01a0735bac79a8354b395e4",
+    "rigged": false
+  },
+  "pickup": {
+    "model": "Crew-Cab Pickup",
+    "url": "https://tevy.dev/models/pickup-truck/v1/lod2.glb",
+    "sha256": "e7d540525cd730d5f92bd01298277823ae4e67a54cdaf2dffe7597649dc05fe0",
+    "rigged": false
+  },
+  "hatchback": {
+    "model": "Five-Door Hatchback",
+    "url": "https://tevy.dev/models/hatchback/v1/lod2.glb",
+    "sha256": "a313acc6600f7b0085875695ee477c39bbf8fa78c9c2d5127759a5ffc3252600",
+    "rigged": false
+  },
+  "sports": {
+    "model": "Muscle Car",
+    "url": "https://tevy.dev/models/muscle-car/v1/lod2.glb",
+    "sha256": "b6be8eecc7b9ca2984af4d3393955e74fc2a9ed98f9ac6201a57eab9f2d9da39",
+    "rigged": false
+  },
+  "electric": {
+    "model": "Electric Grand Tourer",
+    "url": "https://tevy.dev/models/electric-gt/v1/lod2.glb",
+    "sha256": "0a6ae1eb931161d7310bfaebaa1bab22948d28a3cdcdbb162e9917946440b837",
+    "rigged": false
+  },
+  "van": {
+    "model": "High-Roof Delivery Van",
+    "url": "https://tevy.dev/models/delivery-van/v1/lod2.glb",
+    "sha256": "4c6d165e7ed863c8aabba89af2b8e38ac4ec9f0529e4ee0c362161e6bc6c7d79",
+    "rigged": false
+  },
+  "truck": {
+    "model": "Tow Truck",
+    "url": "https://tevy.dev/models/tow-truck/v1/lod2.glb",
+    "sha256": "19094c62dbaedae14ee86a9918267b1f278303dc9c32eea7fb3799a8ffd27f99",
+    "rigged": false
+  },
+  "semi": {
+    "model": "Semi Truck and Trailer",
+    "url": "https://tevy.dev/models/semi-truck/v1/lod2.glb",
+    "sha256": "7886effedc2fda3c1477523c54a39d3e19ed9ab32f22ffeb4f82d918648046aa",
+    "rigged": false
+  },
+  "bus": {
+    "model": "Low-Floor City Bus",
+    "url": "https://tevy.dev/models/city-bus/v1/lod2.glb",
+    "sha256": "39a41f717064f7f98f7d06572ccde86bd83e349373057e88b8c80968690a827a",
+    "rigged": false
+  },
+  "motorcycle": {
+    "model": "Cruiser Motorcycle",
+    "url": "https://tevy.dev/models/cruiser-motorcycle/v1/lod2.glb",
+    "sha256": "e9920dd16fc061077b3d5644603f4c48e4b2f590031488a44ab2f61a45b15ba5",
+    "rigged": false
+  },
+  "taxi": {
+    "model": "City Taxi",
+    "url": "https://tevy.dev/models/city-taxi/v1/lod2.glb",
+    "sha256": "468fd8c6b6c7356345f7db2f25f04cf06e9cfa2e8ab715c7f4d1d0ef416f8d39",
+    "rigged": false
+  },
+  "service": {
+    "model": "Garbage Truck",
+    "url": "https://tevy.dev/models/garbage-truck/v1/lod2.glb",
+    "sha256": "d30fb03ad4294653b8409caf58a0ad572a9b9035a885f5e4ae57e5d4fcb638ae",
+    "rigged": false
+  },
+  "pedestrian": {
+    "model": "Casual Walker",
+    "url": "https://tevy.dev/models/casual-walker/v1/lod1.glb",
+    "sha256": "ed578eebe688843f684391719158a08bf454665fd63f16df6b4745a57cffda9f",
+    "rigged": true
+  },
+  "hiker": {
+    "model": "Hiker",
+    "url": "https://tevy.dev/models/hiker/v1/lod1.glb",
+    "sha256": "bbf5f07bf23991a967cd29ef6c692d852047f1fc0d6860f689108e8e485b2f6e",
+    "rigged": true
+  },
+  "walker": {
+    "model": "Dog Walker",
+    "url": "https://tevy.dev/models/dog-walker/v1/lod1.glb",
+    "sha256": "a5408cf77434f9a74b112bc4924f07e1f86191edfac7f11eb4bb29b7d28b0ef4",
+    "rigged": true
+  }
+}
