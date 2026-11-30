@@ -2,20 +2,20 @@
 @import "../../../../../packages/tokens/src/chrome.css";
 
 :root {
-  color-scheme: dark;
-  --bg: hsl(var(--sherp-dark-surface));
-  --bg-elevated: hsl(var(--sherp-dark-subtle));
-  --card: hsl(var(--sherp-dark-raised));
-  --border: hsl(var(--sherp-dark-line));
-  --text: hsl(var(--sherp-dark-ink));
-  --muted: hsl(var(--sherp-dark-muted));
-  --primary: var(--color-accent);
+  color-scheme: light;
+  --bg: var(--color-surface);
+  --bg-elevated: var(--color-surface);
+  --card: var(--color-raised);
+  --border: var(--color-line);
+  --text: var(--color-ink);
+  --muted: var(--color-muted);
+  --primary: var(--color-signal);
   --primary-dim: hsl(var(--sherp-accent) / 0.15);
-  --danger: #f87171;
-  --warning: #fbbf24;
+  --danger: var(--color-danger);
+  --warning: var(--color-warning);
   --radius: var(--radius-control);
   --radius-sm: var(--radius-control);
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  --shadow: none;
 }
 
 * {
@@ -116,7 +116,7 @@ a:hover {
 
 .btn-primary {
   background: var(--primary);
-  color: var(--color-ink);
+  color: var(--color-raised);
 }
 
 .btn-primary:hover {
@@ -160,7 +160,7 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-signal);
   outline-offset: 2px;
 }
 
@@ -343,11 +343,7 @@ table.data-table {
   display: grid;
   place-items: center;
   padding: 1.25rem;
-  background-color: var(--color-chart);
-  background-image:
-    linear-gradient(hsl(var(--sherp-dark-muted) / 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--sherp-dark-muted) / 0.1) 1px, transparent 1px);
-  background-size: 3.25rem 3.25rem;
+  background: var(--color-surface);
 }
 
 .login-page-content {

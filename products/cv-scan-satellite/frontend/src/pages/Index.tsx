@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { MapPin, Eye, Upload, Building2, DoorOpen, ScanSearch, Boxes, Sparkles } from "lucide-react";
+import { MapPin, Eye, Upload, Building2, DoorOpen, ScanSearch, Boxes } from "lucide-react";
 import html2canvas from "html2canvas";
 import MapPanel from "@/components/MapPanel";
 import type { MapPanelHandle } from "@/components/MapPanel";
@@ -42,35 +42,6 @@ const Index = () => {
   const [detectionEngine, setDetectionEngine] = useState<DetectionEngineId>("sam3");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mapPanelRef = useRef<MapPanelHandle>(null);
-  /** Seconds remaining for long-running work; 0 = show "OOPS!"; null = idle */
-  const [scanCountdown, setScanCountdown] = useState<number | null>(null);
-  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useLayoutEffect(() => {
-    if (!isProcessing) {
-      if (countdownIntervalRef.current) {
-        clearInterval(countdownIntervalRef.current);
-        countdownIntervalRef.current = null;
-      }
-      setScanCountdown(null);
-      return;
-    }
-    setScanCountdown(20);
-    if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
-    countdownIntervalRef.current = setInterval(() => {
-      setScanCountdown((c) => {
-        if (c === null || c <= 0) return 0;
-        return c - 1;
-      });
-    }, 1000);
-    return () => {
-      if (countdownIntervalRef.current) {
-        clearInterval(countdownIntervalRef.current);
-        countdownIntervalRef.current = null;
-      }
-    };
-  }, [isProcessing]);
-
   const runDetectionOnFile = useCallback(
     async (file: File, mode?: DetectionMode, scanMapBounds?: MapScanBounds | null) => {
     const activeMode = mode ?? detectionMode;
@@ -374,7 +345,7 @@ const Index = () => {
 
       {/* Top bar */}
       <header className="relative z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-3">
-        <h1 className="font-display text-xl font-bold tracking-tight">Facade Mapper</h1>
+        <h1 className="font-display text-lg font-semibold tracking-tight">Facade Mapper</h1>
         <div className="flex items-center gap-4">
           <StatusIndicator
             icon={<MapPin className="h-3 w-3" />}
@@ -386,7 +357,7 @@ const Index = () => {
             label="Detection"
             active={!!detectionResult}
           />
-          <div className="ml-2 hidden rounded-md border border-border/60 bg-background/30 px-2.5 py-1 font-mono text-[10px] tracking-wide text-muted-foreground sm:block">
+          <div className="ml-2 hidden rounded-md border border-border/60 bg-background/30 px-2.5 py-1 text-xs font-medium text-muted-foreground sm:block">
             {detectionMode === "satellite" ? "Building detection" : "Entrance detection"}
           </div>
         </div>
@@ -395,8 +366,8 @@ const Index = () => {
       {/* Split panes */}
       <div className="relative z-20 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* Left: Map */}
-        <div className="h-96 w-full min-w-0 shrink-0 border-b border-border bg-card md:h-full md:w-1/2 md:border-b-0 md:border-r">
-          <div className="h-full w-full p-3">
+        <div className="h-96 w-full min-w-0 shrink-0 border-b border-border bg-card md:h-full md:flex-1 md:border-b-0 md:border-r">
+          <div className="h-full w-full">
             <div className="h-full w-full overflow-hidden rounded-[var(--radius)] border border-border">
               <MapPanel
                 ref={mapPanelRef}
@@ -409,26 +380,19 @@ const Index = () => {
         </div>
 
         {/* Right: Image analysis */}
-        <div className="relative z-20 flex w-full min-w-0 shrink-0 flex-col bg-card md:min-h-0 md:w-1/2 md:overflow-hidden">
+        <div className="relative z-20 flex w-full min-w-0 shrink-0 flex-col bg-card md:min-h-0 md:w-[clamp(330px,38%,600px)] md:overflow-hidden">
           {/* Panel header — flex-wrap + min-w-0 so controls are never clipped horizontally */}
-          <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border/70 bg-card/70 px-3 py-2.5 backdrop-blur-md sm:gap-x-3 sm:px-4 sm:py-3 md:px-5">
-            <div className="flex shrink-0 items-center gap-2">
-              <div className="h-2 w-2 shrink-0 rounded-full bg-primary shadow-[0_0_18px_hsl(var(--primary)/0.55)] animate-pulse-glow" />
-              <span
-                className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-primary sm:text-[11px] sm:tracking-[0.22em]"
-                title="Inference pipeline"
-              >
-                Inference
-              </span>
-            </div>
-            <div className="flex shrink-0 overflow-hidden rounded-lg border border-border/70 bg-background/20">
+          <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border/70 bg-card px-3 py-2.5 sm:gap-x-3 sm:px-4 sm:py-3 md:px-5">
+            <h2 className="w-full text-sm font-semibold">Image analysis</h2>
+            <div className="flex shrink-0 overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
               <button
                 type="button"
                 onClick={() => setDetectionMode("streetview")}
+                aria-pressed={detectionMode === "streetview"}
                 disabled={isProcessing}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10px] tracking-wide transition-colors sm:px-3 ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
                   detectionMode === "streetview"
-                    ? "bg-primary/20 text-primary"
+                    ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
                 } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
               >
@@ -438,10 +402,11 @@ const Index = () => {
               <button
                 type="button"
                 onClick={() => setDetectionMode("satellite")}
+                aria-pressed={detectionMode === "satellite"}
                 disabled={isProcessing}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 font-mono text-[10px] tracking-wide transition-colors sm:px-3 ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
                   detectionMode === "satellite"
-                    ? "bg-primary/20 text-primary"
+                    ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
                 } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
               >
@@ -449,16 +414,17 @@ const Index = () => {
                 Buildings
               </button>
             </div>
-            <div className="flex shrink-0 overflow-hidden rounded-lg border border-border/70 bg-background/20">
+            <div className="flex shrink-0 overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
               <button
                 type="button"
                 onClick={() => setDetectionEngine("smp")}
+                aria-pressed={detectionEngine === "smp"}
                 disabled={isProcessing}
                 title="SMP U-Net — fast custom building segmentation (satellite)"
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 font-mono text-[10px] tracking-wide transition-colors ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   detectionEngine === "smp"
-                    ? "bg-sky-500/20 text-sky-200"
-                    : "text-muted-foreground hover:bg-sky-500/10 hover:text-sky-200/90"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
               >
                 <Building2 className="h-3 w-3 shrink-0" />
@@ -467,26 +433,28 @@ const Index = () => {
               <button
                 type="button"
                 onClick={() => setDetectionEngine("sam3")}
+                aria-pressed={detectionEngine === "sam3"}
                 disabled={isProcessing}
                 title="Meta SAM 3 — promptable segmentation (mask polygons)"
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 font-mono text-[10px] tracking-wide transition-colors ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   detectionEngine === "sam3"
-                    ? "bg-violet-500/20 text-violet-200"
-                    : "text-muted-foreground hover:bg-violet-500/10 hover:text-violet-200/90"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
               >
-                <Sparkles className="h-3 w-3 shrink-0" />
+                <Boxes className="h-3 w-3 shrink-0" />
                 SAM 3
               </button>
               <button
                 type="button"
                 onClick={() => setDetectionEngine("yolo")}
+                aria-pressed={detectionEngine === "yolo"}
                 disabled={isProcessing}
                 title="YOLO v9 (Tiny, self-trained) — door / entrance boxes (needs local yolov9t.pt)"
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 font-mono text-[10px] tracking-wide transition-colors ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   detectionEngine === "yolo"
-                    ? "bg-amber-500/15 text-amber-200"
-                    : "text-muted-foreground hover:bg-amber-500/10 hover:text-amber-200/90"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
               >
                 <Boxes className="h-3 w-3 shrink-0" />
@@ -495,12 +463,13 @@ const Index = () => {
               <button
                 type="button"
                 onClick={() => setDetectionEngine("yolo_world")}
+                aria-pressed={detectionEngine === "yolo_world"}
                 disabled={isProcessing}
                 title="YOLO v8-world — open-vocabulary door / entrance prompts (downloads weights on first run)"
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 font-mono text-[10px] tracking-wide transition-colors ${
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   detectionEngine === "yolo_world"
-                    ? "bg-emerald-500/15 text-emerald-200"
-                    : "text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-200/90"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
               >
                 <Boxes className="h-3 w-3 shrink-0" />
@@ -508,7 +477,7 @@ const Index = () => {
               </button>
             </div>
             <label
-              className={`group flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 hover:border-primary/55 hover:shadow-[0_0_0_1px_hsl(var(--primary)/0.18),0_10px_22px_-16px_hsl(var(--primary)/0.35)] sm:px-3 sm:text-xs ${
+              className={`group flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 hover:border-primary/55 sm:px-3 sm:text-xs ${
                 isProcessing ? "pointer-events-none opacity-50" : ""
               }`}
             >
@@ -532,7 +501,7 @@ const Index = () => {
               type="button"
               onClick={handleScanMap}
               disabled={isProcessing}
-              className={`group flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 hover:border-primary/55 hover:shadow-[0_0_0_1px_hsl(var(--primary)/0.18),0_10px_22px_-16px_hsl(var(--primary)/0.35)] sm:px-3 sm:text-xs ${
+              className={`group flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 hover:border-primary/55 sm:px-3 sm:text-xs ${
                 isProcessing ? "pointer-events-none opacity-50" : ""
               }`}
             >
@@ -564,29 +533,29 @@ const Index = () => {
               <div className="flex flex-1 flex-col items-center justify-center gap-5 p-10">
                 <img
                   src={imageUrl}
-                  alt="Uploaded"
-                  className="max-h-64 rounded-xl border border-border/70 bg-background/20 object-contain shadow-[0_14px_30px_-22px_rgba(0,0,0,0.75)]"
+                  alt="Uploaded image for analysis"
+                  className="max-h-64 rounded-[var(--radius)] border border-border/70 bg-background/20 object-contain shadow-[0_14px_30px_-22px_rgba(0,0,0,0.75)]"
                 />
                 <p className="font-mono text-sm text-destructive">{statusMessage}</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
                     onClick={() => document.getElementById("facade-file-input")?.click()}
-                    className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 font-mono text-xs text-primary transition-all hover:bg-primary/15 hover:border-primary/55"
+                    className="rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-3 py-1.5 font-mono text-xs text-primary transition-all hover:bg-primary/15 hover:border-primary/55"
                   >
                     Try again
                   </button>
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="rounded-lg border border-border/70 bg-background/10 px-3 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/40"
+                    className="rounded-[var(--radius)] border border-border/70 bg-background/10 px-3 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/40"
                   >
                     Upload different
                   </button>
                 </div>
               </div>
             ) : isProcessing ? (
-              <ProcessingCountdownPanel scanCountdown={scanCountdown} />
+              <div className="p-6" role="status"><h2 className="text-base font-semibold">Processing imagery</h2><p className="mt-2 text-sm text-muted-foreground">Running {engineNames[detectionEngine]} on the selected image.</p><progress className="mt-4 h-1 w-full" aria-label="Inference progress" /></div>
             ) : (
               <div
                 className="flex min-h-0 flex-1 flex-col items-center justify-center gap-7 p-10 text-center"
@@ -612,13 +581,13 @@ const Index = () => {
                       if (file) runDetectionOnFile(file);
                       e.target.value = "";
                     }}
-                    className="block w-full max-w-xs font-mono text-xs file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-4 file:py-2.5 file:font-semibold file:text-primary-foreground hover:file:bg-primary/90"
+                    className="block w-full max-w-xs font-mono text-xs file:mr-3 file:cursor-pointer file:rounded-[var(--radius)] file:border-0 file:bg-primary file:px-4 file:py-2.5 file:font-semibold file:text-primary-foreground hover:file:bg-primary/90"
                   />
                   <span className="font-mono text-[10px] text-muted-foreground">
-                    or drag & drop, paste (⌘V)
+                    Drop or paste an image
                   </span>
                 </label>
-                <p className="font-mono text-[10px] text-muted-foreground/60">
+                <p className="font-mono text-[10px] text-muted-foreground">
                   Click map to get coordinates
                 </p>
               </div>
@@ -629,34 +598,6 @@ const Index = () => {
     </div>
   );
 };
-
-/** Same centered panel + giant type as pre-refactor processing UI (no dimmed image / gray scrim). */
-function ProcessingCountdownPanel({ scanCountdown }: { scanCountdown: number | null }) {
-  return (
-    <div
-      className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-5 p-10"
-      aria-busy="true"
-    >
-      <div className="text-center">
-        {scanCountdown !== null && scanCountdown > 0 ? (
-          <div
-            className="font-mono text-[10.5rem] font-extrabold leading-none text-primary drop-shadow-[0_0_18px_hsl(var(--primary)/0.35)] tabular-nums"
-            aria-live="polite"
-          >
-            {scanCountdown}
-          </div>
-        ) : scanCountdown === 0 ? (
-          <div
-            className="mt-1 font-mono text-7xl font-extrabold leading-none text-primary"
-            aria-live="assertive"
-          >
-            OOPS!
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
 
 function StatusIndicator({
   icon,

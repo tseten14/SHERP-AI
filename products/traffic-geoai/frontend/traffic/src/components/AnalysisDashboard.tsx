@@ -1,13 +1,5 @@
 import { forwardRef } from 'react';
-import { motion } from 'framer-motion';
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  ArrowDownRight,
-  Minus,
-  MapPin,
-  Route
-} from 'lucide-react';
+import { Route } from 'lucide-react';
 import { TrafficAnalysis, AnalysisMetadata, RouteData } from '@/lib/api/traffic';
 
 interface AnalysisDashboardProps {
@@ -19,44 +11,10 @@ interface AnalysisDashboardProps {
 export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardProps>(
   ({ analysis, metadata, routes }, ref) => {
 
-    const getCongestionColor = (score: number) => {
-      if (score >= 70) return 'text-destructive';
-      if (score >= 45) return 'text-warning';
-      if (score >= 20) return 'text-geo-orange';
-      return 'text-success';
-    };
-
-    const getCongestionBgColor = (score: number) => {
-      if (score >= 70) return 'bg-destructive/10';
-      if (score >= 45) return 'bg-warning/10';
-      if (score >= 20) return 'bg-geo-orange/10';
-      return 'bg-success/10';
-    };
-
-    const getCongestionBarColor = (score: number) => {
-      if (score >= 70) return 'bg-destructive';
-      if (score >= 45) return 'bg-warning';
-      if (score >= 20) return 'bg-geo-orange';
-      return 'bg-success';
-    };
-
-    const getCongestionIcon = (score: number) => {
-      if (score >= 45) return ArrowUpRight;
-      if (score >= 20) return Minus;
-      return ArrowDownRight;
-    };
-
-    const CongestionIcon = getCongestionIcon(analysis.congestionScore);
-
     return (
-      <motion.div
-        ref={ref}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="space-y-5"
-      >
+      <div ref={ref} className="space-y-4">
         {/* Header */}
-        <div className="card-elevated p-6">
+        <div className="border-t border-border py-3">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
               <h2 className="text-xl font-medium text-foreground">Traffic Analysis</h2>
@@ -95,91 +53,27 @@ export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardPro
           </div>
         </div>
 
-        {/* Signals */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          whileHover={{ scale: 1.01 }}
-          transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.1 }}
-          className="card-elevated p-5 flex flex-col justify-center border-l-4 border-geo-orange cursor-default max-w-xl"
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <div className="p-2 rounded-xl bg-geo-orange/10">
-              <MapPin className="w-4 h-4 text-geo-orange" />
+        <section aria-labelledby="congestion-title" className="border-y border-border py-4">
+          <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+            <div>
+              <h3 id="congestion-title" className="text-sm font-medium">Estimated congestion</h3>
+              <p className="mt-1 text-xl font-semibold">{analysis.congestionLevel}</p>
+              <p className="mt-1 text-sm text-muted-foreground">Index calculated from mapped infrastructure.</p>
             </div>
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Signals</p>
+            <dl>
+              <dt className="text-sm text-muted-foreground">Mapped traffic signals</dt>
+              <dd className="mt-1 font-mono text-lg">{analysis.trafficSignals.toLocaleString()}</dd>
+            </dl>
           </div>
-          <p className="text-2xl font-semibold text-foreground">{analysis.trafficSignals.toLocaleString()}</p>
-        </motion.div>
-
-        {/* Main Traffic Congestion Card */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          whileHover={{ scale: 1.01 }}
-          transition={{ type: "spring", stiffness: 400, damping: 25, delay: 0.3 }}
-          className="card-elevated relative overflow-hidden bg-gradient-to-br from-card to-secondary/40 p-6"
-        >
-          {/* Subtle background glow based on congestion score */}
-          <div 
-             className={`absolute -right-20 -top-20 w-40 h-40 rounded-full blur-3xl opacity-20 ${getCongestionBarColor(analysis.congestionScore)}`}
-             style={{ pointerEvents: 'none' }}
-          />
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-4">
-              <div className={`p-3 rounded-2xl ${getCongestionBgColor(analysis.congestionScore)}`}>
-                <AlertTriangle className={`w-6 h-6 ${getCongestionColor(analysis.congestionScore)}`} />
-              </div>
-              <div>
-                <p className="text-sm text-foreground/80 font-medium">Calculated Congestion Rating</p>
-                <p className={`text-4xl font-bold ${getCongestionColor(analysis.congestionScore)} tracking-tight mt-1`}>
-                  {analysis.congestionLevel}
-                </p>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="flex items-center justify-end gap-1.5 mb-1">
-                <span className={`text-3xl font-bold ${getCongestionColor(analysis.congestionScore)}`}>
-                  {analysis.congestionScore}
-                </span>
-                <span className="text-muted-foreground font-medium text-sm mt-1">/100</span>
-              </div>
-              <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground font-medium">
-                Score 
-                <CongestionIcon className={`w-3 h-3 ${getCongestionColor(analysis.congestionScore)}`} />
-              </div>
-            </div>
+          <div className="mt-3 flex items-center gap-3">
+            <meter min={0} max={100} value={analysis.congestionScore} aria-label="Estimated congestion index" className="h-3 w-full" />
+            <span className="whitespace-nowrap font-mono text-sm">{analysis.congestionScore} / 100</span>
           </div>
-          
-          {/* Congestion bar */}
-          <div className="mt-8">
-            <div className="h-3 overflow-hidden rounded-full bg-muted shadow-inner">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${analysis.congestionScore}%` }}
-                transition={{ duration: 1.5, ease: 'easeOut', delay: 0.4 }}
-                className={`h-full rounded-full ${getCongestionBarColor(analysis.congestionScore)} relative`}
-              >
-                <div className="absolute inset-0 bg-white/20 w-full h-full animate-scrolling-stripes" style={{
-                   backgroundImage: 'linear-gradient(45deg,rgba(255,255,255,.15) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.15) 50%,rgba(255,255,255,.15) 75%,transparent 75%,transparent)',
-                   backgroundSize: '1rem 1rem'
-                 }} />
-              </motion.div>
-            </div>
-            <div className="flex justify-between text-xs text-muted-foreground font-medium mt-2 uppercase tracking-wide">
-              <span>Ideal</span>
-              <span className="text-destructive/80">Gridlock</span>
-            </div>
-          </div>
-        </motion.div>
+          <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>Ideal</span><span>Gridlock</span></div>
+        </section>
 
         {/* Metadata Footer */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="rounded-xl border border-border bg-muted/30 p-4 font-mono text-xs text-muted-foreground"
-        >
+        <div className="px-1 py-2 font-mono text-xs text-muted-foreground">
           <div className="flex flex-wrap gap-x-6 gap-y-1.5 font-light">
             <span>Center: {metadata.center.lat.toFixed(4)}, {metadata.center.lon.toFixed(4)}</span>
             {metadata.isRouteMode && metadata.destination ? (
@@ -190,8 +84,8 @@ export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardPro
             <span>Roads: {analysis.roads.total.toLocaleString()}</span>
             <span>{new Date(metadata.timestamp).toLocaleString()}</span>
           </div>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     );
   }
 );

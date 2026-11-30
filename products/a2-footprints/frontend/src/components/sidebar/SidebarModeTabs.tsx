@@ -78,8 +78,7 @@ export default function SidebarModeTabs({
             type="button"
             role="tab"
             aria-selected={active}
-            aria-pressed={variant === "bar" ? active : undefined}
-            aria-controls={`mode-panel-${m}`}
+            aria-controls={active ? `mode-panel-${m}` : undefined}
             tabIndex={active ? 0 : -1}
             className={
               variant === "bar"

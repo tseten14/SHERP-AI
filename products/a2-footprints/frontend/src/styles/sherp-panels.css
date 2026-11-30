@@ -245,7 +245,7 @@
 }
 
 .sherp-workspace .tools-sidebar .card.accent {
-  background: linear-gradient(180deg, #eef6e8, var(--color-raised));
+  background: var(--color-surface);
   border-color: var(--color-signal);
   box-shadow: none;
 }
@@ -498,4 +498,43 @@
 .sherp-workspace .map-wrap .map-reopen-chip:hover {
   background: #243d30 !important;
   transform: none;
+}
+.sherp-workspace .tools-sidebar .card,
+.sherp-workspace .agent-panel .card,
+.sherp-workspace .footprint-editor .card {
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0;
+  padding: var(--space-12) var(--space-4);
+  background: transparent;
+}
+.sherp-workspace .tools-sidebar .card.accent {
+  border-left: 3px solid var(--color-signal);
+  padding-left: var(--space-12);
+}
+.sherp-workspace .mode-tab-bar[aria-selected="true"] {
+  box-shadow: inset 0 -2px var(--color-accent);
+}
+
+.marketing-page .docs-layout {
+  width: 100%;
+}
+.marketing-page .docs-article,
+.marketing-page .docs-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.marketing-page .docs-article pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.marketing-page .docs-topbar {
+  flex-wrap: wrap;
+}
+.marketing-page .arc-copy {
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-signal);
+  border-color: var(--color-line);
 }

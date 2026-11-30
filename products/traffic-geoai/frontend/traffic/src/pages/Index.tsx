@@ -7,7 +7,7 @@ import { MapView } from '@/components/MapView';
 import { PipelineStatus } from '@/components/PipelineStatus';
 import { AnalysisDashboard } from '@/components/AnalysisDashboard';
 import { analyzeTraffic, TrafficAnalysis, AnalysisMetadata, POIMarker, RouteData } from '@/lib/api/traffic';
-import { AlertCircle, Map as MapIcon, Route } from 'lucide-react';
+import { Map as MapIcon, Route } from 'lucide-react';
 
 import { useSearchParams } from 'react-router-dom';
 
@@ -186,15 +186,12 @@ export default function Index() {
     <div className="min-h-screen bg-transparent">
       <Header />
 
-      <main className="geo-main-shell py-6">
-        <h1 className="mb-4 text-2xl font-bold tracking-tight">Traffic analysis</h1>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <main className="geo-main-shell py-3">
+        <h1 className="mb-3 text-xl font-semibold tracking-tight">Traffic analysis</h1>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(250px,19rem)_minmax(0,1fr)]">
           {/* Left Sidebar - Input & Pipeline */}
           <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ type: "spring", stiffness: 300, damping: 20 }}
-            className="min-w-0 space-y-5 lg:col-span-3"
+            className="min-w-0 space-y-3"
           >
             <CoordinateInput
               onSubmit={handleAnalyze}
@@ -215,12 +212,9 @@ export default function Index() {
           </motion.div>
 
           {/* Main Content - Map & Results */}
-          <div className="min-w-0 space-y-5 lg:col-span-9">
+          <div className="min-w-0 space-y-3">
             {/* Map Section */}
             <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.1 }}
               className="card-elevated overflow-hidden"
             >
               <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -250,6 +244,7 @@ export default function Index() {
                     <button
                       type="button"
                       onClick={() => setPoiDisplayMode('heatmap')}
+                      aria-pressed={poiDisplayMode === 'heatmap'}
                       className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         poiDisplayMode === 'heatmap'
                           ? 'bg-card text-foreground shadow-sm'
@@ -261,6 +256,7 @@ export default function Index() {
                     <button
                       type="button"
                       onClick={() => setPoiDisplayMode('points')}
+                      aria-pressed={poiDisplayMode === 'points'}
                       className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         poiDisplayMode === 'points'
                           ? 'bg-card text-foreground shadow-sm'
@@ -295,13 +291,10 @@ export default function Index() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="card-elevated p-10 text-center"
+                  className="border-t border-border py-3"
                 >
-                  <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-primary/15">
-                    <AlertCircle className="h-6 w-6 text-primary" />
-                  </div>
                   <h3 className="mb-2 text-base font-semibold text-foreground">Ready to analyze</h3>
-                  <p className="mx-auto max-w-sm text-sm text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Enter coordinates or click on the map, then click "Analyze Traffic" to start.
                   </p>
                 </motion.div>

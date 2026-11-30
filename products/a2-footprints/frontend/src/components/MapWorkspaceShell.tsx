@@ -59,7 +59,10 @@ export default function MapWorkspaceShell({
         <SidebarModeTabs
           variant="bar"
           mode={sidebarMode}
-          setMode={setSidebarMode}
+          setMode={(mode) => {
+            setSidebarMode(mode);
+            if (!panelOpen) onTogglePanel();
+          }}
           badges={modeBadges}
         />
         <nav className="nav-bar-resources" aria-label="Project resources">

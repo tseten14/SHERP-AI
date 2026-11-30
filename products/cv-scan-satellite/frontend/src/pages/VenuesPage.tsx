@@ -8,7 +8,7 @@ import {
   loadTransitData,
   countTransitEntrancesForVenue,
 } from "@/lib/transit-data";
-import { ScanLine, Target, Layers, Train, Loader2, MapPin } from "lucide-react";
+import { Train, Loader2, MapPin } from "lucide-react";
 
 const VenuesPage = () => {
   const [selectedVenueId, setSelectedVenueId] = useState<string>(MOCK_VENUES[0].id);
@@ -104,53 +104,18 @@ const VenuesPage = () => {
   return (
     <div className="h-full min-h-0 overflow-y-auto bg-background">
       {/* Dashboard Section */}
-      <section className="relative py-12 px-6">
+      <section className="relative px-4 py-4">
         <div className="max-w-7xl mx-auto">
           {/* Section header */}
-          <div className="mb-10">
-            <div className="flex items-center gap-2 mb-3">
-              <ScanLine className="w-5 h-5 text-primary" />
-              <span className="font-mono text-sm text-primary uppercase tracking-wider">
-                Analysis Dashboard
-              </span>
-            </div>
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground">
-              Detected Venues &amp; Entrances
-            </h2>
-            <p className="text-muted-foreground mt-2 max-w-xl">
-              Select a city to view transit station entrances plotted on satellite imagery.
+          <header className="mb-4 border-b border-border pb-3">
+            <h1 className="text-xl font-semibold">Transit entrance inventory</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {MOCK_VENUES.length} cities · {cityEntrances.length + extraLayers.reduce((total, layer) => total + layer.entrances.length, 0)} entrance points loaded
             </p>
-          </div>
-
-          {/* Stats bar */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            {(() => {
-              const allEntrances = [...cityEntrances, ...extraLayers.flatMap((l) => l.entrances)];
-              const totalLoaded = allEntrances.length;
-              return [
-                { icon: Target, label: "Cities", value: `${MOCK_VENUES.length}`, color: "text-primary" },
-                { icon: Layers, label: "Loaded Entrances", value: totalLoaded > 0 ? `${totalLoaded}` : "—", color: "text-geo-amber" },
-              ];
-            })().map((stat) => (
-              <div
-                key={stat.label}
-                className="p-4 rounded-lg border border-border bg-card"
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <stat.icon className={`w-4 h-4 ${stat.color}`} />
-                  <span className="text-xs text-muted-foreground uppercase tracking-wider">
-                    {stat.label}
-                  </span>
-                </div>
-                <span className="text-xl font-bold font-mono text-foreground">
-                  {stat.value}
-                </span>
-              </div>
-            ))}
-          </div>
+          </header>
 
           {/* Main layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Venue list */}
             <div className="lg:col-span-3 space-y-3">
               <h3 className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-3">

@@ -21,7 +21,7 @@ body,
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: #1a2e24;
+  background: var(--color-surface);
   position: relative;
 }
 
@@ -33,7 +33,7 @@ body,
 }
 
 .nav-bar {
-  min-height: 62px;
+  min-height: 46px;
   display: flex;
   align-items: center;
   gap: 0.65rem 1rem;
@@ -62,7 +62,7 @@ body,
 .nav-bar-subtitle {
   margin: 0;
   font: 600 0.75rem/1.2 var(--font-data);
-  color: #a8c4b0;
+  color: hsl(var(--sherp-dark-muted));
   letter-spacing: 0.02em;
 }
 
@@ -116,9 +116,9 @@ body,
 .sherp-workspace .tools-sidebar.sidebar {
   display: flex;
   flex-direction: column;
-  background: #fcfcf7;
+  background: var(--color-raised);
   border-right: 1px solid var(--color-line);
-  box-shadow: 4px 0 18px #18291a12;
+  box-shadow: none;
   padding-top: 8px;
   contain: none;
   transition:
@@ -172,7 +172,7 @@ body,
 
 .sherp-workspace .agent-panel,
 .sherp-workspace .footprint-editor {
-  background: #fcfcf7;
+  background: var(--color-raised);
   border-left: 1px solid var(--color-line);
 }
 
@@ -203,8 +203,8 @@ body,
     z-index: 1200;
     border-right: none;
     border-top: 1px solid var(--color-line);
-    border-radius: 18px 18px 0 0;
-    box-shadow: 0 -12px 40px #18291a2e;
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+    box-shadow: none;
     padding-bottom: env(safe-area-inset-bottom, 0px);
     transform: translateY(0);
   }

@@ -85,8 +85,8 @@ export default function Demo() {
         <p className="mb-2 font-mono text-sm text-primary">
           ThermalGen Baseline
         </p>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Live Demo
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          Thermal prediction
         </h1>
         <p className="mt-3 max-w-2xl text-base text-muted-foreground">
           Upload an RGB aerial image to generate a thermal prediction. Add a
@@ -236,6 +236,11 @@ export default function Demo() {
               "Your prediction will appear here."
             )}
           </div>
+          {result && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Color represents relative predicted thermal intensity. Absolute temperatures and per-pixel uncertainty are unavailable.
+            </p>
+          )}
         </section>
       </div>
 

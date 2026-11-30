@@ -28,11 +28,11 @@ export default function Home() {
   return (
     <div className="h-full overflow-y-auto overscroll-contain">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-        <section className="grid gap-10 border-b border-border pb-10 lg:grid-cols-[1.3fr_0.7fr] lg:gap-16">
+        <section className="border-b border-border pb-6">
           <div>
-            <p className="text-sm text-muted-foreground">{country?.flag ? `${country.flag} ` : ""}{country?.name ?? "National"} climate workspace</p>
-            <h1 className="mt-3 max-w-xl font-display text-4xl font-bold leading-[1.15] tracking-tight sm:text-5xl">
-              Climate evidence. Clearer decisions.
+            <p className="text-sm text-muted-foreground">Climate commitments and reporting</p>
+            <h1 className="mt-3 max-w-xl font-display text-3xl font-semibold leading-tight tracking-tight">
+              {country?.name ?? "National"} climate workspace
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground">
               See what {country?.name ?? "the country"} promised, what the evidence can show, and what is still missing.
@@ -46,25 +46,11 @@ export default function Home() {
               </Button>}
             </div>
           </div>
-          <ol className="space-y-5 lg:pt-8">
-            {[
-              ["Understand the commitment", "Start with national targets and sector-level progress."],
-              ["Look closer at a place", "Select a district to examine mapped sources."],
-              ["Take the evidence with you", "Export insights with their sources, units, and coverage notes."],
-            ].map(([title, description], index) => (
-              <li key={title} className="motion-item grid grid-cols-[2rem_1fr] gap-3" style={{ ["--i" as string]: index + 1 }}>
-                <span className="font-display text-lg text-muted-foreground">{index + 1}</span>
-                <div>
-                  <h2 className="font-medium">{title}</h2>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+
         </section>
 
-        <section aria-labelledby="workspace-tools-heading" className="py-10">
-          <h2 id="workspace-tools-heading" className="font-display text-2xl font-medium tracking-tight">Your tools, in one place.</h2>
+        <section aria-labelledby="workspace-tools-heading" className="py-6">
+          <h2 id="workspace-tools-heading" className="font-display text-2xl font-medium tracking-tight">Workspace tools</h2>
           <ul className="mt-4 border-t border-border">
             {tools.map((item, index) => (
               <li key={item.url} className="motion-item border-b border-border" style={{ ["--i" as string]: Math.min(index, 8) }}>
@@ -82,7 +68,7 @@ export default function Home() {
             <div className="flex items-start gap-3">
               <BookOpen className="mt-1 h-5 w-5 shrink-0" aria-hidden="true" />
               <div>
-                <h2 className="font-medium">Know what the data can and cannot tell you.</h2>
+                <h2 className="font-medium">Methods and coverage</h2>
                 <p className="mt-1 text-sm text-muted-foreground">Read about methods, coverage, and how to interpret the results.</p>
               </div>
             </div>

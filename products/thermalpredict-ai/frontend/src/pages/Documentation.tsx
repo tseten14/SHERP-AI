@@ -1,7 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import { Link as LinkIcon, Menu, X, Copy, Check } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import ScrollReveal from "@/components/ScrollReveal";
+import { useState, useEffect } from "react";
+import { Link as LinkIcon, Copy, Check } from "lucide-react";
 
 const sections = [
   { id: "overview", title: "Overview" },
@@ -26,7 +24,7 @@ function CopyAnchor({ id }: { id: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <button onClick={copy} className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-muted/30 active:scale-95">
+    <button aria-label={copied ? "Section link copied" : `Copy link to ${id}`} onClick={copy} className="opacity-70 focus-visible:opacity-100 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-muted/30 active:scale-95">
       {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <LinkIcon className="h-4 w-4 text-muted-foreground" />}
     </button>
   );
@@ -38,6 +36,7 @@ function CopyBlock({ code }: { code: string }) {
     <div className="relative">
       <pre className="code-block text-xs leading-relaxed overflow-x-auto"><code>{code}</code></pre>
       <button
+        aria-label={copied ? "Code copied" : "Copy code"}
         onClick={() => { navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
         className="absolute top-2 right-2 p-1.5 rounded-md bg-muted/50 hover:bg-muted transition-colors active:scale-95"
       >
@@ -57,28 +56,29 @@ function SectionHeader({ id, children }: { id: string; children: React.ReactNode
 }
 
 export default function Documentation() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
-  const observerRef = useRef<IntersectionObserver | null>(null);
-
   useEffect(() => {
-    observerRef.current = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0) setActiveSection(visible[0].target.id);
-      },
-      { rootMargin: "-20% 0px -60% 0px" }
-    );
-    sections.forEach(s => {
-      const el = document.getElementById(s.id);
-      if (el) observerRef.current?.observe(el);
-    });
-    return () => observerRef.current?.disconnect();
+    const headings = sections.map(({ id }) => document.getElementById(id)).filter((node): node is HTMLElement => node !== null);
+    let frame = 0;
+    const track = () => {
+      frame = 0;
+      const current = [...headings].reverse().find(heading => heading.getBoundingClientRect().top <= 104);
+      setActiveSection(current?.id ?? "overview");
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(track);
+    };
+    track();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
   const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-    setSidebarOpen(false);
+    document.getElementById(id)?.scrollIntoView({ behavior: "instant" });
+    setActiveSection(id);
   };
 
   return (
@@ -102,63 +102,21 @@ export default function Documentation() {
             </nav>
           </aside>
 
-          {/* Mobile sidebar toggle */}
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="lg:hidden fixed bottom-6 right-6 z-40 p-3 rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 active:scale-95 transition-transform"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-
-          {/* Mobile sidebar */}
-          <AnimatePresence>
-            {sidebarOpen && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm lg:hidden"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <motion.aside
-                  initial={{ x: -280 }}
-                  animate={{ x: 0 }}
-                  exit={{ x: -280 }}
-                  transition={{ type: "spring", damping: 25 }}
-                  className="w-72 h-full bg-background border-r border-border p-6 overflow-y-auto"
-                  onClick={e => e.stopPropagation()}
-                >
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="font-bold text-foreground">Documentation</span>
-                    <button onClick={() => setSidebarOpen(false)} className="text-muted-foreground hover:text-foreground active:scale-95"><X className="h-5 w-5" /></button>
-                  </div>
-                  <nav className="space-y-1">
-                    {sections.map(s => (
-                      <button
-                        key={s.id}
-                        onClick={() => scrollTo(s.id)}
-                        className={`block w-full text-left text-sm px-3 py-2.5 rounded-lg transition-colors ${
-                          activeSection === s.id ? "text-primary bg-primary/10 font-medium" : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {s.title}
-                      </button>
-                    ))}
-                  </nav>
-                </motion.aside>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
           {/* Content */}
           <main className="flex-1 min-w-0 pb-24 max-w-3xl">
-            <ScrollReveal>
-              <h1 className="text-3xl sm:text-4xl font-bold mb-2 pt-4">Documentation</h1>
+            <label className="mb-3 block text-sm font-medium lg:hidden">
+              Documentation section
+              <select value={activeSection} onChange={event => scrollTo(event.target.value)} className="mt-1 block w-full rounded-[var(--radius)] border bg-card p-2">
+                {sections.map(section => <option key={section.id} value={section.id}>{section.title}</option>)}
+              </select>
+            </label>
+            <div>
+              <h1 className="text-3xl font-semibold mb-2 pt-4">Documentation</h1>
               <p className="text-muted-foreground mb-8">
                 Hackathon context, metrics, and how the repo is wired today. For run commands and env vars, see the project{" "}
                 <strong className="text-foreground">README.md</strong> and <strong className="text-foreground">DOCUMENTATION.md</strong>.
               </p>
-            </ScrollReveal>
+            </div>
 
             {/* Overview */}
             <SectionHeader id="overview">Overview</SectionHeader>

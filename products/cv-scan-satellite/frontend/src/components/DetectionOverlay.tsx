@@ -34,6 +34,8 @@ const DetectionOverlay = ({
   const [imageLoaded, setImageLoaded] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
 
+  const [showOverlay, setShowOverlay] = useState(true);
+
   const rawEngine = (result.engine as string | undefined) ?? "smp";
   const resultEngine: "smp" | "sam3" | "yolo" | "yolo_world" =
     rawEngine === "smp" || rawEngine === "unet"
@@ -104,25 +106,23 @@ const DetectionOverlay = ({
   };
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Stats bar */}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-border/70 bg-card/65 px-5 py-3 backdrop-blur-md">
+    <div className="flex h-full min-h-[24rem] flex-col">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
+        <h2 className="text-sm font-semibold">Image inspection</h2>
+        <label className="flex min-h-8 items-center gap-2 text-sm">
+          <input type="checkbox" checked={showOverlay} onChange={event => setShowOverlay(event.target.checked)} />
+          Detection overlay
+        </label>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-border/70 bg-card/65 px-5 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1">
           <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-success shadow-[0_0_16px_hsl(var(--success)/0.35)]" />
+            <div className="h-2 w-2 rounded-full bg-success" />
             <span className="font-mono text-[11px] tracking-wide text-muted-foreground/90">
               {filteredDetections.length} detections
             </span>
             <span
-              className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider ${
-                resultEngine === "yolo"
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-200/95"
-                  : resultEngine === "yolo_world"
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200/95"
-                    : resultEngine === "smp"
-                      ? "border-sky-500/40 bg-sky-500/10 text-sky-200/95"
-                      : "border-violet-500/40 bg-violet-500/10 text-violet-200/95"
-              }`}
+              className="text-xs font-semibold text-foreground"
               title={
                 resultEngine === "yolo"
                   ? "YOLO v9 (custom door weights, local .pt)"
@@ -143,7 +143,7 @@ const DetectionOverlay = ({
             </span>
             {result.mock && (
               <span
-                className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider text-rose-200/95"
+                className="rounded border border-rose-500/45 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider text-destructive"
                 title="Backend request failed — placeholder shapes only"
               >
                 Mock
@@ -181,14 +181,14 @@ const DetectionOverlay = ({
       {/* Image with overlays - SVG viewBox matches image so polygons stay within bounds */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-background">
         <div ref={containerRef} className="relative h-full w-full">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(900px_circle_at_15%_15%,hsl(var(--primary)/0.10),transparent_45%),radial-gradient(900px_circle_at_80%_10%,hsl(40_90%_55%/0.06),transparent_55%)]" />
+
           <img
             src={imageUrl}
-            alt="Analyzed facade"
+            alt={satelliteMode ? "Satellite image under analysis" : "Facade image under analysis"}
             className="absolute inset-0 h-full w-full object-contain"
             onLoad={() => setImageLoaded(true)}
           />
-          {imageLoaded && (
+          {imageLoaded && showOverlay && (
             <svg
               className="absolute inset-0 h-full w-full pointer-events-none [&>*]:pointer-events-auto"
               viewBox={`0 0 ${result.image_width} ${result.image_height}`}
@@ -248,7 +248,7 @@ const DetectionOverlay = ({
                   type="button"
                   onClick={() => onDownloadFootprintsExport()}
                   disabled={isProcessing}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 font-mono text-[11px] font-medium text-amber-200/95 transition-colors hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 font-mono text-[11px] font-medium text-primary transition-colors hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5 shrink-0" />
                   GeoJSON footprints
@@ -261,15 +261,16 @@ const DetectionOverlay = ({
             {filteredDetections.map((det) => (
               <button
                 key={det.id}
+                aria-pressed={activeTooltip === det.id}
                 onClick={() => setActiveTooltip(activeTooltip === det.id ? null : det.id)}
                 className={`group flex items-center gap-2 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] tracking-wide transition-all ${
                   activeTooltip === det.id
-                    ? "border-primary/60 bg-primary/10 text-primary shadow-[0_0_0_1px_hsl(var(--primary)/0.18),0_12px_26px_-22px_hsl(var(--primary)/0.35)]"
+                    ? "border-primary/60 bg-primary/10 text-primary "
                     : "border-border/70 bg-background/10 text-muted-foreground hover:border-primary/40 hover:bg-muted/30"
                 }`}
               >
                 <div
-                  className="h-1.5 w-1.5 rounded-full shadow-[0_0_14px_rgba(0,0,0,0.25)]"
+                  className="h-1.5 w-1.5 rounded-full "
                   style={{ background: getLabelColor(det.label) }}
                 />
                 {det.label}
@@ -314,9 +315,6 @@ function DetectionOutline({
           fill="none"
           stroke={color}
           strokeWidth={2}
-          style={{
-            filter: `drop-shadow(0 0 6px ${color}66)`,
-          }}
         />
         <foreignObject
           x={bbox.xmin}
@@ -326,7 +324,6 @@ function DetectionOutline({
           className="overflow-visible"
         >
           <div
-            xmlns="http://www.w3.org/1999/xhtml"
             className="flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-semibold pointer-events-none"
             style={{
               background: color,
@@ -357,13 +354,9 @@ function DetectionOutline({
         stroke={color}
         strokeWidth={2}
         rx={2}
-        style={{
-          filter: `drop-shadow(0 0 8px ${color}40)`,
-        }}
       />
       <foreignObject x={x} y={Math.max(0, y - 24)} width={120} height={24} className="overflow-visible">
         <div
-          xmlns="http://www.w3.org/1999/xhtml"
           className="flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-semibold pointer-events-none"
           style={{ background: color, color: "hsl(220 20% 6%)" }}
         >

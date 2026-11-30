@@ -163,12 +163,12 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
 
   return (
     <ScrollArea className="h-full">
-      <div className="mx-auto max-w-7xl p-4 pb-8 space-y-4">
-        <div className="overflow-hidden rounded-sm border border-border">
-          <div className="bg-card px-5 py-4 sm:py-5 text-foreground">
+      <div className="mx-auto w-full px-2 py-2 pb-6 space-y-3 sm:px-4">
+        <div className="overflow-hidden border-b border-border">
+          <div className="px-2 py-2 text-foreground">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h1 className="mb-1 text-2xl font-bold">Uganda emissions map</h1>
+                <h1 className="mb-1 text-xl font-semibold">Uganda emissions map</h1>
                 <p className="text-sm text-muted-foreground max-w-xl">
                   Geolocated emission sources · {year} · CO₂e 100-yr GWP · Climate TRACE
                 </p>
@@ -239,13 +239,13 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
         )}
 
         {/* 3D satellite map — bubble size ∝ emissions */}
-        <div className="mx-auto w-full max-w-6xl px-1">
-          <Card className="overflow-hidden border-border/80  dash-card-hover">
-            <CardContent className="bg-card p-3 sm:p-4">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-5">
+        <div className="mx-auto w-full">
+          <Card className="overflow-hidden border-border">
+            <CardContent className="bg-card p-2 sm:p-3">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-3">
                 {/* Sectors — left gutter */}
                 <aside className="shrink-0 lg:w-44 xl:w-48 order-2 lg:order-1">
-                  <div className="rounded-sm border border-border bg-card px-3 py-2.5 lg:py-3">
+                  <div className="bg-card px-1 py-1">
                     <p className="mb-2 text-sm font-semibold text-foreground">Sectors</p>
                     <ul className="space-y-0.5">
                       {(data?.sectors ?? []).map((s) => {
@@ -258,6 +258,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                           <li key={s.sector}>
                             <button
                               type="button"
+                              aria-pressed={isActive}
                               onClick={() => handleSectorHighlight(s.sector)}
                               className={cn(
                                 "map-legend-item flex min-h-9 w-full items-center gap-2 rounded-sm border border-transparent px-2 py-1 text-left text-sm text-foreground",
@@ -290,9 +291,9 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                 {/* Map — center */}
                 <div
                   ref={wrapRef}
-                  className="relative flex-1 min-w-0 order-1 lg:order-2 w-full max-w-[min(100%,560px)] lg:max-w-none mx-auto"
+                  className="relative flex-1 min-w-0 order-1 lg:order-2 w-full  mx-auto"
                 >
-                  <div className="relative w-full aspect-[4/3] min-h-[380px] max-h-[min(72vh,540px)] overflow-hidden rounded-sm border border-border">
+                  <div className="relative w-full h-[clamp(300px,62vh,820px)] overflow-hidden rounded-sm border border-border">
                     {query.isLoading && (
                       <div className="absolute inset-0 z-10 flex items-center justify-center bg-card text-base text-foreground">
                         Loading {year} sources…
@@ -313,7 +314,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                       highlightedSector={highlightedSector}
                       pointKey={bubbleKey}
                       onPointHover={handlePointHover}
-                      className="rounded-xl"
+                      className="rounded-[var(--radius)]"
                     />
                     {hoveredPoint && (
                       <div
@@ -459,9 +460,10 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                   <button
                     key={s.sector}
                     type="button"
+                    aria-pressed={!off}
                     onClick={() => toggleSector(s.sector)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px]  ",
+                      "inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius)] border px-2.5 py-1 text-xs  ",
                       off ? "opacity-40 border-border bg-muted/50" : "border-transparent ",
                     )}
                     style={off ? undefined : { background: `${sectorColor(s.sector)}18`, borderColor: `${sectorColor(s.sector)}55` }}

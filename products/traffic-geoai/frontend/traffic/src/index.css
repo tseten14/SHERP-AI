@@ -82,16 +82,13 @@
     @apply rounded-[var(--radius)] border;
     background: hsl(var(--card));
     border-color: hsl(var(--border));
-    box-shadow: var(--shadow-md);
-    transition: box-shadow 0.2s ease;
+    box-shadow: none;
   }
 
-  .card-elevated:hover {
-    box-shadow: var(--shadow-lg);
-  }
+
 
   .stat-card {
-    @apply rounded-xl p-4 border transition-all duration-200;
+    @apply rounded-[var(--radius)] p-3 border;
     background: hsl(var(--secondary) / 0.5);
     border-color: hsl(var(--border));
   }

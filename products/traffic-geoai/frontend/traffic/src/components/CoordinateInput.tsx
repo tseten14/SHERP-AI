@@ -125,6 +125,7 @@ export function CoordinateInput({
         <button
           type="button"
           onClick={() => onModeChange('radius')}
+          aria-pressed={mode === 'radius'}
           className={`flex flex-1 items-center justify-center gap-2 rounded-md py-2 text-sm font-semibold transition-colors ${
             mode === 'radius' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
           }`}
@@ -134,6 +135,7 @@ export function CoordinateInput({
         <button
           type="button"
           onClick={() => onModeChange('route')}
+          aria-pressed={mode === 'route'}
           className={`flex flex-1 items-center justify-center gap-2 rounded-md py-2 text-sm font-semibold transition-colors ${
             mode === 'route' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
           }`}
@@ -192,6 +194,8 @@ export function CoordinateInput({
                 <span className="text-sm font-mono text-primary font-medium">{formatRadiusMi(radius)} mi</span>
               </div>
               <Slider
+                aria-label="Analysis radius"
+                aria-valuetext={`${formatRadiusMi(radius)} miles`}
                 value={[radius]}
                 onValueChange={(value) => setRadius(value[0])}
                 min={0.1} max={1} step={0.1} className="py-2"

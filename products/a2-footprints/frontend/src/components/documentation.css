@@ -387,7 +387,7 @@
   padding: 10px 12px;
   border: 1px solid var(--border, #3a454b);
   border-radius: 8px;
-  background: var(--surface, #16242a);
+  background: var(--color-raised);
   color: inherit;
 }
 .codebase-guide details { margin: 12px 0; }

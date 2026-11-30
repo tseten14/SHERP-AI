@@ -114,7 +114,7 @@ export function AppSidebar() {
               {visiblePrimary.map(item => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild size="sm">
-                    <NavLink to={item.url} end={item.url === "/"} className="hover:bg-sidebar-accent/50" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium">
+                    <NavLink to={item.url} aria-label={item.title} title={collapsed ? item.title : undefined} end={item.url === "/"} className="hover:bg-sidebar-accent/50" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium">
                       <item.icon className="h-3.5 w-3.5 shrink-0" />
                       {!collapsed && <span className="text-[11px] leading-tight truncate">{item.title}</span>}
                     </NavLink>
@@ -127,20 +127,17 @@ export function AppSidebar() {
 
         {showAdvanced && (
           <SidebarGroup className="p-1.5">
-            <SidebarGroupLabel
-              className="h-7 px-1.5 text-[10px] cursor-pointer flex items-center gap-1 select-none"
-              onClick={() => setAdvOpen(o => !o)}
-            >
+            <button type="button" className="flex min-h-8 items-center gap-1 px-1.5 text-xs text-sidebar-foreground" aria-expanded={advOpen} aria-label="Advanced tools" onClick={() => setAdvOpen(o => !o)}>
               {advOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-              Advanced
-            </SidebarGroupLabel>
+              {!collapsed && "Advanced"}
+            </button>
             {advOpen && (
               <SidebarGroupContent>
                 <SidebarMenu className="gap-0.5">
                   {visibleAdvanced.map(item => (
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton asChild size="sm">
-                        <NavLink to={item.url} className="hover:bg-sidebar-accent/50" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium">
+                        <NavLink to={item.url} aria-label={item.title} title={collapsed ? item.title : undefined} className="hover:bg-sidebar-accent/50" activeClassName="bg-sidebar-accent text-sidebar-primary font-medium">
                           <item.icon className="h-3.5 w-3.5 shrink-0" />
                           {!collapsed && (
                             <span className="text-[11px] leading-tight truncate flex-1 flex items-center gap-1">

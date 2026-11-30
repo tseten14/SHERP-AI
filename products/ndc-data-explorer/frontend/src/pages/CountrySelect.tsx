@@ -11,7 +11,6 @@ import { COUNTRY_OPTIONS, type CountryCode } from "@/data/countries";
 import { useCountry } from "@/context/CountryContext";
 import { useCurrentRole } from "@/hooks/use-current-role";
 import { LOGIN_AUTH_ENABLED } from "@/lib/auth-config";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { lockOperatorSession } from "@/lib/operator-session";
@@ -80,14 +79,14 @@ export default function CountrySelect() {
             <LogOut className="h-4 w-4" />{signingOut ? "Signing out…" : "Sign out"}
           </Button>
         </div>}
-        <div className="grid items-center gap-10 lg:grid-cols-[1fr,minmax(0,420px)] lg:gap-16">
+        <div className="grid items-center gap-10 lg:grid-cols-[1fr,minmax(0,420px)] lg:gap-7">
           <div className="min-w-0 text-left">
             <p className="sherp-brand text-foreground"><span className="sherp-mark" aria-hidden="true" /> SherpAI</p>
-            <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+            <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-foreground">
               NDC Data Explorer
             </h1>
             <p className="mt-3 max-w-lg text-base leading-relaxed text-muted-foreground">
-              Choose a country. Then see the climate promise, the evidence, and what is still missing.
+              Select a country to explore its national commitments, emissions records and supporting evidence.
             </p>
             <ul className="mt-8 hidden max-w-md border-t border-border lg:block">
               {HIGHLIGHTS.map(([label, detail], index) => (
@@ -141,10 +140,10 @@ export default function CountrySelect() {
                         )}
                       >
                         <span
-                          className={cn("flex h-10 w-10 shrink-0 items-center justify-center text-2xl", !c.available && "grayscale")}
+                          className={cn("flex h-10 w-10 shrink-0 items-center justify-center font-mono text-sm", !c.available && "grayscale")}
                           aria-hidden
                         >
-                          {c.flag}
+                          {c.code}
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="block text-sm font-semibold truncate">{c.name}</span>
@@ -155,19 +154,10 @@ export default function CountrySelect() {
                             </span>
                           ) : (
                             <span className="text-[10px] text-primary mt-0.5 font-medium">
-                              Full cockpit available
+                              Open workspace
                             </span>
                           )}
                         </span>
-                        {c.available ? (
-                          <Badge className="hidden min-[400px]:inline-flex shrink-0 bg-primary/15 text-primary border-primary/30 hover:bg-primary/20 text-[10px]">
-                            Available
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="hidden min-[400px]:inline-flex text-[10px] shrink-0 text-muted-foreground">
-                            Soon
-                          </Badge>
-                        )}
                         {c.available && (
                           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-sidebar-primary" />
                         )}

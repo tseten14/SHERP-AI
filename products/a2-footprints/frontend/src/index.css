@@ -13,7 +13,7 @@
 :root {
   --bg: var(--color-surface);
   --bg-deep: var(--color-chart);
-  --panel: #fcfcf7;
+  --panel: var(--color-raised);
   --panel-2: var(--color-raised);
   --panel-3: #eef2ec;
   --card: var(--color-raised);
@@ -21,7 +21,7 @@
   --card-border-strong: #96a99c;
   --text: var(--color-ink);
   --muted: var(--color-muted);
-  --faint: #7a8f82;
+  --faint: var(--color-muted);
   --primary: var(--color-signal);
   --primary-2: #0f3d2a;
   --primary-glow: rgba(216, 243, 96, 0.35);
@@ -33,7 +33,7 @@
   --reference: #5a7a6a;
   --cyan: #2d6a7a;
   --sand: #c4b89a;
-  --radius: 3px;
+  --radius: var(--radius-control);
   --radius-sm: 2px;
   --shadow: 0 4px 18px #18291a24;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -2303,7 +2303,7 @@ button.export-btn {
   padding: 22px;
   border-radius: var(--radius);
   border: 1px solid var(--card-border-strong);
-  background: linear-gradient(165deg, #161616 0%, #0d0d0d 100%);
+  background: var(--color-raised);
   box-shadow: var(--shadow);
   animation: rise-in 0.22s var(--ease-out);
 }
@@ -2635,7 +2635,7 @@ button.export-btn {
   transform: translateY(1px) scale(0.99);
 }
 
-.btn-ai-review { border-color: #a855f7; color: #d8b4fe; background: rgba(168, 85, 247, 0.12); margin-bottom: 8px; }
+.btn-ai-review { border-color: var(--color-signal); color: var(--color-signal); background: var(--color-surface); margin-bottom: 8px; }
 
 .grid-cell-picker { margin: 10px 0; }
 .grid-cell-picker label { display: flex; flex-direction: column; gap: 6px; }

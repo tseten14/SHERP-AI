@@ -120,15 +120,15 @@ export function MapView({
       html: `
         <div style="
           width: 20px; height: 20px;
-          background: linear-gradient(135deg, #007AFF 0%, #00C7BE 100%);
+          background: var(--color-signal);
           border-radius: 50%; border: 2.5px solid #fff;
-          box-shadow: 0 2px 8px rgba(0, 122, 255, 0.4);
+          outline: 1px solid var(--color-ink);
         "></div>
       `,
       iconSize: [20, 20],
       iconAnchor: [10, 10],
     });
-    L.marker(center, { icon: originIcon }).addTo(layerGroup);
+    L.marker(center, { icon: originIcon, keyboard: false, interactive: false, title: 'Analysis origin' }).addTo(layerGroup);
 
     if (isRouteMode) {
       const destIcon = L.divIcon({
@@ -136,16 +136,16 @@ export function MapView({
         html: `
           <div style="
             width: 20px; height: 20px;
-            background: linear-gradient(135deg, #FF3B30 0%, #FF9500 100%);
+            background: var(--color-ochre);
             border-radius: 50%; border: 2.5px solid #fff;
-            box-shadow: 0 2px 8px rgba(255, 59, 48, 0.4);
+            outline: 1px solid var(--color-ink);
           "></div>
         `,
         iconSize: [20, 20],
         iconAnchor: [10, 10],
       });
       if (destination) {
-        L.marker(destination, { icon: destIcon }).addTo(layerGroup);
+        L.marker(destination, { icon: destIcon, keyboard: false, interactive: false, title: 'Route destination' }).addTo(layerGroup);
       }
 
       if (routes && routes.length > 0) {
