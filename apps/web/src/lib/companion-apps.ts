@@ -53,16 +53,27 @@ const roadmate = {
   launcher: "roadmate",
 } as const;
 
-export const companions = [...mapCompanions, ndc, roadmate].map((app) => ({
+const allCompanions = [...mapCompanions, ndc, roadmate].map((app) => ({
   ...app,
   href: `/tools/${app.id}`,
 }));
+
+export type Companion = (typeof allCompanions)[number];
+
+// Analysis companions need the laptop dev stack (SAM 3, PostGIS, local iframes).
+// Vercel keeps map and simulation only unless explicitly re-enabled.
+export const analysisToolsEnabled =
+  process.env.SHERPAI_ENABLE_ANALYSIS === "1" || !process.env.VERCEL;
+
+export const companions: readonly Companion[] = analysisToolsEnabled
+  ? allCompanions
+  : [];
 
 function loopback(url: URL) {
   return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 }
 
-export function companionUrl(app: (typeof companions)[number]) {
+export function companionUrl(app: Companion) {
   const published = "published" in app ? app.published : undefined;
   const configured = app.url?.trim();
   // A hosted build must not fall back to this machine's loopback address.
@@ -83,7 +94,7 @@ export function companionUrl(app: (typeof companions)[number]) {
   return null;
 }
 
-export function mountedCompanionPath(app: (typeof companions)[number]) {
+export function mountedCompanionPath(app: Companion) {
   if (!process.env.SHERPAI_DEV_ORIGIN) return null;
   const configured = app.url?.trim();
   if (
@@ -97,7 +108,7 @@ export function mountedCompanionPath(app: (typeof companions)[number]) {
   return companionMount(app.id) + new URL(app.local).pathname.slice(1);
 }
 
-export function localhostAlias(app: (typeof companions)[number], url: URL) {
+export function localhostAlias(app: Companion, url: URL) {
   if (url.origin !== new URL(app.local).origin) return null;
   const alias = new URL(url);
   alias.hostname = "localhost";

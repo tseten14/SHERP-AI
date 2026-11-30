@@ -4,17 +4,21 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { companions } from "@/lib/companion-apps";
 
+const geography = {
+  title: "Geography",
+  links: [
+    { href: "/map", label: "Explore Map" },
+    { href: "/map?mode=navigate", label: "Navigate" },
+    { href: "/maps/realworld-simulation", label: "Driving Simulation" },
+    { href: "/maps/gaming-simulation", label: "World Simulation" },
+  ],
+} as const;
+
 const groups = [
-  {
-    title: "Geography",
-    links: [
-      { href: "/map", label: "Explore Map" },
-      { href: "/map?mode=navigate", label: "Navigate" },
-      { href: "/maps/realworld-simulation", label: "Driving Simulation" },
-      { href: "/maps/gaming-simulation", label: "World Simulation" },
-    ],
-  },
-  { title: "Analysis", links: companions },
+  geography,
+  ...(companions.length
+    ? [{ title: "Analysis" as const, links: [...companions] }]
+    : []),
 ];
 
 export function WorkspaceSwitcher({ active }: { active: string }) {

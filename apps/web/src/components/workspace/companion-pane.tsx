@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { companions } from "@/lib/companion-apps";
+import type { Companion } from "@/lib/companion-apps";
 import { useWorkspace } from "./context";
 
 type Status = {
@@ -11,7 +11,7 @@ type Status = {
   localWorkspace: boolean;
 };
 
-export function CompanionPane({ app }: { app: (typeof companions)[number] }) {
+export function CompanionPane({ app }: { app: Companion }) {
   const { geography, activePath } = useWorkspace();
   const active = activePath === app.href;
   const [status, setStatus] = useState<Status | null>(null);

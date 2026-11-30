@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ProjectGallery } from "@/components/project-plates";
-import { companions } from "@/lib/companion-apps";
+import { analysisToolsEnabled, companions } from "@/lib/companion-apps";
 
 export default function Home() {
   return (
@@ -14,8 +14,9 @@ export default function Home() {
             workbench.
           </h1>
           <p>
-            Explore street-level inventories, review satellite detections and
-            simulate journeys through mapped environments.
+            {analysisToolsEnabled
+              ? "Explore street-level inventories, review satellite detections and simulate journeys through mapped environments."
+              : "Explore street-level inventories and simulate journeys through mapped environments."}
           </p>
           <a className="button primary" href="/map">
             Open Explore Map <span aria-hidden="true">↗</span>
