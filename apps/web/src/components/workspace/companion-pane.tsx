@@ -53,8 +53,11 @@ export function CompanionPane({ app }: { app: (typeof companions)[number] }) {
     };
   }, [active, app.id, attempt, ready]);
 
-  const supportsCenter =
-    app.id === "cv-scan-satellite" || app.id === "traffic-geoai";
+  const supportsCenter = [
+    "a2-footprints",
+    "cv-scan-satellite",
+    "traffic-geoai",
+  ].includes(app.id);
   return (
     <section className="companion-pane" aria-label={app.label}>
       {supportsCenter && geography && loaded && (

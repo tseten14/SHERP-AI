@@ -36,3 +36,26 @@ describe("explicit map navigation", () => {
     expect(map.flyTo).not.toHaveBeenCalled();
   });
 });
+
+it("accepts parent map handoffs only from authorized origins with valid coordinates", async () => {
+  const { listenForWorkspaceCenter } = await import("../../../../../../packages/map/src/workspace-center");
+  const apply = vi.fn();
+  const parent = document.createElement("iframe");
+  document.body.appendChild(parent);
+  const source = parent.contentWindow!;
+  vi.stubGlobal("parent", source);
+  const stop = listenForWorkspaceCenter(apply, "https://study.example");
+  try {
+    const send = (origin: string, center: number[], from: Window = source) =>
+      window.dispatchEvent(new MessageEvent("message", { source: from, origin, data: { type: "sherpai:map-center", center } }));
+    send("https://unrelated.example", [-83,42]);
+    send("https://study.example", [-83,99]);
+    send("https://study.example", [-83,42], window);
+    expect(apply).not.toHaveBeenCalled();
+    send("https://study.example", [-83,42]);
+    expect(apply).toHaveBeenCalledExactlyOnceWith(42,-83);
+    stop();
+    send("https://study.example", [-83,42]);
+    expect(apply).toHaveBeenCalledOnce();
+  } finally { stop(); vi.unstubAllGlobals(); parent.remove(); }
+});

@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
-import { listenForWorkspaceCenter } from "@/lib/workspaceCenter";
+import { listenForWorkspaceCenter } from "../../../../../../packages/map/src/workspace-center";
 import { Header } from '@/components/Header';
 import { CoordinateInput } from '@/components/CoordinateInput';
 import { MapView } from '@/components/MapView';
@@ -202,7 +202,7 @@ export default function Index() {
     setRoads([]);
     setSelectedRoadId("");
     setPipelineStage('idle');
-  }), []);
+  }, import.meta.env.VITE_SHERPAI_PARENT_ORIGIN), []);
 
   const routeDest =
     metadata?.destination != null

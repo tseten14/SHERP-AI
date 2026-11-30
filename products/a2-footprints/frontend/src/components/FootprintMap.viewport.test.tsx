@@ -28,7 +28,7 @@ vi.mock("react-leaflet", () => ({
   useMap: () => map,
   useMapEvents: () => map,
 }));
-vi.mock("./map/MapNavigation", () => ({ FlyTo: () => null, FitBounds: () => null }));
+vi.mock("./map/MapNavigation", () => ({ FlyTo: () => null, FitBounds: () => null, WorkspaceLocation: () => null }));
 vi.mock("./map/MapScale", () => ({ default: () => null }));
 vi.mock("./map/StyledGeoJSON", () => ({ default: () => null }));
 

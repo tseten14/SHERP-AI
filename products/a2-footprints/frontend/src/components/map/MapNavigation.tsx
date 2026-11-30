@@ -1,6 +1,7 @@
 /** In plain language: Moves the map for explicit navigation commands while keeping routine selection updates from moving the camera. */
 import { useEffect, useRef } from "react";
 import { useMap } from "react-leaflet";
+import { listenForWorkspaceCenter } from "../../../../../../packages/map/src/workspace-center";
 
 /** Selection/highlight changes are not navigation commands. Only a new version
  * (Next, review-list navigation, or an explicit agent jump) moves the camera.
@@ -29,5 +30,15 @@ export function FitBounds({ target, version }: {
     lastVersion.current = version;
     if (target) map.flyToBounds(target, { padding: [40, 40], maxZoom: 17, duration: 0.55 });
   }, [map, target, version]);
+  return null;
+}
+
+
+/** Panning is independent of the review queue, scan center and edit selection. */
+export function WorkspaceLocation() {
+  const map = useMap();
+  useEffect(() => listenForWorkspaceCenter((lat, lon) => {
+    map.setView([lat, lon], map.getZoom(), { animate: false });
+  }, import.meta.env.VITE_SHERPAI_PARENT_ORIGIN), [map]);
   return null;
 }

@@ -40,7 +40,7 @@ import type { LeafletMouseEvent, Layer, PathOptions } from "leaflet";
 import type { CityGrid } from "../hooks/useCityLayers";
 import StyledGeoJSON from "./map/StyledGeoJSON";
 import MapScale from "./map/MapScale";
-import { FlyTo, FitBounds } from "./map/MapNavigation";
+import { FlyTo, FitBounds, WorkspaceLocation } from "./map/MapNavigation";
 import { computeScanStyleTouchIds } from "../lib/mapStyleTouch";
 import {
   CONFIRMED_COLOR,
@@ -728,6 +728,7 @@ function FootprintMap({
       preferCanvas
       style={{ height: "100%", width: "100%" }}
     >
+      <WorkspaceLocation />
       <MapClick onClick={onScanCenter} />
       <AttributionControl position="bottomleft" prefix={false} />
       <ZoomControl position="bottomright" />
