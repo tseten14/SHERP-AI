@@ -1,0 +1,937 @@
+[
+ {
+  "url": "/local-tools/ndc-data-explorer/library",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/library",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Strategy Library",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 974,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/dashboard",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/dashboard",
+    "title": "Dashboard · NDC Data Explorer — Uganda",
+    "heading": "Uganda’s climate targets",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 973,
+    "domElements": 324
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/",
+    "title": "Home · NDC Data Explorer — Uganda",
+    "heading": "Climate evidence. Clearer decisions.",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 981,
+    "domElements": 190
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/activities/new",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/activities/new",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Create activity",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 164,
+    "domElements": 324
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/executive",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/executive",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Executive Overview",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 165,
+    "domElements": 280
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/my-work",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/my-work",
+    "title": "Database · NDC Data Explorer — Uganda",
+    "heading": "Database",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 197,
+    "domElements": 149
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/delivery",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/delivery",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Delivery & Accountability",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 242,
+    "domElements": 101
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/evidence",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/evidence",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": " Evidence & MRV",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 260,
+    "domElements": 1333
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/finance",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/finance",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": " Finance & Investment",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 241,
+    "domElements": 673
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/ingest",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/ingest",
+    "title": "Data Ingestion · NDC Data Explorer — Uganda",
+    "heading": " Data Ingestion",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 120,
+    "domElements": 130
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/our-data",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/our-data",
+    "title": "Our data · NDC Data Explorer — Uganda",
+    "heading": "Our data",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 130,
+    "domElements": 1124
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/questions",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/questions",
+    "title": "Questions · NDC Data Explorer — Uganda",
+    "heading": "Questions",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 130,
+    "domElements": 109
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/report",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/report",
+    "title": "Report from the field · NDC Data Explorer — Uganda",
+    "heading": "Report from the field",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 93,
+    "domElements": 163
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/check",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/check",
+    "title": "Check this · NDC Data Explorer — Uganda",
+    "heading": "Check this",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 115,
+    "domElements": 97
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/ai-2030",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/ai-2030",
+    "title": "AI 2030 Projection · NDC Data Explorer — Uganda",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 111,
+    "domElements": 131
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/climate-finance",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/climate-finance",
+    "title": "Climate Finance · NDC Data Explorer — Uganda",
+    "heading": "Climate Finance",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 71,
+    "domElements": 172
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/documents",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/documents",
+    "title": "Policy Documents · NDC Data Explorer — Uganda",
+    "heading": "Policy documents",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 96,
+    "domElements": 1379
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/documents/view",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/documents/view",
+    "title": "Policy Documents · NDC Data Explorer — Uganda",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 100,
+    "domElements": 99
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/mwp-marketplace",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/mwp-marketplace",
+    "title": "Marketplace · NDC Data Explorer — Uganda",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 66,
+    "domElements": 503
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/policy-impact",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/policy-impact",
+    "title": "Policy Impact · NDC Data Explorer — Uganda",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 187,
+    "domElements": 139
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/map",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/map",
+    "title": "Emissions Map · NDC Data Explorer — Uganda",
+    "heading": "Uganda emissions map",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 318,
+    "domElements": 164
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/district-translator",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/district-translator",
+    "title": "District Translator · NDC Data Explorer — Uganda",
+    "heading": "District Translator",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 430,
+    "domElements": 308
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/sector-classification",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/sector-classification",
+    "title": "Sector Classification · NDC Data Explorer — Uganda",
+    "heading": "Sector Classification",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 494,
+    "domElements": 291
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/sector-classification/archive",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/sector-classification/archive",
+    "title": "Sector Classification · NDC Data Explorer — Uganda",
+    "heading": "Saved exercise archive",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 352,
+    "domElements": 93
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/scenario-analysis",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/scenario-analysis",
+    "title": "Scenario Analysis · NDC Data Explorer — Uganda",
+    "heading": "Scenario Analysis",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 78,
+    "domElements": 163
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/docs",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/docs",
+    "title": "Documentation · NDC Data Explorer — Uganda",
+    "heading": "Documentation",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 100,
+    "domElements": 1698
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/risk",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/risk",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Climate Risk & Vulnerability",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 108,
+    "domElements": 115
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/legacy-overview",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/legacy-overview",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Overview",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 78,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/ndc",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/ndc",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Uganda’s climate targets",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 94,
+    "domElements": 318
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/indicators",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/indicators",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Indicator Catalogue",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 100,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/interlinkages",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/interlinkages",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Interlinkage Explorer",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 345,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/causal-chains",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/causal-chains",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Causal Chains",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 234,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/project-check",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/project-check",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Project Check",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 226,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/tenfold",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/tenfold",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Tenfold Growth Strategy",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 72,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/ndp-iv",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/ndp-iv",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "NDP IV",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 101,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/vision-2040",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/vision-2040",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 100,
+    "domElements": 117
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/afolu-mrv",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/afolu-mrv",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "AFOLU MRV",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 64,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/kpis",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/kpis",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "KPIs & Proxy Indicators",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 99,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/ownership",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/ownership",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Ownership & Focal Points",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 96,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/projections",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/projections",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Projections",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 70,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/investment",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/investment",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 101,
+    "domElements": 97
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/exports",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/exports",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 102,
+    "domElements": 138
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/admin",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/admin",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 65,
+    "domElements": 175
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/financial-flow",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/financial-flow",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Financial Flows",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 366,
+    "domElements": 96
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/cost-effectiveness",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/cost-effectiveness",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Cost Effectiveness",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 398,
+    "domElements": 96
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/institutional-map",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/institutional-map",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Institutional Alignment",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 209,
+    "domElements": 95
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/auth",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer",
+    "title": "Home · NDC Data Explorer — Uganda",
+    "heading": "Climate evidence. Clearer decisions.",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 79,
+    "domElements": 190
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/select-country",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer",
+    "title": "Home · NDC Data Explorer — Uganda",
+    "heading": "Climate evidence. Clearer decisions.",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 73,
+    "domElements": 190
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/emissions-map",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/emissions-map",
+    "title": "NDC Data Explorer Uganda",
+    "heading": "Uganda emissions map",
+    "content": "Uganda emissions map\n\nGeolocated emission sources · 2025 · CO₂e 100-yr GWP · Climate TRACE\n\n2021\n2022\n2023\n2024\n2025\n\nSectors\n\nAgriculture\nTransportat",
+    "overflow": 0,
+    "domReadyMs": 66,
+    "domElements": 141
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/risk/map",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/risk/map",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Climate Risk & Vulnerability",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 69,
+    "domElements": 115
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/risk/screening",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/risk/screening",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Climate Risk & Vulnerability",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 73,
+    "domElements": 115
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/ndc-data-explorer/risk/drilldown",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/ndc-data-explorer/risk/drilldown",
+    "title": "Workspace · NDC Data Explorer — Uganda",
+    "heading": "Climate Risk & Vulnerability",
+    "content": "Skip to main content\nNDC Data Explorer\n🇺🇬\nUganda\nAdmin\nAll tools\nHome\nDashboard\nEmissions Map\nDistrict Translator\nSector Classification\nMarketplace\n",
+    "overflow": 0,
+    "domReadyMs": 70,
+    "domElements": 115
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/thermalpredict-ai/",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/thermalpredict-ai/",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Predicting Urban Heat from the Sky",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\nUMich × AWS Hackathon 2026\nPredicting Urban Heat from the Sky\n\nTranslating standard RGB drone im",
+    "overflow": 0,
+    "domReadyMs": 50,
+    "domElements": 170
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/thermalpredict-ai/demo",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/thermalpredict-ai/demo",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Live Demo",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\n\nThermalGen Baseline\n\nLive Demo\n\nUpload an RGB aerial image to generate a thermal prediction. Ad",
+    "overflow": 0,
+    "domReadyMs": 53,
+    "domElements": 57
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/thermalpredict-ai/dataset",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/thermalpredict-ai/dataset",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Dataset Explorer",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\nDataset Explorer\n\nCounts match the repo train_test_split.json and backend/ml/thermalgen_end_to_e",
+    "overflow": 0,
+    "domReadyMs": 47,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/thermalpredict-ai/architecture",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/thermalpredict-ai/architecture",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Model Architecture",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\nModel Architecture\n\nFull pipeline from RGB input through conditioning and generation to thermal ",
+    "overflow": 0,
+    "domReadyMs": 55,
+    "domElements": 101
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/thermalpredict-ai/docs",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/thermalpredict-ai/docs",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Documentation",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\nOverview\nRepository & live stack\nProblem Statement\nDataset\nApproach & Methodology\nBaseline Model",
+    "overflow": 0,
+    "domReadyMs": 257,
+    "domElements": 333
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/cv-scan-satellite/venues",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/cv-scan-satellite/venues",
+    "title": "CV Scan Satellite | SherpAI",
+    "content": "CV Scan Satellite\nFacade Mapper\nVenues\nANALYSIS DASHBOARD\nDetected Venues & Entrances\n\nSelect a city to view transit station entrances plotted on sate",
+    "overflow": 0,
+    "domReadyMs": 565,
+    "domElements": 2473
+   }
+  ]
+ },
+ {
+  "url": "/local-tools/traffic-geoai/login",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/local-tools/traffic-geoai/login",
+    "title": "Geocoded Database | SherpAI",
+    "heading": "Geocoded Database",
+    "content": "Geocoded Database\n\nSign in to access the contact list and maps.\n\nUsername\nPassword\nSign in",
+    "overflow": 0,
+    "domReadyMs": 811,
+    "domElements": 28
+   }
+  ]
+ }
+]

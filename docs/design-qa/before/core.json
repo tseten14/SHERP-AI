@@ -1,0 +1,1076 @@
+[
+ {
+  "url": "/",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "Better maps start with evidence.",
+    "content": "Skip to content\nSherp\nAI\n\nGeospatial & energy-data studio\n\nBetter maps start with evidence.\n\nSherpAI helps government, development and GIS teams build",
+    "overflow": 0,
+    "domReadyMs": 135,
+    "domElements": 400
+   }
+  ]
+ },
+ {
+  "url": "/",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "Better maps start with evidence.",
+    "content": "Skip to content\nSherp\nAI\n\nGeospatial & energy-data studio\n\nBetter maps\nstart with evidence.\n\nSherpAI helps government, development and GIS teams build",
+    "overflow": 0,
+    "domReadyMs": 122,
+    "domElements": 400,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/work",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work",
+    "title": "Selected work | SherpAI",
+    "heading": "Maps, models and the evidence behind them.",
+    "content": "Skip to content\n\nSelected work\n\nMaps, models and the evidence behind them.\n\nRead what each project set out to do, what the team could review and where",
+    "overflow": 0,
+    "domReadyMs": 52,
+    "domElements": 254
+   }
+  ]
+ },
+ {
+  "url": "/work",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work",
+    "title": "Selected work | SherpAI",
+    "heading": "Maps, models and the evidence behind them.",
+    "content": "Skip to content\n\nSelected work\n\nMaps, models and the evidence behind them.\n\nRead what each project set out to do, what the team could review and where",
+    "overflow": 0,
+    "domReadyMs": 167,
+    "domElements": 254,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/map",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/map",
+    "title": "MAP · Ann Arbor navigation | SherpAI",
+    "heading": "MAP",
+    "content": "Skip to content\nMAP\nExplore\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNavigate\nHide panel\nMapLibre",
+    "overflow": 0,
+    "domReadyMs": 705,
+    "domElements": 255
+   }
+  ]
+ },
+ {
+  "url": "/map",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/map",
+    "title": "MAP · Ann Arbor navigation | SherpAI",
+    "heading": "MAP",
+    "content": "Skip to content\nMAP\nExplore\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNavigate\nHide panel\nMapLibre",
+    "overflow": 0,
+    "domReadyMs": 764,
+    "domElements": 255,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/maps/realworld-simulation",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/maps/realworld-simulation",
+    "title": "RealWorld Simulation | SherpAI",
+    "heading": "RealWorld Simulation",
+    "content": "Skip to content\n▥\nHaven Hall\n▥\nHatcher Graduate Library\n▥\nShapiro Undergraduate Library\n▥\nWest Hall\n◆\nProfessors’ Monument\n← Original map\nRealWorld Si",
+    "overflow": 0,
+    "domReadyMs": 97,
+    "domElements": 233
+   }
+  ]
+ },
+ {
+  "url": "/maps/realworld-simulation",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/maps/realworld-simulation",
+    "title": "RealWorld Simulation | SherpAI",
+    "heading": "RealWorld Simulation",
+    "content": "Skip to content\n▥\nMason Hall\n▥\nHaven Hall\n▥\nHatcher Graduate Library\n▥\nHomer A. Neal Lab\n▥\nSchool of Kinesiology Building\n▥\nSamuel Trask Dana Natural ",
+    "overflow": 0,
+    "domReadyMs": 265,
+    "domElements": 296,
+    "findings": [
+     {
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "nodes": 1,
+      "example": [
+       "button[aria-label=\"Switch to heading up\"]"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "url": "/tools/a2-footprints",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/a2-footprints",
+    "title": "A2 Building Footprints | SherpAI",
+    "heading": "A2 Building Footprints",
+    "content": "Skip to content\nA2 Building Footprints\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 647,
+    "domElements": 112
+   },
+   {
+    "path": "/local-tools/a2-footprints/ann_arbor",
+    "title": "Ann Arbor Footprints",
+    "content": "Sherp\nAI\n\nAnn Arbor Footprints\n\nScan\nReview\nLayers\nDatabase\nArcGIS\nDocs\nShow panel\nTools ›\nAgent ›\n\n1 km\nSource: Esri, Vantor, Earthstar Geographics, ",
+    "overflow": 0,
+    "domReadyMs": 202,
+    "domElements": 141
+   }
+  ]
+ },
+ {
+  "url": "/tools/a2-footprints",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/a2-footprints",
+    "title": "A2 Building Footprints | SherpAI",
+    "heading": "A2 Building Footprints",
+    "content": "Skip to content\nA2 Building Footprints\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 715,
+    "domElements": 112,
+    "findings": []
+   },
+   {
+    "path": "/local-tools/a2-footprints/ann_arbor",
+    "title": "Ann Arbor Footprints",
+    "content": "Sherp\nAI\n\nAnn Arbor Footprints\n\nScan\nReview\nLayers\nDatabase\nArcGIS\nDocs\nHide panel\nEdit footprints: OFF\nScan one new cell after moving the map\nDetect ",
+    "overflow": 0,
+    "domReadyMs": 218,
+    "domElements": 149,
+    "findings": [
+     {
+      "rule": "aria-allowed-attr",
+      "impact": "critical",
+      "nodes": 3,
+      "example": [
+       "#mode-tab-scan"
+      ]
+     },
+     {
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "nodes": 1,
+      "example": [
+       ".wordmark"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "url": "/tools/cv-scan-satellite",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/cv-scan-satellite",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "CV Scan Satellite",
+    "content": "Skip to content\nCV Scan Satellite\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 54,
+    "domElements": 112
+   },
+   {
+    "path": "/local-tools/cv-scan-satellite/",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "Facade Mapper",
+    "content": "CV Scan Satellite\nFacade Mapper\nVenues\nFacade Mapper\nLocation\nDetection\nSPATIAL SELECTION\nMap\nSatellite\nGo\n+\n−\n Leaflet | © OSM\nINFERENCE\nEntrances\nBu",
+    "overflow": 0,
+    "domReadyMs": 77,
+    "domElements": 213
+   }
+  ]
+ },
+ {
+  "url": "/tools/cv-scan-satellite",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/cv-scan-satellite",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "CV Scan Satellite",
+    "content": "Skip to content\nCV Scan Satellite\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 347,
+    "domElements": 112,
+    "findings": []
+   },
+   {
+    "path": "/local-tools/cv-scan-satellite/",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "Facade Mapper",
+    "content": "CV Scan Satellite\nFacade Mapper\nVenues\nFacade Mapper\nLocation\nDetection\nEntrance detection\nSPATIAL SELECTION\nMap\nSatellite\nGo\n+\n−\n Leaflet | © OSM\nINF",
+    "overflow": 0,
+    "domReadyMs": 480,
+    "domElements": 213,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/tools/thermalpredict-ai",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/thermalpredict-ai",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "ThermalPredict AI",
+    "content": "Skip to content\nThermalPredict AI\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 270,
+    "domElements": 112
+   },
+   {
+    "path": "/local-tools/thermalpredict-ai/demo",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Live Demo",
+    "content": "ThermalPredict AI\n\nThermalGen Baseline\n\nLive Demo\n\nUpload an RGB aerial image to generate a thermal prediction. Add a thermal image of the same scene ",
+    "overflow": 0,
+    "domReadyMs": 113,
+    "domElements": 57
+   }
+  ]
+ },
+ {
+  "url": "/tools/thermalpredict-ai",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/thermalpredict-ai",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "ThermalPredict AI",
+    "content": "Skip to content\nThermalPredict AI\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 330,
+    "domElements": 112,
+    "findings": []
+   },
+   {
+    "path": "/local-tools/thermalpredict-ai/demo",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Live Demo",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\n\nThermalGen Baseline\n\nLive Demo\n\nUpload an RGB aerial image to generate a thermal prediction. Ad",
+    "overflow": 0,
+    "domReadyMs": 446,
+    "domElements": 57,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/tools/traffic-geoai",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/traffic-geoai",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic GeoAI",
+    "content": "Skip to content\nTraffic GeoAI\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 854,
+    "domElements": 112
+   },
+   {
+    "path": "/local-tools/traffic-geoai/traffic/",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic analysis",
+    "content": "Traffic GeoAI\nGeocoded Database\nTraffic analysis\nAnalysis mode\n\nRadius or driving route\n\nArea radius\nDriving route\nCENTER POINT\nLatitude\nLongitude\nCur",
+    "overflow": 0,
+    "domReadyMs": 142,
+    "domElements": 161
+   }
+  ]
+ },
+ {
+  "url": "/tools/traffic-geoai",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/traffic-geoai",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic GeoAI",
+    "content": "Skip to content\nTraffic GeoAI\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 750,
+    "domElements": 112,
+    "findings": []
+   },
+   {
+    "path": "/local-tools/traffic-geoai/traffic/",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic analysis",
+    "content": "Traffic GeoAI\nGeocoded Database\nTraffic analysis\nAnalysis mode\n\nRadius or driving route\n\nArea radius\nDriving route\nCENTER POINT\nLatitude\nLongitude\nCur",
+    "overflow": 0,
+    "domReadyMs": 1040,
+    "domElements": 161,
+    "findings": [
+     {
+      "rule": "aria-command-name",
+      "impact": "serious",
+      "nodes": 1,
+      "example": [
+       ".leaflet-marker-icon"
+      ]
+     },
+     {
+      "rule": "aria-input-field-name",
+      "impact": "serious",
+      "nodes": 1,
+      "example": [
+       ".block"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "url": "/tools/ndc-data-explorer",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/ndc-data-explorer",
+    "title": "NDC | SherpAI",
+    "heading": "NDC",
+    "content": "Skip to content\nNDC\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 54,
+    "domElements": 112
+   },
+   {
+    "path": "/local-tools/ndc-data-explorer/emissions-map",
+    "title": "NDC Data Explorer Uganda",
+    "heading": "Uganda emissions map",
+    "content": "Uganda emissions map\n\nGeolocated emission sources · 2025 · CO₂e 100-yr GWP · Climate TRACE\n\n2021\n2022\n2023\n2024\n2025\n\nSectors\n\nAgriculture\nTransportat",
+    "overflow": 0,
+    "domReadyMs": 90,
+    "domElements": 143
+   }
+  ]
+ },
+ {
+  "url": "/platform",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/platform",
+    "title": "Footprint review preview | SherpAI",
+    "heading": "Review a building footprint.",
+    "content": "Skip to content\n\nInteractive preview\n\nReview a building footprint.\n\nCompare the reference and candidate layers, inspect a sample outline, then record ",
+    "overflow": 0,
+    "domReadyMs": 121,
+    "domElements": 182,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/platform",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/platform",
+    "title": "Footprint review preview | SherpAI",
+    "heading": "Review a building footprint.",
+    "content": "Skip to content\n\nInteractive preview\n\nReview a building footprint.\n\nCompare the reference and candidate layers, inspect a sample outline, then record ",
+    "overflow": 0,
+    "domReadyMs": 34,
+    "domElements": 182
+   }
+  ]
+ },
+ {
+  "url": "/about",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/about",
+    "title": "About | SherpAI",
+    "heading": "A founder-led geospatial studio.",
+    "content": "Skip to content\n\nAbout SherpAI\n\nA founder-led geospatial studio.\n\nSherpAI brings geospatial engineering, energy data and applied research into softwar",
+    "overflow": 0,
+    "domReadyMs": 92,
+    "domElements": 104
+   }
+  ]
+ },
+ {
+  "url": "/about",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/about",
+    "title": "About | SherpAI",
+    "heading": "A founder-led geospatial studio.",
+    "content": "Skip to content\n\nAbout SherpAI\n\nA founder-led geospatial studio.\n\nSherpAI brings geospatial engineering, energy data and applied research into softwar",
+    "overflow": 0,
+    "domReadyMs": 36,
+    "domElements": 104
+   }
+  ]
+ },
+ {
+  "url": "/tools/ndc-data-explorer",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/ndc-data-explorer",
+    "title": "NDC | SherpAI",
+    "heading": "NDC",
+    "content": "Skip to content\nNDC\nMap\nRealWorld Simulation\nA2 Building Footprints\nCV Scan Satellite\nThermalPredict AI\nTraffic GeoAI\nNDC",
+    "overflow": 0,
+    "domReadyMs": 38,
+    "domElements": 112,
+    "findings": []
+   },
+   {
+    "path": "/local-tools/ndc-data-explorer/emissions-map",
+    "title": "NDC Data Explorer Uganda",
+    "heading": "Uganda emissions map",
+    "content": "Uganda emissions map\n\nGeolocated emission sources · 2025 · CO₂e 100-yr GWP · Climate TRACE\n\n2021\n2022\n2023\n2024\n2025\n\nSectors\n\nAgriculture\nTransportat",
+    "overflow": 0,
+    "domReadyMs": 156,
+    "domElements": 143,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/approach",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/approach",
+    "title": "Approach | SherpAI",
+    "heading": "Make the evidence inspectable.",
+    "content": "Skip to content\n\nApproach\n\nMake the evidence inspectable.\n\nDecide what the output needs to support before choosing a dataset, model or interface.\n\nAgr",
+    "overflow": 0,
+    "domReadyMs": 108,
+    "domElements": 111
+   }
+  ]
+ },
+ {
+  "url": "/approach",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/approach",
+    "title": "Approach | SherpAI",
+    "heading": "Make the evidence inspectable.",
+    "content": "Skip to content\n\nApproach\n\nMake the evidence inspectable.\n\nDecide what the output needs to support before choosing a dataset, model or interface.\n\nAgr",
+    "overflow": 0,
+    "domReadyMs": 82,
+    "domElements": 111
+   }
+  ]
+ },
+ {
+  "url": "/capabilities",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/capabilities",
+    "title": "Capabilities | SherpAI",
+    "heading": "What we can build with you.",
+    "content": "Skip to content\n\nCapabilities\n\nWhat we can build with you.\n\nStart with one decision, the evidence available and the person who will review it.\n\nFootpr",
+    "overflow": 0,
+    "domReadyMs": 108,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/capabilities",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/capabilities",
+    "title": "Capabilities | SherpAI",
+    "heading": "What we can build with you.",
+    "content": "Skip to content\n\nCapabilities\n\nWhat we can build with you.\n\nStart with one decision, the evidence available and the person who will review it.\n\nFootpr",
+    "overflow": 0,
+    "domReadyMs": 109,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/privacy",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/privacy",
+    "title": "Privacy | SherpAI",
+    "heading": "Privacy notice",
+    "content": "Skip to content\nPrivacy notice\nMAP trajectories and routing\n\nMAP reads uploaded tracks in your browser. Choosing Match to roads sends the ordered coor",
+    "overflow": 0,
+    "domReadyMs": 121,
+    "domElements": 98
+   }
+  ]
+ },
+ {
+  "url": "/privacy",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/privacy",
+    "title": "Privacy | SherpAI",
+    "heading": "Privacy notice",
+    "content": "Skip to content\nPrivacy notice\nMAP trajectories and routing\n\nMAP reads uploaded tracks in your browser. Choosing Match to roads sends the ordered coor",
+    "overflow": 0,
+    "domReadyMs": 120,
+    "domElements": 98
+   }
+  ]
+ },
+ {
+  "url": "/terms",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/terms",
+    "title": "Terms of use | SherpAI",
+    "heading": "Terms of use",
+    "content": "Skip to content\n\nDraft for review\n\nTerms of use\n\nWhere a public demo uses fictional or modeled data, its label describes how to interpret the output. ",
+    "overflow": 0,
+    "domReadyMs": 111,
+    "domElements": 97
+   }
+  ]
+ },
+ {
+  "url": "/terms",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/terms",
+    "title": "Terms of use | SherpAI",
+    "heading": "Terms of use",
+    "content": "Skip to content\n\nDraft for review\n\nTerms of use\n\nWhere a public demo uses fictional or modeled data, its label describes how to interpret the output. ",
+    "overflow": 0,
+    "domReadyMs": 113,
+    "domElements": 97
+   }
+  ]
+ },
+ {
+  "url": "/accessibility",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/accessibility",
+    "title": "Accessibility | SherpAI",
+    "heading": "Accessibility",
+    "content": "Skip to content\nAccessibility\n\nThe main navigation and preview controls work with a keyboard. Use the skip link to move to the page content. In the pr",
+    "overflow": 0,
+    "domReadyMs": 103,
+    "domElements": 96
+   }
+  ]
+ },
+ {
+  "url": "/accessibility",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/accessibility",
+    "title": "Accessibility | SherpAI",
+    "heading": "Accessibility",
+    "content": "Skip to content\nAccessibility\n\nThe main navigation and preview controls work with a keyboard. Use the skip link to move to the page content. In the pr",
+    "overflow": 0,
+    "domReadyMs": 103,
+    "domElements": 96
+   }
+  ]
+ },
+ {
+  "url": "/insights",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/insights",
+    "title": "Insights | SherpAI",
+    "heading": "Field notes on spatial evidence.",
+    "content": "Skip to content\n\nInsights\n\nField notes on spatial evidence.\n\nMethods for checking what a map or source can tell you.\n\n2026-11-22\nWhy building footprin",
+    "overflow": 0,
+    "domReadyMs": 111,
+    "domElements": 105
+   }
+  ]
+ },
+ {
+  "url": "/insights",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/insights",
+    "title": "Insights | SherpAI",
+    "heading": "Field notes on spatial evidence.",
+    "content": "Skip to content\n\nInsights\n\nField notes on spatial evidence.\n\nMethods for checking what a map or source can tell you.\n\n2026-11-22\nWhy building footprin",
+    "overflow": 0,
+    "domReadyMs": 111,
+    "domElements": 105
+   }
+  ]
+ },
+ {
+  "url": "/audiences/development",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/audiences/development",
+    "title": "For development organizations | SherpAI",
+    "heading": "For development organizations",
+    "content": "Skip to content\nFor development organizations\n\nGive program staff and local reviewers a shared way to check the data behind a decision.\n\nWhat we need\n",
+    "overflow": 0,
+    "domReadyMs": 249,
+    "domElements": 108
+   }
+  ]
+ },
+ {
+  "url": "/audiences/development",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/audiences/development",
+    "title": "For development organizations | SherpAI",
+    "heading": "For development organizations",
+    "content": "Skip to content\nFor development organizations\n\nGive program staff and local reviewers a shared way to check the data behind a decision.\n\nWhat we need\n",
+    "overflow": 0,
+    "domReadyMs": 250,
+    "domElements": 108
+   }
+  ]
+ },
+ {
+  "url": "/audiences/mapping",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/audiences/mapping",
+    "title": "For mapping and GIS teams | SherpAI",
+    "heading": "For mapping and GIS teams",
+    "content": "Skip to content\nFor mapping and GIS teams\n\nInspect candidate data alongside your reference layers and keep the decision history with the export.\n\nWhat",
+    "overflow": 0,
+    "domReadyMs": 48,
+    "domElements": 115
+   }
+  ]
+ },
+ {
+  "url": "/audiences/mapping",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/audiences/mapping",
+    "title": "For mapping and GIS teams | SherpAI",
+    "heading": "For mapping and GIS teams",
+    "content": "Skip to content\nFor mapping and GIS teams\n\nInspect candidate data alongside your reference layers and keep the decision history with the export.\n\nWhat",
+    "overflow": 0,
+    "domReadyMs": 48,
+    "domElements": 115
+   }
+  ]
+ },
+ {
+  "url": "/audiences/government",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/audiences/government",
+    "title": "For government and energy agencies | SherpAI",
+    "heading": "For government and energy agencies",
+    "content": "Skip to content\nFor government and energy agencies\n\nMake source limits and assumptions visible in a energy or infrastructure analysis.\n\nWhat we need\n\n",
+    "overflow": 0,
+    "domReadyMs": 50,
+    "domElements": 110
+   }
+  ]
+ },
+ {
+  "url": "/audiences/government",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/audiences/government",
+    "title": "For government and energy agencies | SherpAI",
+    "heading": "For government and energy agencies",
+    "content": "Skip to content\nFor government and energy agencies\n\nMake source limits and assumptions visible in a energy or infrastructure analysis.\n\nWhat we need\n\n",
+    "overflow": 0,
+    "domReadyMs": 51,
+    "domElements": 110
+   }
+  ]
+ },
+ {
+  "url": "/work/molokai-footprints",
+  "width": 390,
+  "status": 404,
+  "frames": [
+   {
+    "path": "/work/molokai-footprints",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "404",
+    "content": "Skip to content\n404\nThis page could not be found.\nSherp\nAI\n\nGeospatial & energy-data studio\n\nReviewable maps, energy evidence tools, and GIS-ready out",
+    "overflow": 0,
+    "domReadyMs": 330,
+    "domElements": 101
+   }
+  ]
+ },
+ {
+  "url": "/work/molokai-footprints",
+  "width": 1440,
+  "status": 404,
+  "frames": [
+   {
+    "path": "/work/molokai-footprints",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "404",
+    "content": "Skip to content\n404\nThis page could not be found.\nSherp\nAI\n\nGeospatial & energy-data studio\n\nReviewable maps, energy evidence tools, and GIS-ready out",
+    "overflow": 0,
+    "domReadyMs": 332,
+    "domElements": 101
+   }
+  ]
+ },
+ {
+  "url": "/work/ndc-data-explorer",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/ndc-data-explorer",
+    "title": "Energy policy data explorer | SherpAI",
+    "heading": "Energy policy data explorer",
+    "content": "Skip to content\nAll work\n\nPrototype · Energy policy\n\nEnergy policy data explorer\n\nBring emissions estimates and policy documents into one view with so",
+    "overflow": 0,
+    "domReadyMs": 66,
+    "domElements": 152
+   }
+  ]
+ },
+ {
+  "url": "/work/ndc-data-explorer",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/ndc-data-explorer",
+    "title": "Energy policy data explorer | SherpAI",
+    "heading": "Energy policy data explorer",
+    "content": "Skip to content\nAll work\n\nPrototype · Energy policy\n\nEnergy policy data explorer\n\nBring emissions estimates and policy documents into one view with so",
+    "overflow": 0,
+    "domReadyMs": 66,
+    "domElements": 152
+   }
+  ]
+ },
+ {
+  "url": "/work/thermalpredict-ai",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/thermalpredict-ai",
+    "title": "RGB-to-thermal research | SherpAI",
+    "heading": "RGB-to-thermal research",
+    "content": "Skip to content\nAll work\n\nResearch · Remote sensing\n\nRGB-to-thermal research\n\nExplore how to compare thermal images predicted from drone RGB imagery w",
+    "overflow": 0,
+    "domReadyMs": 50,
+    "domElements": 134
+   }
+  ]
+ },
+ {
+  "url": "/work/thermalpredict-ai",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/thermalpredict-ai",
+    "title": "RGB-to-thermal research | SherpAI",
+    "heading": "RGB-to-thermal research",
+    "content": "Skip to content\nAll work\n\nResearch · Remote sensing\n\nRGB-to-thermal research\n\nExplore how to compare thermal images predicted from drone RGB imagery w",
+    "overflow": 0,
+    "domReadyMs": 50,
+    "domElements": 134
+   }
+  ]
+ },
+ {
+  "url": "/work/cv-scan-satellite",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/cv-scan-satellite",
+    "title": "Satellite scanning engine | SherpAI",
+    "heading": "Satellite scanning engine",
+    "content": "Skip to content\nAll work\n\nProject reference · Image segmentation\n\nSatellite scanning engine\n\nA mapping interface for image segmentation, candidate rev",
+    "overflow": 0,
+    "domReadyMs": 48,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/work/cv-scan-satellite",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/cv-scan-satellite",
+    "title": "Satellite scanning engine | SherpAI",
+    "heading": "Satellite scanning engine",
+    "content": "Skip to content\nAll work\n\nProject reference · Image segmentation\n\nSatellite scanning engine\n\nA mapping interface for image segmentation, candidate rev",
+    "overflow": 0,
+    "domReadyMs": 47,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/work/ann-arbor-footprints",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/ann-arbor-footprints",
+    "title": "Ann Arbor footprint workflow | SherpAI",
+    "heading": "Ann Arbor footprint workflow",
+    "content": "Skip to content\nAll work\n\nIn development · Mapping and review\n\nAnn Arbor footprint workflow\n\nAdapt a building detection and review workflow to a secon",
+    "overflow": 0,
+    "domReadyMs": 46,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/work/ann-arbor-footprints",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/ann-arbor-footprints",
+    "title": "Ann Arbor footprint workflow | SherpAI",
+    "heading": "Ann Arbor footprint workflow",
+    "content": "Skip to content\nAll work\n\nIn development · Mapping and review\n\nAnn Arbor footprint workflow\n\nAdapt a building detection and review workflow to a secon",
+    "overflow": 0,
+    "domReadyMs": 48,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/work/traffic-routing",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/traffic-routing",
+    "title": "Geotraffic AI | SherpAI",
+    "heading": "Geotraffic AI",
+    "content": "Skip to content\nAll work\n\nProject reference · Transport\n\nGeotraffic AI\n\nExplore the difference between source road data and simulated route comparison",
+    "overflow": 0,
+    "domReadyMs": 50,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/work/traffic-routing",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/traffic-routing",
+    "title": "Geotraffic AI | SherpAI",
+    "heading": "Geotraffic AI",
+    "content": "Skip to content\nAll work\n\nProject reference · Transport\n\nGeotraffic AI\n\nExplore the difference between source road data and simulated route comparison",
+    "overflow": 0,
+    "domReadyMs": 51,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/work/solartrace",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/solartrace",
+    "title": "SolarTrace | SherpAI",
+    "heading": "SolarTrace",
+    "content": "Skip to content\nAll work\n\nProject reference · Energy and solar\n\nSolarTrace\n\nStudy how source records, imagery-derived candidates, and modeled PV retir",
+    "overflow": 0,
+    "domReadyMs": 55,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/work/solartrace",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work/solartrace",
+    "title": "SolarTrace | SherpAI",
+    "heading": "SolarTrace",
+    "content": "Skip to content\nAll work\n\nProject reference · Energy and solar\n\nSolarTrace\n\nStudy how source records, imagery-derived candidates, and modeled PV retir",
+    "overflow": 0,
+    "domReadyMs": 71,
+    "domElements": 124
+   }
+  ]
+ },
+ {
+  "url": "/insights/why-building-footprints-go-missing",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/insights/why-building-footprints-go-missing",
+    "title": "Why building footprints go missing | SherpAI",
+    "heading": "Why building footprints go missing",
+    "content": "Skip to content\nAll insights\n\n2026-11-22\n\nWhy building footprints go missing\n\nA practical method for working out what a gap between two building layer",
+    "overflow": 0,
+    "domReadyMs": 260,
+    "domElements": 112
+   }
+  ]
+ },
+ {
+  "url": "/insights/why-building-footprints-go-missing",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/insights/why-building-footprints-go-missing",
+    "title": "Why building footprints go missing | SherpAI",
+    "heading": "Why building footprints go missing",
+    "content": "Skip to content\nAll insights\n\n2026-11-22\n\nWhy building footprints go missing\n\nA practical method for working out what a gap between two building layer",
+    "overflow": 0,
+    "domReadyMs": 256,
+    "domElements": 112
+   }
+  ]
+ },
+ {
+  "url": "/insights/reading-energy-policy-targets",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/insights/reading-energy-policy-targets",
+    "title": "Reading energy policy targets in national plans | SherpAI",
+    "heading": "Reading energy policy targets in national plans",
+    "content": "Skip to content\nAll insights\n\n2026-11-22\n\nReading energy policy targets in national plans\n\nHow to keep a policy target, a projection and an emissions ",
+    "overflow": 0,
+    "domReadyMs": 49,
+    "domElements": 112
+   }
+  ]
+ },
+ {
+  "url": "/insights/reading-energy-policy-targets",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/insights/reading-energy-policy-targets",
+    "title": "Reading energy policy targets in national plans | SherpAI",
+    "heading": "Reading energy policy targets in national plans",
+    "content": "Skip to content\nAll insights\n\n2026-11-22\n\nReading energy policy targets in national plans\n\nHow to keep a policy target, a projection and an emissions ",
+    "overflow": 0,
+    "domReadyMs": 49,
+    "domElements": 112
+   }
+  ]
+ }
+]
