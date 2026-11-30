@@ -28,7 +28,10 @@ import { RealityControls, CameraRigControls } from "./reality-controls";
 import { PlaceLabels } from "./place-labels";
 import type { ScenePlace, ScreenPlace } from "./places";
 import { Minimap } from "./minimap";
-import { defaultLayers, type Quality } from "./render";
+import { validationLayers, type ValidationLayer } from "./spatial-diagnostics";
+import { VehicleAudio } from "./vehicle-audio";
+import { playerVehicles } from "./player-vehicle";
+import { defaultLayers, realityProfile, type Quality } from "./render";
 import { streetLayers, type StreetLayer } from "./street-inventory";
 import { ObjectInspector } from "./object-inspector";
 import { nearestSceneObject, type SceneObject } from "./scene-object";
@@ -40,8 +43,8 @@ import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
 const start: Place = { at: campus, name: "Ann Arbor, Michigan" };
-const modes: Mode[] = ["Overview", "Drone", "Walk", "Drive", "Navigate"];
-type ManualMode = "Drone" | "Walk" | "Drive";
+const modes: Mode[] = ["Drive", "Drone", "Overview", "Navigate"];
+type ManualMode = "Drone" | "Drive";
 const movementRates = [0.5, 1, 1.5, 2];
 const guide: Record<Mode, string> = {
   Overview: "Drag to orbit · scroll to zoom · shift-drag to pan",
@@ -92,6 +95,40 @@ function SimulationDesk({
   const active = activePath === "/maps/realworld-simulation";
   const [paused, setPaused] = useState(false);
   const [hour, setHour] = useState(14);
+  const audio = useRef<VehicleAudio | null>(null);
+  const [audioOn, setAudioOn] = useState(false);
+  const [audioIssue, setAudioIssue] = useState("");
+  async function toggleAudio(enabled: boolean) {
+    setAudioIssue("");
+    if (!enabled) {
+      audio.current?.close();
+      audio.current = null;
+      setAudioOn(false);
+      return;
+    }
+    let system: VehicleAudio | null = null;
+    try {
+      system = new VehicleAudio();
+      audio.current = system;
+      await system.start();
+      if (audio.current === system) setAudioOn(true);
+    } catch {
+      system?.close();
+      audio.current = null;
+      setAudioOn(false);
+      setAudioIssue("Audio is unavailable on this device.");
+    }
+  }
+  useEffect(
+    () => () => {
+      audio.current?.close();
+      audio.current = null;
+    },
+    [],
+  );
+  const [seasonDay, setSeasonDay] = useState(172);
+  const [vehicleId, setVehicleId] =
+    useState<(typeof playerVehicles)[number]["id"]>("sedan");
   const [daylightCycle, setDaylightCycle] = useState(false);
   const [weather, setWeather] = useState<
     "clear" | "overcast" | "rain" | "snow"
@@ -134,14 +171,18 @@ function SimulationDesk({
     setInspectorOpen(true);
   }, []);
   const [world, setWorld] = useState<World>();
+  const [validation, setValidation] = useState<ValidationLayer>("Off");
+  useEffect(() => {
+    engine.current?.showValidation(overlays ? validation : "Off");
+  }, [validation, world, overlays]);
   const [location, setLocation] = useState(initial.location),
     [activeName, setActiveName] = useState(initial.location.name);
   const [radius, setRadius] = useState<Radius>(initial.radius),
-    [mode, setMode] = useState<Mode>("Overview");
+    [mode, setMode] = useState<Mode>("Drive");
   const [graphics, setGraphics] = useState<Quality>("Balanced"),
     [details, setDetails] = useState(true);
   const [layers, setLayers] = useState(defaultLayers);
-  const [camera, setCamera] = useState("Orbit"),
+  const [camera, setCamera] = useState("Chase"),
     [hud, setHud] = useState<Snapshot>();
   const [message, setMessage] = useState(
       "Preparing the geographic reconstruction…",
@@ -158,8 +199,26 @@ function SimulationDesk({
     [rate, setRate] = useState(1);
   const [movementSpeed, setMovementSpeed] = useState<
     Record<ManualMode, number>
-  >({ Drone: 1, Walk: 1, Drive: 1 });
-  const motion = mode === "Drone" || mode === "Walk" || mode === "Drive";
+  >({ Drone: 1, Drive: 1 });
+  useEffect(() => {
+    const sync = () =>
+      audio.current?.setActive(
+        audioOn && active && !paused && mode === "Drive" && !document.hidden,
+      );
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [active, audioOn, paused, mode]);
+  useEffect(() => {
+    if (audioOn && hud?.vehicle)
+      audio.current?.update(
+        vehicleId,
+        hud.kmh,
+        hud.vehicle.gear,
+        weather === "rain",
+      );
+  }, [audioOn, hud, vehicleId, weather]);
+  const motion = mode === "Drone" || mode === "Drive";
   const movementRate = motion ? movementSpeed[mode] : 1;
   const trip = routes[choice];
   const sceneName = useRef(initial.location.name);
@@ -307,8 +366,16 @@ function SimulationDesk({
     engine.current?.settings(graphics, details, false);
   }, [graphics, details]);
   useEffect(() => {
-    engine.current?.setEnvironment(weather, hour, perception && overlays);
-  }, [weather, hour, perception, overlays]);
+    engine.current?.setEnvironment(
+      weather,
+      hour,
+      perception && overlays,
+      seasonDay,
+    );
+  }, [weather, hour, perception, overlays, seasonDay]);
+  useEffect(() => {
+    engine.current?.setPlayerVehicle(vehicleId);
+  }, [vehicleId]);
   useEffect(() => {
     engine.current?.setSceneOverlays(overlays);
   }, [overlays]);
@@ -589,11 +656,13 @@ function SimulationDesk({
           setInspectorOpen(true);
         }}
         data-capture-image={
-          graphics === "Reality View" ? hud?.capture?.imagery : undefined
+          realityProfile(graphics) ? hud?.capture?.imagery : undefined
         }
         data-capture-points={
-          graphics === "Reality View" ? hud?.capture?.points : undefined
+          realityProfile(graphics) ? hud?.capture?.points : undefined
         }
+        data-player-model={mode === "Drive" ? hud?.vehicle?.model : undefined}
+        data-player-asset={mode === "Drive" ? hud?.vehicle?.asset : undefined}
         data-ready={!!world}
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
@@ -820,6 +889,48 @@ function SimulationDesk({
           <details className="rw-card rw-settings rw-scenario" open>
             <summary>Scenario controls</summary>
             <div>
+              {mode === "Drive" && (
+                <label className="rw-select-row">
+                  Vehicle
+                  <select
+                    aria-label="Player vehicle"
+                    value={vehicleId}
+                    onChange={(e) =>
+                      setVehicleId(e.target.value as typeof vehicleId)
+                    }
+                  >
+                    {playerVehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {mode === "Drive" && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={audioOn}
+                    onChange={(e) => void toggleAudio(e.target.checked)}
+                  />{" "}
+                  Vehicle audio
+                </label>
+              )}
+              {audioIssue && <small role="status">{audioIssue}</small>}
+              <label className="rw-select-row">
+                Solar date
+                <select
+                  aria-label="Solar date"
+                  value={seasonDay}
+                  onChange={(e) => setSeasonDay(Number(e.target.value))}
+                >
+                  <option value={79}>March 20</option>
+                  <option value={172}>June 21</option>
+                  <option value={265}>September 22</option>
+                  <option value={355}>December 21</option>
+                </select>
+              </label>
               <label className="rw-select-row">
                 Weather
                 <select
@@ -836,7 +947,7 @@ function SimulationDesk({
               </label>
               <label className="rw-field">
                 <span className="rw-timeline-label">
-                  <span>Time of day</span>
+                  <span>Local solar time</span>
                   <output>
                     {String(Math.floor(hour)).padStart(2, "0")}:
                     {String(Math.floor((hour % 1) * 60)).padStart(2, "0")}
@@ -1249,6 +1360,12 @@ function SimulationDesk({
                 <strong>{Math.round(hud.kmh)}</strong>
                 <span>km/h</span>
               </div>
+              {mode === "Drive" && hud.vehicle && (
+                <div>
+                  <strong>{hud.vehicle.gear}</strong>
+                  <span>gear</span>
+                </div>
+              )}
               {mode === "Drone" && (
                 <div>
                   <strong>{Math.round(hud.agl)}</strong>
@@ -1263,6 +1380,12 @@ function SimulationDesk({
                 <strong>{Math.round(hud.distanceM)}</strong>
                 <span>m travelled</span>
               </div>
+              {mode === "Drive" && hud.vehicle?.speedLimitKmh && (
+                <div>
+                  <strong>{Math.round(hud.vehicle.speedLimitKmh)}</strong>
+                  <span>km/h limit</span>
+                </div>
+              )}
               {mode === "Drone" && (
                 <div>
                   <strong>{hud.verticalSpeed.toFixed(1)}</strong>
@@ -1345,7 +1468,7 @@ function SimulationDesk({
                 ["KeyA", "←"],
                 ["KeyS", "↓"],
                 ["KeyD", "→"],
-                ["Space", mode === "Walk" ? "Jump" : "Brake"],
+                ["Space", "Brake"],
               ]
           ).map(([code, text]) => (
             <button
@@ -1392,6 +1515,30 @@ function SimulationDesk({
       <details className="rw-card rw-credits">
         <summary>Data &amp; performance</summary>
         <div>
+          {world && (
+            <label className="rw-select-row">
+              Spatial validation
+              <select
+                aria-label="Spatial validation"
+                disabled={!overlays}
+                value={validation}
+                onChange={(e) =>
+                  setValidation(e.target.value as ValidationLayer)
+                }
+              >
+                {validationLayers.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {world && validation === "Surveyed bridge profiles" && (
+            <p>
+              {world.roads.filter((r) => r.deckProfile).length} surveyed bridge
+              spans in this window. USGS Washtenaw 2016 lidar, with estimated
+              approaches.
+            </p>
+          )}
           {world && hud && (
             <p aria-label="Population data source">
               {population.enabled
@@ -1412,16 +1559,19 @@ function SimulationDesk({
               {hud.population.lastUpdate !== null &&
                 ` Last successful bus update ${new Date(hud.population.lastUpdate).toLocaleTimeString()} (${hud.population.age} s ago).`}
               {hud.population.historical > 0 &&
-                " Road weights use MDOT 2025 annual daily counts, retrieved Nov 29, 2026."}
-              {" "}<a href="/realworld/mobility/SOURCES.md">Actor models and licenses</a>
+                " Road weights use MDOT 2025 annual daily counts, retrieved Nov 29, 2026."}{" "}
+              <a href="/realworld/mobility/SOURCES.md">
+                Actor models and licenses
+              </a>
             </p>
           )}
           {world && (
             <p>
               {dataLabel[world.source]} ·{" "}
-              {world.originElevation === null
-                ? "Flat ground fallback"
-                : "Terrain Tiles elevation"}
+              {world.elevationSource ??
+                (world.originElevation === null
+                  ? "Flat ground fallback"
+                  : "Terrain Tiles elevation")}
               {world.truncated ? " · Inventory capped" : ""}
               {world.missing ? " · Some map tiles unavailable" : ""}
               {world.quality.rejected > 0 &&
@@ -1432,12 +1582,14 @@ function SimulationDesk({
           )}
           {world && (
             <p>
+              {world.signs.length} mapped façade names ·{" "}
+              {world.counts.pavedJunctions} paved junctions ·{" "}
               {world.counts.mappedHeights} tagged heights ·{" "}
               {world.counts.lidarHeights} lidar-derived ·{" "}
               {world.counts.estimatedHeights} estimated or unspecified
             </p>
           )}
-          {graphics === "Reality View" && hud?.capture && (
+          {realityProfile(graphics) && hud?.capture && (
             <div className="rw-capture-info">
               <strong>Historical survey coverage</strong>
               <p>
@@ -1476,9 +1628,18 @@ function SimulationDesk({
           )}
           {hud && (
             <p>
-              {Math.round(hud.fps)} fps · p95 {hud.p95.toFixed(1)} ms ·{" "}
-              {hud.drawCalls} draws · {hud.triangles.toLocaleString()} triangles
-              · {hud.objects} GPU geometries
+              {Math.round(hud.fps)} fps · p95 {hud.p95.toFixed(1)} ms · median{" "}
+              {hud.medianMs.toFixed(1)} ms · p99 {hud.p99.toFixed(1)} ms · 1%
+              low {hud.lowFps.toFixed(1)} fps · {hud.stepMs.toFixed(2)} ms
+              dynamics per drawn frame · {hud.drawCalls} draws ·{" "}
+              {hud.triangles.toLocaleString()} triangles · {hud.objects} GPU
+              geometries · {hud.textures} GPU textures
+              {graphics === "Reality+" &&
+                ` · ${hud.skyline.buildings} distant buildings in ${hud.skyline.loaded} chunks · ${hud.skyline.pending} requests · ${hud.skyline.cached} cached`}
+              {hud.vehicle &&
+                ` · ${hud.vehicle.model} model ${hud.vehicle.asset} · ${hud.vehicle.surface} · grade ${hud.vehicle.gradePercent.toFixed(1)}%`}
+              {hud.vehicle?.trailerAngle != null &&
+                ` · articulation ${Math.round(hud.vehicle.trailerAngle)}°`}
             </p>
           )}
           {world && (
@@ -1518,8 +1679,11 @@ function SimulationDesk({
             </p>
           )}
           <p>
-            Weather, daylight, road users, signal timing and perception overlays
-            are simulated.{" "}
+            <a href="/realworld/capture/campus-facades-license.txt">
+              Campus façade photography · w_lemay, CC BY-SA 2.0
+            </a>
+            . Weather, daylight, road users, signal timing and perception
+            overlays are simulated.{" "}
             <a href="https://polyhaven.com/a/asphalt_04">Poly Haven asphalt</a>{" "}
             (CC0). Central Ann Arbor imagery is a historical{" "}
             <a href="https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer">
@@ -1528,8 +1692,8 @@ function SimulationDesk({
             aerial photograph.
           </p>
           <p>
-            Illustrative façades, markings and street fixtures. Mapped objects
-            use recorded locations.{" "}
+            Façades, sign designs and street markings are illustrative. Signs
+            use mapped names. Mapped objects use recorded locations.{" "}
             <a href="/realworld/OPEN_GEO_WORLD_LICENSE.txt">
               OpenGeoWorld license
             </a>

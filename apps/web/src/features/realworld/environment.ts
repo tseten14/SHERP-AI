@@ -5,17 +5,37 @@ export type SceneEnvironment = {
   hour: number;
   weather: Weather;
   perception: boolean;
+  latitude?: number;
+  dayOfYear?: number;
 };
 
-// Scenario time uses an illustrative 06:00 sunrise and 18:00 sunset. There is
-// no observation date, solar ephemeris, or meteorological feed attached to it.
-export function daylight(hour: number) {
-  const angle = ((hour - 6) / 12) * Math.PI;
-  const elevation = Math.sin(angle);
+/** Solar hour angle is measured from local apparent noon, independent of civil time zones.
+ * Fractional-year declination approximation from NOAA's General Solar Position Calculations.
+ * The light points east/up/south in the local rendering frame. */
+export function daylight(hour: number, latitude = 42.28, dayOfYear = 172) {
+  const rad = Math.PI / 180;
+  const phi = latitude * rad,
+    hourAngle = (hour - 12) * 15 * rad;
+  const yearAngle = (2 * Math.PI * (dayOfYear - 1)) / 365;
+  const declination =
+    0.006918 -
+    0.399912 * Math.cos(yearAngle) +
+    0.070257 * Math.sin(yearAngle) -
+    0.006758 * Math.cos(2 * yearAngle) +
+    0.000907 * Math.sin(2 * yearAngle) -
+    0.002697 * Math.cos(3 * yearAngle) +
+    0.00148 * Math.sin(3 * yearAngle);
+  const cd = Math.cos(declination),
+    sd = Math.sin(declination);
+  const y = Math.sin(phi) * sd + Math.cos(phi) * cd * Math.cos(hourAngle);
   return {
-    direction: new THREE.Vector3(Math.cos(angle), elevation, -0.32).normalize(),
-    illumination: THREE.MathUtils.smoothstep(elevation, -0.15, 0.45),
-    warmth: 1 - THREE.MathUtils.smoothstep(Math.abs(elevation), 0.04, 0.45),
+    direction: new THREE.Vector3(
+      -cd * Math.sin(hourAngle),
+      y,
+      Math.sin(phi) * cd * Math.cos(hourAngle) - Math.cos(phi) * sd,
+    ),
+    illumination: THREE.MathUtils.smoothstep(y, -0.12, 0.36),
+    warmth: 1 - THREE.MathUtils.smoothstep(Math.abs(y), 0.025, 0.42),
   };
 }
 
@@ -24,6 +44,9 @@ export class Atmosphere {
   readonly sun = new THREE.DirectionalLight();
   readonly horizon = new THREE.Color();
   private readonly direction = new THREE.Vector3();
+  get solarHeight() {
+    return this.direction.y;
+  }
   private readonly focus = new THREE.Vector3();
   private readonly skyMaterial = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -95,8 +118,16 @@ export class Atmosphere {
     this.sun.shadow.bias = -0.00035;
   }
 
-  set({ hour, weather }: SceneEnvironment, fog: THREE.Fog, range: number) {
-    const { direction, illumination, warmth } = daylight(hour);
+  set(
+    { hour, weather, latitude, dayOfYear }: SceneEnvironment,
+    fog: THREE.Fog,
+    range: number,
+  ) {
+    const { direction, illumination, warmth } = daylight(
+      hour,
+      latitude,
+      dayOfYear,
+    );
     const cover = { clear: 0, overcast: 0.78, rain: 0.94, snow: 0.85 }[weather];
     this.skyMaterial.uniforms.day.value = illumination;
     this.skyMaterial.uniforms.coverage.value = cover;
@@ -113,7 +144,11 @@ export class Atmosphere {
     this.sun.color.set("#fff2da").lerp(this.warm, warmth);
     this.skyMaterial.uniforms.lightColor.value.copy(this.sun.color);
     this.skyMaterial.uniforms.sunStrength.value = (1 - cover) * illumination;
-    this.sun.intensity = 2.25 * illumination * (1 - cover * 0.87);
+    this.sun.intensity =
+      2.25 *
+      illumination *
+      (1 - cover * 0.87) *
+      THREE.MathUtils.smoothstep(direction.y, -0.01, 0.08);
     this.hemisphere.color
       .set("#7194ad")
       .lerp(new THREE.Color("#dcebf1"), illumination);

@@ -1,4 +1,5 @@
 // Terrarium decode and adjacent-tile interpolation adapted from OpenGeoWorld data.js (MIT).
+import { regionalElevation } from "./regional-elevation";
 import { frame, tilePixel, tilesFor, type Coord, type Tile } from "./geo";
 
 const pixels = 256;
@@ -64,6 +65,9 @@ export async function elevation(
   radius: number,
   signal: AbortSignal,
 ) {
+  const regional = await regionalElevation(center,radius,signal).catch(() => undefined);
+  if(regional) return regional;
+  signal.throwIfAborted();
   const local = frame(center);
   const bounds = local.bounds(radius + 20);
   let zoom = radius > 1000 ? 14 : 15;
@@ -81,7 +85,7 @@ export async function elevation(
   }
   // A partially loaded DEM is flattened rather than introducing cliffs between missing tiles.
   if (tiles.size !== pending.length || !tiles.size)
-    return { at: () => 0, origin: null };
+    return { at: () => 0, origin: null, source:"Flat ground fallback" as const };
   const count = 2 ** zoom;
   const pixel = (x: number, y: number, fallback: number) => {
     const fx = Math.floor(x / pixels);
@@ -109,7 +113,7 @@ export async function elevation(
   const origin = read(...center);
   return {
     at: (x: number, z: number) => read(...local.toGeo(x, z)) - origin,
-    origin,
+    origin, source:"Terrain Tiles elevation" as const,
   };
 }
 

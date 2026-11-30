@@ -28,7 +28,7 @@ Run `npm run dev:local` from the repository root and open `/map` to initialize t
 
 ## RealWorld Simulation
 
-Open `/maps/realworld-simulation` for the separate 3D world, with Overview, Drone, Walk, Drive and Navigate modes. [Run instructions, architecture and verification](docs/REALWORLD_SIMULATION.md)
+Open `/maps/realworld-simulation` to start driving in the shared map workspace. Choose from 14 vehicle classes, fly a drone, switch to Overview or use Navigate. Reality+ adds surveyed Ann Arbor bridge profiles, photographic landmark details and a streamed skyline. [Reality+ engineering report and comparisons](docs/reality-plus/README.md) · [Run instructions](docs/REALWORLD_SIMULATION.md)
 
 ## Companion tools
 

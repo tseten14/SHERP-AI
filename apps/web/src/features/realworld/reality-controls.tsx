@@ -1,4 +1,4 @@
-import { quality, type Quality } from "./render";
+import { quality, realityProfile, type Quality } from "./render";
 import type { Place } from "@/components/navigation/routes";
 
 const landmarks: Place[] = [
@@ -8,6 +8,10 @@ const landmarks: Place[] = [
   { name: "Church Street parking deck", at: [-83.734195, 42.275914] },
   { name: "Kelsey Museum", at: [-83.741394, 42.276744] },
   { name: "Burns Park neighborhood", at: [-83.72975, 42.26685] },
+  { name: "Michigan Stadium", at: [-83.74869, 42.26581] },
+  { name: "Huron River · Broadway Bridge", at: [-83.74462, 42.28944] },
+  { name: "I-94 · State Street interchange", at: [-83.7393, 42.23825] },
+  { name: "West Park", at: [-83.75717, 42.28305] },
   { name: "Fourth Avenue and Huron", at: [-83.7471, 42.28155] },
 ];
 
@@ -42,7 +46,7 @@ export function RealityControls({
           ))}
         </select>
       </label>
-      {profile === "Reality View" && (
+      {realityProfile(profile) && (
         <label className="rw-select-row">
           Ann Arbor scenes
           <select
@@ -60,7 +64,7 @@ export function RealityControls({
           </select>
         </label>
       )}
-      {profile === "Reality View" && (
+      {realityProfile(profile) && (
         <small className="rw-surface-note">
           {surveyImage ? "2022 aerial imagery" : "Mapped surfaces"} ·
           Illustrative façades

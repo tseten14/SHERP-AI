@@ -23,6 +23,26 @@ function elevation(heights: Int16Array, window: Window, x: number, z: number) {
   );
 }
 
+// Both the visual horizon and its building foundations use the same blended DEM.
+function contextFloor(heights: Int16Array, w: Window, active: SurfaceGrid) {
+  const datum = elevation(heights, w, 0, 0);
+  return (x: number, z: number) => {
+    const edgeX = clamp(x, -active.size, active.size),
+      edgeZ = clamp(z, -active.size, active.size);
+    const outside = Math.hypot(x - edgeX, z - edgeZ);
+    if (outside === 0) return surfaceAt(active, x, z);
+    const y = elevation(heights, w, x, z) - datum;
+    if (outside >= 100) return y;
+    const t = outside / 100;
+    return (
+      y +
+      (surfaceAt(active, edgeX, edgeZ) -
+        (elevation(heights, w, edgeX, edgeZ) - datum)) *
+        (1 - t * t * (3 - 2 * t))
+    );
+  };
+}
+
 // Include the active DEM's exact boundary vertices, including when its extent crosses the photo edge.
 function axis(lo: number, hi: number, grid: SurfaceGrid) {
   const points = new Set([lo, hi]);
@@ -45,7 +65,7 @@ export function terrainContextMesh(
   const w = orthoWindow(center),
     xs = axis(w.sw[0], w.ne[0], active),
     zs = axis(w.ne[1], w.sw[1], active);
-  const datum = elevation(heights, w, 0, 0);
+  const floor = contextFloor(heights, w, active);
   const positions: number[] = [],
     indices: number[] = [];
   const color = new THREE.Color("#4a5038"),
@@ -53,20 +73,7 @@ export function terrainContextMesh(
   const radius = active.size;
   for (const z of zs)
     for (const x of xs) {
-      const edgeX = clamp(x, -radius, radius),
-        edgeZ = clamp(z, -radius, radius);
-      const outside = Math.hypot(x - edgeX, z - edgeZ);
-      let y = elevation(heights, w, x, z) - datum;
-      // Two DEMs may use different sampling or a different vertical datum. Match the active
-      // perimeter exactly and ease its local correction out across the first 100 metres.
-      if (outside < 100) {
-        const t = outside / 100;
-        y +=
-          (surfaceAt(active, edgeX, edgeZ) -
-            (elevation(heights, w, edgeX, edgeZ) - datum)) *
-          (1 - t * t * (3 - 2 * t));
-      }
-      positions.push(x, y, z);
+      positions.push(x, floor(x, z), z);
       colors.push(color.r, color.g, color.b);
     }
   for (let row = 0; row < zs.length - 1; row++)
@@ -96,6 +103,7 @@ export class TerrainContext {
   private heights?: Int16Array;
   private center?: Coord;
   private grid?: SurfaceGrid;
+  private receiveFloor?: (floor?: (x: number, z: number) => number) => void;
   private loading?: AbortController;
   private enabled = true;
   private inside = false;
@@ -109,7 +117,13 @@ export class TerrainContext {
     this.mesh.visible = false;
   }
 
-  setWindow(center: Coord, grid: SurfaceGrid) {
+  setWindow(
+    center: Coord,
+    grid: SurfaceGrid,
+    onFloor?: (floor?: (x: number, z: number) => number) => void,
+  ) {
+    this.receiveFloor = onFloor;
+    this.receiveFloor?.();
     this.center = center;
     this.grid = grid;
     const { sw, ne } = orthoWindow(center);
@@ -134,6 +148,9 @@ export class TerrainContext {
     if (this.heights) {
       if (!this.mesh.geometry.index) {
         this.mesh.geometry.dispose();
+        this.receiveFloor?.(
+          contextFloor(this.heights, orthoWindow(this.center), this.grid),
+        );
         this.mesh.geometry = terrainContextMesh(
           this.center,
           this.grid,

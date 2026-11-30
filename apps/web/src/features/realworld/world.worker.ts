@@ -1,3 +1,7 @@
+import {
+  loadBuildingEvidence,
+  withBuildingEvidence,
+} from "./building-evidence";
 import type { InventoryQuality } from "./validate-inventory";
 import { sceneObjects, type SceneObject } from "./scene-object";
 import { elevation, surfaceAt } from "./terrain";
@@ -13,6 +17,7 @@ export type World = ReturnType<typeof geometry> & {
   radius: Radius;
   source: Source;
   originElevation: number | null;
+  elevationSource?: string;
   truncated: boolean;
   missing: number;
   acquireMs: number;
@@ -40,21 +45,23 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
   try {
     const start = performance.now();
     scope.postMessage({ id, progress: "Loading geographic layers…" });
-    const [data, ground] = await Promise.all([
+    const [data, ground, evidence] = await Promise.all([
       inventory(center, radius, signal),
       elevation(center, radius, terrainSignal).catch(() => ({
         at: () => 0,
-        origin: null,
+        origin: null, source:"Flat ground fallback",
       })),
+      loadBuildingEvidence(center, radius),
     ]);
     signal.throwIfAborted();
     const acquired = performance.now();
     scope.postMessage({ id, progress: "Building terrain and city geometry…" });
-    const result = geometry(center, radius, data.features, ground.at);
+    const features = withBuildingEvidence(data.features, evidence);
+    const result = geometry(center, radius, features, ground.at, ground.origin !== null);
     const world = {
       ...result,
       objects: sceneObjects(
-        data.features,
+        features,
         center,
         radius,
         (x, z) => surfaceAt(result.grid, x, z),
@@ -70,6 +77,7 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
       source: data.source,
       quality: data.quality ?? { rejected: 0, duplicates: 0 },
       originElevation: ground.origin,
+      elevationSource: ground.source,
       truncated: data.truncated,
       missing: data.missing ?? 0,
       acquireMs: acquired - start,

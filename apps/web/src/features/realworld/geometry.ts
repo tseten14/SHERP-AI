@@ -7,8 +7,19 @@ import volumes from "./traffic-volumes.json";
 import { parseSpeedLimit } from "./population";
 import { drapeTriangle, walkFinish, type Paving } from "./ground-mesh";
 import { streetModel } from "./street-models";
+import { placeSigns } from "./place-signs";
+import { bridgeDeck, supportedDeckWidth } from "./bridge-decks";
+import { pavedJunctions } from "./street-junctions";
 import { clipRoute } from "./streaming";
 import { scenePlaces } from "./places";
+import {
+  atlasUv,
+  type PhotoQuad,
+  burtonTower,
+  burtonHeight,
+  isAngellPortico,
+  angellPortico,
+} from "./campus-landmarks";
 import { Color, ShapeUtils, Vector2 } from "three";
 import {
   annArbor,
@@ -20,6 +31,7 @@ import {
   type WorldFeature,
   type XY,
 } from "./geo";
+import { MappedFrontages, shopfront } from "./mapped-frontages";
 import { MappedEntrances } from "./entrances";
 import { turnArrows } from "./lane-guidance";
 import {
@@ -50,6 +62,8 @@ type Kind =
   | "walls"
   | "walls-house"
   | "walls-civic"
+  | "landmark-architecture"
+  | "landmark-photo"
   | "facade-trim"
   | "walls-urban"
   | "walls-stone"
@@ -73,6 +87,7 @@ export type MeshData = {
   depth: Float32Array;
 };
 export type Collider = {
+  sourceId?: string;
   rings: XY[][];
   bottom: number;
   top: number;
@@ -102,7 +117,9 @@ export type Road = {
   width?: number;
   lanes?: number;
   oneway?: -1 | 0 | 1;
+  surface?: string;
   deck?: number;
+  deckProfile?: number[];
   layer?: number;
   bridge?: boolean;
 };
@@ -250,9 +267,11 @@ export function geometry(
   radius: Radius,
   features: WorldFeature[],
   dem: (x: number, z: number) => number,
+  hasTerrain = true,
 ) {
   const project = frame(center);
   const closures = localAdvisories(center, Date.now());
+  const frontages = new MappedFrontages(features, project.toLocal);
   const entrances = new MappedEntrances(features, project.toLocal, radius);
   const inAnnArbor = annArbor(project.bounds(radius));
   const steps = Math.min(160, Math.ceil((radius * 2) / 7));
@@ -522,9 +541,14 @@ export function geometry(
               ? laneCount
               : undefined;
           const width = roadWidth(f, tags);
+          const deck =
+            bridge && hasTerrain
+              ? bridgeDeck(p.id, project.toLocal, yAt, radius, retained)
+              : undefined;
+          const pavementHeight = (at: XY) => (deck ? deck(at) : yAt(...at));
           const crossing = cls === "crossing";
           const surface = (at: XY) =>
-            yAt(...at) + (crossing ? 0.14 : drive ? 0.075 : 0.12);
+            pavementHeight(at) + (crossing ? 0.14 : drive ? 0.075 : 0.12);
           const finish = walkFinish(tags.surface ?? "", cls, drive);
           // A crossing centreline is a walking link. Its mapped width alone
           // does not imply a solid band of paint across the asphalt.
@@ -536,9 +560,51 @@ export function geometry(
               finish === "gravel" ? gravel : drive ? pavement : sidewalk,
               (at) => get(finish, at),
               false,
-              drive ? roadSurface : walkSurface,
+              deck ? tri : drive ? roadSurface : walkSurface,
               drive && finish === "road" ? lanes : 0,
             );
+          if (deck) {
+            // Exposed edge and underside are illustrative structural thickness.
+            const girder = new Color("#828784");
+            const slabWidth = supportedDeckWidth(p.id, width);
+            const margin = (slabWidth - width) / 2;
+            for (const side of [-1, 1]) {
+              const edge = offsetLine(points, side * slabWidth * 0.5);
+              if (margin > 0.18) {
+                const shoulder = offsetLine(
+                  points,
+                  side * (width / 2 + margin / 2),
+                );
+                ribbon(
+                  shoulder,
+                  margin + 0.03,
+                  (at) => deck(at) + 0.13,
+                  sidewalk,
+                  (at) => get("concrete", at),
+                );
+              }
+              for (let i = 1; i < edge.length; i++) {
+                const a = edge[i - 1],
+                  b = edge[i],
+                  ya = deck(a) + 0.13,
+                  yb = deck(b) + 0.13;
+                const pa: Point = [a[0], ya, a[1]],
+                  pb: Point = [b[0], yb, b[1]],
+                  qa: Point = [a[0], ya - 0.48, a[1]],
+                  qb: Point = [b[0], yb - 0.48, b[1]];
+                const batch = get("concrete", a);
+                tri(batch, pa, pb, qb, girder);
+                tri(batch, pa, qb, qa, girder);
+              }
+            }
+            ribbon(
+              points,
+              slabWidth,
+              (at) => deck(at) - 0.48,
+              girder,
+              (at) => get("concrete", at),
+            );
+          }
           if (crossing) {
             streetCounts.traffic++;
             if (/^zebra(?:$|:)/.test(tags["crossing:markings"] ?? "")) {
@@ -560,7 +626,7 @@ export function geometry(
                     crossStripe,
                     (pt) => get("traffic", pt),
                     false,
-                    markings,
+                    deck ? tri : markings,
                   );
                 }
                 offset = Math.max(0, offset - length);
@@ -597,7 +663,7 @@ export function geometry(
                 centerline && inAnnArbor ? stripe : crossStripe,
                 (at) => get("marking", at),
                 !centerline,
-                markings,
+                deck ? tri : markings,
               );
             }
           }
@@ -627,7 +693,7 @@ export function geometry(
                   (at) => surface(at) + 0.045,
                   crossStripe,
                   undefined,
-                  markings,
+                  deck ? tri : markings,
                 );
             }
           }
@@ -673,12 +739,16 @@ export function geometry(
             backwardLanes: Number(tags["lanes:backward"]) || undefined,
             turns: tags["turn:lanes"],
             roundabout: tags.junction === "roundabout",
-            points: retained,
+            points: deck ? points : retained,
+            ...(deck
+              ? { deckProfile: points.map((at) => deck(at) - yAt(...at)) }
+              : {}),
             drive,
             kind: cls,
             width,
             lanes,
             oneway,
+            surface: tags.surface,
             deck: 0,
             layer: Number(tags.layer) || 0,
             bridge,
@@ -772,10 +842,50 @@ export function geometry(
       const footprint = Math.abs(area(outer));
       if (footprint < 2) continue;
       const base = clamp(Number(p.base_m) || 0, 0, 450);
+      let landmarkPaint:
+        ((a: Point, b: Point, c: Point, hex: string) => void) | undefined;
+      let photo: PhotoQuad | undefined;
+      if (p.landmark) {
+        const photos = get("landmark-photo", centerLocal),
+          white = new Color(0xffffff);
+        photo = (p, q, r, s, patch, rect = [0, 0, 1, 1]) => {
+          const [l, b, u, t] = rect,
+            lb = atlasUv(patch, l, b),
+            rb = atlasUv(patch, u, b),
+            rt = atlasUv(patch, u, t),
+            lt = atlasUv(patch, l, t);
+          tri(photos, p, q, r, white, [...lb, ...rb, ...rt]);
+          tri(photos, p, r, s, white, [...lb, ...rt, ...lt]);
+        };
+        const batch = get("landmark-architecture", centerLocal);
+        landmarkPaint = (a, b, c, hex) => {
+          let color = modelPaint.get(hex);
+          if (!color) {
+            color = new Color(hex);
+            modelPaint.set(hex, color);
+          }
+          tri(batch, a, b, c, color);
+        };
+        if (p.landmark === "Burton Memorial Tower") {
+          const bottom = yAt(...centerLocal);
+          burtonTower(outer, bottom, landmarkPaint, photo);
+          colliders.push({
+            sourceId: p.id,
+            rings,
+            bottom: bottom - 5,
+            top: bottom + burtonHeight,
+          });
+          mappedHeights++;
+          buildings++;
+          continue;
+        }
+      }
       const surveyedHeight =
         !base &&
         rings.length === 1 &&
-        p.height_basis === "Estimated from footprint area"
+        (p.height_basis === "Estimated from footprint area" ||
+          p.height_basis === "Estimated from OSM levels" ||
+          /USGS lidar/i.test(p.height_basis ?? ""))
           ? measuredCeiling(p.id, outer, center)
           : undefined;
       const total = clamp(
@@ -812,7 +922,14 @@ export function geometry(
               parseFloat(tags["roof:height"] ?? ""),
             ));
       const eaves = bottom + height - profile.rise;
-      const material = tags["building:material"] ?? "";
+      const levels = Number(tags["building:levels"]);
+      const floorHeight =
+        Number.isInteger(levels) && levels > 0 && levels <= 100
+          ? clamp((height - profile.rise) / levels, 2.5, 5.5)
+          : 3;
+      const material =
+        tags["building:material"] ??
+        (p.landmark === "Angell Hall" ? "limestone" : "");
       const face =
         /^(industrial|warehouse|hangar|manufacture|factory)$/.test(cls) ||
         /^(metal|metal_sheet|steel)$/.test(material)
@@ -832,6 +949,12 @@ export function geometry(
                   : civic
                     ? "walls-civic"
                     : "walls";
+      const retailFront =
+        !base &&
+        !tags["building:part"] &&
+        !tags.amenity &&
+        (/^(commercial|retail|supermarket|mixed_use)$/.test(cls) ||
+          Boolean(tags.shop && tags.shop !== "no"));
       const walls = get(face, centerLocal),
         tops = get("roofs", centerLocal);
       const mapColor = tags["building:colour"];
@@ -852,7 +975,7 @@ export function geometry(
         tags["building:part"] && tags["building:part"] !== "no",
       );
       const depth = ((isPart ? -1 : 1) + hash) * 1.6e-6;
-      const roofColor = tags["roof:colour"];
+      const roofColor = tags["roof:colour"] ?? p.roofSample?.hex;
       const slab = new Color(
         /^#[0-9a-f]{6}$/i.test(roofColor ?? "")
           ? roofColor
@@ -923,7 +1046,47 @@ export function geometry(
               tri(trim, bb, tb, ta, sidewalk);
             }
           }
-          if (!base)
+          const fronting =
+            retailFront &&
+            ringIndex === 0 &&
+            frontages.fronts(a, b, tags["addr:street"]);
+          const wallBatch = fronting ? get("walls-retail", centerLocal) : walls;
+          if (fronting) {
+            const trim = get("facade-trim", centerLocal);
+            shopfront(a, b, bottom, eaves, (p, q, r, hex) => {
+              let c = modelPaint.get(hex);
+              if (!c) {
+                c = new Color(hex);
+                modelPaint.set(hex, c);
+              }
+              tri(trim, p, q, r, c);
+            });
+          }
+          const portico =
+            landmarkPaint &&
+            photo &&
+            p.landmark === "Angell Hall" &&
+            ringIndex === 0 &&
+            isAngellPortico(a, b, outer)
+              ? angellPortico(
+                  a,
+                  b,
+                  bottom,
+                  Math.min(
+                    ...[0, 0.25, 0.5, 0.75, 1].map(
+                      (t) =>
+                        eaves +
+                        profile.at([
+                          a[0] + (b[0] - a[0]) * t,
+                          a[1] + (b[1] - a[1]) * t,
+                        ]),
+                    ),
+                  ),
+                  landmarkPaint,
+                  photo,
+                )
+              : undefined;
+          if (!base && portico === undefined)
             entrances.match(
               ring[(i - 1 + ring.length) % ring.length],
               a,
@@ -940,48 +1103,59 @@ export function geometry(
             const [x, z] = points[j - 1],
               [nx, nz] = points[j];
             const v = u + Math.hypot(nx - x, nz - z) / 3.1;
-            const lowA = base
-              ? bottom
-              : Math.min(bottom - 0.7, yAt(x, z) - 1.1);
-            const lowB = base
-              ? bottom
-              : Math.min(bottom - 0.7, yAt(nx, nz) - 1.1);
+            const lowA =
+              portico?.top ??
+              (base ? bottom : Math.min(bottom - 0.7, yAt(x, z) - 1.1));
+            const lowB =
+              portico?.top ??
+              (base ? bottom : Math.min(bottom - 0.7, yAt(nx, nz) - 1.1));
             const topA = eaves + profile.at(points[j - 1]),
               topB = eaves + profile.at(points[j]);
             const l: Point = [x, lowA, z],
               r: Point = [nx, lowB, nz],
               lt: Point = [x, topA, z],
               rt: Point = [nx, topB, nz];
-            const origin = bottom / 3;
+            if (portico !== undefined && photo) {
+              const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
+              const start = Math.hypot(x - a[0], z - a[1]) / width,
+                end = Math.hypot(nx - a[0], nz - a[1]) / width;
+              const upperA: Point = [x, Math.min(portico.crown, topA), z],
+                upperB: Point = [nx, Math.min(portico.crown, topB), nz];
+              photo(l, r, upperB, upperA, "frieze", [start, 0, end, 1]);
+              if (topA > portico.crown || topB > portico.crown)
+                photo(upperA, upperB, rt, lt, "stone", [start, 0, end, 1]);
+              continue;
+            }
+            const origin = bottom / floorHeight;
             tri(
-              walls,
+              wallBatch,
               l,
               r,
               lt,
               color,
               [
                 u,
-                lowA / 3 - origin,
+                lowA / floorHeight - origin,
                 v,
-                lowB / 3 - origin,
+                lowB / floorHeight - origin,
                 u,
-                topA / 3 - origin,
+                topA / floorHeight - origin,
               ],
               depth,
             );
             tri(
-              walls,
+              wallBatch,
               r,
               rt,
               lt,
               color,
               [
                 v,
-                lowB / 3 - origin,
+                lowB / floorHeight - origin,
                 v,
-                topB / 3 - origin,
+                topB / floorHeight - origin,
                 u,
-                topA / 3 - origin,
+                topA / floorHeight - origin,
               ],
               depth,
             );
@@ -990,6 +1164,7 @@ export function geometry(
         }
       }
       colliders.push({
+        sourceId: p.id,
         rings,
         bottom: base ? bottom : bottom - 5,
         top: bottom + height,
@@ -1014,6 +1189,18 @@ export function geometry(
     tri(batch, a, b, c, paint);
     tri(batch, a, c, d, paint);
   });
+  const junctions = pavedJunctions(roads);
+  const junctionSurface = drape(0.056);
+  for (const ring of junctions)
+    flatPolygon(
+      get("road", ring[0]),
+      [ring],
+      (at) => yAt(...at) + 0.056,
+      pavement,
+      0,
+      junctionSurface,
+    );
+  const places = scenePlaces(features, project.toLocal, yAt, radius);
   const meshes: MeshData[] = [];
   for (const { kind, data } of batches.values()) {
     if (!data.position.length) continue;
@@ -1026,7 +1213,8 @@ export function geometry(
     });
   }
   return {
-    places: scenePlaces(features, project.toLocal, yAt, radius),
+    places,
+    signs: placeSigns(places, colliders, roads, yAt),
     grid,
     meshes,
     roads,
@@ -1042,6 +1230,7 @@ export function geometry(
       lidarHeights,
       estimatedHeights,
       renderedEntrances,
+      pavedJunctions: junctions.length,
     },
   };
 }

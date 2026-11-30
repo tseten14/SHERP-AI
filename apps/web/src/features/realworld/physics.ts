@@ -23,7 +23,7 @@ export function closest([x, z]: XY, a: XY, b: XY): XY {
   return [a[0] + t * dx, a[1] + t * dz];
 }
 
-function inside([x, z]: XY, ring: XY[]) {
+export function inside([x, z]: XY, ring: XY[]) {
   let result = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [ax, az] = ring[i],

@@ -1,5 +1,7 @@
 # RealWorld Simulation
 
+Reality+ starts in Drive and includes commercial vehicles, drone flight, solar dates, registered bridges and a compiled skyline. The sections below record the earlier implementation, including its former Walk mode. [Current controls, evidence and verification](reality-plus/README.md)
+
 The [Reality View report](project-reality/README.md) documents the Ann Arbor reconstruction, rendering profiles, matched-camera comparisons and measured graphics costs. The [RealWorld engineering report](realworld-overhaul/README.md) covers the underlying simulator, controls and data coverage. The sections below record earlier implementation checkpoints.
 
 RealWorld is a native, separate SherpAI mapping experience at `/maps/realworld-simulation`. This checkpoint covers world reconstruction, drone and pedestrian exploration, manual driving, and in-scene playback of Ann Arbor routes.

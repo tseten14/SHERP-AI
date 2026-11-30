@@ -48,8 +48,12 @@ export class MappedLighting {
     }
   }
 
-  update(eye: Vector3, hour: number, enabled: boolean) {
-    const solar = Math.sin(((hour - 6) * Math.PI) / 12);
+  update(
+    eye: Vector3,
+    hour: number,
+    enabled: boolean,
+    solar = Math.sin(((hour - 6) * Math.PI) / 12),
+  ) {
     const darkness = 1 - MathUtils.smoothstep(solar, -0.12, 0.12);
     const now = performance.now() / 1000;
     const delta = Math.max(0, Math.min(0.25, now - this.last));

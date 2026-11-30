@@ -94,11 +94,16 @@ export function expandSidewalks(roads: Road[], physics: Physics) {
         side * ((road.width ?? 6) / 2 + 1.2),
       );
       let retained: XY[] = [];
+      let first = 0;
       const append = () => {
         if (retained.length > 1)
           derived.push({
             ...road,
             points: retained,
+            deckProfile: road.deckProfile?.slice(
+              first,
+              first + retained.length,
+            ),
             drive: false,
             kind: "inferred_sidewalk",
             aadt: undefined,
@@ -136,7 +141,10 @@ export function expandSidewalks(roads: Road[], physics: Physics) {
           append();
           continue;
         }
-        if (!retained.length) retained.push(a);
+        if (!retained.length) {
+          first = i - 1;
+          retained.push(a);
+        }
         retained.push(b);
       }
       append();

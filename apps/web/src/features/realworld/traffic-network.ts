@@ -1,3 +1,4 @@
+import { edgeDeck, roadOffset } from "./driving-surface";
 import { streetActivity, type StreetUse } from "./street-activity";
 import { crossesClosure } from "./traffic-advisories";
 import {
@@ -50,6 +51,9 @@ type Edge = {
   crossing: boolean;
   offset: number;
   deck: number;
+  deckEnd?: number;
+  surfaceA?: number;
+  surfaceB?: number;
   level: number;
   speed: number;
   signal: boolean;
@@ -201,8 +205,17 @@ export class TrafficNetwork {
           const a = road.points[reverse ? i : i - 1],
             b = road.points[reverse ? i - 1 : i];
           if (road.drive && crossesClosure(a, b, road.closure)) continue;
-          const from = key(a, road.drive, road.layer ?? 0),
-            to = key(b, road.drive, road.layer ?? 0);
+          // At the surveyed span ends the surface meets the mapped approach.
+          // Interior crossings continue to use separate connectivity levels.
+          const levelAt = (j: number) =>
+            road.deckProfile &&
+            (j === 0 || j === road.points.length - 1) &&
+            Math.abs(roadOffset(road, j)) < 0.45
+              ? 0
+              : (road.layer ?? 0);
+          const from = key(a, road.drive, levelAt(reverse ? i : i - 1)),
+            to = key(b, road.drive, levelAt(reverse ? i - 1 : i));
+
           const id = from + "|" + to,
             length = Math.hypot(b[0] - a[0], b[1] - a[1]);
           if (length < 0.25 || seen.has(id)) continue;
@@ -236,7 +249,8 @@ export class TrafficNetwork {
             offset: lane?.outside ?? 0,
             lane,
             rules: road.rules,
-            deck: road.deck ?? 0,
+            deck: roadOffset(road, reverse ? i : i - 1),
+            deckEnd: roadOffset(road, reverse ? i - 1 : i),
             level: road.layer ?? 0,
             kind,
             sequence: (road.id ?? id) + "/" + (i - 1) + "/" + Number(reverse),
@@ -280,6 +294,11 @@ export class TrafficNetwork {
                       : 8.5))
               : 1.3,
           };
+          if (road.deckProfile) {
+            edge.surfaceA = this.ground(...a) + edge.deck;
+            edge.surfaceB = this.ground(...b) + (edge.deckEnd ?? edge.deck);
+          }
+          if (edge.deck === edge.deckEnd) delete edge.deckEnd;
           if (this.structures) {
             const x = (a[0] + b[0]) / 2,
               z = (a[1] + b[1]) / 2;
@@ -298,7 +317,10 @@ export class TrafficNetwork {
                 const off = edge.offset - l * (edge.lane?.width ?? 0);
                 const px = x - dz * off,
                   pz = z + dx * off,
-                  floor = this.ground(px, pz) + edge.deck + 0.12;
+                  floor =
+                    this.ground(px, pz) +
+                    edgeDeck(edge, px, pz, this.ground) +
+                    0.12;
                 if (
                   !physics.blocked(
                     px,
@@ -729,7 +751,7 @@ export class TrafficNetwork {
           actor.x,
           actor.z,
           fit ? fleet[fit][0] * 0.5 + 3 : 0.95,
-          e.deck,
+          edgeDeck(e, actor.x, actor.z, this.ground),
         )
       )
         continue;
@@ -807,7 +829,7 @@ export class TrafficNetwork {
   private spaceFree(x: number, z: number, clearance: number, deck: number) {
     return !this.actors.some(
       (a) =>
-        Math.abs(a.edge.deck - deck) < 2 &&
+        Math.abs(edgeDeck(a.edge, a.x, a.z, this.ground) - deck) < 2 &&
         Math.hypot(a.x - x, a.z - z) <
           clearance + (a.model ? fleet[a.model][0] * 0.5 : 0.35),
     );
@@ -1021,7 +1043,10 @@ export class TrafficNetwork {
       if (
         this.actors.some(
           (a) =>
-            Math.abs(a.edge.deck - actor.edge.deck) < 1.5 &&
+            Math.abs(
+              edgeDeck(a.edge, a.x, a.z, this.ground) -
+                edgeDeck(actor.edge, actor.x, actor.z, this.ground),
+            ) < 1.5 &&
             Math.hypot(a.x - actor.x, a.z - actor.z) <
               (actor.edge.drive ? 9 : 2),
         )
@@ -1088,7 +1113,8 @@ export class TrafficNetwork {
       a.edge.nearBuilding || a.stall ? this.structures : undefined;
     const replay = this.playbackSpace;
     if (!structures && !replay) return true;
-    const y = this.ground(a.x, a.z) + a.edge.deck + 0.12;
+    const deck = edgeDeck(a.edge, a.x, a.z, this.ground);
+    const y = this.ground(a.x, a.z) + deck + 0.12;
     const height = a.model ? fleet[a.model][2] : 1.83;
     const length = this.halfLength(a),
       r = a.model ? fleet[a.model][1] / 2 : 0.3;
@@ -1113,7 +1139,7 @@ export class TrafficNetwork {
     // invalidate it, and several metres of travel can reuse one building query.
     const blocked = (x: number, z: number, radius: number) =>
       structures?.blocked(x, z, y - 0.26, y + height + 0.26, radius) ||
-      replay?.blocked(x, z, a.edge.deck, a.edge.deck + height, radius);
+      replay?.blocked(x, z, deck, deck + height, radius);
     const radial = !blocked(a.x, a.z, length + 2);
     if (!radial) {
       const end = Math.max(0, length - r),
@@ -1175,6 +1201,7 @@ export class TrafficNetwork {
   ) {
     this.elapsed += dt;
     if (!this.actors.length) return;
+    const bodies = ego?.trailer ? [ego, ego.trailer] : ego ? [ego] : [];
     const requests = this.junctions.size
       ? new Map<string, { actor: Agent; score: number }>()
       : undefined;
@@ -1292,7 +1319,11 @@ export class TrafficNetwork {
         if (
           other === actor ||
           e.level !== other.edge.level ||
-          Math.abs(e.deck - other.edge.deck) > 2
+          (e.source !== other.edge.source &&
+            Math.abs(
+              edgeDeck(e, actor.x, actor.z, this.ground) -
+                edgeDeck(other.edge, other.x, other.z, this.ground),
+            ) > 2)
         )
           continue;
         const x = other.x - actor.x,
@@ -1394,21 +1425,29 @@ export class TrafficNetwork {
             );
           }
         }
-      if (ego && Math.abs(e.deck - ego.deck) < 2.4) {
-        const dx = ego.x - actor.x,
-          dz = ego.z - actor.z;
-        const ahead = dx * e.dx + dz * e.dz;
+      for (const body of bodies) {
+        if (
+          Math.abs(edgeDeck(e, actor.x, actor.z, this.ground) - body.deck) >=
+          2.4
+        )
+          continue;
+        const dx = body.x - actor.x,
+          dz = body.z - actor.z,
+          ahead = dx * e.dx + dz * e.dz;
+        const sx = Math.sin(body.yaw),
+          sz = -Math.cos(body.yaw);
+        const longitudinal =
+          body.radius + body.halfSegment * Math.abs(sx * e.dx + sz * e.dz);
+        const lateral =
+          body.radius + body.halfSegment * Math.abs(sx * e.dz - sz * e.dx);
         if (
           ahead >= 0 &&
           ahead < 32 &&
-          Math.abs(dx * e.dz - dz * e.dx) < ego.radius + ego.halfSegment + 1.2
+          Math.abs(dx * e.dz - dz * e.dx) < lateral + 1.2
         )
           clearance = Math.min(
             clearance,
-            ahead -
-              ego.halfSegment -
-              ego.radius -
-              (e.drive ? half + 0.75 : 0.5),
+            ahead - longitudinal - (e.drive ? half + 0.75 : 0.5),
           );
       }
       let speed = e.speed;
@@ -1516,16 +1555,20 @@ export class TrafficNetwork {
         }
       }
       this.position(actor);
-      if (
-        ego &&
-        Math.abs(actor.edge.deck - ego.deck) < 2.4 &&
-        Math.abs(actor.x - ego.x) < 8 &&
-        Math.abs(actor.z - ego.z) < 8
-      ) {
-        const separation = bodyDistanceSq(actor.x, actor.z, ego);
+      for (const body of bodies) {
+        const range = body.halfSegment + body.radius + 2.5;
         if (
-          separation < (ego.radius + (actor.edge.drive ? 2.45 : 0.3)) ** 2 &&
-          separation < bodyDistanceSq(priorX, priorZ, ego)
+          Math.abs(
+            edgeDeck(actor.edge, actor.x, actor.z, this.ground) - body.deck,
+          ) >= 2.4 ||
+          Math.abs(actor.x - body.x) > range ||
+          Math.abs(actor.z - body.z) > range
+        )
+          continue;
+        const separation = bodyDistanceSq(actor.x, actor.z, body);
+        if (
+          separation < (body.radius + (actor.edge.drive ? 2.45 : 0.3)) ** 2 &&
+          separation < bodyDistanceSq(priorX, priorZ, body)
         ) {
           if (actor.walk && actor.edge !== priorEdge)
             actor.walk.index = Math.max(0, actor.walk.index - 1);
@@ -1537,6 +1580,7 @@ export class TrafficNetwork {
           actor.z = priorZ;
           actor.speed = 0;
           actor.parked = false;
+          break;
         }
       }
       const moved = Math.hypot(actor.x - priorX, actor.z - priorZ);
@@ -1624,7 +1668,14 @@ export class TrafficNetwork {
             e.use,
           )
         : undefined;
-      if (!this.spaceFree(x, z, model ? fleet[model][0] / 2 + 2 : 0.95, e.deck))
+      if (
+        !this.spaceFree(
+          x,
+          z,
+          model ? fleet[model][0] / 2 + 2 : 0.95,
+          edgeDeck(e, x, z, this.ground),
+        )
+      )
         continue;
       const actor = this.createActor(e, c.along, model);
       if (!this.bodyFits(actor)) continue;

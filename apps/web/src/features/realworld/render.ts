@@ -1,3 +1,4 @@
+import { drivingSurfaces } from "./driving-surface";
 import * as THREE from "three";
 import {
   createCarModel,
@@ -14,6 +15,9 @@ import { MappedLighting } from "./mapped-lighting";
 import { RealityCapture } from "./reality-capture";
 import { RealityMaterials } from "./reality-materials";
 import { GroundFinish, roadWear } from "./ground-finish";
+import { validationLines, type ValidationLayer } from "./spatial-diagnostics";
+import { facadeNames } from "./sign-atlas";
+import { Skyline } from "./skyline";
 import { TerrainContext } from "./terrain-context";
 import type { Paving } from "./ground-mesh";
 import { TreeLayer } from "./vegetation";
@@ -26,7 +30,8 @@ import { emptyTransit, type TransitSnapshot } from "./transit-observations";
 import { AmbientTraffic } from "./ambient-traffic";
 import type { MobileObstacle } from "./mobility-contact";
 import { streetLayers, type StreetLayer } from "./street-inventory";
-import { createPedestrian } from "./pedestrian";
+import { PlayerModel } from "./player-model";
+import type { PlayerProfile } from "./player-vehicle";
 import { clipRoute } from "./streaming";
 import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
@@ -36,9 +41,13 @@ export const quality = {
   Balanced: { scale: 1.45, treeDetail: 80, distance: 700 },
   Sharp: { scale: 2, treeDetail: 250, distance: 1300 },
   Ultra: { scale: 2, treeDetail: 450, distance: 2500 },
+  "Reality+": { scale: 1.6, treeDetail: 160, distance: 2100 },
   "Reality View": { scale: 1.6, treeDetail: 110, distance: 1400 },
 };
 export type Quality = keyof typeof quality;
+export function realityProfile(id: Quality) {
+  return id === "Reality+" || id === "Reality View";
+}
 export type Layers = {
   buildings: boolean;
   roads: boolean;
@@ -213,8 +222,7 @@ export class SceneView {
   readonly camera = new THREE.PerspectiveCamera(48, 1, 0.17, 3200);
   readonly vehicle = new THREE.Group();
   private lead?: THREE.Group;
-  private readonly pedestrian = createPedestrian();
-  readonly person = this.pedestrian.root;
+  readonly playerModel: PlayerModel;
   private readonly contact = contactShadow();
   readonly drone = new THREE.Group();
   private readonly wheelSteering: THREE.Object3D[] = [];
@@ -223,6 +231,8 @@ export class SceneView {
   private readonly droneProxy = new THREE.Group();
   private droneDetail?: THREE.Group;
   private droneRequested = false;
+  private landmarkTexture?: THREE.Texture;
+  private landmarkPhoto?: THREE.MeshStandardMaterial;
   private readonly walls = buildingSurface();
   private readonly roofs = buildingSurface();
   private readonly basic = new THREE.MeshLambertMaterial({
@@ -275,6 +285,10 @@ export class SceneView {
   );
   private readonly lawn = groundSurface(9, 0.12);
   private readonly groundFinish: GroundFinish;
+  private validation?: ReturnType<typeof validationLines>;
+  private signage?: ReturnType<typeof facadeNames>;
+  private signs: World["signs"] = [];
+  readonly skyline = new Skyline();
   private readonly terrainContext: TerrainContext;
   private readonly paving = new Map<string, THREE.Material>();
   private reality?: RealityMaterials;
@@ -333,7 +347,7 @@ export class SceneView {
       this.paving.set(kind, surface);
     }
     this.terrainContext = new TerrainContext(this.grass, () => this.draw());
-    this.scene.add(this.terrainContext.mesh);
+    this.scene.add(this.terrainContext.mesh, this.skyline.group);
     this.capture.attachRoof(this.roofs);
     this.scene.add(this.capture.canopy, this.lighting.group);
     for (const obj of [
@@ -356,19 +370,18 @@ export class SceneView {
       this.scanner.group,
       this.landscape,
       this.vehicle,
-      this.person,
       this.contact,
       this.drone,
     );
     const model = createCarModel(true);
     model.rotation.x = -Math.PI / 2;
     this.vehicle.add(model);
+    this.playerModel = new PlayerModel(this.vehicle, model);
     model.traverse((part) => {
       if (part.name.startsWith("steer_front_")) this.wheelSteering.push(part);
       if (part.name.startsWith("spin_")) this.wheelSpin.push(part);
     });
     this.vehicle.visible = false;
-    this.person.visible = false;
     const shell = new THREE.MeshLambertMaterial({ color: "#b8c9b4" });
     const dark = new THREE.MeshLambertMaterial({ color: "#263834" });
     this.drone.add(this.droneProxy);
@@ -430,9 +443,6 @@ export class SceneView {
     this.vehicle.traverse((part) => {
       if (part instanceof THREE.Mesh) part.castShadow = true;
     });
-    this.person.traverse((part) => {
-      if (part instanceof THREE.Mesh) part.castShadow = true;
-    });
     this.setEnvironment(this.environment);
     this.resize = new ResizeObserver(() => {
       if (this.size()) this.draw();
@@ -479,7 +489,7 @@ export class SceneView {
     this.details = details;
     if (this.graphics !== graphics) {
       this.graphics = graphics;
-      if (graphics === "Reality View" && !this.reality)
+      if (realityProfile(graphics) && !this.reality)
         this.reality = new RealityMaterials(
           this.asphaltColor,
           this.asphaltNormal,
@@ -498,9 +508,7 @@ export class SceneView {
     this.range = range;
     this.setEnvironment(this.environment);
     this.renderer.shadowMap.enabled =
-      graphics === "Sharp" ||
-      graphics === "Ultra" ||
-      graphics === "Reality View";
+      graphics === "Sharp" || graphics === "Ultra" || realityProfile(graphics);
     this.atmosphere.sun.castShadow = this.renderer.shadowMap.enabled;
     const normalMap =
       graphics === "Low" || !details ? null : this.asphaltNormal;
@@ -533,11 +541,30 @@ export class SceneView {
 
   setLayers(layers: Layers) {
     this.layers = layers;
+    if (
+      this.graphics === "Reality+" &&
+      layers.buildings &&
+      this.details &&
+      !this.signage
+    ) {
+      this.signage = facadeNames(this.signs);
+      if (this.signage) this.scene.add(this.signage.mesh);
+    }
+    if (this.signage)
+      this.signage.mesh.visible =
+        this.graphics === "Reality+" &&
+        layers.buildings &&
+        this.details &&
+        this.sceneOverlays;
     this.capture.canopy.visible = layers.vegetation;
-    this.capture.setEnabled(this.graphics === "Reality View" && layers.imagery);
+    this.capture.setEnabled(realityProfile(this.graphics) && layers.imagery);
     this.ortho.setEnabled(layers.imagery);
     this.groundFinish.setImagery(layers.imagery);
     this.terrainContext.setImagery(layers.imagery);
+    this.skyline.configure(
+      this.graphics === "Reality+" && layers.buildings && layers.imagery,
+      this.range,
+    );
     for (const group of [this.landscape, this.retiring])
       for (const mesh of group?.children ?? []) this.setVisible(mesh);
   }
@@ -547,8 +574,10 @@ export class SceneView {
     switch (mesh.name) {
       case "facade-trim":
         mesh.visible =
-          layers.buildings && this.graphics === "Reality View" && this.details;
+          layers.buildings && realityProfile(this.graphics) && this.details;
         break;
+      case "landmark-photo":
+      case "landmark-architecture":
       case "entrance":
       case "walls":
       case "walls-house":
@@ -591,6 +620,9 @@ export class SceneView {
   }
 
   setWorld(world: World, shift?: THREE.Vector3) {
+    this.signage?.dispose();
+    this.signage = undefined;
+    this.signs = world.signs;
     this.grid = world.grid;
     this.center = world.center;
     this.lighting.setWorld(world);
@@ -602,7 +634,22 @@ export class SceneView {
     );
     this.reality?.anchor(...world.center);
     this.groundFinish.setWindow(world.center, world.radius);
-    this.terrainContext.setWindow(world.center, world.grid);
+    this.terrainContext.setWindow(world.center, world.grid, (ground) => {
+      this.skyline.setWindow(
+        world.source === "openfreemap" || !ground
+          ? undefined
+          : {
+              center: world.center,
+              radius: world.radius,
+              activeIds: new Set(
+                world.colliders.flatMap((c) =>
+                  c.sourceId ? [c.sourceId] : [],
+                ),
+              ),
+              ground,
+            },
+      );
+    });
     const priorTraffic = shift ? this.traffic : undefined;
     const previous = this.traffic;
     this.scanner.setWorld(world.colliders);
@@ -643,10 +690,32 @@ export class SceneView {
 
   private surface(kind: string): THREE.Material {
     const finish =
-      this.graphics === "Reality View" && this.details
+      realityProfile(this.graphics) && this.details
         ? this.reality?.byKind.get(kind)
         : undefined;
     if (finish) return finish;
+    if (kind === "landmark-photo") {
+      if (!this.landmarkPhoto) {
+        this.landmarkPhoto = new THREE.MeshStandardMaterial({
+          color: "#b9ac96",
+          side: THREE.DoubleSide,
+          roughness: 0.92,
+          alphaTest: 0.45,
+        });
+        this.landmarkTexture = new THREE.TextureLoader().load(
+          "/realworld/capture/campus-facades.webp",
+          (texture) => {
+            if (this.closed || !this.landmarkPhoto) return;
+            Object.assign(texture, { colorSpace: "srgb" });
+            this.landmarkPhoto.map = texture;
+            this.landmarkPhoto.color.set("#ffffff");
+            this.landmarkPhoto.needsUpdate = true;
+            this.draw();
+          },
+        );
+      }
+      return this.landmarkPhoto;
+    }
     if (kind === "brick-paving") return this.groundFinish.brickPaving();
     const paving = this.paving.get(kind);
     if (paving) return paving;
@@ -682,11 +751,10 @@ export class SceneView {
   }
 
   private configureTrees() {
-    const atlas =
-      this.graphics === "Reality View" ? this.reality?.foliage : null;
+    const atlas = realityProfile(this.graphics) ? this.reality?.foliage : null;
     this.treeLayer?.configure(
       atlas ?? null,
-      this.graphics === "Reality View"
+      realityProfile(this.graphics)
         ? (x, z) => this.capture.surveyShape(x, z)
         : undefined,
     );
@@ -694,7 +762,7 @@ export class SceneView {
 
   private refreshReality() {
     if (this.closed) return;
-    const enabled = this.graphics === "Reality View";
+    const enabled = realityProfile(this.graphics);
     const sky = enabled ? (this.reality?.sky ?? null) : null;
     this.scene.environment = sky;
     this.atmosphere.setRealitySky(sky);
@@ -708,8 +776,19 @@ export class SceneView {
     this.draw();
   }
 
+  showValidation(world: World | undefined, layer: ValidationLayer) {
+    this.validation?.dispose();
+    this.validation = world ? validationLines(world, layer) : undefined;
+    if (this.validation) this.scene.add(this.validation.lines);
+  }
   setSceneOverlays(visible: boolean) {
     this.sceneOverlays = visible;
+    if (this.signage)
+      this.signage.mesh.visible =
+        visible &&
+        this.graphics === "Reality+" &&
+        this.layers.buildings &&
+        this.details;
     if (this.course) this.course.visible = visible && !this.retiring;
   }
 
@@ -784,8 +863,13 @@ export class SceneView {
     if (this.droneDetail) this.droneDetail.visible = detailed;
   }
 
+  get solarHeight() {
+    return this.atmosphere.solarHeight;
+  }
+
   setEnvironment(options: SceneEnvironment) {
-    this.environment = { ...options };
+    options = { ...options, latitude: this.center?.[1] };
+    this.environment = options;
     this.populationHour = options.hour;
     if (Math.floor(options.hour) !== this.appliedPopulationHour) {
       this.appliedPopulationHour = Math.floor(options.hour);
@@ -794,12 +878,11 @@ export class SceneView {
     this.reality?.weather(options);
     this.capture.setLighting(1.04 - (this.reality?.night.value ?? 0) * 0.95);
     Object.assign(this.scene, {
-      environmentIntensity:
-        this.graphics === "Reality View"
-          ? 0.035 +
-            (1 - (this.reality?.night.value ?? 0)) *
-              (options.weather === "clear" ? 0.55 : 0.36)
-          : 1,
+      environmentIntensity: realityProfile(this.graphics)
+        ? 0.035 +
+          (1 - (this.reality?.night.value ?? 0)) *
+            (options.weather === "clear" ? 0.55 : 0.36)
+        : 1,
     });
     this.atmosphere.set(options, this.fog, this.range);
     this.precipitation.set(options.weather, this.graphics === "Low");
@@ -930,6 +1013,9 @@ export class SceneView {
     }
     const proj = frame(world.center);
     const chunks = clipRoute(points.map(proj.toLocal), world.radius);
+    const decks = drivingSurfaces(world.roads, (x, z) =>
+      surfaceAt(world.grid, x, z),
+    );
     if (this.traffic?.reservePlayback(reserveForPlayback ? chunks : []))
       this.updatePopulation();
     if (points.length < 2) return;
@@ -966,7 +1052,17 @@ export class SceneView {
         return [-1, 1].map((side) => {
           const a = x + dx * factor * side,
             b = z + dz * factor * side;
-          return [a, surfaceAt(world.grid, a, b) + 0.48, b];
+          const floor = surfaceAt(world.grid, a, b);
+          const y = decks.hasDecks
+            ? decks.sample(
+                a,
+                b,
+                floor,
+                undefined,
+                Math.atan2(after[0] - before[0], before[1] - after[1]),
+              ).height
+            : floor;
+          return [a, y + 0.48, b];
         });
       });
       for (let i = 1; i < edges.length; i++) {
@@ -986,30 +1082,17 @@ export class SceneView {
     this.scene.add(this.course);
   }
 
-  animatePedestrian(
-    distance: number,
-    speed: number,
-    dt: number,
-    ground: number,
-  ) {
-    if (this.person.visible)
-      this.pedestrian.move(
-        distance,
-        speed,
-        dt,
-        this.person.position.y - ground > 0.14,
-      );
-    const actor = this.person.visible ? this.person : this.vehicle;
-    this.contact.visible = actor.visible;
-    if (!actor.visible) return;
-    const { x, y, z } = actor.position,
-      car = actor === this.vehicle;
-    this.contact.position.set(x, ground + 0.189, z);
-    this.contact.rotation.z = -actor.rotation.y;
-    this.contact.scale.set(car ? 2.7 : 1.05, car ? 5.7 : 0.8, 1);
-    this.contact.material.uniforms.strength.value = car
-      ? 0.58
-      : 0.5 / (1 + Math.max(0, y - ground) * 2);
+  positionVehicleContact(ground: number, p: PlayerProfile) {
+    this.contact.visible = this.vehicle.visible;
+    if (!this.contact.visible) return;
+    this.contact.position.set(
+      this.vehicle.position.x,
+      ground + 0.18,
+      this.vehicle.position.z,
+    );
+    this.contact.rotation.z = -this.vehicle.rotation.y;
+    this.contact.scale.set(p.width * 1.35, p.bodyLength * 1.23, 1);
+    this.contact.material.uniforms.strength.value = 0.54;
   }
 
   setLeadVehicle(pose: [number, number, number, number] | null) {
@@ -1051,6 +1134,7 @@ export class SceneView {
     if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 1000)
       this.applyObserved();
     if (this.pendingMeshes.length) this.uploadMeshes();
+    else this.skyline.advance();
     if (this.retiring && !this.pendingMeshes.length) {
       this.releaseLandscape(this.retiring);
       this.retiring = undefined;
@@ -1071,12 +1155,7 @@ export class SceneView {
       this.camera.position.y,
       this.graphics === "Low" || this.scale <= 0.77,
     );
-    const scanActor =
-      this.mode === "Drone"
-        ? this.drone
-        : this.mode === "Walk"
-          ? this.person
-          : this.vehicle;
+    const scanActor = this.mode === "Drone" ? this.drone : this.vehicle;
     // Ego objects retain their world pose in first-person modes.
     this.scanner.draw(
       this.environment.perception && this.mode !== "Overview",
@@ -1106,7 +1185,6 @@ export class SceneView {
       };
       add("vehicle", this.vehicle);
       add("vehicle", this.lead);
-      add("pedestrian", this.person);
       add("drone", this.drone, -0.16);
       this.traffic?.forEachActor(this.perception.actor);
       this.perception.end();
@@ -1115,7 +1193,7 @@ export class SceneView {
     const delta = now - this.lastDraw;
     this.lastDraw = now;
     if (
-      (this.graphics === "Balanced" || this.graphics === "Reality View") &&
+      (this.graphics === "Balanced" || realityProfile(this.graphics)) &&
       delta > 4 &&
       delta < 220
     ) {
@@ -1138,7 +1216,8 @@ export class SceneView {
     this.lighting.update(
       this.camera.position,
       this.environment.hour,
-      this.graphics === "Reality View" && this.layers.furniture,
+      realityProfile(this.graphics) && this.layers.furniture,
+      this.atmosphere.solarHeight,
     );
     if (this.reality && this.grid)
       this.reality.reflection.update(
@@ -1147,7 +1226,7 @@ export class SceneView {
         this.camera,
         surfaceAt(this.grid, this.camera.position.x, this.camera.position.z) +
           0.075,
-        this.graphics === "Reality View" &&
+        realityProfile(this.graphics) &&
           this.environment.weather === "rain" &&
           this.layers.roads,
       );
@@ -1161,11 +1240,16 @@ export class SceneView {
     this.traffic?.dispose();
     this.traffic?.group.removeFromParent();
     this.atmosphere.dispose();
+    this.signage?.dispose();
+    this.validation?.dispose();
+    this.skyline.dispose();
     this.terrainContext.dispose();
     this.ortho.dispose();
     this.reality?.dispose();
     this.capture.dispose();
     this.lighting.dispose();
+    this.landmarkTexture?.dispose();
+    this.landmarkPhoto?.dispose();
     this.asphaltColor.dispose();
     this.asphaltNormal.dispose();
     this.industrial.dispose();
@@ -1173,6 +1257,7 @@ export class SceneView {
     this.water.dispose();
     this.releaseLandscape(this.landscape);
     if (this.retiring) this.releaseLandscape(this.retiring);
+    this.playerModel.dispose();
     dispose(this.scene);
     this.walls.dispose();
     this.roofs.dispose();

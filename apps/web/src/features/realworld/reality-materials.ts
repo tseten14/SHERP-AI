@@ -69,6 +69,7 @@ function facadeMaterial(
       vec2 p=fract(grid)-.5, aa=clamp(fwidth(grid),vec2(.002),vec2(.13));
       float bayId=roomHash(floor(grid)+identity*9.);
       vec2 opening=vec2(${glass ? 0.46 : retail ? 0.44 : industrial ? 0.29 : stone ? 0.23 : 0.26},${glass ? 0.42 : retail ? 0.36 : industrial ? 0.13 : 0.28});
+      ${retail ? `opening=mix(vec2(.445,.39),vec2(.27,.28),smoothstep(.96,1.04,frontage.y));` : ""}
       p.y-=${industrial ? 0.18 : 0.045};
       float groundMask=smoothstep(-.02,.06,frontage.y);
       float frame=rectangle(p,opening+.023,aa)*groundMask;
@@ -95,6 +96,9 @@ function facadeMaterial(
       float blind=smoothstep(.20,.24,room.y + (bayId-.5)*.45);
       vec3 glassColor=mix(vec3(.074,.105,.111),vec3(.034,.057,.063),back);
       glassColor=mix(glassColor,vec3(.22,.24,.23),blind*.57);
+      // A shallow viewing angle sees more reflected daylight and less of the room.
+      float grazing=pow(1.-clamp(facing,0.,1.),3.);
+      glassColor=mix(glassColor,vec3(.28,.34,.36),grazing*(1.-night)*.72);
       float mullion=(1.-smoothstep(.008,.018+aa.x,abs(p.x)))*${industrial ? 0.3 : 0.75};
       windowPane*=1.-mullion;
       diffuseColor.rgb=mix(diffuseColor.rgb,glassColor,windowPane);
@@ -252,7 +256,9 @@ export class RealityMaterials {
     );
   }
   weather(options: SceneEnvironment) {
-    this.night.value = 1 - daylight(options.hour).illumination;
+    this.night.value =
+      1 -
+      daylight(options.hour, options.latitude, options.dayOfYear).illumination;
     this.wet.value = options.weather === "rain" ? 1 : 0;
     this.snow.value = options.weather === "snow" ? 1 : 0;
   }

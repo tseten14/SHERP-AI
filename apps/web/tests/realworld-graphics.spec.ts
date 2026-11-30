@@ -11,7 +11,11 @@ import {
 import { geometry, type Collider } from "../src/features/realworld/geometry";
 import { daylight } from "../src/features/realworld/environment";
 import { beamCount, RangeScanner } from "../src/features/realworld/range-scan";
-import { orthoBounds, orthoWindow } from "../src/features/realworld/orthophoto";
+import {
+  orthoBounds,
+  orthoWindow,
+  RasterRegistration,
+} from "../src/features/realworld/orthophoto";
 
 test("ideal range scan returns nearest mapped wall at sensor height, including courtyards", () => {
   const slab = (a: number, b: number, top = 8): Collider => ({
@@ -99,11 +103,28 @@ test("orthophoto placement stays registered after a geographic origin shift", ()
   for (const center of [campus, frame(campus).toGeo(950, 1200)]) {
     const local = frame(center);
     const window = orthoWindow(center);
-    expect(window.uv(...local.toLocal([w, s]))).toEqual([0, -0]);
-    expect(window.uv(...local.toLocal([e, n]))).toEqual([1, 1]);
-    const mid = window.uv(...local.toLocal([(e + w) / 2, (n + s) / 2]));
-    expect(mid[0]).toBeCloseTo(0.5, 8);
-    expect(mid[1]).toBeCloseTo(0.5, 8);
+    const registration = new RasterRegistration();
+    expect(registration.setWindow(center, 2000)).toBe(true);
+    for (const u of [0, 0.25, 0.5, 0.73, 1])
+      for (const v of [0, 0.18, 0.5, 0.91, 1]) {
+        const [x, z] = local.toLocal([w + (e - w) * u, s + (n - s) * v]);
+        const geographic = window.uv(x, z);
+        expect(geographic[0]).toBeCloseTo(u, 8);
+        expect(geographic[1]).toBeCloseTo(v, 8);
+        const domain = registration.domain.value;
+        const nx = (x - domain.x) * domain.z,
+          nz = (z - domain.y) * domain.w;
+        const ex = new Vector3(1, nx, nx * nx);
+        for (const [target, matrix] of [
+          [u, registration.u.value],
+          [v, registration.v.value],
+        ] as const) {
+          const sample = ex.dot(
+            new Vector3(1, nz, nz * nz).applyMatrix3(matrix),
+          );
+          expect(sample).toBeCloseTo(target, 8);
+        }
+      }
   }
   expect(daylight(12).illumination).toBe(1);
   expect(daylight(0).illumination).toBe(0);

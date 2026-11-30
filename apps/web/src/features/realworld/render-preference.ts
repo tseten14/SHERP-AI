@@ -7,6 +7,7 @@ const profiles: Quality[] = [
   "Sharp",
   "Ultra",
   "Reality View",
+  "Reality+",
 ];
 
 export function initialProfile(
@@ -35,7 +36,7 @@ export function initialProfile(
   )
     return "Balanced";
   return /Apple M[0-9]|NVIDIA|Radeon RX|Intel.*Arc/i.test(renderer)
-    ? "Reality View"
+    ? "Reality+"
     : "Balanced";
 }
 

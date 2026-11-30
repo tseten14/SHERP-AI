@@ -1,5 +1,5 @@
 import { Mesh, MeshStandardMaterial, Object3D, SpotLight } from "three";
-import { wheelbase } from "@/components/navigation/vehicle/model";
+import { sedan, type PlayerProfile } from "./player-vehicle";
 import { clamp } from "./geo";
 
 /** Visual load transfer and vehicle lighting. Wheel-ground contacts stay in the physics rig. */
@@ -36,12 +36,17 @@ export class VehiclePresentation {
     braking: boolean,
     signal: number,
     seconds: number,
+    profile: PlayerProfile = sedan,
   ) {
     this.beam.visible = driving && this.night > 0.03;
     if (this.beam.visible) {
       const sx = Math.sin(yaw),
         cz = Math.cos(yaw);
-      this.beam.position.set(x + sx * 1.9, y + 0.78, z - cz * 1.9);
+      this.beam.position.set(
+        x + sx * profile.bodyLength * 0.47,
+        y + Math.min(1.28, profile.height * 0.49),
+        z - cz * profile.bodyLength * 0.47,
+      );
       this.beam.target.position.set(
         x + sx * 28,
         y + 0.18 + Math.tan(grade) * 28,
@@ -54,7 +59,7 @@ export class VehiclePresentation {
     if (this.chassis) {
       const pitch = clamp(acceleration * 0.009, -0.05, 0.05);
       const roll = clamp(
-        ((speed * speed * Math.tan(steer)) / wheelbase) * 0.012,
+        ((speed * speed * Math.tan(steer)) / profile.wheelbase) * 0.012,
         -0.07,
         0.07,
       );

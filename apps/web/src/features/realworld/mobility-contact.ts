@@ -1,3 +1,4 @@
+import { edgeDeck } from "./driving-surface";
 import { fleet, type FleetClass } from "./population";
 import type { Collider } from "./geometry";
 import type { XY } from "./geo";
@@ -39,6 +40,7 @@ export function playbackCorridor(paths: XY[][]) {
 
 /** A horizontal capsule in local metres. Deck is height above the sampled ground. */
 export type MobileObstacle = {
+  trailer?: MobileObstacle;
   x: number;
   z: number;
   yaw: number;
@@ -84,11 +86,12 @@ export function intersectsTraffic(
     const reach = (person ? bodyRadius : shape[0] / 2) + radius;
     if (Math.abs(actor.x - x) > reach || Math.abs(actor.z - z) > reach)
       continue;
-    const base = ground(actor.x, actor.z) + actor.edge.deck;
+    const deck = edgeDeck(actor.edge, actor.x, actor.z, ground);
+    const base = ground(actor.x, actor.z) + deck;
     if (bottom >= base + (person ? 1.83 : shape[2]) || top <= base) continue;
     const distance = bodyDistanceSq(x, z, {
       ...actor,
-      deck: actor.edge.deck,
+      deck,
       radius: bodyRadius,
       halfSegment: person ? 0 : Math.max(0, shape[0] / 2 - bodyRadius),
     });

@@ -188,6 +188,22 @@ export function sceneObjects(
     if (p.height_m != null && Number.isFinite(Number(p.height_m)))
       attributes["Height (m)"] = String(p.height_m);
     if (p.height_basis) attributes["Height basis"] = p.height_basis;
+    if (p.landmark)
+      attributes["Facade photograph"] =
+        "w_lemay · CC BY-SA 2.0 · perspective-corrected and cropped";
+    if (p.landmark)
+      attributes["Architectural model"] =
+        p.landmark === "Burton Memorial Tower"
+          ? "Four-sided clock and open carillon. Bentley Historical Library / U-M Regents. Details and clock hands illustrated."
+          : "State Street portico with eight Doric columns. Bentley Historical Library. Dimensions and materials illustrated.";
+    if (p.roofSample)
+      attributes["Sampled roof colour"] =
+        p.roofSample.hex +
+        " · median of " +
+        p.roofSample.pixels +
+        " USDA NAIP 2022 pixels; estimated surface appearance";
+    if (p.heightSampleCells)
+      attributes["Interior LiDAR grid cells"] = String(p.heightSampleCells);
     const survey = roofSurveys.get(p.id);
     if (survey) {
       attributes["Rendered roof"] =
@@ -306,7 +322,9 @@ export function nearestSceneObject(
     index = new RBush<SceneObject>().load(objects);
     indexes.set(objects, index);
   }
-  const surface = /^(walls|roofs|facade)/.test(surfaceKind ?? "")
+  const surface = /^(walls|roofs|facade|landmark-|entrance)/.test(
+    surfaceKind ?? "",
+  )
     ? "building"
     : surfaceKind === "marking"
       ? "road"

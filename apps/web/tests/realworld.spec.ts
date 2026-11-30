@@ -263,11 +263,7 @@ test("independent world loads, supports flying, walking, driving and route playb
     await page.keyboard.up("KeyW");
   }
 
-  await page.getByRole("button", { name: "Walk", exact: true }).click();
-  await expect(cameraControl).toHaveCount(0);
-  const walkSpeed = page.getByRole("combobox", { name: "Walk speed" });
-  await expect(walkSpeed).toHaveValue("1");
-  await walkSpeed.selectOption("1.5");
+  await expect(page.getByRole("button", { name: "Walk", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   const driveSpeed = page.getByRole("combobox", { name: "Drive speed" });
   await expect(driveSpeed).toHaveValue("1");
@@ -284,8 +280,6 @@ test("independent world loads, supports flying, walking, driving and route playb
 
   await page.getByRole("button", { name: "Drone", exact: true }).click();
   await expect(droneSpeed).toHaveValue("2");
-  await page.getByRole("button", { name: "Walk", exact: true }).click();
-  await expect(walkSpeed).toHaveValue("1.5");
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await expect(driveSpeed).toHaveValue("2");
 

@@ -20,6 +20,9 @@ export type Properties = {
   height_m?: number;
   base_m?: number;
   height_basis?: string;
+  landmark?: "Burton Memorial Tower" | "Angell Hall";
+  roofSample?: { hex: string; pixels: number };
+  heightSampleCells?: number;
   lanes?: number;
   drive?: boolean;
   outline_only?: boolean;
@@ -32,27 +35,76 @@ export const wrap = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 export const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
 
-/** Tangent metric frame, adapted from OpenGeoWorld data.js (MIT). X east, Z south. */
+/** WGS84 ellipsoid surface projected onto the local east/north tangent plane.
+ * X points east, Z south. The inverse intersects the local vertical with the ellipsoid.
+ * Intercontinental coordinates only serve clipping and retain a monotonic coarse projection. */
 export function frame([lon, lat]: Coord) {
-  const phi = lat * rads;
-  const w = Math.sqrt(1 - 0.00669437999 * Math.sin(phi) ** 2);
-  const east = (6378137 / w) * Math.cos(phi) * rads;
-  const north = (6335439.327 / w ** 3) * rads;
+  const a = 6378137,
+    e2 = 6.6943799901413165e-3,
+    b2 = a * a * (1 - e2);
+  const phi = lat * rads,
+    sin = Math.sin(phi),
+    cos = Math.cos(phi);
+  const N = a / Math.sqrt(1 - e2 * sin * sin),
+    baseX = N * cos,
+    baseZ = N * (1 - e2) * sin;
+  const east = N * cos * rads,
+    north = ((N * (1 - e2)) / (1 - e2 * sin * sin)) * rads;
+  const verticalCoefficient = (cos * cos) / (a * a) + (sin * sin) / b2;
+  function toLocal(at: Coord): XY {
+    const dlon = wrap(at[0] - lon);
+    if (Math.abs(dlon) > 15 || Math.abs(at[1] - lat) > 15)
+      return [dlon * east, (lat - at[1]) * north];
+    const target = at[1] * rads,
+      s = Math.sin(target),
+      c = Math.cos(target),
+      n = a / Math.sqrt(1 - e2 * s * s);
+    const delta = dlon * rads;
+    return [
+      n * c * Math.sin(delta),
+      sin * (n * c * Math.cos(delta) - baseX) -
+        cos * (n * (1 - e2) * s - baseZ),
+    ];
+  }
+  function toGeo(x: number, z: number): Coord {
+    if (Math.abs(x) > east * 15 || Math.abs(z) > north * 15)
+      return [wrap(lon + x / east), lat - z / north];
+    const px = baseX + z * sin,
+      pz = baseZ - z * cos;
+    const linear = (px * cos) / (a * a) + (pz * sin) / b2;
+    const residual = (px * px + x * x) / (a * a) + (pz * pz) / b2 - 1;
+    const up =
+      -residual /
+      (linear +
+        Math.sqrt(
+          Math.max(0, linear * linear - verticalCoefficient * residual),
+        ));
+    const hx = px + up * cos,
+      hz = pz + up * sin;
+    return [
+      wrap(lon + Math.atan2(x, hx) / rads),
+      Math.atan2(hz, Math.hypot(hx, x) * (1 - e2)) / rads,
+    ];
+  }
   return {
-    toLocal: (at: Coord): XY => [
-      wrap(at[0] - lon) * east,
-      (lat - at[1]) * north,
-    ],
-    toGeo: (x: number, z: number): Coord => [
-      wrap(lon + x / east),
-      lat - z / north,
-    ],
+    toLocal,
+    toGeo,
     bounds(size: number): Bounds {
+      const corners = [
+        toGeo(-size, -size),
+        toGeo(size, -size),
+        toGeo(size, size),
+        toGeo(-size, size),
+        toGeo(0, -size),
+        toGeo(0, size),
+      ];
+      const meridians = corners.map((p) => lon + wrap(p[0] - lon));
+      const parallels = corners.map((p) => p[1]);
       return [
-        lon - size / east,
-        lat - size / north,
-        lon + size / east,
-        lat + size / north,
+        Math.min(...meridians),
+        Math.min(...parallels),
+        Math.max(...meridians),
+        Math.max(...parallels),
       ];
     },
   };

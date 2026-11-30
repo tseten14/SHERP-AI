@@ -1,3 +1,5 @@
+import { DrivingSurface, drivingSurfaces, edgeDeck } from "./driving-surface";
+import { playerProfile } from "./player-vehicle";
 import {
   BoxGeometry,
   Color,
@@ -150,7 +152,9 @@ export class AmbientTraffic {
   private cameraX = 0;
   private cameraZ = 0;
   private cameraY: number | undefined;
+  private readonly roads: DrivingSurface;
   constructor(private readonly world: World) {
+    this.roads = drivingSurfaces(world.roads, this.sampleGround);
     this.group.add(this.detailed.group);
     this.signalPositions = world.objects.filter(
       (item) =>
@@ -214,7 +218,9 @@ export class AmbientTraffic {
       visit(
         a.kind === "pedestrian" ? "pedestrian" : "vehicle",
         a.x,
-        surfaceAt(this.world.grid, a.x, a.z) + a.edge.deck + 0.12,
+        surfaceAt(this.world.grid, a.x, a.z) +
+          edgeDeck(a.edge, a.x, a.z, this.sampleGround) +
+          0.12,
         a.z,
         -a.yaw,
         a.speed,
@@ -257,7 +263,8 @@ export class AmbientTraffic {
       distance,
       point: [
         actor.x,
-        surfaceAt(this.world.grid, actor.x, actor.z) + actor.edge.deck,
+        surfaceAt(this.world.grid, actor.x, actor.z) +
+          edgeDeck(actor.edge, actor.x, actor.z, this.sampleGround),
         actor.z,
       ] as [number, number, number],
       actor: {
@@ -419,12 +426,30 @@ export class AmbientTraffic {
       );
       const yaw = a.priorYaw + dyaw * this.alpha;
       const pedestrian = a.kind === "pedestrian";
+      const deck = edgeDeck(a.edge, x, z, this.sampleGround);
+      const hasProfile =
+        "surfaceA" in a.edge || "deckEnd" in a.edge || deck !== 0;
+      const ground = hasProfile
+        ? (wx: number, wz: number) => {
+            const base = this.sampleGround(wx, wz);
+            const hint = base + edgeDeck(a.edge, wx, wz, this.sampleGround),
+              candidate = this.roads.sample(wx, wz, base, hint);
+            return Math.abs(candidate.height - hint) < 1.65
+              ? candidate.height
+              : hint;
+          }
+        : this.sampleGround;
       const surface = pedestrian
         ? null
-        : rideSurface(x, z, yaw, this.sampleGround);
+        : rideSurface(
+            x,
+            z,
+            yaw,
+            ground,
+            a.model ? playerProfile(a.model) : undefined,
+          );
       const y =
-        (surface?.height ?? this.sampleGround(x, z)) +
-        a.edge.deck +
+        (surface?.height ?? this.sampleGround(x, z) + deck) +
         (pedestrian ? 0.044 : 0.075);
       const sin = Math.sin(yaw),
         cos = Math.cos(yaw);

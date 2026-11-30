@@ -5,15 +5,89 @@ export const orthoBounds = [-83.767, 42.26, -83.721, 42.294] as const;
 export function orthoWindow(center: Coord) {
   const [west, south, east, north] = orthoBounds;
   const project = frame(center);
-  const sw = project.toLocal([west, south]),
-    ne = project.toLocal([east, north]);
+  const corners = [
+    project.toLocal([west, south]),
+    project.toLocal([east, north]),
+    project.toLocal([west, north]),
+    project.toLocal([east, south]),
+  ];
+  const sw: XY = [
+    Math.min(...corners.map((p) => p[0])),
+    Math.max(...corners.map((p) => p[1])),
+  ];
+  const ne: XY = [
+    Math.max(...corners.map((p) => p[0])),
+    Math.min(...corners.map((p) => p[1])),
+  ];
   return {
     sw,
     ne,
     uv(x: number, z: number): XY {
-      return [(x - sw[0]) / (ne[0] - sw[0]), (z - sw[1]) / (ne[1] - sw[1])];
+      const [lon, lat] = project.toGeo(x, z);
+      return [(lon - west) / (east - west), (lat - south) / (north - south)];
     },
   };
+}
+
+/** Fit the inverse geographic transform on a 3×3 grid in double precision.
+ * Normalized local vertices keep the same raster coordinates after an origin shift. */
+export class RasterRegistration {
+  readonly domain = { value: new THREE.Vector4() };
+  readonly u = { value: new THREE.Matrix3() };
+  readonly v = { value: new THREE.Matrix3() };
+
+  setWindow(center: Coord, radius: number) {
+    const { sw, ne, uv } = orthoWindow(center);
+    if (
+      sw[0] >= radius ||
+      ne[0] <= -radius ||
+      sw[1] <= -radius ||
+      ne[1] >= radius
+    )
+      return false;
+    const cx = (sw[0] + ne[0]) / 2,
+      cz = (sw[1] + ne[1]) / 2;
+    const dx = (ne[0] - sw[0]) / 2,
+      dz = (sw[1] - ne[1]) / 2;
+    this.domain.value.set(cx, cz, 1 / dx, 1 / dz);
+    const poly = (a: number, b: number, c: number) => [
+      b,
+      (c - a) / 2,
+      (a + c) / 2 - b,
+    ];
+    const rows = [-1, 0, 1].map((z) =>
+      [-1, 0, 1].map((x) => uv(cx + x * dx, cz + z * dz)),
+    );
+    for (const [channel, matrix] of [this.u.value, this.v.value].entries()) {
+      const alongX = rows.map(([left, mid, right]) =>
+        poly(left[channel], mid[channel], right[channel]),
+      );
+      for (let x = 0; x < 3; x++) {
+        const alongZ = poly(alongX[0][x], alongX[1][x], alongX[2][x]);
+        for (let z = 0; z < 3; z++) matrix.elements[z * 3 + x] = alongZ[z];
+      }
+    }
+    return true;
+  }
+
+  attach(shader: Parameters<THREE.Material["onBeforeCompile"]>[0]) {
+    if (shader.uniforms.rasterDomain) return;
+    Object.assign(shader.uniforms, {
+      rasterDomain: this.domain,
+      rasterU: this.u,
+      rasterV: this.v,
+    });
+    shader.vertexShader =
+      "uniform vec4 rasterDomain; uniform mat3 rasterU, rasterV; varying vec2 rasterUv;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+      vec2 grid=((modelMatrix*vec4(position,1.)).xz-rasterDomain.xy)*rasterDomain.zw;
+      vec3 ex=vec3(1.,grid.x,grid.x*grid.x), ez=vec3(1.,grid.y,grid.y*grid.y);
+      rasterUv=vec2(dot(ex,rasterU*ez), dot(ex,rasterV*ez));`,
+      );
+    shader.fragmentShader = "varying vec2 rasterUv;\n" + shader.fragmentShader;
+  }
 }
 
 /** Static public-domain 2022 NAIP crop. Each world has its own metric origin.
@@ -21,7 +95,7 @@ export function orthoWindow(center: Coord) {
  */
 export class Orthophoto {
   private readonly texture = { value: null as THREE.Texture | null };
-  private readonly bounds = { value: new THREE.Vector4() };
+  private readonly registration = new RasterRegistration();
   private readonly strength = { value: 0 };
   private image?: THREE.Texture;
   private enabled = true;
@@ -31,25 +105,19 @@ export class Orthophoto {
   constructor(private readonly redraw: () => void) {}
   attach(material: THREE.Material) {
     const previous = material.onBeforeCompile.bind(material);
-    material.customProgramCacheKey = () => "orthophoto-ground-v1";
+    material.customProgramCacheKey = () => "orthophoto-ground-v2";
     material.onBeforeCompile = (shader, renderer) => {
       previous(shader, renderer);
       shader.uniforms.orthoImage = this.texture;
-      shader.uniforms.orthoBounds = this.bounds;
+      this.registration.attach(shader);
       shader.uniforms.orthoAmount = this.strength;
-      shader.vertexShader =
-        "varying vec2 orthoXZ;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\n orthoXZ = (modelMatrix * vec4(position,1.)).xz;",
-        );
       shader.fragmentShader =
-        "varying vec2 orthoXZ; uniform sampler2D orthoImage; uniform vec4 orthoBounds; uniform float orthoAmount;\n" +
+        "uniform sampler2D orthoImage; uniform float orthoAmount;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",
           `#include <color_fragment>
         if (orthoAmount > 0.) {
-          vec2 p = (orthoXZ - orthoBounds.xy) * orthoBounds.zw;
+          vec2 p = rasterUv;
           vec2 margin = min(p, 1.-p);
           float edge = smoothstep(0.,.001,min(margin.x,margin.y));
           diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(orthoImage,p).rgb, orthoAmount*edge);
@@ -58,15 +126,7 @@ export class Orthophoto {
     };
   }
   setWindow(center: Coord, radius: number) {
-    const { sw, ne } = orthoWindow(center);
-    this.bounds.value.set(
-      sw[0],
-      sw[1],
-      1 / (ne[0] - sw[0]),
-      1 / (ne[1] - sw[1]),
-    );
-    this.overlaps =
-      sw[0] < radius && ne[0] > -radius && sw[1] > -radius && ne[1] < radius;
+    this.overlaps = this.registration.setWindow(center, radius);
     this.setEnabled(this.enabled);
   }
   setEnabled(enabled: boolean) {
