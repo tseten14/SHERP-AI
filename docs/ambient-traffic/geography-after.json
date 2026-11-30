@@ -1,0 +1,398 @@
+{
+  "sceneRadiusM": 250,
+  "scenarioHour": 17,
+  "simulatedSeconds": 90,
+  "sampleIntervalSeconds": 0.25,
+  "areas": [
+    {
+      "name": "Main/Huron",
+      "center": [
+        -83.7484995,
+        42.2814258
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 254.72043074533417,
+      "featureCount": 2389,
+      "roads": 490,
+      "buildings": 232,
+      "parkingAreas": 42,
+      "parkingTerrain": {
+        "parkedChecked": 32,
+        "maximumGradePercent": 11.38,
+        "maximumWheelResidualM": 0.017
+      },
+      "initial": {
+        "moving": 64,
+        "people": 80,
+        "parked": 32
+      },
+      "tracks": 272,
+      "samples": {
+        "moving": 23104,
+        "people": 28880,
+        "parked": 11552
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "Campus Diag",
+      "center": [
+        -83.73825,
+        42.27695
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 267.976649253603,
+      "featureCount": 1523,
+      "roads": 457,
+      "buildings": 113,
+      "parkingAreas": 10,
+      "parkingTerrain": {
+        "parkedChecked": 16,
+        "maximumGradePercent": 11.9,
+        "maximumWheelResidualM": 0.027
+      },
+      "initial": {
+        "moving": 56,
+        "people": 80,
+        "parked": 16
+      },
+      "tracks": 276,
+      "samples": {
+        "moving": 19094,
+        "people": 28880,
+        "parked": 5776
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "Burns Park",
+      "center": [
+        -83.7328,
+        42.2677
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 260.5498695614343,
+      "featureCount": 1490,
+      "roads": 276,
+      "buildings": 381,
+      "parkingAreas": 15,
+      "parkingTerrain": {
+        "parkedChecked": 32,
+        "maximumGradePercent": 10.92,
+        "maximumWheelResidualM": 0.033
+      },
+      "initial": {
+        "moving": 64,
+        "people": 80,
+        "parked": 32
+      },
+      "tracks": 281,
+      "samples": {
+        "moving": 23104,
+        "people": 28880,
+        "parked": 11552
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "South University",
+      "center": [
+        -83.7346025,
+        42.2750121
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 266.7717004514416,
+      "featureCount": 1192,
+      "roads": 320,
+      "buildings": 152,
+      "parkingAreas": 17,
+      "parkingTerrain": {
+        "parkedChecked": 26,
+        "maximumGradePercent": 9.89,
+        "maximumWheelResidualM": 0.013
+      },
+      "initial": {
+        "moving": 64,
+        "people": 80,
+        "parked": 26
+      },
+      "tracks": 280,
+      "samples": {
+        "moving": 23104,
+        "people": 28880,
+        "parked": 9386
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "Michigan Stadium",
+      "center": [
+        -83.7502242,
+        42.2642138
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 271.45338894831013,
+      "featureCount": 675,
+      "roads": 255,
+      "buildings": 119,
+      "parkingAreas": 7,
+      "parkingTerrain": {
+        "parkedChecked": 32,
+        "maximumGradePercent": 13.44,
+        "maximumWheelResidualM": 0.025
+      },
+      "initial": {
+        "moving": 64,
+        "people": 80,
+        "parked": 32
+      },
+      "tracks": 245,
+      "samples": {
+        "moving": 23104,
+        "people": 28880,
+        "parked": 11552
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "Briarwood parking",
+      "center": [
+        -83.74814,
+        42.24133
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 267.0128536745758,
+      "featureCount": 603,
+      "roads": 181,
+      "buildings": 124,
+      "parkingAreas": 25,
+      "parkingTerrain": {
+        "parkedChecked": 32,
+        "maximumGradePercent": 8.4,
+        "maximumWheelResidualM": 0.021
+      },
+      "initial": {
+        "moving": 64,
+        "people": 80,
+        "parked": 32
+      },
+      "tracks": 203,
+      "samples": {
+        "moving": 23104,
+        "people": 28880,
+        "parked": 11552
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "Plymouth/Green",
+      "center": [
+        -83.6928957,
+        42.3050251
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 276.7009829356407,
+      "featureCount": 477,
+      "roads": 219,
+      "buildings": 28,
+      "parkingAreas": 27,
+      "parkingTerrain": {
+        "parkedChecked": 32,
+        "maximumGradePercent": 14.69,
+        "maximumWheelResidualM": 0.042
+      },
+      "initial": {
+        "moving": 64,
+        "people": 80,
+        "parked": 32
+      },
+      "tracks": 236,
+      "samples": {
+        "moving": 23104,
+        "people": 28880,
+        "parked": 11552
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "M-14/US-23",
+      "center": [
+        -83.69011667,
+        42.32261111
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 285.00762595863563,
+      "featureCount": 28,
+      "roads": 13,
+      "buildings": 0,
+      "parkingAreas": 0,
+      "parkingTerrain": {
+        "parkedChecked": 0,
+        "maximumGradePercent": 0,
+        "maximumWheelResidualM": 0
+      },
+      "initial": {
+        "moving": 90,
+        "people": 0,
+        "parked": 0
+      },
+      "tracks": 270,
+      "samples": {
+        "moving": 34602,
+        "people": 0,
+        "parked": 0
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "State/Liberty",
+      "center": [
+        -83.740814,
+        42.2793445
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 266.8438106486981,
+      "featureCount": 1635,
+      "roads": 497,
+      "buildings": 163,
+      "parkingAreas": 10,
+      "parkingTerrain": {
+        "parkedChecked": 20,
+        "maximumGradePercent": 3.52,
+        "maximumWheelResidualM": 0.028
+      },
+      "initial": {
+        "moving": 64,
+        "people": 80,
+        "parked": 20
+      },
+      "tracks": 301,
+      "samples": {
+        "moving": 23080,
+        "people": 28880,
+        "parked": 7220
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    },
+    {
+      "name": "West-side residential",
+      "center": [
+        -83.7598162,
+        42.2808462
+      ],
+      "source": "local-postgis",
+      "truncated": false,
+      "terrainOriginMetres": 257.56422514182725,
+      "featureCount": 992,
+      "roads": 127,
+      "buildings": 283,
+      "parkingAreas": 5,
+      "parkingTerrain": {
+        "parkedChecked": 14,
+        "maximumGradePercent": 20.93,
+        "maximumWheelResidualM": 0.011
+      },
+      "initial": {
+        "moving": 74,
+        "people": 80,
+        "parked": 14
+      },
+      "tracks": 261,
+      "samples": {
+        "moving": 26714,
+        "people": 28880,
+        "parked": 5054
+      },
+      "bodyOverlapSamples": {
+        "moving": 0,
+        "people": 0,
+        "parked": 0
+      },
+      "centerOverlapSamples": 0,
+      "overlapTracks": 0,
+      "invalidPoseSamples": 0,
+      "examples": []
+    }
+  ]
+}

@@ -1,0 +1,490 @@
+{
+  "samples": [
+    {
+      "name": "Main/Huron",
+      "coords": [
+        -83.7484995,
+        42.2814258
+      ],
+      "mode": "Drive",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "13"
+    },
+    {
+      "name": "Campus Diag",
+      "coords": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Drone",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "6"
+    },
+    {
+      "name": "Burns Park",
+      "coords": [
+        -83.7328,
+        42.2677
+      ],
+      "mode": "Walk",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "10"
+    },
+    {
+      "name": "South University",
+      "coords": [
+        -83.7346025,
+        42.2750121
+      ],
+      "mode": "Overview",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "9"
+    },
+    {
+      "name": "Michigan Stadium",
+      "coords": [
+        -83.7502242,
+        42.2642138
+      ],
+      "mode": "Drive",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "11"
+    },
+    {
+      "name": "Briarwood parking",
+      "coords": [
+        -83.74814,
+        42.24133
+      ],
+      "mode": "Drone",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "0"
+    },
+    {
+      "name": "Plymouth/Green",
+      "coords": [
+        -83.6928957,
+        42.3050251
+      ],
+      "mode": "Walk",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "8"
+    },
+    {
+      "name": "M-14/US-23",
+      "coords": [
+        -83.69011667,
+        42.32261111
+      ],
+      "mode": "Overview",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "5",
+      "parked": "0",
+      "historical": "0"
+    },
+    {
+      "name": "State/Liberty",
+      "coords": [
+        -83.740814,
+        42.2793445
+      ],
+      "mode": "Drive",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "8"
+    },
+    {
+      "name": "West-side residential",
+      "coords": [
+        -83.7598162,
+        42.2808462
+      ],
+      "mode": "Drone",
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "2"
+    }
+  ],
+  "cycles": [
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 834,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 845,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 856,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 867,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 878,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 889,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 900,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 911,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 922,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 933,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 944,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 955,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 966,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 977,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 988,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 999,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 1010,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 1021,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    },
+    {
+      "off": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 1032,
+        "observed": "0",
+        "vehicles": "0",
+        "pedestrians": "0",
+        "parked": "0",
+        "historical": "0"
+      },
+      "on": {
+        "geometries": 316,
+        "textures": 62,
+        "canvases": 1,
+        "trafficGroups": 1,
+        "frames": 1043,
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "2"
+      }
+    }
+  ],
+  "endurance": [
+    {
+      "elapsedSeconds": 0,
+      "geometries": 316,
+      "textures": 62,
+      "canvases": 1,
+      "trafficGroups": 1,
+      "frames": 1043,
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "2"
+    },
+    {
+      "elapsedSeconds": 15,
+      "geometries": 316,
+      "textures": 64,
+      "canvases": 1,
+      "trafficGroups": 1,
+      "frames": 1943,
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "5"
+    },
+    {
+      "elapsedSeconds": 30,
+      "geometries": 316,
+      "textures": 66,
+      "canvases": 1,
+      "trafficGroups": 1,
+      "frames": 2843,
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "4"
+    },
+    {
+      "elapsedSeconds": 45,
+      "geometries": 316,
+      "textures": 66,
+      "canvases": 1,
+      "trafficGroups": 1,
+      "frames": 3743,
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "3"
+    },
+    {
+      "elapsedSeconds": 60,
+      "geometries": 316,
+      "textures": 66,
+      "canvases": 1,
+      "trafficGroups": 1,
+      "frames": 4644,
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "7"
+    },
+    {
+      "elapsedSeconds": 75,
+      "geometries": 316,
+      "textures": 66,
+      "canvases": 1,
+      "trafficGroups": 1,
+      "frames": 5544,
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "4"
+    },
+    {
+      "elapsedSeconds": 90,
+      "geometries": 316,
+      "textures": 67,
+      "canvases": 1,
+      "trafficGroups": 1,
+      "frames": 6444,
+      "observed": "0",
+      "vehicles": "54",
+      "pedestrians": "48",
+      "parked": "22",
+      "historical": "5"
+    }
+  ],
+  "errors": []
+}

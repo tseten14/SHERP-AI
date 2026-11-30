@@ -1,0 +1,639 @@
+{
+  "result": [
+    {
+      "name": "campus",
+      "center": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "6"
+      },
+      "detailActors": []
+    },
+    {
+      "name": "main-street",
+      "center": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "clear",
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "11"
+      },
+      "detailActors": [
+        {
+          "position": [
+            -5.695295946679601,
+            0.8581483763588593,
+            5.34505406677088
+          ],
+          "kind": "sedan",
+          "metres": 16,
+          "inView": true
+        },
+        {
+          "position": [
+            73.82904790966091,
+            2.1851530276863214,
+            29.56058375843558
+          ],
+          "kind": "sedan",
+          "metres": 93,
+          "inView": false
+        },
+        {
+          "position": [
+            46.733207681594735,
+            1.6261937408188913,
+            10.494423351743833
+          ],
+          "kind": "hatchback",
+          "metres": 60,
+          "inView": false
+        },
+        {
+          "position": [
+            -10.872947542748195,
+            1.3166700658837838,
+            57.93419134461371
+          ],
+          "kind": "pickup",
+          "metres": 68,
+          "inView": true
+        },
+        {
+          "position": [
+            -7.6919670007552154,
+            1.173192110438583,
+            -25.18530619558592
+          ],
+          "kind": "pickup",
+          "metres": 16,
+          "inView": false
+        },
+        {
+          "position": [
+            -6.945990939253333,
+            1.050296624016848,
+            -43.419456521418425
+          ],
+          "kind": "pickup",
+          "metres": 34,
+          "inView": false
+        },
+        {
+          "position": [
+            48.491592628051244,
+            1.8745820182580586,
+            -37.30924756512736
+          ],
+          "kind": "pickup",
+          "metres": 65,
+          "inView": false
+        },
+        {
+          "position": [
+            46.00774142585471,
+            1.8416958469924083,
+            28.538020166524316
+          ],
+          "kind": "suv",
+          "metres": 68,
+          "inView": false
+        },
+        {
+          "position": [
+            42.01513412912579,
+            2.106764605859091,
+            67.69716192580509
+          ],
+          "kind": "suv",
+          "metres": 93,
+          "inView": true
+        },
+        {
+          "position": [
+            -77.82130105325257,
+            -0.6727779546562829,
+            -8.44672849262789
+          ],
+          "kind": "suv",
+          "metres": 68,
+          "inView": false
+        },
+        {
+          "position": [
+            -1.5743984687450372,
+            0.581440342878734,
+            -104.94271976137702
+          ],
+          "kind": "suv",
+          "metres": 96,
+          "inView": false
+        },
+        {
+          "position": [
+            59.5049208005633,
+            2.357834733027344,
+            35.479216891467594
+          ],
+          "kind": "van",
+          "metres": 83,
+          "inView": false
+        },
+        {
+          "position": [
+            -56.71923941280618,
+            -0.4067942665357024,
+            -79.49830669361968
+          ],
+          "kind": "electric",
+          "metres": 84,
+          "inView": false
+        },
+        {
+          "position": [
+            42.692338866445006,
+            1.7434174209135764,
+            50.94661866573895
+          ],
+          "kind": "electric",
+          "metres": 80,
+          "inView": false
+        },
+        {
+          "position": [
+            -14.371642188161951,
+            -0.05223337920154052,
+            0.9339947363568147
+          ],
+          "kind": "pedestrian",
+          "metres": 12,
+          "inView": true
+        },
+        {
+          "position": [
+            -16.02381587455929,
+            -0.10805428703266505,
+            -15.747852538283317
+          ],
+          "kind": "pedestrian",
+          "metres": 9,
+          "inView": false
+        },
+        {
+          "position": [
+            -3.4613254738437558,
+            0.013498808554566574,
+            1.2128305534641293
+          ],
+          "kind": "pedestrian",
+          "metres": 13,
+          "inView": true
+        },
+        {
+          "position": [
+            -17.058253406511692,
+            -0.11244946089107237,
+            -16.239452147398044
+          ],
+          "kind": "pedestrian",
+          "metres": 10,
+          "inView": false
+        },
+        {
+          "position": [
+            3.5692358965661897,
+            0.043803515331701924,
+            -3.9104533762698033
+          ],
+          "kind": "pedestrian",
+          "metres": 15,
+          "inView": false
+        }
+      ]
+    },
+    {
+      "name": "campus-drone",
+      "center": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "6"
+      },
+      "detailActors": [
+        {
+          "position": [
+            45.95227203015409,
+            -0.1302827683672847,
+            65.25885838206422
+          ],
+          "kind": "sedan",
+          "metres": 28,
+          "inView": false
+        },
+        {
+          "position": [
+            43.25634873438041,
+            -0.23337525068198772,
+            57.71311441954665
+          ],
+          "kind": "sedan",
+          "metres": 28,
+          "inView": false
+        },
+        {
+          "position": [
+            40.83593875576384,
+            0.2637463588552791,
+            51.66726718725715
+          ],
+          "kind": "hatchback",
+          "metres": 29,
+          "inView": false
+        },
+        {
+          "position": [
+            12.84304979551657,
+            0.4440690599962994,
+            30.0247865432102
+          ],
+          "kind": "pedestrian",
+          "metres": 50,
+          "inView": false
+        },
+        {
+          "position": [
+            -1.5614167701640647,
+            0.5014043378284577,
+            29.954463165565357
+          ],
+          "kind": "pedestrian",
+          "metres": 59,
+          "inView": false
+        },
+        {
+          "position": [
+            36.90988934641954,
+            -0.1061357331558747,
+            41.08507845334736
+          ],
+          "kind": "pedestrian",
+          "metres": 34,
+          "inView": false
+        },
+        {
+          "position": [
+            32.50109931108361,
+            -0.21952700165679134,
+            26.569726205106708
+          ],
+          "kind": "pedestrian",
+          "metres": 45,
+          "inView": false
+        },
+        {
+          "position": [
+            46.03103853383054,
+            -0.3100022600900394,
+            44.49854538002725
+          ],
+          "kind": "pedestrian",
+          "metres": 33,
+          "inView": false
+        }
+      ]
+    },
+    {
+      "name": "campus-walk",
+      "center": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Walk",
+      "hour": 14,
+      "weather": "clear",
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "6"
+      },
+      "detailActors": [
+        {
+          "position": [
+            40.83593875576384,
+            0.2637463588552791,
+            51.66726718725715
+          ],
+          "kind": "hatchback",
+          "metres": 69,
+          "inView": true
+        },
+        {
+          "position": [
+            46.2037521354147,
+            -0.11378689115731966,
+            65.65496464838846
+          ],
+          "kind": "sedan",
+          "metres": 84,
+          "inView": true
+        },
+        {
+          "position": [
+            43.25634873438041,
+            -0.23337525068198772,
+            57.71311441954665
+          ],
+          "kind": "sedan",
+          "metres": 76,
+          "inView": true
+        },
+        {
+          "position": [
+            -8.943525763984654,
+            -0.13837275326948933,
+            -22.770693163847735
+          ],
+          "kind": "pedestrian",
+          "metres": 21,
+          "inView": false
+        },
+        {
+          "position": [
+            -21.53649351054941,
+            -0.2480172127007204,
+            -25.005442291681653
+          ],
+          "kind": "pedestrian",
+          "metres": 30,
+          "inView": false
+        },
+        {
+          "position": [
+            27.62393268090149,
+            -0.18210417880519825,
+            10.835182523381256
+          ],
+          "kind": "pedestrian",
+          "metres": 32,
+          "inView": false
+        },
+        {
+          "position": [
+            27.61880599839979,
+            -0.2548871927311498,
+            -21.725784345556107
+          ],
+          "kind": "pedestrian",
+          "metres": 33,
+          "inView": false
+        },
+        {
+          "position": [
+            -1.163916512771538,
+            0.49913688677234685,
+            29.926701302972294
+          ],
+          "kind": "pedestrian",
+          "metres": 34,
+          "inView": true
+        }
+      ]
+    },
+    {
+      "name": "residential",
+      "center": [
+        -83.7328,
+        42.2677
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "clear",
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "10"
+      },
+      "detailActors": [
+        {
+          "position": [
+            -26.271809153896722,
+            0.2692560144911347,
+            -86.01586985752577
+          ],
+          "kind": "sedan",
+          "metres": 77,
+          "inView": false
+        },
+        {
+          "position": [
+            -24.85124412089861,
+            0.8581203732539091,
+            2.455416469998913
+          ],
+          "kind": "sedan",
+          "metres": 12,
+          "inView": true
+        },
+        {
+          "position": [
+            -15.284177593536457,
+            1.929431092457544,
+            83.60851334960304
+          ],
+          "kind": "sedan",
+          "metres": 93,
+          "inView": true
+        },
+        {
+          "position": [
+            9.957451802037522,
+            0.585747853891704,
+            20.31878938467723
+          ],
+          "kind": "sedan",
+          "metres": 48,
+          "inView": false
+        },
+        {
+          "position": [
+            -83.78691472646972,
+            -0.2421737879807111,
+            -88.16955954127691
+          ],
+          "kind": "sedan",
+          "metres": 97,
+          "inView": false
+        },
+        {
+          "position": [
+            -26.31455234876922,
+            1.4677775007263845,
+            20.790195351004787
+          ],
+          "kind": "pickup",
+          "metres": 30,
+          "inView": true
+        },
+        {
+          "position": [
+            15.98478431399279,
+            1.162110153062186,
+            -46.85211320370944
+          ],
+          "kind": "pickup",
+          "metres": 59,
+          "inView": false
+        },
+        {
+          "position": [
+            -27.27854857055939,
+            1.5843905834854035,
+            51.16704534753812
+          ],
+          "kind": "electric",
+          "metres": 60,
+          "inView": true
+        },
+        {
+          "position": [
+            -41.21479376100111,
+            1.892597121606957,
+            79.21996605588978
+          ],
+          "kind": "electric",
+          "metres": 89,
+          "inView": true
+        },
+        {
+          "position": [
+            -58.25734124667854,
+            1.8074841863104893,
+            57.78166017863283
+          ],
+          "kind": "hatchback",
+          "metres": 73,
+          "inView": true
+        },
+        {
+          "position": [
+            -23.984577837157474,
+            2.167318842959551,
+            81.02256740985
+          ],
+          "kind": "suv",
+          "metres": 90,
+          "inView": true
+        },
+        {
+          "position": [
+            67.31240973295108,
+            0.9702071140375406,
+            18.933048962592753
+          ],
+          "kind": "suv",
+          "metres": 100,
+          "inView": false
+        },
+        {
+          "position": [
+            -87.86705089756984,
+            -0.031000238583390072,
+            -71.50816796005076
+          ],
+          "kind": "suv",
+          "metres": 86,
+          "inView": false
+        },
+        {
+          "position": [
+            -35.93670767317307,
+            0.1299258895236356,
+            -17.59766457791439
+          ],
+          "kind": "pedestrian",
+          "metres": 12,
+          "inView": false
+        },
+        {
+          "position": [
+            -18.351375511930154,
+            -0.08933861290207788,
+            -20.82096844420176
+          ],
+          "kind": "pedestrian",
+          "metres": 16,
+          "inView": false
+        },
+        {
+          "position": [
+            -35.69823854753633,
+            0.33623263562165057,
+            -2.1465027931690197
+          ],
+          "kind": "pedestrian",
+          "metres": 10,
+          "inView": false
+        },
+        {
+          "position": [
+            -3.189355455344056,
+            1.4758069045001307,
+            83.44123713223014
+          ],
+          "kind": "motorcycle",
+          "metres": 96,
+          "inView": true
+        },
+        {
+          "position": [
+            -35.349344533479695,
+            0.10086994885914512,
+            -17.125059204571002
+          ],
+          "kind": "pedestrian",
+          "metres": 11,
+          "inView": false
+        },
+        {
+          "position": [
+            -35.09907402719012,
+            0.3307490052910038,
+            -0.909248993060263
+          ],
+          "kind": "pedestrian",
+          "metres": 11,
+          "inView": true
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

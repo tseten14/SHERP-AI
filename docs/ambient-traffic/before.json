@@ -1,0 +1,63 @@
+{
+  "driver": "metal",
+  "results": [
+    {
+      "profile": "Reality View",
+      "mode": "Overview",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 40290805,
+        "texture": 125916385,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 7970567,
+      "slowestAssetMs": 9,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Reality View",
+      "mode": "Drive",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 40343453,
+        "texture": 125916385,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 7970567,
+      "slowestAssetMs": 9,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Reality View",
+      "mode": "Drone",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 40574281,
+        "texture": 125916385,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 7981891,
+      "slowestAssetMs": 9,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": 495
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,39 @@
+{
+  "browser": "159.0.8154.6",
+  "renderer": "ANGLE Metal",
+  "profile": "Reality View",
+  "results": [
+    {
+      "mode": "Overview",
+      "renderCount": 240,
+      "elapsedMs": 3983,
+      "fps": 60,
+      "medianIntervalMs": 16.6,
+      "p95IntervalMs": 17.5,
+      "drawsMedian": 499,
+      "trianglesMedian": 508079
+    },
+    {
+      "mode": "Drive",
+      "renderCount": 240,
+      "elapsedMs": 3982,
+      "fps": 60,
+      "medianIntervalMs": 16.7,
+      "p95IntervalMs": 17.6,
+      "drawsMedian": 361,
+      "trianglesMedian": 431524
+    },
+    {
+      "mode": "Drone",
+      "renderCount": 240,
+      "elapsedMs": 3983,
+      "fps": 60,
+      "medianIntervalMs": 16.7,
+      "p95IntervalMs": 17.4,
+      "drawsMedian": 273,
+      "trianglesMedian": 418676
+    }
+  ],
+  "errors": [],
+  "buildId": "_TPyP9Yfr1xxIG3X7YcK-"
+}
