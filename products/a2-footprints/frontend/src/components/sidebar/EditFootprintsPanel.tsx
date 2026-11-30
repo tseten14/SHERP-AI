@@ -12,10 +12,13 @@
  * (or shift-click several) to combine or remove them from the right panel.
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { Feature } from "geojson";
+import { footprintMetrics } from "../../lib/footprintMetrics";
 import ConfirmDialog from "../ConfirmDialog";
 
 export interface EditFootprintsPanelProps {
+  feature?: Feature;
   mergeIds: number[];
   canMerge: boolean;
   status: string | null;
@@ -26,6 +29,7 @@ export interface EditFootprintsPanelProps {
 }
 
 export default function EditFootprintsPanel({
+  feature,
   mergeIds,
   canMerge,
   status,
@@ -37,6 +41,9 @@ export default function EditFootprintsPanel({
   // Delete rejects the whole selection at once — the one action here that
   // removes work rather than reshaping it.
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const metrics = useMemo(() => feature?.geometry ? footprintMetrics(feature.geometry) : null, [feature]);
+  const source = feature?.properties?.source || feature?.properties?.model;
 
   return (
     <section className="card accent">
@@ -54,6 +61,18 @@ export default function EditFootprintsPanel({
           : "Click a building on the map to start editing."}
         {status && ` · ${status}`}
       </div>
+      {feature && <details className="footprint-measures">
+        <summary>Inspect footprint geometry</summary>
+        {metrics ? <>
+          <dl>
+            <dt>Plan area</dt><dd>{Math.round(metrics.area).toLocaleString()} m²</dd>
+            <dt>Boundary length</dt><dd>{Math.round(metrics.perimeter).toLocaleString()} m</dd>
+            <dt>Polygon parts / holes</dt><dd>{metrics.parts} / {metrics.holes}</dd>
+            <dt>Recorded source</dt><dd>{typeof source === "string" ? source : "Unavailable"}</dd>
+          </dl>
+          <p className="hint">Computed from mapped WGS 84 rings. Area excludes holes. Boundary length includes them.</p>
+        </> : <p className="hint">Measurements require closed polygon rings with valid geographic coordinates.</p>}
+      </details>}
       <div className="btn-row">
         <button
           className="btn btn-confirm"

@@ -465,6 +465,13 @@ export default function App({ area }: { area: AreaConfig }) {
    * Unknown ids (e.g. confirmed off-viewport) block merge instead of defaulting
    * to "confirmed", which previously enabled illegal mixed-status merges.
    */
+  const inspectedFootprint = useMemo(() => {
+    if (mergeIds.length !== 1) return undefined;
+    const selected = mergeIds[0];
+    return confirmed?.features.find(f => Number(f.properties?.id) === selected) ??
+      scanFeatures.find(f => Number(f.properties?.id) === selected);
+  }, [confirmed, scanFeatures, mergeIds]);
+
   const mergeSelectionMeta = useMemo(() => {
     const statusById = new Map<number, string>();
     for (const f of scanFeatures) {
@@ -1833,6 +1840,7 @@ export default function App({ area }: { area: AreaConfig }) {
           <div className="footprint-editor-body">
             <EditFootprintsPanel
               mergeIds={mergeIds}
+              feature={inspectedFootprint}
               canMerge={mergeSelectionMeta.canMerge}
               status={mergeSelectionMeta.status}
               merging={merging}
