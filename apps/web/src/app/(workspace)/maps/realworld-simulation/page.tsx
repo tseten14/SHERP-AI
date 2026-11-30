@@ -1,6 +1,4 @@
 import { pageMetadata } from "@/lib/site";
-import Simulator from "./client";
-import "./realworld.css";
 
 export const metadata = pageMetadata(
   "/maps/realworld-simulation",
@@ -9,5 +7,5 @@ export const metadata = pageMetadata(
 );
 
 export default function RealWorldPage() {
-  return <Simulator />;
+  return null;
 }

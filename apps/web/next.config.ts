@@ -49,67 +49,60 @@ const nextConfig: NextConfig = {
         ],
       },
     ];
+    // A document can visit every instrument without navigating away. Grant
+    // just the origins required by configured tools and the map renderers.
+    const frameSources = new Set<string>();
+    const geolocationSources = new Set<string>(["self"]);
+    for (const app of companions) {
+      const url = companionUrl(app);
+      if (!url) continue;
+      if (mountedCompanionPath(app)) {
+        frameSources.add("'self'");
+        continue;
+      }
+      const alias = localhostAlias(app, url);
+      for (const origin of [url.origin, ...(alias ? [alias.origin] : [])]) {
+        frameSources.add(origin);
+        if ("geolocation" in app) geolocationSources.add('"' + origin + '"');
+      }
+    }
+    const basePolicy = common[0].headers.find(
+      (header) => header.key === "Content-Security-Policy",
+    )!.value;
+    const workspacePolicy =
+      basePolicy
+        .replace(
+          "connect-src 'self'",
+          "worker-src 'self' blob:; connect-src 'self' blob: https://tiles.openfreemap.org https://photon.komoot.io https://api.mapbox.com https://gibs.earthdata.nasa.gov",
+        )
+        .replace(
+          "img-src 'self' data:",
+          "img-src 'self' data: blob:" +
+            (process.env.MAP_ENABLE_CV === "1"
+              ? " https://*.fbcdn.net https://*.fbsbx.com"
+              : ""),
+        ) +
+      "; frame-src " +
+      ([...frameSources].join(" ") || "'none'");
     return [
       ...common,
-      ...companions.map((app) => {
-        const mounted = mountedCompanionPath(app);
-        const url = companionUrl(app);
-        const alias = url && localhostAlias(app, url);
-        const origins =
-          url && !mounted ? [url.origin, ...(alias ? [alias.origin] : [])] : [];
-        const frameSources = mounted ? "'self'" : origins.join(" ") || "'none'";
-        const policy = common[0].headers.find(
-          ({ key }) => key === "Content-Security-Policy",
-        )!;
-        return {
-          source: app.href,
-          headers: [
-            {
-              ...policy,
-              value: `${policy.value}; frame-src ${frameSources}`,
-            },
-            ...((mounted || origins.length) && "geolocation" in app
-              ? [
-                  {
-                    key: "Permissions-Policy",
-                    value: `camera=(), microphone=(), geolocation=(self${origins.map((origin) => ` "${origin}"`).join("")})`,
-                  },
-                ]
-              : []),
-          ],
-        };
-      }),
-      {
-        source: "/maps/realworld-simulation",
-        headers: common[0].headers
-          .filter((h) => h.key === "Content-Security-Policy")
-          .map((h) => ({
-            ...h,
-            value: h.value.replace(
-              "connect-src 'self'",
-              "worker-src 'self' blob:; connect-src 'self' https://photon.komoot.io",
-            ),
-          })),
-      },
-      ...["/map", "/map-runtime/:file*"].map((source) => ({
+      ...[
+        "/map",
+        "/maps/realworld-simulation",
+        ...companions.map((app) => app.href),
+        "/map-runtime/:file*",
+      ].map((source) => ({
         source,
-        headers: common[0].headers
-          .filter((h) => h.key === "Content-Security-Policy")
-          .map((h) => ({
-            ...h,
-            value: h.value
-              .replace(
-                "connect-src 'self'",
-                "worker-src 'self' blob:; connect-src 'self' blob: https://tiles.openfreemap.org https://photon.komoot.io https://api.mapbox.com https://gibs.earthdata.nasa.gov",
-              )
-              .replace(
-                "img-src 'self' data:",
-                "img-src 'self' data: blob:" +
-                  (process.env.MAP_ENABLE_CV === "1"
-                    ? " https://*.fbcdn.net https://*.fbsbx.com"
-                    : ""),
-              ),
-          })),
+        headers: [
+          { key: "Content-Security-Policy", value: workspacePolicy },
+          {
+            key: "Permissions-Policy",
+            value:
+              "camera=(), microphone=(), geolocation=(" +
+              [...geolocationSources].join(" ") +
+              ")",
+          },
+        ],
       })),
     ];
   },

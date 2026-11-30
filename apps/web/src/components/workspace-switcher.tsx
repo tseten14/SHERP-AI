@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { companions } from "@/lib/companion-apps";
 
@@ -8,6 +9,7 @@ const groups = [
     title: "Geography",
     links: [
       { href: "/map", label: "Explore Map" },
+      { href: "/map?mode=navigate", label: "Navigate" },
       { href: "/maps/realworld-simulation", label: "RealWorld Simulation" },
     ],
   },
@@ -48,13 +50,20 @@ export function WorkspaceSwitcher({ active }: { active: string }) {
           <div key={group.title}>
             <p>{group.title}</p>
             {group.links.map((item) => (
-              <a
+              <Link
+                prefetch={false}
+                onNavigate={() => {
+                  if (menu.current) {
+                    menu.current.open = false;
+                    menu.current.querySelector("summary")?.focus();
+                  }
+                }}
                 key={item.href}
                 href={item.href}
                 aria-current={item.href === active ? "page" : undefined}
               >
                 {item.label}
-              </a>
+              </Link>
             ))}
           </div>
         ))}

@@ -1,0 +1,102 @@
+"use client";
+
+import { Component, type ReactNode, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import Navigation from "@/app/map/client";
+import Simulation from "@/app/maps/realworld-simulation/client";
+import { companions } from "@/lib/companion-apps";
+import { WorkspaceSwitcher } from "../workspace-switcher";
+import { CompanionPane } from "./companion-pane";
+import { WorkspaceContext, type GeographicView } from "./context";
+
+class PaneBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed)
+      return (
+        <div className="workspace-unavailable" role="alert">
+          <h2>This tool could not load.</h2>
+          <button
+            className="button"
+            onClick={() => this.setState({ failed: false })}
+          >
+            Retry tool
+          </button>
+        </div>
+      );
+    return this.props.children;
+  }
+}
+
+export function WorkspaceShell({ children }: { children: ReactNode }) {
+  const activePath = usePathname();
+  const params = useSearchParams();
+  const navigate = activePath === "/map" && params.get("mode") === "navigate";
+  const current = companions.find((item) => item.href === activePath);
+  const simulator = "/maps/realworld-simulation";
+  const [visited, setVisited] = useState<string[]>([activePath]);
+  const [geography, setGeography] = useState<GeographicView | null>(null);
+  const state = useMemo(
+    () => ({ activePath, geography, setGeography }),
+    [activePath, geography],
+  );
+  if (activePath !== "/map" && activePath !== simulator && !current)
+    return children;
+  if (!visited.includes(activePath)) setVisited([...visited, activePath]);
+
+  return (
+    <WorkspaceContext.Provider value={state}>
+      <div className="instrument-shell">
+        <header className="instrument-header sherp-bar">
+          {/* Crossing to the studio reloads its narrower document policy. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/" className="sherp-brand" aria-label="SherpAI home">
+            <span className="sherp-mark" aria-hidden="true" />
+            SherpAI
+          </a>
+          <WorkspaceSwitcher
+            active={navigate ? "/map?mode=navigate" : activePath}
+          />
+          {current ? (
+            <h1 className="instrument-title">{current.label}</h1>
+          ) : (
+            <span className="instrument-title">
+              {activePath === simulator
+                ? "RealWorld Simulation"
+                : navigate
+                  ? "Navigate"
+                  : "Explore Map"}
+            </span>
+          )}
+        </header>
+        {visited.map((path) => {
+          const app = companions.find((item) => item.href === path);
+          return (
+            <div
+              key={path}
+              className="instrument-pane"
+              hidden={path !== activePath}
+            >
+              <PaneBoundary>
+                {path === "/map" ? (
+                  <Navigation />
+                ) : path === simulator ? (
+                  <Simulation />
+                ) : app ? (
+                  <CompanionPane app={app} />
+                ) : null}
+              </PaneBoundary>
+            </div>
+          );
+        })}
+        {children}
+      </div>
+    </WorkspaceContext.Provider>
+  );
+}

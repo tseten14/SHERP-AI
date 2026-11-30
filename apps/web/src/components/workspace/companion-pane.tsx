@@ -1,0 +1,125 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { companions } from "@/lib/companion-apps";
+import { useWorkspace } from "./context";
+
+type Status = {
+  ready: boolean;
+  href: string | null;
+  mounted: boolean;
+  localWorkspace: boolean;
+};
+
+export function CompanionPane({ app }: { app: (typeof companions)[number] }) {
+  const { geography, activePath } = useWorkspace();
+  const active = activePath === app.href;
+  const [status, setStatus] = useState<Status | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const ready = status?.ready;
+  useEffect(() => {
+    if (!active || ready) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let retries = 0;
+    async function probe() {
+      try {
+        const response = await fetch("/api/workspace/" + app.id, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw Error();
+        const next: Status = await response.json();
+        if (controller.signal.aborted) return;
+        setStatus(next);
+        if (next.ready || !next.localWorkspace || !next.href) return;
+      } catch {
+        if (controller.signal.aborted) return;
+        setStatus({
+          ready: false,
+          href: null,
+          localWorkspace: false,
+          mounted: false,
+        });
+      }
+      if (++retries < 15) timer = setTimeout(probe, 4000);
+    }
+    void probe();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [active, app.id, attempt, ready]);
+
+  const supportsCenter =
+    app.id === "cv-scan-satellite" || app.id === "traffic-geoai";
+  return (
+    <section className="companion-pane" aria-label={app.label}>
+      {supportsCenter && geography && loaded && (
+        <div className="geo-transfer">
+          <span>Explore center</span>
+          <output>
+            {geography.center[1].toFixed(4)}°, {geography.center[0].toFixed(4)}°
+          </output>
+          <button
+            onClick={() => {
+              if (!frame.current || !status?.href) return;
+              frame.current.contentWindow?.postMessage(
+                { type: "sherpai:map-center", center: geography.center },
+                new URL(status.href, location.href).origin,
+              );
+            }}
+          >
+            Send map center
+          </button>
+        </div>
+      )}
+      {status?.ready && status.href ? (
+        <iframe
+          ref={frame}
+          title={app.label}
+          className="workspace-frame"
+          src={status.href}
+          onLoad={() => setLoaded(true)}
+          referrerPolicy="strict-origin"
+          allow={
+            "geolocation" in app
+              ? "geolocation; clipboard-write"
+              : "clipboard-write"
+          }
+        />
+      ) : (
+        <div className="workspace-unavailable">
+          {status ? (
+            <>
+              <h2>Workspace unavailable</h2>
+              <p>
+                {status.localWorkspace && status.href
+                  ? status.mounted
+                    ? "The local service may still be starting."
+                    : "Start the local service and retry."
+                  : "Check the service address and connection, then retry."}
+              </p>
+              {status.localWorkspace && !status.mounted && (
+                <code>npm run dev:companions -- {app.launcher}</code>
+              )}
+              <button
+                className="button"
+                onClick={() => {
+                  setStatus(null);
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <p role="status">Opening {app.label}…</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

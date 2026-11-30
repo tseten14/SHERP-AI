@@ -1,0 +1,110 @@
+body:has(.instrument-shell) {
+  overflow: hidden;
+}
+body:has(.instrument-shell) > footer {
+  display: none;
+}
+.instrument-shell {
+  display: grid;
+  grid-template-rows: 42px minmax(0, 1fr);
+  height: 100dvh;
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+.instrument-header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding-inline: var(--space-12);
+}
+.instrument-header .sherp-brand {
+  gap: 0.35rem;
+}
+.instrument-header .sherp-mark {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.instrument-header .workspace-switcher summary {
+  min-height: 30px;
+}
+.instrument-title {
+  margin: 0;
+  letter-spacing: 0;
+  font-size: 0.85rem;
+  line-height: 1.15;
+  font-weight: 600;
+  border-left: 1px solid hsl(var(--sherp-dark-line));
+  padding-left: var(--space-12);
+}
+.instrument-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+.instrument-pane[hidden] {
+  display: none;
+}
+.instrument-pane > .rw-shell,
+.instrument-pane > .nav-app {
+  height: 100%;
+}
+.companion-pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.workspace-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+.workspace-unavailable {
+  max-width: 35rem;
+  margin: auto;
+  padding: var(--space-24);
+}
+.workspace-unavailable code {
+  display: block;
+  margin-bottom: var(--space-12);
+}
+.geo-transfer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--color-raised);
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+}
+.geo-transfer output {
+  font: 0.76rem var(--font-data);
+}
+.geo-transfer button {
+  margin-left: auto;
+  min-height: 28px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-signal);
+}
+@media (max-width: 540px) {
+  .instrument-header {
+    gap: 0.45rem;
+    padding-inline: 0.4rem;
+  }
+  .instrument-header .sherp-brand {
+    font-size: 0.9rem;
+  }
+  .instrument-header .sherp-mark {
+    display: none;
+  }
+  .instrument-title {
+    padding-left: 0.45rem;
+    font-size: 0.78rem;
+  }
+}

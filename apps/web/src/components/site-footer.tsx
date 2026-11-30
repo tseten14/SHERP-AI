@@ -27,11 +27,17 @@ export function SiteFooter() {
           <div className="footer-col">
             <h2 className="footer-heading">Explore</h2>
             <nav aria-label="Footer explore" className="footer-links">
-              {exploreLinks.map((item) => (
-                <Link key={item.href} href={item.href}>
-                  {item.label}
-                </Link>
-              ))}
+              {exploreLinks.map((item) =>
+                item.href === "/map" ? (
+                  <a key={item.href} href={item.href}>
+                    {item.label}
+                  </a>
+                ) : (
+                  <Link key={item.href} href={item.href}>
+                    {item.label}
+                  </Link>
+                ),
+              )}
             </nav>
           </div>
           <div className="footer-col">
