@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import Navigation from "@/app/map/client";
 import Simulation from "@/app/maps/realworld-simulation/client";
 import { companions } from "@/lib/companion-apps";
+import { ThemeToggle } from "../theme-toggle";
 import { WorkspaceSwitcher } from "../workspace-switcher";
 import { CompanionPane } from "./companion-pane";
 import { WorkspaceContext, type GeographicView } from "./context";
@@ -74,6 +75,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   : "Explore Map"}
             </span>
           )}
+          <ThemeToggle />
         </header>
         {visited.map((path) => {
           const app = companions.find((item) => item.href === path);

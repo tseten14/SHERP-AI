@@ -53,3 +53,14 @@ Inspect `/catalog`, `/ann-arbor-buildings/{z}/{x}/{y}` and `/ann-arbor-inventory
 Use PostgreSQL 17's `pg_dump -Fc` against the pipeline connection from `.local-db/.env`. A full database dump carries the source inventory, normalized schemas, active revision, and local trip and CV data. Restore into a new PostgreSQL database with PostGIS and create equivalent roles before granting permissions. The web app and pipeline use environment-based connections. [PostgreSQL pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html)
 
 See [coverage and limits](../docs/DATA_COVERAGE.md) and the [Stage 2 plan](../docs/STAGE_2_PLAN.md).
+
+## Depth Anything 3, offline
+
+`depth-anything3.py` reconstructs a supplied street-photo set with `depth-anything/DA3-BASE` (Apache 2.0). `--metric` switches to `depth-anything/DA3METRIC-LARGE`, also Apache 2.0. The script does not download imagery and the simulation does not call it. The package requires Python 3.13 or older; this machine's `python3` is 3.14, so inference uses the Python 3.11 environment in `data-pipeline/.venv-da3`.
+
+```sh
+python3 data-pipeline/test_depth_anything3.py
+data-pipeline/.venv-da3/bin/python data-pipeline/depth-anything3.py ./street-photos data-pipeline/da3-cache
+```
+
+`--masks` takes a directory of SAM 3 label images named like the photos. Nonzero pixels, such as vehicles, are removed before meshing. Copy a checked `ground.glb` to `apps/web/public/realworld/da3-pilot/ground.glb` only after the photos and alignment have been reviewed. The comparison control stays off until that file exists. Exported depth is not survey elevation. On this Mac, `pycolmap` aborts the interpreter through a second OpenMP runtime, so that import is deferred until a COLMAP export is requested. `xformers` and Gaussian splatting are not installed; the network uses its PyTorch MLP.

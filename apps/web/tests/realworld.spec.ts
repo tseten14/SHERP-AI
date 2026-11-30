@@ -226,6 +226,10 @@ test("independent world loads, supports flying, walking, driving and route playb
   expect(worldRequests).toBeGreaterThan(0);
   const settings = page.getByText("Layers & graphics", { exact: true });
   await settings.click();
+  const depthPilot = page.getByRole("checkbox", {
+    name: /Experimental depth reconstruction/,
+  });
+  await expect(depthPilot).not.toBeChecked();
   const fixtures = page.getByRole("checkbox", { name: "Street furniture" });
   await expect(fixtures).toBeChecked();
   await fixtures.uncheck();

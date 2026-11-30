@@ -183,6 +183,14 @@ function SimulationDesk({
   const [graphics, setGraphics] = useState<Quality>("Balanced"),
     [details, setDetails] = useState(true);
   const [layers, setLayers] = useState(defaultLayers);
+  const [experimentalGround, setExperimentalGround] = useState(false);
+  const [detailedStreet, setDetailedStreet] = useState(true);
+  const [reconstructionView, setReconstructionView] = useState<
+    "off" | "depth" | "points" | "confidence"
+  >("off");
+  const [experimentalStatus, setExperimentalStatus] = useState<
+    "off" | "shown" | "missing"
+  >("off");
   const [camera, setCamera] = useState("Chase"),
     [hud, setHud] = useState<Snapshot>();
   const [message, setMessage] = useState(
@@ -414,6 +422,15 @@ function SimulationDesk({
   useEffect(() => {
     engine.current?.setLayers(layers);
   }, [layers, world]);
+  useEffect(() => {
+    engine.current?.setExperimentalGround(
+      experimentalGround,
+      setExperimentalStatus,
+    );
+  }, [experimentalGround, world]);
+  useEffect(() => {
+    engine.current?.setStreetDetail(detailedStreet);
+  }, [detailedStreet, world]);
   useEffect(() => {
     engine.current?.setMode(mode);
   }, [mode]);
@@ -1321,6 +1338,68 @@ function SimulationDesk({
                 )}
               </label>
             ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={experimentalGround}
+                onChange={(e) => setExperimentalGround(e.target.checked)}
+              />{" "}
+              Experimental depth reconstruction
+              <small>
+                {experimentalStatus === "shown"
+                  ? "Relative-scale surface is on the terrain at the photograph, 42.27964, -83.74851. It is about 4 m long. Depth Anything 3 did not supply metres or a compass heading."
+                  : experimentalStatus === "missing"
+                    ? "No cached Ann Arbor pilot mesh. The original simulation is unchanged."
+                    : "Off. The Main Street photograph has relative depth and no compass heading, so its mesh stays out of the road."}
+              </small>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={detailedStreet}
+                onChange={(e) => setDetailedStreet(e.target.checked)}
+              />{" "}
+              Detailed asphalt
+              <small>
+                Shows the aggregate texture. Off restores the flatter reference
+                pavement. Mapped curbs and gutters stay in either view.
+              </small>
+            </label>
+            <label className="rw-select-row">
+              Reconstruction view
+              <select
+                value={reconstructionView}
+                onChange={(e) =>
+                  setReconstructionView(
+                    e.target.value as "off" | "depth" | "points" | "confidence",
+                  )
+                }
+              >
+                <option value="off">Hidden</option>
+                <option value="depth">Depth</option>
+                <option value="points">Point cloud</option>
+                <option value="confidence">Confidence</option>
+              </select>
+            </label>
+            {reconstructionView !== "off" && (
+              <figure className="rw-diagnostic">
+                <img
+                  src={`/realworld/da3-pilot/${reconstructionView}.png`}
+                  alt={
+                    reconstructionView === "depth"
+                      ? "Relative depth of the Main Street photograph. Near pavement is darker."
+                      : reconstructionView === "points"
+                        ? "Point cloud from the same photograph, in the camera frame."
+                        : "Model confidence for the same photograph."
+                  }
+                />
+                <small>
+                  DA3-BASE, one photograph at 42.27964, -83.74851. Relative
+                  depth 0.24 to 4.24, median 0.95. Not metres, and not placed
+                  on the street. Frame time stays in Data &amp; performance.
+                </small>
+              </figure>
+            )}
             <label>
               <input
                 type="checkbox"

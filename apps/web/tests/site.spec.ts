@@ -31,6 +31,21 @@ test("the homepage and Work use the same linked project cards", async ({
   await expect(page).toHaveURL("/work/solartrace");
 });
 
+test("the theme button switches the whole studio and keeps the choice", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const toggle = page.getByRole("button", { name: "Switch to dark mode" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+});
+
 test("studio navigation gives way to workspace navigation on the map", async ({
   page,
 }) => {

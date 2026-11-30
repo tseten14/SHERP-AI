@@ -251,6 +251,16 @@
 .rw-settings input {
   margin: 0;
 }
+.rw-diagnostic {
+  display: grid;
+  gap: 6px;
+}
+.rw-diagnostic img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rw-line);
+  background: #111;
+}
 .rw-shell .rw-primary {
   background: var(--rw-accent);
   color: #19291c;

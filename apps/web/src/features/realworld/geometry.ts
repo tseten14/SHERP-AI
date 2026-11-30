@@ -210,6 +210,55 @@ function densify(points: XY[]) {
   return result;
 }
 
+/** Concrete gutter and a low curb face along a mapped carriageway edge. */
+function curbAndGutter(
+  points: XY[],
+  width: number,
+  elevation: (x: number, z: number) => number,
+  batch: (p: XY) => Builder,
+) {
+  const gutter = 0.42;
+  const road = 0.075;
+  const top = 0.15;
+  const concrete = new Color("#c4bfb2");
+  const section = (index: number) => {
+    const [x, z] = points[index];
+    const from = points[Math.max(0, index - 1)];
+    const to = points[Math.min(points.length - 1, index + 1)];
+    const dx = to[0] - from[0];
+    const dz = to[1] - from[1];
+    const span = Math.max(1e-5, Math.hypot(dx, dz));
+    const across = (width * 0.5) / span;
+    const out = gutter / span;
+    return {
+      left: [x - dz * across, z + dx * across] as XY,
+      right: [x + dz * across, z - dx * across] as XY,
+      leftOuter: [x - dz * (across + out), z + dx * (across + out)] as XY,
+      rightOuter: [x + dz * (across + out), z - dx * (across + out)] as XY,
+    };
+  };
+  let previous = section(0);
+  for (let i = 1; i < points.length; i++) {
+    const next = section(i);
+    const builder = batch(points[i]);
+    const at = (point: XY, height: number): Point => [
+      point[0],
+      elevation(point[0], point[1]) + height,
+      point[1],
+    ];
+    for (const [innerA, innerB, outerA, outerB] of [
+      [previous.left, next.left, previous.leftOuter, next.leftOuter],
+      [previous.right, next.right, previous.rightOuter, next.rightOuter],
+    ] as const) {
+      tri(builder, at(innerA, top), at(outerA, top), at(innerB, top), concrete);
+      tri(builder, at(innerB, top), at(outerA, top), at(outerB, top), concrete);
+      tri(builder, at(innerA, road), at(innerB, road), at(innerA, top), concrete);
+      tri(builder, at(innerB, road), at(innerB, top), at(innerA, top), concrete);
+    }
+    previous = next;
+  }
+}
+
 function ribbon(
   points: XY[],
   width: number,
@@ -328,9 +377,10 @@ export function geometry(
         tri(builder, pa, pb, pc, color),
       );
   const roadSurface = drape(0.075),
-    walkSurface = drape(0.12),
+    walkSurface = drape(0.15),
     plazaSurface = drape(0.135);
-  const markings = drape(0.16),
+  // Paint sits just above the asphalt. The previous 8.5 cm gap read as a floating stripe.
+  const markings = drape(0.09),
     waterSurface = drape(0.035),
     parkSurface = drape(0.025),
     lotSurface = drape(0.06);
@@ -575,6 +625,8 @@ export function geometry(
               deck ? tri : drive ? roadSurface : walkSurface,
               drive && finish === "road" ? lanes : 0,
             );
+          if (drive && !crossing && !deck && finish === "road")
+            curbAndGutter(points, width, yAt, (at) => get("concrete", at));
           if (deck) {
             // Exposed edge and underside are illustrative structural thickness.
             const girder = new Color("#828784");

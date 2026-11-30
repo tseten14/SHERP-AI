@@ -497,6 +497,13 @@
 .game-panel [aria-pressed="true"] {
   background: #d5f467;
 }
+html.dark .game-panel,
+html.dark .game-panel button,
+html.dark .game-pedals button {
+  background: var(--color-raised);
+  color: var(--color-ink);
+  border-color: var(--color-line);
+}
 .game-pedals {
   position: absolute;
   bottom: 40px;

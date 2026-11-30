@@ -519,6 +519,17 @@ export class Explorer {
     this.view.setLayers(layers);
   }
 
+  setStreetDetail(enabled: boolean) {
+    this.view.setStreetDetail(enabled);
+  }
+
+  setExperimentalGround(
+    enabled: boolean,
+    report?: (status: "off" | "shown" | "missing") => void,
+  ) {
+    this.view.setExperimentalGround(enabled, report);
+  }
+
   setPlayerVehicle(id: PlayerClass) {
     if (!playerVehicles.some((v) => v.id === id)) return;
     if (this.player.id === id) {

@@ -295,7 +295,10 @@ export class SceneView {
   private sceneOverlays = true;
   private center?: Coord;
   private grid?: World["grid"];
-  private readonly ortho = new Orthophoto(() => this.draw());
+  private readonly ortho = new Orthophoto(
+    () => this.draw(),
+    () => this.renderer.capabilities.getMaxAnisotropy(),
+  );
   private readonly facade: THREE.Texture;
   private readonly urbanFacade: THREE.Texture;
   private readonly stoneFacade: THREE.Texture;
@@ -313,6 +316,10 @@ export class SceneView {
   private layers: Layers = defaultLayers;
   private details = true;
   private closed = false;
+  private experimental: THREE.Object3D | null = null;
+  private experimentalToken = 0;
+  private pilotPlace?: { longitude: number; latitude: number };
+  private detailedStreet = true;
   private fog: THREE.Fog;
   private readonly resize: ResizeObserver;
   private viewportWidth = 0;
@@ -497,6 +504,8 @@ export class SceneView {
           this.asphaltNormal,
           () => this.refreshReality(),
         );
+      if (this.reality)
+        this.reality.streetDetail.value = this.detailedStreet ? 1 : 0;
       this.refreshReality();
       this.scale = 1;
       this.averageFrame = 16;
@@ -571,6 +580,107 @@ export class SceneView {
       for (const mesh of group?.children ?? []) this.setVisible(mesh);
   }
 
+  /**
+   * Show a cached Depth Anything 3 mesh. The file is produced offline by
+   * data-pipeline/depth-anything3.py. A missing cache leaves the original scene.
+   */
+  setStreetDetail(enabled: boolean) {
+    this.detailedStreet = enabled;
+    if (this.reality) this.reality.streetDetail.value = enabled ? 1 : 0;
+    this.draw();
+  }
+
+  setExperimentalGround(
+    enabled: boolean,
+    report: (status: "off" | "shown" | "missing") => void = () => {},
+  ) {
+    this.experimentalToken += 1;
+    const token = this.experimentalToken;
+    if (!enabled) {
+      this.experimental?.removeFromParent();
+      report("off");
+      return;
+    }
+    if (this.experimental) {
+      this.scene.add(this.experimental);
+      report("shown");
+      this.draw();
+      return;
+    }
+    void (async () => {
+      try {
+        const [mesh, place] = await Promise.all([
+          fetch("/realworld/da3-pilot/ground.glb"),
+          fetch("/realworld/da3-pilot/placement.json"),
+        ]);
+        if (!mesh.ok || !place.ok) throw Error("missing");
+        const buffer = await mesh.arrayBuffer();
+        const located = (await place.json()) as {
+          longitude?: number;
+          latitude?: number;
+        };
+        if (
+          typeof located.longitude !== "number" ||
+          typeof located.latitude !== "number"
+        )
+          throw Error("missing");
+        const { GLTFLoader } = await import(
+          "three/examples/jsm/loaders/GLTFLoader.js"
+        );
+        const gltf = await new Promise<{ scene: THREE.Group }>(
+          (resolve, reject) =>
+            new GLTFLoader().parse(
+              buffer,
+              "/realworld/da3-pilot/",
+              resolve,
+              reject,
+            ),
+        );
+        if (this.closed || token !== this.experimentalToken) {
+          dispose(gltf.scene);
+          return;
+        }
+        const material = new THREE.MeshStandardMaterial({
+          color: "#e4d2b0",
+          roughness: 0.84,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        });
+        gltf.scene.name = "DA3 pilot";
+        gltf.scene.traverse((part) => {
+          if (part instanceof THREE.Mesh) {
+            part.material = material;
+            part.receiveShadow = true;
+          }
+        });
+        this.pilotPlace = {
+          longitude: located.longitude,
+          latitude: located.latitude,
+        };
+        this.experimental = gltf.scene;
+        this.scene.add(gltf.scene);
+        this.seatExperimental();
+        report("shown");
+        this.draw();
+      } catch {
+        if (!this.closed && token === this.experimentalToken) report("missing");
+      }
+    })();
+  }
+
+  /** The cached mesh is already in local east/up/south metres around the photograph. */
+  private seatExperimental() {
+    if (!this.experimental || !this.pilotPlace || !this.center || !this.grid)
+      return;
+    const [x, z] = frame(this.center).toLocal([
+      this.pilotPlace.longitude,
+      this.pilotPlace.latitude,
+    ]);
+    this.experimental.position.set(x, surfaceAt(this.grid, x, z) + 0.04, z);
+  }
+
   private setVisible(mesh: THREE.Object3D) {
     const layers = this.layers;
     switch (mesh.name) {
@@ -627,6 +737,7 @@ export class SceneView {
     this.signs = world.signs;
     this.grid = world.grid;
     this.center = world.center;
+    this.seatExperimental();
     this.lighting.setWorld(world);
     this.capture.setWindow(world.center, world.radius);
     this.capture.setTrees(
@@ -811,8 +922,9 @@ export class SceneView {
       Math.abs(this.camera.position.y - ground),
     );
     const near = Math.min(6, Math.max(0.12, clearance * 0.02));
-    if (Math.abs(this.camera.near - near) <= 0.03) return;
-    this.camera.near = near;
+    const next = this.camera.near + (near - this.camera.near) * 0.35;
+    if (Math.abs(this.camera.near - next) <= 0.004) return;
+    this.camera.near = next;
     this.camera.updateProjectionMatrix();
   }
 
@@ -1298,6 +1410,7 @@ export class SceneView {
     this.water.dispose();
     this.releaseLandscape(this.landscape);
     if (this.retiring) this.releaseLandscape(this.retiring);
+    if (this.experimental) dispose(this.experimental);
     this.playerModel.dispose();
     dispose(this.scene);
     this.walls.dispose();

@@ -43,3 +43,18 @@
   --motion-feedback: 120ms;
   --content-width: 76rem;
 }
+
+html.dark {
+  color-scheme: dark;
+  --sherp-surface: 150 22% 10%;
+  --sherp-raised: 150 23% 15%;
+  --sherp-ink: 76 38% 95%;
+  --sherp-muted: 140 13% 73%;
+  --sherp-signal: 168 52% 68%;
+  --sherp-line: 150 14% 34%;
+  --sherp-chart: 150 24% 8%;
+  --color-ochre: #e0a15a;
+  --color-danger: #e07a74;
+  --color-warning: #e0b15a;
+  --color-focus: #e0b15a;
+}

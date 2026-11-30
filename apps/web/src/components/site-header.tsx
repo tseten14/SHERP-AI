@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { ThemeToggle } from "./theme-toggle";
 
 export function Wordmark() {
   return (
@@ -14,32 +15,33 @@ export function Wordmark() {
 
 export function SiteHeader() {
   const path = usePathname();
+  const home = path === "/";
   return (
     <header className="site-header">
       <div className="wrap header-inner">
         <Wordmark />
-        <nav aria-label="Studio">
-          {[
-            ["/work", "Work"],
-            ["/insights", "Insights"],
-            ["/about", "Studio"],
-          ].map(([href, name]) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={
-                path === href || path.startsWith(href + "/")
-                  ? "page"
-                  : undefined
-              }
-            >
-              {name}
-            </Link>
-          ))}
-        </nav>
-        <a className="header-workspace" href="/map">
-          Workspace <span aria-hidden="true">↗</span>
-        </a>
+        {home ? null : (
+          <nav aria-label="Studio">
+            {[
+              ["/work", "Work"],
+              ["/insights", "Insights"],
+              ["/about", "Studio"],
+            ].map(([href, name]) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={
+                  path === href || path.startsWith(href + "/")
+                    ? "page"
+                    : undefined
+                }
+              >
+                {name}
+              </Link>
+            ))}
+          </nav>
+        )}
+        <ThemeToggle />
       </div>
     </header>
   );

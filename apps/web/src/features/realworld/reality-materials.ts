@@ -129,6 +129,8 @@ export class RealityMaterials {
   readonly wet = { value: 0 };
   readonly snow = { value: 0 };
   readonly phase = { value: new THREE.Vector2() };
+  /** 0 keeps the flat reference asphalt. 1 shows the finer aggregate. */
+  readonly streetDetail = { value: 1 };
   readonly textures: THREE.Texture[] = [];
   foliage?: THREE.Texture;
   sky?: THREE.Texture;
@@ -143,7 +145,7 @@ export class RealityMaterials {
       const result = loader.load("/realworld/" + file);
       result.wrapS = result.wrapT = THREE.RepeatWrapping;
       if (color) Object.assign(result, { colorSpace: "srgb" });
-      result.anisotropy = 4;
+      result.anisotropy = 8;
       this.textures.push(result);
       return result;
     };
@@ -177,6 +179,7 @@ export class RealityMaterials {
       s.uniforms.wetRoad = this.wet;
       s.uniforms.snowRoad = this.snow;
       s.uniforms.surfacePhase = this.phase;
+      s.uniforms.streetDetail = this.streetDetail;
       s.vertexShader =
         "varying vec2 mappedLane; varying vec2 street; varying vec4 mirrored; varying float streetY; uniform mat4 mirrorMatrix; uniform vec2 surfacePhase;\n" +
         s.vertexShader.replace(
@@ -184,19 +187,22 @@ export class RealityMaterials {
           "#include <uv_vertex>\nvec4 pavementWorld=modelMatrix*vec4(position,1.);mirrored=mirrorMatrix*pavementWorld;streetY=pavementWorld.y;street=position.xz+surfacePhase; vMapUv=street*.25; vNormalMapUv=vMapUv; vRoughnessMapUv=vMapUv; mappedLane=uv;",
         );
       s.fragmentShader =
-        "varying vec2 mappedLane;varying vec2 street;varying vec4 mirrored;varying float streetY;uniform sampler2D streetMirror;uniform float mirrorLevel,mirrorStrength;uniform float wetRoad,snowRoad;\n" +
+        "varying vec2 mappedLane;varying vec2 street;varying vec4 mirrored;varying float streetY;uniform sampler2D streetMirror;uniform float mirrorLevel,mirrorStrength;uniform float wetRoad,snowRoad,streetDetail;\n" +
         s.fragmentShader
           .replace(
             "#include <map_fragment>",
             `
         vec3 aggregate=texture2D(map,vMapUv).rgb;
         vec3 second=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.71+.31).rgb;
+        vec3 fine=texture2D(map,vMapUv*2.4+vec2(.17,.41)).rgb;
         float wearZone=sin(street.x*.064+street.y*.083+sin(street.x*.17))*.5+.5;
-        vec3 albedo=mix(aggregate,second,smoothstep(.23,.76,wearZone));
+        vec3 albedo=mix(aggregate,mix(second,fine,.5),smoothstep(.23,.76,wearZone));
         float damp=(.62+.38*smoothstep(.18,.7,wearZone))*wetRoad;
         float seamDistance=abs(sin(street.x*.19+sin(street.y*.27)*.23+sin(street.y*1.7)*.026));
         float tar=(1.-smoothstep(.001,.008+fwidth(seamDistance),seamDistance))*smoothstep(.55,.8,wearZone);
-        diffuseColor.rgb=clamp(albedo,vec3(.026),vec3(.25)) * mix(.44,.11,damp)*(1.-.39*tar);
+        vec3 plain=clamp(aggregate,vec3(.026),vec3(.25))*mix(.44,.11,damp);
+        vec3 rich=clamp(albedo,vec3(.05),vec3(.56))*mix(.86,.28,damp);
+        diffuseColor.rgb=mix(plain,rich,streetDetail)*(1.-.39*tar);
         ${roadWear}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.73,.75),snowRoad*smoothstep(.40,.74,wearZone)*.62);
       `,

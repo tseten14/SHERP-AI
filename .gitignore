@@ -26,3 +26,7 @@ apps/web/public/map-runtime/
 /apps/web/map-data/ann-arbor-*.tmp
 /apps/web/scripts/__pycache__/
 /services/map-detect/__pycache__/
+/data-pipeline/__pycache__/
+/data-pipeline/da3-cache/
+/data-pipeline/.venv-da3/
+/apps/web/public/realworld/da3-pilot/

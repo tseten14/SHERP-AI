@@ -40,7 +40,10 @@ export class Orthophoto {
   private overlaps = false;
   private ready = false;
   private closed = false;
-  constructor(private readonly redraw: () => void) {}
+  constructor(
+    private readonly redraw: () => void,
+    private readonly maxAnisotropy: () => number = () => 1,
+  ) {}
   attach(material: THREE.Material) {
     const previous = material.onBeforeCompile.bind(material);
     material.customProgramCacheKey = () => "orthophoto-ground-v1";
@@ -89,6 +92,10 @@ export class Orthophoto {
         (texture) => {
           if (this.closed) return;
           this.ready = true;
+          texture.anisotropy = Math.min(8, this.maxAnisotropy());
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.magFilter = THREE.LinearFilter;
+          texture.needsUpdate = true;
           Object.assign(texture, { colorSpace: "srgb" });
           this.texture.value = texture;
           this.setEnabled(this.enabled);

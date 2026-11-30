@@ -16,6 +16,12 @@ body:has(.instrument-shell) {
   gap: var(--space-12);
   padding-inline: var(--space-12);
 }
+.instrument-header .theme-toggle {
+  margin-left: auto;
+  width: 1.9rem;
+  height: 1.9rem;
+  color: hsl(var(--sherp-dark-ink));
+}
 .instrument-header .sherp-brand {
   color: hsl(var(--sherp-dark-ink));
   gap: 0.35rem;
