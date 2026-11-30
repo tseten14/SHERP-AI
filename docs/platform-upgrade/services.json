@@ -1,0 +1,42 @@
+[
+  {
+    "tool": "a2-footprints",
+    "frameResponseStatus": 200,
+    "ready": true,
+    "href": "/local-tools/a2-footprints/",
+    "mounted": true,
+    "localWorkspace": true
+  },
+  {
+    "tool": "cv-scan-satellite",
+    "frameResponseStatus": 200,
+    "ready": true,
+    "href": "/local-tools/cv-scan-satellite/",
+    "mounted": true,
+    "localWorkspace": true
+  },
+  {
+    "tool": "thermalpredict-ai",
+    "frameResponseStatus": 200,
+    "ready": true,
+    "href": "/local-tools/thermalpredict-ai/demo",
+    "mounted": true,
+    "localWorkspace": true
+  },
+  {
+    "tool": "traffic-geoai",
+    "frameResponseStatus": 200,
+    "ready": true,
+    "href": "/local-tools/traffic-geoai/traffic/",
+    "mounted": true,
+    "localWorkspace": true
+  },
+  {
+    "tool": "ndc-data-explorer",
+    "frameResponseStatus": 200,
+    "ready": true,
+    "href": "/local-tools/ndc-data-explorer/emissions-map",
+    "mounted": true,
+    "localWorkspace": true
+  }
+]
