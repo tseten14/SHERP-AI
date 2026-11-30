@@ -12,8 +12,9 @@ import { contactMaterial } from './materials.js';
 // Cars people drive (traffic, parked, yours).
 export const CAR_TYPES = ['sedan', 'hatchback-sports', 'sedan-sports', 'suv', 'suv-luxury', 'taxi', 'van'];
 const MODEL_FILES = [...CAR_TYPES];
-const BODY_SCALE = new THREE.Vector3(1.5, 1.15, 2.0);  // road-car width and wheelbase in meters
-const WHEEL_SCALE = 1.15;
+// One scale for the body and the wheel positions. Stretching the body without the tires
+// left a thin disc inside the fender; the tread below is rebuilt round and seated in the arch.
+const CAR_SCALE = 1.7;
 
 // Driving: speeds in m/s, rates in m/s², steering in radians, circles = collision footprint
 // (offsets along the vehicle from its center, radius).
@@ -42,6 +43,29 @@ export const CAR_MODELS = {
 const loader = new GLTFLoader();
 let carsPromise = null;
 const cars = new Map();  // type -> { body: geometry, wheels: [{ name, geometry, position }], material }
+const RUBBER = new THREE.MeshStandardMaterial({ color: '#1b1e22', roughness: 0.94, metalness: 0.04 });
+const ALLOY = new THREE.MeshStandardMaterial({ color: '#d7dade', roughness: 0.34, metalness: 0.7 });
+RUBBER.userData.shared = ALLOY.userData.shared = true;
+
+// A round tire and a rim, axle along X. The kit's wheel is a dark disc buried in the fender.
+function roadTire(radius, halfWidth) {
+  const tread = Math.max(0.09, halfWidth);
+  const profile = [
+    new THREE.Vector2(radius * 0.56, -tread * 0.22),
+    new THREE.Vector2(radius * 0.8, -tread),
+    new THREE.Vector2(radius * 0.96, -tread * 0.78),
+    new THREE.Vector2(radius, -tread * 0.42),
+    new THREE.Vector2(radius, tread * 0.42),
+    new THREE.Vector2(radius * 0.96, tread * 0.78),
+    new THREE.Vector2(radius * 0.8, tread),
+    new THREE.Vector2(radius * 0.56, tread * 0.22),
+  ];
+  const tire = new THREE.LatheGeometry(profile, 28).rotateZ(Math.PI / 2);
+  const rim = new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, tread * 0.55, 18).rotateZ(Math.PI / 2);
+  tire.computeVertexNormals();
+  rim.computeVertexNormals();
+  return { tire, rim };
+}
 
 // Load the car models once; resolves when all are ready (failed ones are skipped).
 export function loadCars() {
@@ -58,9 +82,8 @@ export function loadCars() {
       const geo = o.geometry.clone();
       geo.userData.shared = true;
       if (o.name.startsWith('wheel')) {
-        const roadWheel = /-(left|right)$/.test(o.name);
-        geo.scale(roadWheel ? 0.65 : WHEEL_SCALE, WHEEL_SCALE, WHEEL_SCALE);
-        const p = o.getWorldPosition(new THREE.Vector3()).multiply(BODY_SCALE);
+        geo.scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
+        const p = o.getWorldPosition(new THREE.Vector3()).multiplyScalar(CAR_SCALE);
         geo.computeBoundingBox();
         const center = geo.boundingBox.getCenter(new THREE.Vector3());
         geo.translate(-center.x, -center.y, -center.z); p.add(center);
@@ -72,7 +95,7 @@ export function loadCars() {
       } else {
         // Everything that isn't a wheel is body (some models add a grille or spoiler).
         geo.applyMatrix4(o.matrixWorld);
-        geo.scale(BODY_SCALE.x, BODY_SCALE.y, BODY_SCALE.z);
+        geo.scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
         parts.push(geo.index ? geo.toNonIndexed() : geo);
       }
     });
@@ -80,19 +103,25 @@ export function loadCars() {
       out.body = parts.length > 1 ? mergeGeometries(parts, false) : parts[0];
       out.body.userData.shared = true;
       out.body.computeBoundingBox();
-      const halfWidth = (out.body.boundingBox.max.x - out.body.boundingBox.min.x) / 2;
       const vertices = out.body.attributes.position;
       for (const w of out.wheels) if (/-(left|right)$/.test(w.name)) {
-        w.geometry.computeBoundingBox();
-        const tireWidth = w.geometry.boundingBox.max.x - w.geometry.boundingBox.min.x;
-        // Fit the tread to the lower wheel arch, not the wider mirrors/body accessories.
         let arch = 0;
         for (let i = 0; i < vertices.count; i++) {
-          if (Math.abs(vertices.getZ(i) - w.position.z) < 0.65 && vertices.getY(i) > 0.05
-            && vertices.getY(i) < w.position.y + 0.2) arch = Math.max(arch, Math.abs(vertices.getX(i)));
+          if (Math.abs(vertices.getZ(i) - w.position.z) < Math.max(0.75, w.radius)
+            && vertices.getY(i) > 0.05 && vertices.getY(i) < w.position.y + w.radius * 0.4)
+            arch = Math.max(arch, Math.abs(vertices.getX(i)));
         }
-        w.position.x = Math.sign(w.position.x) * ((arch || halfWidth * 0.8) - tireWidth * 0.3);
+        const sign = Math.sign(w.position.x) || 1;
+        w.position.x = sign * ((arch || out.body.boundingBox.max.x * 0.82) - w.halfWidth * 0.7);
       }
+      for (const w of out.wheels) {
+        const made = roadTire(w.radius, Math.max(0.12, w.halfWidth));
+        w.geometry.dispose();
+        w.geometry = made.tire;
+        w.rim = made.rim;
+      }
+      out.rubber = RUBBER;
+      out.alloy = ALLOY;
       cars.set(t, out);
     }
   }).catch((e) => console.warn(`Car ${t} didn't load: ${e.message}`)))).then(() => cars);
@@ -105,14 +134,32 @@ export const carType = (seed) => { const c = civilian(); return c[Math.floor(see
 
 // One merged geometry per car type for parked cars, rotated so the car points along +X.
 const parked = new Map();
+function placed(geo, x, y, z) {
+  const copy = geo.index ? geo.toNonIndexed() : geo.clone();
+  copy.translate(x, y, z);
+  for (const name of Object.keys(copy.attributes)) {
+    if (name !== 'position' && name !== 'normal' && name !== 'uv') copy.deleteAttribute(name);
+  }
+  if (!copy.attributes.normal) copy.computeVertexNormals();
+  if (!copy.attributes.uv) {
+    copy.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(copy.attributes.position.count * 2), 2));
+  }
+  return copy;
+}
+
 export function parkedCarMesh(type) {
   if (!parked.has(type)) {
     const c = cars.get(type);
-    const parts = [c.body.clone(), ...c.wheels.map((w) => w.geometry.clone().translate(w.position.x, w.position.y, w.position.z))];
-    const g = mergeGeometries(parts.map((p) => p.index ? p.toNonIndexed() : p), false);
+    const tires = c.wheels.map((w) => placed(w.geometry, w.position.x, w.position.y, w.position.z));
+    const rims = c.wheels.filter((w) => w.rim).map((w) => placed(w.rim, w.position.x, w.position.y, w.position.z));
+    const g = mergeGeometries([
+      placed(c.body, 0, 0, 0),
+      mergeGeometries(tires),
+      mergeGeometries(rims),
+    ], true);
     g.rotateY(Math.PI / 2);
     g.userData.shared = true;
-    parked.set(type, { geometry: g, material: c.material });
+    parked.set(type, { geometry: g, material: [c.material, c.rubber, c.alloy] });
   }
   return parked.get(type);
 }
@@ -337,14 +384,24 @@ export class Vehicle {
     for (const w of c.wheels) {
       // The SUV's fifth wheel is a fixed spare, not a suspension/steering contact.
       if (!/-(left|right)$/.test(w.name)) {
-        const spare = new THREE.Mesh(w.geometry, material);
-        spare.position.copy(w.position); spare.castShadow = true; model.add(spare); continue;
+        const spare = new THREE.Mesh(w.geometry, c.rubber);
+        spare.position.copy(w.position); spare.castShadow = true; model.add(spare);
+        if (w.rim) {
+          const rim = new THREE.Mesh(w.rim, c.alloy);
+          rim.position.copy(w.position); rim.castShadow = true; model.add(rim);
+        }
+        continue;
       }
       const pivot = new THREE.Group();
       pivot.position.copy(w.position);
-      const mesh = new THREE.Mesh(w.geometry, material);
+      const mesh = new THREE.Mesh(w.geometry, c.rubber);
       mesh.castShadow = true;
       pivot.add(mesh);
+      if (w.rim) {
+        const rim = new THREE.Mesh(w.rim, c.alloy);
+        rim.castShadow = true;
+        pivot.add(rim);
+      }
       model.add(pivot);
       this.wheels.push({ pivot, mesh, baseY: w.position.y, radius: w.radius, halfWidth: w.halfWidth,
         front: w.name.includes('front') });

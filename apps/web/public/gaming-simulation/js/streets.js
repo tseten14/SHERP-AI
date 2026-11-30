@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MultiBuilder, col, resample, offsetPolyline, rng, pointInShape } from './util.js';
 import { inRect } from './clip.js';
-import { SIDEWALK_Y, MAJOR_ROADS, CAR_ONLY } from './world.js';
+import { SIDEWALK_Y, CAR_ONLY } from './world.js';
 import { yellowCenterLines } from './limits.js';
 import { deckY } from './bridges.js';
 
@@ -212,18 +212,19 @@ export async function buildStreets(world, chunk, materials, { lite = false, budg
   markRoadCommercial(world, chunk.carRoads);
   const paint = mb.get('paint');
 
-  // Lane markings on major roads and ramps, in the local colors: center lines yellow or white,
+  // Lane markings on every drivable street, in the local colors: center lines yellow or white,
   // white lane lines (dashed) and edge lines, yellow left edge on divided highways in the Americas.
+  // Paint runs up to the junction mouth so a block does not fade out before the intersection.
   const yellow = yellowCenterLines(world.frame.lat, world.frame.lon);
   const center = yellow ? TINT.yellow : TINT.white;
-  const DASH = yellow ? [3, 9] : [4.5, 7.5];
+  const DASH = yellow ? [3, 4.5] : [3, 4.5];
   for (const r of chunk.carRoads) {
     const link = r.t.endsWith('_link');
-    if (!r.lanes || !(MAJOR_ROADS.has(r.t) || link)) continue;
+    if (!r.lanes) continue;
     await tick();
     const L = r.lanes, fast = /^(motorway|trunk)/.test(r.t);
     const P = r.ez ? on(r).get('paint') : paint;
-    for (const run of runs(resample(r.p, 1), (s) => !nearIx(s.x, s.z, 2.5), 2)) {
+    for (const run of runs(resample(r.p, 1), (s) => !nearIx(s.x, s.z, 0.4), 1.2)) {
       const pts = run.map((s) => [s.x, s.z]), s0 = run[0].s;
       const line = (off, hw, c, dash) => {
         const p = offsetPolyline(pts, off);
@@ -249,7 +250,7 @@ export async function buildStreets(world, chunk, materials, { lite = false, budg
         line(0, 0.06, center, DASH);
       }
       for (let k = 1; k < L.fwd; k++) for (const sgn of [-1, 1]) line(sgn * (L.c0 + k * L.lw), 0.06, TINT.white, DASH);
-      if (L.edge && (fast || r.t === 'primary' || r.t === 'secondary')) for (const off of L.edge) line(off - Math.sign(off) * 0.08, 0.075, TINT.white);
+      if (L.edge) for (const off of L.edge) line(off - Math.sign(off) * 0.08, 0.075, TINT.white);
     }
   }
 

@@ -1037,7 +1037,7 @@ function showRouteLine(pts) {
       ]);
     }
   }
-  const width = 2.6;
+  const width = 0.42;
   const edges = samples.map((sample, i) => {
     const before = samples[Math.max(0, i - 1)];
     const after = samples[Math.min(samples.length - 1, i + 1)];
@@ -1047,7 +1047,7 @@ function showRouteLine(pts) {
     dx /= length;
     dz /= length;
     const [x, z] = sample;
-    const y = (world?.groundAt(x, z) ?? 0) + 0.55;
+    const y = (world?.groundAt(x, z) ?? 0) + 0.07;
     return [
       [x - dz * width * 0.5, y, z + dx * width * 0.5],
       [x + dz * width * 0.5, y, z - dx * width * 0.5],
