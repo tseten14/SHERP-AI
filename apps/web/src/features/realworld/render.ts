@@ -12,7 +12,10 @@ import {
 import { reflectionLayer } from "./pavement-reflection";
 import { MappedLighting } from "./mapped-lighting";
 import { RealityCapture } from "./reality-capture";
-import { RealityMaterials, attachGroundGrain } from "./reality-materials";
+import { RealityMaterials } from "./reality-materials";
+import { GroundFinish, roadWear } from "./ground-finish";
+import { TerrainContext } from "./terrain-context";
+import type { Paving } from "./ground-mesh";
 import { TreeLayer } from "./vegetation";
 import { ScannerView } from "./scanner-view";
 import { Orthophoto } from "./orthophoto";
@@ -152,10 +155,13 @@ function asphaltSurface() {
   });
   material.normalScale.setScalar(0.34);
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      "#include <uv_vertex>",
-      `
+    shader.vertexShader =
+      "varying vec2 mappedLane;\n" +
+      shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        `
       #include <uv_vertex>
+      mappedLane=uv;
       #ifdef USE_MAP
         vMapUv = position.xz * 0.25;
       #endif
@@ -163,16 +169,19 @@ function asphaltSurface() {
         vNormalMapUv = position.xz * 0.25;
       #endif
     `,
-    );
+      );
     // Maintain the road hierarchy even when the reference texture is pale.
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <map_fragment>",
-      `
+    shader.fragmentShader =
+      "varying vec2 mappedLane;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
       #ifdef USE_MAP
         diffuseColor.rgb *= mix(vec3(0.34), texture2D(map, vMapUv).rgb, 0.62);
       #endif
+      ${roadWear}
     `,
-    );
+      );
   };
   return material;
 }
@@ -254,9 +263,10 @@ export class SceneView {
     () => this.draw(),
     () => this.configureTrees(),
   );
-  private readonly grain = { value: null as THREE.Texture | null };
-  private readonly grainPhase = { value: new THREE.Vector2() };
-  private readonly grainEnabled = { value: 0 };
+  private readonly lawn = groundSurface(9, 0.12);
+  private readonly groundFinish: GroundFinish;
+  private readonly terrainContext: TerrainContext;
+  private readonly paving = new Map<string, THREE.Material>();
   private reality?: RealityMaterials;
   private sceneOverlays = true;
   private center?: Coord;
@@ -295,14 +305,25 @@ export class SceneView {
       antialias: true,
       powerPreference: "high-performance",
     });
-    this.ortho.attach(this.grass);
-    this.capture.attachGround(this.grass);
-    attachGroundGrain(
-      this.grass,
-      this.grain,
-      this.grainPhase,
-      this.grainEnabled,
+    this.groundFinish = new GroundFinish(
+      () => this.draw(),
+      this.renderer.capabilities.getMaxAnisotropy(),
     );
+    for (const [surface, kind] of [
+      [this.grass, "terrain"],
+      [this.lawn, "lawn"],
+    ] as const) {
+      this.ortho.attach(surface);
+      this.capture.attachGround(surface);
+      this.groundFinish.attach(surface, kind);
+    }
+    for (const kind of ["concrete", "pavers", "gravel"] satisfies Paving[]) {
+      const surface = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+      this.groundFinish.attach(surface, kind);
+      this.paving.set(kind, surface);
+    }
+    this.terrainContext = new TerrainContext(this.grass, () => this.draw());
+    this.scene.add(this.terrainContext.mesh);
     this.capture.attachRoof(this.roofs);
     this.scene.add(this.capture.canopy, this.lighting.group);
     for (const obj of [
@@ -505,6 +526,8 @@ export class SceneView {
     this.capture.canopy.visible = layers.vegetation;
     this.capture.setEnabled(this.graphics === "Reality View" && layers.imagery);
     this.ortho.setEnabled(layers.imagery);
+    this.groundFinish.setImagery(layers.imagery);
+    this.terrainContext.setImagery(layers.imagery);
     for (const group of [this.landscape, this.retiring])
       for (const mesh of group?.children ?? []) this.setVisible(mesh);
   }
@@ -529,6 +552,9 @@ export class SceneView {
         break;
       case "road":
       case "concrete":
+      case "brick-paving":
+      case "pavers":
+      case "gravel":
       case "path":
         mesh.visible = layers.roads;
         break;
@@ -536,6 +562,7 @@ export class SceneView {
         mesh.visible = layers.roads && this.details;
         break;
       case "park":
+      case "lawn":
       case "trees":
         mesh.visible = layers.vegetation;
         break;
@@ -564,7 +591,8 @@ export class SceneView {
       world.colliders,
     );
     this.reality?.anchor(...world.center);
-    if (this.reality) this.grainPhase.value.copy(this.reality.phase.value);
+    this.groundFinish.setWindow(world.center, world.radius);
+    this.terrainContext.setWindow(world.center, world.grid);
     const priorTraffic = shift ? this.traffic : undefined;
     this.traffic?.dispose();
     this.traffic?.group.removeFromParent();
@@ -605,6 +633,9 @@ export class SceneView {
         ? this.reality?.byKind.get(kind)
         : undefined;
     if (finish) return finish;
+    if (kind === "brick-paving") return this.groundFinish.brickPaving();
+    const paving = this.paving.get(kind);
+    if (paving) return paving;
     switch (kind) {
       case "walls-house":
       case "walls-civic":
@@ -622,9 +653,10 @@ export class SceneView {
         return this.water;
       case "roofs":
         return this.roofs;
-      case "concrete":
       case "path":
         return this.path;
+      case "lawn":
+        return this.lawn;
       case "park":
       case "terrain":
         return this.grass;
@@ -657,9 +689,6 @@ export class SceneView {
       : THREE.NoToneMapping;
     this.renderer.toneMappingExposure = enabled ? 1.04 : 1;
     if (this.center) this.reality?.anchor(...this.center);
-    this.grain.value = this.reality?.groundGrain ?? null;
-    this.grainEnabled.value = enabled ? 1 : 0;
-    if (this.reality) this.grainPhase.value.copy(this.reality.phase.value);
     this.configureTrees();
     this.setEnvironment(this.environment);
     this.draw();
@@ -1030,6 +1059,7 @@ export class SceneView {
     this.traffic?.dispose();
     this.traffic?.group.removeFromParent();
     this.atmosphere.dispose();
+    this.terrainContext.dispose();
     this.ortho.dispose();
     this.reality?.dispose();
     this.capture.dispose();
@@ -1048,6 +1078,9 @@ export class SceneView {
     this.road.dispose();
     this.path.dispose();
     this.grass.dispose();
+    this.lawn.dispose();
+    this.groundFinish.dispose();
+    for (const material of this.paving.values()) material.dispose();
     this.basic.dispose();
     this.facade.dispose();
     this.urbanFacade.dispose();

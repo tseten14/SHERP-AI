@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { roadWear } from "./ground-finish";
 import { PavementReflection } from "./pavement-reflection";
 import { daylight, type SceneEnvironment } from "./environment";
 
@@ -125,7 +126,6 @@ export class RealityMaterials {
   readonly snow = { value: 0 };
   readonly phase = { value: new THREE.Vector2() };
   readonly textures: THREE.Texture[] = [];
-  readonly groundGrain: THREE.Texture;
   foliage?: THREE.Texture;
   sky?: THREE.Texture;
   closed = false;
@@ -143,7 +143,6 @@ export class RealityMaterials {
       this.textures.push(result);
       return result;
     };
-    this.groundGrain = texture("ground-grain.webp", false);
     const brick = texture("reality-brick.webp"),
       stone = texture("reality-stone.webp");
     for (const type of facades)
@@ -155,27 +154,6 @@ export class RealityMaterials {
           this.night,
         ),
       );
-    const concrete = texture("reality-concrete.webp");
-    const paving = new THREE.MeshStandardMaterial({
-      map: concrete,
-      roughness: 0.86,
-      side: THREE.DoubleSide,
-      vertexColors: true,
-    });
-    paving.onBeforeCompile = (s) => {
-      s.uniforms.surfacePhase = this.phase;
-      s.vertexShader =
-        "uniform vec2 surfacePhase;\n" +
-        s.vertexShader.replace(
-          "#include <uv_vertex>",
-          "#include <uv_vertex>\nvMapUv=(position.xz+surfacePhase)*.32;",
-        );
-      s.fragmentShader = s.fragmentShader.replace(
-        "#include <color_fragment>",
-        "diffuseColor.rgb*=mix(vec3(.81), vColor.rgb, .25);",
-      );
-    };
-    this.byKind.set("concrete", paving);
     const pavement = new THREE.MeshStandardMaterial({
       map: asphaltColor,
       roughnessMap: texture("asphalt-rough.webp", false),
@@ -196,13 +174,13 @@ export class RealityMaterials {
       s.uniforms.snowRoad = this.snow;
       s.uniforms.surfacePhase = this.phase;
       s.vertexShader =
-        "varying vec2 street; varying vec4 mirrored; varying float streetY; uniform mat4 mirrorMatrix; uniform vec2 surfacePhase;\n" +
+        "varying vec2 mappedLane; varying vec2 street; varying vec4 mirrored; varying float streetY; uniform mat4 mirrorMatrix; uniform vec2 surfacePhase;\n" +
         s.vertexShader.replace(
           "#include <uv_vertex>",
-          "#include <uv_vertex>\nvec4 pavementWorld=modelMatrix*vec4(position,1.);mirrored=mirrorMatrix*pavementWorld;streetY=pavementWorld.y;street=position.xz+surfacePhase; vMapUv=street*.25; vNormalMapUv=vMapUv; vRoughnessMapUv=vMapUv;",
+          "#include <uv_vertex>\nvec4 pavementWorld=modelMatrix*vec4(position,1.);mirrored=mirrorMatrix*pavementWorld;streetY=pavementWorld.y;street=position.xz+surfacePhase; vMapUv=street*.25; vNormalMapUv=vMapUv; vRoughnessMapUv=vMapUv; mappedLane=uv;",
         );
       s.fragmentShader =
-        "varying vec2 street;varying vec4 mirrored;varying float streetY;uniform sampler2D streetMirror;uniform float mirrorLevel,mirrorStrength;uniform float wetRoad,snowRoad;\n" +
+        "varying vec2 mappedLane;varying vec2 street;varying vec4 mirrored;varying float streetY;uniform sampler2D streetMirror;uniform float mirrorLevel,mirrorStrength;uniform float wetRoad,snowRoad;\n" +
         s.fragmentShader
           .replace(
             "#include <map_fragment>",
@@ -215,6 +193,7 @@ export class RealityMaterials {
         float seamDistance=abs(sin(street.x*.19+sin(street.y*.27)*.23+sin(street.y*1.7)*.026));
         float tar=(1.-smoothstep(.001,.008+fwidth(seamDistance),seamDistance))*smoothstep(.55,.8,wearZone);
         diffuseColor.rgb=clamp(albedo,vec3(.026),vec3(.25)) * mix(.44,.11,damp)*(1.-.39*tar);
+        ${roadWear}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.73,.75),snowRoad*smoothstep(.40,.74,wearZone)*.62);
       `,
           )
@@ -284,43 +263,4 @@ export class RealityMaterials {
     for (const texture of this.textures) texture.dispose();
     for (const material of new Set(this.byKind.values())) material.dispose();
   }
-}
-
-// Add close-range luminance detail after source imagery is projected. Limit it
-// to vegetation-coloured pixels so hardscape and survey roof imagery stay intact.
-export function attachGroundGrain(
-  material: THREE.Material,
-  texture: { value: THREE.Texture | null },
-  phase: { value: THREE.Vector2 },
-  enabled: { value: number },
-) {
-  const base = material.onBeforeCompile.bind(material),
-    key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + "-ground-grain";
-  material.onBeforeCompile = (s, renderer) => {
-    base(s, renderer);
-    s.uniforms.surfaceGrain = texture;
-    s.uniforms.grainPhase = phase;
-    s.uniforms.grainEnabled = enabled;
-    s.vertexShader =
-      "varying vec3 grainPosition;\n" +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\ngrainPosition=(modelMatrix*vec4(position,1.)).xyz;",
-      );
-    s.fragmentShader =
-      "uniform sampler2D surfaceGrain;uniform vec2 grainPhase;uniform float grainEnabled;varying vec3 grainPosition;\n" +
-      s.fragmentShader.replace(
-        "#include <alphatest_fragment>",
-        `#include <alphatest_fragment>
-    float proximity=1.-smoothstep(30.,85.,distance(cameraPosition,grainPosition));
-    if(grainEnabled>.5 && proximity>.001){
-      float green=diffuseColor.g / max(.035,(diffuseColor.r+diffuseColor.b)*.5);
-      float vegetation=smoothstep(1.03,1.22,green);
-      vec2 place=(grainPosition.xz+grainPhase)*.81;
-      float grain=texture2D(surfaceGrain,place).r*.73+texture2D(surfaceGrain,vec2(-place.y,place.x)*.57).r*.27;
-      diffuseColor.rgb*=1.+(grain-.44)*1.6*vegetation*proximity;
-    }`,
-      );
-  };
 }

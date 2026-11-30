@@ -1,6 +1,6 @@
 import { feature, pointOnFeature } from "@turf/turf";
 import { streetLayer, type StreetLayer } from "./street-inventory";
-import { drapeTriangle } from "./ground-mesh";
+import { drapeTriangle, walkFinish, type Paving } from "./ground-mesh";
 import { streetModel } from "./street-models";
 import { clipRoute } from "./streaming";
 import { scenePlaces } from "./places";
@@ -35,6 +35,7 @@ type Triangle = (
 ) => void;
 type Builder = {
   position: number[];
+  roadUV?: boolean;
   color: number[];
   uv: number[];
   depth: number[];
@@ -52,7 +53,8 @@ type Kind =
   | "entrance"
   | "roofs"
   | "road"
-  | "concrete"
+  | Paving
+  | "lawn"
   | "path"
   | "marking"
   | "water"
@@ -96,6 +98,7 @@ function tri(
   builder.position.push(...a, ...b, ...c);
   for (let i = 0; i < 3; i++) builder.color.push(color.r, color.g, color.b);
   if (uv) builder.uv.push(...uv);
+  else if (builder.roadUV) builder.uv.push(0, 0, 0, 0, 0, 0);
   if (depth !== undefined) builder.depth.push(depth, depth, depth);
 }
 
@@ -176,6 +179,7 @@ function ribbon(
   batch: (p: XY) => Builder,
   dashed = false,
   draw: Triangle = tri,
+  lanes = 0,
 ) {
   let previous: [Point, Point] | null = null;
   let distance = 0;
@@ -194,8 +198,25 @@ function ribbon(
     ];
     if (previous && (!dashed || Math.floor(distance / 4) % 2 === 0)) {
       const builder = batch([x, z]);
+      const start = builder.position.length;
       draw(builder, previous[0], cross[0], previous[1], paint);
       draw(builder, previous[1], cross[0], cross[1], paint);
+      if (lanes && builder.roadUV) {
+        // Project draped vertices onto this segment's cross section. Untagged roads and
+        // parking surfaces keep their zero UV flag and receive no inferred wheel tracks.
+        const sx = (b[0] - a[0]) / width,
+          sz = (b[1] - a[1]) / width;
+        for (let j = start; j < builder.position.length; j += 3) {
+          const across = clamp(
+            (builder.position[j] - a[0]) * sx +
+              (builder.position[j + 2] - a[1]) * sz,
+            0,
+            width,
+          );
+          builder.uv[(j / 3) * 2] = (lanes * across) / width;
+          builder.uv[(j / 3) * 2 + 1] = 1;
+        }
+      }
     }
     if (i) distance += Math.hypot(x - from[0], z - from[1]);
     previous = cross;
@@ -235,7 +256,16 @@ export function geometry(
     const key = [kind, Math.floor(x / 180), Math.floor(z / 180)].join("/");
     let entry = batches.get(key);
     if (!entry) {
-      entry = { kind, data: { position: [], color: [], uv: [], depth: [] } };
+      entry = {
+        kind,
+        data: {
+          position: [],
+          color: [],
+          uv: [],
+          depth: [],
+          roadUV: kind === "road",
+        },
+      };
       batches.set(key, entry);
     }
     return entry.data;
@@ -255,7 +285,8 @@ export function geometry(
         tri(builder, pa, pb, pc, color),
       );
   const roadSurface = drape(0.075),
-    walkSurface = drape(0.12);
+    walkSurface = drape(0.12),
+    plazaSurface = drape(0.135);
   const markings = drape(0.16),
     waterSurface = drape(0.035),
     parkSurface = drape(0.025),
@@ -470,10 +501,7 @@ export function geometry(
           const crossing = cls === "crossing";
           const surface = (at: XY) =>
             yAt(...at) + (crossing ? 0.14 : drive ? 0.075 : 0.12);
-          const trails =
-            /gravel|dirt|ground|unpaved|compacted|fine_gravel/.test(
-              tags.surface ?? "",
-            );
+          const finish = walkFinish(tags.surface ?? "", cls, drive);
           // A crossing centreline is a walking link. Its mapped width alone
           // does not imply a solid band of paint across the asphalt.
           if (!crossing)
@@ -481,19 +509,11 @@ export function geometry(
               points,
               width,
               surface,
-              trails ? gravel : drive ? pavement : sidewalk,
-              (at) =>
-                get(
-                  drive && !trails
-                    ? "road"
-                    : /concrete|paving_stones/.test(tags.surface ?? "") ||
-                        (cls === "sidewalk" && !trails)
-                      ? "concrete"
-                      : "path",
-                  at,
-                ),
+              finish === "gravel" ? gravel : drive ? pavement : sidewalk,
+              (at) => get(finish, at),
               false,
               drive ? roadSurface : walkSurface,
+              drive && finish === "road" ? lanes : 0,
             );
           if (crossing) {
             streetCounts.traffic++;
@@ -626,6 +646,27 @@ export function geometry(
       );
       if (!intersects(outer, 5)) continue;
       if (p.class !== "buildings") {
+        // Surface polygons carry width and holes that cannot be recovered from footway lines.
+        // Draw their mapped finish above schematic centreline ribbons through the same plaza.
+        if (
+          p.class === "ground" &&
+          /^(pedestrian|footway|sidewalk|path|service|cycleway)$/.test(cls)
+        ) {
+          const kind = walkFinish(
+            tags.surface ?? "",
+            cls,
+            Boolean(p.drive) || cls === "service",
+          );
+          flatPolygon(
+            get(kind, centerLocal),
+            rings,
+            (at) => yAt(...at),
+            sidewalk,
+            undefined,
+            plazaSurface,
+          );
+          continue;
+        }
         const isWater = /water|riverbank|reservoir|pond|lake|basin/.test(cls),
           parking = cls === "parking";
         if (
@@ -635,7 +676,16 @@ export function geometry(
         )
           continue;
         flatPolygon(
-          get(isWater ? "water" : parking ? "parking" : "park", centerLocal),
+          get(
+            isWater
+              ? "water"
+              : parking
+                ? "parking"
+                : /^(grass|meadow|lawn)$/.test(cls)
+                  ? "lawn"
+                  : "park",
+            centerLocal,
+          ),
           rings,
           (at) => yAt(...at) + (isWater ? 0.1 : parking ? 0.14 : 0.075),
           isWater ? water : parking ? pavement : park,

@@ -6,6 +6,8 @@ Reality View starts automatically on recognized desktop graphics hardware. Small
 
 [Visual comparison](comparison.jpg) · [Downtown traffic recording](traffic.webm) · [Phone controls](phone.jpg) · [Geographic capture and rights](capture-data.md) · [Technology evaluation](design-and-reconstruction.md)
 
+The [ground rendering comparison](ground-comparison.jpg) shows the same camera positions before and after the subsequent terrain update. It covers the brick Diag, Main Street and the campus overview. After the ground update, the same 1280 × 800 Metal harness recorded 60 FPS in the short campus Overview, Drive and Drone samples (95th-percentile frame intervals of 16.7, 16.7 and 16.8 ms). The benchmark tables below describe the original Reality View release. The [ground asset notes](../../apps/web/public/realworld/REALITY_ASSETS.md#ground-rendering) document the later surface estimates and surrounding elevation grid.
+
 ## What changed
 
 | Layer | Implementation |

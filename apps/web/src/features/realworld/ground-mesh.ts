@@ -72,3 +72,24 @@ export function drapeTriangle(
     }
   }
 }
+
+export type Paving = "concrete" | "pavers" | "brick-paving" | "gravel";
+export type WalkFinish = Paving | "road" | "path";
+
+export function walkFinish(
+  surface: string,
+  kind: string,
+  drive = false,
+): WalkFinish {
+  if (
+    /^(gravel|fine_gravel|compacted|ground|dirt|earth|sand|unpaved|woodchips)$/.test(
+      surface,
+    )
+  )
+    return "gravel";
+  if (surface === "brick" || surface === "sett:brick") return "brick-paving";
+  if (/^(paving_stones|sett|cobblestone)(:|$)/.test(surface)) return "pavers";
+  if (/^concrete(:|$)/.test(surface)) return "concrete";
+  if (surface === "asphalt" || drive) return "road";
+  return /^(sidewalk|footway|pedestrian)$/.test(kind) ? "concrete" : "path";
+}

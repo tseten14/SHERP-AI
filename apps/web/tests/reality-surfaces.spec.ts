@@ -5,6 +5,8 @@ import {
   campus,
   type WorldFeature,
 } from "../src/features/realworld/geo";
+import { terrainContextMesh } from "../src/features/realworld/terrain-context";
+import { surfaceAt } from "../src/features/realworld/terrain";
 import { geometry } from "../src/features/realworld/geometry";
 import { TreeLayer } from "../src/features/realworld/vegetation";
 import { foliageSlices } from "../src/features/realworld/foliage-slices";
@@ -96,4 +98,114 @@ test("mapped pedestrian crossings retain connectivity and only paint supported m
       (m) => m.kind === "traffic",
     ),
   ).toBe(true);
+});
+
+test("a mapped brick plaza follows its footprint, courtyard and terrain", () => {
+  const local = frame(campus);
+  const ring = (points: number[][]) =>
+    points.map(([x, z]) => local.toGeo(x, z));
+  const plaza: WorldFeature = {
+    type: "Feature",
+    properties: {
+      class: "ground",
+      subclass: "pedestrian",
+      tags: { surface: "brick" },
+    },
+    geometry: {
+      type: "Polygon",
+      coordinates: [
+        ring([
+          [-20, -12],
+          [20, -12],
+          [20, 12],
+          [-20, 12],
+          [-20, -12],
+        ]),
+        ring([
+          [-3, -2],
+          [-3, 2],
+          [3, 2],
+          [3, -2],
+          [-3, -2],
+        ]),
+      ],
+    },
+  };
+  const world = geometry(campus, 100, [plaza], (x, z) => x * 0.05 + z * 0.02);
+  let area = 0;
+  for (const mesh of world.meshes.filter((m) => m.kind === "brick-paving")) {
+    const p = mesh.positions;
+    for (let i = 0; i < p.length; i += 9) {
+      area +=
+        Math.abs(
+          (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]) -
+            (p[i + 6] - p[i]) * (p[i + 5] - p[i + 2]),
+        ) / 2;
+      const x = (p[i] + p[i + 3] + p[i + 6]) / 3,
+        z = (p[i + 2] + p[i + 5] + p[i + 8]) / 3;
+      expect(Math.abs(x) < 3 && Math.abs(z) < 2).toBe(false);
+      expect(p[i + 1]).toBeCloseTo(0.135 + 0.05 * p[i] + 0.02 * p[i + 2], 4);
+    }
+  }
+  expect(area).toBeCloseTo(40 * 24 - 6 * 4, 2);
+  expect(world.roads).toHaveLength(0);
+});
+
+test("lane material coordinates stay aligned through terrain clipping and skip unknown lane counts", () => {
+  const local = frame(campus);
+  const road = (z: number, lanes?: string): WorldFeature => ({
+    type: "Feature",
+    properties: {
+      class: "ground",
+      subclass: "residential",
+      drive: true,
+      tags: lanes ? { lanes, width: "8" } : { width: "8" },
+    },
+    geometry: {
+      type: "LineString",
+      coordinates: [local.toGeo(-20, z), local.toGeo(20, z)],
+    },
+  });
+  const world = geometry(campus, 100, [road(-20, "2"), road(20)], () => 0);
+  for (const mesh of world.meshes.filter((m) => m.kind === "road")) {
+    expect(mesh.uvs.length).toBe((mesh.positions.length / 3) * 2);
+    for (let i = 0; i < mesh.uvs.length; i += 2) {
+      const z = mesh.positions[(i / 2) * 3 + 2];
+      expect(mesh.uvs[i + 1]).toBe(z < 0 ? 1 : 0);
+      if (z < 0) expect(mesh.uvs[i]).toBeCloseTo((-16 - z) / 4, 4);
+    }
+  }
+});
+
+test("surrounding terrain meets every active grid edge without drawing underneath it", () => {
+  const heights = new Float32Array(25);
+  const grid = { size: 100, steps: 4, heights };
+  for (let i = 0; i < heights.length; i++)
+    heights[i] = (i % 5) * 2 + Math.floor(i / 5) * 3;
+  const context = terrainContextMesh(
+    campus,
+    grid,
+    new Int16Array(192 * 192).fill(2500),
+  );
+  const indices = context.getIndex()!,
+    position = context.getAttribute("position");
+  const boundary = new Set<string>();
+  for (let i = 0; i < indices.count; i += 3) {
+    let cx = 0,
+      cz = 0;
+    for (let j = 0; j < 3; j++) {
+      const k = indices.getX(i + j),
+        x = position.getX(k),
+        z = position.getZ(k);
+      cx += x / 3;
+      cz += z / 3;
+      if (Math.max(Math.abs(x), Math.abs(z)) === 100) {
+        expect(position.getY(k)).toBeCloseTo(surfaceAt(grid, x, z), 5);
+        boundary.add([x, z].join());
+      }
+    }
+    expect(Math.abs(cx) < 100 && Math.abs(cz) < 100).toBe(false);
+  }
+  expect(boundary.size).toBe(16);
+  context.dispose();
 });
