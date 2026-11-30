@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { frame, campus, type Coord } from "./geo";
-import { RasterRegistration } from "./orthophoto";
+import { orthoWindow } from "./orthophoto";
 import type { Paving } from "./ground-mesh";
 
 // U counts mapped lanes across the carriageway. V enables wear only on strips with mapped lane counts.
@@ -40,7 +40,7 @@ export class GroundFinish {
   private readonly cover = { value: null as THREE.Texture | null };
   private readonly detailReady = { value: 0 };
   private readonly coverReady = { value: 0 };
-  private readonly registration = new RasterRegistration();
+  private readonly bounds = { value: new THREE.Vector4() };
   private readonly phase = { value: new THREE.Vector2() };
   private readonly atlas: THREE.Texture;
   private coverAsset?: THREE.Texture;
@@ -68,7 +68,15 @@ export class GroundFinish {
   }
 
   setWindow(center: Coord, radius: number) {
-    this.intersects = this.registration.setWindow(center, radius);
+    const { sw, ne } = orthoWindow(center);
+    this.bounds.value.set(
+      sw[0],
+      sw[1],
+      1 / (ne[0] - sw[0]),
+      1 / (ne[1] - sw[1]),
+    );
+    this.intersects =
+      sw[0] < radius && ne[0] > -radius && sw[1] > -radius && ne[1] < radius;
     // Local tangent metres retain precision and keep material coordinates stable through streaming.
     const anchor: Coord = this.intersects
       ? campus
@@ -161,7 +169,7 @@ export class GroundFinish {
         detailReady: this.detailReady,
         groundCover: this.cover,
         coverReady: this.coverReady,
-
+        coverBounds: this.bounds,
         groundPhase: this.phase,
       });
       s.vertexShader =
@@ -170,7 +178,6 @@ export class GroundFinish {
           "#include <begin_vertex>",
           "#include <begin_vertex>\ngroundPosition=(modelMatrix*vec4(position,1.)).xyz;",
         );
-      if (kind === "terrain") this.registration.attach(s);
       const ground = kind === "terrain" || kind === "lawn";
       const body = ground
         ? `
@@ -185,7 +192,7 @@ export class GroundFinish {
               ? "1."
               : `smoothstep(-.012,.028,green);
           if(coverReady>.5){
-            vec2 uv=rasterUv;
+            vec2 uv=(groundPosition.xz-coverBounds.xy)*coverBounds.zw;
             vec2 edge=min(uv,1.-uv);
             float inside=smoothstep(0.,.002,min(edge.x,edge.y));
             plant=mix(plant,texture2D(groundCover,uv).r,inside);
@@ -203,7 +210,7 @@ export class GroundFinish {
         : this.pavement(kind);
       s.fragmentShader =
         fragment +
-        "uniform sampler2D groundCover; uniform float coverReady;\n" +
+        "uniform sampler2D groundCover; uniform float coverReady; uniform vec4 coverBounds;\n" +
         s.fragmentShader.replace(
           "#include <alphatest_fragment>",
           "#include <alphatest_fragment>\n" + body,

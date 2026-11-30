@@ -36,7 +36,7 @@ export function initialProfile(
   )
     return "Balanced";
   return /Apple M[0-9]|NVIDIA|Radeon RX|Intel.*Arc/i.test(renderer)
-    ? "Reality+"
+    ? "Reality View"
     : "Balanced";
 }
 

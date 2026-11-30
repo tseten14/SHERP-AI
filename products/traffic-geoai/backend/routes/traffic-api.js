@@ -134,13 +134,13 @@ const OVERPASS_AXIOS_HEADERS = {
         'Traffic-GeoAI/1.0 (traffic analysis; contact via https://www.openstreetmap.org/copyright)',
 };
 
-// Public mirrors vary in reliability; some return HTTP 200 with empty elements. Put a stable global instance first.
+// Try independent global mirrors before the hosts that share overpass-api.de capacity.
 // Do not use overpass.osm.jp — TLS cert does not match hostname. Override with OVERPASS_URL for a private instance.
 const DEFAULT_OVERPASS_ENDPOINTS = [
-    'https://overpass-api.de/api/interpreter',
-    'https://lz4.overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
     'https://overpass.openstreetmap.fr/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://lz4.overpass-api.de/api/interpreter',
     'https://overpass.osm.ch/api/interpreter',
 ];
 

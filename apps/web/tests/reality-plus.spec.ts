@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import bridgeSurvey from "../src/features/realworld/bridge-surveys.json";
+import { bridgeDeck } from "../src/features/realworld/bridge-decks";
 import { daylight } from "../src/features/realworld/environment";
 import { skylineGeometry } from "../src/features/realworld/skyline";
 import { pavedJunctions } from "../src/features/realworld/street-junctions";
@@ -204,8 +205,7 @@ test("the compiled skyline has one owner per observed ID and roof triangles leav
   mesh.dispose();
 });
 
-test("USGS deck returns share the fixed local terrain reference and abstain for an unrelated road", async () => {
-  const { bridgeDeck } = await import("../src/features/realworld/bridge-decks");
+test("USGS deck returns share the fixed local terrain reference and abstain for an unrelated road", () => {
   const data = bridgeSurvey.profiles["osm/way/9257823"];
   const local = frame([-83.72562, 42.2871]);
   const ground = () => 0;
