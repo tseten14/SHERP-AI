@@ -52,7 +52,7 @@ export const reconciliationSchema = z.object({
   delta_mt: z.number().nullable(),
   unmapped_slugs: z.array(z.string()).optional(),
   missing_slugs: z.array(z.string()).optional(),
-  slug_breakdown: z.record(z.number().nullable()).optional(),
+  slug_breakdown: z.record(z.string(), z.number().nullable()).optional(),
   note: z.string().optional(),
 });
 
@@ -78,10 +78,10 @@ export const emissionsDashboardSchema = z.object({
   data_source: z.string(),
   api_docs_url: z.string().optional(),
   total_timeseries: z.array(timeseriesPointSchema).optional(),
-  timeseries: z.record(z.array(timeseriesPointSchema)),
-  progress: z.record(progressResponseSchema),
-  sectors: z.record(sectorSummarySchema),
-  slug_breakdown_by_sector: z.record(z.unknown()).optional(),
+  timeseries: z.record(z.string(), z.array(timeseriesPointSchema)),
+  progress: z.record(z.string(), progressResponseSchema),
+  sectors: z.record(z.string(), sectorSummarySchema),
+  slug_breakdown_by_sector: z.record(z.string(), z.unknown()).optional(),
   reconciliation: reconciliationSchema.optional(),
-  coverage: z.record(z.unknown()).optional(),
+  coverage: z.record(z.string(), z.unknown()).optional(),
 });

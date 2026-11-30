@@ -101,7 +101,7 @@ export const policyCaseSchema = z.object({
   sources: z.array(policyCaseSourceSchema),
   intervention: z.object({
     type: z.string(),
-    parameters: z.record(z.union([z.number(), z.string()])),
+    parameters: z.record(z.string(), z.union([z.number(), z.string()])),
   }),
   tef_chain: tefChainSchema,
   outcomes: z.array(outcomeSchema),

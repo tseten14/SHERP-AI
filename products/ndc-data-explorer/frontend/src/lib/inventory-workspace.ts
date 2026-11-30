@@ -22,7 +22,7 @@ const exerciseSchema = z.object({
   schemaVersion: z.literal(1), id: z.string().min(1), countryCode: z.string(), name: z.string().min(1), sample: z.boolean(), updatedAt: z.string(), step: z.number().int().min(1).max(4), status: z.enum(['draft', 'ready']),
   selection: z.custom<ClassificationSelection>(), sources: z.array(sourceSchema).max(4), activeCategory: z.string(), start: yearSchema, end: yearSchema,
   thresholds: z.object({ r2: z.number().min(0).max(1), mape: z.number().min(0), bias: z.number().min(0), coverage: z.number().min(0).max(100) }),
-  assignments: z.record(sourceId.or(z.literal('mix'))), decisions: z.record(sourceId.or(z.literal('exclude'))), notes: z.record(z.string()), recalculations: z.record(recalcSchema), focalPoints: z.record(z.string()), reviewer: z.string(), acknowledged: z.boolean(),
+  assignments: z.record(z.string(), sourceId.or(z.literal('mix'))), decisions: z.record(z.string(), sourceId.or(z.literal('exclude'))), notes: z.record(z.string(), z.string()), recalculations: z.record(z.string(), recalcSchema), focalPoints: z.record(z.string(), z.string()), reviewer: z.string(), acknowledged: z.boolean(),
   audit: z.array(z.object({ at: z.string(), action: z.string() })),
 });
 export type Exercise = z.infer<typeof exerciseSchema>;

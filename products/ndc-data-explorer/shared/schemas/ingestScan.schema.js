@@ -17,7 +17,7 @@ export const ingestQcSchema = z.object({
 });
 
 /** PDF/text narrative + tabular chart payloads from ingestInsights. */
-const ingestInsightsBlock = z.record(z.unknown());
+const ingestInsightsBlock = z.record(z.string(), z.unknown());
 
 export const ingestFileReportSchema = z
   .object({
@@ -41,12 +41,12 @@ export const ingestFileReportSchema = z
     parse_engine: z.string().optional(),
     analysis_engine: z.string().optional(),
     pandas_version: z.string().optional(),
-    keywords: z.record(z.array(z.string())).optional(),
-    parse_errors: z.array(z.record(z.unknown())).optional(),
+    keywords: z.record(z.string(), z.array(z.string())).optional(),
+    parse_errors: z.array(z.record(z.string(), z.unknown())).optional(),
     about: ingestInsightsBlock.optional(),
     analysis: ingestInsightsBlock.optional(),
     recommendations: z.array(z.string()).optional(),
-    columns: z.array(z.record(z.unknown())).optional(),
+    columns: z.array(z.record(z.string(), z.unknown())).optional(),
     validation: ingestInsightsBlock.optional(),
     qc: ingestQcSchema.optional(),
   })
@@ -61,7 +61,7 @@ export const ingestScanReportSchema = z.object({
     files_ok: z.number(),
     files_failed: z.number(),
     total_warnings: z.number(),
-    keyword_buckets: z.record(z.array(z.string())).optional(),
+    keyword_buckets: z.record(z.string(), z.array(z.string())).optional(),
     json_mode: z.enum(["strict", "repair"]).optional(),
     qc: ingestQcSchema.optional(),
   }),

@@ -126,7 +126,7 @@ function buildUserMessage({ action, question, context }) {
 const requestSchema = z.object({
   action: z.enum(["progress_check", "gap_analysis", "sector_emissions", "priorities"]).optional(),
   question: z.string().trim().min(1).max(500).optional(),
-  context: z.record(z.unknown()),
+  context: z.record(z.string(), z.unknown()),
 });
 
 router.post("/dashboard/analyze", async (req, res) => {

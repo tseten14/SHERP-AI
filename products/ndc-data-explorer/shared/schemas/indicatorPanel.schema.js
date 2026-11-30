@@ -39,6 +39,6 @@ export const indicatorPanelEntrySchema = z.object({
 export const indicatorPanelResponseSchema = z.object({
   since: z.number(),
   to: z.number(),
-  targets: z.record(indicatorPanelEntrySchema),
+  targets: z.record(z.string(), indicatorPanelEntrySchema),
   data_source: z.string(),
 });
