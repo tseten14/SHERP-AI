@@ -27,9 +27,25 @@ const calibration: Record<PlayerClass, Calibration> = {
   bus: ["City bus", 5.75, 1.47, 5.6, 0.63, 23, 6],
   motorcycle: ["Cruiser motorcycle", 1.58, 4.3, 7.4, 0.53, 43, 6],
 };
-export const playerVehicles = (Object.keys(calibration) as PlayerClass[]).map(
-  (id) => ({ id, label: calibration[id][0] }),
-);
+export type PlayerChoice = "car" | "truck";
+
+export const playerVehicles = [
+  { id: "car" as const, label: "Car" },
+  { id: "truck" as const, label: "Truck" },
+] as const;
+
+const playerClassByChoice: Record<PlayerChoice, PlayerClass> = {
+  car: "sedan",
+  truck: "semi",
+};
+
+export function isPlayerChoice(value: string): value is PlayerChoice {
+  return value === "car" || value === "truck";
+}
+
+export function playerChoiceClass(choice: PlayerChoice): PlayerClass {
+  return playerClassByChoice[choice];
+}
 function calibrate(id: PlayerClass) {
   const [length, width, height] =
     id === "box-truck" ? [8.0, 2.45, 3.52] : fleet[id];
@@ -63,7 +79,9 @@ function calibrate(id: PlayerClass) {
   };
 }
 export type PlayerProfile = ReturnType<typeof calibrate>;
-const profiles = new Map(playerVehicles.map(({ id }) => [id, calibrate(id)]));
+const profiles = new Map(
+  (Object.keys(calibration) as PlayerClass[]).map((id) => [id, calibrate(id)]),
+);
 export const playerProfile = (id: PlayerClass) => profiles.get(id)!;
 export const sedan = playerProfile("sedan");
 export function gearNumber(p: PlayerProfile, v: number) {

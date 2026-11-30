@@ -10,7 +10,7 @@ import { useWorkspace } from "@/components/workspace/context";
 import { SurveyPanel } from "./survey-panel";
 import { maxSurveyPoints, type SurveyMode } from "./survey";
 import { applyBasemap, cityStyle, outsideLocalBuildings } from "./style";
-import type { vehicle } from "./car";
+import type { VehicleLayer } from "./car";
 
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
 import { JourneyPlayback } from "./journey-playback";
@@ -102,7 +102,7 @@ export default function NavigationApp() {
     shell = useRef<HTMLDivElement>(null),
     map = useRef<CityMap | null>(null),
     benchmarkPose = useRef<ReturnType<typeof sample> | null>(null),
-    car = useRef<ReturnType<typeof vehicle> | null>(null);
+    car = useRef<VehicleLayer | null>(null);
   const [loadedStyle, setLoadedStyle] = useState<{ map: CityMap } | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
     [mode, setMode] = useState<Mode>(navigate ? "Route" : "Explore"),
@@ -114,6 +114,7 @@ export default function NavigationApp() {
     [dest, setDest] = useState<Place>(places[2]),
     [target, setTarget] = useState("Destination"),
     [cost, setCost] = useState("auto"),
+    [vehicle, setVehicle] = useState<"car" | "truck">("car"),
     [routes, setRoutes] = useState<Journey[]>([]),
     [idx, setIdx] = useState(0),
     [busy, setBusy] = useState(false);
@@ -858,6 +859,7 @@ export default function NavigationApp() {
             from: origin.at.join(","),
             to: dest.at.join(","),
             mode: cost,
+            ...(cost === "auto" ? { vehicle } : {}),
           }),
         { signal: ctrl.signal },
       );
@@ -1107,6 +1109,21 @@ export default function NavigationApp() {
                   <option value="bicycle">Cycling</option>
                 </select>
               </label>
+              {cost === "auto" && (
+                <label>
+                  Vehicle
+                  <select
+                    value={vehicle}
+                    onChange={(e) => {
+                      stopRoute();
+                      setVehicle(e.target.value as "car" | "truck");
+                    }}
+                  >
+                    <option value="car">Car</option>
+                    <option value="truck">Truck</option>
+                  </select>
+                </label>
+              )}
               <button
                 className="nav-primary"
                 disabled={busy || !ready}

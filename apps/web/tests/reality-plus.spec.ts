@@ -264,12 +264,12 @@ test("local ellipsoid frames keep a two-kilometre high-latitude traverse within 
   }
 });
 
-test("the default drive mounts all fourteen models and recovers a failed optional asset within the same world", async ({
+test("the default drive mounts each player model and recovers a failed optional asset within the same world", async ({
   page,
 }) => {
-  let failBox = false;
-  await page.route("**/mobility/box-truck/model.gltf", (route) =>
-    failBox
+  let failSemi = false;
+  await page.route("**/mobility/semi/model.gltf", (route) =>
+    failSemi
       ? route.fulfill({ status: 503, body: "unavailable" })
       : route.continue(),
   );
@@ -284,22 +284,22 @@ test("the default drive mounts all fourteen models and recovers a failed optiona
     .evaluateAll((nodes) =>
       nodes.map((node) => (node as HTMLOptionElement).value),
     );
-  expect(new Set(ids).size).toBe(14);
+  expect(ids).toEqual(["car", "truck"]);
   await page
     .getByRole("combobox", { name: "Rendering profile" })
     .selectOption("Reality+");
-  const wantBox = page.waitForResponse(
-    (r) =>
-      r.url().endsWith("/mobility/box-truck/model.gltf") && r.status() === 503,
+  const wantSemi = page.waitForResponse(
+    (r) => r.url().endsWith("/mobility/semi/model.gltf") && r.status() === 503,
   );
-  failBox = true;
-  await choice.selectOption("box-truck");
-  await wantBox;
+  failSemi = true;
+  await choice.selectOption("truck");
+  await wantSemi;
   await expect(canvas).toHaveAttribute("data-player-asset", "fallback");
-  failBox = false;
-  for (const id of [...ids.filter((id) => id !== "box-truck"), "box-truck"]) {
+  failSemi = false;
+  const models: Record<string, string> = { car: "sedan", truck: "semi" };
+  for (const id of ["car", "truck"]) {
     await choice.selectOption(id);
-    await expect(canvas).toHaveAttribute("data-player-model", id);
+    await expect(canvas).toHaveAttribute("data-player-model", models[id]);
     await expect(canvas).toHaveAttribute("data-player-asset", "ready", {
       timeout: 10_000,
     });

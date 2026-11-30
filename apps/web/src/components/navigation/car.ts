@@ -249,3 +249,5 @@ export function vehicle() {
     },
   };
 }
+
+export type VehicleLayer = ReturnType<typeof vehicle>;

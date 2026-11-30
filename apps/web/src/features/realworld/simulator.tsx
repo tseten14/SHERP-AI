@@ -30,7 +30,11 @@ import type { ScenePlace, ScreenPlace } from "./places";
 import { Minimap } from "./minimap";
 import { validationLayers, type ValidationLayer } from "./spatial-diagnostics";
 import { VehicleAudio } from "./vehicle-audio";
-import { playerVehicles } from "./player-vehicle";
+import {
+  playerChoiceClass,
+  playerVehicles,
+  type PlayerChoice,
+} from "./player-vehicle";
 import {
   defaultLayers,
   defaultReconstructionView,
@@ -180,8 +184,7 @@ function SimulationDesk({
     [],
   );
   const seasonDay = 172;
-  const [vehicleId, setVehicleId] =
-    useState<(typeof playerVehicles)[number]["id"]>("sedan");
+  const [vehicleId, setVehicleId] = useState<PlayerChoice>("car");
   const [daylightCycle, setDaylightCycle] = useState(false);
   const [weather, setWeather] = useState<
     "clear" | "overcast" | "rain" | "snow"
@@ -272,7 +275,7 @@ function SimulationDesk({
   useEffect(() => {
     if (audioOn && hud?.vehicle)
       audio.current?.update(
-        vehicleId,
+        playerChoiceClass(vehicleId),
         hud.kmh,
         hud.vehicle.gear,
         weather === "rain",
@@ -435,6 +438,9 @@ function SimulationDesk({
   }, [weather, hour, perception, overlays, seasonDay]);
   useEffect(() => {
     engine.current?.setPlayerVehicle(vehicleId);
+    setRoutes([]);
+    setChoice(0);
+    setRouteNote("");
   }, [vehicleId]);
   useEffect(() => {
     engine.current?.setSceneOverlays(overlays);
@@ -569,6 +575,7 @@ function SimulationDesk({
             from: origin.at.join(","),
             to: to.at.join(","),
             mode: "auto",
+            vehicle: vehicleId,
           }),
         {
           signal: AbortSignal.any([request.signal, AbortSignal.timeout(16000)]),
@@ -583,7 +590,11 @@ function SimulationDesk({
         return;
       }
       setRoutes(options);
-      setRouteNote("");
+      setRouteNote(
+        vehicleId === "truck"
+          ? "Truck route uses bridge clearance, length and weight limits from mapped roads."
+          : "",
+      );
     } catch (e) {
       if (!request.signal.aborted)
         setRouteNote(e instanceof Error ? e.message : "Routing unavailable.");

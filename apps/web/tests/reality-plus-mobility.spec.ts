@@ -15,6 +15,7 @@ import { defaultTuning } from "../src/components/navigation/vehicle/dynamics";
 import { parkedMotion } from "../src/components/navigation/vehicle/motion";
 import type { FlightSpace, FlightPose } from "../src/features/realworld/flight";
 import {
+  playerChoiceClass,
   playerVehicles,
   playerProfile,
   gearLabel,
@@ -75,41 +76,22 @@ test("each selectable class has its original local mesh, UV materials and author
     path.resolve("apps/web/public/realworld/mobility"),
   ];
   const dir = dirs.find((d) => existsSync(d))!;
-  expect(playerVehicles).toHaveLength(14);
+  expect(playerVehicles).toHaveLength(2);
   for (const { id } of playerVehicles) {
+    const classId = playerChoiceClass(id);
     const asset = JSON.parse(
-      readFileSync(path.join(dir, id, "model.gltf"), "utf8"),
+      readFileSync(path.join(dir, classId, "model.gltf"), "utf8"),
     );
     expect(
       asset.nodes.some((n: { name: string }) => /^wheel_F/.test(n.name)),
-      id,
+      classId,
     ).toBe(true);
     for (const item of [...asset.images, ...asset.buffers])
       expect(
-        existsSync(path.join(dir, id, item.uri)),
+        existsSync(path.join(dir, classId, item.uri)),
         id + " " + item.uri,
       ).toBe(true);
-    if (id === "box-truck") {
-      expect(fleet).not.toHaveProperty(id);
-      expect(
-        asset.nodes.some((n: { name: string }) => n.name === "cargo_body"),
-      ).toBe(true);
-      const p = playerProfile(id);
-      expect(p.trailer).toBeNull();
-      expect(p.height).toBeGreaterThan(playerProfile("van").height);
-      expect(drive(id, 6).motion.speed).toBeLessThan(
-        drive("truck", 6).motion.speed,
-      );
-      const clearance: FlightSpace = {
-        ...empty,
-        blocked: (_x, _z, _low, high) => high > 3.4,
-      };
-      expect(vehicleFits(clearance, 0, 0, 0, p)).toBe(false);
-      expect(vehicleFits(clearance, 0, 0, 0, playerProfile("truck"))).toBe(
-        true,
-      );
-    }
-    if (id === "semi") {
+    if (id === "truck") {
       expect(
         asset.nodes.find((n: { name: string }) => n.name === "trailer_body")
           .translation[2],

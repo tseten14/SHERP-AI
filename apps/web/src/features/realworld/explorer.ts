@@ -5,7 +5,13 @@ import { defaultTuning } from "@/components/navigation/vehicle/dynamics";
 import { parkedMotion } from "@/components/navigation/vehicle/motion";
 import { DrivingSurface, drivingSurfaces } from "./driving-surface";
 import { gearLabel, playerProfile, sedan } from "./player-vehicle";
-import { playerVehicles, type PlayerClass } from "./player-vehicle";
+import {
+  isPlayerChoice,
+  playerChoiceClass,
+  playerVehicles,
+  type PlayerChoice,
+  type PlayerClass,
+} from "./player-vehicle";
 import {
   annArbor,
   clamp,
@@ -530,13 +536,15 @@ export class Explorer {
     this.view.setExperimentalGround(enabled, report);
   }
 
-  setPlayerVehicle(id: PlayerClass) {
+  setPlayerVehicle(id: PlayerChoice) {
+    if (!isPlayerChoice(id)) return;
+    const playerClass = playerChoiceClass(id);
     if (!playerVehicles.some((v) => v.id === id)) return;
-    if (this.player.id === id) {
-      this.view.playerModel.select(id);
+    if (this.player.id === playerClass) {
+      this.view.playerModel.select(playerClass);
       return;
     }
-    this.player = playerProfile(id);
+    this.player = playerProfile(playerClass);
     this.trailerYaw = this.previousTrailerYaw = this.pose.yaw;
     this.drivetrain = { ...parkedMotion };
     this.speed = 0;
@@ -563,7 +571,7 @@ export class Explorer {
       this.trailerYaw = this.previousTrailerYaw = spawn.yaw;
       this.tracking = false;
     }
-    this.view.playerModel.select(id);
+    this.view.playerModel.select(playerClass);
   }
 
   setMode(mode: Mode) {

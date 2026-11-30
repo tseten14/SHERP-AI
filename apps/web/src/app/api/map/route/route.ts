@@ -1,4 +1,9 @@
 import { indexRoute, type Coord } from "@/components/navigation/routes";
+import {
+  routeCosting,
+  type RouteTravelMode,
+  type RouteVehicle,
+} from "@/lib/map-route-costing";
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   function point(key: string) {
@@ -10,12 +15,19 @@ export async function GET(req: Request) {
   }
   const a = point("from"),
     b = point("to"),
-    cost = q.get("mode") ?? "auto";
-  if (!a || !b || !["auto", "bicycle", "pedestrian"].includes(cost))
+    travel = (q.get("mode") ?? "auto") as RouteTravelMode,
+    vehicle = (q.get("vehicle") ?? "car") as RouteVehicle;
+  if (!a || !b || !["auto", "bicycle", "pedestrian"].includes(travel))
     return Response.json(
       { error: "Choose two locations in the Ann Arbor area." },
       { status: 400 },
     );
+  if (travel === "auto" && vehicle !== "car" && vehicle !== "truck")
+    return Response.json(
+      { error: "Driving routes need a car or truck profile." },
+      { status: 400 },
+    );
+  const costing = routeCosting(travel, vehicle);
   try {
     const url = new URL(
       "route",
@@ -27,9 +39,9 @@ export async function GET(req: Request) {
       "json",
       JSON.stringify({
         locations: [a, b].map(([lon, lat]) => ({ lon, lat })),
-        costing: cost,
         alternates: 1,
         units: "kilometers",
+        ...costing,
       }),
     );
     const res = await fetch(url, {
@@ -49,7 +61,10 @@ export async function GET(req: Request) {
       }
     }
     return Response.json(
-      { routes },
+      {
+        routes,
+        vehicle: travel === "auto" ? vehicle : undefined,
+      },
       { headers: { "Cache-Control": "public, max-age=600" } },
     );
   } catch {
