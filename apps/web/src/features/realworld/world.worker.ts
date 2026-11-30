@@ -59,6 +59,11 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
         radius,
         (x, z) => surfaceAt(result.grid, x, z),
         data.sourceDates,
+        new Map(
+          result.colliders.flatMap((c) =>
+            c.roofField ? [[c.roofField.sourceId, c.roofField] as const] : [],
+          ),
+        ),
       ),
       center,
       radius,
@@ -72,6 +77,9 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
     };
     scope.postMessage({ id, world }, [
       world.grid.heights.buffer,
+      ...world.colliders.flatMap((c) =>
+        c.roofField ? [c.roofField.triangles.buffer as ArrayBuffer] : [],
+      ),
       ...world.meshes.flatMap((item) => [
         item.positions.buffer,
         item.colors.buffer,

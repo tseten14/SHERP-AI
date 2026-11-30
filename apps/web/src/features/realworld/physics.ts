@@ -1,4 +1,5 @@
 import RBush from "rbush";
+import { SurveyContact } from "./survey-contact";
 import { clamp, type XY } from "./geo";
 import type { Collider, Road } from "./geometry";
 
@@ -35,10 +36,13 @@ function inside([x, z]: XY, ring: XY[]) {
 
 export class Physics {
   private index = new RBush<Item>();
+  private surveys = new Map<Collider, SurveyContact>();
 
   constructor(shapes: Collider[]) {
     this.index.load(
       shapes.map((shape) => {
+        if (shape.roofField)
+          this.surveys.set(shape, new SurveyContact(shape.roofField.triangles));
         const bounds = {
           minX: Infinity,
           maxX: -Infinity,
@@ -56,6 +60,12 @@ export class Physics {
     );
   }
 
+  private surface(shape: Collider, x: number, z: number, radius: number) {
+    return (
+      shape.top - (this.surveys.get(shape)?.minimumDrop(x, z, radius) ?? 0)
+    );
+  }
+
   /** Highest intersecting roof when initially placing a drone in a loaded window. */
   clearSpawnHeight(x: number, z: number, requested: number) {
     let y = requested;
@@ -63,8 +73,9 @@ export class Physics {
       .search(box(x, z, 0.6))
       .sort((a, b) => a.shape.top - b.shape.top);
     for (const { shape } of candidates) {
-      if (y - 0.15 >= shape.top || y + 0.16 <= shape.bottom) continue;
-      if (this.overlaps(shape, x, z, 0.6)) y = shape.top + 1;
+      const top = this.surface(shape, x, z, 0.6);
+      if (y - 0.15 >= top || y + 0.16 <= shape.bottom) continue;
+      if (this.overlaps(shape, x, z, 0.6)) y = top + 1;
     }
     return y;
   }
@@ -72,7 +83,11 @@ export class Physics {
   blocked(x: number, z: number, floor: number, head: number, radius: number) {
     for (const { shape } of this.index.search(box(x, z, radius))) {
       if (floor >= shape.top || head <= shape.bottom) continue;
-      if (this.overlaps(shape, x, z, radius)) return true;
+      if (
+        this.overlaps(shape, x, z, radius) &&
+        floor < this.surface(shape, x, z, radius)
+      )
+        return true;
     }
     return false;
   }

@@ -145,6 +145,10 @@ export function sceneObjects(
   radius: number,
   ground: (x: number, z: number) => number,
   sourceDates: Record<string, string> = {},
+  roofSurveys: ReadonlyMap<
+    string,
+    { ceiling: number; samples: number }
+  > = new Map(),
 ) {
   const local = frame(center).toLocal;
   const objects: SceneObject[] = [];
@@ -184,6 +188,14 @@ export function sceneObjects(
     if (p.height_m != null && Number.isFinite(Number(p.height_m)))
       attributes["Height (m)"] = String(p.height_m);
     if (p.height_basis) attributes["Height basis"] = p.height_basis;
+    const survey = roofSurveys.get(p.id);
+    if (survey) {
+      attributes["Rendered roof"] =
+        "USGS 3DEP / NRCS 2016 Washtenaw survey, footprint-constrained surface reconstruction";
+      attributes["Rendered ceiling above building reference (m)"] =
+        survey.ceiling.toFixed(1);
+      attributes["Interior LiDAR grid cells"] = String(survey.samples);
+    }
     const category =
       group === "buildings" && kind === "yes"
         ? "building"

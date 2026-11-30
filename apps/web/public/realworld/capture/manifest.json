@@ -1,0 +1,39 @@
+{
+  "bounds": [
+    -83.753,
+    42.272,
+    -83.733,
+    42.285
+  ],
+  "canopyBounds": [
+    -83.7419,
+    42.2747,
+    -83.7352,
+    42.2796
+  ],
+  "imageryGrid": [
+    3072,
+    2688
+  ],
+  "lidarGrid": [
+    1024,
+    896
+  ],
+  "cellMetres": [
+    1.611,
+    1.612
+  ],
+  "ept": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_MI_31Co_Washtenaw_2016_LAS_2019",
+  "imagerySource": "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer",
+  "inputLazFileCount": 324,
+  "inputLazAggregateSha256": "af460b199b9c552bc73a1258763dfcf6f5db8624f1120498b7c0db93636da7a9",
+  "sourceJpegSha256": "2a9bcc63c5c6a9ffe984f29b973b2219f9362a6b4ec8a9b888ed65ae90133066",
+  "eligibleLidarReturns": 10258836,
+  "validSlopeCells": 270925,
+  "candidateCanopyReturns": 144045,
+  "assets": {
+    "naip.webp": "5487188cd1d614d55db6ab80134b827c777907e12d35cd7d1275b4149eefc520",
+    "canopy.bin": "a89d647f0f29065edea6c7f7ce0b84d41e92c13bafb3afe391221732bf34b4ff",
+    "roof-slope.png": "b76c8e53809fcc23dc3b94b0db12c73ca8f6c4bdf1e4e8bce504d0c9f6ec5c7d"
+  }
+}
