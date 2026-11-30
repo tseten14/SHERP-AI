@@ -15,6 +15,7 @@ export const PlaceLabels = memo(function PlaceLabels({
   return (
     <div
       className={mini ? "rw-place-labels rw-mini-labels" : "rw-place-labels"}
+      role="group"
       aria-label={mini ? "Minimap places" : "Scene places"}
     >
       {labels.map(({ item, x, y }) =>
