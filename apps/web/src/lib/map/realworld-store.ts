@@ -8,12 +8,10 @@ import {
   type WorldFeature,
 } from "@/features/realworld/geo";
 import { bbox } from "@turf/turf";
-import {
-  streetClasses,
-  streetKeys,
-  streetLayer,
-} from "@/features/realworld/street-inventory";
+import { streetKeys, streetLayer } from "@/features/realworld/street-inventory";
 import { cityTile, database, readCityArchive } from "./city-store";
+
+import { archiveScenePoints } from "./archive-scene-points";
 
 const limit = 22000;
 
@@ -46,7 +44,7 @@ export async function realWorldFeatures(bounds: Bounds) {
     SELECT o.feature FROM object_bounds b JOIN objects o ON o.rowid=b.id
     WHERE b.minx <= ? AND b.maxx >= ? AND b.miny <= ? AND b.maxy >= ?
       AND (
-        o.class IN ('ground','greenery')
+        (o.class='ground' OR (o.class='greenery' AND o.subclass <> 'tree'))
       )
     ORDER BY CASE WHEN o.subclass='tree' THEN 1 ELSE 0 END, o.id LIMIT ?
   `,
@@ -55,29 +53,7 @@ export async function realWorldFeatures(bounds: Bounds) {
   const features = rows
     .slice(0, limit)
     .map((row) => JSON.parse(String(row.feature)) as WorldFeature);
-  // The archive R-tree indexes driving and ground records. Place points live in
-  // the raw object catalog and carry their richer tags in zoom-16 tiles.
-  const groups = ["places", "heritage", ...Object.keys(streetClasses)];
-  const placeRows = readCityArchive()
-    .prepare(
-      "SELECT feature FROM objects WHERE class IN (" +
-        groups.map(() => "?").join(",") +
-        ")",
-    )
-    .all(...groups);
-  const points = placeRows
-    .map((row) => JSON.parse(String(row.feature)) as WorldFeature)
-    .filter(
-      ({ geometry, properties }) =>
-        (properties.class === "places" ||
-          properties.class === "heritage" ||
-          streetLayer(properties.class ?? "", properties.subclass ?? "")) &&
-        geometry.type === "Point" &&
-        geometry.coordinates[0] >= west &&
-        geometry.coordinates[0] <= east &&
-        geometry.coordinates[1] >= south &&
-        geometry.coordinates[1] <= north,
-    );
+  const points = archiveScenePoints(readCityArchive(), bounds, limit + 1);
   const details = new Map<string, { size: number; record: WorldFeature }>();
   for (const point of points) {
     const { class: group, subclass, id } = point.properties;
@@ -130,19 +106,29 @@ export async function realWorldFeatures(bounds: Bounds) {
         ),
       );
       const previous = buildings.get(props.id);
-      if (!previous || previous.area < area)
-        buildings.set(props.id, {
-          area,
-          record: { ...item.toGeoJSON(x, y, z), properties: props },
-        });
+      if (previous && previous.area >= area) continue;
+      const record = { ...item.toGeoJSON(x, y, z), properties: props };
+      const [w, s, e, n] = bbox(record);
+      if (w <= east && e >= west && s <= north && n >= south)
+        buildings.set(props.id, { area, record });
     }
   }
+  const unique = new Map<string, WorldFeature>();
+  for (const feature of features.concat(
+    [...buildings.values()].map(({ record }) => record),
+    [...details.values()].map(({ record }) => record),
+  )) {
+    if (feature.properties.id) unique.set(feature.properties.id, feature);
+  }
+  const ordered = [...unique.values()].sort(
+    (a, b) =>
+      Number(a.properties.subclass === "tree") -
+      Number(b.properties.subclass === "tree"),
+  );
   return {
-    features: features.concat(
-      [...buildings.values()].map(({ record }) => record),
-      [...details.values()].map(({ record }) => record),
-    ),
-    truncated: rows.length > limit,
+    features: ordered.slice(0, limit),
+    truncated:
+      rows.length > limit || points.length > limit || ordered.length > limit,
     source: "ann-arbor-archive" as const,
   };
 }

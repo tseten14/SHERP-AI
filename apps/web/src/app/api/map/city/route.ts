@@ -4,6 +4,8 @@ import {
   findCityObjects,
 } from "@/lib/map/city-store";
 
+import { releaseProvenance } from "@/lib/map/release-provenance";
+
 const cache = { "Cache-Control": "public, max-age=300" };
 
 export async function GET(request: Request) {
@@ -49,7 +51,12 @@ export async function GET(request: Request) {
         { headers: cache },
       );
     }
-    return Response.json(await cityCatalog(), { headers: cache });
+    const catalog = await cityCatalog();
+    if (!catalog) throw new Error("Missing catalog");
+    return Response.json(
+      { ...catalog, provenance: releaseProvenance(catalog) },
+      { headers: cache },
+    );
   } catch {
     return Response.json(
       { error: "Ann Arbor object data is unavailable." },

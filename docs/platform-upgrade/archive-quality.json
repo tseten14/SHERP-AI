@@ -1,0 +1,22 @@
+{
+  "builtOn": "2026-11-23",
+  "osmSnapshot": "2026-11-22T21:20:48Z",
+  "integrity": "ok",
+  "objectCount": 163839,
+  "bySource": {
+    "ann_arbor_trees": 76967,
+    "ann_arbor_parks": 1781,
+    "osm": 84539,
+    "epa_frs": 552
+  },
+  "byGeometry": {
+    "Point": 145938,
+    "LineString": 17901
+  },
+  "missingName": 74454,
+  "tiles": 2132,
+  "tileBuildingIds": 50675,
+  "errors": {},
+  "warnings": {},
+  "examples": {}
+}
