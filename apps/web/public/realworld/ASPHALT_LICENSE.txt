@@ -1,0 +1,9 @@
+Poly Haven, Asphalt 04 • Creative Commons CC0 1.0 Universal
+Photography by Sergej Majboroda, processed by Jenelle van Heerden.
+https://polyhaven.com/a/asphalt_04
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+asphalt-color.webp and asphalt-normal.webp are resized WebP derivatives of the
+1K diffuse and OpenGL normal JPEG maps. The source tile covers about 4 m.
+This general surface material is illustrative and was not captured in Ann Arbor.

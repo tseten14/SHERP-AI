@@ -1,0 +1,20 @@
+Ann Arbor terrain underlay: National Agriculture Imagery Program, Michigan, 2022.
+Observed historical orthophotography. Trees, parked vehicles, shadows and roofs
+in the photograph reflect conditions on the acquisition date. Individual flight
+dates were not supplied by this export. Synthetic scene objects may overlap them.
+
+Source: USDA Farm Production and Conservation, U.S. Forest Service GTAC / GeoPlatform.
+License: United States public domain.
+https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery
+https://apfo-usdaonline.opendata.arcgis.com/
+https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer
+
+Exported 2026-11-29 with the ImageServer/exportImage operation:
+bbox=-83.767,42.260,-83.721,42.294
+bboxSR=4326, imageSR=4326, size=2048,2048, adjustAspectRatio=false, format=jpg.
+The service returned these exact WGS84 bounds. Ground sample spacing of the
+export at the centre is approximately 1.85 m in both directions. The JPEG was
+encoded locally to WebP at quality 80. The renderer blends the image with
+land cover and clips at its bounds. This crop covers central Ann Arbor only.
+Source JPEG SHA-256 d2e45d85eb6eac22d9111784242d70f7f938b872008dd2400a93572da0863a9a
+WebP SHA-256 f2e76f65bd16cb314a42f0ccd1e346a04fa8325cb39d3f7262353929b7afc1d6

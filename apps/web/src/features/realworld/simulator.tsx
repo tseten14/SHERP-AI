@@ -28,6 +28,10 @@ import type { ScenePlace, ScreenPlace } from "./places";
 import { Minimap } from "./minimap";
 import { defaultLayers, quality, type Quality } from "./render";
 import { streetLayers, type StreetLayer } from "./street-inventory";
+import { ObjectInspector } from "./object-inspector";
+import { nearestSceneObject, type SceneObject } from "./scene-object";
+import { SessionTrace, useSessionTrace } from "./session-trace";
+import type { TrafficDensity } from "./traffic-network";
 import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
@@ -38,7 +42,7 @@ const movementRates = [0.5, 1, 1.5, 2];
 const guide: Record<Mode, string> = {
   Overview: "Drag to orbit · scroll to zoom · shift-drag to pan",
   Drone:
-    "WASD to fly · drag to look · Space and Q to climb or descend · Shift to boost",
+    "WASD fly · drag to aim · Space/Q climb or descend · C camera · Shift boost",
   Walk: "WASD to walk · drag to look · Shift to run · Space to jump",
   Drive:
     "W/S to accelerate or reverse · A/D to steer · Space to brake · R to reset",
@@ -58,9 +62,47 @@ const dataLabel: Record<World["source"], string> = {
   openfreemap: "OpenFreeMap",
 };
 
+type SceneStart = { location: Place; radius: Radius };
 export default function Simulator() {
+  const [boot, setBoot] = useState<SceneStart & { attempt: number }>({
+    location: start,
+    radius: 500,
+    attempt: 0,
+  });
+  return (
+    <SimulationDesk
+      key={boot.attempt}
+      initial={boot}
+      onRecover={(scene) => setBoot({ ...scene, attempt: boot.attempt + 1 })}
+    />
+  );
+}
+function SimulationDesk({
+  initial,
+  onRecover,
+}: {
+  initial: SceneStart;
+  onRecover: (scene: SceneStart) => void;
+}) {
   const { activePath, geography } = useWorkspace();
   const active = activePath === "/maps/realworld-simulation";
+  const [paused, setPaused] = useState(false);
+  const [hour, setHour] = useState(14);
+  const [daylightCycle, setDaylightCycle] = useState(false);
+  const [weather, setWeather] = useState<
+    "clear" | "overcast" | "rain" | "snow"
+  >("clear");
+  const [perception, setPerception] = useState(false);
+  const [density, setDensity] = useState<TrafficDensity>(0);
+  const [labelsOn, setLabelsOn] = useState(true);
+  const [waypoints, setWaypoints] = useState<Coord[]>([]);
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [planStarted, setPlanStarted] = useState(false);
+  const [object, setObject] = useState<SceneObject>();
+  const [inspect, setInspect] = useState(false);
+  const pointerStart = useRef<[number, number] | null>(null);
+  const session = useSessionTrace();
+  const capture = session.capture;
   const [leadStop, setLeadStop] = useState(false);
   const [trajectory, setTrajectory] = useState(false);
   const shell = useRef<HTMLElement>(null),
@@ -72,7 +114,9 @@ export default function Simulator() {
     loadStart = useRef(0);
   const stream = useRef({ id: 0, retryAt: 0, replacing: true });
   const [streamStatus, setStreamStatus] = useState("");
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(
+    () => window.innerWidth > 900,
+  );
   const [labels, setLabels] = useState<ScreenPlace[]>([]);
   const [selected, setSelected] = useState<ScenePlace>();
   const bindLabel = useCallback((id: string, el: HTMLElement | null) => {
@@ -83,13 +127,12 @@ export default function Simulator() {
     setInspectorOpen(true);
   }, []);
   const [world, setWorld] = useState<World>();
-  const [location, setLocation] = useState(start),
-    [activeName, setActiveName] = useState(start.name);
-  const [radius, setRadius] = useState<Radius>(500),
+  const [location, setLocation] = useState(initial.location),
+    [activeName, setActiveName] = useState(initial.location.name);
+  const [radius, setRadius] = useState<Radius>(initial.radius),
     [mode, setMode] = useState<Mode>("Overview");
   const [graphics, setGraphics] = useState<Quality>("Balanced"),
-    [details, setDetails] = useState(true),
-    [dusk, setDusk] = useState(false);
+    [details, setDetails] = useState(true);
   const [layers, setLayers] = useState(defaultLayers);
   const [camera, setCamera] = useState("Orbit"),
     [hud, setHud] = useState<Snapshot>();
@@ -112,7 +155,7 @@ export default function Simulator() {
   const motion = mode === "Drone" || mode === "Walk" || mode === "Drive";
   const movementRate = motion ? movementSpeed[mode] : 1;
   const trip = routes[choice];
-  const sceneName = useRef(start.name);
+  const sceneName = useRef(initial.location.name);
 
   useEffect(() => {
     let instance: Explorer;
@@ -125,9 +168,15 @@ export default function Simulator() {
       });
     const lost = (e: Event) => {
       e.preventDefault();
-      instance.close();
+      ++sequence.current;
+      worker.current?.terminate();
+      worker.current = null;
+      query.current?.abort();
+      engine.current = null;
+      instance.setActive(false);
+      setPlaying(false);
       reportFailure(
-        "Graphics context lost. Reopen the simulation or return to the original map.",
+        "The graphics device lost the scene. Rebuild it to resume at this location.",
       );
     };
     try {
@@ -135,6 +184,7 @@ export default function Simulator() {
         element,
         (snapshot) => {
           setHud(snapshot);
+          capture(snapshot);
           if (snapshot.progress === 1) setPlaying(false);
         },
         setCamera,
@@ -184,7 +234,11 @@ export default function Simulator() {
         status.id = 0;
         try {
           if ("error" in packet) throw Error(packet.error);
-          if (instance.streamWorld(packet.world)) setWorld(packet.world);
+          if (instance.streamWorld(packet.world)) {
+            setWorld(packet.world);
+            setObject(undefined);
+            setSelected(undefined);
+          }
           setStreamStatus("");
         } catch {
           status.retryAt = performance.now() + 3500;
@@ -222,8 +276,8 @@ export default function Simulator() {
     loadStart.current = performance.now();
     builder.postMessage({
       id: ++sequence.current,
-      center: campus,
-      radius: 500,
+      center: initial.location.at,
+      radius: initial.radius,
     });
     return () => {
       builder.terminate();
@@ -233,14 +287,34 @@ export default function Simulator() {
       engine.current = null;
       element.removeEventListener("webglcontextlost", lost);
     };
-  }, []);
+  }, [capture, initial]);
 
   useEffect(() => {
     engine.current?.setActive(active);
   }, [active]);
   useEffect(() => {
-    engine.current?.settings(graphics, details, dusk);
-  }, [graphics, details, dusk]);
+    engine.current?.settings(graphics, details, false);
+  }, [graphics, details]);
+  useEffect(() => {
+    engine.current?.setEnvironment(weather, hour, perception);
+  }, [weather, hour, perception]);
+  useEffect(() => {
+    if (!daylightCycle || !active || paused) return;
+    let last = performance.now();
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const elapsed = Math.min(2, (now - last) / 1000);
+      last = now;
+      if (!document.hidden) setHour((h) => (h + elapsed / 60) % 24);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [daylightCycle, active, paused]);
+  useEffect(() => {
+    engine.current?.setTrafficDensity(density);
+  }, [density]);
+  useEffect(() => {
+    engine.current?.setPaused(paused);
+  }, [paused]);
   useEffect(() => {
     engine.current?.setLayers(layers);
   }, [layers, world]);
@@ -261,6 +335,12 @@ export default function Simulator() {
     if (!worker.current) return;
     stream.current = { id: 0, retryAt: 0, replacing: true };
     setStreamStatus("");
+    session.finish();
+    session.setReplay(false);
+    setWaypoints([]);
+    setEditingPlan(false);
+    setPlanStarted(false);
+    setObject(undefined);
     setLocation(p);
     setSelected(undefined);
     sceneName.current = p.name;
@@ -283,7 +363,15 @@ export default function Simulator() {
   }
 
   function chooseMode(next: Mode) {
+    if (next === mode) {
+      canvas.current?.focus({ preventScroll: true });
+      return;
+    }
+    session.finish();
     setPlaying(false);
+    setEditingPlan(false);
+    setWaypoints([]);
+    setPlanStarted(false);
     setMode(next);
     if (next === "Navigate") setInspectorOpen(true);
     canvas.current?.focus({ preventScroll: true });
@@ -362,30 +450,140 @@ export default function Simulator() {
     engine.current?.touch(code, enabled);
   }
 
+  const flightRoute = planStarted
+    ? waypoints.slice(
+        Math.max(0, waypoints.length - (hud?.waypointsRemaining ?? 0)),
+      )
+    : waypoints;
   const fraction = hud?.progress ?? 0;
   const timeline = hud?.timeline ?? 0;
   const duration = hud?.duration || trip?.seconds || 0;
   const fingerprint = hud && hud.at.map((v) => v.toFixed(5)).join(", ");
   return (
-    <section className="rw-shell" ref={shell} aria-label="RealWorld Simulation">
+    <section
+      className="rw-shell rw-console"
+      data-inspector={inspectorOpen}
+      data-inspecting={inspect}
+      ref={shell}
+      aria-label="RealWorld Simulation"
+    >
       <canvas
         className="rw-world"
         ref={canvas}
         tabIndex={0}
         aria-label="Interactive 3D world"
+        onPointerDown={(e) => {
+          pointerStart.current = [e.clientX, e.clientY];
+        }}
+        onPointerUp={(e) => {
+          const start = pointerStart.current;
+          pointerStart.current = null;
+          if (
+            !inspect ||
+            !world ||
+            !start ||
+            e.button !== 0 ||
+            Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5
+          )
+            return;
+          const hit = engine.current?.pickSurface(e.clientX, e.clientY);
+          setSelected(undefined);
+          if (hit && "actor" in hit && hit.actor) {
+            const actor = hit.actor;
+            const [x, height, z] = hit.point;
+            setObject({
+              id: "scenario/" + actor.id,
+              name: "Simulated " + actor.kind,
+              category: actor.kind,
+              group: "scenario",
+              source: "SherpAI traffic scenario",
+              sourceId: "simulation",
+              sourceDate: null,
+              license: "Generated locally",
+              status: "Simulated at selection",
+              at: hit.at,
+              x,
+              z,
+              height,
+              geometryType: "Point",
+              surface: hit.kind,
+              minX: x,
+              maxX: x,
+              minY: z,
+              maxY: z,
+              attributes: {
+                "Ground speed": (actor.speed * 3.6).toFixed(1) + " km/h",
+                Heading: Math.round(actor.heading) + "°",
+              },
+            });
+          } else {
+            setObject(
+              hit
+                ? nearestSceneObject(
+                    world.objects,
+                    hit.point[0],
+                    hit.point[2],
+                    8,
+                    hit.kind,
+                  )
+                : undefined,
+            );
+          }
+          setInspectorOpen(true);
+        }}
         data-ready={!!world}
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
       />
-      <PlaceLabels labels={labels} onPick={pickPlace} onElement={bindLabel} />
+      <PlaceLabels
+        labels={labelsOn ? labels : []}
+        onPick={pickPlace}
+        onElement={bindLabel}
+      />
       <header className="rw-top">
         <div className="rw-topline">
-          <Link href="/map" className="rw-back">
+          <Link
+            href="/map"
+            className="rw-back"
+            aria-label="Original map"
+            title="Original map"
+          >
             ← <span>Original map</span>
           </Link>
-          <h1>RealWorld Simulation</h1>
+          <h1>Simulation controls</h1>
         </div>
+        <nav aria-label="Exploration modes" className="rw-modes">
+          {modes.map((id) => (
+            <button
+              key={id}
+              disabled={!world || fatal}
+              aria-pressed={mode === id}
+              onClick={() => chooseMode(id)}
+            >
+              {id}
+            </button>
+          ))}
+        </nav>
         <div className="rw-top-actions">
+          <button
+            disabled={!world || fatal}
+            aria-pressed={paused}
+            onClick={() => setPaused(!paused)}
+          >
+            {paused ? "Resume simulation" : "Pause simulation"}
+          </button>
+          <button
+            disabled={!world || fatal}
+            onClick={() => {
+              engine.current?.reset();
+              setWaypoints([]);
+              setEditingPlan(false);
+              setPlanStarted(false);
+              setPlaying(false);
+            }}
+          >
+            Reset
+          </button>
           <button
             type="button"
             aria-controls="scene-inspector"
@@ -394,7 +592,11 @@ export default function Simulator() {
           >
             {inspectorOpen ? "Hide panel" : "Show panel"}
           </button>
-          <button type="button" onClick={() => engine.current?.recenter()}>
+          <button
+            className="rw-command-recenter"
+            type="button"
+            onClick={() => engine.current?.recenter()}
+          >
             Recenter
           </button>
           <button
@@ -416,6 +618,13 @@ export default function Simulator() {
         aria-label="Scene inspector"
         hidden={!inspectorOpen}
       >
+        {inspect && world && (
+          <ObjectInspector
+            objects={world.objects}
+            selected={object}
+            select={setObject}
+          />
+        )}
         {selected && (
           <section className="rw-card rw-selected" aria-label="Selected place">
             <div className="rw-selected-heading">
@@ -445,7 +654,7 @@ export default function Simulator() {
               type="button"
               onClick={() => {
                 changeEndpoint({ at: selected.at, name: selected.name }, false);
-                setMode("Navigate");
+                chooseMode("Navigate");
                 setSelected(undefined);
               }}
             >
@@ -471,6 +680,17 @@ export default function Simulator() {
               {world.center[1].toFixed(5)}°, {world.center[0].toFixed(5)}°
             </p>
           )}
+          <div className="rw-playback">
+            <button
+              aria-pressed={inspect}
+              onClick={() => {
+                setInspect(!inspect);
+                setSelected(undefined);
+              }}
+            >
+              {inspect ? "Exit inspection" : "Inspect objects"}
+            </button>
+          </div>
           {geography && (
             <button
               onClick={() =>
@@ -510,6 +730,180 @@ export default function Simulator() {
           )}
         </section>
 
+        {world && (
+          <details className="rw-card rw-settings rw-scenario" open>
+            <summary>Scenario controls</summary>
+            <div>
+              <label className="rw-select-row">
+                Weather
+                <select
+                  aria-label="Weather"
+                  value={weather}
+                  onChange={(e) => setWeather(e.target.value as typeof weather)}
+                >
+                  {["clear", "overcast", "rain", "snow"].map((k) => (
+                    <option key={k} value={k}>
+                      {k[0].toUpperCase() + k.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="rw-field">
+                <span className="rw-timeline-label">
+                  <span>Time of day</span>
+                  <output>
+                    {String(Math.floor(hour)).padStart(2, "0")}:
+                    {String(Math.floor((hour % 1) * 60)).padStart(2, "0")}
+                  </output>
+                </span>
+                <input
+                  className="rw-timeline"
+                  aria-label="Time of day"
+                  type="range"
+                  min="0"
+                  max="23.99"
+                  step="0.01"
+                  value={hour}
+                  onChange={(e) => setHour(e.target.valueAsNumber)}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={daylightCycle}
+                  onChange={(e) => setDaylightCycle(e.target.checked)}
+                />{" "}
+                Advance daylight at 60×
+              </label>
+              <label className="rw-select-row">
+                Simulated traffic
+                <select
+                  aria-label="Simulated traffic"
+                  value={density}
+                  onChange={(e) =>
+                    setDensity(Number(e.target.value) as TrafficDensity)
+                  }
+                >
+                  <option value="0">Off</option>
+                  <option value="1">Light</option>
+                  <option value="2">Busy</option>
+                </select>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={perception}
+                  onChange={(e) => setPerception(e.target.checked)}
+                />{" "}
+                Simulated perception
+              </label>
+              {density > 0 && (
+                <small>
+                  Cars and pedestrians use mapped roads and paths. A simulated
+                  shuttle runs where two mapped bus stops connect.
+                </small>
+              )}
+              {perception && (
+                <small>
+                  Actor boxes show scenario positions. Lines project two seconds
+                  of motion. Range returns sample mapped building walls within
+                  40 m.
+                </small>
+              )}
+              {mode !== "Walk" && mode !== "Overview" && (
+                <label className="rw-select-row">
+                  Camera
+                  <select
+                    aria-label="Camera"
+                    value={camera}
+                    onChange={(e) => engine.current?.setCamera(e.target.value)}
+                  >
+                    {(mode === "Drone"
+                      ? ["Follow", "Pilot view"]
+                      : [
+                          "Chase",
+                          "Overhead",
+                          "Driver view",
+                          "Cinematic",
+                          "Free orbit",
+                        ]
+                    ).map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          </details>
+        )}
+        {world && mode === "Drone" && (
+          <section className="rw-card rw-flight" aria-label="Flight plan">
+            <h2>Flight plan</h2>
+            <div className="rw-playback">
+              <button onClick={() => engine.current?.takeoffDrone()}>
+                Take off
+              </button>
+              <button onClick={() => engine.current?.landDrone()}>Land</button>
+            </div>
+            <button
+              aria-pressed={editingPlan}
+              onClick={() => {
+                if (!editingPlan) {
+                  engine.current?.setFlightPlan([]);
+                  setPlanStarted(false);
+                  setWaypoints([]);
+                }
+                setEditingPlan(!editingPlan);
+              }}
+            >
+              {editingPlan ? "Finish waypoint entry" : "Plot waypoints"}
+            </button>
+            {editingPlan && (
+              <small>
+                Click the minimap to add stops, or enter a place or longitude,
+                latitude.
+              </small>
+            )}
+            {editingPlan && (
+              <LocationSearch
+                label="Add flight waypoint"
+                onPick={(p) => setWaypoints((points) => [...points, p.at])}
+              />
+            )}
+            {!!waypoints.length && (
+              <>
+                <small>
+                  {planStarted
+                    ? (hud?.waypointsRemaining ?? waypoints.length)
+                    : waypoints.length}{" "}
+                  waypoints {planStarted ? "remaining" : "planned"}
+                </small>
+                <div className="rw-playback">
+                  <button
+                    disabled={paused}
+                    onClick={() => {
+                      engine.current?.setFlightPlan(waypoints);
+                      setEditingPlan(false);
+                      setPlanStarted(true);
+                    }}
+                  >
+                    Fly plan
+                  </button>
+                  <button
+                    onClick={() => {
+                      engine.current?.setFlightPlan([]);
+                      setWaypoints([]);
+                      setEditingPlan(false);
+                      setPlanStarted(false);
+                    }}
+                  >
+                    Clear plan
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
         {mode === "Navigate" && (
           <section className="rw-card rw-navigation" aria-label="Route planner">
             <h2>Route planner</h2>
@@ -591,6 +985,12 @@ export default function Simulator() {
                       </p>
                     )}
                   </div>
+                )}
+                {hud?.contact && (
+                  <p role="status" className="rw-selection">
+                    Route obstructed. Check the mapped geometry or choose
+                    another route.
+                  </p>
                 )}
                 <p className="rw-maneuver">
                   {fraction >= 1
@@ -705,7 +1105,9 @@ export default function Simulator() {
                     setLayers({ ...layers, [key]: e.target.checked })
                   }
                 />{" "}
-                {streetLayers[key as StreetLayer] ?? key}
+                {key === "imagery"
+                  ? "2022 aerial imagery · central Ann Arbor"
+                  : (streetLayers[key as StreetLayer] ?? key)}
                 {world && Object.hasOwn(streetLayers, key) && (
                   <small aria-hidden="true">
                     ({world.streetCounts[key as StreetLayer]})
@@ -724,13 +1126,14 @@ export default function Simulator() {
             <label>
               <input
                 type="checkbox"
-                checked={dusk}
-                onChange={(e) => setDusk(e.target.checked)}
+                checked={labelsOn}
+                onChange={(e) => setLabelsOn(e.target.checked)}
               />{" "}
-              Simulated dusk
+              Scene labels
             </label>
           </div>
         </details>
+        {world && <SessionTrace session={session} mode={mode} />}
       </aside>
 
       {(message || fault) && (
@@ -743,6 +1146,19 @@ export default function Simulator() {
             {message || fault}
             {fatal ? (
               <p>
+                <button
+                  onClick={() =>
+                    onRecover({
+                      location: {
+                        name: activeName,
+                        at: world?.center ?? location.at,
+                      },
+                      radius,
+                    })
+                  }
+                >
+                  Rebuild scene
+                </button>{" "}
                 <a href="/map">Open the original map</a>
               </p>
             ) : (
@@ -773,6 +1189,20 @@ export default function Simulator() {
                   <span>m above ground</span>
                 </div>
               )}
+              <div>
+                <strong>{Math.round(hud.heading) % 360}°</strong>
+                <span>heading</span>
+              </div>
+              <div>
+                <strong>{Math.round(hud.distanceM)}</strong>
+                <span>m travelled</span>
+              </div>
+              {mode === "Drone" && (
+                <div>
+                  <strong>{hud.verticalSpeed.toFixed(1)}</strong>
+                  <span>m/s vertical</span>
+                </div>
+              )}
               {motion && (
                 <label className="rw-movement-speed">
                   Speed
@@ -795,7 +1225,9 @@ export default function Simulator() {
                   </select>
                 </label>
               )}
-              {(mode === "Drive" || mode === "Navigate") && (
+              {(mode === "Drive" ||
+                mode === "Navigate" ||
+                mode === "Drone") && (
                 <button
                   onClick={() => engine.current?.cycleCamera()}
                   title="Change camera (C)"
@@ -814,14 +1246,18 @@ export default function Simulator() {
             world={world}
             position={hud}
             trajectory={mode === "Drive" && trajectory}
-            route={trip?.points ?? none}
+            route={mode === "Drone" ? flightRoute : (trip?.points ?? none)}
+            recording={session.track}
+            replayIndex={session.index}
             onPlace={pickPlace}
             recenter={() => engine.current?.recenter()}
             pick={
               mode === "Navigate"
                 ? (at) =>
                     changeEndpoint({ at, name: "Minimap destination" }, false)
-                : undefined
+                : mode === "Drone" && editingPlan
+                  ? (at) => setWaypoints((points) => [...points, at])
+                  : undefined
             }
           />
         </div>
@@ -860,18 +1296,14 @@ export default function Simulator() {
       )}
 
       <div className="rw-bottom">
-        <nav aria-label="Exploration modes" className="rw-modes">
-          {modes.map((id) => (
-            <button
-              key={id}
-              disabled={!world}
-              aria-pressed={mode === id}
-              onClick={() => chooseMode(id)}
-            >
-              {id}
-            </button>
-          ))}
-        </nav>
+        <span className="rw-run-state">
+          {paused ? "Paused" : mode === "Drone" ? hud?.flightStatus : mode}
+        </span>
+        {hud && (
+          <span className="rw-readout-coords">
+            {hud.at[1].toFixed(5)}°, {hud.at[0].toFixed(5)}°
+          </span>
+        )}
         <p className="rw-guide">{guide[mode]}</p>
       </div>
 
@@ -886,6 +1318,10 @@ export default function Simulator() {
                 : "Terrain Tiles elevation"}
               {world.truncated ? " · Inventory capped" : ""}
               {world.missing ? " · Some map tiles unavailable" : ""}
+              {world.quality.rejected > 0 &&
+                ` · ${world.quality.rejected} invalid records excluded`}
+              {world.quality.duplicates > 0 &&
+                ` · ${world.quality.duplicates} duplicate records removed`}
             </p>
           )}
           {world && (
@@ -938,6 +1374,16 @@ export default function Simulator() {
               <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>
             </p>
           )}
+          <p>
+            Weather, daylight, road users, signal timing and perception overlays
+            are simulated.{" "}
+            <a href="https://polyhaven.com/a/asphalt_04">Poly Haven asphalt</a>{" "}
+            (CC0). Central Ann Arbor imagery is a historical{" "}
+            <a href="https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer">
+              USDA NAIP 2022
+            </a>{" "}
+            aerial photograph.
+          </p>
           <p>
             Illustrative façades, markings and street fixtures. Mapped objects
             use recorded locations.{" "}

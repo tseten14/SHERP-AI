@@ -1,0 +1,247 @@
+import * as THREE from "three";
+
+/** A shared crown with overlapping foliage masses. Placement comes from the inventory.
+ * Silhouette, orientation, colour and leaf density are illustrative.
+ */
+export function deciduousCrown() {
+  const leaf = new THREE.IcosahedronGeometry(1, 0);
+  const base = leaf.getAttribute("position");
+  const coordinates: number[] = [],
+    normals: number[] = [],
+    shades: number[] = [];
+  for (const [x, y, z, w, h] of [
+    [-0.28, -0.06, 0.16, 0.75, 0.8],
+    [0.26, -0.13, -0.16, 0.74, 0.71],
+    [0.06, 0.29, 0.02, 0.68, 0.73],
+  ]) {
+    for (let i = 0; i < base.count; i++) {
+      const vx = base.getX(i),
+        vy = base.getY(i),
+        vz = base.getZ(i);
+      coordinates.push(x + vx * w, y + vy * h, z + vz * w);
+      normals.push(vx, vy, vz);
+      const occlusion = 0.71 + (vy + 1) * 0.13;
+      shades.push(occlusion, occlusion, occlusion * 0.96);
+    }
+  }
+  leaf.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(coordinates, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(shades, 3));
+  return g;
+}
+
+type Tree = {
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  yaw: number;
+  tint: THREE.Color;
+};
+type Cell = { bounds: THREE.Box3; trees: Tree[] };
+
+function distantTree() {
+  const crown = new THREE.OctahedronGeometry(1);
+  const p = Array.from(crown.getAttribute("position").array),
+    n = Array.from(crown.getAttribute("normal").array);
+  const color = Array.from({ length: p.length }, () => 1);
+  crown.dispose();
+  // A triangular trunk shares the crown draw call at distance.
+  for (let i = 0; i < 3; i++) {
+    const a = (2 * Math.PI * i) / 3,
+      b = (2 * Math.PI * (i + 1)) / 3;
+    p.push(
+      0,
+      -0.45,
+      0,
+      0.09 * Math.cos(a),
+      -1.86,
+      0.09 * Math.sin(a),
+      0.09 * Math.cos(b),
+      -1.86,
+      0.09 * Math.sin(b),
+    );
+    for (let j = 0; j < 3; j++) {
+      n.push(Math.cos(a), 0, Math.sin(a));
+      color.push(0.68, 0.46, 0.36);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  return g;
+}
+
+export class TreeLayer extends THREE.Group {
+  private readonly cells = new Map<string, Cell>();
+  readonly nearCanopies: THREE.InstancedMesh;
+  readonly farCanopies: THREE.InstancedMesh;
+  readonly trunks: THREE.InstancedMesh;
+  private readonly transform = new THREE.Object3D();
+  private readonly lastPosition = new THREE.Vector3(
+    Infinity,
+    Infinity,
+    Infinity,
+  );
+  private readonly lastRotation = new THREE.Quaternion();
+  private readonly frustum = new THREE.Frustum();
+  private readonly projection = new THREE.Matrix4();
+  private lastProjection = "";
+  private lastUpdate = -Infinity;
+  constructor(
+    mapped: [number, number, number][],
+    floor: (x: number, z: number) => number,
+  ) {
+    super();
+    this.name = "trees";
+    const foliage = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.nearCanopies = new THREE.InstancedMesh(
+      deciduousCrown(),
+      foliage,
+      mapped.length,
+    );
+    this.farCanopies = new THREE.InstancedMesh(
+      distantTree(),
+      foliage,
+      mapped.length,
+    );
+    this.trunks = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.11, 0.18, 1, 5),
+      new THREE.MeshLambertMaterial({ color: "#776b54" }),
+      mapped.length,
+    );
+    for (const mesh of [this.nearCanopies, this.farCanopies, this.trunks]) {
+      mesh.name = "trees";
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.add(mesh);
+    }
+    this.nearCanopies.castShadow = true;
+    for (let i = 0; i < mapped.length; i++) {
+      const [x, z, size] = mapped[i],
+        y = floor(x, z);
+      const key = Math.floor(x / 48) + "/" + Math.floor(z / 48);
+      let cell = this.cells.get(key);
+      if (!cell) {
+        cell = { bounds: new THREE.Box3(), trees: [] };
+        this.cells.set(key, cell);
+      }
+      cell.bounds.expandByPoint(
+        new THREE.Vector3(x - size * 0.3, y, z - size * 0.3),
+      );
+      cell.bounds.expandByPoint(
+        new THREE.Vector3(x + size * 0.3, y + size * 1.1, z + size * 0.3),
+      );
+      cell.trees.push({
+        x,
+        y,
+        z,
+        size,
+        yaw: i * 2.39,
+        tint: new THREE.Color().setHSL(
+          0.26 + (i % 5) * 0.014,
+          0.34,
+          0.24 + (i % 6) * 0.025,
+        ),
+      });
+    }
+  }
+  update(
+    camera: THREE.PerspectiveCamera,
+    near: number,
+    far: number,
+    now: number,
+  ) {
+    if (!this.visible) return;
+    const projectionKey = [
+      camera.aspect,
+      camera.fov,
+      camera.far,
+      near,
+      far,
+    ].join("/");
+    const settingsChanged = projectionKey !== this.lastProjection;
+    if (
+      !settingsChanged &&
+      (now - this.lastUpdate < 90 ||
+        (this.lastPosition.distanceToSquared(camera.position) < 1 &&
+          Math.abs(this.lastRotation.dot(camera.quaternion)) > 0.99996))
+    )
+      return;
+    this.lastPosition.copy(camera.position);
+    this.lastRotation.copy(camera.quaternion);
+    this.lastProjection = projectionKey;
+    this.lastUpdate = now;
+    camera.updateMatrixWorld();
+    this.projection.multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    );
+    this.frustum.setFromProjectionMatrix(this.projection);
+    let close = 0,
+      distant = 0;
+    const limit = far * far,
+      detail = near * near;
+    for (const cell of this.cells.values()) {
+      if (
+        !this.frustum.intersectsBox(cell.bounds) ||
+        cell.bounds.distanceToPoint(camera.position) > far
+      )
+        continue;
+      for (const tree of cell.trees) {
+        const { x, y, z, size, yaw, tint } = tree;
+        const d =
+          (x - camera.position.x) ** 2 +
+          (z - camera.position.z) ** 2 +
+          (y + size * 0.7 - camera.position.y) ** 2;
+        if (d > limit) continue;
+        const t = this.transform;
+        t.rotation.y = yaw;
+        const detailed = d < detail;
+        if (detailed) {
+          t.position.set(x, y + size * 0.27, z);
+          t.scale.set(size * 0.2, size * 0.58, size * 0.2);
+          t.updateMatrix();
+          this.trunks.setMatrixAt(close, t.matrix);
+        }
+        t.position.set(x, y + size * 0.69, z);
+        t.scale.set(size * 0.24, size * 0.37, size * 0.25);
+        t.updateMatrix();
+        const mesh = detailed ? this.nearCanopies : this.farCanopies;
+        const ix = detailed ? close++ : distant++;
+        mesh.setMatrixAt(ix, t.matrix);
+        mesh.setColorAt(ix, tint);
+      }
+    }
+    this.nearCanopies.count = this.trunks.count = close;
+    this.farCanopies.count = distant;
+    for (const mesh of [this.nearCanopies, this.farCanopies, this.trunks]) {
+      if (mesh.count) {
+        for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
+          if (!attribute) continue;
+          const packed = attribute as typeof attribute & {
+            clearUpdateRanges(): void;
+            addUpdateRange(start: number, count: number): void;
+          };
+          packed.clearUpdateRanges();
+          packed.addUpdateRange(0, packed.itemSize * mesh.count);
+          packed.needsUpdate = true;
+        }
+      }
+      // Raycasting uses the current packed instance set.
+      Object.assign(mesh, { boundingSphere: null });
+    }
+  }
+  dispose() {
+    for (const mesh of [this.nearCanopies, this.farCanopies, this.trunks]) {
+      mesh.dispose();
+      mesh.geometry.dispose();
+    }
+    (this.nearCanopies.material as THREE.Material).dispose();
+    (this.trunks.material as THREE.Material).dispose();
+  }
+}

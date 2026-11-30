@@ -16,7 +16,7 @@ import { roof } from "../src/features/realworld/roof";
 import { clipRoute, nextWindow } from "../src/features/realworld/streaming";
 import { leadStopScenario } from "../src/features/realworld/traffic-scenario";
 import { surfaceAt } from "../src/features/realworld/terrain";
-import type { Journey } from "../src/components/navigation/routes";
+import { distance, type Journey } from "../src/components/navigation/routes";
 
 test("a scripted lead stop preserves route order and the minimum following separation", () => {
   expect(leadStopScenario(30, 10)).toBeNull();
@@ -238,7 +238,10 @@ test("independent world loads, supports flying, walking, driving and route playb
 
   await page.getByRole("button", { name: "Drone", exact: true }).click();
   const cameraControl = page.getByTitle("Change camera (C)");
-  await expect(cameraControl).toHaveCount(0);
+  await expect(cameraControl).toHaveText("Follow");
+  await page.keyboard.press("KeyC");
+  await expect(cameraControl).toHaveText("Pilot view");
+  await page.keyboard.press("KeyC");
   const starting = await world.getAttribute("data-coordinates");
   await page.keyboard.down("KeyW");
   await expect
@@ -286,29 +289,29 @@ test("independent world loads, supports flying, walking, driving and route playb
   await page.getByRole("button", { name: "Drive", exact: true }).click();
   await expect(driveSpeed).toHaveValue("2");
 
+  // Mapped South State Street centreline alongside Michigan Union.
+  const points: Journey["points"] = [
+    [-83.7407296, 42.2765008],
+    [-83.7406967, 42.2751201],
+  ];
+  const length = distance(points[0], points[1]);
   const journey: Journey = {
-    points: [
-      [-83.7411, 42.2762],
-      [-83.7408, 42.2762],
-      [-83.7408, 42.2754],
-      [-83.74079, 42.27506],
-    ],
-    offsets: [0, 24, 113, 150],
+    points,
+    offsets: [0, length],
     turns: [
-      { begin_shape_index: 0, instruction: "Head east.", time: 4 },
       {
-        begin_shape_index: 1,
-        instruction: "Turn right onto State Street.",
-        time: 40,
+        begin_shape_index: 0,
+        instruction: "Head south on South State Street.",
+        time: 44,
       },
       {
-        begin_shape_index: 3,
+        begin_shape_index: 1,
         instruction: "Arrive at Michigan Union.",
         time: 0,
       },
     ],
     seconds: 44,
-    km: 0.15,
+    km: length / 1000,
   };
   await page.route("**/api/map/route?*", (route) =>
     route.fulfill({ json: { routes: [journey] } }),
@@ -482,17 +485,30 @@ for (const scenario of ["solo", "lead-stop"] as const)
       " playback loads an off-scene origin and crosses scene windows without resetting",
     async ({ page }) => {
       test.setTimeout(85000);
+      // East Liberty Street from South Main to South State. A straight line
+      // across these blocks would run through storefronts and should stop.
       const points: Journey["points"] = [
-        [-83.749, 42.2796],
-        [-83.743, 42.2796],
-        [-83.735, 42.2796],
+        [-83.7486026, 42.2795872],
+        [-83.7473533, 42.2795404],
+        [-83.745146, 42.2794791],
+        [-83.7440528, 42.279437],
+        [-83.740814, 42.2793445],
       ];
+      const offsets = [0];
+      for (let i = 1; i < points.length; i++)
+        offsets.push(offsets[i - 1] + distance(points[i - 1], points[i]));
       const path: Journey = {
         points,
-        offsets: [0, 494, 1153],
-        seconds: 64,
-        km: 1.153,
-        turns: [{ begin_shape_index: 0, instruction: "Head east.", time: 64 }],
+        offsets,
+        seconds: 38,
+        km: offsets[offsets.length - 1] / 1000,
+        turns: [
+          {
+            begin_shape_index: 0,
+            instruction: "Head east on East Liberty Street.",
+            time: 38,
+          },
+        ],
       };
       await page.route("**/api/map/route?*", (route) =>
         route.fulfill({ json: { routes: [path] } }),
@@ -507,7 +523,7 @@ for (const scenario of ["solo", "lead-stop"] as const)
       await page.getByRole("button", { name: "Navigate", exact: true }).click();
       for (const [label, point] of [
         ["Origin", points[0]],
-        ["Destination", points[2]],
+        ["Destination", points[points.length - 1]],
       ] as const) {
         const at = point.join(",");
         const input = page.getByLabel(label, { exact: true });

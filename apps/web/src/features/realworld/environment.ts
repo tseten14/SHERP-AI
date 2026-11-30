@@ -1,0 +1,188 @@
+import * as THREE from "three";
+
+export type Weather = "clear" | "overcast" | "rain" | "snow";
+export type SceneEnvironment = {
+  hour: number;
+  weather: Weather;
+  perception: boolean;
+};
+
+// Scenario time uses an illustrative 06:00 sunrise and 18:00 sunset. There is
+// no observation date, solar ephemeris, or meteorological feed attached to it.
+export function daylight(hour: number) {
+  const angle = ((hour - 6) / 12) * Math.PI;
+  const elevation = Math.sin(angle);
+  return {
+    direction: new THREE.Vector3(Math.cos(angle), elevation, -0.32).normalize(),
+    illumination: THREE.MathUtils.smoothstep(elevation, -0.15, 0.45),
+    warmth: 1 - THREE.MathUtils.smoothstep(Math.abs(elevation), 0.04, 0.45),
+  };
+}
+
+export class Atmosphere {
+  readonly hemisphere = new THREE.HemisphereLight();
+  readonly sun = new THREE.DirectionalLight();
+  readonly horizon = new THREE.Color();
+  private readonly direction = new THREE.Vector3();
+  private readonly focus = new THREE.Vector3();
+  private readonly skyMaterial = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    depthTest: false,
+    uniforms: {
+      horizon: { value: this.horizon },
+      zenith: { value: new THREE.Color() },
+      direction: { value: this.direction },
+      lightColor: { value: new THREE.Color() },
+      sunStrength: { value: 1 },
+    },
+    vertexShader: `
+      varying vec3 skyRay;
+      void main() {
+        skyRay = position;
+        vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
+        gl_Position = p.xyww;
+      }`,
+    fragmentShader: `
+      varying vec3 skyRay;
+      uniform vec3 zenith, horizon, direction, lightColor;
+      uniform float sunStrength;
+      void main() {
+        vec3 ray = normalize(skyRay);
+        float altitude = pow(clamp(ray.y, 0., 1.), 0.55);
+        float align = max(0., dot(ray, direction));
+        vec3 sky = mix(horizon, zenith, altitude);
+        sky += lightColor * sunStrength * (0.2 * pow(align, 30.) + 0.9 * smoothstep(.9996, .99995, align));
+        gl_FragColor = vec4(sky, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  readonly sky = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 24, 12),
+    this.skyMaterial,
+  );
+  private readonly warm = new THREE.Color("#efa778");
+  private readonly cloud = new THREE.Color("#a7b0b6");
+
+  constructor() {
+    this.sky.frustumCulled = false;
+    this.sky.renderOrder = -100;
+    Object.assign(this.sun.shadow.camera, {
+      left: -80,
+      right: 80,
+      top: 80,
+      bottom: -80,
+      near: 0.5,
+      far: 440,
+    });
+    this.sun.shadow.camera.updateProjectionMatrix();
+    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.normalBias = 0.24;
+    this.sun.shadow.bias = -0.00035;
+  }
+
+  set({ hour, weather }: SceneEnvironment, fog: THREE.Fog, range: number) {
+    const { direction, illumination, warmth } = daylight(hour);
+    const cover = { clear: 0, overcast: 0.78, rain: 0.94, snow: 0.85 }[weather];
+    this.direction.copy(direction);
+    this.horizon
+      .set("#25313d")
+      .lerp(new THREE.Color("#c2d3dc"), illumination)
+      .lerp(this.warm, warmth * 0.53)
+      .lerp(this.cloud, cover * illumination);
+    this.skyMaterial.uniforms.zenith.value
+      .set("#0d192b")
+      .lerp(new THREE.Color("#668eaf"), illumination)
+      .lerp(this.cloud, cover * illumination);
+    this.sun.color.set("#fff2da").lerp(this.warm, warmth);
+    this.skyMaterial.uniforms.lightColor.value.copy(this.sun.color);
+    this.skyMaterial.uniforms.sunStrength.value = (1 - cover) * illumination;
+    this.sun.intensity = 2.25 * illumination * (1 - cover * 0.87);
+    this.hemisphere.color
+      .set("#7194ad")
+      .lerp(new THREE.Color("#dcebf1"), illumination);
+    this.hemisphere.groundColor.set("#51483c");
+    this.hemisphere.intensity = 0.42 + illumination * (1.16 + cover * 0.42);
+    fog.color.copy(this.horizon);
+    const visibility = { clear: 1, overcast: 0.88, rain: 0.49, snow: 0.35 }[
+      weather
+    ];
+    fog.near = range * 0.52 * visibility;
+    fog.far = range * 1.37 * visibility;
+  }
+
+  follow(camera: THREE.Camera) {
+    // Snap the shadow projection to its texel grid to suppress shimmering.
+    camera
+      .getWorldDirection(this.focus)
+      .multiplyScalar(32)
+      .add(camera.position);
+    this.focus.x = Math.round(this.focus.x * 4) / 4;
+    this.focus.z = Math.round(this.focus.z * 4) / 4;
+    this.sun.target.position.copy(this.focus);
+    this.sun.position.copy(this.direction).multiplyScalar(200).add(this.focus);
+  }
+
+  dispose() {
+    this.sun.shadow.dispose();
+  }
+}
+
+/** A camera-local precipitation volume animated on the GPU, allocated once. */
+export class Precipitation {
+  private readonly material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      elapsed: { value: 0 },
+      snow: { value: 0 },
+      alpha: { value: 0.32 },
+    },
+    vertexShader: `
+      uniform float elapsed, snow;
+      void main() {
+        float fall = mix(15.,1.5,snow);
+        vec3 p = position;
+        p.y = mod(p.y - elapsed * fall, 24.) - 12.;
+        p.x += sin(position.y + elapsed * .9) * snow * .55;
+        vec4 mv = modelViewMatrix * vec4(p,1.);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(mix(12.,28.,snow) / max(1.,-mv.z), 1., mix(3.,4.,snow));
+      }`,
+    fragmentShader: `
+      uniform float alpha;
+      void main() {
+        float a = 1. - smoothstep(.2,.5,length(gl_PointCoord - .5));
+        gl_FragColor = vec4(.82,.89,.93, alpha * a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  readonly points: THREE.Points;
+  constructor() {
+    let seed = 1907;
+    const sample = () =>
+      (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const positions = new Float32Array(1200 * 3);
+    for (let i = 0; i < positions.length; i += 3) {
+      positions[i] = (sample() - 0.5) * 36;
+      positions[i + 1] = sample() * 24;
+      positions[i + 2] = (sample() - 0.5) * 36;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    this.points = new THREE.Points(geometry, this.material);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+  }
+  set(weather: Weather, low: boolean) {
+    this.points.visible = weather === "rain" || weather === "snow";
+    this.material.uniforms.snow.value = Number(weather === "snow");
+    this.material.uniforms.alpha.value = weather === "snow" ? 0.78 : 0.34;
+    this.points.geometry.setDrawRange(0, low ? 360 : 1200);
+  }
+  update(camera: THREE.Camera, elapsed: number) {
+    this.points.position.copy(camera.position);
+    this.material.uniforms.elapsed.value = elapsed;
+  }
+}

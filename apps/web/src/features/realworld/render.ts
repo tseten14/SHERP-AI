@@ -4,6 +4,17 @@ import {
   wheelRadius,
 } from "@/components/navigation/vehicle/model";
 import { frame, type Coord, type XY } from "./geo";
+import {
+  Atmosphere,
+  Precipitation,
+  type SceneEnvironment,
+} from "./environment";
+import { TreeLayer } from "./vegetation";
+import { ScannerView } from "./scanner-view";
+import { Orthophoto } from "./orthophoto";
+import { PerceptionOverlay } from "./perception";
+import { AmbientTraffic } from "./ambient-traffic";
+import type { MobileObstacle } from "./mobility-contact";
 import { streetLayers, type StreetLayer } from "./street-inventory";
 import { createPedestrian } from "./pedestrian";
 import { clipRoute } from "./streaming";
@@ -11,22 +22,24 @@ import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
 
 export const quality = {
-  Low: { scale: 0.75, trees: 0.24, distance: 360 },
-  Balanced: { scale: 1.45, trees: 0.63, distance: 700 },
-  Sharp: { scale: 2, trees: 1, distance: 1300 },
-  Ultra: { scale: 2, trees: 1, distance: 2500 },
+  Low: { scale: 0.75, treeDetail: 20, distance: 360 },
+  Balanced: { scale: 1.45, treeDetail: 80, distance: 700 },
+  Sharp: { scale: 2, treeDetail: 250, distance: 1300 },
+  Ultra: { scale: 2, treeDetail: 450, distance: 2500 },
 };
 export type Quality = keyof typeof quality;
 export type Layers = {
   buildings: boolean;
   roads: boolean;
   vegetation: boolean;
+  imagery: boolean;
 } & Record<StreetLayer, boolean>;
 
 export const defaultLayers: Layers = {
   buildings: true,
   roads: true,
   vegetation: true,
+  imagery: true,
   furniture: true,
   transit: true,
   traffic: true,
@@ -46,8 +59,15 @@ export function dispose(root: THREE.Object3D) {
   materials.forEach((material) => material.dispose());
 }
 
-function buildingSurface() {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+function buildingSurface(
+  profile: "masonry" | "industrial" | "retail" = "masonry",
+) {
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: profile === "industrial" ? 0.67 : 0.86,
+    metalness: profile === "industrial" ? 0.25 : 0,
+  });
+  material.customProgramCacheKey = () => profile;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader =
       "attribute float buildingDepth;\n" +
@@ -55,6 +75,31 @@ function buildingSurface() {
         "#include <project_vertex>",
         "#include <project_vertex>\n gl_Position.z += buildingDepth * gl_Position.w;",
       );
+    if (profile !== "masonry") {
+      shader.vertexShader =
+        "varying vec2 wallCoord;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\n wallCoord = uv;",
+        );
+      const finish =
+        profile === "industrial"
+          ? `float rib = abs(fract(wallCoord.x * 15.) - 0.5);
+           float fade = 1. - smoothstep(.02,.09,fwidth(wallCoord.x));
+           diffuseColor.rgb *= 1. - .24 * (1.-smoothstep(.01,.16,rib)) * fade;`
+          : `vec2 bay = fract(wallCoord);
+           float glass = smoothstep(.03,.09,bay.x) * (1.-smoothstep(.91,.97,bay.x))
+             * smoothstep(.14,.18,wallCoord.y) * (1.-smoothstep(.79,.85,wallCoord.y));
+           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.22,.26) * (1.+.18*bay.y), glass);
+           float fascia = smoothstep(.84,.88,wallCoord.y)*(1.-smoothstep(.96,1.,wallCoord.y));
+           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13,.17,.16), fascia);`;
+      shader.fragmentShader =
+        "varying vec2 wallCoord;\n" +
+        shader.fragmentShader.replace(
+          "#include <color_fragment>",
+          "#include <color_fragment>\n" + finish,
+        );
+    }
   };
   return material;
 }
@@ -91,6 +136,42 @@ function groundSurface(textureSize: number, amount: number) {
   return material;
 }
 
+function asphaltSurface() {
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    roughness: 0.92,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  material.normalScale.setScalar(0.34);
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <uv_vertex>",
+      `
+      #include <uv_vertex>
+      #ifdef USE_MAP
+        vMapUv = position.xz * 0.25;
+      #endif
+      #ifdef USE_NORMALMAP
+        vNormalMapUv = position.xz * 0.25;
+      #endif
+    `,
+    );
+    // Maintain the road hierarchy even when the reference texture is pale.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `
+      #ifdef USE_MAP
+        diffuseColor.rgb *= mix(vec3(0.34), texture2D(map, vMapUv).rgb, 0.62);
+      #endif
+    `,
+    );
+  };
+  return material;
+}
+
 function contactShadow() {
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
@@ -122,29 +203,59 @@ export class SceneView {
   private readonly wheelSteering: THREE.Object3D[] = [];
   private readonly wheelSpin: THREE.Object3D[] = [];
   private readonly rotors: THREE.Object3D[] = [];
+  private readonly droneProxy = new THREE.Group();
+  private droneDetail?: THREE.Group;
+  private droneRequested = false;
   private readonly walls = buildingSurface();
   private readonly roofs = buildingSurface();
   private readonly basic = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
   });
-  private readonly road = groundSurface(7, 0.12);
+  private readonly road = asphaltSurface();
+  private readonly asphaltColor: THREE.Texture;
+  private readonly asphaltNormal: THREE.Texture;
+  private readonly industrial = buildingSurface("industrial");
+  private readonly retail = buildingSurface("retail");
+  private readonly water = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    roughness: 0.24,
+  });
+  private readonly atmosphere = new Atmosphere();
+  private readonly precipitation = new Precipitation();
+  private readonly perception = new PerceptionOverlay();
+  private readonly scanner = new ScannerView();
+  private mode = "Overview";
+  private traffic?: AmbientTraffic;
+  private density: 0 | 1 | 2 = 0;
+  private elapsed = 0;
+  private range = 700;
+  private environment: SceneEnvironment = {
+    hour: 13,
+    weather: "clear",
+    perception: false,
+  };
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pointer = new THREE.Vector2();
+  private scale = 1;
+  private lastDraw = 0;
+  private averageFrame = 16;
+  private lastAdapt = 0;
   private readonly path = groundSurface(11, 0.14);
   private readonly grass = groundSurface(9, 0.12);
+  private readonly ortho = new Orthophoto(() => this.draw());
   private readonly facade: THREE.Texture;
   private readonly urbanFacade: THREE.Texture;
   private readonly stoneFacade: THREE.Texture;
   private readonly stoneWalls = buildingSurface();
-  private readonly urbanWalls: THREE.MeshLambertMaterial;
-  private readonly light: THREE.DirectionalLight;
+  private readonly urbanWalls: THREE.MeshStandardMaterial;
   private readonly sky = new THREE.Color("#90a9ad");
   private landscape = new THREE.Group();
   private retiring?: THREE.Group;
-  private trunk?: THREE.InstancedMesh;
-  private canopy?: THREE.InstancedMesh;
+  private treeLayer?: TreeLayer;
   private course?: THREE.Mesh;
   private pendingMeshes: World["meshes"] = [];
-  private totalTrees = 0;
   private graphics: Quality = "Balanced";
   private layers: Layers = defaultLayers;
   private details = true;
@@ -165,15 +276,19 @@ export class SceneView {
       antialias: true,
       powerPreference: "high-performance",
     });
+    this.ortho.attach(this.grass);
     this.scene.background = this.sky;
     this.fog = new THREE.Fog(this.sky, 240, 900);
     this.scene.fog = this.fog;
-    const hemi = new THREE.HemisphereLight(0xe3f3ff, 0x6d7663, 1.65);
-    this.light = new THREE.DirectionalLight(0xffedd4, 2.2);
-    this.light.position.set(-180, 330, 190);
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.add(
-      hemi,
-      this.light,
+      this.atmosphere.hemisphere,
+      this.atmosphere.sun,
+      this.atmosphere.sun.target,
+      this.atmosphere.sky,
+      this.precipitation.points,
+      this.perception.lines,
+      this.scanner.group,
       this.landscape,
       this.vehicle,
       this.person,
@@ -191,7 +306,8 @@ export class SceneView {
     this.person.visible = false;
     const shell = new THREE.MeshLambertMaterial({ color: "#b8c9b4" });
     const dark = new THREE.MeshLambertMaterial({ color: "#263834" });
-    this.drone.add(
+    this.drone.add(this.droneProxy);
+    this.droneProxy.add(
       new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.17, 0.57), shell),
     );
     const pod = new THREE.CylinderGeometry(0.09, 0.086, 0.1, 8);
@@ -200,7 +316,7 @@ export class SceneView {
     for (const angle of [Math.PI / 4, -Math.PI / 4]) {
       const boom = new THREE.Mesh(arm, shell);
       boom.rotation.y = angle;
-      this.drone.add(boom);
+      this.droneProxy.add(boom);
     }
     for (const x of [-0.23, 0.23])
       for (const z of [-0.23, 0.23]) {
@@ -208,7 +324,8 @@ export class SceneView {
           propeller = new THREE.Mesh(blade, dark);
         motor.position.set(x, 0.045, z);
         propeller.position.set(x, 0.113, z);
-        this.drone.add(motor, propeller);
+        this.droneProxy.add(motor);
+        this.drone.add(propeller);
         this.rotors.push(propeller);
       }
     this.drone.visible = false;
@@ -227,7 +344,31 @@ export class SceneView {
       );
       Object.assign(texture, { colorSpace: "srgb" });
     }
+    this.asphaltColor = loader.load("/realworld/asphalt-color.webp", () =>
+      this.draw(),
+    );
+    this.asphaltNormal = loader.load("/realworld/asphalt-normal.webp", () =>
+      this.draw(),
+    );
+    for (const texture of [this.asphaltColor, this.asphaltNormal]) {
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = Math.min(
+        8,
+        this.renderer.capabilities.getMaxAnisotropy(),
+      );
+    }
+    Object.assign(this.asphaltColor, { colorSpace: "srgb" });
+    this.road.map = this.asphaltColor;
+    this.road.normalMap = this.asphaltNormal;
     this.urbanWalls = buildingSurface();
+    this.urbanWalls.roughness = 0.47;
+    this.vehicle.traverse((part) => {
+      if (part instanceof THREE.Mesh) part.castShadow = true;
+    });
+    this.person.traverse((part) => {
+      if (part instanceof THREE.Mesh) part.castShadow = true;
+    });
+    this.setEnvironment(this.environment);
     this.resize = new ResizeObserver(() => this.size());
     this.resize.observe(canvas);
     this.size();
@@ -246,7 +387,7 @@ export class SceneView {
             : 4200000) /
             (w * h),
         ),
-      ),
+      ) * this.scale,
     );
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -256,27 +397,34 @@ export class SceneView {
   settings(
     graphics: Quality,
     details: boolean,
-    dusk: boolean,
+    _dusk: boolean,
     mode: string,
     radius: number,
   ) {
+    this.mode = mode;
     this.details = details;
     if (this.graphics !== graphics) {
       this.graphics = graphics;
+      this.scale = 1;
+      this.averageFrame = 16;
       this.size();
     }
     const q = quality[graphics];
-    if (this.trunk) this.trunk.count = Math.floor(this.totalTrees * q.trees);
-    if (this.canopy) this.canopy.count = Math.floor(this.totalTrees * q.trees);
     const range =
       mode === "Overview" ? Math.max(q.distance, radius * 1.8) : q.distance;
     this.camera.far = Math.max(500, range * 1.65);
     this.camera.updateProjectionMatrix();
-    this.fog.near = range * 0.52;
-    this.fog.far = range * 1.37;
-    this.sky.set(dusk ? "#536876" : "#a9c6d8");
-    this.light.intensity = dusk ? 0.85 : 2.2;
-    this.light.color.set(dusk ? "#ffb988" : "#fff0de");
+    this.range = range;
+    this.setEnvironment(this.environment);
+    this.renderer.shadowMap.enabled =
+      graphics === "Sharp" || graphics === "Ultra";
+    this.atmosphere.sun.castShadow = this.renderer.shadowMap.enabled;
+    const normalMap =
+      graphics === "Low" || !details ? null : this.asphaltNormal;
+    if (this.road.normalMap !== normalMap) {
+      this.road.normalMap = normalMap;
+      this.road.needsUpdate = true;
+    }
     const brick = details ? this.facade : null,
       glass = details ? this.urbanFacade : null;
     const stone = details ? this.stoneFacade : null;
@@ -297,47 +445,56 @@ export class SceneView {
 
   setLayers(layers: Layers) {
     this.layers = layers;
-    for (const mesh of [this.landscape, this.retiring].flatMap(
-      (group) => group?.children ?? [],
-    )) {
-      switch (mesh.name) {
-        case "walls":
-        case "walls-urban":
-        case "walls-stone":
-        case "roofs":
-          mesh.visible = layers.buildings;
-          break;
-        case "road":
-        case "path":
-          mesh.visible = layers.roads;
-          break;
-        case "marking":
-          mesh.visible = layers.roads && this.details;
-          break;
-        case "park":
-        case "trees":
-          mesh.visible = layers.vegetation;
-          break;
-        default:
-          if (Object.hasOwn(streetLayers, mesh.name))
-            mesh.visible = layers[mesh.name as StreetLayer];
-      }
+    this.ortho.setEnabled(layers.imagery);
+    for (const group of [this.landscape, this.retiring])
+      for (const mesh of group?.children ?? []) this.setVisible(mesh);
+  }
+
+  private setVisible(mesh: THREE.Object3D) {
+    const layers = this.layers;
+    switch (mesh.name) {
+      case "entrance":
+      case "walls":
+      case "walls-urban":
+      case "walls-stone":
+      case "walls-industrial":
+      case "walls-retail":
+      case "roofs":
+        mesh.visible = layers.buildings;
+        break;
+      case "road":
+      case "path":
+        mesh.visible = layers.roads;
+        break;
+      case "marking":
+        mesh.visible = layers.roads && this.details;
+        break;
+      case "park":
+      case "trees":
+        mesh.visible = layers.vegetation;
+        break;
+      default:
+        if (Object.hasOwn(streetLayers, mesh.name))
+          mesh.visible = layers[mesh.name as StreetLayer];
     }
   }
 
   private releaseLandscape(group: THREE.Group) {
     group.removeFromParent();
     for (const child of group.children) {
-      const mesh = child as THREE.Mesh;
-      mesh.geometry.dispose();
-      if (mesh instanceof THREE.InstancedMesh) {
-        mesh.dispose();
-        (mesh.material as THREE.Material).dispose();
-      }
+      if (child instanceof TreeLayer) child.dispose();
+      else (child as THREE.Mesh).geometry.dispose();
     }
   }
 
   setWorld(world: World, shift?: THREE.Vector3) {
+    this.traffic?.dispose();
+    this.traffic?.group.removeFromParent();
+    this.scanner.setWorld(world.colliders);
+    this.ortho.setWindow(world.center, world.radius);
+    this.traffic = new AmbientTraffic(world);
+    this.traffic.setDensity(this.density);
+    this.scene.add(this.traffic.group);
     if (this.retiring) this.releaseLandscape(this.retiring);
     this.retiring = undefined;
     if (shift && this.landscape.children.length) {
@@ -352,39 +509,10 @@ export class SceneView {
       Math.hypot(item.positions[0], item.positions[2]) +
       (item.kind === "terrain" ? -100 : 0);
     this.pendingMeshes = [...world.meshes].sort((a, b) => order(b) - order(a));
-    const n = world.trees.length;
-    this.totalTrees = n;
-    this.trunk = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.11, 0.18, 1, 5),
-      new THREE.MeshLambertMaterial({ color: "#776b54" }),
-      n,
+    this.treeLayer = new TreeLayer(world.trees, (x, z) =>
+      surfaceAt(world.grid, x, z),
     );
-    this.canopy = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(1, 0),
-      new THREE.MeshLambertMaterial({ color: "#ffffff" }),
-      n,
-    );
-    const dummy = new THREE.Object3D();
-    const tint = new THREE.Color();
-    for (let i = 0; i < n; i++) {
-      const [x, z, size] = world.trees[i],
-        y = surfaceAt(world.grid, x, z);
-      dummy.position.set(x, y + size * 0.27, z);
-      dummy.scale.set(size * 0.2, size * 0.58, size * 0.2);
-      dummy.updateMatrix();
-      this.trunk.setMatrixAt(i, dummy.matrix);
-      dummy.position.y = y + size * 0.69;
-      dummy.scale.set(size * 0.24, size * 0.37, size * 0.25);
-      dummy.rotation.y = i * 2.39;
-      dummy.updateMatrix();
-      this.canopy.setMatrixAt(i, dummy.matrix);
-      this.canopy.setColorAt(
-        i,
-        tint.setHSL(0.26 + (i % 5) * 0.014, 0.28, 0.26 + (i % 6) * 0.022),
-      );
-    }
-    this.trunk.name = this.canopy.name = "trees";
-    this.landscape.add(this.trunk, this.canopy);
+    this.landscape.add(this.treeLayer);
     this.setLayers(this.layers);
   }
 
@@ -413,25 +541,111 @@ export class SceneView {
       const material =
         entry.kind === "walls"
           ? this.walls
-          : entry.kind === "walls-urban"
-            ? this.urbanWalls
-            : entry.kind === "walls-stone"
-              ? this.stoneWalls
-              : entry.kind === "roofs"
-                ? this.roofs
-                : entry.kind === "path"
-                  ? this.path
-                  : entry.kind === "park" || entry.kind === "terrain"
-                    ? this.grass
-                    : entry.kind === "road" || entry.kind === "parking"
-                      ? this.road
-                      : this.basic;
+          : entry.kind === "walls-industrial"
+            ? this.industrial
+            : entry.kind === "walls-retail"
+              ? this.retail
+              : entry.kind === "water"
+                ? this.water
+                : entry.kind === "walls-urban"
+                  ? this.urbanWalls
+                  : entry.kind === "walls-stone"
+                    ? this.stoneWalls
+                    : entry.kind === "roofs"
+                      ? this.roofs
+                      : entry.kind === "path"
+                        ? this.path
+                        : entry.kind === "park" || entry.kind === "terrain"
+                          ? this.grass
+                          : entry.kind === "road"
+                            ? this.road
+                            : this.basic;
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = entry.kind;
+      mesh.castShadow =
+        entry.kind.startsWith("walls") || entry.kind === "roofs";
+      mesh.receiveShadow = true;
+      this.setVisible(mesh);
       this.landscape.add(mesh);
       if (performance.now() - start > 3) break;
     }
-    this.setLayers(this.layers);
+  }
+
+  private updateDroneAsset() {
+    const detailed =
+      this.drone.visible && this.graphics !== "Low" && this.details;
+    if (detailed && !this.droneRequested) {
+      this.droneRequested = true;
+      // The small procedural airframe is immediately usable while the detailed
+      // synthetic asset is fetched. No GLB/parser is needed outside flight.
+      void import("three/examples/jsm/loaders/GLTFLoader.js")
+        .then(({ GLTFLoader }) =>
+          new GLTFLoader().loadAsync("/realworld/survey-drone.glb"),
+        )
+        .then(({ scene }) => {
+          if (this.closed) {
+            dispose(scene);
+            return;
+          }
+          this.droneDetail = scene;
+          scene.traverse((part) => {
+            if (part instanceof THREE.Mesh) part.castShadow = true;
+          });
+          this.drone.add(scene);
+          this.draw();
+        })
+        .catch(() => {
+          /* Keep the local procedural model if the asset is unavailable. */
+        });
+    }
+    this.droneProxy.visible = !detailed || !this.droneDetail;
+    if (this.droneDetail) this.droneDetail.visible = detailed;
+  }
+
+  setEnvironment(options: SceneEnvironment) {
+    this.environment = { ...options };
+    this.atmosphere.set(options, this.fog, this.range);
+    this.precipitation.set(options.weather, this.graphics === "Low");
+    this.road.roughness = options.weather === "rain" ? 0.32 : 0.92;
+    this.road.color.set(options.weather === "rain" ? "#aab1b3" : "#ffffff");
+    this.perception.lines.visible = options.perception;
+  }
+
+  setTrafficDensity(density: 0 | 1 | 2) {
+    this.density = density;
+    this.traffic?.setDensity(density);
+  }
+
+  get trafficActors() {
+    return this.traffic?.actors ?? [];
+  }
+
+  stepTraffic(dt: number, ego?: MobileObstacle) {
+    this.elapsed += dt;
+    this.traffic?.step(dt, ego);
+  }
+
+  pickSurface(clientX: number, clientY: number) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height || !this.landscape.visible) return null;
+    this.pointer.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((clientY - rect.top) / rect.height) * 2,
+    );
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    this.raycaster.far = this.camera.far;
+    const hit = this.raycaster.intersectObjects(
+      this.landscape.children.filter((child) => child.visible),
+      true,
+    )[0];
+    const actorHit = this.traffic?.pickActor(this.raycaster);
+    if (actorHit && (!hit || actorHit.distance < hit.distance)) return actorHit;
+    return hit
+      ? {
+          kind: hit.object.name,
+          point: hit.point.toArray() as [number, number, number],
+        }
+      : null;
   }
 
   setRoute(world: World, points: Coord[]) {
@@ -564,15 +778,89 @@ export class SceneView {
       this.landscape.visible = true;
     }
     if (this.course) this.course.visible = !this.retiring;
+    this.treeLayer?.update(
+      this.camera,
+      quality[this.graphics].treeDetail * this.scale * this.scale,
+      this.fog.far,
+      performance.now(),
+    );
+    this.traffic?.refresh();
+    const scanActor =
+      this.mode === "Drone"
+        ? this.drone
+        : this.mode === "Walk"
+          ? this.person
+          : this.vehicle;
+    // Ego objects retain their world pose in first-person modes.
+    this.scanner.draw(
+      this.environment.perception && this.mode !== "Overview",
+      scanActor.position,
+      this.mode === "Drone" ? 0 : 1.4,
+      performance.now(),
+    );
+    this.updateDroneAsset();
+    this.atmosphere.follow(this.camera);
+    this.precipitation.update(this.camera, this.elapsed);
+    if (this.environment.perception) {
+      this.perception.begin();
+      const add = (
+        kind: "vehicle" | "pedestrian" | "drone",
+        actor: THREE.Object3D | undefined,
+        offset = 0,
+      ) => {
+        if (actor?.visible)
+          this.perception.actor(
+            kind,
+            actor.position.x,
+            actor.position.y + offset,
+            actor.position.z,
+            actor.rotation.y,
+            0,
+          );
+      };
+      add("vehicle", this.vehicle);
+      add("vehicle", this.lead);
+      add("pedestrian", this.person);
+      add("drone", this.drone, -0.16);
+      this.traffic?.forEachActor(this.perception.actor);
+      this.perception.end();
+    }
     this.renderer.render(this.scene, this.camera);
+    const now = performance.now();
+    const delta = now - this.lastDraw;
+    this.lastDraw = now;
+    if (this.graphics === "Balanced" && delta > 4 && delta < 220) {
+      this.averageFrame += 0.035 * (delta - this.averageFrame);
+      if (now - this.lastAdapt > 2400) {
+        const next =
+          this.averageFrame > 31
+            ? Math.max(0.62, this.scale - 0.1)
+            : this.averageFrame < 18
+              ? Math.min(1, this.scale + 0.05)
+              : this.scale;
+        if (next !== this.scale) {
+          this.scale = next;
+          this.size();
+        }
+        this.lastAdapt = now;
+      }
+    }
   }
 
   close() {
     this.closed = true;
     this.pendingMeshes = [];
     this.resize.disconnect();
-    this.trunk?.dispose();
-    this.canopy?.dispose();
+    this.traffic?.dispose();
+    this.traffic?.group.removeFromParent();
+    this.atmosphere.dispose();
+    this.ortho.dispose();
+    this.asphaltColor.dispose();
+    this.asphaltNormal.dispose();
+    this.industrial.dispose();
+    this.retail.dispose();
+    this.water.dispose();
+    this.releaseLandscape(this.landscape);
     if (this.retiring) this.releaseLandscape(this.retiring);
     dispose(this.scene);
     this.walls.dispose();

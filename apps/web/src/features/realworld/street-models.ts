@@ -96,6 +96,23 @@ export function streetModel(kind: string, [x, y, z]: Point, paint: Paint) {
         ring[(i + 1) % ring.length],
         "#c65045",
       );
+  } else if (kind === "post_box") {
+    for (const side of [-1, 1]) box(side * 0.18, 0, 0, 0.07, 0.47, 0.36, metal);
+    box(0, 0.41, 0, 0.5, 0.68, 0.43, "#465d74");
+    box(0, 1.08, 0.045, 0.5, 0.12, 0.35, "#526a81");
+    box(0, 0.91, -0.22, 0.35, 0.05, 0.025, "#25323a");
+  } else if (kind === "charging_station" || kind === "charge_point") {
+    box(0, 0, 0, 0.43, 1.56, 0.29, "#cad5d2");
+    box(0, 1.08, -0.15, 0.32, 0.3, 0.04, "#33494f");
+    box(0.29, 0.45, -0.01, 0.06, 0.64, 0.07, "#344346");
+    box(0.22, 0.42, -0.01, 0.18, 0.07, 0.07, "#344346");
+  } else if (kind === "drinking_water") {
+    box(0, 0, 0, 0.25, 0.79, 0.26, metal);
+    box(0, 0.78, 0, 0.46, 0.11, 0.37, "#a6b6b8");
+    box(0.16, 0.88, 0, 0.055, 0.08, 0.07, metal);
+  } else if (kind === "traffic_sign") {
+    pole(2.15);
+    box(0, 1.64, 0, 0.48, 0.62, 0.045, "#a4ada9");
   } else if (kind === "bollard") {
     box(0, 0, 0, 0.14, 0.83, 0.14, metal);
     box(0, 0.64, 0, 0.145, 0.11, 0.145, "#d9bd65");

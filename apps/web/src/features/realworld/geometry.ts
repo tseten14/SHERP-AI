@@ -6,6 +6,7 @@ import { clipRoute } from "./streaming";
 import { scenePlaces } from "./places";
 import { Color, ShapeUtils, Vector2 } from "three";
 import {
+  annArbor,
   clamp,
   frame,
   tagsOf,
@@ -14,6 +15,8 @@ import {
   type WorldFeature,
   type XY,
 } from "./geo";
+import { MappedEntrances } from "./entrances";
+import { turnArrows } from "./lane-guidance";
 import { area, roof } from "./roof";
 import { surfaceAt, type SurfaceGrid } from "./terrain";
 
@@ -36,6 +39,9 @@ type Kind =
   | "walls"
   | "walls-urban"
   | "walls-stone"
+  | "walls-industrial"
+  | "walls-retail"
+  | "entrance"
   | "roofs"
   | "road"
   | "path"
@@ -51,7 +57,17 @@ export type MeshData = {
   depth: Float32Array;
 };
 export type Collider = { rings: XY[][]; bottom: number; top: number };
-export type Road = { points: XY[]; drive: boolean };
+export type Road = {
+  points: XY[];
+  drive: boolean;
+  kind?: string;
+  width?: number;
+  lanes?: number;
+  oneway?: -1 | 0 | 1;
+  deck?: number;
+  layer?: number;
+  bridge?: boolean;
+};
 export type WorldGeometry = ReturnType<typeof geometry>;
 
 function tri(
@@ -112,6 +128,17 @@ function roadWidth(feature: WorldFeature, tags: Record<string, string>) {
   return /cycleway|crossing|pedestrian/.test(cls) ? 2.6 : 1.8;
 }
 
+function offsetLine(points: XY[], meters: number): XY[] {
+  return points.map(([x, z], i) => {
+    const from = points[Math.max(0, i - 1)],
+      to = points[Math.min(points.length - 1, i + 1)];
+    const dx = to[0] - from[0],
+      dz = to[1] - from[1];
+    const offset = meters / Math.max(0.001, Math.hypot(dx, dz));
+    return [x - dz * offset, z + dx * offset];
+  });
+}
+
 function densify(points: XY[]) {
   const result = [points[0]];
   for (let i = 1; i < points.length; i++) {
@@ -168,6 +195,8 @@ export function geometry(
   dem: (x: number, z: number) => number,
 ) {
   const project = frame(center);
+  const entrances = new MappedEntrances(features, project.toLocal, radius);
+  const inAnnArbor = annArbor(project.bounds(radius));
   const steps = Math.min(160, Math.ceil((radius * 2) / 7));
   const grid: SurfaceGrid = {
     size: radius,
@@ -185,7 +214,7 @@ export function geometry(
   const ground = new Color("#4a5038"),
     park = new Color("#586c42"),
     water = new Color("#285b6c");
-  const pavement = new Color("#474950"),
+  const pavement = new Color("#737578"),
     sidewalk = new Color("#a6a49a"),
     stripe = new Color("#aa9b68");
   const get = (kind: Kind, [x, z]: XY) => {
@@ -331,16 +360,65 @@ export function geometry(
                 z,
               ];
               const batch = get("barriers", a);
-              const pa = floor(a, 0),
-                pb = floor(b, 0),
+              const rail = cls === "guard_rail" || cls === "handrail";
+              const pa = floor(a, rail ? height - 0.17 : 0),
+                pb = floor(b, rail ? height - 0.17 : 0),
                 qa = floor(a, height),
                 qb = floor(b, height);
               tri(batch, pa, pb, qa, paint);
               tri(batch, pb, qb, qa, paint);
+              if (rail) {
+                const dx = b[0] - a[0],
+                  dz = b[1] - a[1];
+                const length = Math.hypot(dx, dz);
+                if (length > 0) {
+                  const end: XY = [
+                    a[0] + (dx / length) * 0.08,
+                    a[1] + (dz / length) * 0.08,
+                  ];
+                  tri(batch, floor(a, 0), floor(end, 0), qa, paint);
+                  tri(batch, floor(end, 0), floor(end, height), qa, paint);
+                }
+              }
               rendered = true;
             }
           }
         if (rendered) streetCounts.barriers++;
+        continue;
+      }
+      if (
+        p.class === "ground" &&
+        cls === "railway" &&
+        (!tags.tunnel || tags.tunnel === "no")
+      ) {
+        const gauge = Number(tags.gauge) / 1000;
+        const spacing = gauge > 0.3 && gauge < 2.5 ? gauge : 1.435;
+        for (const line of shape.type === "LineString"
+          ? [shape.coordinates]
+          : shape.coordinates) {
+          for (const part of clipRoute(line.map(pos), radius)) {
+            const points = densify(part);
+            ribbon(
+              points,
+              spacing + 1.4,
+              (pt) => yAt(...pt) + 0.1,
+              gravel,
+              (pt) => get("transit", pt),
+              false,
+              walkSurface,
+            );
+            for (const side of [-1, 1])
+              ribbon(
+                offsetLine(points, side * spacing * 0.5),
+                0.095,
+                (pt) => yAt(...pt) + 0.16,
+                wall,
+                (pt) => get("transit", pt),
+                false,
+                markings,
+              );
+          }
+        }
         continue;
       }
       if (
@@ -360,11 +438,26 @@ export function geometry(
           const points = densify(retained);
           if (points.length < 2) continue;
           const drive = Boolean(p.drive);
-          const deck = tags.bridge && tags.bridge !== "no" ? 2.4 : 0;
+          // A bridge tag conveys connectivity, not an observed deck elevation.
+          // Keep the surface on the available DEM until a deck profile is supplied.
+          const bridge = Boolean(tags.bridge && tags.bridge !== "no");
+          const oneway =
+            tags.oneway === "-1"
+              ? -1
+              : /^(yes|true|1)$/.test(tags.oneway ?? "") ||
+                  (!tags.oneway &&
+                    (tags.junction === "roundabout" || cls === "motorway"))
+                ? 1
+                : 0;
+          const laneCount = Number(tags.lanes || p.lanes);
+          const lanes =
+            Number.isInteger(laneCount) && laneCount >= 1 && laneCount <= 12
+              ? laneCount
+              : undefined;
           const width = roadWidth(f, tags);
           const crossing = cls === "crossing";
           const surface = (at: XY) =>
-            yAt(...at) + deck + (crossing ? 0.14 : drive ? 0.075 : 0.12);
+            yAt(...at) + (crossing ? 0.14 : drive ? 0.075 : 0.12);
           const trails =
             /gravel|dirt|ground|unpaved|compacted|fine_gravel/.test(
               tags.surface ?? "",
@@ -380,22 +473,17 @@ export function geometry(
                 : drive
                   ? pavement
                   : sidewalk,
-            (at) => get(crossing ? "traffic" : drive ? "road" : "path", at),
+            (at) =>
+              get(
+                crossing ? "traffic" : drive && !trails ? "road" : "path",
+                at,
+              ),
             false,
-            deck
-              ? tri
-              : crossing
-                ? crossingSurface
-                : drive
-                  ? roadSurface
-                  : walkSurface,
+            crossing ? crossingSurface : drive ? roadSurface : walkSurface,
           );
           if (crossing) {
             streetCounts.traffic++;
-            if (
-              !deck &&
-              /^zebra(?:$|:)/.test(tags["crossing:markings"] ?? "")
-            ) {
+            if (/^zebra(?:$|:)/.test(tags["crossing:markings"] ?? "")) {
               // The crossing centerline is mapped. Stripe dimensions are a rendering convention.
               let offset = 0;
               for (let i = 1; i < points.length; i++) {
@@ -421,21 +509,81 @@ export function geometry(
               }
             }
           }
+          if (drive && lanes && lanes > 1 && tags["lane_markings"] !== "no") {
+            const forward = Number(tags["lanes:forward"]);
+            const backward = Number(tags["lanes:backward"]);
+            const side =
+              tags.driving_side ?? (inAnnArbor ? "right" : undefined);
+            const forwardLanes =
+              Number.isInteger(forward) && forward > 0 && forward < lanes
+                ? forward
+                : Number.isInteger(backward) && backward > 0 && backward < lanes
+                  ? lanes - backward
+                  : undefined;
+            const division =
+              forwardLanes && side
+                ? side === "left"
+                  ? forwardLanes
+                  : lanes - forwardLanes
+                : lanes % 2 === 0
+                  ? lanes / 2
+                  : undefined;
+            for (let lane = 1; lane < lanes; lane++) {
+              // Lane counts are mapped; width, separator position and paint are schematic.
+              const centerline = !oneway && lane === division;
+              const marking = offsetLine(points, width * (lane / lanes - 0.5));
+              ribbon(
+                marking,
+                centerline ? 0.13 : 0.1,
+                (pt) => surface(pt) + 0.045,
+                centerline && inAnnArbor ? stripe : crossStripe,
+                (at) => get("marking", at),
+                !centerline,
+                markings,
+              );
+            }
+          }
           if (
             drive &&
-            Number(tags.lanes || p.lanes) >= 2 &&
-            tags.oneway !== "yes"
-          )
-            ribbon(
-              points,
-              0.14,
-              (pt) => surface(pt) + 0.045,
-              stripe,
-              (at) => get("marking", at),
-              true,
-              deck ? tri : markings,
-            );
-          roads.push({ points: retained, drive });
+            lanes &&
+            tags["turn:lanes"] &&
+            tags.lane_markings !== "no"
+          ) {
+            // Never anchor an arrow at the edge of a clipped streaming window.
+            const endpoint = pos(oneway < 0 ? line[0] : line[line.length - 1]);
+            const last =
+              oneway < 0 ? retained[0] : retained[retained.length - 1];
+            if (
+              Math.hypot(endpoint[0] - last[0], endpoint[1] - last[1]) < 0.02
+            ) {
+              for (const polygon of turnArrows(
+                retained,
+                tags,
+                width,
+                lanes,
+                oneway,
+              ))
+                flatPolygon(
+                  get("marking", polygon[0]),
+                  [polygon],
+                  (at) => surface(at) + 0.045,
+                  crossStripe,
+                  undefined,
+                  markings,
+                );
+            }
+          }
+          roads.push({
+            points: retained,
+            drive,
+            kind: cls,
+            width,
+            lanes,
+            oneway,
+            deck: 0,
+            layer: Number(tags.layer) || 0,
+            bridge,
+          });
         }
       }
       continue;
@@ -464,7 +612,7 @@ export function geometry(
       );
       if (!intersects(outer, 5)) continue;
       if (p.class !== "buildings") {
-        const isWater = /water|riverbank|reservoir/.test(cls),
+        const isWater = /water|riverbank|reservoir|pond|lake|basin/.test(cls),
           parking = cls === "parking";
         if (
           !isWater &&
@@ -506,15 +654,20 @@ export function geometry(
       const eaves = bottom + height - profile.rise;
       const material = tags["building:material"] ?? "";
       const face =
-        /stone|limestone|sandstone|granite/.test(material) ||
-        /^(tower|church|cathedral|chapel)$/.test(cls)
-          ? "walls-stone"
-          : /glass/.test(material) ||
-              (!material &&
-                height >= 22 &&
-                /office|commercial|apartments|hotel/.test(cls))
-            ? "walls-urban"
-            : "walls";
+        /^(industrial|warehouse|hangar|manufacture|factory)$/.test(cls) ||
+        /^(metal|metal_sheet|steel)$/.test(material)
+          ? "walls-industrial"
+          : /^(retail|supermarket|kiosk)$/.test(cls) && !material
+            ? "walls-retail"
+            : /stone|limestone|sandstone|granite/.test(material) ||
+                /^(tower|church|cathedral|chapel)$/.test(cls)
+              ? "walls-stone"
+              : /glass/.test(material) ||
+                  (!material &&
+                    height >= 22 &&
+                    /office|commercial|apartments|hotel/.test(cls))
+                ? "walls-urban"
+                : "walls";
       const walls = get(face, centerLocal),
         tops = get("roofs", centerLocal);
       const mapColor = tags["building:colour"];
@@ -535,7 +688,18 @@ export function geometry(
         tags["building:part"] && tags["building:part"] !== "no",
       );
       const depth = ((isPart ? -1 : 1) + hash) * 1.6e-6;
-      const slab = new Color(hash > 0.55 ? "#647473" : "#727670");
+      const roofColor = tags["roof:colour"];
+      const slab = new Color(
+        /^#[0-9a-f]{6}$/i.test(roofColor ?? "")
+          ? roofColor
+          : /tile|clay/.test(tags["roof:material"] ?? "")
+            ? "#967767"
+            : face === "walls-industrial"
+              ? "#a4aaa9"
+              : hash > 0.55
+                ? "#647473"
+                : "#727670",
+      );
       for (const face of profile.faces)
         flatPolygon(
           tops,
@@ -567,6 +731,15 @@ export function geometry(
             )
               continue;
           }
+          if (!base)
+            entrances.match(
+              ring[(i - 1 + ring.length) % ring.length],
+              a,
+              b,
+              ring[(i + 2) % ring.length],
+              eaves,
+              yAt,
+            );
           const split = profile.split(a, b);
           const points = split ? [a, split, b] : [a, b];
           let u = 0;
@@ -636,6 +809,16 @@ export function geometry(
     }
     if (parkingDrawn) streetCounts.parking++;
   }
+  const renderedEntrances = entrances.emit(yAt, (a, b, c, d, hex) => {
+    const batch = get("entrance", [a[0], a[2]]);
+    let paint = modelPaint.get(hex);
+    if (!paint) {
+      paint = new Color(hex);
+      modelPaint.set(hex, paint);
+    }
+    tri(batch, a, b, c, paint);
+    tri(batch, a, c, d, paint);
+  });
   const meshes: MeshData[] = [];
   for (const { kind, data } of batches.values()) {
     if (!data.position.length) continue;
@@ -662,6 +845,7 @@ export function geometry(
       mappedHeights,
       lidarHeights,
       estimatedHeights,
+      renderedEntrances,
     },
   };
 }

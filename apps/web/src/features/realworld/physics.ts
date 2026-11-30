@@ -56,30 +56,49 @@ export class Physics {
     );
   }
 
+  /** Highest intersecting roof when initially placing a drone in a loaded window. */
+  clearSpawnHeight(x: number, z: number, requested: number) {
+    let y = requested;
+    const candidates = this.index
+      .search(box(x, z, 0.6))
+      .sort((a, b) => a.shape.top - b.shape.top);
+    for (const { shape } of candidates) {
+      if (y - 0.15 >= shape.top || y + 0.16 <= shape.bottom) continue;
+      if (this.overlaps(shape, x, z, 0.6)) y = shape.top + 1;
+    }
+    return y;
+  }
+
   blocked(x: number, z: number, floor: number, head: number, radius: number) {
     for (const { shape } of this.index.search(box(x, z, radius))) {
       if (floor >= shape.top || head <= shape.bottom) continue;
-      const at: XY = [x, z];
-      if (
-        inside(at, shape.rings[0]) &&
-        !shape.rings.slice(1).some((ring) => inside(at, ring))
-      )
-        return true;
-      if (
-        shape.rings.some((ring) =>
-          ring.some((a, i) => {
-            const [nx, nz] = closest(at, a, ring[(i + 1) % ring.length]);
-            return (nx - x) ** 2 + (nz - z) ** 2 < radius ** 2;
-          }),
-        )
-      )
-        return true;
+      if (this.overlaps(shape, x, z, radius)) return true;
     }
     return false;
   }
+
+  private overlaps(shape: Collider, x: number, z: number, radius: number) {
+    const at: XY = [x, z];
+    if (
+      inside(at, shape.rings[0]) &&
+      !shape.rings.slice(1).some((ring) => inside(at, ring))
+    )
+      return true;
+    return shape.rings.some((ring) =>
+      ring.some((a, i) => {
+        const [nx, nz] = closest(at, a, ring[(i + 1) % ring.length]);
+        return (nx - x) ** 2 + (nz - z) ** 2 < radius ** 2;
+      }),
+    );
+  }
 }
 
-export function roadSpawn(roads: Road[], at: XY, driving: boolean) {
+export function roadSpawn(
+  roads: Road[],
+  at: XY,
+  driving: boolean,
+  rightHandTraffic = false,
+) {
   let best = Infinity;
   let result = { at, yaw: 0 };
   for (const road of roads) {
@@ -91,7 +110,24 @@ export function roadSpawn(roads: Road[], at: XY, driving: boolean) {
       const d = (next[0] - at[0]) ** 2 + (next[1] - at[1]) ** 2;
       if (d < best) {
         best = d;
-        result = { at: next, yaw: Math.atan2(b[0] - a[0], a[1] - b[1]) };
+        const reverse = driving && road.oneway === -1;
+        const yaw =
+          Math.atan2(b[0] - a[0], a[1] - b[1]) + (reverse ? Math.PI : 0);
+        const laneOffset =
+          driving &&
+          rightHandTraffic &&
+          road.width &&
+          road.lanes &&
+          road.lanes >= 2
+            ? road.width * (0.5 - 0.5 / road.lanes)
+            : 0;
+        result = {
+          at: [
+            next[0] + Math.cos(yaw) * laneOffset,
+            next[1] + Math.sin(yaw) * laneOffset,
+          ],
+          yaw,
+        };
       }
     }
   }

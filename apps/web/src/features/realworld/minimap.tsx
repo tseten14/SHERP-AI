@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { frame, type Coord } from "./geo";
 import { PlaceLabels } from "./place-labels";
 import { declutter, type ScenePlace } from "./places";
+import type { TraceSample } from "./session-trace";
 import type { Snapshot } from "./explorer";
 import type { World } from "./world.worker";
 
@@ -12,6 +13,8 @@ export function Minimap({
   position,
   route,
   trajectory,
+  recording,
+  replayIndex,
   recenter,
   pick,
   onPlace,
@@ -20,6 +23,8 @@ export function Minimap({
   position?: Snapshot;
   route: Coord[];
   trajectory: boolean;
+  recording: TraceSample[];
+  replayIndex: number;
   recenter: () => void;
   pick?: (at: Coord) => void;
   onPlace: (item: ScenePlace) => void;
@@ -39,6 +44,10 @@ export function Minimap({
   const [expanded, setExpanded] = useState(false);
   const project = useMemo(() => frame(world.center), [world]);
   const track = useMemo(() => route.map(project.toLocal), [route, project]);
+  const recorded = useMemo(
+    () => recording.map((s) => project.toLocal(s.at)),
+    [recording, project],
+  );
   const base = useMemo(() => {
     const base = document.createElement("canvas");
     base.width = base.height = pixels;
@@ -96,9 +105,25 @@ export function Minimap({
       c.fillStyle = "#fbdf9a";
       c.fill();
     }
+    if (recorded.length) {
+      c.strokeStyle = "#63dbea";
+      c.fillStyle = "#63dbea";
+      c.lineWidth = 6 / scale;
+      c.beginPath();
+      recorded.forEach(([u, v], i) => (i ? c.lineTo(u, v) : c.moveTo(u, v)));
+      c.stroke();
+      const sample = recorded[replayIndex];
+      if (sample) {
+        c.beginPath();
+        c.arc(...sample, 12 / scale, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
     if (trajectory && position?.trajectory.length) {
       c.beginPath();
-      position.trajectory.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v));
+      position.trajectory.forEach(([u, v], i) =>
+        i ? c.lineTo(u, v) : c.moveTo(u, v),
+      );
       c.strokeStyle = "#ffd48c";
       c.lineWidth = 8 / scale;
       c.setLineDash([11 / scale, 6 / scale]);
@@ -119,7 +144,20 @@ export function Minimap({
     c.strokeStyle = "#152521";
     c.stroke();
     c.restore();
-  }, [base, bearing, scale, theta, track, world.radius, x, z, trajectory, position]);
+  }, [
+    base,
+    bearing,
+    scale,
+    theta,
+    track,
+    world.radius,
+    x,
+    z,
+    trajectory,
+    position,
+    recorded,
+    replayIndex,
+  ]);
 
   const mini = ([u, v]: [number, number]): [number, number] => {
     const dx = u - x,
@@ -188,7 +226,7 @@ export function Minimap({
         height={pixels}
         ref={canvas}
         aria-label="Roads and your current position"
-        title={pick ? "Click to choose a destination" : undefined}
+        title={pick ? "Click to set a geographic point" : undefined}
         onClick={(event) => {
           if (!pick) return;
           const bounds = event.currentTarget.getBoundingClientRect();
@@ -205,7 +243,9 @@ export function Minimap({
         }}
       />
       <PlaceLabels labels={labels} onPick={onPlace} mini />
-      {trajectory && <small className="rw-trajectory-key">3 s simulated path</small>}
+      {trajectory && (
+        <small className="rw-trajectory-key">3 s simulated path</small>
+      )}
       <div className="rw-minimap-bottom">
         <button aria-label="Recenter scene" onClick={recenter}>
           ⌖

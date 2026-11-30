@@ -1,0 +1,210 @@
+import { TreeLayer } from "../src/features/realworld/vegetation";
+import { Matrix4, PerspectiveCamera, Vector3 } from "three";
+import { elevationPixel } from "../src/features/realworld/terrain";
+import { turnArrows } from "../src/features/realworld/lane-guidance";
+import { expect, test } from "@playwright/test";
+import {
+  campus,
+  frame,
+  type WorldFeature,
+} from "../src/features/realworld/geo";
+import { geometry, type Collider } from "../src/features/realworld/geometry";
+import { daylight } from "../src/features/realworld/environment";
+import { beamCount, RangeScanner } from "../src/features/realworld/range-scan";
+import { orthoBounds, orthoWindow } from "../src/features/realworld/orthophoto";
+
+test("ideal range scan returns nearest mapped wall at sensor height, including courtyards", () => {
+  const slab = (a: number, b: number, top = 8): Collider => ({
+    rings: [
+      [
+        [a, -5],
+        [b, -5],
+        [b, 5],
+        [a, 5],
+      ],
+    ],
+    bottom: 0,
+    top,
+  });
+  const map = new RangeScanner([
+    slab(10, 20),
+    slab(24, 28),
+    slab(45, 48),
+    slab(-7, -2, 1),
+  ]);
+  const points = new Float32Array(beamCount * 3);
+  const n = map.scan(0, 2, 0, points);
+  expect(n).toBeGreaterThan(0);
+  for (let i = 0; i < n * 3; i += 3) {
+    expect(points[i]).toBeCloseTo(10, 4);
+    expect(points[i + 1]).toBe(2);
+    expect(Math.abs(points[i + 2])).toBeLessThanOrEqual(5);
+  }
+  expect(map.scan(0, 15, 0, points)).toBe(0);
+  const block = slab(-6, 6);
+  block.rings.push([
+    [-2, -2],
+    [2, -2],
+    [2, 2],
+    [-2, 2],
+  ]);
+  expect(new RangeScanner([block]).scan(0, 2, 0, points)).toBe(beamCount);
+  expect(Math.max(...Array.from(points).map(Math.abs))).toBeCloseTo(2);
+});
+
+test("road markings respect lane count, one-way flow and unknown bridge clearance", () => {
+  const project = frame(campus);
+  const road: WorldFeature = {
+    type: "Feature",
+    geometry: {
+      type: "LineString",
+      coordinates: [project.toGeo(0, -32), project.toGeo(0, 32)],
+    },
+    properties: {
+      class: "ground",
+      subclass: "secondary",
+      drive: true,
+      tags: { oneway: "-1", lanes: "3", width: "9", bridge: "yes", layer: "1" },
+    },
+  };
+  const scene = geometry(campus, 100, [road], () => 8);
+  expect(scene.roads[0]).toMatchObject({
+    lanes: 3,
+    oneway: -1,
+    deck: 0,
+    bridge: true,
+    width: 9,
+    layer: 1,
+  });
+  const paint = scene.meshes.filter((mesh) => mesh.kind === "marking");
+  expect(paint.length).toBeGreaterThan(0);
+  for (const { positions } of paint)
+    for (let i = 0; i < positions.length; i += 3) {
+      expect(Math.abs(positions[i])).toBeCloseTo(1.5, 0);
+      expect(positions[i + 1]).toBeCloseTo(8.16);
+    }
+  road.properties.tags = {
+    ...(road.properties.tags as Record<string, string>),
+    lane_markings: "no",
+  };
+  expect(
+    geometry(campus, 100, [road], () => 8).meshes.some(
+      (m) => m.kind === "marking",
+    ),
+  ).toBe(false);
+});
+
+test("orthophoto placement stays registered after a geographic origin shift", () => {
+  const [w, s, e, n] = orthoBounds;
+  for (const center of [campus, frame(campus).toGeo(950, 1200)]) {
+    const local = frame(center);
+    const window = orthoWindow(center);
+    expect(window.uv(...local.toLocal([w, s]))).toEqual([0, -0]);
+    expect(window.uv(...local.toLocal([e, n]))).toEqual([1, 1]);
+    const mid = window.uv(...local.toLocal([(e + w) / 2, (n + s) / 2]));
+    expect(mid[0]).toBeCloseTo(0.5, 8);
+    expect(mid[1]).toBeCloseTo(0.5, 8);
+  }
+  expect(daylight(12).illumination).toBe(1);
+  expect(daylight(0).illumination).toBe(0);
+  expect(daylight(8).direction.x).toBeGreaterThan(0);
+  expect(daylight(16).direction.x).toBeLessThan(0);
+});
+
+test("turn arrows follow the downstream mapped endpoint and railways do not spawn road traffic", () => {
+  const line: [number, number][] = [
+    [0, 0],
+    [0, -40],
+  ];
+  const forward = turnArrows(line, { "turn:lanes": "left|right" }, 7, 2, 1);
+  const reverse = turnArrows(line, { "turn:lanes": "left|right" }, 7, 2, -1);
+  expect(forward.length).toBe(6);
+  expect(forward.flat().every(([, z]) => z < -28 && z > -36)).toBe(true);
+  expect(reverse.flat().every(([, z]) => z < -4 && z > -12)).toBe(true);
+  expect(
+    turnArrows(line, { "turn:lanes": "left|right" }, 7, 3, 1),
+  ).toHaveLength(0);
+  expect(
+    turnArrows(line, { "turn:lanes": "left|right" }, 7, 2, 0),
+  ).toHaveLength(0);
+  const local = frame(campus);
+  const rail: WorldFeature = {
+    type: "Feature",
+    properties: {
+      class: "ground",
+      subclass: "railway",
+      tags: { gauge: "1435" },
+    },
+    geometry: {
+      type: "LineString",
+      coordinates: line.map(([x, z]) => local.toGeo(x, z)),
+    },
+  };
+  const scene = geometry(campus, 100, [rail], () => 10);
+  expect(scene.roads).toHaveLength(0);
+  expect(
+    scene.meshes.some(
+      (mesh) => mesh.kind === "transit" && mesh.positions.length > 0,
+    ),
+  ).toBe(true);
+});
+
+test("DEM samples wrap the antimeridian and stay inside the first and last polar tiles", () => {
+  const limit = 85.05112878;
+  expect(elevationPixel([180, limit], 15)).toEqual({
+    tile: [15, 0, 0],
+    index: 0,
+  });
+  expect(elevationPixel([-180, -limit], 15)).toEqual({
+    tile: [15, 0, 32767],
+    index: 255 * 256,
+  });
+});
+
+test("vegetation culls hidden cells and packs differently detailed trees at mapped coordinates", () => {
+  const trees = new TreeLayer(
+    [
+      [0, -15, 8],
+      [0, -85, 11],
+      [205, -12, 9],
+    ],
+    () => 2,
+  );
+  try {
+    const camera = new PerspectiveCamera(60, 1, 0.1, 180);
+    camera.position.set(0, 3, 0);
+    camera.lookAt(0, 3, -1);
+    camera.updateProjectionMatrix();
+    trees.update(camera, 30, 150, 0);
+    expect(trees.nearCanopies.count).toBe(1);
+    expect(trees.trunks.count).toBe(1);
+    expect(trees.farCanopies.count).toBe(1);
+    const matrix = new Matrix4(),
+      position = new Vector3();
+    trees.farCanopies.getMatrixAt(0, matrix);
+    position.setFromMatrixPosition(matrix);
+    expect(position.x).toBe(0);
+    expect(position.z).toBe(-85);
+    expect(trees.farCanopies.geometry.getAttribute("position").count / 3).toBe(
+      11,
+    );
+    expect(trees.nearCanopies.geometry.getAttribute("position").count / 3).toBe(
+      60,
+    );
+    const version = trees.farCanopies.instanceMatrix.version;
+    trees.update(camera, 30, 150, 1000);
+    expect(trees.farCanopies.instanceMatrix.version).toBe(version);
+    trees.update(camera, 0, 150, 1100);
+    expect(trees.farCanopies.count).toBe(2);
+    expect(trees.trunks.count).toBe(0);
+    camera.far = 300;
+    camera.updateProjectionMatrix();
+    camera.lookAt(205, 3, -12);
+    trees.update(camera, 30, 300, 1300);
+    expect(trees.farCanopies.count).toBe(1);
+    trees.farCanopies.getMatrixAt(0, matrix);
+    expect(position.setFromMatrixPosition(matrix).x).toBe(205);
+  } finally {
+    trees.dispose();
+  }
+});

@@ -713,7 +713,7 @@
 .rw-shell .workspace-switcher nav a {
   color: var(--color-ink);
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .rw-top {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -783,5 +783,382 @@
   cursor: pointer;
 }
 
-.rw-trajectory-key { position: absolute; left: var(--space-4); bottom: 2.4rem; padding: 2px 4px; background: var(--rw-panel); color: var(--rw-ink); }
-.rw-trajectory-key::before { content: ""; display: inline-block; width: 1em; margin-right: var(--space-4); border-top: 2px dashed #ffd48c; vertical-align: middle; }
+.rw-trajectory-key {
+  position: absolute;
+  left: var(--space-4);
+  bottom: 2.4rem;
+  padding: 2px 4px;
+  background: var(--rw-panel);
+  color: var(--rw-ink);
+}
+.rw-trajectory-key::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  margin-right: var(--space-4);
+  border-top: 2px dashed #ffd48c;
+  vertical-align: middle;
+}
+
+/* Simulator desk. Canvas and projected labels share the same viewport. */
+.rw-console {
+  --rail-width: clamp(250px, 21vw, 322px);
+  --scene-left: var(--rail-width);
+  --command-height: 48px;
+  --status-height: 32px;
+  --rw-panel: #162825;
+  --rw-line: #40534d;
+  --rw-muted: #b5c4b9;
+  --rw-ink: #f0f1e8;
+  background: var(--rw-panel);
+}
+.rw-console[data-inspector="false"] {
+  --scene-left: 0px;
+}
+.rw-console .rw-world,
+.rw-console > .rw-place-labels {
+  inset: var(--command-height) 0 var(--status-height) var(--scene-left);
+  width: calc(100% - var(--scene-left));
+  height: calc(100% - var(--command-height) - var(--status-height));
+}
+.rw-console > .rw-place-labels {
+  overflow: hidden;
+}
+.rw-console[data-inspecting="true"] .rw-world {
+  cursor: crosshair;
+}
+.rw-console .rw-top {
+  display: flex;
+  flex-wrap: nowrap;
+  min-height: 0;
+  height: var(--command-height);
+  background: #1c302c;
+  padding: 0 12px;
+  gap: 12px;
+}
+.rw-console .rw-topline {
+  display: flex;
+  gap: 12px;
+}
+.rw-console .rw-topline h1 {
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.rw-console .rw-back {
+  font-size: 12px;
+}
+.rw-console .rw-modes {
+  margin-right: auto;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  align-items: stretch;
+}
+.rw-console .rw-modes button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 2px 10px 0;
+}
+.rw-console .rw-modes button[aria-pressed="true"] {
+  background: #32413a;
+  color: var(--rw-accent);
+  border-bottom-color: var(--rw-accent);
+}
+.rw-console .rw-top-actions {
+  display: flex;
+  gap: 4px;
+}
+.rw-console .rw-top-actions button {
+  font-size: 12px;
+  min-height: 30px;
+}
+.rw-console button[aria-pressed="true"]:not(.rw-modes button) {
+  border-color: var(--rw-accent);
+  color: var(--rw-accent);
+}
+.rw-console .rw-rail {
+  inset: var(--command-height) auto var(--status-height) 0;
+  width: var(--rail-width);
+  max-height: none;
+  border: 0;
+  border-right: 1px solid var(--rw-line);
+  border-radius: 0;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.rw-console .rw-card {
+  border-radius: 0;
+}
+.rw-console .rw-location,
+.rw-console .rw-navigation,
+.rw-flight,
+.rw-object {
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+.rw-console .rw-location h2 {
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+.rw-console .rw-location .rw-index {
+  color: #cddecb;
+}
+.rw-console .rw-location .rw-dot {
+  width: 6px;
+  height: 6px;
+  background: #b6cc97;
+}
+.rw-console .rw-settings summary {
+  padding: 12px 15px;
+  font-size: 13px;
+}
+.rw-console .rw-settings > div {
+  padding: 10px 15px 14px;
+  gap: 10px;
+}
+.rw-console .rw-settings .rw-field,
+.rw-console .rw-field {
+  display: grid;
+  gap: 5px;
+}
+.rw-console .rw-select-row {
+  font-weight: 500;
+}
+.rw-console select {
+  max-width: 58%;
+}
+.rw-console .rw-field input {
+  width: 100%;
+}
+.rw-console .rw-right {
+  right: 12px;
+  bottom: calc(var(--status-height) + 10px);
+  gap: 4px;
+}
+.rw-console .rw-meters {
+  align-items: center;
+  padding: 6px 10px;
+  gap: 12px;
+}
+.rw-console .rw-meters strong {
+  font: 500 18px var(--font-data);
+}
+.rw-console .rw-movement-speed select {
+  max-width: unset;
+}
+.rw-console .rw-guide {
+  color: var(--rw-muted);
+  text-align: left;
+  background: none;
+  font-weight: 400;
+  padding: 0;
+}
+.rw-console .rw-bottom {
+  inset: auto 0 0 0;
+  height: var(--status-height);
+  max-width: none;
+  transform: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  background: #20332f;
+  border-top: 1px solid var(--rw-line);
+  padding: 0 150px 0 14px;
+}
+.rw-run-state,
+.rw-readout-coords {
+  font: 11px var(--font-data);
+  white-space: nowrap;
+}
+.rw-run-state {
+  color: var(--rw-accent);
+}
+.rw-console .rw-attribution {
+  right: 10px;
+  bottom: 8px;
+  background: none;
+}
+.rw-console .rw-credits {
+  left: auto;
+  right: 12px;
+  top: calc(var(--command-height) + 9px);
+  bottom: auto;
+  max-height: 60%;
+  overflow: auto;
+}
+.rw-console .rw-credits summary {
+  padding: 5px 9px;
+}
+.rw-console .rw-minimap {
+  border: 1px solid #a6b6a5;
+  border-radius: 0;
+  width: 154px;
+}
+.rw-console .rw-minimap-expanded {
+  width: min(360px, 65vw);
+}
+.rw-console .rw-minimap button {
+  border-radius: 2px;
+}
+.rw-console .rw-place-label {
+  border-radius: 2px;
+  min-height: 20px;
+  padding: 2px 5px;
+  font: 500 11px var(--font-body);
+}
+.rw-console .rw-flight h2,
+.rw-console .rw-object h2 {
+  font-size: 15px;
+}
+.rw-console .rw-object h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.rw-readouts {
+  margin: 0;
+  font-size: 11px;
+}
+.rw-readouts > div {
+  display: grid;
+  grid-template-columns: minmax(70px, 0.8fr) minmax(80px, 1.2fr);
+  gap: 6px;
+  padding: 4px 0;
+  border-top: 1px solid var(--rw-line);
+}
+.rw-readouts dt,
+.rw-hint {
+  color: var(--rw-muted);
+}
+.rw-readouts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rw-hint {
+  font-size: 12px;
+}
+.rw-console .rw-touch {
+  left: calc(var(--scene-left) + 10px);
+  bottom: calc(var(--status-height) + 10px);
+}
+.rw-console .rw-status {
+  left: calc((100% + var(--scene-left)) / 2);
+}
+@media (max-width: 1050px) {
+  .rw-console .rw-topline h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rw-console .rw-top {
+    gap: 6px;
+  }
+  .rw-console .rw-modes button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 900px) {
+  .rw-console {
+    --scene-left: 0px;
+    --command-height: 78px;
+    --status-height: 28px;
+  }
+  .rw-console .rw-top {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 36px 42px;
+    gap: 0;
+    padding: 0 5px;
+  }
+  .rw-console .rw-topline {
+    grid-area: 1/1;
+  }
+  .rw-console .rw-top-actions {
+    grid-area: 1/2;
+    justify-content: end;
+  }
+  .rw-console .rw-top-actions button {
+    font-size: 11px;
+    min-height: 28px;
+    padding: 2px 5px;
+  }
+  .rw-console .rw-modes {
+    grid-area: 2/1/3/3;
+    width: 100%;
+    border-top: 1px solid var(--rw-line);
+  }
+  .rw-console .rw-modes button {
+    flex: 1;
+    font-size: 12px;
+  }
+  .rw-console .rw-rail {
+    z-index: 4;
+    width: min(295px, 85%);
+    bottom: var(--status-height);
+  }
+  .rw-console .rw-right {
+    bottom: calc(var(--status-height) + 5px);
+    right: 5px;
+  }
+  .rw-console .rw-minimap {
+    width: 112px;
+  }
+  .rw-console .rw-minimap-expanded {
+    width: min(280px, 75vw);
+  }
+  .rw-console .rw-credits {
+    right: 5px;
+    top: calc(var(--command-height) + 4px);
+  }
+  .rw-console .rw-bottom {
+    padding-left: 8px;
+    gap: 8px;
+  }
+  .rw-console .rw-attribution {
+    bottom: 7px;
+    right: 5px;
+    font-size: 9px;
+  }
+  .rw-console .rw-readout-coords {
+    font-size: 9px;
+  }
+  .rw-console .rw-meters {
+    max-width: 65vw;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  .rw-console .rw-meters strong {
+    font-size: 15px;
+  }
+  .rw-console .rw-touch {
+    left: 4px;
+    grid-template-columns: repeat(2, auto);
+  }
+}
+
+@media (max-width: 900px) {
+  .rw-console .rw-top {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .rw-console .rw-back {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    min-height: 32px;
+    font-size: 18px;
+  }
+  .rw-console .rw-back span,
+  .rw-console .rw-command-recenter {
+    display: none;
+  }
+  .rw-console .rw-top-actions {
+    min-width: 0;
+  }
+}
