@@ -23,10 +23,12 @@ import {
   type Radius,
   type Coord,
 } from "./geo";
+import { initialProfile, saveProfile } from "./render-preference";
+import { RealityControls, CameraRigControls } from "./reality-controls";
 import { PlaceLabels } from "./place-labels";
 import type { ScenePlace, ScreenPlace } from "./places";
 import { Minimap } from "./minimap";
-import { defaultLayers, quality, type Quality } from "./render";
+import { defaultLayers, type Quality } from "./render";
 import { streetLayers, type StreetLayer } from "./street-inventory";
 import { ObjectInspector } from "./object-inspector";
 import { nearestSceneObject, type SceneObject } from "./scene-object";
@@ -62,7 +64,7 @@ const dataLabel: Record<World["source"], string> = {
   openfreemap: "OpenFreeMap",
 };
 
-type SceneStart = { location: Place; radius: Radius };
+type SceneStart = { location: Place; radius: Radius; attempt?: number };
 export default function Simulator() {
   const [boot, setBoot] = useState<SceneStart & { attempt: number }>({
     location: start,
@@ -92,6 +94,9 @@ function SimulationDesk({
   const [weather, setWeather] = useState<
     "clear" | "overcast" | "rain" | "snow"
   >("clear");
+  const [overlays, setOverlays] = useState(true);
+  const [rigHeight, setRigHeight] = useState(4);
+  const [rigAngle, setRigAngle] = useState(18);
   const [perception, setPerception] = useState(false);
   const [density, setDensity] = useState<TrafficDensity>(0);
   const [labelsOn, setLabelsOn] = useState(true);
@@ -214,6 +219,10 @@ function SimulationDesk({
     }
     element.addEventListener("webglcontextlost", lost);
     engine.current = instance;
+    const preferred = initialProfile(element, Boolean(initial.attempt));
+    queueMicrotask(() => {
+      if (engine.current === instance) setGraphics(preferred);
+    });
     let builder: Worker;
     try {
       builder = new Worker(new URL("./world.worker.ts", import.meta.url));
@@ -296,8 +305,14 @@ function SimulationDesk({
     engine.current?.settings(graphics, details, false);
   }, [graphics, details]);
   useEffect(() => {
-    engine.current?.setEnvironment(weather, hour, perception);
-  }, [weather, hour, perception]);
+    engine.current?.setEnvironment(weather, hour, perception && overlays);
+  }, [weather, hour, perception, overlays]);
+  useEffect(() => {
+    engine.current?.setSceneOverlays(overlays);
+  }, [overlays]);
+  useEffect(() => {
+    engine.current?.setCameraRig(rigHeight, rigAngle);
+  }, [rigHeight, rigAngle]);
   useEffect(() => {
     if (!daylightCycle || !active || paused) return;
     let last = performance.now();
@@ -464,6 +479,7 @@ function SimulationDesk({
       className="rw-shell rw-console"
       data-inspector={inspectorOpen}
       data-inspecting={inspect}
+      data-render-profile={graphics}
       ref={shell}
       aria-label="RealWorld Simulation"
     >
@@ -531,12 +547,18 @@ function SimulationDesk({
           }
           setInspectorOpen(true);
         }}
+        data-capture-image={
+          graphics === "Reality View" ? hud?.capture?.imagery : undefined
+        }
+        data-capture-points={
+          graphics === "Reality View" ? hud?.capture?.points : undefined
+        }
         data-ready={!!world}
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
       />
       <PlaceLabels
-        labels={labelsOn ? labels : []}
+        labels={overlays && labelsOn ? labels : []}
         onPick={pickPlace}
         onElement={bindLabel}
       />
@@ -680,6 +702,16 @@ function SimulationDesk({
               {world.center[1].toFixed(5)}°, {world.center[0].toFixed(5)}°
             </p>
           )}
+          <RealityControls
+            profile={graphics}
+            choose={(profile) => {
+              setGraphics(profile);
+              saveProfile(profile);
+            }}
+            overlays={overlays}
+            toggle={() => setOverlays(!overlays)}
+            visit={(p) => generate(p)}
+          />
           <div className="rw-playback">
             <button
               aria-pressed={inspect}
@@ -793,17 +825,27 @@ function SimulationDesk({
                 <input
                   type="checkbox"
                   checked={perception}
+                  disabled={!overlays}
                   onChange={(e) => setPerception(e.target.checked)}
                 />{" "}
                 Simulated perception
               </label>
+              {(mode === "Drive" || mode === "Navigate") &&
+                ["Cinematic", "Chase"].includes(camera) && (
+                  <CameraRigControls
+                    height={rigHeight}
+                    angle={rigAngle}
+                    setHeight={setRigHeight}
+                    setAngle={setRigAngle}
+                  />
+                )}
               {density > 0 && (
                 <small>
                   Cars and pedestrians use mapped roads and paths. A simulated
                   shuttle runs where two mapped bus stops connect.
                 </small>
               )}
-              {perception && (
+              {perception && overlays && (
                 <small>
                   Actor boxes show scenario positions. Lines project two seconds
                   of motion. Range returns sample mapped building walls within
@@ -1071,17 +1113,6 @@ function SimulationDesk({
         <details className="rw-card rw-settings">
           <summary>Layers &amp; graphics</summary>
           <div>
-            <label className="rw-select-row">
-              Quality
-              <select
-                value={graphics}
-                onChange={(e) => setGraphics(e.target.value as Quality)}
-              >
-                {Object.keys(quality).map((q) => (
-                  <option key={q}>{q}</option>
-                ))}
-              </select>
-            </label>
             {mode === "Drive" && (
               <label>
                 <input
@@ -1175,7 +1206,7 @@ function SimulationDesk({
         </div>
       )}
 
-      {world && (
+      {world && overlays && (
         <div className="rw-right">
           {mode !== "Overview" && hud && (
             <div className="rw-card rw-meters">
@@ -1330,6 +1361,43 @@ function SimulationDesk({
               {world.counts.lidarHeights} lidar-derived ·{" "}
               {world.counts.estimatedHeights} estimated or unspecified
             </p>
+          )}
+          {graphics === "Reality View" && hud?.capture && (
+            <div className="rw-capture-info">
+              <strong>Historical survey coverage</strong>
+              <p>
+                <a href="/realworld/REALITY_ASSETS.md">
+                  Rendering assets and licenses
+                </a>
+              </p>
+              {hud.capture.coverage === "outside" ? (
+                <p>
+                  This scene is outside the Ann Arbor capture. Buildings and
+                  vegetation use mapped geometry and illustrative materials.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    {hud.capture.coverage === "partial"
+                      ? "Partial scene coverage"
+                      : "Within the capture footprint"}{" "}
+                    · USDA aerial imagery {hud.capture.imagery} · USGS roof
+                    slopes {hud.capture.slope}
+                  </p>
+                  <p>
+                    {hud.capture.points.toLocaleString()} canopy samples on{" "}
+                    {hud.capture.trees.toLocaleString()} matched trees. Other
+                    trees use illustrative crowns.
+                  </p>
+                  {hud.capture.imagery === "unavailable" && (
+                    <small>
+                      The aerial image could not load. Switch rendering profiles
+                      to retry.
+                    </small>
+                  )}
+                </>
+              )}
+            </div>
           )}
           {hud && (
             <p>

@@ -17,10 +17,11 @@ export const streetClasses = {
     "bollard",
     "picnic_table",
     "drinking_water",
+    "parking_meter",
     "post_box",
   ],
-  recreation: ["picnic_table"],
-  utilities: ["street_lamp", "pole", "charge_point"],
+  recreation: ["picnic_table", "outdoor_seating"],
+  utilities: ["street_lamp", "pole", "charge_point", "flagpole", "manhole"],
   transit: ["bus_stop", "bicycle_parking", "charging_station", "parking"],
   traffic: ["traffic_signals", "stop", "give_way", "traffic_sign"],
   barriers: [
@@ -52,9 +53,7 @@ export const inspectionKeys = [
   "transit/bus_station",
   "transit/platform",
   "transit/station",
-  "recreation/outdoor_seating",
   "furniture/phone",
-  "utilities/flagpole",
 ];
 
 export function streetLayer(

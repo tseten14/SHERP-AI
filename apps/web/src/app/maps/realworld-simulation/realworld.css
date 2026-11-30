@@ -1162,3 +1162,51 @@
     min-width: 0;
   }
 }
+
+.rw-render-controls {
+  border-block: 1px solid var(--rw-line);
+  padding-block: 8px;
+  margin-block: 8px;
+  display: grid;
+  gap: 6px;
+}
+.rw-render-controls .rw-select-row {
+  margin: 0;
+}
+.rw-overlay-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+.rw-console[data-render-profile="Reality View"] .rw-run-state {
+  color: var(--color-accent);
+}
+.rw-camera-adjust label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.rw-camera-adjust input {
+  grid-column: 1/-1;
+  width: 100%;
+}
+.rw-camera-adjust output {
+  font-variant-numeric: tabular-nums;
+}
+.rw-console .rw-render-controls .rw-select-row {
+  display: grid;
+  grid-template-columns: minmax(85px, 0.85fr) minmax(0, 1.15fr);
+}
+.rw-console .rw-render-controls select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.rw-capture-info {
+  border-bottom: 1px solid var(--rw-line);
+  padding-bottom: 6px;
+}
