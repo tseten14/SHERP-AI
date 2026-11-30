@@ -25,6 +25,8 @@ export type Journey = {
   km: number;
 };
 export function decode(shape: string) {
+  if (typeof shape !== "string" || shape.length > 2_000_000)
+    throw Error("Invalid route geometry");
   const points: Coord[] = [];
   let i = 0,
     lat = 0,
@@ -45,6 +47,8 @@ export function decode(shape: string) {
   while (i < shape.length) {
     lat += number();
     lon += number();
+    if (Math.abs(lat) > 90e6 || Math.abs(lon) > 180e6)
+      throw Error("Route coordinates exceed WGS 84 bounds");
     points.push([lon / 1e6, lat / 1e6]);
   }
   return points;
@@ -67,8 +71,29 @@ export function indexRoute(leg: {
     offsets = [0];
   for (let i = 1; i < points.length; i++)
     offsets.push(offsets[i - 1] + distance(points[i - 1], points[i]));
-  if (!offsets.at(-1) || !leg.maneuvers.length || !(leg.summary.time > 0))
-    throw Error("Empty route");
+  if (
+    !offsets.at(-1) ||
+    !Number.isFinite(leg.summary?.time) ||
+    leg.summary.time <= 0 ||
+    !Number.isFinite(leg.summary.length) ||
+    leg.summary.length < 0
+  )
+    throw Error("Invalid route summary");
+  if (
+    !Array.isArray(leg.maneuvers) ||
+    !leg.maneuvers.length ||
+    leg.maneuvers.some(
+      (turn, i, turns) =>
+        !Number.isInteger(turn?.begin_shape_index) ||
+        turn.begin_shape_index < 0 ||
+        turn.begin_shape_index >= points.length ||
+        (i > 0 && turn.begin_shape_index < turns[i - 1].begin_shape_index) ||
+        typeof turn.instruction !== "string" ||
+        !Number.isFinite(turn.time) ||
+        turn.time < 0,
+    )
+  )
+    throw Error("Invalid route maneuvers");
   return {
     points,
     offsets,

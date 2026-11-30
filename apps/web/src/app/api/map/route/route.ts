@@ -33,15 +33,21 @@ export async function GET(req: Request) {
       }),
     );
     const res = await fetch(url, {
-      signal: AbortSignal.timeout(14000),
+      signal: AbortSignal.any([req.signal, AbortSignal.timeout(14000)]),
       next: { revalidate: 3600 },
     });
     if (!res.ok) throw Error();
     const data = await res.json();
-    const routes = [
-      data.trip,
-      ...(data.alternates ?? []).map((alt: { trip: unknown }) => alt.trip),
-    ].map((trip) => indexRoute(trip.legs[0]));
+    const routes = [indexRoute(data.trip.legs[0])];
+    if (Array.isArray(data.alternates)) {
+      for (const alt of data.alternates) {
+        try {
+          routes.push(indexRoute(alt.trip.legs[0]));
+        } catch {
+          // A malformed alternative must not discard the validated primary route.
+        }
+      }
+    }
     return Response.json(
       { routes },
       { headers: { "Cache-Control": "public, max-age=600" } },

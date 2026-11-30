@@ -43,6 +43,30 @@ function validPosition(p) {
     Math.abs(p[1]) <= 90
   );
 }
+// Geometry connectivity is a diagnostic. Exact shared vertices do not encode
+// turn restrictions, permitted directions or grade-separated crossings.
+const parent = new Map();
+const vertices = new Map();
+const laneCoverage = { drivingWays: 0, taggedLaneCounts: 0 };
+function root(id) {
+  while (parent.get(id) !== id) {
+    parent.set(id, parent.get(parent.get(id)));
+    id = parent.get(id);
+  }
+  return id;
+}
+function addDrivingWay(id, coordinates, tags) {
+  laneCoverage.drivingWays++;
+  if (typeof tags.lanes === "string" && /^[1-9]\d*$/.test(tags.lanes))
+    laneCoverage.taggedLaneCounts++;
+  parent.set(id, id);
+  for (const [lon, lat] of coordinates) {
+    const key = lon + "," + lat;
+    const previous = vertices.get(key);
+    if (previous !== undefined) parent.set(root(id), root(previous));
+    else vertices.set(key, id);
+  }
+}
 const counts = {},
   ids = new Set();
 for (const row of db
@@ -84,11 +108,28 @@ for (const row of db
         )
       )
         issue("warnings", "zeroLengthSourceLine", id);
+      else if (p.drive)
+        addDrivingWay(
+          id,
+          g.coordinates,
+          typeof p.tags === "string" ? JSON.parse(p.tags) : (p.tags ?? {}),
+        );
     } else issue("errors", "unexpectedCatalogGeometry", id);
   } catch {
     issue("errors", "unreadableFeature", id);
   }
 }
+const components = {};
+for (const id of parent.keys()) count(components, root(id));
+const sizes = Object.values(components);
+report.roadGeometry = {
+  ...laneCoverage,
+  sharedVertexComponents: sizes.length,
+  largestComponentWays: sizes.reduce((a, b) => Math.max(a, b), 0),
+  singleWayComponents: sizes.filter((size) => size === 1).length,
+  method:
+    "Undirected connections using exact shared WGS 84 vertices. Includes boundary and isolated ways. Legal route topology requires node identities and turn restrictions.",
+};
 const buildings = new Set();
 for (const row of db
   .prepare("SELECT zoom_level,tile_column,tile_row,tile_data FROM tiles")

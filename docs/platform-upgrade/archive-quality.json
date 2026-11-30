@@ -18,5 +18,13 @@
   "tileBuildingIds": 50675,
   "errors": {},
   "warnings": {},
-  "examples": {}
+  "examples": {},
+  "roadGeometry": {
+    "drivingWays": 17901,
+    "taggedLaneCounts": 5999,
+    "sharedVertexComponents": 394,
+    "largestComponentWays": 17340,
+    "singleWayComponents": 317,
+    "method": "Undirected connections using exact shared WGS 84 vertices. Includes boundary and isolated ways. Legal route topology requires node identities and turn restrictions."
+  }
 }

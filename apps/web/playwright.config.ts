@@ -8,7 +8,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:3001",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    launchOptions: process.env.CI ? {} : { channel: "chrome" },
+    headless: true,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
