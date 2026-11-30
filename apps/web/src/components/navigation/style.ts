@@ -1,4 +1,9 @@
-import type { FilterSpecification, StyleSpecification } from "maplibre-gl";
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  Map as CityMap,
+  StyleSpecification,
+} from "maplibre-gl";
 import { cityBounds, citySource, objectLayers } from "./city-objects";
 // Explore uses the local inventory in its extent. Navigate uses one continuous
 // building source as its camera approaches and crosses tile boundaries.
@@ -20,6 +25,87 @@ export const outsideLocalBuildings: FilterSpecification = [
     },
   ],
 ];
+const palettes = {
+  streets: {
+    ground: "#e8e6dc",
+    park: "#c5d7ba",
+    water: "#99c5cb",
+    road: "#fffdf3",
+    arterial: "#edce99",
+    minor: "#f6f4eb",
+    building: "#b9b8ac",
+    label: "#243632",
+    halo: "#fffdf3",
+  },
+  dark: {
+    ground: "#202d2d",
+    park: "#324e42",
+    water: "#345e6b",
+    road: "#83918e",
+    arterial: "#b78f58",
+    minor: "#617372",
+    building: "#536362",
+    label: "#f5f4ea",
+    halo: "#233430",
+  },
+} as const;
+
+function roadColor(
+  palette: (typeof palettes)[keyof typeof palettes],
+): ExpressionSpecification {
+  return [
+    "match",
+    ["get", "class"],
+    ["motorway", "trunk", "primary"],
+    palette.arterial,
+    ["path", "track", "service"],
+    palette.minor,
+    palette.road,
+  ];
+}
+
+function widthAtZoom(
+  major: number,
+  street: number,
+  path: number,
+): ExpressionSpecification {
+  return [
+    "match",
+    ["get", "class"],
+    ["motorway", "trunk", "primary"],
+    major,
+    ["path", "track", "service"],
+    path,
+    street,
+  ];
+}
+
+export function applyBasemap(map: CityMap, style: string) {
+  const p = style === "Dark" ? palettes.dark : palettes.streets;
+  const satellite = style === "Satellite";
+  map.setPaintProperty("paper", "background-color", p.ground);
+  map.setPaintProperty("park", "fill-color", p.park);
+  map.setPaintProperty("water", "fill-color", p.water);
+  map.setPaintProperty("roads", "line-color", roadColor(p));
+  map.setPaintProperty("roads", "line-opacity", satellite ? 0.45 : 1);
+  map.setPaintProperty("buildings", "fill-extrusion-color", p.building);
+  map.setPaintProperty(
+    "names",
+    "text-color",
+    satellite ? palettes.dark.label : p.label,
+  );
+  map.setPaintProperty(
+    "names",
+    "text-halo-color",
+    satellite ? palettes.dark.halo : p.halo,
+  );
+  map.setLayoutProperty(
+    "satellite",
+    "visibility",
+    satellite ? "visible" : "none",
+  );
+}
+
 export function cityStyle(): StyleSpecification {
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   return {
@@ -65,21 +151,21 @@ export function cityStyle(): StyleSpecification {
       {
         id: "paper",
         type: "background",
-        paint: { "background-color": "#e6e5d9" },
+        paint: { "background-color": palettes.streets.ground },
       },
       {
         id: "park",
         type: "fill",
         source: "city",
         "source-layer": "park",
-        paint: { "fill-color": "#b1cea9" },
+        paint: { "fill-color": palettes.streets.park },
       },
       {
         id: "water",
         type: "fill",
         source: "city",
         "source-layer": "water",
-        paint: { "fill-color": "#91bfcb" },
+        paint: { "fill-color": palettes.streets.water },
       },
       {
         id: "satellite",
@@ -93,17 +179,17 @@ export function cityStyle(): StyleSpecification {
         source: "city",
         "source-layer": "transportation",
         paint: {
-          "line-color": "#fafaf3",
+          "line-color": roadColor(palettes.streets),
           "line-width": [
             "interpolate",
             ["linear"],
             ["zoom"],
             12,
-            1,
+            widthAtZoom(2.2, 1, 0.4),
             16,
-            5,
+            widthAtZoom(8, 4.5, 2),
             19,
-            14,
+            widthAtZoom(18, 12, 6),
           ],
         },
       },
@@ -115,7 +201,7 @@ export function cityStyle(): StyleSpecification {
         minzoom: 13,
         filter: outsideLocalBuildings,
         paint: {
-          "fill-extrusion-color": "#bdbaaa",
+          "fill-extrusion-color": palettes.streets.building,
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 0],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
           "fill-extrusion-vertical-gradient": true,
@@ -136,8 +222,8 @@ export function cityStyle(): StyleSpecification {
           "symbol-spacing": 260,
         },
         paint: {
-          "text-color": "#293531",
-          "text-halo-color": "#fafaf3",
+          "text-color": palettes.streets.label,
+          "text-halo-color": palettes.streets.halo,
           "text-halo-width": 1.4,
         },
       },

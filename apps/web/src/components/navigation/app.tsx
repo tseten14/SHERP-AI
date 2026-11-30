@@ -1,12 +1,12 @@
 "use client";
-import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
 import dynamic from "next/dynamic";
-import { mapCompanionLinks } from "@/lib/companion-apps";
-import { cityStyle, outsideLocalBuildings } from "./style";
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
+import { applyBasemap, cityStyle, outsideLocalBuildings } from "./style";
 import type { vehicle } from "./car";
 
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
@@ -196,6 +196,7 @@ export default function NavigationApp() {
     [freeReturn, setFreeReturn] = useState<Mode>("Explore"),
     freeCamera = useRef("Chase"),
     freeResume = useRef(false),
+    manualInput = useRef(false),
     freeSeed = useRef({ heading: 0, speed: 0 }),
     routeMotion = useRef(parkedMotion),
     keys = useRef(new Set<string>()),
@@ -339,6 +340,7 @@ export default function NavigationApp() {
       maplibregl.setWorkerUrl("/map-runtime/worker.mjs");
       m = new maplibregl.Map({
         container: host.current,
+        attributionControl: { compact: true },
         style: cityStyle(),
         center: places[0].at,
         zoom: 16,
@@ -369,6 +371,10 @@ export default function NavigationApp() {
           detail: { map: m, pose: () => benchmarkPose.current },
         }),
       );
+    m.addControl(
+      new maplibregl.ScaleControl({ unit: "metric", maxWidth: 100 }),
+      "bottom-left",
+    );
     m.addControl(new maplibregl.NavigationControl(), "bottom-right");
     if (shell.current)
       m.addControl(
@@ -463,35 +469,7 @@ export default function NavigationApp() {
   useEffect(() => {
     const m = loadedStyle?.map;
     if (!m || m !== map.current || !m.getLayer("paper")) return;
-    const dark = style === "Dark";
-    m.setPaintProperty(
-      "paper",
-      "background-color",
-      dark ? "#202c30" : "#e6e5d9",
-    );
-    m.setPaintProperty("roads", "line-color", dark ? "#738181" : "#fafaf3");
-    m.setPaintProperty(
-      "buildings",
-      "fill-extrusion-color",
-      dark ? "#596868" : "#bdbaaa",
-    );
-    m.setPaintProperty("names", "text-color", dark ? "#f6f9f5" : "#273a39");
-    m.setPaintProperty(
-      "names",
-      "text-halo-color",
-      dark ? "#293831" : "#fffdf6",
-    );
-    m.setPaintProperty("park", "fill-color", dark ? "#31483c" : "#b1cea9");
-    m.setLayoutProperty(
-      "satellite",
-      "visibility",
-      style === "Satellite" ? "visible" : "none",
-    );
-    m.setPaintProperty(
-      "roads",
-      "line-opacity",
-      style === "Satellite" ? 0.4 : 1,
-    );
+    applyBasemap(m, style);
   }, [style, three, loadedStyle]);
   useEffect(() => {
     const m = loadedStyle?.map;
@@ -795,7 +773,10 @@ export default function NavigationApp() {
   ]);
 
   const views = useRef<Partial<Record<Mode, maplibregl.JumpToOptions>>>({});
+  const lastNavigation = useRef<Mode>("Route");
   function switchMode(next: Mode) {
+    if (["Drive", "Autonomous", "Route", "Optimization"].includes(mode))
+      lastNavigation.current = mode;
     const current = map.current;
     if (current && mode !== "Game Mode")
       views.current[mode] = {
@@ -944,6 +925,7 @@ export default function NavigationApp() {
     setFreeReturn(mode);
     freeCamera.current = camera;
     freeResume.current = driving && playing;
+    manualInput.current = false;
     freeSeed.current = {
       heading: driving
         ? (benchmarkPose.current?.bearing ?? m.getBearing())
@@ -972,6 +954,17 @@ export default function NavigationApp() {
     const journey = tour ?? routes[idx];
     setCamera(freeCamera.current);
     switchMode(returning);
+    // Road snapping may displace the car before the driver supplies input.
+    // Returning immediately restores the saved route position in that case.
+    if (
+      journey &&
+      (returning === "Drive" || returning === "Autonomous") &&
+      !manualInput.current
+    ) {
+      seek(journey, fraction.current);
+      setPlaying(freeResume.current && fraction.current < 1);
+      return;
+    }
     if (
       (returning === "Drive" || returning === "Autonomous") &&
       journey &&
@@ -1011,6 +1004,7 @@ export default function NavigationApp() {
     const turn =
       Number(held("d") || held("arrowright")) -
       Number(held("a") || held("arrowleft"));
+    if (accelerate || reverse || turn || held(" ")) manualInput.current = true;
     const pose = drive.step(
       dt / 1000,
       Number(accelerate) - Number(reverse),
@@ -1161,57 +1155,51 @@ export default function NavigationApp() {
   return (
     <section className="nav-app" ref={shell}>
       <header className="nav-bar">
-        <h1>MAP</h1>
+        {/* Map and site routes use different document security policies. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="nav-wordmark" href="/" aria-label="SherpAI home">
+          SherpAI
+        </a>
+        <h1>Map</h1>
+        <WorkspaceSwitcher active="/map" />
         <nav aria-label="Map modes">
           {(["Explore", "Navigate", "Game Mode", "Labs"] as const).map((x) => (
-            <Fragment key={x}>
-              <button
-                aria-pressed={primary === x}
-                onClick={() => {
-                  if (primary === x) {
-                    setPanel(true);
-                    return;
-                  }
-                  switchMode(
-                    x === "Game Mode"
-                      ? "Game Mode"
-                      : x === "Navigate"
-                        ? mode === "Game Mode" &&
-                          [
-                            "Autonomous",
-                            "Drive",
-                            "Route",
-                            "Optimization",
-                          ].includes(priorMode.current)
-                          ? priorMode.current
-                          : "Route"
-                        : x === "Labs"
-                          ? "Map Matching"
-                          : "Explore",
-                  );
-                }}
-              >
-                {x}
-              </button>
-              {x === "Explore" && (
-                <>
-                  <a
-                    className="nav-realworld-link"
-                    href="/maps/realworld-simulation"
-                  >
-                    RealWorld Simulation
-                  </a>
-                  {mapCompanionLinks.map(({ id, label, href }) => (
-                    <a key={id} className="nav-realworld-link" href={href}>
-                      {label}
-                    </a>
-                  ))}
-                </>
-              )}
-            </Fragment>
+            <button
+              key={x}
+              aria-pressed={primary === x}
+              onClick={() => {
+                if (primary === x) {
+                  setPanel(true);
+                  return;
+                }
+                switchMode(
+                  x === "Game Mode"
+                    ? "Game Mode"
+                    : x === "Navigate"
+                      ? mode === "Game Mode" &&
+                        [
+                          "Autonomous",
+                          "Drive",
+                          "Route",
+                          "Optimization",
+                        ].includes(priorMode.current)
+                        ? priorMode.current
+                        : lastNavigation.current
+                      : x === "Labs"
+                        ? "Map Matching"
+                        : "Explore",
+                );
+              }}
+            >
+              {x}
+            </button>
           ))}
         </nav>
-        <button onClick={() => setPanel(!panel)} aria-expanded={panel}>
+        <button
+          onClick={() => setPanel(!panel)}
+          aria-controls="map-inspector"
+          aria-expanded={panel}
+        >
           {panel ? "Hide panel" : "Show panel"}
         </button>
       </header>
@@ -1222,11 +1210,6 @@ export default function NavigationApp() {
           aria-label="Interactive map of Ann Arbor"
         />
 
-        {mode === "Explore" && panel && (
-          <div className="floating-search">
-            <Search label="Find a place" onPick={choose} />
-          </div>
-        )}
         {mode === "Game Mode" && ready && (
           <Game
             map={ready}
@@ -1245,6 +1228,8 @@ export default function NavigationApp() {
           />
         )}
         <aside
+          id="map-inspector"
+          aria-labelledby="map-inspector-title"
           className="nav-panel"
           style={
             panel && mode !== "Game Mode" ? undefined : { display: "none" }
@@ -1276,7 +1261,7 @@ export default function NavigationApp() {
           {mode === "Optimization" && (
             <button onClick={() => switchMode("Route")}>Back to route</button>
           )}
-          <h2>
+          <h2 id="map-inspector-title">
             {mode === "Explore"
               ? "Ann Arbor"
               : mode === "Route"
@@ -1285,6 +1270,9 @@ export default function NavigationApp() {
                   ? "On route"
                   : mode}
           </h2>
+          {mode === "Explore" && (
+            <Search label="Find a place" onPick={choose} />
+          )}
           {(mode === "Explore" || mode === "Route") && (
             <>
               {mode === "Route" && (
