@@ -1,0 +1,131 @@
+[
+  {
+    "path": "/api/map/city",
+    "status": 200,
+    "bytes": 53178,
+    "storage": "local-postgis",
+    "inventoryCount": 214514,
+    "sourceRecords": [
+      "ann_arbor_parks",
+      "ann_arbor_trees",
+      "epa_frs",
+      "osm",
+      "usgs_3dep"
+    ],
+    "builtOn": "2026-11-23",
+    "medianMs": 2.82,
+    "runsMs": [
+      3.36,
+      3.0,
+      2.79,
+      2.82,
+      2.58
+    ]
+  },
+  {
+    "path": "/api/map/city?q=michigan",
+    "status": 200,
+    "bytes": 19606,
+    "count": 30,
+    "truncated": null,
+    "source": null,
+    "missingIdentities": 0,
+    "duplicateIdentities": 0,
+    "medianMs": 28.64,
+    "runsMs": [
+      27.19,
+      28.05,
+      28.72,
+      31.81,
+      28.64
+    ]
+  },
+  {
+    "path": "/api/map/city?q=x",
+    "status": 400,
+    "bytes": 36,
+    "medianMs": 1.77,
+    "runsMs": [
+      2.0,
+      1.76,
+      1.83,
+      1.75,
+      1.77
+    ]
+  },
+  {
+    "path": "/api/map/city?bbox=-83.75,42.275,-83.74,42.284",
+    "status": 200,
+    "bytes": 300888,
+    "count": 654,
+    "truncated": false,
+    "source": null,
+    "missingIdentities": 0,
+    "duplicateIdentities": 0,
+    "medianMs": 7.91,
+    "runsMs": [
+      6.58,
+      8.87,
+      8.8,
+      7.35,
+      7.91
+    ]
+  },
+  {
+    "path": "/api/map/city?bbox=0,0,0,0",
+    "status": 400,
+    "bytes": 52,
+    "medianMs": 1.85,
+    "runsMs": [
+      1.94,
+      1.85,
+      1.82,
+      2.47,
+      1.8
+    ]
+  },
+  {
+    "path": "/api/realworld/world?center=-83.743,42.281&radius=500",
+    "status": 200,
+    "bytes": 3232833,
+    "count": 6527,
+    "truncated": false,
+    "source": "local-postgis",
+    "missingIdentities": 0,
+    "duplicateIdentities": 0,
+    "medianMs": 63.94,
+    "runsMs": [
+      62.71,
+      63.94,
+      626.65,
+      64.08,
+      59.54
+    ]
+  },
+  {
+    "path": "/api/realworld/world?center=-83.743,42.281&radius=999",
+    "status": 400,
+    "bytes": 53,
+    "medianMs": 1.69,
+    "runsMs": [
+      1.77,
+      1.69,
+      1.55,
+      1.65,
+      1.78
+    ]
+  },
+  {
+    "path": "/api/realworld/world?center=0,0&radius=250",
+    "status": 404,
+    "bytes": 44,
+    "medianMs": 1.49,
+    "runsMs": [
+      1.49,
+      1.35,
+      1.45,
+      1.51,
+      1.54
+    ]
+  }
+]

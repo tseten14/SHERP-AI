@@ -1,0 +1,218 @@
+[
+  {
+    "path": "/api/map/city",
+    "status": 200,
+    "before": {
+      "samplesMs": [
+        2.28,
+        1.82,
+        1.83,
+        1.52,
+        1.71
+      ],
+      "medianMs": 1.82
+    },
+    "after": {
+      "samplesMs": [
+        2.17,
+        2.03,
+        1.65,
+        1.76,
+        1.6
+      ],
+      "medianMs": 1.76
+    }
+  },
+  {
+    "path": "/api/map/city?q=michigan",
+    "status": 200,
+    "before": {
+      "samplesMs": [
+        26.72,
+        26.67,
+        27.68,
+        26.51,
+        27.12
+      ],
+      "features": 30,
+      "missingIds": 0,
+      "duplicateIds": 0,
+      "invalidPositions": 0,
+      "medianMs": 26.72
+    },
+    "after": {
+      "samplesMs": [
+        27.05,
+        26.88,
+        27.31,
+        26.78,
+        26.47
+      ],
+      "features": 30,
+      "missingIds": 0,
+      "duplicateIds": 0,
+      "invalidPositions": 0,
+      "medianMs": 26.88
+    }
+  },
+  {
+    "path": "/api/map/city?q=x",
+    "status": 400,
+    "before": {
+      "samplesMs": [
+        0.61,
+        0.6,
+        0.61,
+        0.48,
+        0.56
+      ],
+      "medianMs": 0.6
+    },
+    "after": {
+      "samplesMs": [
+        0.56,
+        0.76,
+        0.56,
+        0.59,
+        0.47
+      ],
+      "medianMs": 0.56
+    }
+  },
+  {
+    "path": "/api/map/city?bbox=-83.75,42.275,-83.74,42.284",
+    "status": 200,
+    "before": {
+      "samplesMs": [
+        5.48,
+        5.25,
+        5.67,
+        5.17,
+        5.68
+      ],
+      "features": 654,
+      "missingIds": 0,
+      "duplicateIds": 0,
+      "invalidPositions": 0,
+      "medianMs": 5.48
+    },
+    "after": {
+      "samplesMs": [
+        5.29,
+        5.55,
+        5.12,
+        5.41,
+        4.93
+      ],
+      "features": 654,
+      "missingIds": 0,
+      "duplicateIds": 0,
+      "invalidPositions": 0,
+      "medianMs": 5.29
+    }
+  },
+  {
+    "path": "/api/map/city?bbox=0,0,0,0",
+    "status": 400,
+    "before": {
+      "samplesMs": [
+        0.9,
+        0.63,
+        1.03,
+        0.65,
+        0.75
+      ],
+      "medianMs": 0.75
+    },
+    "after": {
+      "samplesMs": [
+        0.82,
+        0.81,
+        0.72,
+        1.04,
+        0.95
+      ],
+      "medianMs": 0.82
+    }
+  },
+  {
+    "path": "/api/realworld/world?center=-83.743,42.281&radius=500",
+    "status": 200,
+    "before": {
+      "samplesMs": [
+        64.93,
+        69.27,
+        69.35,
+        103.82,
+        120.16
+      ],
+      "features": 6527,
+      "missingIds": 0,
+      "duplicateIds": 0,
+      "invalidPositions": 0,
+      "medianMs": 69.35
+    },
+    "after": {
+      "samplesMs": [
+        66.5,
+        73.0,
+        62.2,
+        133.33,
+        131.24
+      ],
+      "features": 6527,
+      "missingIds": 0,
+      "duplicateIds": 0,
+      "invalidPositions": 0,
+      "medianMs": 73.0
+    }
+  },
+  {
+    "path": "/api/realworld/world?center=-83.743,42.281&radius=999",
+    "status": 400,
+    "before": {
+      "samplesMs": [
+        1.73,
+        1.7,
+        1.29,
+        1.39,
+        1.67
+      ],
+      "medianMs": 1.67
+    },
+    "after": {
+      "samplesMs": [
+        1.55,
+        1.76,
+        1.34,
+        1.65,
+        2.07
+      ],
+      "medianMs": 1.65
+    }
+  },
+  {
+    "path": "/api/realworld/world?center=0,0&radius=250",
+    "status": 404,
+    "before": {
+      "samplesMs": [
+        2.29,
+        1.89,
+        1.74,
+        1.69,
+        1.8
+      ],
+      "medianMs": 1.8
+    },
+    "after": {
+      "samplesMs": [
+        1.7,
+        2.04,
+        1.44,
+        1.59,
+        1.27
+      ],
+      "medianMs": 1.59
+    }
+  }
+]

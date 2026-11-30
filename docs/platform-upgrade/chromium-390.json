@@ -1,0 +1,122 @@
+{
+  "engine": "chromium",
+  "width": 390,
+  "steps": [
+    {
+      "name": "Explore basemap, viewport and map engine",
+      "pass": true
+    },
+    {
+      "name": "Navigate route planner in retained map",
+      "pass": true
+    },
+    {
+      "name": "RealWorld loads real geometry",
+      "pass": true
+    },
+    {
+      "name": "Open and operate A2 Building Footprints",
+      "pass": true
+    },
+    {
+      "name": "Open and operate CV Scan Satellite",
+      "pass": true
+    },
+    {
+      "name": "Open and operate ThermalPredict AI",
+      "pass": true
+    },
+    {
+      "name": "Open and operate Traffic GeoAI",
+      "pass": true
+    },
+    {
+      "name": "Open and operate NDC",
+      "pass": true
+    },
+    {
+      "name": "Restore A2 Building Footprints document",
+      "pass": true
+    },
+    {
+      "name": "Restore CV Scan Satellite document",
+      "pass": true
+    },
+    {
+      "name": "Restore ThermalPredict AI document",
+      "pass": true
+    },
+    {
+      "name": "Restore Traffic GeoAI document",
+      "pass": true
+    },
+    {
+      "name": "Restore NDC document",
+      "pass": true
+    },
+    {
+      "name": "Restore simulation canvas",
+      "pass": true
+    },
+    {
+      "name": "Restore Explore geography, bearing, pitch and basemap",
+      "pass": true,
+      "center": [
+        -83.741,
+        42.279
+      ],
+      "zoom": 16.25,
+      "pitch": 30,
+      "bearing": 37,
+      "sameCanvas": true,
+      "sameDocument": true,
+      "sameHeader": true
+    },
+    {
+      "name": "History back and forward",
+      "pass": true
+    },
+    {
+      "name": "Deep-link reload",
+      "pass": true
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "overflow": [
+    {
+      "module": "Explore",
+      "overflow": 0
+    },
+    {
+      "module": "Navigate",
+      "overflow": 0
+    },
+    {
+      "module": "RealWorld",
+      "overflow": 0
+    },
+    {
+      "module": "A2 Building Footprints",
+      "overflow": 0
+    },
+    {
+      "module": "CV Scan Satellite",
+      "overflow": 0
+    },
+    {
+      "module": "ThermalPredict AI",
+      "overflow": 0
+    },
+    {
+      "module": "Traffic GeoAI",
+      "overflow": 0
+    },
+    {
+      "module": "NDC",
+      "overflow": 0
+    }
+  ],
+  "documents": [],
+  "accessibility": []
+}

@@ -1,0 +1,220 @@
+[
+  {
+    "lock": "package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "packages": {}
+  },
+  {
+    "lock": "products/a2-footprints/frontend/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "packages": {}
+  },
+  {
+    "lock": "products/cv-scan-satellite/frontend/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 3,
+      "high": 3,
+      "critical": 0,
+      "total": 6
+    },
+    "packages": {
+      "@remix-run/router": "moderate",
+      "form-data": "high",
+      "lodash": "high",
+      "react-router": "moderate",
+      "react-router-dom": "moderate",
+      "zod": "high"
+    }
+  },
+  {
+    "lock": "products/cv-scan-satellite/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "packages": {}
+  },
+  {
+    "lock": "products/ndc-data-explorer/frontend/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "packages": {}
+  },
+  {
+    "lock": "products/ndc-data-explorer/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 3,
+      "moderate": 2,
+      "high": 3,
+      "critical": 1,
+      "total": 9
+    },
+    "packages": {
+      "body-parser": "high",
+      "dompurify": "low",
+      "ip-address": "moderate",
+      "katex": "low",
+      "mermaid": "low",
+      "multer": "high",
+      "proxy-addr": "critical",
+      "qs": "moderate",
+      "zod": "high"
+    }
+  },
+  {
+    "lock": "products/thermalpredict-ai/frontend/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 2,
+      "high": 12,
+      "critical": 0,
+      "total": 14
+    },
+    "packages": {
+      "@remix-run/router": "high",
+      "brace-expansion": "high",
+      "glob": "high",
+      "lodash": "high",
+      "minimatch": "high",
+      "nanoid": "high",
+      "picomatch": "high",
+      "postcss": "high",
+      "postcss-selector-parser": "moderate",
+      "react-router": "high",
+      "react-router-dom": "high",
+      "source-map-js": "high",
+      "yaml": "moderate",
+      "zod": "high"
+    }
+  },
+  {
+    "lock": "products/traffic-geoai/backend/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 6,
+      "moderate": 6,
+      "high": 16,
+      "critical": 5,
+      "total": 33
+    },
+    "packages": {
+      "@mapbox/node-pre-gyp": "high",
+      "axios": "high",
+      "body-parser": "high",
+      "brace-expansion": "high",
+      "cookie": "low",
+      "ejs": "critical",
+      "eslint": "high",
+      "express": "high",
+      "external-editor": "low",
+      "favicon": "moderate",
+      "file-entry-cache": "high",
+      "flat-cache": "high",
+      "flatted": "high",
+      "follow-redirects": "moderate",
+      "form-data": "critical",
+      "inquirer": "low",
+      "js-yaml": "high",
+      "lodash": "high",
+      "morgan": "moderate",
+      "on-headers": "low",
+      "passport": "moderate",
+      "path-to-regexp": "high",
+      "proxy-addr": "critical",
+      "qs": "high",
+      "request": "critical",
+      "send": "low",
+      "serve-static": "low",
+      "simple-websocket": "high",
+      "tar": "critical",
+      "tmp": "high",
+      "tough-cookie": "moderate",
+      "uuid": "moderate",
+      "ws": "high"
+    }
+  },
+  {
+    "lock": "products/traffic-geoai/frontend/contacts/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 3,
+      "high": 0,
+      "critical": 0,
+      "total": 3
+    },
+    "packages": {
+      "@remix-run/router": "moderate",
+      "react-router": "moderate",
+      "react-router-dom": "moderate"
+    }
+  },
+  {
+    "lock": "products/traffic-geoai/frontend/traffic/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 2,
+      "high": 13,
+      "critical": 0,
+      "total": 15
+    },
+    "packages": {
+      "@remix-run/router": "high",
+      "brace-expansion": "high",
+      "glob": "high",
+      "lodash": "high",
+      "minimatch": "high",
+      "nanoid": "high",
+      "picomatch": "high",
+      "postcss": "high",
+      "postcss-selector-parser": "moderate",
+      "react-router": "high",
+      "react-router-dom": "high",
+      "source-map-js": "high",
+      "ws": "high",
+      "yaml": "moderate",
+      "zod": "high"
+    }
+  },
+  {
+    "lock": "products/traffic-geoai/package-lock.json",
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "packages": {}
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "run": 1,
+    "outwardMs": 192,
+    "returnMs": 289,
+    "documents": [],
+    "sameDocument": true,
+    "sameCanvas": true,
+    "restoredBasemap": "Dark",
+    "errors": []
+  },
+  {
+    "run": 2,
+    "outwardMs": 1530,
+    "returnMs": 112,
+    "documents": [],
+    "sameDocument": true,
+    "sameCanvas": true,
+    "restoredBasemap": "Dark",
+    "errors": []
+  },
+  {
+    "run": 3,
+    "outwardMs": 1391,
+    "returnMs": 101,
+    "documents": [],
+    "sameDocument": true,
+    "sameCanvas": true,
+    "restoredBasemap": "Dark",
+    "errors": []
+  },
+  {
+    "run": 4,
+    "outwardMs": 1688,
+    "returnMs": 446,
+    "documents": [],
+    "sameDocument": true,
+    "sameCanvas": true,
+    "restoredBasemap": "Dark",
+    "errors": []
+  },
+  {
+    "run": 5,
+    "outwardMs": 1611,
+    "returnMs": 114,
+    "documents": [],
+    "sameDocument": true,
+    "sameCanvas": true,
+    "restoredBasemap": "Dark",
+    "errors": []
+  }
+]

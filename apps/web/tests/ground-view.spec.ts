@@ -8,7 +8,7 @@ test.use({
   },
 });
 
-test("the map toolbar is the only header and the map fills the viewport", async ({
+test("the workspace header and map fill the viewport at laptop and phone widths", async ({
   page,
 }) => {
   await page.goto("/map");
@@ -30,12 +30,15 @@ test("the map toolbar is the only header and the map fills the viewport", async 
         .getByRole("link", { name: "Traffic GeoAI" }),
     ).toHaveAttribute("href", "/tools/traffic-geoai");
     await switcher.click();
-    await expect
-      .poll(() => map.boundingBox())
-      .toMatchObject({
-        y: 0,
-        height: viewport.height,
-      });
+    const header = page.locator(".instrument-header");
+    const headerBox = await header.boundingBox();
+    const mapBox = await map.boundingBox();
+    expect(headerBox).not.toBeNull();
+    expect(mapBox).not.toBeNull();
+    expect(headerBox!.y).toBe(0);
+    expect(mapBox!.y).toBeCloseTo(headerBox!.y + headerBox!.height, 0);
+    expect(mapBox!.y + mapBox!.height).toBeCloseTo(viewport.height, 0);
+    expect(mapBox!.width).toBe(viewport.width);
   }
 });
 

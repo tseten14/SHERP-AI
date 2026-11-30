@@ -1,22 +1,33 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function chooseWorkspace(page: Page, name: string) {
+  await page
+    .getByText("Workspaces", { exact: true })
+    .filter({ visible: true })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Project workspace" })
+    .getByRole("link", { name, exact: true })
+    .click();
+}
 
 test("companion workspace keeps navigation on SherpAI at phone widths", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 850 });
   await page.goto("/tools/a2-footprints");
-  const workspace = page.getByRole("region", {
-    name: "A2 Building Footprints",
-  });
-  await workspace.getByText("Workspaces", { exact: true }).click();
-  const nav = workspace.getByRole("navigation", { name: "Project workspace" });
+  await page
+    .getByText("Workspaces", { exact: true })
+    .filter({ visible: true })
+    .click();
+  const nav = page.getByRole("navigation", { name: "Project workspace" });
   await expect(
     nav.getByRole("link", { name: "A2 Building Footprints" }),
   ).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Traffic GeoAI" }).click();
   await expect(page).toHaveURL("/tools/traffic-geoai");
   await expect(
-    page.getByRole("heading", { name: "Traffic GeoAI", exact: true }),
+    page.getByRole("heading", { name: "Traffic GeoAI", exact: true }).first(),
   ).toBeVisible();
   expect(page.context().pages()).toEqual([page]);
   expect(
@@ -27,6 +38,75 @@ test("companion workspace keeps navigation on SherpAI at phone widths", async ({
 
   const policy = await page.request.get("/tools/traffic-geoai");
   const map = await page.request.get("/map");
-  expect(policy.headers()["content-security-policy"]).toContain("frame-src");
-  expect(map.headers()["content-security-policy"]).not.toContain("frame-src");
+  const site = await page.request.get("/about");
+  const workspacePolicy = policy.headers()["content-security-policy"];
+  expect(workspacePolicy).toContain("frame-src");
+  expect(map.headers()["content-security-policy"]).toBe(workspacePolicy);
+  expect(site.headers()["content-security-policy"]).not.toContain("frame-src");
+});
+
+test("browser history and workspace switching preserve the live map and its basemap", async ({
+  page,
+}) => {
+  await page.goto("/map");
+  const canvas = page.locator(".nav-map canvas");
+  await expect(canvas).toBeVisible();
+  const original = await canvas.elementHandle();
+  const basemap = page.getByRole("combobox", { name: "Basemap" });
+  await basemap.selectOption("Dark");
+  const topDocuments: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      topDocuments.push(request.url());
+    }
+  });
+
+  await chooseWorkspace(page, "ThermalPredict AI");
+  await expect(page).toHaveURL("/tools/thermalpredict-ai");
+  await expect(canvas).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL("/map");
+  await expect(canvas).toBeVisible();
+  await expect(basemap).toHaveValue("Dark");
+  expect(
+    await canvas.evaluate((node, previous) => node === previous, original),
+  ).toBe(true);
+  await page.goForward();
+  await expect(page).toHaveURL("/tools/thermalpredict-ai");
+  await chooseWorkspace(page, "Explore Map");
+  await expect(canvas).toBeVisible();
+  expect(
+    await canvas.evaluate((node, previous) => node === previous, original),
+  ).toBe(true);
+  expect(topDocuments).toEqual([]);
+  await original?.dispose();
+});
+
+test("workspace links survive a pointer focus change before release", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/map");
+  const summary = page.locator(".instrument-header summary");
+  await summary.click();
+  const link = page.getByRole("link", { name: "Navigate", exact: true });
+  const bounds = await link.boundingBox();
+  expect(bounds).not.toBeNull();
+  if (!bounds) throw new Error("Workspace menu link is missing");
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await page.mouse.down();
+  // WebKit transfers focus out of the menu between pointerdown and pointerup.
+  await page
+    .locator("main")
+    .first()
+    .evaluate((main) => {
+      main.tabIndex = -1;
+      main.focus();
+    });
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/map\?mode=navigate$/);
+  await expect(page.getByText("Plan a route", { exact: true })).toBeVisible();
 });

@@ -1,0 +1,72 @@
+[
+  {
+    "version": "after",
+    "run": 1,
+    "domReadyMs": 20,
+    "firstContentfulPaintMs": 24,
+    "firstCanvasElementMs": 358
+  },
+  {
+    "version": "before",
+    "run": 1,
+    "domReadyMs": 19,
+    "firstContentfulPaintMs": 20,
+    "firstCanvasElementMs": 314
+  },
+  {
+    "version": "before",
+    "run": 2,
+    "domReadyMs": 17,
+    "firstContentfulPaintMs": 20,
+    "firstCanvasElementMs": 314
+  },
+  {
+    "version": "after",
+    "run": 2,
+    "domReadyMs": 19,
+    "firstContentfulPaintMs": 24,
+    "firstCanvasElementMs": 357
+  },
+  {
+    "version": "after",
+    "run": 3,
+    "domReadyMs": 19,
+    "firstContentfulPaintMs": 24,
+    "firstCanvasElementMs": 355
+  },
+  {
+    "version": "before",
+    "run": 3,
+    "domReadyMs": 16,
+    "firstContentfulPaintMs": 20,
+    "firstCanvasElementMs": 313
+  },
+  {
+    "version": "before",
+    "run": 4,
+    "domReadyMs": 16,
+    "firstContentfulPaintMs": 20,
+    "firstCanvasElementMs": 314
+  },
+  {
+    "version": "after",
+    "run": 4,
+    "domReadyMs": 18,
+    "firstContentfulPaintMs": 20,
+    "firstCanvasElementMs": 364
+  },
+  {
+    "version": "after",
+    "run": 5,
+    "domReadyMs": 17,
+    "firstContentfulPaintMs": 20,
+    "firstCanvasElementMs": 359
+  },
+  {
+    "version": "before",
+    "run": 5,
+    "domReadyMs": 14,
+    "firstContentfulPaintMs": 16,
+    "firstCanvasElementMs": 321
+  }
+]

@@ -1,0 +1,971 @@
+[
+  {
+    "url": "/",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/",
+        "overflow": 0,
+        "title": "SherpAI | Geospatial and energy-data studio",
+        "heading": "The spatial\nworkbench.",
+        "firstContentfulPaintMs": 108
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/work",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work",
+        "overflow": 0,
+        "title": "Selected work | SherpAI",
+        "heading": "Maps, models and the evidence behind them.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/map",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/map",
+        "overflow": 0,
+        "title": "MAP · Ann Arbor navigation | SherpAI",
+        "heading": "Map",
+        "firstContentfulPaintMs": 52
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/maps/realworld-simulation",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/maps/realworld-simulation",
+        "overflow": 0,
+        "title": "RealWorld Simulation | SherpAI",
+        "heading": "RealWorld Simulation",
+        "firstContentfulPaintMs": 48
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/a2-footprints",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/a2-footprints",
+        "overflow": 0,
+        "title": "A2 Building Footprints | SherpAI",
+        "heading": "A2 Building Footprints",
+        "firstContentfulPaintMs": 52
+      },
+      {
+        "path": "/local-tools/a2-footprints/ann_arbor",
+        "overflow": 0,
+        "title": "Ann Arbor Footprints",
+        "heading": null,
+        "firstContentfulPaintMs": 52
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/cv-scan-satellite",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/cv-scan-satellite",
+        "overflow": 0,
+        "title": "CV Scan Satellite | SherpAI",
+        "heading": "CV Scan Satellite",
+        "firstContentfulPaintMs": 44
+      },
+      {
+        "path": "/local-tools/cv-scan-satellite/",
+        "overflow": 0,
+        "title": "CV Scan Satellite | SherpAI",
+        "heading": "CV Scan Satellite",
+        "firstContentfulPaintMs": 80
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/thermalpredict-ai",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/thermalpredict-ai",
+        "overflow": 0,
+        "title": "ThermalPredict AI | SherpAI",
+        "heading": "ThermalPredict AI",
+        "firstContentfulPaintMs": 48
+      },
+      {
+        "path": "/local-tools/thermalpredict-ai/demo",
+        "overflow": 0,
+        "title": "ThermalPredict AI | SherpAI",
+        "heading": "Thermal prediction",
+        "firstContentfulPaintMs": 60
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/traffic-geoai",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/traffic-geoai",
+        "overflow": 0,
+        "title": "Traffic GeoAI | SherpAI",
+        "heading": "Traffic GeoAI",
+        "firstContentfulPaintMs": 48
+      },
+      {
+        "path": "/local-tools/traffic-geoai/traffic/",
+        "overflow": 0,
+        "title": "Traffic GeoAI | SherpAI",
+        "heading": "Traffic analysis",
+        "firstContentfulPaintMs": 124
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/ndc-data-explorer",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/ndc-data-explorer",
+        "overflow": 0,
+        "title": "NDC | SherpAI",
+        "heading": "NDC",
+        "firstContentfulPaintMs": 48
+      },
+      {
+        "path": "/local-tools/ndc-data-explorer/emissions-map",
+        "overflow": 0,
+        "title": "NDC Data Explorer Uganda",
+        "heading": "Uganda emissions map",
+        "firstContentfulPaintMs": 12
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/platform",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/platform",
+        "overflow": 0,
+        "title": "Footprint review preview | SherpAI",
+        "heading": "Review a building footprint.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/about",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/about",
+        "overflow": 0,
+        "title": "About | SherpAI",
+        "heading": "A founder-led geospatial studio.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/approach",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/approach",
+        "overflow": 0,
+        "title": "Approach | SherpAI",
+        "heading": "Make the evidence inspectable.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/capabilities",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/capabilities",
+        "overflow": 0,
+        "title": "Capabilities | SherpAI",
+        "heading": "What we can build with you.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/privacy",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/privacy",
+        "overflow": 0,
+        "title": "Privacy | SherpAI",
+        "heading": "Privacy notice",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/terms",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/terms",
+        "overflow": 0,
+        "title": "Terms of use | SherpAI",
+        "heading": "Terms of use",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/accessibility",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/accessibility",
+        "overflow": 0,
+        "title": "Accessibility | SherpAI",
+        "heading": "Accessibility",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/insights",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/insights",
+        "overflow": 0,
+        "title": "Insights | SherpAI",
+        "heading": "Field notes on spatial evidence.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/audiences/development",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/audiences/development",
+        "overflow": 0,
+        "title": "For development organizations | SherpAI",
+        "heading": "For development organizations",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/audiences/mapping",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/audiences/mapping",
+        "overflow": 0,
+        "title": "For mapping and GIS teams | SherpAI",
+        "heading": "For mapping and GIS teams",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/audiences/government",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/audiences/government",
+        "overflow": 0,
+        "title": "For government and energy agencies | SherpAI",
+        "heading": "For government and energy agencies",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/molokai-footprints",
+    "width": 1440,
+    "http": 404,
+    "frames": [
+      {
+        "path": "/work/molokai-footprints",
+        "overflow": 0,
+        "title": "SherpAI | Geospatial and energy-data studio",
+        "heading": "Page unavailable",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/ndc-data-explorer",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/ndc-data-explorer",
+        "overflow": 0,
+        "title": "Energy policy data explorer | SherpAI",
+        "heading": "Energy policy data explorer",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/thermalpredict-ai",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/thermalpredict-ai",
+        "overflow": 0,
+        "title": "RGB-to-thermal research | SherpAI",
+        "heading": "RGB-to-thermal research",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/cv-scan-satellite",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/cv-scan-satellite",
+        "overflow": 0,
+        "title": "Satellite scanning engine | SherpAI",
+        "heading": "Satellite scanning engine",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/ann-arbor-footprints",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/ann-arbor-footprints",
+        "overflow": 0,
+        "title": "Ann Arbor footprint workflow | SherpAI",
+        "heading": "Ann Arbor footprint workflow",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/traffic-routing",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/traffic-routing",
+        "overflow": 0,
+        "title": "Geotraffic AI | SherpAI",
+        "heading": "Geotraffic AI",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/solartrace",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/solartrace",
+        "overflow": 0,
+        "title": "SolarTrace | SherpAI",
+        "heading": "SolarTrace",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/insights/why-building-footprints-go-missing",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/insights/why-building-footprints-go-missing",
+        "overflow": 0,
+        "title": "Why building footprints go missing | SherpAI",
+        "heading": "Why building footprints go missing",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/insights/reading-energy-policy-targets",
+    "width": 1440,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/insights/reading-energy-policy-targets",
+        "overflow": 0,
+        "title": "Reading energy policy targets in national plans | SherpAI",
+        "heading": "Reading energy policy targets in national plans",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "axeViolations": [],
+    "pageErrors": []
+  },
+  {
+    "url": "/",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/",
+        "overflow": 0,
+        "title": "SherpAI | Geospatial and energy-data studio",
+        "heading": "The spatial workbench.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/work",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work",
+        "overflow": 0,
+        "title": "Selected work | SherpAI",
+        "heading": "Maps, models and the evidence behind them.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/map",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/map",
+        "overflow": 0,
+        "title": "MAP · Ann Arbor navigation | SherpAI",
+        "heading": "Map",
+        "firstContentfulPaintMs": 44
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/maps/realworld-simulation",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/maps/realworld-simulation",
+        "overflow": 0,
+        "title": "RealWorld Simulation | SherpAI",
+        "heading": "RealWorld Simulation",
+        "firstContentfulPaintMs": 44
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/a2-footprints",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/a2-footprints",
+        "overflow": 0,
+        "title": "A2 Building Footprints | SherpAI",
+        "heading": "A2 Building Footprints",
+        "firstContentfulPaintMs": 48
+      },
+      {
+        "path": "/local-tools/a2-footprints/ann_arbor",
+        "overflow": 0,
+        "title": "Ann Arbor Footprints",
+        "heading": null,
+        "firstContentfulPaintMs": 44
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/cv-scan-satellite",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/cv-scan-satellite",
+        "overflow": 0,
+        "title": "CV Scan Satellite | SherpAI",
+        "heading": "CV Scan Satellite",
+        "firstContentfulPaintMs": 48
+      },
+      {
+        "path": "/local-tools/cv-scan-satellite/",
+        "overflow": 0,
+        "title": "CV Scan Satellite | SherpAI",
+        "heading": "CV Scan Satellite",
+        "firstContentfulPaintMs": 88
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/thermalpredict-ai",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/thermalpredict-ai",
+        "overflow": 0,
+        "title": "ThermalPredict AI | SherpAI",
+        "heading": "ThermalPredict AI",
+        "firstContentfulPaintMs": 48
+      },
+      {
+        "path": "/local-tools/thermalpredict-ai/demo",
+        "overflow": 0,
+        "title": "ThermalPredict AI | SherpAI",
+        "heading": "Thermal prediction",
+        "firstContentfulPaintMs": 64
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/traffic-geoai",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/traffic-geoai",
+        "overflow": 0,
+        "title": "Traffic GeoAI | SherpAI",
+        "heading": "Traffic GeoAI",
+        "firstContentfulPaintMs": 48
+      },
+      {
+        "path": "/local-tools/traffic-geoai/traffic/",
+        "overflow": 0,
+        "title": "Traffic GeoAI | SherpAI",
+        "heading": "Traffic analysis",
+        "firstContentfulPaintMs": 124
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/tools/ndc-data-explorer",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/tools/ndc-data-explorer",
+        "overflow": 0,
+        "title": "NDC | SherpAI",
+        "heading": "NDC",
+        "firstContentfulPaintMs": 44
+      },
+      {
+        "path": "/local-tools/ndc-data-explorer/emissions-map",
+        "overflow": 0,
+        "title": "NDC Data Explorer Uganda",
+        "heading": "Uganda emissions map",
+        "firstContentfulPaintMs": 32
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/platform",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/platform",
+        "overflow": 0,
+        "title": "Footprint review preview | SherpAI",
+        "heading": "Review a building footprint.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/about",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/about",
+        "overflow": 0,
+        "title": "About | SherpAI",
+        "heading": "A founder-led geospatial studio.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/approach",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/approach",
+        "overflow": 0,
+        "title": "Approach | SherpAI",
+        "heading": "Make the evidence inspectable.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/capabilities",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/capabilities",
+        "overflow": 0,
+        "title": "Capabilities | SherpAI",
+        "heading": "What we can build with you.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/privacy",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/privacy",
+        "overflow": 0,
+        "title": "Privacy | SherpAI",
+        "heading": "Privacy notice",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/terms",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/terms",
+        "overflow": 0,
+        "title": "Terms of use | SherpAI",
+        "heading": "Terms of use",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/accessibility",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/accessibility",
+        "overflow": 0,
+        "title": "Accessibility | SherpAI",
+        "heading": "Accessibility",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/insights",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/insights",
+        "overflow": 0,
+        "title": "Insights | SherpAI",
+        "heading": "Field notes on spatial evidence.",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/audiences/development",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/audiences/development",
+        "overflow": 0,
+        "title": "For development organizations | SherpAI",
+        "heading": "For development organizations",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/audiences/mapping",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/audiences/mapping",
+        "overflow": 0,
+        "title": "For mapping and GIS teams | SherpAI",
+        "heading": "For mapping and GIS teams",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/audiences/government",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/audiences/government",
+        "overflow": 0,
+        "title": "For government and energy agencies | SherpAI",
+        "heading": "For government and energy agencies",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/molokai-footprints",
+    "width": 390,
+    "http": 404,
+    "frames": [
+      {
+        "path": "/work/molokai-footprints",
+        "overflow": 0,
+        "title": "SherpAI | Geospatial and energy-data studio",
+        "heading": "Page unavailable",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/ndc-data-explorer",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/ndc-data-explorer",
+        "overflow": 0,
+        "title": "Energy policy data explorer | SherpAI",
+        "heading": "Energy policy data explorer",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/thermalpredict-ai",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/thermalpredict-ai",
+        "overflow": 0,
+        "title": "RGB-to-thermal research | SherpAI",
+        "heading": "RGB-to-thermal research",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/cv-scan-satellite",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/cv-scan-satellite",
+        "overflow": 0,
+        "title": "Satellite scanning engine | SherpAI",
+        "heading": "Satellite scanning engine",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/ann-arbor-footprints",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/ann-arbor-footprints",
+        "overflow": 0,
+        "title": "Ann Arbor footprint workflow | SherpAI",
+        "heading": "Ann Arbor footprint workflow",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/traffic-routing",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/traffic-routing",
+        "overflow": 0,
+        "title": "Geotraffic AI | SherpAI",
+        "heading": "Geotraffic AI",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/work/solartrace",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/work/solartrace",
+        "overflow": 0,
+        "title": "SolarTrace | SherpAI",
+        "heading": "SolarTrace",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/insights/why-building-footprints-go-missing",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/insights/why-building-footprints-go-missing",
+        "overflow": 0,
+        "title": "Why building footprints go missing | SherpAI",
+        "heading": "Why building footprints go missing",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  },
+  {
+    "url": "/insights/reading-energy-policy-targets",
+    "width": 390,
+    "http": 200,
+    "frames": [
+      {
+        "path": "/insights/reading-energy-policy-targets",
+        "overflow": 0,
+        "title": "Reading energy policy targets in national plans | SherpAI",
+        "heading": "Reading energy policy targets in national plans",
+        "firstContentfulPaintMs": null
+      }
+    ],
+    "pageErrors": []
+  }
+]
