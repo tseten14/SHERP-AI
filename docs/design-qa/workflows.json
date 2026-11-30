@@ -1,0 +1,27 @@
+[
+ {
+  "id": "a2-footprints",
+  "desc": "Switch between review, layers and scan",
+  "result": "pass"
+ },
+ {
+  "id": "thermalpredict-ai",
+  "desc": "Submit RGB input to local thermal model and display prediction",
+  "result": "pass"
+ },
+ {
+  "id": "traffic-geoai",
+  "desc": "Switch route/radius, inspect coordinate presets",
+  "result": "pass"
+ },
+ {
+  "id": "cv-scan-satellite",
+  "desc": "Upload a repository image to the local SAM 3 model and toggle its detection overlay",
+  "result": "pass"
+ },
+ {
+  "id": "ndc-data-explorer",
+  "desc": "Change emissions year and sector, zoom map",
+  "result": "pass"
+ }
+]

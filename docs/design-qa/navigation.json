@@ -1,0 +1,17 @@
+[
+ {
+  "edition": "before",
+  "exercise": "Open Navigate within the map and locate route planner",
+  "result": "pass"
+ },
+ {
+  "edition": "after",
+  "exercise": "Open Navigate within the map and locate route planner",
+  "result": "pass"
+ },
+ {
+  "edition": "after",
+  "exercise": "Collapse and expand map controls, open switcher with Enter, tab, then Escape and restore focus",
+  "result": "pass"
+ }
+]

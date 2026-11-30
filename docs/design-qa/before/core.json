@@ -1,38 +1,5 @@
 [
  {
-  "url": "/",
-  "width": 390,
-  "status": 200,
-  "frames": [
-   {
-    "path": "/",
-    "title": "SherpAI | Geospatial and energy-data studio",
-    "heading": "Better maps start with evidence.",
-    "content": "Skip to content\nSherp\nAI\n\nGeospatial & energy-data studio\n\nBetter maps start with evidence.\n\nSherpAI helps government, development and GIS teams build",
-    "overflow": 0,
-    "domReadyMs": 135,
-    "domElements": 400
-   }
-  ]
- },
- {
-  "url": "/",
-  "width": 1440,
-  "status": 200,
-  "frames": [
-   {
-    "path": "/",
-    "title": "SherpAI | Geospatial and energy-data studio",
-    "heading": "Better maps start with evidence.",
-    "content": "Skip to content\nSherp\nAI\n\nGeospatial & energy-data studio\n\nBetter maps\nstart with evidence.\n\nSherpAI helps government, development and GIS teams build",
-    "overflow": 0,
-    "domReadyMs": 122,
-    "domElements": 400,
-    "findings": []
-   }
-  ]
- },
- {
   "url": "/work",
   "width": 390,
   "status": 200,
@@ -402,39 +369,6 @@
     "overflow": 0,
     "domReadyMs": 90,
     "domElements": 143
-   }
-  ]
- },
- {
-  "url": "/platform",
-  "width": 1440,
-  "status": 200,
-  "frames": [
-   {
-    "path": "/platform",
-    "title": "Footprint review preview | SherpAI",
-    "heading": "Review a building footprint.",
-    "content": "Skip to content\n\nInteractive preview\n\nReview a building footprint.\n\nCompare the reference and candidate layers, inspect a sample outline, then record ",
-    "overflow": 0,
-    "domReadyMs": 121,
-    "domElements": 182,
-    "findings": []
-   }
-  ]
- },
- {
-  "url": "/platform",
-  "width": 390,
-  "status": 200,
-  "frames": [
-   {
-    "path": "/platform",
-    "title": "Footprint review preview | SherpAI",
-    "heading": "Review a building footprint.",
-    "content": "Skip to content\n\nInteractive preview\n\nReview a building footprint.\n\nCompare the reference and candidate layers, inspect a sample outline, then record ",
-    "overflow": 0,
-    "domReadyMs": 34,
-    "domElements": 182
    }
   ]
  },
@@ -1070,6 +1004,72 @@
     "overflow": 0,
     "domReadyMs": 49,
     "domElements": 112
+   }
+  ]
+ },
+ {
+  "url": "/",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "Better maps start with evidence.",
+    "content": "Skip to content\nSherp\nAI\n\nGeospatial & energy-data studio\n\nBetter maps start with evidence.\n\nSherpAI helps government, development and GIS teams build",
+    "overflow": 0,
+    "domReadyMs": 150,
+    "domElements": 405
+   }
+  ]
+ },
+ {
+  "url": "/",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "Better maps start with evidence.",
+    "content": "Skip to content\nSherp\nAI\n\nGeospatial & energy-data studio\n\nBetter maps\nstart with evidence.\n\nSherpAI helps government, development and GIS teams build",
+    "overflow": 0,
+    "domReadyMs": 161,
+    "domElements": 405,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/platform",
+  "width": 1440,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/platform",
+    "title": "Footprint review preview | SherpAI",
+    "heading": "Review a building footprint.",
+    "content": "Skip to content\n\nInteractive preview\n\nReview a building footprint.\n\nCompare the reference and candidate layers, inspect a sample outline, then record ",
+    "overflow": 0,
+    "domReadyMs": 59,
+    "domElements": 187,
+    "findings": []
+   }
+  ]
+ },
+ {
+  "url": "/platform",
+  "width": 390,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/platform",
+    "title": "Footprint review preview | SherpAI",
+    "heading": "Review a building footprint.",
+    "content": "Skip to content\n\nInteractive preview\n\nReview a building footprint.\n\nCompare the reference and candidate layers, inspect a sample outline, then record ",
+    "overflow": 0,
+    "domReadyMs": 49,
+    "domElements": 187
    }
   ]
  }

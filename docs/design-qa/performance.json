@@ -1,0 +1,482 @@
+[
+ {
+  "edition": "after",
+  "path": "/",
+  "run": 1,
+  "domReadyMs": 72.80000001192093,
+  "firstContentfulPaint": 76,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/",
+  "run": 1,
+  "domReadyMs": 60.20000001788139,
+  "firstContentfulPaint": 72,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "before",
+  "path": "/",
+  "run": 2,
+  "domReadyMs": 55.19999998807907,
+  "firstContentfulPaint": 68,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/",
+  "run": 2,
+  "domReadyMs": 74.90000000596046,
+  "firstContentfulPaint": 80,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "after",
+  "path": "/",
+  "run": 3,
+  "domReadyMs": 89.2999999821186,
+  "firstContentfulPaint": 92,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/",
+  "run": 3,
+  "domReadyMs": 56.79999998211861,
+  "firstContentfulPaint": 68,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "before",
+  "path": "/",
+  "run": 4,
+  "domReadyMs": 51.099999994039536,
+  "firstContentfulPaint": 64,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/",
+  "run": 4,
+  "domReadyMs": 74.19999998807907,
+  "firstContentfulPaint": 80,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "after",
+  "path": "/",
+  "run": 5,
+  "domReadyMs": 86.7999999821186,
+  "firstContentfulPaint": 92,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/",
+  "run": 5,
+  "domReadyMs": 47.80000001192093,
+  "firstContentfulPaint": 60,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/work",
+  "run": 1,
+  "domReadyMs": 56.900000005960464,
+  "firstContentfulPaint": 64,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/work",
+  "run": 1,
+  "domReadyMs": 43.599999994039536,
+  "firstContentfulPaint": 48,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "before",
+  "path": "/work",
+  "run": 2,
+  "domReadyMs": 43.70000001788139,
+  "firstContentfulPaint": 48,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/work",
+  "run": 2,
+  "domReadyMs": 55.69999998807907,
+  "firstContentfulPaint": 60,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "after",
+  "path": "/work",
+  "run": 3,
+  "domReadyMs": 58,
+  "firstContentfulPaint": 64,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/work",
+  "run": 3,
+  "domReadyMs": 46.30000001192093,
+  "firstContentfulPaint": 52,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "before",
+  "path": "/work",
+  "run": 4,
+  "domReadyMs": 40.69999998807907,
+  "firstContentfulPaint": 48,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/work",
+  "run": 4,
+  "domReadyMs": 80.10000002384186,
+  "firstContentfulPaint": 88,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "after",
+  "path": "/work",
+  "run": 5,
+  "domReadyMs": 62.19999998807907,
+  "firstContentfulPaint": 68,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/work",
+  "run": 5,
+  "domReadyMs": 43.70000001788139,
+  "firstContentfulPaint": 48,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/platform",
+  "run": 1,
+  "domReadyMs": 51.900000005960464,
+  "firstContentfulPaint": 60,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/platform",
+  "run": 1,
+  "domReadyMs": 35.80000001192093,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "before",
+  "path": "/platform",
+  "run": 2,
+  "domReadyMs": 37,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/platform",
+  "run": 2,
+  "domReadyMs": 56.79999998211861,
+  "firstContentfulPaint": 64,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "after",
+  "path": "/platform",
+  "run": 3,
+  "domReadyMs": 53.400000005960464,
+  "firstContentfulPaint": 60,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/platform",
+  "run": 3,
+  "domReadyMs": 46.099999994039536,
+  "firstContentfulPaint": 52,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "before",
+  "path": "/platform",
+  "run": 4,
+  "domReadyMs": 38.5,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/platform",
+  "run": 4,
+  "domReadyMs": 51.5,
+  "firstContentfulPaint": 60,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "after",
+  "path": "/platform",
+  "run": 5,
+  "domReadyMs": 54,
+  "firstContentfulPaint": 60,
+  "stylesheetKB": 31
+ },
+ {
+  "edition": "before",
+  "path": "/platform",
+  "run": 5,
+  "domReadyMs": 35.099999994039536,
+  "firstContentfulPaint": 40,
+  "stylesheetKB": 25
+ },
+ {
+  "edition": "after",
+  "path": "/map",
+  "run": 1,
+  "domReadyMs": 31.80000001192093,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 115
+ },
+ {
+  "edition": "before",
+  "path": "/map",
+  "run": 1,
+  "domReadyMs": 31.900000005960464,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 110
+ },
+ {
+  "edition": "before",
+  "path": "/map",
+  "run": 2,
+  "domReadyMs": 45.60000002384186,
+  "firstContentfulPaint": 52,
+  "stylesheetKB": 110
+ },
+ {
+  "edition": "after",
+  "path": "/map",
+  "run": 2,
+  "domReadyMs": 30.599999994039536,
+  "firstContentfulPaint": 32,
+  "stylesheetKB": 115
+ },
+ {
+  "edition": "after",
+  "path": "/map",
+  "run": 3,
+  "domReadyMs": 28.900000005960464,
+  "firstContentfulPaint": 32,
+  "stylesheetKB": 115
+ },
+ {
+  "edition": "before",
+  "path": "/map",
+  "run": 3,
+  "domReadyMs": 30.099999994039536,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 110
+ },
+ {
+  "edition": "before",
+  "path": "/map",
+  "run": 4,
+  "domReadyMs": 30.899999976158142,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 110
+ },
+ {
+  "edition": "after",
+  "path": "/map",
+  "run": 4,
+  "domReadyMs": 36.599999994039536,
+  "firstContentfulPaint": 40,
+  "stylesheetKB": 115
+ },
+ {
+  "edition": "after",
+  "path": "/map",
+  "run": 5,
+  "domReadyMs": 31.400000005960464,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 115
+ },
+ {
+  "edition": "before",
+  "path": "/map",
+  "run": 5,
+  "domReadyMs": 30.80000001192093,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 110
+ },
+ {
+  "edition": "after",
+  "path": "/maps/realworld-simulation",
+  "run": 1,
+  "domReadyMs": 61.599999994039536,
+  "firstContentfulPaint": 64,
+  "stylesheetKB": 45
+ },
+ {
+  "edition": "before",
+  "path": "/maps/realworld-simulation",
+  "run": 1,
+  "domReadyMs": 32.400000005960464,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 37
+ },
+ {
+  "edition": "before",
+  "path": "/maps/realworld-simulation",
+  "run": 2,
+  "domReadyMs": 35.400000005960464,
+  "firstContentfulPaint": 40,
+  "stylesheetKB": 37
+ },
+ {
+  "edition": "after",
+  "path": "/maps/realworld-simulation",
+  "run": 2,
+  "domReadyMs": 32.599999994039536,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 45
+ },
+ {
+  "edition": "after",
+  "path": "/maps/realworld-simulation",
+  "run": 3,
+  "domReadyMs": 33.400000005960464,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 45
+ },
+ {
+  "edition": "before",
+  "path": "/maps/realworld-simulation",
+  "run": 3,
+  "domReadyMs": 30.900000005960464,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 37
+ },
+ {
+  "edition": "before",
+  "path": "/maps/realworld-simulation",
+  "run": 4,
+  "domReadyMs": 104.09999999403954,
+  "firstContentfulPaint": 108,
+  "stylesheetKB": 37
+ },
+ {
+  "edition": "after",
+  "path": "/maps/realworld-simulation",
+  "run": 4,
+  "domReadyMs": 33.5,
+  "firstContentfulPaint": 36,
+  "stylesheetKB": 45
+ },
+ {
+  "edition": "after",
+  "path": "/maps/realworld-simulation",
+  "run": 5,
+  "domReadyMs": 41.70000001788139,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 45
+ },
+ {
+  "edition": "before",
+  "path": "/maps/realworld-simulation",
+  "run": 5,
+  "domReadyMs": 30.5,
+  "firstContentfulPaint": 32,
+  "stylesheetKB": 37
+ },
+ {
+  "edition": "after",
+  "path": "/tools/thermalpredict-ai",
+  "run": 1,
+  "domReadyMs": 42.10000002384186,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 32
+ },
+ {
+  "edition": "before",
+  "path": "/tools/thermalpredict-ai",
+  "run": 1,
+  "domReadyMs": 44,
+  "firstContentfulPaint": 48,
+  "stylesheetKB": 26
+ },
+ {
+  "edition": "before",
+  "path": "/tools/thermalpredict-ai",
+  "run": 2,
+  "domReadyMs": 45,
+  "firstContentfulPaint": 48,
+  "stylesheetKB": 26
+ },
+ {
+  "edition": "after",
+  "path": "/tools/thermalpredict-ai",
+  "run": 2,
+  "domReadyMs": 39,
+  "firstContentfulPaint": 40,
+  "stylesheetKB": 32
+ },
+ {
+  "edition": "after",
+  "path": "/tools/thermalpredict-ai",
+  "run": 3,
+  "domReadyMs": 42.30000001192093,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 32
+ },
+ {
+  "edition": "before",
+  "path": "/tools/thermalpredict-ai",
+  "run": 3,
+  "domReadyMs": 42.60000002384186,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 26
+ },
+ {
+  "edition": "before",
+  "path": "/tools/thermalpredict-ai",
+  "run": 4,
+  "domReadyMs": 38.400000005960464,
+  "firstContentfulPaint": 40,
+  "stylesheetKB": 26
+ },
+ {
+  "edition": "after",
+  "path": "/tools/thermalpredict-ai",
+  "run": 4,
+  "domReadyMs": 42.30000001192093,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 32
+ },
+ {
+  "edition": "after",
+  "path": "/tools/thermalpredict-ai",
+  "run": 5,
+  "domReadyMs": 42,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 32
+ },
+ {
+  "edition": "before",
+  "path": "/tools/thermalpredict-ai",
+  "run": 5,
+  "domReadyMs": 40.5,
+  "firstContentfulPaint": 44,
+  "stylesheetKB": 26
+ }
+]

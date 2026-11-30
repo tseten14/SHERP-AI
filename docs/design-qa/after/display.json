@@ -1,0 +1,818 @@
+[
+ {
+  "url": "/work",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work",
+    "title": "Selected work | SherpAI",
+    "heading": "Maps, models and the evidence behind them.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nSELECTED WORK\n\nMaps, models and the evidence behind them.\n\nRead what each project set out t",
+    "overflow": 0,
+    "domReadyMs": 707,
+    "domElements": 269
+   }
+  ]
+ },
+ {
+  "url": "/",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "The spatial workbench.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nGEOSPATIAL ENGINEERING STUDIO\n\nThe spatial workbench.\n\nExplore street-level inventories, re",
+    "overflow": 0,
+    "domReadyMs": 734,
+    "domElements": 433
+   }
+  ]
+ },
+ {
+  "url": "/map",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/map",
+    "title": "MAP · Ann Arbor navigation | SherpAI",
+    "heading": "Map",
+    "content": "Skip to content\nMap\nWorkspaces\nExplore\nNavigate\nHide panel\n50 m\nMapLibre | OpenFreeMap · OpenMapTiles · © OpenStreetMap contributors | City objects · ",
+    "overflow": 0,
+    "domReadyMs": 177,
+    "domElements": 267
+   }
+  ]
+ },
+ {
+  "url": "/maps/realworld-simulation",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/maps/realworld-simulation",
+    "title": "RealWorld Simulation | SherpAI",
+    "heading": "RealWorld Simulation",
+    "content": "Skip to content\n◆\nHatcher Graduate Library\n▥\nShapiro Undergraduate Library\n←\nWorkspaces\nRealWorld Simulation\nHide panel\nRecenter\nFullscreen\nSCENE READ",
+    "overflow": 0,
+    "domReadyMs": 157,
+    "domElements": 234
+   }
+  ]
+ },
+ {
+  "url": "/tools/a2-footprints",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/a2-footprints",
+    "title": "A2 Building Footprints | SherpAI",
+    "heading": "A2 Building Footprints",
+    "content": "Skip to content\nWorkspaces\nA2 Building Footprints",
+    "overflow": 0,
+    "domReadyMs": 40,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/a2-footprints/ann_arbor",
+    "title": "Ann Arbor Footprints",
+    "content": "Sherp\nAI\n\nAnn Arbor Footprints\n\nScan\nReview\nLayers\nDatabase\nArcGIS\nDocs\nShow panel\nTools ›\nAgent ›\n\n1 km\nSource: Esri, Vantor, Earthstar Geographics, ",
+    "overflow": 0,
+    "domReadyMs": 59,
+    "domElements": 141
+   }
+  ]
+ },
+ {
+  "url": "/tools/cv-scan-satellite",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/cv-scan-satellite",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "CV Scan Satellite",
+    "content": "Skip to content\nWorkspaces\nCV Scan Satellite",
+    "overflow": 0,
+    "domReadyMs": 52,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/cv-scan-satellite/",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "Facade Mapper",
+    "content": "CV Scan Satellite\nFacade Mapper\nVenues\nFacade Mapper\nLocation\nDetection\nSPATIAL SELECTION\nMap\nSatellite\nGo\n+\n−\n Leaflet | © OSM\nImage analysis\nEntranc",
+    "overflow": 0,
+    "domReadyMs": 86,
+    "domElements": 218
+   }
+  ]
+ },
+ {
+  "url": "/tools/thermalpredict-ai",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/thermalpredict-ai",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "ThermalPredict AI",
+    "content": "Skip to content\nWorkspaces\nThermalPredict AI",
+    "overflow": 0,
+    "domReadyMs": 99,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/thermalpredict-ai/demo",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Thermal prediction",
+    "content": "ThermalPredict AI\n\nThermalGen Baseline\n\nThermal prediction\n\nUpload an RGB aerial image to generate a thermal prediction. Add a thermal image of the sa",
+    "overflow": 0,
+    "domReadyMs": 433,
+    "domElements": 57
+   }
+  ]
+ },
+ {
+  "url": "/tools/traffic-geoai",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/traffic-geoai",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic GeoAI",
+    "content": "Skip to content\nWorkspaces\nTraffic GeoAI",
+    "overflow": 0,
+    "domReadyMs": 512,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/traffic-geoai/traffic/",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic analysis",
+    "content": "Traffic GeoAI\nGeocoded Database\nTraffic analysis\nAnalysis mode\n\nRadius or driving route\n\nArea radius\nDriving route\nCENTER POINT\nLatitude\nLongitude\nCur",
+    "overflow": 0,
+    "domReadyMs": 982,
+    "domElements": 156
+   }
+  ]
+ },
+ {
+  "url": "/platform",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/platform",
+    "title": "Footprint review preview | SherpAI",
+    "heading": "Review a building footprint.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nINTERACTIVE PREVIEW\n\nReview a building footprint.\n\nCompare the reference and candidate laye",
+    "overflow": 0,
+    "domReadyMs": 428,
+    "domElements": 197
+   }
+  ]
+ },
+ {
+  "url": "/",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "The spatial workbench.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nGEOSPATIAL ENGINEERING STUDIO\n\nThe spatial workbench.\n\nExplore street-level inventories, re",
+    "overflow": 0,
+    "domReadyMs": 97,
+    "domElements": 433
+   }
+  ]
+ },
+ {
+  "url": "/work",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work",
+    "title": "Selected work | SherpAI",
+    "heading": "Maps, models and the evidence behind them.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nSELECTED WORK\n\nMaps, models and the evidence behind them.\n\nRead what each project set out t",
+    "overflow": 0,
+    "domReadyMs": 51,
+    "domElements": 269
+   }
+  ]
+ },
+ {
+  "url": "/tools/ndc-data-explorer",
+  "width": 320,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/ndc-data-explorer",
+    "title": "NDC | SherpAI",
+    "heading": "NDC",
+    "content": "Skip to content\nWorkspaces\nNDC",
+    "overflow": 0,
+    "domReadyMs": 1003,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/ndc-data-explorer/emissions-map",
+    "title": "NDC Data Explorer Uganda",
+    "heading": "Uganda emissions map",
+    "content": "Uganda emissions map\n\nGeolocated emission sources · 2025 · CO₂e 100-yr GWP · Climate TRACE\n\n2021\n2022\n2023\n2024\n2025\n\nSectors\n\nAgriculture\nTransportat",
+    "overflow": 0,
+    "domReadyMs": 959,
+    "domElements": 143
+   }
+  ]
+ },
+ {
+  "url": "/map",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/map",
+    "title": "MAP · Ann Arbor navigation | SherpAI",
+    "heading": "Map",
+    "content": "Skip to content\nSherpAI\nMap\nWorkspaces\nExplore\nNavigate\nHide panel\n50 m\nMapLibre | OpenFreeMap · OpenMapTiles · © OpenStreetMap contributors | City ob",
+    "overflow": 0,
+    "domReadyMs": 41,
+    "domElements": 267
+   }
+  ]
+ },
+ {
+  "url": "/maps/realworld-simulation",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/maps/realworld-simulation",
+    "title": "RealWorld Simulation | SherpAI",
+    "heading": "RealWorld Simulation",
+    "content": "Skip to content\n▥\nMason Hall\n▥\nHaven Hall\n▥\nHatcher Graduate Library\n▥\nHomer A. Neal Lab\n▥\nSamuel Trask Dana Natural Resources Building\n▥\nDepartment o",
+    "overflow": 0,
+    "domReadyMs": 63,
+    "domElements": 286
+   }
+  ]
+ },
+ {
+  "url": "/tools/a2-footprints",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/a2-footprints",
+    "title": "A2 Building Footprints | SherpAI",
+    "heading": "A2 Building Footprints",
+    "content": "Skip to content\nWorkspaces\nA2 Building Footprints",
+    "overflow": 0,
+    "domReadyMs": 41,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/a2-footprints/ann_arbor",
+    "title": "Ann Arbor Footprints",
+    "content": "Sherp\nAI\n\nAnn Arbor Footprints\n\nScan\nReview\nLayers\nDatabase\nArcGIS\nDocs\nShow panel\nTools ›\nAgent ›\n\n1 km\nSource: Esri, Vantor, Earthstar Geographics, ",
+    "overflow": 0,
+    "domReadyMs": 43,
+    "domElements": 148
+   }
+  ]
+ },
+ {
+  "url": "/tools/cv-scan-satellite",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/cv-scan-satellite",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "CV Scan Satellite",
+    "content": "Skip to content\nWorkspaces\nCV Scan Satellite",
+    "overflow": 0,
+    "domReadyMs": 51,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/cv-scan-satellite/",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "Facade Mapper",
+    "content": "CV Scan Satellite\nFacade Mapper\nVenues\nFacade Mapper\nLocation\nDetection\nEntrance detection\nSPATIAL SELECTION\nMap\nSatellite\nGo\n+\n−\n Leaflet | © OSM\nIma",
+    "overflow": 0,
+    "domReadyMs": 83,
+    "domElements": 221
+   }
+  ]
+ },
+ {
+  "url": "/tools/thermalpredict-ai",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/thermalpredict-ai",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "ThermalPredict AI",
+    "content": "Skip to content\nWorkspaces\nThermalPredict AI",
+    "overflow": 0,
+    "domReadyMs": 63,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/thermalpredict-ai/demo",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Thermal prediction",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\n\nThermalGen Baseline\n\nThermal prediction\n\nUpload an RGB aerial image to generate a thermal predi",
+    "overflow": 0,
+    "domReadyMs": 85,
+    "domElements": 57
+   }
+  ]
+ },
+ {
+  "url": "/tools/traffic-geoai",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/traffic-geoai",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic GeoAI",
+    "content": "Skip to content\nWorkspaces\nTraffic GeoAI",
+    "overflow": 0,
+    "domReadyMs": 42,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/traffic-geoai/traffic/",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic analysis",
+    "content": "Traffic GeoAI\nGeocoded Database\nTraffic analysis\nAnalysis mode\n\nRadius or driving route\n\nArea radius\nDriving route\nCENTER POINT\nLatitude\nLongitude\nCur",
+    "overflow": 0,
+    "domReadyMs": 135,
+    "domElements": 156
+   }
+  ]
+ },
+ {
+  "url": "/platform",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/platform",
+    "title": "Footprint review preview | SherpAI",
+    "heading": "Review a building footprint.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nINTERACTIVE PREVIEW\n\nReview a building footprint.\n\nCompare the reference and candidate laye",
+    "overflow": 0,
+    "domReadyMs": 68,
+    "domElements": 197
+   }
+  ]
+ },
+ {
+  "url": "/",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "The spatial workbench.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nGEOSPATIAL ENGINEERING STUDIO\n\nThe spatial\nworkbench.\n\nExplore street-level inventories, re",
+    "overflow": 0,
+    "domReadyMs": 55,
+    "domElements": 433
+   }
+  ]
+ },
+ {
+  "url": "/tools/ndc-data-explorer",
+  "width": 768,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/ndc-data-explorer",
+    "title": "NDC | SherpAI",
+    "heading": "NDC",
+    "content": "Skip to content\nWorkspaces\nNDC",
+    "overflow": 0,
+    "domReadyMs": 77,
+    "domElements": 117
+   },
+   {
+    "path": "/local-tools/ndc-data-explorer/emissions-map",
+    "title": "NDC Data Explorer Uganda",
+    "heading": "Uganda emissions map",
+    "content": "Uganda emissions map\n\nGeolocated emission sources · 2025 · CO₂e 100-yr GWP · Climate TRACE\n\n2021\n2022\n2023\n2024\n2025\n\nSectors\n\nAgriculture\nTransportat",
+    "overflow": 0,
+    "domReadyMs": 107,
+    "domElements": 143
+   }
+  ]
+ },
+ {
+  "url": "/work",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work",
+    "title": "Selected work | SherpAI",
+    "heading": "Maps, models and the evidence behind them.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nSELECTED WORK\n\nMaps, models and the evidence behind them.\n\nRead what each project set out t",
+    "overflow": 0,
+    "domReadyMs": 89,
+    "domElements": 269
+   }
+  ]
+ },
+ {
+  "url": "/map",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/map",
+    "title": "MAP · Ann Arbor navigation | SherpAI",
+    "heading": "Map",
+    "content": "Skip to content\nSherpAI\nMap\nWorkspaces\nExplore\nNavigate\nHide panel\n50 m\nOpenFreeMap · OpenMapTiles · © OpenStreetMap contributors | City objects · © O",
+    "overflow": 0,
+    "domReadyMs": 103,
+    "domElements": 267
+   }
+  ]
+ },
+ {
+  "url": "/maps/realworld-simulation",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/maps/realworld-simulation",
+    "title": "RealWorld Simulation | SherpAI",
+    "heading": "RealWorld Simulation",
+    "content": "Skip to content\n▥\nMason Hall\n▥\nHaven Hall\n▥\nHatcher Graduate Library\n▥\nHomer A. Neal Lab\n▥\nSchool of Kinesiology Building\n▥\nSamuel Trask Dana Natural ",
+    "overflow": 0,
+    "domReadyMs": 99,
+    "domElements": 306
+   }
+  ]
+ },
+ {
+  "url": "/tools/a2-footprints",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/a2-footprints",
+    "title": "A2 Building Footprints | SherpAI",
+    "heading": "A2 Building Footprints",
+    "content": "Skip to content\nWorkspaces\nA2 Building Footprints",
+    "overflow": 0,
+    "domReadyMs": 73,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/a2-footprints/ann_arbor",
+    "title": "Ann Arbor Footprints",
+    "content": "Sherp\nAI\n\nAnn Arbor Footprints\n\nScan\nReview\nLayers\nDatabase\nArcGIS\nDocs\nHide panel\nEdit footprints: OFF\nScan one new cell after moving the map\nDetect ",
+    "overflow": 0,
+    "domReadyMs": 119,
+    "domElements": 141
+   }
+  ]
+ },
+ {
+  "url": "/tools/cv-scan-satellite",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/cv-scan-satellite",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "CV Scan Satellite",
+    "content": "Skip to content\nWorkspaces\nCV Scan Satellite",
+    "overflow": 0,
+    "domReadyMs": 102,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/cv-scan-satellite/",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "Facade Mapper",
+    "content": "CV Scan Satellite\nFacade Mapper\nVenues\nFacade Mapper\nLocation\nDetection\nEntrance detection\nSPATIAL SELECTION\nMap\nSatellite\nGo\n+\n−\n Leaflet | © OSM\nIma",
+    "overflow": 0,
+    "domReadyMs": 106,
+    "domElements": 225
+   }
+  ]
+ },
+ {
+  "url": "/tools/thermalpredict-ai",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/thermalpredict-ai",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "ThermalPredict AI",
+    "content": "Skip to content\nWorkspaces\nThermalPredict AI",
+    "overflow": 0,
+    "domReadyMs": 72,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/thermalpredict-ai/demo",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Thermal prediction",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\n\nThermalGen Baseline\n\nThermal prediction\n\nUpload an RGB aerial image to generate a thermal predi",
+    "overflow": 0,
+    "domReadyMs": 67,
+    "domElements": 57
+   }
+  ]
+ },
+ {
+  "url": "/tools/traffic-geoai",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/traffic-geoai",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic GeoAI",
+    "content": "Skip to content\nWorkspaces\nTraffic GeoAI",
+    "overflow": 0,
+    "domReadyMs": 70,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/traffic-geoai/traffic/",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic analysis",
+    "content": "Traffic GeoAI\nGeocoded Database\nTraffic analysis\nAnalysis mode\n\nRadius or driving route\n\nArea radius\nDriving route\nCENTER POINT\nLatitude\nLongitude\nCur",
+    "overflow": 0,
+    "domReadyMs": 184,
+    "domElements": 156
+   }
+  ]
+ },
+ {
+  "url": "/platform",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/platform",
+    "title": "Footprint review preview | SherpAI",
+    "heading": "Review a building footprint.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nINTERACTIVE PREVIEW\n\nReview a building footprint.\n\nCompare the reference and candidate laye",
+    "overflow": 0,
+    "domReadyMs": 120,
+    "domElements": 198
+   }
+  ]
+ },
+ {
+  "url": "/",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/",
+    "title": "SherpAI | Geospatial and energy-data studio",
+    "heading": "The spatial workbench.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nGEOSPATIAL ENGINEERING STUDIO\n\nThe spatial\nworkbench.\n\nExplore street-level inventories, re",
+    "overflow": 0,
+    "domReadyMs": 120,
+    "domElements": 434
+   }
+  ]
+ },
+ {
+  "url": "/work",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/work",
+    "title": "Selected work | SherpAI",
+    "heading": "Maps, models and the evidence behind them.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nSELECTED WORK\n\nMaps, models and the evidence behind them.\n\nRead what each project set out t",
+    "overflow": 0,
+    "domReadyMs": 57,
+    "domElements": 270
+   }
+  ]
+ },
+ {
+  "url": "/tools/ndc-data-explorer",
+  "width": 1280,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/ndc-data-explorer",
+    "title": "NDC | SherpAI",
+    "heading": "NDC",
+    "content": "Skip to content\nWorkspaces\nNDC",
+    "overflow": 0,
+    "domReadyMs": 244,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/ndc-data-explorer/emissions-map",
+    "title": "NDC Data Explorer Uganda",
+    "heading": "Uganda emissions map",
+    "content": "Uganda emissions map\n\nGeolocated emission sources · 2025 · CO₂e 100-yr GWP · Climate TRACE\n\n2021\n2022\n2023\n2024\n2025\n\nSectors\n\nAgriculture\nTransportat",
+    "overflow": 0,
+    "domReadyMs": 162,
+    "domElements": 141
+   }
+  ]
+ },
+ {
+  "url": "/map",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/map",
+    "title": "MAP · Ann Arbor navigation | SherpAI",
+    "heading": "Map",
+    "content": "Skip to content\nSherpAI\nMap\nWorkspaces\nExplore\nNavigate\nHide panel\n50 m\nOpenFreeMap · OpenMapTiles · © OpenStreetMap contributors | City objects · © O",
+    "overflow": 0,
+    "domReadyMs": 62,
+    "domElements": 268
+   }
+  ]
+ },
+ {
+  "url": "/maps/realworld-simulation",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/maps/realworld-simulation",
+    "title": "RealWorld Simulation | SherpAI",
+    "heading": "RealWorld Simulation",
+    "content": "Skip to content\n▥\nMason Hall\n▥\nHaven Hall\n▥\nHatcher Graduate Library\n▥\nHomer A. Neal Lab\n▥\nSchool of Kinesiology Building\n▥\nSamuel Trask Dana Natural ",
+    "overflow": 0,
+    "domReadyMs": 153,
+    "domElements": 307
+   }
+  ]
+ },
+ {
+  "url": "/tools/a2-footprints",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/a2-footprints",
+    "title": "A2 Building Footprints | SherpAI",
+    "heading": "A2 Building Footprints",
+    "content": "Skip to content\nWorkspaces\nA2 Building Footprints",
+    "overflow": 0,
+    "domReadyMs": 64,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/a2-footprints/ann_arbor",
+    "title": "Ann Arbor Footprints",
+    "content": "Sherp\nAI\n\nAnn Arbor Footprints\n\nScan\nReview\nLayers\nDatabase\nArcGIS\nDocs\nHide panel\nEdit footprints: OFF\nScan one new cell after moving the map\nDetect ",
+    "overflow": 0,
+    "domReadyMs": 66,
+    "domElements": 161
+   }
+  ]
+ },
+ {
+  "url": "/tools/cv-scan-satellite",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/cv-scan-satellite",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "CV Scan Satellite",
+    "content": "Skip to content\nWorkspaces\nCV Scan Satellite",
+    "overflow": 0,
+    "domReadyMs": 156,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/cv-scan-satellite/",
+    "title": "CV Scan Satellite | SherpAI",
+    "heading": "Facade Mapper",
+    "content": "CV Scan Satellite\nFacade Mapper\nVenues\nFacade Mapper\nLocation\nDetection\nEntrance detection\nSPATIAL SELECTION\nMap\nSatellite\nGo\n+\n−\n Leaflet | © OSM\nIma",
+    "overflow": 0,
+    "domReadyMs": 147,
+    "domElements": 245
+   }
+  ]
+ },
+ {
+  "url": "/tools/thermalpredict-ai",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/thermalpredict-ai",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "ThermalPredict AI",
+    "content": "Skip to content\nWorkspaces\nThermalPredict AI",
+    "overflow": 0,
+    "domReadyMs": 47,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/thermalpredict-ai/demo",
+    "title": "ThermalPredict AI | SherpAI",
+    "heading": "Thermal prediction",
+    "content": "ThermalPredict AI\nHome\nDemo\nDataset\nArchitecture\nDocs\n\nThermalGen Baseline\n\nThermal prediction\n\nUpload an RGB aerial image to generate a thermal predi",
+    "overflow": 0,
+    "domReadyMs": 60,
+    "domElements": 57
+   }
+  ]
+ },
+ {
+  "url": "/tools/traffic-geoai",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/traffic-geoai",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic GeoAI",
+    "content": "Skip to content\nWorkspaces\nTraffic GeoAI",
+    "overflow": 0,
+    "domReadyMs": 68,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/traffic-geoai/traffic/",
+    "title": "Traffic GeoAI | SherpAI",
+    "heading": "Traffic analysis",
+    "content": "Traffic GeoAI\nGeocoded Database\nTraffic analysis\nAnalysis mode\n\nRadius or driving route\n\nArea radius\nDriving route\nCENTER POINT\nLatitude\nLongitude\nCur",
+    "overflow": 0,
+    "domReadyMs": 141,
+    "domElements": 156
+   }
+  ]
+ },
+ {
+  "url": "/platform",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/platform",
+    "title": "Footprint review preview | SherpAI",
+    "heading": "Review a building footprint.",
+    "content": "Skip to content\nSherp\nAI\nWork\nInsights\nStudio\nWorkspace ↗\n\nINTERACTIVE PREVIEW\n\nReview a building footprint.\n\nCompare the reference and candidate laye",
+    "overflow": 0,
+    "domReadyMs": 38,
+    "domElements": 198
+   }
+  ]
+ },
+ {
+  "url": "/tools/ndc-data-explorer",
+  "width": 2560,
+  "status": 200,
+  "frames": [
+   {
+    "path": "/tools/ndc-data-explorer",
+    "title": "NDC | SherpAI",
+    "heading": "NDC",
+    "content": "Skip to content\nWorkspaces\nNDC",
+    "overflow": 0,
+    "domReadyMs": 58,
+    "domElements": 118
+   },
+   {
+    "path": "/local-tools/ndc-data-explorer/emissions-map",
+    "title": "NDC Data Explorer Uganda",
+    "heading": "Uganda emissions map",
+    "content": "Uganda emissions map\n\nGeolocated emission sources · 2025 · CO₂e 100-yr GWP · Climate TRACE\n\n2021\n2022\n2023\n2024\n2025\n\nSectors\n\nAgriculture\nTransportat",
+    "overflow": 0,
+    "domReadyMs": 101,
+    "domElements": 141
+   }
+  ]
+ }
+]
