@@ -61,9 +61,12 @@ const allCompanions = [...mapCompanions, ndc, roadmate].map((app) => ({
 export type Companion = (typeof allCompanions)[number];
 
 // Analysis companions need the laptop dev stack (SAM 3, PostGIS, local iframes).
-// Vercel keeps map and simulation only unless explicitly re-enabled.
+// VERCEL is server-only; in client bundles it is undefined, so local dev still
+// enables tools via NODE_ENV === "development". Production builds stay off.
 export const analysisToolsEnabled =
-  process.env.SHERPAI_ENABLE_ANALYSIS === "1" || !process.env.VERCEL;
+  process.env.SHERPAI_ENABLE_ANALYSIS === "1" ||
+  process.env.NEXT_PUBLIC_ANALYSIS_TOOLS === "1" ||
+  (process.env.NODE_ENV === "development" && process.env.VERCEL !== "1");
 
 export const companions: readonly Companion[] = analysisToolsEnabled
   ? allCompanions
