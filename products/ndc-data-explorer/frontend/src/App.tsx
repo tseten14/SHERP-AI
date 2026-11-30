@@ -18,7 +18,6 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TopNav } from "@/components/TopNav";
-import { Footer } from "@/components/Footer";
 import { cn } from "@/lib/utils";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { useAppState, AppStateContext } from "@/hooks/use-app-state";
@@ -236,7 +235,6 @@ function ProtectedShell() {
             <div className="relative z-30 shrink-0">
               <ScrollToTopButton />
             </div>
-            <Footer />
           </div>
       </CockpitProvider>
     </AppStateContext.Provider>

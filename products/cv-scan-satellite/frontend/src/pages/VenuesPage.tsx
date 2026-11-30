@@ -221,18 +221,6 @@ const VenuesPage = () => {
           </div>
         </div>
       </section>
-
-      {/* Footer */}
-      <footer className="border-t border-border py-8 px-6">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <span className="text-xs text-muted-foreground font-mono">
-            GeoAI Entrance Detection System © 2026
-          </span>
-          <span className="text-xs text-muted-foreground font-mono">
-            GTFS data • Satellite + map views
-          </span>
-        </div>
-      </footer>
     </div>
   );
 };

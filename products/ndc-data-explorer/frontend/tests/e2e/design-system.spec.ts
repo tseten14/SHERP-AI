@@ -85,20 +85,18 @@ for (const width of [320, 390, 768, 1280, 1920]) {
       const layout = await page.evaluate(() => {
         const main = document.querySelector<HTMLElement>("#main-content")!;
         const header = document.querySelector("header[data-top-nav]")!.getBoundingClientRect();
-        const footer = document.querySelector("[data-app-footer]")!.getBoundingClientRect();
         const content = main.getBoundingClientRect();
         const clippedScrollAreas = Array.from(main.querySelectorAll<HTMLElement>("[data-radix-scroll-area-viewport]"))
           .filter((area) => area.clientWidth > 0 && area.scrollWidth > area.clientWidth + 1 && getComputedStyle(area).overflowX === "hidden")
           .map((area) => `${area.scrollWidth}px content in ${area.clientWidth}px scroll area`);
         return {
           headerBottom: header.bottom, mainTop: content.top, mainBottom: content.bottom,
-          footerTop: footer.top, footerBottom: footer.bottom,
           mainOverflow: main.scrollWidth - main.clientWidth, clippedScrollAreas,
         };
       });
       expect(layout.mainTop, route).toBeCloseTo(layout.headerBottom, 0);
-      expect(layout.mainBottom, route).toBeCloseTo(layout.footerTop, 0);
-      expect(layout.footerBottom, route).toBeCloseTo(900, 0);
+      await expect(page.getByRole("contentinfo"), route).toHaveCount(0);
+      expect(layout.mainBottom, route).toBeCloseTo(900, 0);
       if (layout.mainOverflow > 1) layoutProblems.push(`${route}: main overflows by ${layout.mainOverflow}px`);
       layoutProblems.push(...layout.clippedScrollAreas.map((issue) => `${route}: ${issue}`));
     }
@@ -159,7 +157,7 @@ test("saved theme preferences survive reload and the theme control remains keybo
   expect(results.violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(" ")).join(", ")}`)).toEqual([]);
 });
 
-test("short phone layouts keep content reachable and scrolling controls above the footer", async ({ page }) => {
+test("short phone layouts keep content reachable and scrolling controls inside the viewport", async ({ page }) => {
   await seedUgandaSession(page);
   await page.setViewportSize({ width: 320, height: 480 });
   await page.goto("/");
@@ -168,11 +166,10 @@ test("short phone layouts keep content reachable and scrolling controls above th
   await expect(guide).toBeInViewport();
   const backToTop = page.getByRole("button", { name: "Scroll back to top" });
   await expect(backToTop).toBeVisible();
-  const footer = await page.locator("[data-app-footer]").boundingBox();
   const button = await backToTop.boundingBox();
-  expect(button!.y + button!.height).toBeLessThanOrEqual(footer!.y - 15);
+  expect(button!.y + button!.height).toBeLessThanOrEqual(page.viewportSize()!.height - 15);
   await backToTop.click();
-  await expect(page.getByRole("heading", { name: /Climate evidence/ })).toBeInViewport();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeInViewport();
 
   await page.goto("/financial-flow");
   const unavailable = page.getByRole("heading", { name: "Financial records unavailable" });

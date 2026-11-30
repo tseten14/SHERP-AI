@@ -121,15 +121,13 @@ svg {
   color: var(--color-signal);
 }
 
-.header-inner nav,
-.footer-inner nav {
+.header-inner nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 1.45rem;
 }
 
 .header-inner nav a,
-.footer-inner nav a,
 .header-inner nav button.wordmark-link {
   color: inherit;
   display: inline-flex;
@@ -143,8 +141,7 @@ svg {
   font: inherit;
 }
 
-.header-inner nav a:hover,
-.footer-inner nav a:hover {
+.header-inner nav a:hover {
   text-decoration: underline;
 }
 
@@ -183,25 +180,6 @@ svg {
 }
 
 .muted {
-  color: var(--color-muted);
-}
-
-.site-footer {
-  border-top: 1px solid var(--color-line);
-  background: var(--color-surface);
-}
-
-.footer-inner {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1rem 2rem;
-  padding-block: 2rem;
-}
-
-.footer-inner p {
-  margin: 0.55rem 0 0;
   color: var(--color-muted);
 }
 

@@ -71,7 +71,8 @@ export default function Documentation() {
             </div>
             <p className="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-3xl">
               Plain-language help for every registered screen, plus maintained codebase and system design
-              guides for developers and integrators.
+              guides for developers and integrators. This explorer supports decisions. Official UN and
+              government submissions use separate systems.
             </p>
             <p className="text-xs sm:text-sm text-muted-foreground">
               New here? Start on <Link to="/" className="text-primary font-medium ">Home</Link>, then
@@ -456,9 +457,6 @@ export default function Documentation() {
           </div>
         </section>
 
-        <footer className="text-center text-[10px] text-muted-foreground border-t border-border pt-6">
-          Uganda NDC Data Explorer · Decision-support only · Not an official UN or government submission system
-        </footer>
           </TabsContent>
 
           <TabsContent value="system-design" className="mt-0 pb-12">

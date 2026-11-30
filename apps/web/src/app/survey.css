@@ -193,7 +193,6 @@ h2,
 .map-feature {
   gap: 1.5rem;
 }
-.site-footer,
 .source-panel {
   background: var(--color-raised);
 }

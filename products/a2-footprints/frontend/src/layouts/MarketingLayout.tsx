@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { SiteFooter } from "../components/sherp/SiteFooter";
 import { SiteHeader } from "../components/sherp/SiteHeader";
 
 export default function MarketingLayout({
@@ -18,7 +17,6 @@ export default function MarketingLayout({
       <main id="marketing-main" className="marketing-main" tabIndex={-1}>
         {children}
       </main>
-      <SiteFooter mapPath={mapPath} />
     </div>
   );
 }

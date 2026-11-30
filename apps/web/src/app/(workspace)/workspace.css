@@ -1,9 +1,6 @@
 body:has(.instrument-shell) {
   overflow: hidden;
 }
-body:has(.instrument-shell) > footer {
-  display: none;
-}
 .instrument-shell {
   display: grid;
   grid-template-rows: 42px minmax(0, 1fr);

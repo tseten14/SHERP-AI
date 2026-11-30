@@ -800,7 +800,7 @@
   main [data-radix-scroll-area-viewport] { height: auto !important; overflow: visible !important; }
   header[data-top-nav] nav, .scroll-top-btn, button:not([data-print-content]), [role="dialog"], [data-radix-popper-content-wrapper] { display: none !important; }
   [data-app-shell] > [aria-hidden="true"] { display: none !important; }
-  header[data-top-nav], footer { position: static !important; }
+  header[data-top-nav] { position: static !important; }
   main > div, main section, main article { break-inside: avoid-page; }
   main table { width: 100%; min-width: 0 !important; font-size: 10pt; }
   main table thead { display: table-header-group; }

@@ -7,7 +7,6 @@ import "./atlas.css";
 import "./survey.css";
 import { HomeHeader } from "@/components/home-header";
 import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
 import { pageMetadata, siteOrigin } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -38,7 +37,6 @@ export default function RootLayout({
         <main id="main" tabIndex={-1}>
           {children}
         </main>
-        <SiteFooter />
       </body>
     </html>
   );

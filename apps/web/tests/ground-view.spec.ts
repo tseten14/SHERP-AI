@@ -20,7 +20,7 @@ test("the workspace header and map fill the viewport at laptop and phone widths"
   ]) {
     await page.setViewportSize(viewport);
     await expect(page.locator("body > .site-header")).toBeHidden();
-    await expect(page.locator("body > .site-footer")).toBeHidden();
+    await expect(page.getByRole("contentinfo")).toHaveCount(0);
     await expect(toolbar).toBeVisible();
     const switcher = page.getByText("Workspaces", { exact: true });
     await switcher.click();

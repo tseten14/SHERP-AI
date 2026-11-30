@@ -19,7 +19,7 @@ export function CategoryPicker({ exercise, update }: WorkspaceProps) {
   return <Select label="Reporting category" value={exercise.activeCategory} onChange={e => update({ activeCategory: e.target.value })}>{exercise.selection.selectedCodes.map(code => <option value={code} key={code}>{code} · {nodes.find(n => n.code === code)?.label}</option>)}</Select>;
 }
 export function Footer({ back, onBack, next, onNext, disabled = false, children }: { back: string; onBack: () => void; next: string; onNext: () => void; disabled?: boolean; children?: ReactNode }) {
-  return <footer className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 sm:p-5"><Button variant="ghost" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />{back}</Button><div className="flex flex-wrap items-center gap-4"><span className="text-xs text-muted-foreground">{children}</span><Button className="h-11" onClick={onNext} disabled={disabled}>{next}<ArrowRight className="ml-2 h-4 w-4" /></Button></div></footer>;
+  return <div role="group" aria-label="Step navigation" className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-4 sm:p-5"><Button variant="ghost" onClick={onBack}><ArrowLeft className="mr-2 h-4 w-4" />{back}</Button><div className="flex flex-wrap items-center gap-4"><span className="text-xs text-muted-foreground">{children}</span><Button className="h-11" onClick={onNext} disabled={disabled}>{next}<ArrowRight className="ml-2 h-4 w-4" /></Button></div></div>;
 }
 
 /** Keep partial keystrokes local, so a year can be typed without mutating the calculation mid-edit. */
