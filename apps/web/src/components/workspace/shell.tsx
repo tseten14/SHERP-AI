@@ -4,6 +4,7 @@ import { Component, type ReactNode, useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Navigation from "@/app/map/client";
 import Simulation from "@/app/maps/realworld-simulation/client";
+import GamingSimulation from "@/app/maps/gaming-simulation/client";
 import { companions } from "@/lib/companion-apps";
 import { ThemeToggle } from "../theme-toggle";
 import { WorkspaceSwitcher } from "../workspace-switcher";
@@ -41,13 +42,19 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const navigate = activePath === "/map" && params.get("mode") === "navigate";
   const current = companions.find((item) => item.href === activePath);
   const simulator = "/maps/realworld-simulation";
+  const gaming = "/maps/gaming-simulation";
   const [visited, setVisited] = useState<string[]>([activePath]);
   const [geography, setGeography] = useState<GeographicView | null>(null);
   const state = useMemo(
     () => ({ activePath, geography, setGeography }),
     [activePath, geography],
   );
-  if (activePath !== "/map" && activePath !== simulator && !current)
+  if (
+    activePath !== "/map" &&
+    activePath !== simulator &&
+    activePath !== gaming &&
+    !current
+  )
     return children;
   if (!visited.includes(activePath)) setVisited([...visited, activePath]);
 
@@ -69,10 +76,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           ) : (
             <span className="instrument-title">
               {activePath === simulator
-                ? "RealWorld Simulation"
-                : navigate
-                  ? "Navigate"
-                  : "Explore Map"}
+                ? "Navigation Simulation"
+                : activePath === gaming
+                  ? "Roaming Simulation"
+                  : navigate
+                    ? "Navigate"
+                    : "Explore Map"}
             </span>
           )}
           <ThemeToggle />
@@ -90,6 +99,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   <Navigation />
                 ) : path === simulator ? (
                   <Simulation />
+                ) : path === gaming ? (
+                  <GamingSimulation />
                 ) : app ? (
                   <CompanionPane app={app} />
                 ) : null}

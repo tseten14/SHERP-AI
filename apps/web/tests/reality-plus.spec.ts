@@ -278,11 +278,6 @@ test("the default drive mounts all fourteen models and recovers a failed optiona
   await canvas.waitFor({ timeout: 45_000 });
   const handle = await canvas.elementHandle();
   const center = await canvas.getAttribute("data-scene-center");
-  expect(
-    await page
-      .getByRole("button", { name: "Car", exact: true })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
   const choice = page.getByRole("combobox", { name: "Player vehicle" });
   const ids = await choice
     .locator("option")
@@ -342,8 +337,6 @@ test("an unavailable regional terrain package falls back while the simulation st
   await expect(page.locator(".rw-credits")).toContainText(
     /Terrain Tiles elevation|Flat ground fallback/,
   );
-  await expect(
-    page.getByRole("button", { name: "Car", exact: true }),
-  ).toBeEnabled();
+  await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeEnabled();
   await expect(canvas).toHaveAttribute("data-player-model", "sedan");
 });

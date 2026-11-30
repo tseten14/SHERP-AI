@@ -216,7 +216,7 @@ test("independent world loads, supports flying, walking, driving and route playb
   await page.getByText("Workspaces", { exact: true }).click();
   await page
     .getByRole("navigation", { name: "Project workspace" })
-    .getByRole("link", { name: "RealWorld Simulation" })
+    .getByRole("link", { name: "Navigation Simulation" })
     .click();
   await expect(page).toHaveURL(pathname);
   const world = page
@@ -244,52 +244,11 @@ test("independent world loads, supports flying, walking, driving and route playb
       .first(),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Drone", exact: true }).click();
+  for (const name of ["Car", "Truck", "Drone", "Overview", "Navigate"])
+    await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeVisible();
   const cameraControl = page.getByTitle("Change camera (C)");
-  await expect(cameraControl).toHaveText("Follow");
-  await page.keyboard.press("KeyC");
-  await expect(cameraControl).toHaveText("Pilot view");
-  await page.keyboard.press("KeyC");
-  const starting = await world.getAttribute("data-coordinates");
-  await page.keyboard.down("KeyW");
-  await expect
-    .poll(() => world.getAttribute("data-coordinates"), { timeout: 10000 })
-    .not.toBe(starting);
-  await page.keyboard.up("KeyW");
-  await expect(page.getByText("m above ground")).toBeVisible();
-  const droneSpeed = page.getByRole("combobox", { name: "Drone speed" });
-  await droneSpeed.selectOption("2");
-  await droneSpeed.blur();
-  await page.keyboard.down("KeyW");
-  try {
-    await expect
-      .poll(async () =>
-        Number(await page.locator(".rw-meters strong").first().innerText()),
-      )
-      .toBeGreaterThan(55);
-  } finally {
-    await page.keyboard.up("KeyW");
-  }
-
-  await expect(page.getByRole("button", { name: "Walk", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Car", exact: true }).click();
-  const driveSpeed = page.getByRole("combobox", { name: "Car speed" });
-  await expect(driveSpeed).toHaveValue("1");
-  await driveSpeed.selectOption("2");
-  await driveSpeed.blur();
-
   await expect(cameraControl).toHaveText("Chase");
-  await page.keyboard.press("KeyC");
-  await expect(cameraControl).toHaveText("Overhead");
-  await page.keyboard.press("KeyC");
-  await expect(cameraControl).toHaveText("Driver view");
-  await page.keyboard.press("KeyC");
-  await expect(cameraControl).toHaveText("Chase");
-
-  await page.getByRole("button", { name: "Drone", exact: true }).click();
-  await expect(droneSpeed).toHaveValue("2");
-  await page.getByRole("button", { name: "Car", exact: true }).click();
-  await expect(driveSpeed).toHaveValue("2");
 
   // Mapped South State Street centreline alongside Michigan Union.
   const points: Journey["points"] = [
@@ -318,7 +277,6 @@ test("independent world loads, supports flying, walking, driving and route playb
   await page.route("**/api/map/route?*", (route) =>
     route.fulfill({ json: { routes: [journey] } }),
   );
-  await page.getByRole("button", { name: "Navigate", exact: true }).click();
   await expect(cameraControl).toHaveText("Chase");
   await page.getByLabel("Destination", { exact: true }).fill("Michigan Union");
   await page.getByRole("button", { name: "Search destination" }).click();
@@ -390,7 +348,7 @@ test("independent world loads, supports flying, walking, driving and route playb
     name: "Project workspace",
   });
   for (const [name, href] of [
-    ["RealWorld Simulation", pathname],
+    ["Navigation Simulation", pathname],
     ["A2 Building Footprints", "/tools/a2-footprints"],
     ["CV Scan Satellite", "/tools/cv-scan-satellite"],
     ["ThermalPredict AI", "/tools/thermalpredict-ai"],
@@ -401,7 +359,7 @@ test("independent world loads, supports flying, walking, driving and route playb
     await expect(link).not.toHaveAttribute("target", "_blank");
   }
   await destinations
-    .getByRole("link", { name: "RealWorld Simulation" })
+    .getByRole("link", { name: "Navigation Simulation" })
     .click();
   await expect(world).toHaveAttribute("data-ready", "true");
   await expect(
@@ -525,7 +483,6 @@ for (const scenario of ["solo", "lead-stop"] as const)
       await expect(
         page.getByText("Loading geographic layers…", { exact: true }),
       ).toBeHidden();
-      await page.getByRole("button", { name: "Navigate", exact: true }).click();
       for (const [label, point] of [
         ["Origin", points[0]],
         ["Destination", points[points.length - 1]],

@@ -214,7 +214,7 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
     await quality.selectOption("Balanced");
   }
   await expect(
-    page.getByRole("button", { name: "Car", exact: true }),
+    page.getByRole("combobox", { name: "Player vehicle" }),
   ).toBeEnabled();
   await page.unroute(asset);
   await quality.selectOption("Reality View");

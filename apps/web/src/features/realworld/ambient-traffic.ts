@@ -169,8 +169,8 @@ export class AmbientTraffic {
     this.signals.name = "Scenario signal aspects";
     this.group.add(this.signals);
     this.group.name = "Simulated street traffic";
-    for (const [mesh] of this.batches) {
-      mesh.castShadow = true;
+    for (const [mesh, , person] of this.batches) {
+      mesh.castShadow = !person && mesh !== this.lamps;
       mesh.count = 0;
       mesh.frustumCulled = false;
       this.group.add(mesh);

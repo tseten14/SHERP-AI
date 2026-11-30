@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
     ];
     // A document can visit every instrument without navigating away. Grant
     // just the origins required by configured tools and the map renderers.
-    const frameSources = new Set<string>();
+    const frameSources = new Set<string>(["'self'"]);
     const geolocationSources = new Set<string>(["self"]);
     for (const app of companions) {
       const url = companionUrl(app);
@@ -84,11 +84,37 @@ const nextConfig: NextConfig = {
         ) +
       "; frame-src " +
       ([...frameSources].join(" ") || "'none'");
+    const gamingPolicy = [
+      "default-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'",
+      `script-src 'self' 'unsafe-inline' https://unpkg.com${devScriptSource}`,
+      "style-src 'self' 'unsafe-inline' https://unpkg.com",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data: https://unpkg.com",
+      "media-src 'self' blob:",
+      "worker-src 'self' blob: https://unpkg.com",
+      "connect-src 'self' https: wss:",
+    ].join("; ");
     return [
       ...common,
+      ...["/gaming-simulation", "/gaming-simulation/:path*"].map((source) => ({
+        source,
+        headers: [
+          { key: "Content-Security-Policy", value: gamingPolicy },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(self)",
+          },
+        ],
+      })),
       ...[
         "/map",
         "/maps/realworld-simulation",
+        "/maps/gaming-simulation",
         ...companions.map((app) => app.href),
         "/map-runtime/:file*",
       ].map((source) => ({

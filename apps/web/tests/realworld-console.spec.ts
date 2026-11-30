@@ -65,7 +65,7 @@ test("traffic follows directed road connections and never connects across a grad
   expect(network.actors).toHaveLength(0);
 });
 
-test("control desk inspects mapped features, operates the drone and exports a recorded track", async ({
+test("control desk inspects mapped features, plans a route and exports a recorded track", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -89,20 +89,8 @@ test("control desk inspects mapped features, operates the drone and exports a re
     .getByRole("combobox", { name: "Moving vehicles", exact: true })
     .selectOption("2");
   await page.getByLabel("Simulated perception", { exact: true }).check();
-  await page.getByRole("button", { name: "Drone", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Camera", exact: true })
-    .selectOption("Pilot view");
-  await expect(page.getByTitle("Change camera (C)")).toHaveText("Pilot view");
-  await page.getByRole("button", { name: "Plot waypoints" }).click();
-  await page
-    .getByLabel("Add flight waypoint", { exact: true })
-    .fill("-83.738,42.277");
-  await page.getByLabel("Add flight waypoint", { exact: true }).press("Enter");
-  await page
-    .getByRole("button", { name: "-83.738,42.277", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Fly plan" }).click();
+  await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeVisible();
+  await expect(page.getByLabel("Destination", { exact: true })).toBeVisible();
   await page
     .getByRole("button", { name: "Pause simulation", exact: true })
     .click();
@@ -110,10 +98,6 @@ test("control desk inspects mapped features, operates the drone and exports a re
   await page.getByRole("button", { name: "Resume simulation" }).click();
   await page.getByText("Session recorder", { exact: true }).click();
   await page.getByRole("button", { name: "Record track", exact: true }).click();
-  await canvas.focus();
-  await page.keyboard.down("Space");
-  await expect(page.locator(".rw-run-state")).toHaveText(/Flying|Taking off/);
-  await page.keyboard.up("Space");
   await page.waitForTimeout(1200);
   await page.getByRole("button", { name: "Stop recording" }).click();
   const download = page.waitForEvent("download");
@@ -129,7 +113,7 @@ test("control desk inspects mapped features, operates the drone and exports a re
   expect(errors).toEqual([]);
 });
 
-test("phone opens with a usable viewport and can reach flight and inspector controls", async ({
+test("phone opens with a usable viewport and can reach the route planner", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -138,11 +122,9 @@ test("phone opens with a usable viewport and can reach flight and inspector cont
     timeout: 30000,
   });
   await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
-  await page.getByRole("button", { name: "Drone", exact: true }).click();
   await page.getByRole("button", { name: "Show panel" }).click();
-  await expect(
-    page.getByRole("button", { name: "Plot waypoints" }),
-  ).toBeVisible();
+  await expect(page.getByLabel("Destination", { exact: true })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeVisible();
   await page.getByRole("button", { name: "Hide panel" }).click();
   await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
   expect(
@@ -216,9 +198,7 @@ test("a graphics context loss can rebuild the simulation in the same workspace",
     timeout: 30000,
   });
   await expect(page.locator(".rw-shell").getByRole("alert")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Car", exact: true }),
-  ).toBeEnabled();
+  await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeEnabled();
 });
 
 test("changing the inspector width presents a painted frame in the same resize cycle", async ({

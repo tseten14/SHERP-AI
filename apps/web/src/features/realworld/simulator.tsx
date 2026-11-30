@@ -43,8 +43,6 @@ import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
 const start: Place = { at: campus, name: "Ann Arbor, Michigan" };
-const modes: Mode[] = ["Drive", "Drone", "Overview", "Navigate"];
-const modeLabel = (id: Mode) => (id === "Drive" ? "Car" : id);
 type ManualMode = "Drone" | "Drive";
 const movementRates = [0.5, 1, 1.5, 2];
 const guide: Record<Mode, string> = {
@@ -55,7 +53,7 @@ const guide: Record<Mode, string> = {
   Drive:
     "W/S to accelerate or reverse · A/D to steer · Space to brake · R to reset",
   Navigate:
-    "Choose start and destination, or pick a destination on the minimap",
+    "Choose a vehicle, a start, and a destination. The route follows mapped roads.",
 };
 const none: Coord[] = [];
 const radiusLabel = (value: number) =>
@@ -223,8 +221,8 @@ function SimulationDesk({
   }, [validation, world, overlays]);
   const [location, setLocation] = useState(initial.location),
     [activeName, setActiveName] = useState(initial.location.name);
-  const [radius, setRadius] = useState<Radius>(initial.radius),
-    [mode, setMode] = useState<Mode>("Drive");
+  const [radius, setRadius] = useState<Radius>(initial.radius);
+  const mode: Mode = "Navigate";
   const [graphics, setGraphics] = useState<Quality>("Balanced"),
     [details, setDetails] = useState(true);
   const [layers, setLayers] = useState(defaultLayers);
@@ -520,31 +518,6 @@ function SimulationDesk({
     });
   }
 
-  function chooseCar() {
-    if (vehicleId === "truck") setVehicleId("sedan");
-    chooseMode("Drive");
-  }
-
-  function chooseTruck() {
-    setVehicleId("truck");
-    chooseMode("Drive");
-  }
-
-  function chooseMode(next: Mode) {
-    if (next === mode) {
-      canvas.current?.focus({ preventScroll: true });
-      return;
-    }
-    session.finish();
-    setPlaying(false);
-    setEditingPlan(false);
-    setWaypoints([]);
-    setPlanStarted(false);
-    setMode(next);
-    if (next === "Navigate") setInspectorOpen(true);
-    canvas.current?.focus({ preventScroll: true });
-  }
-
   function changeEndpoint(value: Place, origin: boolean) {
     query.current?.abort();
     if (origin) setFrom(value);
@@ -634,7 +607,7 @@ function SimulationDesk({
       data-inspecting={inspect}
       data-render-profile={graphics}
       ref={shell}
-      aria-label="RealWorld Simulation"
+      aria-label="Navigation Simulation"
     >
       <canvas
         className="rw-world"
@@ -734,8 +707,16 @@ function SimulationDesk({
         data-capture-points={
           realityProfile(graphics) ? hud?.capture?.points : undefined
         }
-        data-player-model={mode === "Drive" ? hud?.vehicle?.model : undefined}
-        data-player-asset={mode === "Drive" ? hud?.vehicle?.asset : undefined}
+        data-player-model={
+          mode === "Drive" || mode === "Navigate"
+            ? hud?.vehicle?.model
+            : undefined
+        }
+        data-player-asset={
+          mode === "Drive" || mode === "Navigate"
+            ? hud?.vehicle?.asset
+            : undefined
+        }
         data-ready={!!world}
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
@@ -755,38 +736,8 @@ function SimulationDesk({
           >
             ← <span>Original map</span>
           </Link>
-          <h1>Simulation controls</h1>
+          <h1>Navigation</h1>
         </div>
-        <nav aria-label="Exploration modes" className="rw-modes">
-          {modes.flatMap((id) => {
-            const button = (
-              <button
-                key={id}
-                disabled={!world || fatal}
-                aria-pressed={
-                  id === "Drive"
-                    ? mode === "Drive" && vehicleId !== "truck"
-                    : mode === id
-                }
-                onClick={() => (id === "Drive" ? chooseCar() : chooseMode(id))}
-              >
-                {modeLabel(id)}
-              </button>
-            );
-            if (id !== "Drive") return [button];
-            return [
-              button,
-              <button
-                key="truck"
-                disabled={!world || fatal}
-                aria-pressed={mode === "Drive" && vehicleId === "truck"}
-                onClick={chooseTruck}
-              >
-                Truck
-              </button>,
-            ];
-          })}
-        </nav>
         <button
           type="button"
           className="rw-population-toggle"
@@ -885,7 +836,7 @@ function SimulationDesk({
               type="button"
               onClick={() => {
                 changeEndpoint({ at: selected.at, name: selected.name }, false);
-                chooseMode("Navigate");
+                setInspectorOpen(true);
                 setSelected(undefined);
               }}
             >
@@ -980,35 +931,6 @@ function SimulationDesk({
           <details className="rw-card rw-settings rw-scenario" open>
             <summary>Scenario controls</summary>
             <div>
-              {mode === "Drive" && (
-                <label className="rw-select-row">
-                  Vehicle
-                  <select
-                    aria-label="Player vehicle"
-                    value={vehicleId}
-                    onChange={(e) =>
-                      setVehicleId(e.target.value as typeof vehicleId)
-                    }
-                  >
-                    {playerVehicles.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {mode === "Drive" && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={audioOn}
-                    onChange={(e) => void toggleAudio(e.target.checked)}
-                  />{" "}
-                  Vehicle audio
-                </label>
-              )}
-              {audioIssue && <small role="status">{audioIssue}</small>}
               <label className="rw-select-row">
                 Solar date
                 <select
@@ -1183,9 +1105,35 @@ function SimulationDesk({
             )}
           </section>
         )}
-        {mode === "Navigate" && (
+        {world && (
           <section className="rw-card rw-navigation" aria-label="Route planner">
             <h2>Route planner</h2>
+            <label className="rw-select-row">
+              Vehicle
+              <select
+                aria-label="Player vehicle"
+                value={vehicleId}
+                disabled={!world || fatal}
+                onChange={(e) =>
+                  setVehicleId(e.target.value as typeof vehicleId)
+                }
+              >
+                {playerVehicles.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={audioOn}
+                onChange={(e) => void toggleAudio(e.target.checked)}
+              />{" "}
+              Vehicle audio
+            </label>
+            {audioIssue && <small role="status">{audioIssue}</small>}
             <LocationSearch
               label="Origin"
               placeholder={from?.name ?? "Current position"}
@@ -1561,7 +1509,7 @@ function SimulationDesk({
                 <label className="rw-movement-speed">
                   Speed
                   <select
-                    aria-label={modeLabel(mode) + " speed"}
+                    aria-label="Movement speed"
                     value={movementRate}
                     onChange={(event) => {
                       const value = Number(event.target.value);
@@ -1651,7 +1599,7 @@ function SimulationDesk({
 
       <div className="rw-bottom">
         <span className="rw-run-state">
-          {paused ? "Paused" : mode === "Drone" ? hud?.flightStatus : mode}
+          {paused ? "Paused" : "Navigation"}
         </span>
         {hud && (
           <span className="rw-readout-coords">

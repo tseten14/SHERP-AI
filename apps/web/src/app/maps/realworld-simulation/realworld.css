@@ -890,6 +890,9 @@
   border-color: var(--rw-accent);
   color: var(--rw-accent);
 }
+.rw-console .rw-navigation {
+  order: -1;
+}
 .rw-console .rw-rail {
   inset: var(--command-height) auto var(--status-height) 0;
   width: var(--rail-width);

@@ -216,6 +216,73 @@ function contactShadow() {
   return mesh;
 }
 
+/** Drawing-buffer controller. Starts near 2.4 million pixels and steps with frame time, the same budget Roaming Simulation uses. */
+class FrameQuality {
+  ratio = 1;
+  maxRatio = 1;
+  private minRatio = 1;
+  private samples: number[] = [];
+  private fast = 0;
+  private slow = 0;
+  private cooldown = 2;
+  private ready = false;
+
+  fit(width: number, height: number, ceiling: number, reset: boolean) {
+    const pixels = Math.max(1, width * height);
+    this.maxRatio = Math.min(ceiling, globalThis.devicePixelRatio || 1);
+    this.minRatio = Math.min(1, this.maxRatio);
+    const start = Math.max(
+      this.minRatio,
+      Math.min(this.maxRatio, 1.5, Math.sqrt(2_400_000 / pixels)),
+    );
+    if (!this.ready || reset) {
+      this.ratio = start;
+      this.samples = [];
+      this.fast = this.slow = 0;
+      this.cooldown = 2;
+      this.ready = true;
+    } else
+      this.ratio = Math.max(this.minRatio, Math.min(this.maxRatio, this.ratio));
+    return this.ratio;
+  }
+
+  relief() {
+    return this.maxRatio > 0 ? this.ratio / this.maxRatio : 1;
+  }
+
+  /** Returns true when the drawing buffer should be resized. */
+  update(seconds: number) {
+    if (seconds <= 0 || seconds > 0.25) {
+      this.samples = [];
+      this.cooldown = 2;
+      return false;
+    }
+    if ((this.cooldown -= seconds) > 0) return false;
+    this.samples.push(seconds);
+    const time = this.samples.reduce((sum, sample) => sum + sample, 0);
+    if (time < 1) return false;
+    const fps = this.samples.length / time;
+    this.samples = [];
+    const ratio = this.ratio;
+    this.slow = fps < 43 ? this.slow + 1 : 0;
+    const next = Math.min(this.maxRatio, ratio + 0.125);
+    this.fast = fps * (ratio / next) ** 2 > 45 ? this.fast + 1 : 0;
+    if (this.slow >= 2 && ratio > this.minRatio + 0.01) {
+      this.ratio = Math.max(this.minRatio, ratio - 0.125);
+      this.cooldown = 2;
+      this.fast = this.slow = 0;
+      return true;
+    }
+    if (this.fast >= 8 && ratio < this.maxRatio - 0.01) {
+      this.ratio = next;
+      this.cooldown = 3;
+      this.fast = this.slow = 0;
+      return true;
+    }
+    return false;
+  }
+}
+
 export class SceneView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -272,10 +339,8 @@ export class SceneView {
   };
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
-  private scale = 1;
   private lastDraw = 0;
-  private averageFrame = 16;
-  private lastAdapt = 0;
+  private readonly frame = new FrameQuality();
   private readonly path = groundSurface(11, 0.14);
   private readonly grass = groundSurface(9, 0.12);
   private readonly lighting = new MappedLighting();
@@ -460,19 +525,15 @@ export class SceneView {
     this.size();
   }
 
-  private size() {
+  private size(resetQuality = false) {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return false;
-    const pixelBudget =
-      this.graphics === "Sharp" || this.graphics === "Ultra"
-        ? 6500000
-        : 4200000;
-    const ratio =
-      Math.min(
-        quality[this.graphics].scale,
-        devicePixelRatio,
-        Math.sqrt(pixelBudget / (w * h)),
-      ) * this.scale;
+    const ratio = this.frame.fit(
+      w,
+      h,
+      quality[this.graphics].scale,
+      resetQuality,
+    );
     if (
       this.viewportWidth === w &&
       this.viewportHeight === h &&
@@ -507,9 +568,7 @@ export class SceneView {
       if (this.reality)
         this.reality.streetDetail.value = this.detailedStreet ? 1 : 0;
       this.refreshReality();
-      this.scale = 1;
-      this.averageFrame = 16;
-      this.size();
+      this.size(true);
     }
     const q = quality[graphics];
     const range =
@@ -885,6 +944,7 @@ export class SceneView {
   private uploadMeshes(budgetMs = 3, limit = 24) {
     const start = performance.now();
     for (let i = 0; i < limit && this.pendingMeshes.length; i++) {
+      if (i > 0 && performance.now() - start > budgetMs) break;
       const entry = this.pendingMeshes.pop()!;
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute(
@@ -913,8 +973,7 @@ export class SceneView {
       )
         mesh.layers.enable(reflectionLayer);
       mesh.name = entry.kind;
-      mesh.castShadow =
-        entry.kind.startsWith("walls") || entry.kind === "roofs";
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
       this.setVisible(mesh);
       this.landscape.add(mesh);
@@ -1223,22 +1282,17 @@ export class SceneView {
     if (this.closed) return;
     if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 1000)
       this.applyObserved();
+    if (this.pendingMeshes.length) this.uploadMeshes();
+    else if (!(this.retiring && this.awaitTerrain)) this.skyline.advance();
     if (this.retiring && this.awaitTerrain) {
-      const start = performance.now();
-      while (this.groundQueued() && performance.now() - start < 10)
-        this.uploadMeshes(3, 64);
       if (!this.groundQueued()) this.finishHandoff();
-    }
-    if (!(this.retiring && this.awaitTerrain)) {
-      if (this.pendingMeshes.length) this.uploadMeshes();
-      else this.skyline.advance();
-    }
-    if (this.retiring && !this.pendingMeshes.length) this.finishHandoff();
+    } else if (this.retiring && !this.pendingMeshes.length) this.finishHandoff();
     if (this.course) this.course.visible = this.sceneOverlays && !this.retiring;
     this.treeLayer?.animate(this.elapsed);
+    const relief = this.frame.relief();
     this.treeLayer?.update(
       this.camera,
-      quality[this.graphics].treeDetail * this.scale * this.scale,
+      quality[this.graphics].treeDetail * relief * relief,
       this.fog.far,
       performance.now(),
     );
@@ -1247,7 +1301,7 @@ export class SceneView {
       this.camera.position.x,
       this.camera.position.z,
       this.camera.position.y,
-      this.graphics === "Low" || this.scale <= 0.77,
+      this.graphics === "Low" || relief <= 0.77,
     );
     const scanActor = this.mode === "Drone" ? this.drone : this.vehicle;
     // Ego objects retain their world pose in first-person modes.
@@ -1286,26 +1340,7 @@ export class SceneView {
     const now = performance.now();
     const delta = now - this.lastDraw;
     this.lastDraw = now;
-    if (
-      (this.graphics === "Balanced" || realityProfile(this.graphics)) &&
-      delta > 4 &&
-      delta < 220
-    ) {
-      this.averageFrame += 0.035 * (delta - this.averageFrame);
-      if (now - this.lastAdapt > 2400) {
-        const next =
-          this.averageFrame > 31
-            ? Math.max(0.62, this.scale - 0.1)
-            : this.averageFrame < 18
-              ? Math.min(1, this.scale + 0.05)
-              : this.scale;
-        if (next !== this.scale) {
-          this.scale = next;
-          this.size();
-        }
-        this.lastAdapt = now;
-      }
-    }
+    if (delta > 4 && delta < 220 && this.frame.update(delta / 1000)) this.size();
     // Resizing WebGL clears its drawing buffer. Present only after the final size is set.
     this.lighting.update(
       this.camera.position,

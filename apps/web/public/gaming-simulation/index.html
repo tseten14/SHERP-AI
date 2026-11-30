@@ -1,0 +1,538 @@
+<!-- Tseten Sherpa — Roaming Simulation -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Roaming Simulation</title>
+<link rel="icon" href="favicon.ico" sizes="48x48" />
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+<link rel="manifest" href="site.webmanifest" />
+<meta name="theme-color" content="#1b2128" />
+<meta name="apple-mobile-web-app-title" content="Roaming Simulation" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
+<style>
+  :root {
+    --panel: hsl(182 37% 14% / 0.94);
+    --text: hsl(76 38% 95%);
+    --muted: hsl(140 13% 73%);
+    --accent: hsl(33 70% 69%);
+    --line: hsl(150 14% 34%);
+    --on-accent: #1a2a1b;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #213732; color: var(--text);
+    font-family: "Avenir Next", "Segoe UI", sans-serif; }
+  #world, #tags { position: absolute; inset: 0; }
+  #tags { pointer-events: none; overflow: hidden; z-index: 4; }
+  canvas { display: block; }
+  .hidden { display: none !important; }
+  kbd { background: rgba(255,255,255,0.14); color: var(--text); border-radius: 4px; padding: 0 5px;
+    font: 11px ui-monospace, monospace; }
+
+  /* Which screen is showing */
+  body:not([data-mode="street"]) .street-ui { display: none !important; }
+  body:not([data-mode="globe"]) .globe-ui { display: none !important; }
+  body:not([data-mode="loading"]):not([data-mode="boot"]) #loading { display: none; }
+
+  /* Floating tags */
+  .tag { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; align-items: center; gap: 6px;
+    padding: 5px 10px 5px 8px; border-radius: 999px; background: rgba(255,255,255,0.94); color: #22272e;
+    font-size: 13px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.25); will-change: transform, opacity; }
+  .tag::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px;
+    border: 5px solid transparent; border-bottom: 0; border-top-color: rgba(255,255,255,0.94); }
+  .tag .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .tag b { font-weight: 600; }
+  .tag small { display: none; color: #6b7480; font-size: 11px; }
+  .tag.close small { display: inline; }
+  .tag.street { background: rgba(30, 107, 69, 0.92); color: #fff; border-radius: 4px; padding: 4px 9px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+  .tag.street::after { border-top-color: rgba(30, 107, 69, 0.92); }
+
+  /* Street HUD */
+  #where { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 6;
+    background: var(--panel); border: 1px solid var(--line); padding: 8px 14px; border-radius: 4px; font-size: 13px; pointer-events: none;
+    display: flex; gap: 10px; align-items: baseline; white-space: nowrap; max-width: calc(100vw - 520px); overflow: hidden; }
+  #where span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  #labelmode { position: absolute; top: 14px; right: 14px; z-index: 6; display: flex; align-items: center; gap: 4px;
+    background: var(--panel); border: 1px solid var(--line); padding: 4px; border-radius: 4px; font-size: 13px; }
+  #labelmode .k { color: var(--muted); padding: 0 8px 0 10px; }
+  #labelmode button, .pill, #to-globe, #to-address, #online, #about-btn, .btn, .tbtn, #rw-modes button, .modes button, #globe-actions button, #search button {
+    border: 1px solid var(--line);
+    background: hsl(150 23% 15% / 0.92);
+    color: var(--text);
+    font: 600 13px/1.2 "Avenir Next", "Segoe UI", sans-serif;
+    border-radius: 4px;
+    min-height: 34px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  #labelmode button.on, #rw-modes button.on, .modes button.on, .btn {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: transparent;
+  }
+  #labelmode button:hover, .pill:hover, #to-globe:hover, .tbtn:hover, #rw-modes button:hover {
+    background: hsl(150 18% 22% / 0.95);
+  }
+  #labelmode button.on:hover, .modes button.on:hover, .btn:hover {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  #topleft { position: absolute; left: 14px; top: 14px; z-index: 6; display: flex; gap: 8px; align-items: center; }
+  #rw-modes { position: absolute; left: 14px; top: 52px; z-index: 7; display: flex; gap: 6px; flex-wrap: wrap; max-width: min(520px, calc(100vw - 28px)); }
+body[data-embed="shell"] :is(#help, #topleft, #labelmode, #rw-modes, #where, #attrib) {
+  display: none !important;
+}
+body[data-embed="shell"]:not([data-routing="1"]) #minimap {
+  display: none !important;
+}
+  #rw-modes button { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--panel); color: var(--text);
+    font: 12px system-ui; cursor: pointer; backdrop-filter: blur(6px); }
+  #rw-modes button.on { background: var(--accent); color: #fff; }
+  #to-globe { background: var(--panel); color: var(--text); border: 0; border-radius: 999px; padding: 6px 12px;
+    font: 12px system-ui; cursor: pointer; backdrop-filter: blur(6px); }
+  #fps { font-size: 11px; color: var(--muted); background: var(--panel); padding: 3px 8px; border-radius: 6px; pointer-events: none; }
+  #help { position: absolute; left: 14px; bottom: 14px; z-index: 6; font-size: 12px; color: hsl(76 38% 95%);
+    background: var(--panel); border: 1px solid var(--line); padding: 8px 12px; border-radius: 4px; line-height: 1.6; pointer-events: none; }
+  #minimap { position: absolute; right: 14px; bottom: 30px; width: 170px; height: 170px; z-index: 6; border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(255,255,255,0.85), 0 6px 18px rgba(0,0,0,0.4); }
+  #attrib { position: absolute; right: 10px; bottom: 6px; z-index: 6; font-size: 10.5px; color: var(--muted);
+    background: rgba(18, 22, 28, 0.55); padding: 1px 6px; border-radius: 4px; }
+  #attrib a { color: inherit; }
+  #card { position: absolute; left: 50%; bottom: 22px; z-index: 6; transform: translate(-50%, 16px); opacity: 0;
+    transition: opacity .2s, transform .2s; pointer-events: none; min-width: 240px; max-width: min(420px, calc(100vw - 420px));
+    background: rgba(255,255,255,0.96); color: #22272e; border-radius: 12px; padding: 12px 16px;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.3); font-size: 13px; }
+  #card.show { opacity: 1; transform: translate(-50%, 0); }
+  #card .cat { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+  #card .name { font-size: 18px; font-weight: 700; margin: 2px 0 6px; }
+  #card .row { color: #444c56; margin-top: 2px; }
+  #card .row span { display: inline-block; width: 64px; color: #8a929c; font-size: 11.5px; }
+  #card .photo { display: block; width: 100%; height: 130px; object-fit: cover; border-radius: 8px; margin-top: 8px; background: #e4e7eb; }
+  #card .credit { font-size: 10px; color: #8a929c; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #card .hint { font-size: 11.5px; color: #5b636d; margin-top: 3px; }
+  #card .hint kbd { background: #e4e7eb; color: #22272e; }
+  #card.show.has-photos { pointer-events: auto; cursor: pointer; }
+  #flash { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 7; opacity: 0;
+    transition: opacity .2s; background: var(--panel); padding: 6px 14px; border-radius: 8px; font-size: 13px; pointer-events: none; }
+  #flash.show { opacity: 1; }
+
+  /* Photo viewer */
+  #photos { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: rgba(10, 12, 16, 0.95); }
+  #ph-bar { display: flex; align-items: baseline; gap: 12px; padding: 14px 16px 10px; font-size: 16px; }
+  #ph-count { color: var(--muted); font-size: 13px; }
+  #ph-close { margin-left: auto; border: 0; border-radius: 999px; padding: 7px 14px; background: rgba(255,255,255,0.14);
+    color: var(--text); font: 13px system-ui; cursor: pointer; }
+  #ph-stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 0 64px; }
+  #ph-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+  #ph-prev, #ph-next { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0;
+    border-radius: 10px; background: rgba(255,255,255,0.12); color: #fff; font: 30px system-ui; cursor: pointer; }
+  #ph-prev { left: 10px; } #ph-next { right: 10px; }
+  #ph-credit { padding: 10px 16px 14px; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.5; }
+  #ph-credit a { color: inherit; }
+  body.touch #card .photo { height: 88px; }
+  @media (max-width: 720px) { #ph-stage { padding: 0 8px; } #ph-prev, #ph-next { background: rgba(0,0,0,0.45); } }
+
+  /* Click-to-play panel */
+  #intro, #loading { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; }
+  #intro { background: rgba(14, 18, 24, 0.55); backdrop-filter: blur(3px); }
+  .panel { background: hsl(182 37% 14% / 0.96); border: 1px solid var(--line); border-radius: 4px; padding: 26px 30px; max-width: 440px;
+    box-shadow: 0 16px 50px rgba(0,0,0,0.45); }
+  .panel h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -0.04em; }
+  .panel p { margin: 0 0 16px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .controls { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 20px; }
+  .controls span:nth-child(odd) { color: var(--muted); }
+  .btn { width: 100%; border: 0; border-radius: 4px; padding: 12px; font: 650 15px "Avenir Next", "Segoe UI", sans-serif; cursor: pointer;
+    background: var(--accent); color: var(--on-accent); }
+  #intro-links { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 14px; font-size: 13px; }
+  #intro-links button, #intro-links a { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none;
+    padding: 0; color: var(--muted); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  #intro-links button:hover, #intro-links a:hover { color: var(--text); }
+  #loading { background: #213732; flex-direction: column; gap: 14px; }
+  #loading .track { width: 260px; height: 6px; background: #333b45; border-radius: 3px; overflow: hidden; }
+  #loading-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  #loading-text { color: var(--muted); font-size: 14px; }
+
+  /* Globe */
+  #globe { position: absolute; inset: 0; z-index: 10; background: radial-gradient(ellipse at center, #1d2b45 0%, #0b1020 70%); }
+  .globe-ui { z-index: 12; }
+  #search-box { position: absolute; top: 14px; left: 14px; width: min(380px, calc(100vw - 112px)); }
+  #globe-about { position: absolute; top: 14px; right: 14px; }
+  #globe-about, #about-btn { background: var(--panel); color: var(--text); border: 0; border-radius: 999px; padding: 6px 12px;
+    font: 12px system-ui; cursor: pointer; backdrop-filter: blur(6px); }
+  #globe-about { padding: 9px 14px; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+  #globe-about, #about-btn, #about .row .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .gh { width: 14px; height: 14px; flex: none; }
+  #about .btn .gh { width: 18px; height: 18px; }
+
+  /* Other players */
+  #online { display: inline-flex; align-items: center; gap: 7px; background: var(--panel); color: var(--text); border: 0;
+    border-radius: 999px; padding: 6px 12px; font: 12px system-ui; cursor: pointer; backdrop-filter: blur(6px); }
+  #online .dot { width: 8px; height: 8px; border-radius: 50%; background: #8a929c; }
+  #online.on .dot { background: #3ecf6e; box-shadow: 0 0 0 3px rgba(62, 207, 110, 0.25); }
+  .ptag { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 999px; background: rgba(47, 127, 193, 0.92);
+    color: #fff; font: 600 12px system-ui; white-space: nowrap; pointer-events: none; }
+  body.touch #fps { display: none; }
+
+  /* Time and weather */
+  #conditions { position: absolute; left: 14px; top: 52px; z-index: 6; font-size: 11.5px; color: var(--text);
+    background: var(--panel); padding: 4px 10px; border-radius: 999px; pointer-events: none; backdrop-filter: blur(6px); }
+  .modes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+  .modes span { width: 64px; }
+  .modes button { border: 0; border-radius: 999px; padding: 5px 11px; background: rgba(255,255,255,0.1); color: var(--text);
+    font: 12.5px system-ui; cursor: pointer; }
+  .modes button.on { background: var(--accent); color: #fff; }
+  @media (max-width: 720px) { #conditions { top: 94px; } }
+  body.touch #card { top: 136px; }
+  @media (min-width: 721px) { body.touch #card { top: 92px; } }
+
+  #banner { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%) scale(0.9); z-index: 9; opacity: 0;
+    font: 900 64px system-ui; letter-spacing: 0.06em; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,0.6);
+    pointer-events: none; transition: opacity .25s, transform .25s; }
+  #banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #banner[data-kind="bust"] { color: #ff4d42; }
+  #banner[data-kind="escape"] { color: #4cd964; }
+
+  /* Name and character */
+  #profile { position: absolute; inset: 0; z-index: 38; display: flex; align-items: center; padding: 16px 6vw;
+    background: linear-gradient(90deg, rgba(14, 18, 24, 0.75), rgba(14, 18, 24, 0.1) 60%); }
+  #profile .panel { width: 340px; }
+  #profile label, #address label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  #profile input, #address input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border-radius: 4px;
+    border: 1px solid var(--line); background: hsl(150 23% 15% / 0.92); color: var(--text); font: 15px "Avenir Next", "Segoe UI", sans-serif; }
+  #address { position: absolute; inset: 0; z-index: 36; display: flex; align-items: center; justify-content: center;
+    background: rgba(14, 18, 24, 0.55); backdrop-filter: blur(3px); padding: 16px; }
+  #address .panel { width: min(440px, 100%); }
+  #address-status { min-height: 1.2em; margin: -6px 0 12px; color: var(--muted); font-size: 13px; }
+  #address-status:empty { display: none; }
+  #address-cancel { width: 100%; margin-top: 8px; border: 1px solid var(--line); border-radius: 4px; background: transparent;
+    color: var(--text); min-height: 34px; font: 600 13px "Avenir Next", "Segoe UI", sans-serif; cursor: pointer; }
+  #profile-look { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+  #profile-look button { flex: 1; border: 0; border-radius: 10px; padding: 11px; background: rgba(255,255,255,0.1);
+    color: var(--text); font: 600 14px system-ui; cursor: pointer; }
+  #profile-look button.on { background: #fff; color: #22272e; }
+  @media (max-width: 720px) {
+    #profile { align-items: flex-start; justify-content: center; padding-top: 70px;
+      background: linear-gradient(180deg, rgba(14, 18, 24, 0.8), rgba(14, 18, 24, 0.1) 70%); }
+  }
+  #about-profile { background: rgba(255,255,255,0.12); color: var(--text); margin-bottom: 10px; }
+
+  /* About */
+  #about { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+    background: rgba(14, 18, 24, 0.6); backdrop-filter: blur(3px); padding: 16px; }
+  #about .panel { max-height: calc(100vh - 32px); overflow: auto; }
+  #about .credits { font-size: 12px; color: var(--muted); line-height: 1.6; margin: 0 0 18px; }
+  #about a { color: var(--text); }
+  #about .row { display: flex; gap: 10px; }
+  #about .row .btn { flex: 1; text-decoration: none; text-align: center; box-sizing: border-box; }
+  #about-close { background: rgba(255,255,255,0.12); color: var(--text); }
+  #search { display: flex; background: rgba(255,255,255,0.97); border-radius: 12px; box-shadow: 0 6px 22px rgba(0,0,0,0.3); overflow: hidden; }
+  #search input { flex: 1; border: 0; padding: 12px 14px; font: 15px system-ui; outline: none; color: #22272e; background: transparent; min-width: 0; }
+  #search button { border: 0; background: var(--accent); color: #fff; font: 600 14px system-ui; padding: 0 16px; cursor: pointer; }
+  #results { margin-top: 6px; background: rgba(255,255,255,0.97); border-radius: 12px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,0.3); }
+  #results:empty { display: none; }
+  #results button { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid #eceef1; background: transparent;
+    padding: 10px 14px; font: 13px system-ui; color: #22272e; cursor: pointer; }
+  #results button:first-child { border-top: 0; }
+  #results button:hover { background: #f3f5f8; }
+  #results .msg { padding: 10px 14px; font: 13px system-ui; color: #5b636d; }
+  #search-credit { margin-top: 4px; font-size: 10.5px; color: rgba(255,255,255,0.7); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+  #pin { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -22px 0 0 -11px; pointer-events: none; }
+  #pin::before { content: ''; position: absolute; inset: 0; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: var(--accent); box-shadow: 0 2px 6px rgba(0,0,0,0.4); border: 2px solid #fff; }
+  #globe-actions { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; gap: 10px; }
+  #walk, #globe-back, #drive-to { border: 0; border-radius: 4px; padding: 12px 22px; font: 650 15px "Avenir Next", "Segoe UI", sans-serif; cursor: pointer; }
+  #walk, #drive-to { background: var(--accent); color: var(--on-accent); }
+  #globe-back { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+  #nav { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 7; width: min(440px, calc(100vw - 32px));
+    background: hsl(182 37% 14% / 0.94); border: 1px solid var(--line); border-radius: 4px; color: var(--text); overflow: hidden; }
+  #nav .nav-close { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; color: rgba(255,255,255,0.7);
+    font-size: 20px; cursor: pointer; line-height: 1; padding: 2px 6px; }
+  #nav .nav-main { display: flex; align-items: center; gap: 12px; padding: 10px 34px 8px 12px; }
+  #nav .nav-arrow { display: flex; flex-direction: column; align-items: center; min-width: 64px; }
+  #nav .nav-arrow em { font-style: normal; font: 700 17px system-ui; margin-top: 2px; }
+  #nav .nav-text b { display: block; font: 600 16px/1.3 system-ui; }
+  #nav .nav-text span { display: block; color: rgba(255,255,255,0.75); font-size: 13px; }
+  #nav .nav-text .nav-exit { display: inline-block; margin-top: 5px; background: #fff; color: #10402f; font: 800 11px system-ui;
+    padding: 2px 6px; border-radius: 3px; letter-spacing: 0.04em; }
+  #nav .nav-lanes { display: flex; justify-content: center; gap: 4px; padding: 4px 10px 8px; background: rgba(0,0,0,0.18); }
+  #nav .nav-lanes span { opacity: 0.32; display: flex; border-right: 1px dashed rgba(255,255,255,0.35); padding-right: 4px; }
+  #nav .nav-lanes span:last-child { border-right: 0; }
+  #nav .nav-lanes span.on { opacity: 1; }
+  #nav .nav-foot { font-size: 12.5px; color: rgba(255,255,255,0.8); padding: 6px 12px 8px; background: rgba(0,0,0,0.22); }
+  #nav .nav-off { font-size: 12.5px; padding: 5px 12px; background: #b3412c; }
+  #nav .nav-credit { font-size: 9.5px; color: rgba(255,255,255,0.55); padding: 0 12px 5px; background: rgba(0,0,0,0.22); }
+  #nav .nav-credit a { color: inherit; }
+  #walk.dim { background: #3b4450; color: #d6dbe0; }
+  #globe-back { background: rgba(255,255,255,0.95); color: #22272e; }
+
+  @media (max-width: 720px) { #help { display: none; } #card { max-width: calc(100vw - 32px); } #where { max-width: calc(100vw - 28px); top: 56px; } #nav { top: 98px; } }
+
+  /* Touch controls (body.touch, see js/touch.js) */
+  #world canvas { touch-action: none; }
+  #touch-ui { display: none; }
+  body.touch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body.touch #touch-ui { display: block; }
+  body.touch #help, body.touch #labelmode .k, body.touch #to-globe kbd { display: none; }
+  #stick { position: absolute; left: 0; top: 0; width: 112px; height: 112px; margin: -56px 0 0 -56px; z-index: 6;
+    border-radius: 50%; background: rgba(18, 22, 28, 0.25); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.6);
+    opacity: 0.65; pointer-events: none; transition: opacity .15s; }
+  #stick.active { opacity: 1; }
+  #stick.sprint { box-shadow: inset 0 0 0 3px var(--accent); }
+  #stick.sprint #stick-knob { background: var(--accent); }
+  #stick-knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+    background: rgba(255,255,255,0.92); box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+  .tbtn { position: absolute; z-index: 6; border: 0; border-radius: 50%; background: var(--panel); color: var(--text);
+    font: 600 13px system-ui; backdrop-filter: blur(6px); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35);
+    touch-action: none; -webkit-tap-highlight-color: transparent; }
+  .tbtn:active { background: rgba(255,255,255,0.3); }
+  #btn-jump { right: 22px; bottom: 58px; width: 74px; height: 74px; }
+  body.driving #btn-jump { font-size: 11px; }
+  body.stick-right #btn-jump { right: auto; left: 22px; }
+  #btn-boost { display: none; right: 108px; bottom: 40px; width: 62px; height: 62px; font-weight: 800; color: #6fd3ff; }
+  body.driving #btn-boost { display: block; }
+  body.stick-right #btn-boost { right: auto; left: 108px; }
+  #vehicle-btns { position: absolute; right: 18px; bottom: 146px; z-index: 6; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  body.stick-right #vehicle-btns { right: auto; left: 18px; align-items: flex-start; }
+  @media (max-height: 500px) {  /* landscape phones: a row beside Jump instead of a stack */
+    #vehicle-btns { flex-direction: row-reverse; right: 108px; bottom: 70px; align-items: center; }
+    body.stick-right #vehicle-btns { flex-direction: row; right: auto; left: 108px; }
+  }
+  #vehicle-btns button { border: 1px solid var(--line); border-radius: 4px; padding: 8px 14px; background: var(--panel); color: var(--text);
+    font: 650 13px "Avenir Next", "Segoe UI", sans-serif; touch-action: manipulation; }
+  #btn-use { background: var(--accent) !important; color: var(--on-accent) !important; border-color: transparent !important; }
+  body.driving #btn-car, body.driving #btn-bike { display: none; }
+  #btn-horn, #btn-rear { display: none; }
+  body.driving #btn-horn, body.driving #btn-rear { display: block; }
+  #drive-hint { position: absolute; left: 50%; bottom: 210px; transform: translateX(-50%); z-index: 6; opacity: 0;
+    transition: opacity .15s; background: var(--panel); padding: 7px 14px; border-radius: 999px; font-size: 13px;
+    pointer-events: none; white-space: nowrap; backdrop-filter: blur(6px); }
+  #drive-hint.show { opacity: 1; }
+  #arcade { position: absolute; left: 14px; bottom: 96px; z-index: 6; display: none; pointer-events: none; width: 210px; }
+  #arcade.show { display: block; }
+  #event-pop { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); z-index: 8; text-align: center; pointer-events: none;
+    opacity: 0; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+  #event-pop.show { animation: ev-pop 2.6s ease-out forwards; }
+  #event-pop .t { font: 800 20px system-ui; letter-spacing: 0.12em; color: #ffd84a; }
+  #event-pop .v b { font: 900 64px system-ui; font-variant-numeric: tabular-nums; }
+  #event-pop .v small { font: 700 18px system-ui; margin-left: 6px; }
+  #event-pop .s { font: 700 15px system-ui; color: #dfe7ee; }
+  @keyframes ev-pop { 0% { opacity: 0; transform: translateX(-50%) scale(1.25); } 8% { opacity: 1; transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+  #race { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 7; display: none; gap: 14px; align-items: center;
+    background: rgba(18, 22, 28, 0.85); border-radius: 12px; padding: 7px 16px; font: 700 14px system-ui; pointer-events: none; white-space: nowrap; }
+  #race.show { display: flex; }
+  #race b { color: #ff8a2a; letter-spacing: 0.1em; }
+  #race .pos { font: 900 24px system-ui; }
+  #race .pos small { font-size: 13px; color: var(--muted); }
+  #race .best { color: var(--muted); font-weight: 600; }
+  body.racing #where, body.racing #nav { display: none; }
+  body.racing #race { top: 14px; }
+  body.touch.racing #race { top: 56px; }
+  #arcade .sp { background: var(--panel); border-radius: 10px 10px 0 0; padding: 6px 12px 4px; }
+  #arcade .sp small { display: block; font: 700 9.5px system-ui; letter-spacing: 0.12em; color: var(--muted); }
+  #arcade .sp b { font: 800 22px system-ui; font-variant-numeric: tabular-nums; }
+  #arcade .nitro { height: 9px; background: rgba(18,22,28,0.72); border-radius: 0 0 10px 10px; padding: 0 12px 7px; }
+  #arcade .nitro i { display: block; height: 6px; width: 0; border-radius: 3px; background: linear-gradient(90deg, #2a7de8, #6fd3ff); transition: width .15s; }
+  #arcade.boost .nitro i { background: linear-gradient(90deg, #6fd3ff, #fff); box-shadow: 0 0 10px #6fd3ff; }
+  #arcade .flat-tag { display: none; margin-top: 6px; background: #b3412c; color: #fff; font: 800 11px system-ui; padding: 3px 8px; border-radius: 6px; width: fit-content; }
+  #arcade.flat .flat-tag { display: block; }
+  #sp-pops { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+  #sp-pops .pop { font: 800 14px system-ui; color: #ffd84a; text-shadow: 0 1px 3px rgba(0,0,0,0.8); animation: sp-pop 1.8s ease-out forwards; }
+  #sp-pops .pop.live { animation: none; color: #7fe3ff; }
+  #sp-pops .pop.live.done { animation: sp-pop 1.2s ease-out forwards; }
+  @keyframes sp-pop { 0% { transform: translateX(-8px); opacity: 0; } 10% { transform: none; opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+  body.driving #help { display: none; }
+  body.touch #arcade { bottom: auto; top: 150px; left: 12px; width: 170px; }
+  #drive-hint b { font-size: 17px; }
+  #drive-hint b.over { color: #ff5a4f; }
+  #drive-hint { display: flex; align-items: center; gap: 4px; }
+  .limit { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; margin-right: 8px;
+    background: #fff; color: #111; font: 800 15px system-ui; line-height: 1; }
+  .limit.us { border: 2px solid #111; border-radius: 4px; padding: 2px 5px 3px; min-width: 30px; }
+  .limit.us small { font: 700 6.5px system-ui; letter-spacing: 0.02em; text-align: center; margin-bottom: 1px; }
+  .limit.eu { width: 30px; height: 30px; border-radius: 50%; border: 4px solid #d0211b; box-sizing: border-box; font-size: 12.5px; }
+  body.driving #drive-hint { bottom: 78px; }
+  body.driving.touch #drive-hint { bottom: auto; top: 100px; }
+  body.driving #card { display: none; }
+  body.touch #drive-hint { bottom: auto; top: 100px; }
+  #stick-side { display: none; align-items: center; gap: 4px; margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+  body.touch #stick-side { display: flex; }
+  #stick-side span { margin-right: 8px; }
+  #stick-side button { border: 0; border-radius: 999px; padding: 6px 14px; background: rgba(255,255,255,0.1);
+    color: var(--text); font: 13px system-ui; cursor: pointer; }
+  #stick-side button.on { background: var(--accent); color: #fff; }
+  body.touch #minimap { width: 108px; height: 108px; top: 100px; bottom: auto; right: 12px; }
+  body.touch #card { left: 12px; top: 100px; bottom: auto; transform: translateY(-8px); min-width: 0;
+    max-width: calc(100vw - 150px); padding: 9px 12px; }
+  body.touch #card.show { transform: none; }
+  body.touch #card .name { font-size: 16px; }
+  body.touch #attrib { left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: 4px; font-size: 9.5px;
+    max-width: calc(100vw - 24px); text-align: center; }
+  @media (min-width: 721px) { body.touch #minimap, body.touch #card { top: 58px; } }
+</style>
+</head>
+<body data-mode="boot">
+<div id="world"></div>
+<div id="tags"></div>
+
+<div id="where" class="street-ui"><b>Exploring</b></div>
+<div id="conditions" class="street-ui"></div>
+<nav id="rw-modes" class="street-ui" hidden aria-label="Exploration modes">
+  <button type="button" data-travel="car">Car</button>
+  <button type="button" data-travel="foot" class="on">On foot</button>
+  <button type="button" data-travel="drone">Drone</button>
+  <button type="button" data-travel="overview">Overview</button>
+  <button type="button" data-travel="navigate">Navigate</button>
+</nav>
+<div id="topleft" class="street-ui"><button id="to-address" type="button">Address <kbd>P</kbd></button><button id="to-globe">Globe <kbd>G</kbd></button><button id="online" title="Show or hide yourself to other players (O)"><span class="dot"></span><span class="label">Hidden</span></button><button id="about-btn" title="About this project"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>About</button><span id="fps"></span></div>
+<div id="labelmode" class="street-ui"><span class="k">Labels <kbd>L</kbd></span>
+  <button data-mode="tags">Tags</button><button data-mode="signs">Signs</button><button data-mode="off">Off</button>
+</div>
+<div id="help" class="street-ui">
+  Move <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · Run <kbd>Shift</kbd> · Jump <kbd>Space</kbd><br>
+  Address <kbd>P</kbd> · Car <kbd>V</kbd> · Bike <kbd>B</kbd> · Enter or exit <kbd>F</kbd> · Map <kbd>M</kbd> · Globe <kbd>G</kbd> · Pause <kbd>Esc</kbd>
+</div>
+<canvas id="minimap" class="street-ui" width="340" height="340"></canvas>
+<div id="nav" class="street-ui hidden"><button class="nav-close" title="End navigation">×</button><div class="nav-body"></div><div class="nav-credit">Directions: <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> · © OpenStreetMap contributors</div></div>
+<div id="attrib" class="street-ui">© <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a> Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a> · Elevation <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a> · Weather <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div>
+<div id="card" class="street-ui"></div>
+<div id="touch-ui" class="street-ui">
+  <div id="stick"><div id="stick-knob"></div></div>
+  <button id="btn-jump" class="tbtn">Jump</button>
+  <button id="btn-boost" class="tbtn">N₂O</button>
+  <div id="vehicle-btns"><button id="btn-use" class="hidden">Get in</button><button id="btn-car">Car</button><button id="btn-bike">Bike</button><button id="btn-horn">Horn</button><button id="btn-rear">Rear view</button></div>
+</div>
+<div id="drive-hint" class="street-ui"></div>
+<div id="arcade" class="street-ui"><div class="sp"><small>SPEED POINTS</small><b id="sp-total">0</b></div>
+  <div class="nitro" title="Nitrous (Shift)"><i></i></div><div class="flat-tag">TIRES BLOWN</div><div id="sp-pops"></div></div>
+<div id="banner" class="street-ui"></div>
+<div id="event-pop" class="street-ui"></div>
+<div id="race" class="street-ui"></div>
+<div id="flash"></div>
+
+<div id="intro" class="hidden street-ui">
+  <div class="panel">
+    <h1>Roaming Simulation</h1>
+    <p>Walk the mapped streets. Open the globe to choose another place. Buildings, roads, and names come from OpenStreetMap.</p>
+    <div class="controls">
+      <span>Move</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>
+      <span>Run</span><span><kbd>Shift</kbd></span>
+      <span>Jump</span><span><kbd>Space</kbd></span>
+      <span>Look</span><span>Mouse, or <kbd>Q</kbd> <kbd>E</kbd></span>
+      <span>Car</span><span><kbd>V</kbd> to bring a car · <kbd>F</kbd> to enter or leave</span>
+      <span>Bike</span><span><kbd>B</kbd></span>
+      <span>Address</span><span><kbd>P</kbd> type a place, then go there</span>
+      <span>Map</span><span><kbd>M</kbd> choose a nearby point</span>
+      <span>Globe</span><span><kbd>G</kbd> leave this neighborhood</span>
+      <span>Pause</span><span><kbd>Esc</kbd></span>
+    </div>
+    <button id="play" class="btn">Enter the street</button>
+    <div id="intro-links"><button id="intro-about">About and credits</button></div>
+  </div>
+</div>
+
+<div id="address" class="hidden">
+  <form id="address-form" class="panel">
+    <h1>Go to an address</h1>
+    <p>Type a street address or place name. Roaming Simulation rebuilds the street at that location.</p>
+    <label>Address
+      <input id="address-q" type="search" placeholder="500 S State St, Ann Arbor" autocomplete="off" spellcheck="false" enterkeyhint="go">
+    </label>
+    <p id="address-status" role="status"></p>
+    <button class="btn" type="submit">Go there</button>
+    <button id="address-cancel" type="button">Stay here</button>
+  </form>
+</div>
+
+<div id="photos" class="hidden">
+  <div id="ph-bar"><b id="ph-title"></b><span id="ph-count"></span><button id="ph-close">Close</button></div>
+  <div id="ph-stage"><button id="ph-prev" aria-label="Previous photo">‹</button><img id="ph-img" alt=""><button id="ph-next" aria-label="Next photo">›</button></div>
+  <div id="ph-credit"></div>
+</div>
+
+<div id="profile" class="hidden">
+  <div class="panel">
+    <h1>Who are you?</h1>
+    <p>Pick a name and a character. You can change them later under About.</p>
+    <label>Name<input id="profile-name" type="text" placeholder="Your name" autocomplete="nickname" spellcheck="false"></label>
+    <div id="profile-look"><button data-look="man">Sam · casual</button><button data-look="woman">Maya · casual</button><button data-look="harper">Harper · tailored</button><button data-look="jordan">Jordan · tailored</button></div>
+    <button id="profile-done" class="btn">Start walking</button>
+  </div>
+</div>
+
+<div id="about" class="hidden">
+  <div class="panel">
+    <h1>Roaming Simulation</h1>
+    <p>An open world of the whole planet, built from OpenStreetMap and other open data and explored on foot in
+      the browser. Every street, building and shop is real; the details are generated. It started in Davis,
+      California. Roaming Simulation by Tseten Sherpa.</p>
+    <div class="credits">
+      Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
+      · Tiles <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> /
+      <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>
+      · Places and extra buildings <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a>
+      (<a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">sources</a>: places from Meta, Foursquare,
+      Microsoft and BrightQuery under CDLA Permissive 2.0, Foursquare data transformed to the Overture schema;
+      buildings from Microsoft, Esri Community Maps contributors and Google Open Buildings under ODbL / CC BY 4.0)
+      · Road signs from <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a> road data (OpenStreetMap, ODbL)
+      · Directions by <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> on servers of
+      <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a>
+      · Elevation <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a>
+      · Roof colors <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS</a>
+      · Photos <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia Commons</a> (credited with each photo)
+      · Search <a href="https://nominatim.org" target="_blank" rel="noopener">Nominatim</a>
+      · Textured characters <a href="https://www.innerscene.com/tools/library" target="_blank" rel="noopener">Innerscene</a> / <a href="https://www.makehumancommunity.org" target="_blank" rel="noopener">MakeHuman</a> (CC0)
+      · Foliage &amp; bark <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0)
+      · Original characters <a href="https://quaternius.com" target="_blank" rel="noopener">Quaternius</a>
+      · Cars <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a>
+      · Smoke particles <a href="https://kenney.nl/assets/smoke-particles" target="_blank" rel="noopener">Kenney</a> (CC0)
+      · Weather data by <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)
+      · Textures <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>,
+      <a href="https://ambientcg.com" target="_blank" rel="noopener">ambientCG</a>
+      · Tseten Sherpa.
+    </div>
+    <div id="render-quality" class="modes"><span>Graphics</span><button data-v="auto" title="Adjust resolution to aim for 40+ fps; keep detailed models and textures">Auto · smoother</button><button data-v="native" title="Full display resolution, which may run slower">Full resolution</button></div>
+    <div id="time-mode" class="modes"><span>Time <kbd>T</kbd></span><button data-v="live">Live</button><button data-v="day">Day</button><button data-v="sunset">Sunset</button><button data-v="night">Night</button></div>
+    <div id="units-mode" class="modes"><span>Speed <kbd>U</kbd></span><button data-v="auto">Local</button><button data-v="kmh">km/h</button><button data-v="mph">mph</button></div>
+    <div id="weather-mode" class="modes"><span>Weather <kbd>Y</kbd></span><button data-v="live">Live</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button><button data-v="fog">Fog</button></div>
+    <button id="about-profile" class="btn">Change name and character</button>
+    <div id="stick-side"><span>Joystick</span><button data-side="left">Left</button><button data-side="right">Right</button></div>
+    <div class="row">
+      <button id="about-close" class="btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="globe" class="hidden"></div>
+<div id="search-box" class="globe-ui">
+  <form id="search"><input id="search-q" type="search" placeholder="Search any place on Earth" autocomplete="off" /><button>Search</button></form>
+  <div id="results"></div>
+  <div id="search-credit">Search by <a href="https://nominatim.org" target="_blank" rel="noopener" style="color:inherit">Nominatim</a> · © OpenStreetMap contributors</div>
+</div>
+<div id="pin" class="globe-ui"></div>
+<button id="globe-about" class="globe-ui" title="About this project"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>About</button>
+<div id="globe-actions" class="globe-ui">
+  <button id="globe-back" class="hidden">Back to street</button>
+  <button id="drive-to" class="hidden" title="Turn-by-turn directions from where you are">Drive here</button>
+  <button id="walk">Walk here</button>
+</div>
+
+<div id="loading">
+  <div id="loading-text">Loading…</div>
+  <div class="track"><div id="loading-bar"></div></div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.1/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.1/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

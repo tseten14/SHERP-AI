@@ -113,7 +113,7 @@ export class Explorer {
   private world?: World;
   private local = frame([0, 0]);
   private physics = new Physics([]);
-  private mode: Mode = "Drive";
+  private mode: Mode = "Navigate";
   private player = sedan;
   private trailerYaw = 0;
   private previousTrailerYaw = 0;
@@ -1045,9 +1045,7 @@ export class Explorer {
     const { camera, vehicle, drone } = this.view;
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw);
-    const driving =
-      this.mode === "Drive" ||
-      (this.mode === "Navigate" && Boolean(this.journey));
+    const driving = this.mode === "Drive" || this.mode === "Navigate";
     vehicle.visible = driving && this.perspective !== "Driver view";
     vehicle.position.set(x, y + 0.075, z);
     if (driving) {
