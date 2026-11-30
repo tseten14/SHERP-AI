@@ -5,6 +5,8 @@ const landmarks: Place[] = [
   { name: "Central campus · Diag", at: [-83.73825, 42.27695] },
   { name: "Downtown · Main and Liberty", at: [-83.74852, 42.27952] },
   { name: "State Street shops", at: [-83.74096, 42.27564] },
+  { name: "Church Street parking deck", at: [-83.734195, 42.275914] },
+  { name: "Kelsey Museum", at: [-83.741394, 42.276744] },
   { name: "Burns Park neighborhood", at: [-83.72975, 42.26685] },
   { name: "Fourth Avenue and Huron", at: [-83.7471, 42.28155] },
 ];
@@ -15,12 +17,14 @@ export function RealityControls({
   overlays,
   toggle,
   visit,
+  surveyImage,
 }: {
   profile: Quality;
   choose: (quality: Quality) => void;
   overlays: boolean;
   toggle: () => void;
   visit: (place: Place) => void;
+  surveyImage: boolean;
 }) {
   return (
     <div className="rw-render-controls">
@@ -55,6 +59,12 @@ export function RealityControls({
             ))}
           </select>
         </label>
+      )}
+      {profile === "Reality View" && (
+        <small className="rw-surface-note">
+          {surveyImage ? "2022 aerial imagery" : "Mapped surfaces"} ·
+          Illustrative façades
+        </small>
       )}
       <label className="rw-overlay-toggle">
         <input type="checkbox" checked={overlays} onChange={toggle} />

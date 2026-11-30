@@ -1,7 +1,7 @@
 // Bake three-axis depth slices of Poly Haven's CC0 Tree Small 02. The source
 // tree is used offline only. See public/realworld/REALITY_ASSETS.md.
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { resolve, sep } from "node:path";
 import { createRequire } from "node:module";

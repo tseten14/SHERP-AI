@@ -704,6 +704,11 @@ function SimulationDesk({
           )}
           <RealityControls
             profile={graphics}
+            surveyImage={
+              hud?.capture?.imagery === "ready" &&
+              hud?.capture?.coverage !== "outside" &&
+              layers.imagery
+            }
             choose={(profile) => {
               setGraphics(profile);
               saveProfile(profile);
