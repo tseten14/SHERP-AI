@@ -9,14 +9,15 @@ export const dynamic = "force-dynamic";
 
 async function isReady(url: URL) {
   try {
-    // Keep navigation available while a local model is processing another request.
+    // A mounted tool may answer GET with the app shell, or redirect, while HEAD
+    // is unsupported. Either response means the workspace can be opened.
     const response = await fetch(url, {
-      method: "HEAD",
+      method: "GET",
       redirect: "manual",
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(4000),
       cache: "no-store",
     });
-    return response.ok;
+    return response.ok || (response.status >= 300 && response.status < 400);
   } catch {
     return false;
   }

@@ -87,7 +87,7 @@ test("Explore measures map selections, switches footprints and opens a Navigate 
   );
   await mode.selectOption("Inspect");
   await expect(page.locator(".survey-tools")).toContainText("WGS 84");
-  await page.getByRole("button", { name: "Switch to 2D" }).click();
+  await page.getByRole("button", { name: "Switch to 3D" }).click();
   await page.getByText("City layers", { exact: true }).click();
   const opacity = page.getByRole("slider", { name: "Building opacity" });
   await opacity.press("Home");

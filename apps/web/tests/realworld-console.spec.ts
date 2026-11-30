@@ -217,7 +217,7 @@ test("a graphics context loss can rebuild the simulation in the same workspace",
   });
   await expect(page.locator(".rw-shell").getByRole("alert")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Drive", exact: true }),
+    page.getByRole("button", { name: "Car", exact: true }),
   ).toBeEnabled();
 });
 

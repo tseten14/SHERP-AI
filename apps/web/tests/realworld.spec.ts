@@ -13,7 +13,11 @@ import {
 import { geometry } from "../src/features/realworld/geometry";
 import { Physics } from "../src/features/realworld/physics";
 import { roof } from "../src/features/realworld/roof";
-import { clipRoute, nextWindow } from "../src/features/realworld/streaming";
+import {
+  clipRoute,
+  nextWindow,
+  uploadRank,
+} from "../src/features/realworld/streaming";
 import { leadStopScenario } from "../src/features/realworld/traffic-scenario";
 import { surfaceAt } from "../src/features/realworld/terrain";
 import { distance, type Journey } from "../src/components/navigation/routes";
@@ -264,8 +268,8 @@ test("independent world loads, supports flying, walking, driving and route playb
   }
 
   await expect(page.getByRole("button", { name: "Walk", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Drive", exact: true }).click();
-  const driveSpeed = page.getByRole("combobox", { name: "Drive speed" });
+  await page.getByRole("button", { name: "Car", exact: true }).click();
+  const driveSpeed = page.getByRole("combobox", { name: "Car speed" });
   await expect(driveSpeed).toHaveValue("1");
   await driveSpeed.selectOption("2");
   await driveSpeed.blur();
@@ -280,7 +284,7 @@ test("independent world loads, supports flying, walking, driving and route playb
 
   await page.getByRole("button", { name: "Drone", exact: true }).click();
   await expect(droneSpeed).toHaveValue("2");
-  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Car", exact: true }).click();
   await expect(driveSpeed).toHaveValue("2");
 
   // Mapped South State Street centreline alongside Michigan Union.
@@ -451,6 +455,9 @@ test("window planning anticipates travel and clips disconnected route sections",
   expect(nextWindow([0, 0], [45, 0], 100)).toBeUndefined();
   expect(nextWindow([62, 0], [40, 0], 100)).toBeUndefined();
   expect(nextWindow([48, 0], [75, 0], 100)).toEqual([76, 0]);
+  expect(nextWindow([41, 0], [50, 0], 100)).toEqual([69, 0]);
+  expect(uploadRank("terrain", 30, 0)).toBeLessThan(uploadRank("road", 30, 0));
+  expect(uploadRank("road", 30, 0)).toBeLessThan(uploadRank("walls", 30, 0));
   expect(
     clipRoute(
       [

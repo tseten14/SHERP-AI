@@ -165,6 +165,8 @@ export function driveStep(
     brake = command.brake || direction * old < 0;
   const surface = rideSurface(pose.x, pose.z, pose.yaw, space.ground, p);
   const gradient = 9.81 * Math.sin(surface.pitch),
+    // Hills slow the car a little. They do not cancel the throttle.
+    grade = Math.max(-1.1, Math.min(1.1, gradient * 0.28)),
     traction = 9.81 * clamp(grip, 0.18, 1),
     gear = gearNumber(p, old);
   const power =
@@ -188,19 +190,20 @@ export function driveStep(
           traction,
           (p.brakes * tuning.braking) / defaultTuning.braking,
         ) +
-          Math.sign(old) * gradient,
+          Math.sign(old) * grade,
       ) * dt,
     );
   else if (direction)
     speed = toward(
       old,
       direction * limit,
-      Math.max(0, Math.min(traction, power) - direction * gradient) * dt,
+      Math.max(power * 0.62, Math.min(traction, power) - direction * grade) *
+        dt,
     );
   else if (magnitude > 0.001)
-    speed = toward(old, 0, (0.4 + 0.0011 * old * old) * dt) - gradient * dt;
+    speed = toward(old, 0, (0.4 + 0.0011 * old * old) * dt) - grade * dt;
   const steerTarget =
-    (p.lock * command.steering) / (1 + 0.028 * Math.abs(speed));
+    (p.lock * command.steering) / (1 + 0.01 * Math.abs(speed));
   const steering = toward(
     previous.steering,
     steerTarget,

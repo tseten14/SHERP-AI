@@ -134,6 +134,3 @@
   background: var(--color-surface);
   color: var(--color-signal);
 }
-.workspace-switcher nav .switcher-home {
-  border-top: 1px solid var(--color-line);
-}

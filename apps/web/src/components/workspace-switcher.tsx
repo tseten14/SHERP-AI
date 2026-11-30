@@ -42,6 +42,13 @@ export function WorkspaceSwitcher({ active }: { active: string }) {
         {groups.map((group) => (
           <div key={group.title}>
             <p>{group.title}</p>
+            {group.title === "Geography" ? (
+              // Return to the studio with its document-level content policy.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
+              <a className="switcher-home" href="/">
+                Home
+              </a>
+            ) : null}
             {group.links.map((item) => (
               <Link
                 prefetch={false}
@@ -60,11 +67,6 @@ export function WorkspaceSwitcher({ active }: { active: string }) {
             ))}
           </div>
         ))}
-        {/* Return to the studio with its document-level content policy. */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a className="switcher-home" href="/">
-          SherpAI home
-        </a>
       </nav>
     </details>
   );

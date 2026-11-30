@@ -1,11 +1,32 @@
 import type { XY } from "./geo";
 
+/** Lower rank is uploaded first. Terrain and pavement stay ahead of buildings. */
+export function uploadRank(kind: string, x: number, z: number) {
+  const distance = Math.hypot(x, z);
+  if (kind === "terrain") return distance - 1_000_000;
+  if (
+    kind === "road" ||
+    kind === "path" ||
+    kind === "water" ||
+    kind === "park" ||
+    kind === "lawn" ||
+    kind === "concrete" ||
+    kind === "pavers" ||
+    kind === "gravel" ||
+    kind === "brick-paving" ||
+    kind === "marking"
+  )
+    return distance - 100_000;
+  return distance;
+}
+
 export function nextWindow(at: XY, ahead: XY, radius: number): XY | undefined {
   const [x, z] = at,
     [nx, nz] = ahead;
+  // Start the next window before the actor reaches the loaded edge.
   if (
-    Math.max(Math.abs(nx), Math.abs(nz)) < radius * 0.68 &&
-    Math.max(Math.abs(x), Math.abs(z)) < radius * 0.55
+    Math.max(Math.abs(nx), Math.abs(nz)) < radius * 0.52 &&
+    Math.max(Math.abs(x), Math.abs(z)) < radius * 0.4
   )
     return;
   const dx = nx - x,

@@ -43,7 +43,7 @@ test("studio navigation gives way to workspace navigation on the map", async ({
   await page.getByText("Workspaces", { exact: true }).click();
   await page
     .getByRole("navigation", { name: "Project workspace" })
-    .getByRole("link", { name: "SherpAI home" })
+    .getByRole("link", { name: "Home", exact: true })
     .click();
   await expect(page).toHaveURL("/");
   await expect(header).toBeVisible();

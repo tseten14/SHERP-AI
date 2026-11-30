@@ -201,7 +201,7 @@ test("a fresh scene populates, survives camera and toggle cycles, and falls back
   const people = await count("pedestrians");
   const canvas = page.locator(".rw-world");
   const center = await canvas.getAttribute("data-scene-center");
-  for (const mode of ["Drone", "Drive", "Overview"]) {
+  for (const mode of ["Drone", "Car", "Overview"]) {
     await page.getByRole("button", { name: mode, exact: true }).click();
     await expect(canvas).toHaveAttribute("data-scene-center", center!);
     expect(await count("vehicles")).toBe(cars);

@@ -31,7 +31,7 @@ async function loadTile([z, x, y]: Tile, signal: AbortSignal) {
     }
     if (heights.some((value) => !Number.isFinite(value)))
       throw Error("Incomplete elevation tile.");
-    if (cache.size >= 32) cache.delete(cache.keys().next().value!);
+    if (cache.size >= 64) cache.delete(cache.keys().next().value!);
     cache.set(id, heights);
     return heights;
   } finally {
@@ -65,28 +65,40 @@ export async function elevation(
   radius: number,
   signal: AbortSignal,
 ) {
-  const regional = await regionalElevation(center,radius,signal).catch(() => undefined);
-  if(regional) return regional;
-  signal.throwIfAborted();
   const local = frame(center);
+  // The bundled bare-earth grid is one continuous source inside its footprint.
+  // Prefer it over remote tiles so adjacent windows do not change datum.
+  const regional = await regionalElevation(center, radius, signal).catch(
+    () => undefined,
+  );
+  if (signal.aborted) throw signal.reason ?? Error("Elevation request aborted.");
+  if (regional) return regional;
   const bounds = local.bounds(radius + 20);
   let zoom = radius > 1000 ? 14 : 15;
   while (tilesFor(bounds, zoom).length > 32) zoom--;
   const tiles = new Map<string, Float32Array>();
   const pending = tilesFor(bounds, zoom);
+  const deadline = performance.now() + 14_000;
   for (let i = 0; i < pending.length; i += 8) {
+    if (signal.aborted || performance.now() > deadline) break;
     await Promise.all(
       pending.slice(i, i + 8).map(async (tile) => {
         const dem = await loadTile(tile, signal).catch(() => null);
         if (dem) tiles.set(key(tile[1], tile[2]), dem);
       }),
     );
-    signal.throwIfAborted();
   }
-  // A partially loaded DEM is flattened rather than introducing cliffs between missing tiles.
-  if (tiles.size !== pending.length || !tiles.size)
-    return { at: () => 0, origin: null, source:"Flat ground fallback" as const };
+  if (signal.aborted) throw signal.reason ?? Error("Elevation request aborted.");
+  // A missing tile keeps its neighbors. Flat ground is only for a total miss.
+  if (!tiles.size) {
+    return {
+      at: () => 0,
+      origin: null,
+      source: "Flat ground fallback" as const,
+    };
+  }
   const count = 2 ** zoom;
+  const seed = tiles.values().next().value?.[0] ?? 0;
   const pixel = (x: number, y: number, fallback: number) => {
     const fx = Math.floor(x / pixels);
     const fy = Math.floor(y / pixels);
@@ -102,7 +114,7 @@ export async function elevation(
       y = Math.max(0, Math.min(count * pixels - 1, ty * pixels - 0.5));
     const i = Math.floor(x),
       j = Math.floor(y);
-    const a = pixel(i, j, 0),
+    const a = pixel(i, j, seed),
       b = pixel(i + 1, j, a),
       c = pixel(i, j + 1, a),
       d = pixel(i + 1, j + 1, a);
@@ -111,9 +123,14 @@ export async function elevation(
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
   };
   const origin = read(...center);
+  const source =
+    tiles.size === pending.length
+      ? "Terrain Tiles elevation"
+      : "Terrain Tiles elevation, partial";
   return {
     at: (x: number, z: number) => read(...local.toGeo(x, z)) - origin,
-    origin, source:"Terrain Tiles elevation" as const,
+    origin,
+    source,
   };
 }
 

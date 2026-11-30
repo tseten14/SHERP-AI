@@ -276,6 +276,7 @@ export class Explorer {
           this.pitch = clamp(this.pitch - dy * 0.0038, -1.4, 1.4);
         }
       },
+      flightKeys: () => this.mode === "Drone",
       zoom: (delta) => {
         if (this.mode !== "Overview" && this.perspective !== "Free orbit")
           return false;
@@ -423,8 +424,8 @@ export class Explorer {
             +this.pressed("KeyA", "ArrowLeft");
       if (step < 0.001 && !throttle && !sideways) return;
       const scale = Math.min(
-        radius * 0.45,
-        Math.max(radius * 0.24, Math.abs(this.speed) * 5),
+        radius * 0.72,
+        Math.max(radius * 0.38, Math.abs(this.speed) * 8),
       );
       ahead =
         step >= 0.001
@@ -975,7 +976,8 @@ export class Explorer {
       this.contact = result.contact;
       this.speed = result.motion.speed;
     } else if (this.mode === "Drone") {
-      const climb = +this.pressed("Space", "KeyE") - +this.pressed("KeyQ");
+      const climb =
+        +this.pressed("Space", "KeyE") - +this.pressed("KeyQ", "Tab");
       const yawInput = +this.pressed("KeyX") - +this.pressed("KeyZ");
       if (forward || turn || climb || yawInput) {
         this.flightPlan = [];

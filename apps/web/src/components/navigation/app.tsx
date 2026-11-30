@@ -122,7 +122,7 @@ export default function NavigationApp() {
     [message, setMessage] = useState("Loading Ann Arbor…"),
     [mode, setMode] = useState<Mode>(navigate ? "Route" : "Explore"),
     [style, setStyle] = useState("Streets"),
-    [three, setThree] = useState(true),
+    [three, setThree] = useState(false),
     [panel, setPanel] = useState(true);
   const ready = loadedStyle?.map ?? null;
   const [origin, setOrigin] = useState<Place>(places[1]),
@@ -234,6 +234,18 @@ export default function NavigationApp() {
 
   useEffect(() => {
     if (!ready) return;
+    const hide = (id: string) => {
+      if (ready.getLayer(id)) ready.setLayoutProperty(id, "visibility", "none");
+    };
+    // The flat map stays a plain basemap. City dots, footprints, and fills return in 3D.
+    if (!three) {
+      hide("city-cv-review");
+      hide("buildings");
+      hide("building-footprints");
+      for (const group of groups)
+        for (const layer of cityLayerIds[group]) hide(layer);
+      return;
+    }
     if (ready.getLayer("city-cv-review"))
       ready.setLayoutProperty(
         "city-cv-review",
@@ -242,14 +254,14 @@ export default function NavigationApp() {
       );
     for (const group of groups)
       for (const layer of cityLayerIds[group]) {
-        const showGeometry = group !== "buildings" || (!driving && (layer === "city-building-footprints" ? !three : three));
+        const showGeometry =
+          group !== "buildings" ||
+          (!driving && layer !== "city-building-footprints");
         if (ready.getLayer(layer))
           ready.setLayoutProperty(
             layer,
             "visibility",
-            visibleCity[group] && showGeometry
-              ? "visible"
-              : "none",
+            visibleCity[group] && showGeometry ? "visible" : "none",
           );
       }
     ready.setFilter("buildings", driving ? null : outsideLocalBuildings);
@@ -263,7 +275,11 @@ export default function NavigationApp() {
       "fill-extrusion-opacity",
       driving ? 1 : buildingOpacity / 100,
     );
-    ready.setLayoutProperty("building-footprints", "visibility", visibleCity.buildings && !three ? "visible" : "none");
+    ready.setLayoutProperty(
+      "building-footprints",
+      "visibility",
+      "none",
+    );
     ready.setPaintProperty("building-footprints", "fill-opacity", buildingOpacity / 100);
     ready.setPaintProperty("city-building-footprints", "fill-opacity", buildingOpacity / 100);
     ready.setPaintProperty("city-buildings", "fill-extrusion-opacity", buildingOpacity / 100);
@@ -363,8 +379,8 @@ export default function NavigationApp() {
         style: cityStyle(),
         center: places[0].at,
         zoom: 16,
-        pitch: 53,
-        bearing: -22,
+        pitch: 0,
+        bearing: 0,
         maxBounds: [
           [-84, 42.05],
           [-83.45, 42.5],
@@ -568,17 +584,16 @@ export default function NavigationApp() {
     const currentBearing = m.getBearing();
     const heading =
       camera === "Top-down" ? 0 : (framing?.heading ?? pos.bearing);
+    const headingLag = street ? 70 : vehicleSettings.tuning.cameraLag;
+    const headingCap = street ? 16 : chaseCamera.maxHeadingStep;
     const headingStep =
       angleDelta(currentBearing, heading) *
-      (snap ? 1 : 1 - Math.exp(-dt / vehicleSettings.tuning.cameraLag));
+      (snap ? 1 : 1 - Math.exp(-dt / headingLag));
     const bearing =
       currentBearing +
       (snap
         ? headingStep
-        : Math.max(
-            -chaseCamera.maxHeadingStep,
-            Math.min(chaseCamera.maxHeadingStep, headingStep),
-          ));
+        : Math.max(-headingCap, Math.min(headingCap, headingStep)));
     const ease = snap ? 1 : 1 - Math.exp(-dt / chaseCamera.framingDampingMs);
     const targetPitch =
       camera === "Top-down"

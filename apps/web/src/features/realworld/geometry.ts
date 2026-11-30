@@ -351,6 +351,18 @@ export function geometry(
       const terrain = get("terrain", [x, z]);
       tri(terrain, a, c, b, ground);
       tri(terrain, c, d, b, ground);
+      // A short vertical skirt hides the seam against the surrounding relief mesh.
+      const skirt = (p: Point, q: Point) => {
+        const drop = 6;
+        const p0: Point = [p[0], p[1] - drop, p[2]];
+        const q0: Point = [q[0], q[1] - drop, q[2]];
+        tri(terrain, p, p0, q, ground);
+        tri(terrain, q, p0, q0, ground);
+      };
+      if (i === 0) skirt(a, c);
+      if (i === steps - 1) skirt(b, d);
+      if (j === 0) skirt(a, b);
+      if (j === steps - 1) skirt(c, d);
     }
 
   const near = ([x, z]: XY) =>

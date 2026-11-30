@@ -221,17 +221,22 @@ export class RoadDrive {
     const travelled = this.motion.travel - before.travel;
     const yawRate =
       (this.motion.speed * Math.tan(this.motion.steering)) / wheelbase;
-    // The bicycle's lateral movement is bounded to the mapped road corridor.
+    // Steering holds a turn. Releasing the wheel eases back toward the lane.
+    const correcting = turn === 0;
     this.headingError = Math.max(
-      -0.13,
-      Math.min(0.13, (this.headingError + yawRate * dt) * Math.exp(-dt * 5.5)),
+      -0.42,
+      Math.min(
+        0.42,
+        this.headingError * Math.exp(-dt * (correcting ? 1.35 : 0.3)) +
+          yawRate * dt,
+      ),
     );
     this.lateral = Math.max(
-      -0.6,
+      -2.6,
       Math.min(
-        0.6,
-        (this.lateral + travelled * Math.sin(this.headingError)) *
-          Math.exp(-dt * 2.0),
+        2.6,
+        this.lateral * Math.exp(-dt * (correcting ? 0.8 : 0.18)) +
+          travelled * Math.sin(this.headingError),
       ),
     );
     if (Math.abs(this.lateral) < 0.0003) this.lateral = 0;

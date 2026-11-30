@@ -13,7 +13,7 @@ test("Reality View layers historic survey data over the same drive and can hide 
   await page.goto("/maps/realworld-simulation");
   const canvas = page.locator(".rw-world[data-ready=true]");
   await canvas.waitFor({ timeout: 35000 });
-  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Car", exact: true }).click();
   const coordinate = await canvas.getAttribute("data-scene-center");
   const profile = page.getByRole("combobox", {
     name: "Rendering profile",
@@ -43,7 +43,7 @@ test("Reality View layers historic survey data over the same drive and can hide 
   await profile.selectOption("Low");
   await expect(canvas).toHaveAttribute("data-scene-center", coordinate!);
   await expect(
-    page.getByRole("button", { name: "Drive", exact: true }),
+    page.getByRole("button", { name: "Car", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(profile).toHaveValue("Low");
@@ -63,9 +63,9 @@ test("a missing aerial capture keeps the viewport drivable", async ({
   await expect(canvas).toHaveAttribute("data-capture-image", "unavailable", {
     timeout: 15000,
   });
-  await page.getByRole("button", { name: "Drive", exact: true }).click();
+  await page.getByRole("button", { name: "Car", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Drive", exact: true }),
+    page.getByRole("button", { name: "Car", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".rw-shell [role=alert]")).toHaveCount(0);
 });

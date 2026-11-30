@@ -32,7 +32,7 @@ import type { MobileObstacle } from "./mobility-contact";
 import { streetLayers, type StreetLayer } from "./street-inventory";
 import { PlayerModel } from "./player-model";
 import type { PlayerProfile } from "./player-vehicle";
-import { clipRoute } from "./streaming";
+import { clipRoute, uploadRank } from "./streaming";
 import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
 
@@ -304,6 +304,8 @@ export class SceneView {
   private readonly sky = new THREE.Color("#90a9ad");
   private landscape = new THREE.Group();
   private retiring?: THREE.Group;
+  /** Streaming handoff keeps the previous ground until the new terrain is on the GPU. */
+  private awaitTerrain = false;
   private treeLayer?: TreeLayer;
   private course?: THREE.Mesh;
   private pendingMeshes: World["meshes"] = [];
@@ -671,12 +673,16 @@ export class SceneView {
       this.retiring.visible = true;
     } else this.releaseLandscape(this.landscape);
     this.landscape = new THREE.Group();
+    this.awaitTerrain = Boolean(
+      this.retiring && world.meshes.some((mesh) => mesh.kind === "terrain"),
+    );
     this.landscape.visible = !this.retiring;
     this.scene.add(this.landscape);
-    const order = (item: World["meshes"][number]) =>
-      Math.hypot(item.positions[0], item.positions[2]) +
-      (item.kind === "terrain" ? -100 : 0);
-    this.pendingMeshes = [...world.meshes].sort((a, b) => order(b) - order(a));
+    this.pendingMeshes = [...world.meshes].sort(
+      (a, b) =>
+        uploadRank(b.kind, b.positions[0] ?? 0, b.positions[2] ?? 0) -
+        uploadRank(a.kind, a.positions[0] ?? 0, a.positions[2] ?? 0),
+    );
     this.treeLayer = new TreeLayer(
       world.trees,
       (x, z) => surfaceAt(world.grid, x, z),
@@ -792,9 +798,39 @@ export class SceneView {
     if (this.course) this.course.visible = visible && !this.retiring;
   }
 
-  private uploadMeshes() {
+  /** Tighten the near plane with altitude so roads and ground do not fight in the depth buffer. */
+  private fitClip() {
+    if (!this.grid) return;
+    const ground = surfaceAt(
+      this.grid,
+      this.camera.position.x,
+      this.camera.position.z,
+    );
+    const clearance = Math.max(
+      0.4,
+      Math.abs(this.camera.position.y - ground),
+    );
+    const near = Math.min(6, Math.max(0.12, clearance * 0.02));
+    if (Math.abs(this.camera.near - near) <= 0.03) return;
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private groundQueued() {
+    return this.pendingMeshes.some((mesh) => uploadRank(mesh.kind, 0, 0) < 0);
+  }
+
+  private finishHandoff() {
+    if (!this.retiring) return;
+    this.releaseLandscape(this.retiring);
+    this.retiring = undefined;
+    this.awaitTerrain = false;
+    this.landscape.visible = true;
+  }
+
+  private uploadMeshes(budgetMs = 3, limit = 24) {
     const start = performance.now();
-    for (let i = 0; i < 24 && this.pendingMeshes.length; i++) {
+    for (let i = 0; i < limit && this.pendingMeshes.length; i++) {
       const entry = this.pendingMeshes.pop()!;
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute(
@@ -828,7 +864,7 @@ export class SceneView {
       mesh.receiveShadow = true;
       this.setVisible(mesh);
       this.landscape.add(mesh);
-      if (performance.now() - start > 3) break;
+      if (performance.now() - start > budgetMs) break;
     }
   }
 
@@ -1133,13 +1169,17 @@ export class SceneView {
     if (this.closed) return;
     if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 1000)
       this.applyObserved();
-    if (this.pendingMeshes.length) this.uploadMeshes();
-    else this.skyline.advance();
-    if (this.retiring && !this.pendingMeshes.length) {
-      this.releaseLandscape(this.retiring);
-      this.retiring = undefined;
-      this.landscape.visible = true;
+    if (this.retiring && this.awaitTerrain) {
+      const start = performance.now();
+      while (this.groundQueued() && performance.now() - start < 10)
+        this.uploadMeshes(3, 64);
+      if (!this.groundQueued()) this.finishHandoff();
     }
+    if (!(this.retiring && this.awaitTerrain)) {
+      if (this.pendingMeshes.length) this.uploadMeshes();
+      else this.skyline.advance();
+    }
+    if (this.retiring && !this.pendingMeshes.length) this.finishHandoff();
     if (this.course) this.course.visible = this.sceneOverlays && !this.retiring;
     this.treeLayer?.animate(this.elapsed);
     this.treeLayer?.update(
@@ -1230,6 +1270,7 @@ export class SceneView {
           this.environment.weather === "rain" &&
           this.layers.roads,
       );
+    this.fitClip();
     this.renderer.render(this.scene, this.camera);
   }
 

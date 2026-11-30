@@ -44,12 +44,13 @@ import type { World, WorldMessage } from "./world.worker";
 
 const start: Place = { at: campus, name: "Ann Arbor, Michigan" };
 const modes: Mode[] = ["Drive", "Drone", "Overview", "Navigate"];
+const modeLabel = (id: Mode) => (id === "Drive" ? "Car" : id);
 type ManualMode = "Drone" | "Drive";
 const movementRates = [0.5, 1, 1.5, 2];
 const guide: Record<Mode, string> = {
   Overview: "Drag to orbit · scroll to zoom · shift-drag to pan",
   Drone:
-    "WASD fly · drag to aim · Space/Q climb or descend · C camera · Shift boost",
+    "WASD fly · drag to aim · Space climbs · Tab descends · C camera · Shift boost",
   Walk: "WASD to walk · drag to look · Shift to run · Space to jump",
   Drive:
     "W/S to accelerate or reverse · A/D to steer · Space to brake · R to reset",
@@ -457,6 +458,16 @@ function SimulationDesk({
     });
   }
 
+  function chooseCar() {
+    if (vehicleId === "truck") setVehicleId("sedan");
+    chooseMode("Drive");
+  }
+
+  function chooseTruck() {
+    setVehicleId("truck");
+    chooseMode("Drive");
+  }
+
   function chooseMode(next: Mode) {
     if (next === mode) {
       canvas.current?.focus({ preventScroll: true });
@@ -685,16 +696,34 @@ function SimulationDesk({
           <h1>Simulation controls</h1>
         </div>
         <nav aria-label="Exploration modes" className="rw-modes">
-          {modes.map((id) => (
-            <button
-              key={id}
-              disabled={!world || fatal}
-              aria-pressed={mode === id}
-              onClick={() => chooseMode(id)}
-            >
-              {id}
-            </button>
-          ))}
+          {modes.flatMap((id) => {
+            const button = (
+              <button
+                key={id}
+                disabled={!world || fatal}
+                aria-pressed={
+                  id === "Drive"
+                    ? mode === "Drive" && vehicleId !== "truck"
+                    : mode === id
+                }
+                onClick={() => (id === "Drive" ? chooseCar() : chooseMode(id))}
+              >
+                {modeLabel(id)}
+              </button>
+            );
+            if (id !== "Drive") return [button];
+            return [
+              button,
+              <button
+                key="truck"
+                disabled={!world || fatal}
+                aria-pressed={mode === "Drive" && vehicleId === "truck"}
+                onClick={chooseTruck}
+              >
+                Truck
+              </button>,
+            ];
+          })}
         </nav>
         <button
           type="button"
@@ -1396,7 +1425,7 @@ function SimulationDesk({
                 <label className="rw-movement-speed">
                   Speed
                   <select
-                    aria-label={mode + " speed"}
+                    aria-label={modeLabel(mode) + " speed"}
                     value={movementRate}
                     onChange={(event) => {
                       const value = Number(event.target.value);
@@ -1461,7 +1490,7 @@ function SimulationDesk({
                 ["KeyS", "↓"],
                 ["KeyD", "→"],
                 ["Space", "Climb"],
-                ["KeyQ", "Descend"],
+                ["Tab", "Descend"],
               ]
             : [
                 ["KeyW", "↑"],

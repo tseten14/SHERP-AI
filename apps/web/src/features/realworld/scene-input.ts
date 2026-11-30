@@ -12,6 +12,7 @@ const controls = new Set([
   "ShiftRight",
   "KeyQ",
   "KeyE",
+  "Tab",
   "KeyR",
   "KeyC",
   "KeyZ",
@@ -25,6 +26,7 @@ type Actions = {
   onVisibility: () => void;
   drag: (dx: number, dy: number, pan: boolean) => void;
   zoom: (delta: number) => boolean;
+  flightKeys?: () => boolean;
 };
 
 /** Owns browser event subscriptions, pointer capture, and held movement keys. */
@@ -47,7 +49,8 @@ export class SceneInput {
           e.ctrlKey ||
           e.altKey ||
           (e.target instanceof HTMLElement &&
-            e.target.closest("input,select,textarea,button,[contenteditable]"))
+            e.target.closest("input,select,textarea,button,[contenteditable]")) ||
+          (e.code === "Tab" && !actions.flightKeys?.())
         )
           return;
         e.preventDefault();

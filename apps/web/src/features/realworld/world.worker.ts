@@ -38,18 +38,15 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
   const request = new AbortController();
   pending = request;
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
-  const terrainSignal = AbortSignal.any([
-    request.signal,
-    AbortSignal.timeout(6200),
-  ]);
   try {
     const start = performance.now();
     scope.postMessage({ id, progress: "Loading geographic layers…" });
     const [data, ground, evidence] = await Promise.all([
       inventory(center, radius, signal),
-      elevation(center, radius, terrainSignal).catch(() => ({
+      elevation(center, radius, signal).catch(() => ({
         at: () => 0,
-        origin: null, source:"Flat ground fallback",
+        origin: null,
+        source: "Flat ground fallback",
       })),
       loadBuildingEvidence(center, radius),
     ]);
