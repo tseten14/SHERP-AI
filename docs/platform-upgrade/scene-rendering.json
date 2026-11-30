@@ -1,0 +1,19 @@
+{
+  "method": "Software WebGL2 draw calls over three equal windows; default scene on localhost",
+  "active": {
+    "elapsedMs": 3211,
+    "sceneDraws": 6068,
+    "telemetry": "8 fps · p95 216.7 ms · 353 draws · 309,905 triangles · 353 GPU geometries"
+  },
+  "hidden": {
+    "elapsedMs": 3001,
+    "sceneDraws": 0,
+    "telemetry": "7 fps · p95 183.4 ms · 353 draws · 309,905 triangles · 353 GPU geometries"
+  },
+  "restored": {
+    "elapsedMs": 3136,
+    "sceneDraws": 7413,
+    "telemetry": "7 fps · p95 183.4 ms · 353 draws · 309,905 triangles · 353 GPU geometries"
+  },
+  "sameCanvas": true
+}
