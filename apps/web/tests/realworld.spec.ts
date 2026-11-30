@@ -216,7 +216,7 @@ test("independent world loads, supports flying, walking, driving and route playb
   await page.getByText("Workspaces", { exact: true }).click();
   await page
     .getByRole("navigation", { name: "Project workspace" })
-    .getByRole("link", { name: "Navigation Simulation" })
+    .getByRole("link", { name: "Driving Simulation" })
     .click();
   await expect(page).toHaveURL(pathname);
   const world = page
@@ -348,7 +348,7 @@ test("independent world loads, supports flying, walking, driving and route playb
     name: "Project workspace",
   });
   for (const [name, href] of [
-    ["Navigation Simulation", pathname],
+    ["Driving Simulation", pathname],
     ["A2 Building Footprints", "/tools/a2-footprints"],
     ["CV Scan Satellite", "/tools/cv-scan-satellite"],
     ["ThermalPredict AI", "/tools/thermalpredict-ai"],
@@ -359,7 +359,7 @@ test("independent world loads, supports flying, walking, driving and route playb
     await expect(link).not.toHaveAttribute("target", "_blank");
   }
   await destinations
-    .getByRole("link", { name: "Navigation Simulation" })
+    .getByRole("link", { name: "Driving Simulation" })
     .click();
   await expect(world).toHaveAttribute("data-ready", "true");
   await expect(

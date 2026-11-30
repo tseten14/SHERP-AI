@@ -10,7 +10,7 @@ const groups = [
     links: [
       { href: "/map", label: "Explore Map" },
       { href: "/map?mode=navigate", label: "Navigate" },
-      { href: "/maps/realworld-simulation", label: "Navigation Simulation" },
+      { href: "/maps/realworld-simulation", label: "Driving Simulation" },
       { href: "/maps/gaming-simulation", label: "Roaming Simulation" },
     ],
   },

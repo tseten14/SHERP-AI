@@ -76,7 +76,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           ) : (
             <span className="instrument-title">
               {activePath === simulator
-                ? "Navigation Simulation"
+                ? "Driving Simulation"
                 : activePath === gaming
                   ? "Roaming Simulation"
                   : navigate

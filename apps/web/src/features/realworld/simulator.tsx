@@ -42,7 +42,10 @@ import { PopulationControls } from "./population-controls";
 import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
-const start: Place = { at: campus, name: "Ann Arbor, Michigan" };
+const start: Place = {
+  at: [-83.74852, 42.27952],
+  name: "Downtown Ann Arbor",
+};
 type ManualMode = "Drone" | "Drive";
 const movementRates = [0.5, 1, 1.5, 2];
 const guide: Record<Mode, string> = {
@@ -170,7 +173,7 @@ function SimulationDesk({
     },
     [],
   );
-  const [seasonDay, setSeasonDay] = useState(172);
+  const seasonDay = 172;
   const [vehicleId, setVehicleId] =
     useState<(typeof playerVehicles)[number]["id"]>("sedan");
   const [daylightCycle, setDaylightCycle] = useState(false);
@@ -607,7 +610,7 @@ function SimulationDesk({
       data-inspecting={inspect}
       data-render-profile={graphics}
       ref={shell}
-      aria-label="Navigation Simulation"
+      aria-label="Driving Simulation"
     >
       <canvas
         className="rw-world"
@@ -736,7 +739,7 @@ function SimulationDesk({
           >
             ← <span>Original map</span>
           </Link>
-          <h1>Navigation</h1>
+          <h1>Driving</h1>
         </div>
         <button
           type="button"
@@ -931,19 +934,6 @@ function SimulationDesk({
           <details className="rw-card rw-settings rw-scenario" open>
             <summary>Scenario controls</summary>
             <div>
-              <label className="rw-select-row">
-                Solar date
-                <select
-                  aria-label="Solar date"
-                  value={seasonDay}
-                  onChange={(e) => setSeasonDay(Number(e.target.value))}
-                >
-                  <option value={79}>March 20</option>
-                  <option value={172}>June 21</option>
-                  <option value={265}>September 22</option>
-                  <option value={355}>December 21</option>
-                </select>
-              </label>
               <label className="rw-select-row">
                 Weather
                 <select
@@ -1599,7 +1589,7 @@ function SimulationDesk({
 
       <div className="rw-bottom">
         <span className="rw-run-state">
-          {paused ? "Paused" : "Navigation"}
+          {paused ? "Paused" : "Driving"}
         </span>
         {hud && (
           <span className="rw-readout-coords">

@@ -2,7 +2,7 @@ import { pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(
   "/maps/realworld-simulation",
-  "Navigation Simulation",
+  "Driving Simulation",
   "Explore a 3D geographic reconstruction. Fly, walk, drive, and preview real routes.",
 );
 

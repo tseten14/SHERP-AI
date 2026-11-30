@@ -59,7 +59,7 @@ export default function Home() {
           {[
             {
               href: "/maps/realworld-simulation",
-              label: "Navigation Simulation",
+              label: "Driving Simulation",
             },
             {
               href: "/maps/gaming-simulation",
