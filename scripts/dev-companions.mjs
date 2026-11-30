@@ -103,6 +103,8 @@ const tools = {
   },
   ndc: (start) =>
     start("ndc-data-explorer", "node", ["scripts/dev_sherpai.mjs"]),
+  roadmate: (start) =>
+    vite(start, "autonomy-roadmate", "8185", { ROADMATE_BASE_PATH: "/" }),
 };
 
 const [option, ...args] = process.argv.slice(2);

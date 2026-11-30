@@ -177,6 +177,7 @@ const satellite = companionMount("cv-scan-satellite");
 const thermal = companionMount("thermalpredict-ai");
 const traffic = companionMount("traffic-geoai");
 const ndc = companionMount("ndc-data-explorer");
+const roadmate = companionMount("autonomy-roadmate");
 const sockets = {
   a2: join(runtime, "a2"),
   satellite: join(runtime, "sat"),
@@ -193,6 +194,8 @@ const apiRoutes = [
   [traffic, sockets.traffic, "/api"],
   [ndc, sockets.ndc, "/api"],
 ];
+
+const mounts = [...apiRoutes.map(([mount]) => mount), roadmate];
 
 function sendError(res, code, message) {
   if (res.headersSent) return res.destroy();
@@ -285,6 +288,17 @@ const server = createServer((req, res) => {
     return sendError(res, 400, "Invalid request path.");
   }
   if (pathname.startsWith("/local-tools/")) {
+    // Roadmate serves TanStack server functions from the same full-stack Vite
+    // mount as its framework assets. Validate requests before its SSR handler.
+    if (
+      pathname.startsWith(roadmate) &&
+      req.method !== "GET" &&
+      req.method !== "HEAD" &&
+      ((req.headers.origin && !origins.includes(req.headers.origin)) ||
+        req.headers["sec-fetch-site"] === "cross-site")
+    ) {
+      return sendError(res, 403, "Untrusted browser request.");
+    }
     const api = apiRoutes.find(
       ([mount]) =>
         pathname === mount + "api" || pathname.startsWith(mount + "api/"),
@@ -316,9 +330,9 @@ const server = createServer((req, res) => {
         );
       }
     }
-    const tool = apiRoutes.find(([mount]) => pathname === mount.slice(0, -1));
+    const tool = mounts.find((mount) => pathname === mount.slice(0, -1));
     if (tool) {
-      res.writeHead(308, { Location: tool[0] + search });
+      res.writeHead(308, { Location: tool + search });
       return res.end();
     }
     return sendError(res, 503, "The tool is starting or unavailable.");
@@ -468,6 +482,7 @@ try {
     frontend("thermalpredict-ai/frontend", thermal),
     frontend("traffic-geoai/frontend/contacts", traffic),
     frontend("ndc-data-explorer/frontend", ndc),
+    frontend("autonomy-roadmate", roadmate),
   ]);
 } catch (error) {
   console.error(

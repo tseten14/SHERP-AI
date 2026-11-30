@@ -43,7 +43,15 @@ const ndc = {
   geolocation: true,
 } as const;
 
-export const companions = [...mapCompanions, ndc].map((app) => ({
+const roadmate = {
+  id: "autonomy-roadmate",
+  label: "Autonomy Roadmate",
+  url: process.env.NEXT_PUBLIC_AUTONOMY_ROADMATE_URL,
+  local: "http://127.0.0.1:8185",
+  launcher: "roadmate",
+} as const;
+
+export const companions = [...mapCompanions, ndc, roadmate].map((app) => ({
   ...app,
   href: `/tools/${app.id}`,
 }));

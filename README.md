@@ -20,7 +20,7 @@ npm ci
 npm run dev
 ```
 
-Run these commands from the repository root. Open [http://localhost:3000](http://localhost:3000) for SherpAI and all five companion tools. The development command opens one HTTP port. It serves the tool pages on the same address and connects to their APIs through private Unix sockets. Use `npm run dev -- --port 3001` to choose a different port. Build with `npm run build`.
+Run these commands from the repository root. Open [http://localhost:3000](http://localhost:3000) for SherpAI and all six companion tools. The development command opens one HTTP port. It serves the tool pages on the same address and connects to their APIs through private Unix sockets. Use `npm run dev -- --port 3001` to choose a different port. Build with `npm run build`.
 
 ## Run the map database on this laptop
 
@@ -41,6 +41,7 @@ The companion apps live under `products/`. Their links open at `/tools/<project>
 | ThermalPredict AI      | [thermalpredict-ai](products/thermalpredict-ai) | `http://127.0.0.1:8183/demo`     | `thermal`     |
 | Traffic GeoAI          | [traffic-geoai](products/traffic-geoai)         | `http://127.0.0.1:8184/traffic/` | `traffic`     |
 | NDC                    | [ndc-data-explorer](products/ndc-data-explorer) | `http://127.0.0.1:8086/emissions-map` | `ndc`    |
+| Autonomy Roadmate      | [autonomy-roadmate](products/autonomy-roadmate) | `http://127.0.0.1:8185/`         | `roadmate`    |
 
 Complete the companion setup guides to install each tool’s frontend and backend dependencies. Use `npm run dev --workspace=@sherpai/web` to run the main site alone, or use the companion launcher for standalone development.
 
@@ -61,7 +62,7 @@ Additional model checkpoints, datasets outside the source trees, local database 
 | `apps/web` | Public website and map (Next.js) | [apps/web/README.md](apps/web/README.md) |
 | `apps/app` | Future authenticated product | [apps/app/README.md](apps/app/README.md) |
 | `packages/*` | Shared content, tokens, map contracts | [packages/README.md](packages/README.md) |
-| `products/*` | Five companion tool codebases | [products/README.md](products/README.md) |
+| `products/*` | Six companion tool codebases | [products/README.md](products/README.md) |
 | `data-pipeline/` | Local PostGIS and inventory staging | [data-pipeline/README.md](data-pipeline/README.md) |
 | `scripts/` | Root dev and standalone tool launchers | [docs/CODEMAP.md](docs/CODEMAP.md) |
 | `docs/` | Architecture, plans, evidence | [docs/README.md](docs/README.md) |

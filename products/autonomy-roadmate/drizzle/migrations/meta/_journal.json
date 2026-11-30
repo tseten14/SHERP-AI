@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1791815146410,
+      "tag": "0000_saved_assessments_and_road_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791816440900,
+      "tag": "0001_create_routing_profiles",
+      "breakpoints": true
+    }
+  ]
+}

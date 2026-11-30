@@ -1,6 +1,6 @@
 # Companion products
 
-Five standalone applications copied into this monorepo. Each has its own frontend build, backends, and (often) local database. The SherpAI site **does not bundle** their UI into Next.js; instead, `/tools/<id>` pages embed them in iframes.
+Six standalone applications copied into this monorepo. Each has its own frontend build, backends, and (often) local database. The SherpAI site **does not bundle** their UI into Next.js; instead, `/tools/<id>` pages embed them in iframes.
 
 **Shell integration:** `apps/web/src/lib/companion-apps.ts`  
 **Dev orchestration:** `scripts/dev-server.mjs` (root `npm run dev`, one HTTP port).
@@ -14,6 +14,7 @@ Five standalone applications copied into this monorepo. Each has its own fronten
 | `thermalpredict-ai` | [thermalpredict-ai](./thermalpredict-ai/) | RGB → thermal inference demo | [thermalpredict-ai/README.md](./thermalpredict-ai/README.md) |
 | `traffic-geoai` | [traffic-geoai](./traffic-geoai/) | Traffic analysis + geocoded contacts DB | [traffic-geoai/README.md](./traffic-geoai/README.md) |
 | `ndc-data-explorer` | [ndc-data-explorer](./ndc-data-explorer/) | Uganda NDC emissions / policy explorer | [ndc-data-explorer/README.md](./ndc-data-explorer/README.md) |
+| `autonomy-roadmate` | [autonomy-roadmate](./autonomy-roadmate/) | Route comparison and roadway data quality | [autonomy-roadmate/README.md](./autonomy-roadmate/README.md) |
 
 ## Typical layout inside a product
 
@@ -36,6 +37,7 @@ products/<name>/
 | ThermalPredict | `127.0.0.1:8183` | FastAPI `8101` |
 | Traffic | `127.0.0.1:8184` | Combined traffic + contacts; MongoDB |
 | NDC | `127.0.0.1:8086` | API `8789` |
+| Autonomy Roadmate | `127.0.0.1:8185` | Route assessment, profiles and scenario comparison |
 
 Run one tool without the full stack:
 

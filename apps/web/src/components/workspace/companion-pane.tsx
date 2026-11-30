@@ -57,6 +57,7 @@ export function CompanionPane({ app }: { app: (typeof companions)[number] }) {
     "a2-footprints",
     "cv-scan-satellite",
     "traffic-geoai",
+    "autonomy-roadmate",
   ].includes(app.id);
   return (
     <section className="companion-pane" aria-label={app.label}>

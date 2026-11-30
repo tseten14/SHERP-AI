@@ -11,6 +11,46 @@ async function chooseWorkspace(page: Page, name: string) {
     .click();
 }
 
+test("Roadmate follows NDC in both directories and switches within the same workspace", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const adjacent =
+    'a[href="/tools/ndc-data-explorer"] + a[href="/tools/autonomy-roadmate"]';
+  await expect(page.locator(".directory-links").locator(adjacent)).toHaveText(
+    /Autonomy Roadmate/,
+  );
+  const directory = page.locator(".directory-links");
+  const ndc = await directory.getByRole("link", { name: /NDC/ }).boundingBox();
+  const roadmate = await directory.locator(adjacent).boundingBox();
+  expect(roadmate?.x).toBe(ndc?.x);
+  expect(roadmate!.y).toBeGreaterThan(ndc!.y);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .locator(".directory-links")
+    .getByRole("link", { name: /NDC/ })
+    .click();
+  const menu = page.locator(".instrument-header summary");
+  await menu.click();
+  const nav = page.getByRole("navigation", { name: "Project workspace" });
+  await nav.locator(adjacent).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/tools/autonomy-roadmate");
+  await expect(
+    page.getByRole("heading", { name: "Autonomy Roadmate", exact: true }),
+  ).toBeVisible();
+  await menu.click();
+  await expect(
+    nav.getByRole("link", { name: "Autonomy Roadmate" }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect(page).toHaveURL("/tools/ndc-data-explorer");
+  await expect(menu).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
+});
+
 test("companion workspace keeps navigation on SherpAI at phone widths", async ({
   page,
 }) => {

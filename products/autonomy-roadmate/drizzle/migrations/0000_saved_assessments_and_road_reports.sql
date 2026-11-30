@@ -1,0 +1,16 @@
+CREATE TABLE public.assessments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, title text NOT NULL, snapshot jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, DELETE ON public.assessments TO authenticated;
+GRANT ALL ON public.assessments TO service_role;
+ALTER TABLE public.assessments ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Read own assessments" ON public.assessments FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Save own assessments" ON public.assessments FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Delete own assessments" ON public.assessments FOR DELETE TO authenticated USING (auth.uid() = user_id);
+CREATE INDEX assessments_owner_idx ON public.assessments(user_id, created_at DESC);
+CREATE TABLE public.road_reports (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, kind text NOT NULL CHECK (kind IN ('Missing road data','Construction','Road closure','Lane markings','Other hazard')), detail text NOT NULL CHECK (char_length(detail) BETWEEN 5 AND 1000), latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90), longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180), created_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, DELETE ON public.road_reports TO authenticated;
+GRANT ALL ON public.road_reports TO service_role;
+ALTER TABLE public.road_reports ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Read own reports" ON public.road_reports FOR SELECT TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Submit own reports" ON public.road_reports FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Delete own reports" ON public.road_reports FOR DELETE TO authenticated USING (auth.uid() = user_id);
+CREATE INDEX reports_owner_idx ON public.road_reports(user_id, created_at DESC);

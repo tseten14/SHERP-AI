@@ -138,6 +138,9 @@ h2,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 2rem;
 }
+.directory-links a[href="/tools/autonomy-roadmate"] {
+  grid-column: -2 / -1;
+}
 .directory-links a {
   display: flex;
   justify-content: space-between;
