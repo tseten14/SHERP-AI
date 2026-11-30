@@ -1,4 +1,4 @@
-import { defaultTuning, driveRates, type VehicleTuning } from "./dynamics";
+import { defaultTuning, type VehicleTuning } from "./dynamics";
 
 const paints = [
   { name: "Lake blue", color: "#3685d6" },
@@ -76,27 +76,6 @@ export function saveVehicleSettings(settings: VehicleSettings) {
   } catch {
     // Keep the current settings for this tab when storage is disabled.
   }
-}
-
-export function DriveRate({
-  value,
-  change,
-}: {
-  value: number;
-  change: (rate: number) => void;
-}) {
-  return (
-    <label>
-      Simulation speed
-      <select value={value} onChange={(e) => change(Number(e.target.value))}>
-        {driveRates.map((rate) => (
-          <option key={rate} value={rate}>
-            {rate}×
-          </option>
-        ))}
-      </select>
-    </label>
-  );
 }
 
 export function VehicleOptions({

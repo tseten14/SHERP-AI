@@ -21,7 +21,7 @@ function cityDataChanged(event: MapSourceDataEvent) {
   );
 }
 
-export function tileObjects(map: CityMap, shapes = false) {
+function tileObjects(map: CityMap, shapes = false) {
   const records: SensorObject[] = [];
   const seen = new Set<string>();
   for (const f of map.querySourceFeatures(citySource, {

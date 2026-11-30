@@ -1,7 +1,7 @@
 import { cityClasses } from "./city-objects";
 import type { Detection, DetectionEvent } from "./city-sensor";
 
-export function makeReport(events: DetectionEvent[]) {
+function makeReport(events: DetectionEvent[]) {
   const counts: Record<string, number> = {};
   for (const event of events)
     counts[event.class] = (counts[event.class] ?? 0) + 1;
@@ -12,7 +12,7 @@ export function makeReport(events: DetectionEvent[]) {
       .map((e) => e.name!),
   };
 }
-export function download(data: string, name: string, type: string) {
+function download(data: string, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement("a");
   link.href = url;
@@ -20,7 +20,7 @@ export function download(data: string, name: string, type: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export const csv = (value: unknown) =>
+const csv = (value: unknown) =>
   '"' +
   String(value ?? "")
     .replace(/^[=+@\-]/, "'$&")

@@ -17,7 +17,6 @@
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",
     "@sherpai/content": "*",
-    "@sherpai/map": "*",
     "@sherpai/tokens": "*",
     "@turf/turf": "^7.4.0",
     "maplibre-gl": "^6.19.0",

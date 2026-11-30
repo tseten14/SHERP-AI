@@ -23,10 +23,10 @@ await mkdir(output, { recursive: true });
       await search.fill("New York Pizza Depot");
       await button("New York Pizza Depot").click();
       await page.waitForTimeout(750);
-      await button("3D ground view").click();
-      await page.waitForFunction(() =>
-        document.querySelector(".nav-panel output")?.textContent?.length,
-      );
+      await button("Navigate").click();
+      await button("Calculate route").click();
+      await button("Start 3D Navigation").click();
+      await button("Fast preview").click();
       await page.waitForTimeout(1200);
       console.log(
         phase,
@@ -35,7 +35,6 @@ await mkdir(output, { recursive: true });
       );
       if (scale === 1)
         await page.screenshot({ path: output + "/" + phase + ".png" });
-      await page.keyboard.down("ArrowUp");
       const stats = await page.evaluate(
         () =>
           new Promise((resolve) => {
@@ -62,14 +61,13 @@ await mkdir(output, { recursive: true });
             requestAnimationFrame(tick);
           }),
       );
-      await page.keyboard.up("ArrowUp");
       console.log(
         JSON.stringify({
           phase,
           scale,
           chrome: browser.version(),
           ...stats,
-          road: await page.locator(".game-panel strong").innerText(),
+          speed: await page.getByLabel("Vehicle speed").innerText(),
         }),
       );
       await page.close();

@@ -1,6 +1,6 @@
 import {
   defaultTuning,
-  type updateVehicle,
+  type VehicleCommand,
 } from "@/components/navigation/vehicle/dynamics";
 import type { VehicleMotion } from "@/components/navigation/vehicle/motion";
 import type { FlightPose, FlightSpace } from "./flight";
@@ -151,7 +151,7 @@ export function vehiclePathClear(
 export function driveStep(
   pose: FlightPose,
   previous: VehicleMotion,
-  command: Parameters<typeof updateVehicle>[2],
+  command: VehicleCommand,
   tuning: typeof defaultTuning,
   space: FlightSpace,
   dt: number,

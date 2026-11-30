@@ -4,11 +4,10 @@ The Ann Arbor Compact is an original 62,672-byte GLB with a sculpted body, glass
 
 ## Drive controls
 
-- **Explore → 3D ground view** opens manual driving. Use WASD or arrows, Space to brake, or the on-screen steering and pedal buttons. Street and Game Mode use the same road-guided bicycle controller.
-- **Navigate** provides route driving, a visible speed readout and a Fast preview toggle between 1× and 8×. Take manual control carries forward your speed and heading. Return to route picks up nearby progress when the car is within 12 m of the planned path. A detour leaves the trip paused when you return.
+- **Navigate** provides route driving, a visible speed readout and a Fast preview toggle between 1× and 8×.
 - **Vehicle settings** saves paint, acceleration, brake strength, steering rate, and camera lag in browser storage. The defaults are 3.2 m/s² acceleration, 6.5 m/s² braking, 1.85 rad/s steering rate, and 290 ms camera yaw damping.
 
-Manual movement applies bounded bicycle steering on the road graph, eases into connecting edges, and slows in advance of sharp bends. A fixed 30 Hz update advances motion and interpolates the pose for rendering. Simulation multipliers change elapsed simulated time. The browser tests reproduce the same distance at 30, 60, and 120 Hz. Posted limits take precedence, with 25 mph residential and 35 mph arterial defaults. Low-speed service roads use a 15 mph default.
+For free-roam driving on mapped roads, use **Driving Simulation** at `/maps/realworld-simulation`.
 
 Navigate uses the existing Valhalla adapter and a continuous speed profile with acceleration and braking limits. The profile reaches zero at the mapped control and keeps the 2.5-second simulated stop. Route following still uses the road-level route geometry. Live signal phases, lane centerlines and rerouting after a detour belong to the later route stage.
 

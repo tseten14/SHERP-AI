@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { ThemeToggle } from "./theme-toggle";
 
-export function Wordmark() {
+function Wordmark() {
   return (
     <Link className="wordmark" href="/" aria-label="SherpAI home">
       <span className="sherp-mark" aria-hidden="true" />

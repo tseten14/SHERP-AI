@@ -46,7 +46,7 @@ function nearestMappedPoint(o: SensorObject, at: Coord): Coord {
   return result;
 }
 
-export const GAME_RADIUS = 20;
+const GAME_RADIUS = 20;
 export type ScanShape = "navigation" | "circle";
 export function sense(
   index: ReturnType<typeof sensorIndex>,

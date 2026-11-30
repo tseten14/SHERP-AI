@@ -10,7 +10,7 @@ export const direction = (a: Coord, b: Coord) =>
   360;
 export const angleDelta = (from: number, to: number) =>
   ((to - from + 540) % 360) - 180;
-export const lerpPosition = (a: Coord, b: Coord, f: number): Coord => [
+const lerpPosition = (a: Coord, b: Coord, f: number): Coord => [
   a[0] + (b[0] - a[0]) * f,
   a[1] + (b[1] - a[1]) * f,
 ];
@@ -26,7 +26,6 @@ type Segment = {
   limit: number;
   oneway: number;
 };
-export type RoadSegment = Segment;
 const defaults: Record<string, number> = {
   motorway: 65,
   trunk: 35,
@@ -38,7 +37,7 @@ const defaults: Record<string, number> = {
   service: 15,
   track: 15,
 };
-export function speedLimit(value: unknown, kind: string) {
+function speedLimit(value: unknown, kind: string) {
   const match =
     typeof value === "string"
       ? /^(\d+(?:\.\d+)?)\s*(mph|km\/?h|kph)?$/i.exec(value.trim())
@@ -65,7 +64,7 @@ function around(at: Coord, metres: number) {
   return { minX: at[0] - x, minY: at[1] - y, maxX: at[0] + x, maxY: at[1] + y };
 }
 
-export function projectPoint(at: Coord, a: Coord, b: Coord) {
+function projectPoint(at: Coord, a: Coord, b: Coord) {
   const scale = Math.cos((at[1] * Math.PI) / 180),
     dx = (b[0] - a[0]) * scale,
     dy = b[1] - a[1];
@@ -81,7 +80,7 @@ export function projectPoint(at: Coord, a: Coord, b: Coord) {
   return { at: point, fraction, gap: distance(point, at) };
 }
 
-export function roadSegments(features: Feature[]): Segment[] {
+function roadSegments(features: Feature[]): Segment[] {
   return features.flatMap((feature) => {
     if (feature.geometry.type !== "LineString" || !feature.properties?.drive)
       return [];

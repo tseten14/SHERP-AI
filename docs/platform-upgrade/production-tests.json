@@ -203,39 +203,9 @@
       "elapsed": "4.7s"
     },
     {
-      "file": "tests/vehicle-motion.spec.ts",
-      "test": "manual pose and speed are independent of render cadence",
-      "elapsed": "4ms"
-    },
-    {
-      "file": "tests/vehicle-motion.spec.ts",
-      "test": "simulation speed advances time and brakes before reversing",
-      "elapsed": "3ms"
-    },
-    {
-      "file": "tests/vehicle-motion.spec.ts",
-      "test": "road following slows for a corner and interpolates heading through it",
-      "elapsed": "1ms"
-    },
-    {
-      "file": "tests/vehicle-motion.spec.ts",
-      "test": "procedural fallback drives when the GLB is unavailable",
-      "elapsed": "4.4s"
-    },
-    {
-      "file": "tests/vehicle-motion.spec.ts",
-      "test": "route preview can hand control back to navigation near the route",
-      "elapsed": "6.2s"
-    },
-    {
       "file": "tests/ground-view.spec.ts",
       "test": "the workspace header and map fill the viewport at laptop and phone widths",
       "elapsed": "2.6s"
-    },
-    {
-      "file": "tests/ground-view.spec.ts",
-      "test": "opens simulated ground view from the homepage MAP card",
-      "elapsed": "6.2s"
     },
     {
       "file": "tests/map-recovery.spec.ts",

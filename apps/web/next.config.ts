@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
     "/api/map/city": ["./map-data/ann-arbor.mbtiles"],
     "/api/realworld/world": ["./map-data/ann-arbor.mbtiles"],
   },
-  transpilePackages: ["@sherpai/content", "@sherpai/map", "@sherpai/tokens"],
+  transpilePackages: ["@sherpai/content", "@sherpai/tokens"],
   async redirects() {
     return [
       {

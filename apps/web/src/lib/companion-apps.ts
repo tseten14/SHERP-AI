@@ -58,9 +58,6 @@ export const companions = [...mapCompanions, ndc, roadmate].map((app) => ({
   href: `/tools/${app.id}`,
 }));
 
-export const mapCompanionLinks = companions.slice(0, mapCompanions.length);
-export const ndcLink = { href: `/tools/${ndc.id}`, label: ndc.label };
-
 function loopback(url: URL) {
   return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 }
