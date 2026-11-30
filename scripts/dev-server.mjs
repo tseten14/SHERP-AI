@@ -1,3 +1,4 @@
+import { existingMongoSocket } from "./local-mongo.mjs";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { once } from "node:events";
@@ -128,9 +129,11 @@ async function trafficDatabaseUrl() {
   const data =
     configuredPath || (defaultHome && join(defaultHome, "var/mongodb"));
   if (!data) return;
+  const existing = await existingMongoSocket(data, canConnect);
+  if (existing) return `mongodb://${encodeURIComponent(existing)}/cmps369`;
   const socket = join(runtime, "mongo.sock");
   const log = join(runtime, "mongo.log");
-  worker(
+  const mongo = worker(
     `Traffic MongoDB (log: ${log})`,
     "traffic-geoai",
     defaultHome ? join(defaultHome, "bin/mongod") : "mongod",
@@ -144,7 +147,21 @@ async function trafficDatabaseUrl() {
       log,
     ],
   );
-  return `mongodb://${encodeURIComponent(socket)}/cmps369`;
+  for (
+    let attempt = 0;
+    mongo && mongo.exitCode === null && attempt < 50;
+    attempt++
+  ) {
+    if (await canConnect({ path: socket }))
+      return `mongodb://${encodeURIComponent(socket)}/cmps369`;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const concurrent = await existingMongoSocket(data, canConnect);
+  if (concurrent) return `mongodb://${encodeURIComponent(concurrent)}/cmps369`;
+  console.error(
+    "[Traffic contacts] MongoDB socket unavailable. Check MONGO_URL or TRAFFIC_MONGO_DB_PATH.",
+  );
+  return undefined;
 }
 
 const a2 = companionMount("a2-footprints");
