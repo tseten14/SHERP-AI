@@ -262,6 +262,8 @@ export class SceneView {
   private closed = false;
   private fog: THREE.Fog;
   private readonly resize: ResizeObserver;
+  private viewportWidth = 0;
+  private viewportHeight = 0;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const context = canvas.getContext("webgl2", {
@@ -369,29 +371,38 @@ export class SceneView {
       if (part instanceof THREE.Mesh) part.castShadow = true;
     });
     this.setEnvironment(this.environment);
-    this.resize = new ResizeObserver(() => this.size());
+    this.resize = new ResizeObserver(() => {
+      if (this.size()) this.draw();
+    });
     this.resize.observe(canvas);
     this.size();
   }
 
   private size() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
-    if (!w || !h) return;
-    this.renderer.setPixelRatio(
+    if (!w || !h) return false;
+    const pixelBudget =
+      this.graphics === "Sharp" || this.graphics === "Ultra"
+        ? 6500000
+        : 4200000;
+    const ratio =
       Math.min(
         quality[this.graphics].scale,
         devicePixelRatio,
-        Math.sqrt(
-          (this.graphics === "Sharp" || this.graphics === "Ultra"
-            ? 6500000
-            : 4200000) /
-            (w * h),
-        ),
-      ) * this.scale,
-    );
-    this.renderer.setSize(w, h, false);
+        Math.sqrt(pixelBudget / (w * h)),
+      ) * this.scale;
+    if (
+      this.viewportWidth === w &&
+      this.viewportHeight === h &&
+      this.renderer.getPixelRatio() === ratio
+    )
+      return false;
+    this.viewportWidth = w;
+    this.viewportHeight = h;
+    this.renderer.setDrawingBufferSize(w, h, ratio);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    return true;
   }
 
   settings(
@@ -825,7 +836,6 @@ export class SceneView {
       this.traffic?.forEachActor(this.perception.actor);
       this.perception.end();
     }
-    this.renderer.render(this.scene, this.camera);
     const now = performance.now();
     const delta = now - this.lastDraw;
     this.lastDraw = now;
@@ -845,6 +855,8 @@ export class SceneView {
         this.lastAdapt = now;
       }
     }
+    // Resizing WebGL clears its drawing buffer. Present only after the final size is set.
+    this.renderer.render(this.scene, this.camera);
   }
 
   close() {

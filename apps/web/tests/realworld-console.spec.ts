@@ -217,3 +217,49 @@ test("a graphics context loss can rebuild the simulation in the same workspace",
     page.getByRole("button", { name: "Drive", exact: true }),
   ).toBeEnabled();
 });
+
+test("changing the inspector width presents a painted frame in the same resize cycle", async ({
+  page,
+}) => {
+  await page.goto("/maps/realworld-simulation");
+  await page.locator(".rw-world[data-ready=true]").waitFor({ timeout: 35000 });
+  const painted = await page.evaluate(
+    () =>
+      new Promise<boolean>((resolve, reject) => {
+        const canvas =
+          document.querySelector<HTMLCanvasElement>("canvas.rw-world")!;
+        const context = canvas.getContext("webgl2")!;
+        const original = canvas.clientWidth;
+        const timeout = setTimeout(() => {
+          observer.disconnect();
+          reject(new Error("Canvas did not resize"));
+        }, 6000);
+        const observer = new ResizeObserver(() => {
+          if (canvas.clientWidth === original) return;
+          observer.disconnect();
+          clearTimeout(timeout);
+          const pixel = new Uint8Array(4);
+          const visible = [0.25, 0.5, 0.75].some((fraction) => {
+            context.readPixels(
+              Math.floor(context.drawingBufferWidth * fraction),
+              Math.floor(context.drawingBufferHeight * 0.7),
+              1,
+              1,
+              context.RGBA,
+              context.UNSIGNED_BYTE,
+              pixel,
+            );
+            return pixel[0] + pixel[1] + pixel[2] > 15;
+          });
+          resolve(visible);
+        });
+        observer.observe(canvas);
+        document
+          .querySelector<HTMLButtonElement>(
+            'button[aria-expanded][aria-controls="scene-inspector"]',
+          )!
+          .click();
+      }),
+  );
+  expect(painted).toBe(true);
+});
