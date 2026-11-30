@@ -39,8 +39,23 @@ On November 29, 2026 (Detroit time), a read-only inventory covered **266 install
 | Installed versions | Affected issues and upgrade priority |
 | --- | --- |
 | PyTorch 2.10.0 in A2 model, 2.12.1 in CV | Prioritize the two inference environments. Both match CVE-2025-3000, for which the advisory lists 2.13.0 as fixed. The 2.10.0 release also matches CVE-2026-4538, whose PyPI record gives no fixed version. Qualify a supported Torch/Torchvision pair against current checkpoints and CPU/MPS inference. [2.10.0 records](https://pypi.org/pypi/torch/2.10.0/json) · [2.12.1 records](https://pypi.org/pypi/torch/2.12.1/json) |
-| Transformers 5.3.0 in A2 model | CVE-2026-5241, CVE-2026-80047 and CVE-2026-9856 affect model-loading code. The A2 manifest pins this exact release and both Torch packages. Validate a replacement with the SAM worker before changing those pins. [5.3.0 records](https://pypi.org/pypi/transformers/5.3.0/json) |
+| Transformers 5.3.0 in A2 model | CVE-2026-5241, CVE-2026-80047 and CVE-2026-9856 affect model-loading code. The initial A2 manifest pinned this release and both Torch packages. The isolated upgrade results are below. [5.3.0 records](https://pypi.org/pypi/transformers/5.3.0/json) |
 | pip 26.0.1 in A2 API, A2 model and Thermal, 25.3 in CV | Both versions match CVE-2026-3219, CVE-2026-6357, CVE-2026-8643 and CVE-2026-13346. Version 25.3 also matches CVE-2026-1703. Update the packaging tool in the next environment rebuild. [26.0.1 records](https://pypi.org/pypi/pip/26.0.1/json) · [25.3 records](https://pypi.org/pypi/pip/25.3/json) |
-| setuptools 82.0.0 in A2 API, A2 model and Thermal, 68.2.2 in CV | Both match CVE-2026-59890 and GHSA-xmj3-9gf7-h52w. The CV version also matches CVE-2024-6345 and CVE-2025-47273. CV currently requires setuptools below 69. Verify its wheel build and model imports before relaxing that constraint. [82.0.0 records](https://pypi.org/pypi/setuptools/82.0.0/json) · [68.2.2 records](https://pypi.org/pypi/setuptools/68.2.2/json) |
+| setuptools 82.0.0 in A2 API, A2 model and Thermal, 68.2.2 in CV | Both match CVE-2026-59890 and GHSA-xmj3-9gf7-h52w. The CV version also matches CVE-2024-6345 and CVE-2025-47273. The original CV manifest required setuptools below 69. The isolated rebuild identified a compatible replacement below. [82.0.0 records](https://pypi.org/pypi/setuptools/82.0.0/json) · [68.2.2 records](https://pypi.org/pypi/setuptools/68.2.2/json) |
 
-PyPI returned zero advisory records for the candidate releases Torch 2.15.0, Transformers 5.24.1, pip 26.3 and setuptools 84.2.1 at check time. Compatibility testing and environment upgrades are pending.
+PyPI returned zero advisory records for the candidate releases Torch 2.15.0, Transformers 5.24.1, pip 26.3 and setuptools 84.2.1 at check time. The installed service environments still match the audit above. The manifest updates below apply to subsequent environment builds.
+
+
+### Isolated inference upgrade
+
+The A2 and CV requirement files now pin Torch 2.13.0, Torchvision 0.28.0 and Transformers 5.24.1. Clean macOS ARM64 environments resolved all 47 A2 model packages on Python 3.11.15 and all 95 CV packages on Python 3.14.3. Both passed `uv pip check`. PyPI reported zero advisories for the pinned Torch and Transformers releases on this check date. [Torch release](https://pypi.org/pypi/torch/2.13.0/json) · [Transformers release](https://pypi.org/pypi/transformers/5.24.1/json)
+
+| Check | Result |
+| --- | --- |
+| A2 SAM 3 | With model downloads disabled, the existing checkpoint returned 94 proposals each on CPU and MPS from the same 384 × 384 Ann Arbor aerial crop. The prior pinned MPS stack returned 98. The four-proposal difference means review queues can change on fresh scans. Detection accuracy requires independently labeled ground truth. [USGS source crop](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox=-83.746,42.279,-83.743,42.281&bboxSR=4326&imageSR=3857&size=384,384&format=jpg&f=image) |
+| A2 review regression | 260 backend tests passed against a separate UTF-8 PostgreSQL 17/PostGIS test cluster. |
+| CV inference | The local trained YOLO checkpoint returned one door on both CPU and MPS from the same 416 × 416 validation image. CV SAM 3 returned 94 satellite proposals on its default CPU path. The cached CLIP ViT-B/32 checkpoint produced finite 512-component embeddings on both devices. Both CV spatial regression tests passed. SMP checkpoint inference and end-to-end YOLO-World inference remain unverified. |
+
+CV on Python 3.14 requires setuptools ≥77.0.3 for this Torch wheel. The existing OpenAI CLIP package imports `pkg_resources`, which failed with setuptools 84.2.1. The CV manifest pins the tested 80.9.0 bridge. It still has published packaging advisories CVE-2026-59890 and GHSA-xmj3-9gf7-h52w. [Release records](https://pypi.org/pypi/setuptools/80.9.0/json)
+
+**Rollback.** The running environments were preserved. Build the new manifests in separate virtual environments before rollout and retain the previous pair. Roll back by selecting the previous environment and restarting the affected worker. Historical model versions and the original CV packaging constraint are in the package-audit table above. The captured aerial JPEG had SHA-256 `a0df6d79990aa7b4ca01f407987200041d8b421dfc275f565ea67ff4d7866109`.
