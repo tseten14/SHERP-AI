@@ -2,7 +2,7 @@ import { chromium } from "@playwright/test";
 
 const [phase, port = "3039", speedArgument = "1"] = process.argv.slice(2);
 const browser = await chromium.launch({
-  channel: "chrome",
+  headless: true,
   args: ["--enable-unsafe-swiftshader"],
 });
 const slow = speedArgument === "slow";

@@ -25,9 +25,7 @@ const profiles = {
 };
 
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch(
-  process.env.CI ? {} : { channel: "chrome" },
-);
+const browser = await chromium.launch({ headless: true });
 try {
   for (const [profile, options] of Object.entries(profiles)) {
     const page = await browser.newPage({ ...options, reducedMotion: "reduce" });

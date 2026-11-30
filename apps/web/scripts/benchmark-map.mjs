@@ -2,7 +2,7 @@ import { chromium } from "@playwright/test";
 
 const [phase = "after", port = "3000"] = process.argv.slice(2);
 const browser = await chromium.launch({
-  channel: "chrome",
+  headless: true,
   args: ["--enable-unsafe-swiftshader"],
 });
 try {

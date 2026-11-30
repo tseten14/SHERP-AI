@@ -8,7 +8,6 @@ import {
 
 test.use({
   launchOptions: {
-    channel: process.env.CI ? undefined : "chrome",
     args: ["--enable-unsafe-swiftshader"],
   },
 });

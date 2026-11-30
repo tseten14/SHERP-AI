@@ -4,7 +4,6 @@ test.use({
   viewport: { width: 1512, height: 763 },
   deviceScaleFactor: 2,
   launchOptions: {
-    channel: process.env.CI ? undefined : "chrome",
     args: ["--enable-unsafe-swiftshader"],
   },
 });

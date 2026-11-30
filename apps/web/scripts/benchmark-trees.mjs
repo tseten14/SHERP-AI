@@ -7,7 +7,7 @@ if (!["before", "after"].includes(phase))
 await mkdir(output, { recursive: true });
 (async () => {
   const browser = await chromium.launch({
-    channel: "chrome",
+    headless: true,
     args: ["--enable-unsafe-swiftshader"],
   });
   try {
