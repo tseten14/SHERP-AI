@@ -1,10 +1,14 @@
-import { elevation } from "./terrain";
+import type { InventoryQuality } from "./validate-inventory";
+import { sceneObjects, type SceneObject } from "./scene-object";
+import { elevation, surfaceAt } from "./terrain";
 import { geometry } from "./geometry";
 import { inventory, type Source } from "./sources";
 import type { Coord, Radius } from "./geo";
 
 export type WorldRequest = { center: Coord; radius: Radius; id: number };
 export type World = ReturnType<typeof geometry> & {
+  objects: SceneObject[];
+  quality: InventoryQuality;
   center: Coord;
   radius: Radius;
   source: Source;
@@ -29,12 +33,16 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
   const request = new AbortController();
   pending = request;
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
+  const terrainSignal = AbortSignal.any([
+    request.signal,
+    AbortSignal.timeout(6200),
+  ]);
   try {
     const start = performance.now();
     scope.postMessage({ id, progress: "Loading geographic layers…" });
     const [data, ground] = await Promise.all([
       inventory(center, radius, signal),
-      elevation(center, radius, signal).catch(() => ({
+      elevation(center, radius, terrainSignal).catch(() => ({
         at: () => 0,
         origin: null,
       })),
@@ -45,9 +53,17 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
     const result = geometry(center, radius, data.features, ground.at);
     const world = {
       ...result,
+      objects: sceneObjects(
+        data.features,
+        center,
+        radius,
+        (x, z) => surfaceAt(result.grid, x, z),
+        data.sourceDates,
+      ),
       center,
       radius,
       source: data.source,
+      quality: data.quality ?? { rejected: 0, duplicates: 0 },
       originElevation: ground.origin,
       truncated: data.truncated,
       missing: data.missing ?? 0,

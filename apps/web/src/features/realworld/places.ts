@@ -1,4 +1,4 @@
-import { feature, pointOnFeature } from "@turf/turf";
+import { featureAnchor } from "./feature-anchor";
 import { tagsOf, type Coord, type WorldFeature, type XY } from "./geo";
 
 export type PlaceKind =
@@ -59,11 +59,7 @@ export function scenePlaces(
       )
     )
       continue;
-    const [lon, lat] =
-      shape.type === "Point"
-        ? shape.coordinates
-        : pointOnFeature(feature(shape)).geometry.coordinates;
-    const at: Coord = [lon, lat];
+    const at = featureAnchor(shape);
     const [x, z] = local(at);
     if (Math.max(Math.abs(x), Math.abs(z)) > radius) continue;
     const landmark =

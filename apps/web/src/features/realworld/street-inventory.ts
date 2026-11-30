@@ -16,17 +16,46 @@ export const streetClasses = {
     "street_lamp",
     "bollard",
     "picnic_table",
+    "drinking_water",
+    "post_box",
   ],
   recreation: ["picnic_table"],
-  utilities: ["street_lamp", "pole"],
-  transit: ["bus_stop", "bicycle_parking", "parking"],
-  traffic: ["traffic_signals", "stop", "give_way"],
-  barriers: ["fence", "wall", "retaining_wall", "kerb", "bollard"],
+  utilities: ["street_lamp", "pole", "charge_point"],
+  transit: ["bus_stop", "bicycle_parking", "charging_station", "parking"],
+  traffic: ["traffic_signals", "stop", "give_way", "traffic_sign"],
+  barriers: [
+    "fence",
+    "wall",
+    "retaining_wall",
+    "kerb",
+    "bollard",
+    "guard_rail",
+    "handrail",
+  ],
 } as const;
 
 export const streetKeys = Object.entries(streetClasses).flatMap(
   ([group, classes]) => classes.map((kind) => group + "/" + kind),
 );
+
+// These mapped records support inspection even when an exact fixture model is unavailable.
+export const inspectionKeys = [
+  ...streetKeys,
+  "addresses/entrance",
+  "traffic/crossing",
+  "traffic/island",
+  "traffic/mini_roundabout",
+  "traffic/hump",
+  "traffic/bump",
+  "transit/parking_entrance",
+  "transit/stop_position",
+  "transit/bus_station",
+  "transit/platform",
+  "transit/station",
+  "recreation/outdoor_seating",
+  "furniture/phone",
+  "utilities/flagpole",
+];
 
 export function streetLayer(
   group: string,
