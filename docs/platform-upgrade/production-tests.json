@@ -1,0 +1,246 @@
+{
+  "compiledFrom": "d9676f1b2d774790d06999efa79b826904441bc1",
+  "build": "CI=1 npm run build",
+  "suite": "CI=1 playwright test --workers=1",
+  "engine": "bundled headless Chromium",
+  "passed": 47,
+  "failed": 0,
+  "elapsed": "2.3m",
+  "cases": [
+    {
+      "file": "tests/archive-quality.spec.ts",
+      "test": "archive spatial index returns the published tree and respects exact point bounds",
+      "elapsed": "312ms"
+    },
+    {
+      "file": "tests/archive-quality.spec.ts",
+      "test": "release provenance distinguishes a source snapshot from unknown acquisition dates",
+      "elapsed": "0ms"
+    },
+    {
+      "file": "tests/city-drive.spec.ts",
+      "test": "forward cone, surround radius, bearing wrap and stationary ETA",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/city-drive.spec.ts",
+      "test": "route detections preserve first encounter order across repeated samples",
+      "elapsed": "0ms"
+    },
+    {
+      "file": "tests/city-drive.spec.ts",
+      "test": "playback holds at mapped signals for 2.5 simulated seconds",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/city-drive.spec.ts",
+      "test": "serves decodable city vector tiles, inventory, and downtown place search",
+      "elapsed": "105ms"
+    },
+    {
+      "file": "tests/city-drive.spec.ts",
+      "test": "lists the current archive sources and serves contributor credits",
+      "elapsed": "748ms"
+    },
+    {
+      "file": "tests/city-drive.spec.ts",
+      "test": "game circle includes its boundary in every direction and ignores heading",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/companion-workspace.spec.ts",
+      "test": "companion workspace keeps navigation on SherpAI at phone widths",
+      "elapsed": "220ms"
+    },
+    {
+      "file": "tests/companion-workspace.spec.ts",
+      "test": "browser history and workspace switching preserve the live map and its basemap",
+      "elapsed": "2.7s"
+    },
+    {
+      "file": "tests/companion-workspace.spec.ts",
+      "test": "workspace links survive a pointer focus change before release",
+      "elapsed": "374ms"
+    },
+    {
+      "file": "tests/map-labs.spec.ts",
+      "test": "optimization honors asymmetric costs, fleet capacity and arrival windows",
+      "elapsed": "0ms"
+    },
+    {
+      "file": "tests/map-labs.spec.ts",
+      "test": "analysis rejects out-of-area and oversized tracks before calling the provider",
+      "elapsed": "9ms"
+    },
+    {
+      "file": "tests/navigation-geometry.spec.ts",
+      "test": "Turn right onto East Huron Street/I 94 BL/US 23 BUS.",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/navigation-geometry.spec.ts",
+      "test": "Turn left onto Glen Avenue.",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/navigation-geometry.spec.ts",
+      "test": "frames the upcoming turn and uses only the provided exit street",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "a scripted lead stop preserves route order and the minimum following separation",
+      "elapsed": "181ms"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "metric coordinates, tile coverage, terrain triangles, pitched roofs and courtyard collision",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "bounded Ann Arbor API serves mapped footprints and roads",
+      "elapsed": "37ms"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "draped pavement follows both faces of a terrain cell without holes",
+      "elapsed": "0ms"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "mapped street detail renders in separate layers and deduplicates point objects",
+      "elapsed": "2ms"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "independent world loads, supports flying, walking, driving and route playback",
+      "elapsed": "54.0s"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "coincident building parts render with consistent outward faces and depth",
+      "elapsed": "4ms"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "window planning anticipates travel and clips disconnected route sections",
+      "elapsed": "4ms"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "solo playback loads an off-scene origin and crosses scene windows without resetting",
+      "elapsed": "23.1s"
+    },
+    {
+      "file": "tests/realworld.spec.ts",
+      "test": "lead-stop playback loads an off-scene origin and crosses scene windows without resetting",
+      "elapsed": "22.0s"
+    },
+    {
+      "file": "tests/route-integrity.spec.ts",
+      "test": "route indexing rejects incomplete geometry and corrupt maneuver references",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "the homepage and Work use the same linked project cards",
+      "elapsed": "285ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "studio navigation gives way to workspace navigation on the map",
+      "elapsed": "340ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "visitor sees the offer, opens work, and finds the sources and limits",
+      "elapsed": "567ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "keyboard comparison and candidate review produce a real sample export",
+      "elapsed": "307ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "case study route and social image use the canonical project entry",
+      "elapsed": "304ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "/ has no automated accessibility violations",
+      "elapsed": "391ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "/work/ann-arbor-footprints has no automated accessibility violations",
+      "elapsed": "331ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "/platform has no automated accessibility violations",
+      "elapsed": "333ms"
+    },
+    {
+      "file": "tests/site.spec.ts",
+      "test": "touch layout reflows and the candidate control is usable",
+      "elapsed": "320ms"
+    },
+    {
+      "file": "tests/spatial-survey.spec.ts",
+      "test": "survey measures open paths, closes polygon perimeters and rejects crossings",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/spatial-survey.spec.ts",
+      "test": "simulated trajectory follows the signed speed and angular velocity",
+      "elapsed": "0ms"
+    },
+    {
+      "file": "tests/spatial-survey.spec.ts",
+      "test": "Explore measures map selections, switches footprints and opens a Navigate deep link",
+      "elapsed": "4.7s"
+    },
+    {
+      "file": "tests/vehicle-motion.spec.ts",
+      "test": "manual pose and speed are independent of render cadence",
+      "elapsed": "4ms"
+    },
+    {
+      "file": "tests/vehicle-motion.spec.ts",
+      "test": "simulation speed advances time and brakes before reversing",
+      "elapsed": "3ms"
+    },
+    {
+      "file": "tests/vehicle-motion.spec.ts",
+      "test": "road following slows for a corner and interpolates heading through it",
+      "elapsed": "1ms"
+    },
+    {
+      "file": "tests/vehicle-motion.spec.ts",
+      "test": "procedural fallback drives when the GLB is unavailable",
+      "elapsed": "4.4s"
+    },
+    {
+      "file": "tests/vehicle-motion.spec.ts",
+      "test": "route preview can hand control back to navigation near the route",
+      "elapsed": "6.2s"
+    },
+    {
+      "file": "tests/ground-view.spec.ts",
+      "test": "the workspace header and map fill the viewport at laptop and phone widths",
+      "elapsed": "2.6s"
+    },
+    {
+      "file": "tests/ground-view.spec.ts",
+      "test": "opens simulated ground view from the homepage MAP card",
+      "elapsed": "6.2s"
+    },
+    {
+      "file": "tests/map-recovery.spec.ts",
+      "test": "restores the map style and active journey after WebGL context loss",
+      "elapsed": "7.2s"
+    }
+  ]
+}
