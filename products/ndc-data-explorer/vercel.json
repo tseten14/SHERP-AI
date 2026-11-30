@@ -27,10 +27,9 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://ddjtzopugqtazrtwinzj.supabase.co https://api.climatetrace.org https://tile.openstreetmap.org https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/ https://s3.amazonaws.com/elevation-tiles-prod/terrarium/; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://ddjtzopugqtazrtwinzj.supabase.co https://api.climatetrace.org https://tile.openstreetmap.org https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/ https://s3.amazonaws.com/elevation-tiles-prod/terrarium/; worker-src 'self' blob:; frame-ancestors 'self' https://sherp-ai-seven.vercel.app https://*.vercel.app; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         {
           "key": "Strict-Transport-Security",

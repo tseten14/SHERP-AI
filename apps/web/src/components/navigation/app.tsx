@@ -234,29 +234,29 @@ export default function NavigationApp() {
 
   useEffect(() => {
     if (!ready) return;
-    const hide = (id: string) => {
-      if (ready.getLayer(id)) ready.setLayoutProperty(id, "visibility", "none");
-    };
-    // The flat map stays a plain basemap. City dots, footprints, and fills return in 3D.
-    if (!three) {
-      hide("city-cv-review");
-      hide("buildings");
-      hide("building-footprints");
-      for (const group of groups)
-        for (const layer of cityLayerIds[group]) hide(layer);
-      return;
-    }
+    const pointMarker = (id: string) =>
+      id === "city-cv-review" ||
+      id.endsWith("-low") ||
+      id.endsWith("-symbol") ||
+      [
+        "city-trees",
+        "city-traffic",
+        "city-places",
+        "city-transit",
+        "city-furniture",
+      ].includes(id);
     if (ready.getLayer("city-cv-review"))
       ready.setLayoutProperty(
         "city-cv-review",
         "visibility",
-        visibleCity.cv ? "visible" : "none",
+        visibleCity.cv && three ? "visible" : "none",
       );
     for (const group of groups)
       for (const layer of cityLayerIds[group]) {
-        const showGeometry =
-          group !== "buildings" ||
-          (!driving && layer !== "city-building-footprints");
+        const showGeometry = three
+          ? group !== "buildings" ||
+            (!driving && layer !== "city-building-footprints")
+          : !pointMarker(layer) && layer !== "city-buildings";
         if (ready.getLayer(layer))
           ready.setLayoutProperty(
             layer,
@@ -275,11 +275,17 @@ export default function NavigationApp() {
       "fill-extrusion-opacity",
       driving ? 1 : buildingOpacity / 100,
     );
-    ready.setLayoutProperty(
-      "building-footprints",
-      "visibility",
-      "none",
-    );
+    if (ready.getLayer("building-footprints")) {
+      ready.setFilter(
+        "building-footprints",
+        three ? outsideLocalBuildings : null,
+      );
+      ready.setLayoutProperty(
+        "building-footprints",
+        "visibility",
+        !three && visibleCity.buildings ? "visible" : "none",
+      );
+    }
     ready.setPaintProperty("building-footprints", "fill-opacity", buildingOpacity / 100);
     ready.setPaintProperty("city-building-footprints", "fill-opacity", buildingOpacity / 100);
     ready.setPaintProperty("city-buildings", "fill-extrusion-opacity", buildingOpacity / 100);

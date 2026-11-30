@@ -38,6 +38,8 @@ const ndc = {
   id: "ndc-data-explorer",
   label: "NDC",
   url: process.env.NEXT_PUBLIC_NDC_EXPLORER_URL,
+  // The hosted explorer. Vercel cannot reach the local dev server.
+  published: "https://ndc-data-explorer-e051f914.vercel.app/emissions-map",
   local: `http://127.0.0.1:8086${ndcMapPath}`,
   launcher: "ndc",
   geolocation: true,
@@ -59,9 +61,19 @@ export const companions = [...mapCompanions, ndc, roadmate].map((app) => ({
 export const mapCompanionLinks = companions.slice(0, mapCompanions.length);
 export const ndcLink = { href: `/tools/${ndc.id}`, label: ndc.label };
 
+function loopback(url: URL) {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+}
+
 export function companionUrl(app: (typeof companions)[number]) {
+  const published = "published" in app ? app.published : undefined;
+  const configured = app.url?.trim();
+  // A hosted build must not fall back to this machine's loopback address.
+  const candidate =
+    configured || (process.env.VERCEL ? published : undefined) || app.local;
   try {
-    const url = new URL(app.url?.trim() || app.local);
+    const url = new URL(candidate);
+    if (process.env.VERCEL && loopback(url)) return null;
     if (/^https?:$/.test(url.protocol) && !url.username && !url.password) {
       if (app.id === ndc.id && ["/", "/map", "/map/"].includes(url.pathname)) {
         url.pathname = ndcMapPath;

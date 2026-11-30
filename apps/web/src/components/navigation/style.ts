@@ -84,22 +84,28 @@ export function applyBasemap(map: CityMap, style: string) {
   const p = style === "Dark" ? palettes.dark : palettes.streets;
   const satellite = style === "Satellite";
   map.setPaintProperty("paper", "background-color", p.ground);
+  map.setPaintProperty("landcover", "fill-color", p.park);
+  map.setPaintProperty("landuse", "fill-opacity", satellite ? 0.25 : 0.9);
   map.setPaintProperty("park", "fill-color", p.park);
   map.setPaintProperty("water", "fill-color", p.water);
+  map.setPaintProperty("waterway", "line-color", p.water);
+  map.setPaintProperty("road-case", "line-color", style === "Dark" ? "#1a2424" : "#d5d3c8");
   map.setPaintProperty("roads", "line-color", roadColor(p));
   map.setPaintProperty("roads", "line-opacity", satellite ? 0.45 : 1);
   map.setPaintProperty("building-footprints", "fill-color", p.building);
   map.setPaintProperty("buildings", "fill-extrusion-color", p.building);
-  map.setPaintProperty(
-    "names",
-    "text-color",
-    satellite ? palettes.dark.label : p.label,
-  );
-  map.setPaintProperty(
-    "names",
-    "text-halo-color",
-    satellite ? palettes.dark.halo : p.halo,
-  );
+    for (const id of ["names", "places", "landmarks"]) {
+      map.setPaintProperty(
+        id,
+        "text-color",
+        satellite ? palettes.dark.label : p.label,
+      );
+      map.setPaintProperty(
+        id,
+        "text-halo-color",
+        satellite ? palettes.dark.halo : p.halo,
+      );
+    }
   map.setLayoutProperty(
     "satellite",
     "visibility",
@@ -155,6 +161,51 @@ export function cityStyle(): StyleSpecification {
         paint: { "background-color": palettes.streets.ground },
       },
       {
+        id: "landcover",
+        type: "fill",
+        source: "city",
+        "source-layer": "landcover",
+        paint: {
+          "fill-color": [
+            "match",
+            ["get", "class"],
+            ["wood", "grass", "farmland", "scrub"],
+            palettes.streets.park,
+            palettes.streets.ground,
+          ],
+        },
+      },
+      {
+        id: "landuse",
+        type: "fill",
+        source: "city",
+        "source-layer": "landuse",
+        paint: {
+          "fill-color": [
+            "match",
+            ["get", "class"],
+            [
+              "park",
+              "grass",
+              "wood",
+              "forest",
+              "cemetery",
+              "recreation_ground",
+              "pitch",
+            ],
+            "#b7d7a8",
+            ["residential", "neighbourhood"],
+            "#f4f1e6",
+            ["commercial", "retail", "industrial"],
+            "#efe4d4",
+            ["school", "university", "college", "hospital"],
+            "#f3ebdd",
+            "rgba(0,0,0,0)",
+          ],
+          "fill-opacity": 0.9,
+        },
+      },
+      {
         id: "park",
         type: "fill",
         source: "city",
@@ -169,10 +220,45 @@ export function cityStyle(): StyleSpecification {
         paint: { "fill-color": palettes.streets.water },
       },
       {
+        id: "waterway",
+        type: "line",
+        source: "city",
+        "source-layer": "waterway",
+        paint: {
+          "line-color": palettes.streets.water,
+          "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 16, 4],
+        },
+      },
+      {
         id: "satellite",
         type: "raster",
         source: "imagery",
         layout: { visibility: "none" },
+      },
+      {
+        id: "road-case",
+        type: "line",
+        source: "city",
+        "source-layer": "transportation",
+        paint: {
+          "line-color": "#d5d3c8",
+          "line-width": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            12,
+            widthAtZoom(3.4, 1.8, 0.6),
+            16,
+            widthAtZoom(11, 6.5, 2.4),
+          ],
+          "line-opacity": [
+            "match",
+            ["get", "class"],
+            ["path", "track"],
+            0,
+            1,
+          ],
+        },
       },
       {
         id: "roads",
@@ -231,6 +317,68 @@ export function cityStyle(): StyleSpecification {
           "text-color": palettes.streets.label,
           "text-halo-color": palettes.streets.halo,
           "text-halo-width": 1.4,
+        },
+      },
+      {
+        id: "places",
+        type: "symbol",
+        source: "city",
+        "source-layer": "place",
+        minzoom: 9,
+        layout: {
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": [
+            "match",
+            ["get", "class"],
+            "city",
+            18,
+            ["town", "suburb"],
+            14,
+            12,
+          ],
+        },
+        paint: {
+          "text-color": palettes.streets.label,
+          "text-halo-color": palettes.streets.halo,
+          "text-halo-width": 1.5,
+        },
+      },
+      {
+        id: "landmarks",
+        type: "symbol",
+        source: "city",
+        "source-layer": "poi",
+        minzoom: 13,
+        filter: [
+          "match",
+          ["get", "class"],
+          [
+            "park",
+            "stadium",
+            "hospital",
+            "college",
+            "school",
+            "university",
+            "museum",
+            "attraction",
+            "golf",
+            "cemetery",
+            "lodging",
+          ],
+          true,
+          false,
+        ],
+        layout: {
+          "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+          "text-font": ["Noto Sans Regular"],
+          "text-size": 12,
+          "text-optional": true,
+        },
+        paint: {
+          "text-color": "#5c4d86",
+          "text-halo-color": palettes.streets.halo,
+          "text-halo-width": 1.3,
         },
       },
     ],

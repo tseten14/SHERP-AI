@@ -33,12 +33,15 @@ export async function GET(
     return Response.json({ error: "Unknown workspace" }, { status: 404 });
   const url = companionUrl(app);
   const mounted = mountedCompanionPath(app);
+  const localOrigin = new URL(app.local).origin;
   const probe = mounted
     ? new URL(mounted, process.env.SHERPAI_DEV_ORIGIN)
-    : url?.origin === new URL(app.local).origin
+    : url?.origin === localOrigin
       ? url
       : null;
-  const ready = url && (!probe || (await isReady(probe)));
+  // A public companion is opened directly. Probing it from the function can
+  // fail on a timeout even when a browser can load the page.
+  const ready = Boolean(url) && (probe ? await isReady(probe) : true);
   const host = request.headers.get("host") ?? new URL(request.url).host;
   const alias =
     url && /^localhost(?::\d+)?$/i.test(host) && localhostAlias(app, url);
