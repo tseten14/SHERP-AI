@@ -55,17 +55,29 @@ export type Layers = {
   imagery: boolean;
 } & Record<StreetLayer, boolean>;
 
+/** Default “Layers & graphics” toggles for Ann Arbor drive / explore sessions. */
 export const defaultLayers: Layers = {
   buildings: true,
   roads: true,
   vegetation: true,
-  imagery: true,
+  imagery: false,
   furniture: true,
   transit: true,
-  traffic: true,
-  barriers: true,
+  traffic: false,
+  barriers: false,
   parking: true,
 };
+
+export type ReconstructionView =
+  | "off"
+  | "depth"
+  | "points"
+  | "confidence"
+  | "semantic"
+  | "florence";
+
+/** Shown by default in Layers & graphics (SAM 3 class sheet for the DA3 pilot frame). */
+export const defaultReconstructionView: ReconstructionView = "semantic";
 
 export function dispose(root: THREE.Object3D) {
   const materials = new Set<THREE.Material>();

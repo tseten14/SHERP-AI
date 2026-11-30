@@ -31,7 +31,13 @@ import { Minimap } from "./minimap";
 import { validationLayers, type ValidationLayer } from "./spatial-diagnostics";
 import { VehicleAudio } from "./vehicle-audio";
 import { playerVehicles } from "./player-vehicle";
-import { defaultLayers, realityProfile, type Quality } from "./render";
+import {
+  defaultLayers,
+  defaultReconstructionView,
+  realityProfile,
+  type Quality,
+  type ReconstructionView,
+} from "./render";
 import { streetLayers, type StreetLayer } from "./street-inventory";
 import { ObjectInspector } from "./object-inspector";
 import { nearestSceneObject, type SceneObject } from "./scene-object";
@@ -231,9 +237,8 @@ function SimulationDesk({
   const [layers, setLayers] = useState(defaultLayers);
   const [experimentalGround, setExperimentalGround] = useState(false);
   const [detailedStreet, setDetailedStreet] = useState(true);
-  const [reconstructionView, setReconstructionView] = useState<
-    "off" | "depth" | "points" | "confidence" | "semantic" | "florence"
-  >("off");
+  const [reconstructionView, setReconstructionView] =
+    useState<ReconstructionView>(defaultReconstructionView);
   const [experimentalStatus, setExperimentalStatus] = useState<
     "off" | "withheld" | "missing"
   >("off");
