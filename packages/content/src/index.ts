@@ -82,16 +82,6 @@ export const projects = [
     buyers: ["private-geospatial"],
     published: true,
   },
-  {
-    slug: "solartrace",
-    title: "SolarTrace",
-    status: "Project reference",
-    category: "Energy and solar",
-    summary:
-      "Study how source records, imagery-derived candidates, and modeled PV retirement flows can be kept distinct.",
-    buyers: ["public-development", "government-energy"],
-    published: true,
-  },
 ] as const satisfies readonly Project[];
 
 export type ProjectSlug = (typeof projects)[number]["slug"];

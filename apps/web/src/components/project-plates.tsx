@@ -74,17 +74,6 @@ export function ProjectPlate({ slug }: { slug: ProjectSlug }) {
           <span className="plate-tag">Simulated route</span>
         </div>
       );
-    case "solartrace":
-      return (
-        <div className="project-plate project-plate-solar">
-          <div className="solar-array" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
-          <span className="plate-tag">Illustrative solar array</span>
-        </div>
-      );
   }
 }
 

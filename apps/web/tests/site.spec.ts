@@ -8,12 +8,11 @@ test("the homepage and Work use the same linked project cards", async ({
     "Satellite scanning engine",
     "Ann Arbor footprint workflow",
     "Geotraffic AI",
-    "SolarTrace",
   ];
   for (const path of ["/", "/work"]) {
     await page.goto(path);
     const gallery = page.locator(".project-gallery");
-    await expect(gallery.locator(".project-feature")).toHaveCount(6);
+    await expect(gallery.locator(".project-feature")).toHaveCount(5);
     for (const name of projectNames) {
       const card = gallery.locator(".project-feature").filter({
         has: page.getByRole("link", { name, exact: true }),
@@ -21,14 +20,14 @@ test("the homepage and Work use the same linked project cards", async ({
       await expect(card.locator(".project-plate")).toBeVisible();
     }
   }
-  const solarCard = page.locator(".project-feature").filter({
-    has: page.getByRole("link", { name: "SolarTrace", exact: true }),
+  const routeCard = page.locator(".project-feature").filter({
+    has: page.getByRole("link", { name: "Geotraffic AI", exact: true }),
   });
-  const plate = solarCard.locator(".project-plate");
+  const plate = routeCard.locator(".project-plate");
   await plate.scrollIntoViewIfNeeded();
   const area = (await plate.boundingBox())!;
   await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2);
-  await expect(page).toHaveURL("/work/solartrace");
+  await expect(page).toHaveURL("/work/traffic-routing");
 });
 
 test("the theme button switches the whole studio and keeps the choice", async ({

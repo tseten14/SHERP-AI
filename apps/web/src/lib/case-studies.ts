@@ -158,25 +158,4 @@ export const caseStudies: Record<ProjectSlug, CaseStudy> = {
       },
     ],
   },
-  solartrace: {
-    scope:
-      "Project reference for US solar arrays and PV lifecycle scenarios. No horizon or dated result is published here.",
-    problem:
-      "Mapped solar installations, inferred arrays and future retirement tonnage describe different things.",
-    method:
-      "Project records describe using installation-year cohorts to model PV retirements, alongside an imagery-based array detection and review workflow.",
-    review:
-      "Before comparing estimates, check source coverage and vintage, installation-year completeness, assumed service life, mass conversion and destination assumptions. Report unknown acceptance policies separately.",
-    output:
-      "A dashboard and review workflow with modeled PV retirement and flow estimates in the source project. This site publishes the workflow description.",
-    limits:
-      "Modeled routes and tonnage represent a scenario. Observed shipments and verified facility acceptance require separate evidence.",
-    sources: [
-      {
-        label: "SolarTrace project record",
-        description:
-          "Local README describes source records, derived indicators and modeled flows. Vintage, horizon, units and rights need approval before publication of values.",
-      },
-    ],
-  },
 };
