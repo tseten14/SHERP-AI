@@ -37,6 +37,9 @@ type Builder = {
 type Kind =
   | "terrain"
   | "walls"
+  | "walls-house"
+  | "walls-civic"
+  | "facade-trim"
   | "walls-urban"
   | "walls-stone"
   | "walls-industrial"
@@ -44,6 +47,7 @@ type Kind =
   | "entrance"
   | "roofs"
   | "road"
+  | "concrete"
   | "path"
   | "marking"
   | "water"
@@ -475,7 +479,14 @@ export function geometry(
                   : sidewalk,
             (at) =>
               get(
-                crossing ? "traffic" : drive && !trails ? "road" : "path",
+                crossing
+                  ? "traffic"
+                  : drive && !trails
+                    ? "road"
+                    : /concrete|paving_stones/.test(tags.surface ?? "") ||
+                        (cls === "sidewalk" && !trails)
+                      ? "concrete"
+                      : "path",
                 at,
               ),
             false,
@@ -642,12 +653,21 @@ export function geometry(
       const height = total - base,
         reference = yAt(...centerLocal);
       const bottom = reference + base;
+      const house =
+        /^(house|detached|semidetached_house|bungalow|terrace)$/.test(cls);
+      const civic = /^(university|school|civic|public|college|library)$/.test(
+        cls,
+      );
+      // Preserve sourced roof shapes. A small convex house with no roof tag
+      // uses an illustrative ridge below the existing total-height envelope.
+      const inferredGable =
+        house && footprint < 280 && height < 13 && outer.length <= 7;
       const profile =
         rings.length > 1
           ? roof(outer, "flat", height, 0)
           : roof(
               outer,
-              tags["roof:shape"] || "flat",
+              tags["roof:shape"] || (inferredGable ? "gabled" : "flat"),
               height,
               parseFloat(tags["roof:height"] ?? ""),
             );
@@ -667,7 +687,11 @@ export function geometry(
                     height >= 22 &&
                     /office|commercial|apartments|hotel/.test(cls))
                 ? "walls-urban"
-                : "walls";
+                : house && !material
+                  ? "walls-house"
+                  : civic
+                    ? "walls-civic"
+                    : "walls";
       const walls = get(face, centerLocal),
         tops = get("roofs", centerLocal);
       const mapColor = tags["building:colour"];
@@ -730,6 +754,34 @@ export function geometry(
               )
             )
               continue;
+          }
+          if (
+            !profile.rise &&
+            ringIndex === 0 &&
+            !isPart &&
+            (face === "walls-civic" ||
+              face === "walls-retail" ||
+              face === "walls-stone") &&
+            height > 4
+          ) {
+            const dx = b[0] - a[0],
+              dz = b[1] - a[1],
+              length = Math.hypot(dx, dz);
+            if (length > 2) {
+              const ox = (-dz / length) * 0.17,
+                oz = (dx / length) * 0.17,
+                trim = get("facade-trim", centerLocal);
+              const qa: Point = [a[0], eaves - 0.1, a[1]],
+                qb: Point = [b[0], eaves - 0.1, b[1]];
+              const ta: Point = [qa[0] + ox, eaves - 0.1, qa[2] + oz],
+                tb: Point = [qb[0] + ox, eaves - 0.1, qb[2] + oz];
+              const ba: Point = [ta[0], ta[1] - 0.23, ta[2]],
+                bb: Point = [tb[0], tb[1] - 0.23, tb[2]];
+              tri(trim, qa, ta, qb, sidewalk);
+              tri(trim, ta, tb, qb, sidewalk);
+              tri(trim, ba, bb, ta, sidewalk);
+              tri(trim, bb, tb, ta, sidewalk);
+            }
           }
           if (!base)
             entrances.match(

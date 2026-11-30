@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { foliageSlices, foliageMaterial } from "./foliage-slices";
 
 /** A shared crown with overlapping foliage masses. Placement comes from the inventory.
  * Silhouette, orientation, colour and leaf density are illustrative.
@@ -76,10 +77,28 @@ function distantTree() {
 }
 
 export class TreeLayer extends THREE.Group {
+  private readonly original: [
+    THREE.BufferGeometry,
+    THREE.BufferGeometry,
+    THREE.Material,
+  ];
+  private detailedLeaves?: [
+    THREE.BufferGeometry,
+    THREE.BufferGeometry,
+    THREE.Material,
+    THREE.Material,
+  ];
+  private reality = false;
+  private surveyShape?: (
+    x: number,
+    z: number,
+  ) => { height: number; diameter: number } | undefined;
+  private readonly wind = { value: 0 };
   private readonly cells = new Map<string, Cell>();
   readonly nearCanopies: THREE.InstancedMesh;
   readonly farCanopies: THREE.InstancedMesh;
   readonly trunks: THREE.InstancedMesh;
+  private readonly leafTint = new THREE.Color();
   private readonly transform = new THREE.Object3D();
   private readonly lastPosition = new THREE.Vector3(
     Infinity,
@@ -94,6 +113,7 @@ export class TreeLayer extends THREE.Group {
   constructor(
     mapped: [number, number, number][],
     floor: (x: number, z: number) => number,
+    geographic?: (x: number, z: number) => [number, number],
   ) {
     super();
     this.name = "trees";
@@ -108,6 +128,11 @@ export class TreeLayer extends THREE.Group {
       foliage,
       mapped.length,
     );
+    this.original = [
+      this.nearCanopies.geometry,
+      this.farCanopies.geometry,
+      foliage,
+    ];
     this.trunks = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.11, 0.18, 1, 5),
       new THREE.MeshLambertMaterial({ color: "#776b54" }),
@@ -124,6 +149,11 @@ export class TreeLayer extends THREE.Group {
     for (let i = 0; i < mapped.length; i++) {
       const [x, z, size] = mapped[i],
         y = floor(x, z);
+      const at = geographic?.(x, z) ?? [x, z];
+      const seed =
+        (Math.imul(Math.round(at[0] * 100000), 1597334677) ^
+          Math.imul(Math.round(at[1] * 100000), 3812015801)) >>>
+        0;
       const key = Math.floor(x / 48) + "/" + Math.floor(z / 48);
       let cell = this.cells.get(key);
       if (!cell) {
@@ -141,14 +171,44 @@ export class TreeLayer extends THREE.Group {
         y,
         z,
         size,
-        yaw: i * 2.39,
+        yaw: (seed / 4294967296) * Math.PI * 2,
         tint: new THREE.Color().setHSL(
-          0.26 + (i % 5) * 0.014,
+          0.26 + (seed % 5) * 0.014,
           0.34,
-          0.24 + (i % 6) * 0.025,
+          0.24 + (seed % 6) * 0.025,
         ),
       });
     }
+  }
+  configure(
+    texture: THREE.Texture | null,
+    surveyShape?: (
+      x: number,
+      z: number,
+    ) => { height: number; diameter: number } | undefined,
+  ) {
+    if (texture && !this.detailedLeaves)
+      this.detailedLeaves = [
+        foliageSlices(true),
+        foliageSlices(false),
+        foliageMaterial(texture, this.wind),
+        foliageMaterial(texture, this.wind, true),
+      ];
+    this.reality = !!texture;
+    this.surveyShape = surveyShape;
+    const assets =
+      this.reality && this.detailedLeaves ? this.detailedLeaves : this.original;
+    this.nearCanopies.geometry = assets[0];
+    this.farCanopies.geometry = assets[1];
+    this.nearCanopies.material = this.farCanopies.material = assets[2];
+    Object.assign(this.nearCanopies, {
+      customDepthMaterial: this.reality ? this.detailedLeaves?.[3] : undefined,
+    });
+    this.lastUpdate = -Infinity;
+    this.lastProjection = "";
+  }
+  animate(seconds: number) {
+    this.wind.value = seconds;
   }
   update(
     camera: THREE.PerspectiveCamera,
@@ -182,7 +242,8 @@ export class TreeLayer extends THREE.Group {
       camera.matrixWorldInverse,
     );
     this.frustum.setFromProjectionMatrix(this.projection);
-    let close = 0,
+    let trunks = 0,
+      close = 0,
       distant = 0;
     const limit = far * far,
       detail = near * near;
@@ -194,6 +255,7 @@ export class TreeLayer extends THREE.Group {
         continue;
       for (const tree of cell.trees) {
         const { x, y, z, size, yaw, tint } = tree;
+        const surveyed = this.surveyShape?.(x, z);
         const d =
           (x - camera.position.x) ** 2 +
           (z - camera.position.z) ** 2 +
@@ -202,22 +264,41 @@ export class TreeLayer extends THREE.Group {
         const t = this.transform;
         t.rotation.y = yaw;
         const detailed = d < detail;
-        if (detailed) {
+        if (detailed && !this.reality) {
           t.position.set(x, y + size * 0.27, z);
           t.scale.set(size * 0.2, size * 0.58, size * 0.2);
           t.updateMatrix();
-          this.trunks.setMatrixAt(close, t.matrix);
+          this.trunks.setMatrixAt(trunks++, t.matrix);
         }
+
         t.position.set(x, y + size * 0.69, z);
         t.scale.set(size * 0.24, size * 0.37, size * 0.25);
+        if (this.reality) {
+          const height = surveyed?.height ?? size;
+          const width = surveyed?.diameter
+            ? surveyed.diameter / 0.6
+            : size * 1.17;
+          t.position.y = y + height * 0.5;
+          t.scale.set(width, height / 0.94, width);
+        }
         t.updateMatrix();
         const mesh = detailed ? this.nearCanopies : this.farCanopies;
         const ix = detailed ? close++ : distant++;
         mesh.setMatrixAt(ix, t.matrix);
-        mesh.setColorAt(ix, tint);
+        if (this.reality) {
+          // Photographed albedo is already dark foliage. A small per-tree tint
+          // preserves the variation without multiplying by the proxy's leaf colour.
+          this.leafTint.setRGB(
+            0.84 + tint.g * 0.25,
+            0.82 + tint.g * 0.38,
+            0.78 + tint.r * 0.28,
+          );
+          mesh.setColorAt(ix, this.leafTint);
+        } else mesh.setColorAt(ix, tint);
       }
     }
-    this.nearCanopies.count = this.trunks.count = close;
+    this.nearCanopies.count = close;
+    this.trunks.count = trunks;
     this.farCanopies.count = distant;
     for (const mesh of [this.nearCanopies, this.farCanopies, this.trunks]) {
       if (mesh.count) {
@@ -239,9 +320,10 @@ export class TreeLayer extends THREE.Group {
   dispose() {
     for (const mesh of [this.nearCanopies, this.farCanopies, this.trunks]) {
       mesh.dispose();
-      mesh.geometry.dispose();
     }
-    (this.nearCanopies.material as THREE.Material).dispose();
+    for (const resource of this.original) resource.dispose();
+    for (const resource of this.detailedLeaves ?? []) resource.dispose();
+    this.trunks.geometry.dispose();
     (this.trunks.material as THREE.Material).dispose();
   }
 }

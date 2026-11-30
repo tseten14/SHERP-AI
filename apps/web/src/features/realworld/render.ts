@@ -9,6 +9,9 @@ import {
   Precipitation,
   type SceneEnvironment,
 } from "./environment";
+import { MappedLighting } from "./mapped-lighting";
+import { RealityCapture } from "./reality-capture";
+import { RealityMaterials, attachGroundGrain } from "./reality-materials";
 import { TreeLayer } from "./vegetation";
 import { ScannerView } from "./scanner-view";
 import { Orthophoto } from "./orthophoto";
@@ -26,6 +29,7 @@ export const quality = {
   Balanced: { scale: 1.45, treeDetail: 80, distance: 700 },
   Sharp: { scale: 2, treeDetail: 250, distance: 1300 },
   Ultra: { scale: 2, treeDetail: 450, distance: 2500 },
+  "Reality View": { scale: 1.6, treeDetail: 110, distance: 1400 },
 };
 export type Quality = keyof typeof quality;
 export type Layers = {
@@ -244,6 +248,17 @@ export class SceneView {
   private lastAdapt = 0;
   private readonly path = groundSurface(11, 0.14);
   private readonly grass = groundSurface(9, 0.12);
+  private readonly lighting = new MappedLighting();
+  private readonly capture = new RealityCapture(
+    () => this.draw(),
+    () => this.configureTrees(),
+  );
+  private readonly grain = { value: null as THREE.Texture | null };
+  private readonly grainPhase = { value: new THREE.Vector2() };
+  private readonly grainEnabled = { value: 0 };
+  private reality?: RealityMaterials;
+  private sceneOverlays = true;
+  private center?: Coord;
   private readonly ortho = new Orthophoto(() => this.draw());
   private readonly facade: THREE.Texture;
   private readonly urbanFacade: THREE.Texture;
@@ -279,6 +294,15 @@ export class SceneView {
       powerPreference: "high-performance",
     });
     this.ortho.attach(this.grass);
+    this.capture.attachGround(this.grass);
+    attachGroundGrain(
+      this.grass,
+      this.grain,
+      this.grainPhase,
+      this.grainEnabled,
+    );
+    this.capture.attachRoof(this.roofs);
+    this.scene.add(this.capture.canopy, this.lighting.group);
     this.scene.background = this.sky;
     this.fog = new THREE.Fog(this.sky, 240, 900);
     this.scene.fog = this.fog;
@@ -416,6 +440,13 @@ export class SceneView {
     this.details = details;
     if (this.graphics !== graphics) {
       this.graphics = graphics;
+      if (graphics === "Reality View" && !this.reality)
+        this.reality = new RealityMaterials(
+          this.asphaltColor,
+          this.asphaltNormal,
+          () => this.refreshReality(),
+        );
+      this.refreshReality();
       this.scale = 1;
       this.averageFrame = 16;
       this.size();
@@ -428,7 +459,9 @@ export class SceneView {
     this.range = range;
     this.setEnvironment(this.environment);
     this.renderer.shadowMap.enabled =
-      graphics === "Sharp" || graphics === "Ultra";
+      graphics === "Sharp" ||
+      graphics === "Ultra" ||
+      graphics === "Reality View";
     this.atmosphere.sun.castShadow = this.renderer.shadowMap.enabled;
     const normalMap =
       graphics === "Low" || !details ? null : this.asphaltNormal;
@@ -451,11 +484,18 @@ export class SceneView {
       this.stoneWalls.map = stone;
       this.stoneWalls.needsUpdate = true;
     }
+    for (const group of [this.retiring, this.landscape])
+      for (const child of group?.children ?? []) {
+        if (child instanceof THREE.Mesh)
+          child.material = this.surface(child.name);
+      }
     this.setLayers(this.layers);
   }
 
   setLayers(layers: Layers) {
     this.layers = layers;
+    this.capture.canopy.visible = layers.vegetation;
+    this.capture.setEnabled(this.graphics === "Reality View" && layers.imagery);
     this.ortho.setEnabled(layers.imagery);
     for (const group of [this.landscape, this.retiring])
       for (const mesh of group?.children ?? []) this.setVisible(mesh);
@@ -464,8 +504,14 @@ export class SceneView {
   private setVisible(mesh: THREE.Object3D) {
     const layers = this.layers;
     switch (mesh.name) {
+      case "facade-trim":
+        mesh.visible =
+          layers.buildings && this.graphics === "Reality View" && this.details;
+        break;
       case "entrance":
       case "walls":
+      case "walls-house":
+      case "walls-civic":
       case "walls-urban":
       case "walls-stone":
       case "walls-industrial":
@@ -474,6 +520,7 @@ export class SceneView {
         mesh.visible = layers.buildings;
         break;
       case "road":
+      case "concrete":
       case "path":
         mesh.visible = layers.roads;
         break;
@@ -499,12 +546,24 @@ export class SceneView {
   }
 
   setWorld(world: World, shift?: THREE.Vector3) {
+    this.center = world.center;
+    this.lighting.setWorld(world);
+    this.capture.setWindow(world.center, world.radius);
+    this.capture.setTrees(
+      world.trees,
+      (x, z) => surfaceAt(world.grid, x, z),
+      world.colliders,
+    );
+    this.reality?.anchor(...world.center);
+    if (this.reality) this.grainPhase.value.copy(this.reality.phase.value);
+    const priorTraffic = shift ? this.traffic : undefined;
     this.traffic?.dispose();
     this.traffic?.group.removeFromParent();
     this.scanner.setWorld(world.colliders);
     this.ortho.setWindow(world.center, world.radius);
     this.traffic = new AmbientTraffic(world);
     this.traffic.setDensity(this.density);
+    if (priorTraffic) this.traffic.continueFrom(priorTraffic);
     this.scene.add(this.traffic.group);
     if (this.retiring) this.releaseLandscape(this.retiring);
     this.retiring = undefined;
@@ -520,11 +579,85 @@ export class SceneView {
       Math.hypot(item.positions[0], item.positions[2]) +
       (item.kind === "terrain" ? -100 : 0);
     this.pendingMeshes = [...world.meshes].sort((a, b) => order(b) - order(a));
-    this.treeLayer = new TreeLayer(world.trees, (x, z) =>
-      surfaceAt(world.grid, x, z),
+    this.treeLayer = new TreeLayer(
+      world.trees,
+      (x, z) => surfaceAt(world.grid, x, z),
+      frame(world.center).toGeo,
     );
+    this.configureTrees();
     this.landscape.add(this.treeLayer);
     this.setLayers(this.layers);
+  }
+
+  private surface(kind: string): THREE.Material {
+    const finish =
+      this.graphics === "Reality View" && this.details
+        ? this.reality?.byKind.get(kind)
+        : undefined;
+    if (finish) return finish;
+    switch (kind) {
+      case "walls-house":
+      case "walls-civic":
+      case "walls":
+        return this.walls;
+      case "walls-urban":
+        return this.urbanWalls;
+      case "walls-stone":
+        return this.stoneWalls;
+      case "walls-industrial":
+        return this.industrial;
+      case "walls-retail":
+        return this.retail;
+      case "water":
+        return this.water;
+      case "roofs":
+        return this.roofs;
+      case "concrete":
+      case "path":
+        return this.path;
+      case "park":
+      case "terrain":
+        return this.grass;
+      case "road":
+        return this.road;
+      default:
+        return this.basic;
+    }
+  }
+
+  private configureTrees() {
+    const atlas =
+      this.graphics === "Reality View" ? this.reality?.foliage : null;
+    this.treeLayer?.configure(
+      atlas ?? null,
+      this.graphics === "Reality View"
+        ? (x, z) => this.capture.surveyShape(x, z)
+        : undefined,
+    );
+  }
+
+  private refreshReality() {
+    if (this.closed) return;
+    const enabled = this.graphics === "Reality View";
+    const sky = enabled ? (this.reality?.sky ?? null) : null;
+    this.scene.environment = sky;
+    this.atmosphere.setRealitySky(sky);
+    this.renderer.toneMapping = enabled
+      ? THREE.ACESFilmicToneMapping
+      : THREE.NoToneMapping;
+    this.renderer.toneMappingExposure = enabled ? 1.04 : 1;
+    if (this.center) this.reality?.anchor(...this.center);
+    this.grain.value = this.reality?.groundGrain ?? null;
+    this.grainEnabled.value = enabled ? 1 : 0;
+    if (this.reality) this.grainPhase.value.copy(this.reality.phase.value);
+    this.configureTrees();
+    this.setEnvironment(this.environment);
+    this.draw();
+  }
+
+  setSceneOverlays(visible: boolean) {
+    this.sceneOverlays = visible;
+    if (this.course) this.course.visible = visible && !this.retiring;
   }
 
   private uploadMeshes() {
@@ -549,28 +682,7 @@ export class SceneView {
         );
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
-      const material =
-        entry.kind === "walls"
-          ? this.walls
-          : entry.kind === "walls-industrial"
-            ? this.industrial
-            : entry.kind === "walls-retail"
-              ? this.retail
-              : entry.kind === "water"
-                ? this.water
-                : entry.kind === "walls-urban"
-                  ? this.urbanWalls
-                  : entry.kind === "walls-stone"
-                    ? this.stoneWalls
-                    : entry.kind === "roofs"
-                      ? this.roofs
-                      : entry.kind === "path"
-                        ? this.path
-                        : entry.kind === "park" || entry.kind === "terrain"
-                          ? this.grass
-                          : entry.kind === "road"
-                            ? this.road
-                            : this.basic;
+      const material = this.surface(entry.kind);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = entry.kind;
       mesh.castShadow =
@@ -615,6 +727,16 @@ export class SceneView {
 
   setEnvironment(options: SceneEnvironment) {
     this.environment = { ...options };
+    this.reality?.weather(options);
+    this.capture.setLighting(1.04 - (this.reality?.night.value ?? 0) * 0.95);
+    Object.assign(this.scene, {
+      environmentIntensity:
+        this.graphics === "Reality View"
+          ? 0.035 +
+            (1 - (this.reality?.night.value ?? 0)) *
+              (options.weather === "clear" ? 0.55 : 0.36)
+          : 1,
+    });
     this.atmosphere.set(options, this.fog, this.range);
     this.precipitation.set(options.weather, this.graphics === "Low");
     this.road.roughness = options.weather === "rain" ? 0.32 : 0.92;
@@ -625,6 +747,10 @@ export class SceneView {
   setTrafficDensity(density: 0 | 1 | 2) {
     this.density = density;
     this.traffic?.setDensity(density);
+  }
+
+  get captureStatus() {
+    return this.capture.diagnostics;
   }
 
   get trafficActors() {
@@ -717,6 +843,7 @@ export class SceneView {
       geom,
       new THREE.MeshBasicMaterial({ color: "#d6fa61", side: THREE.DoubleSide }),
     );
+    this.course.visible = this.sceneOverlays;
     this.scene.add(this.course);
   }
 
@@ -772,7 +899,7 @@ export class SceneView {
     if (this.vehicle.visible) {
       for (const joint of this.wheelSteering) joint.rotation.z = -steering;
       for (const wheel of this.wheelSpin)
-        wheel.rotation.x = travel / wheelRadius;
+        wheel.rotation.x = -travel / wheelRadius;
     }
     if (this.drone.visible)
       this.rotors.forEach((rotor, i) => {
@@ -788,7 +915,8 @@ export class SceneView {
       this.retiring = undefined;
       this.landscape.visible = true;
     }
-    if (this.course) this.course.visible = !this.retiring;
+    if (this.course) this.course.visible = this.sceneOverlays && !this.retiring;
+    this.treeLayer?.animate(this.elapsed);
     this.treeLayer?.update(
       this.camera,
       quality[this.graphics].treeDetail * this.scale * this.scale,
@@ -810,7 +938,7 @@ export class SceneView {
       performance.now(),
     );
     this.updateDroneAsset();
-    this.atmosphere.follow(this.camera);
+    this.atmosphere.follow(this.camera, this.elapsed);
     this.precipitation.update(this.camera, this.elapsed);
     if (this.environment.perception) {
       this.perception.begin();
@@ -839,7 +967,11 @@ export class SceneView {
     const now = performance.now();
     const delta = now - this.lastDraw;
     this.lastDraw = now;
-    if (this.graphics === "Balanced" && delta > 4 && delta < 220) {
+    if (
+      (this.graphics === "Balanced" || this.graphics === "Reality View") &&
+      delta > 4 &&
+      delta < 220
+    ) {
       this.averageFrame += 0.035 * (delta - this.averageFrame);
       if (now - this.lastAdapt > 2400) {
         const next =
@@ -856,6 +988,11 @@ export class SceneView {
       }
     }
     // Resizing WebGL clears its drawing buffer. Present only after the final size is set.
+    this.lighting.update(
+      this.camera.position,
+      this.environment.hour,
+      this.graphics === "Reality View" && this.layers.furniture,
+    );
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -867,6 +1004,9 @@ export class SceneView {
     this.traffic?.group.removeFromParent();
     this.atmosphere.dispose();
     this.ortho.dispose();
+    this.reality?.dispose();
+    this.capture.dispose();
+    this.lighting.dispose();
     this.asphaltColor.dispose();
     this.asphaltNormal.dispose();
     this.industrial.dispose();

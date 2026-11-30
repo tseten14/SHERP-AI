@@ -35,6 +35,11 @@ export class Atmosphere {
       direction: { value: this.direction },
       lightColor: { value: new THREE.Color() },
       sunStrength: { value: 1 },
+      hdrSky: { value: null as THREE.Texture | null },
+      photographed: { value: 0 },
+      coverage: { value: 0 },
+      skyTime: { value: 0 },
+      day: { value: 1 },
     },
     vertexShader: `
       varying vec3 skyRay;
@@ -46,13 +51,21 @@ export class Atmosphere {
     fragmentShader: `
       varying vec3 skyRay;
       uniform vec3 zenith, horizon, direction, lightColor;
-      uniform float sunStrength;
+      uniform float sunStrength, photographed, coverage, skyTime, day; uniform sampler2D hdrSky;
       void main() {
         vec3 ray = normalize(skyRay);
         float altitude = pow(clamp(ray.y, 0., 1.), 0.55);
         float align = max(0., dot(ray, direction));
         vec3 sky = mix(horizon, zenith, altitude);
         sky += lightColor * sunStrength * (0.2 * pow(align, 30.) + 0.9 * smoothstep(.9996, .99995, align));
+        if(photographed>.5 && ray.y>0.) {
+          vec2 p=vec2(atan(ray.z,ray.x)*.15915494+.5+skyTime*.00014, asin(clamp(ray.y,-1.,1.))*.31830989+.5);
+          vec3 clouds=texture2D(hdrSky,vec2(fract(p.x),p.y)).rgb;
+          clouds=clamp(clouds*.73,vec3(0.),vec3(2.5));
+          float grey=dot(clouds,vec3(.2126,.7152,.0722));
+          clouds=mix(clouds,vec3(.63,.66,.68)*(.62+.38*grey),coverage);
+          sky=mix(sky,clouds,day*smoothstep(.12,.35,ray.y)*.81);
+        }
         gl_FragColor = vec4(sky, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -85,6 +98,8 @@ export class Atmosphere {
   set({ hour, weather }: SceneEnvironment, fog: THREE.Fog, range: number) {
     const { direction, illumination, warmth } = daylight(hour);
     const cover = { clear: 0, overcast: 0.78, rain: 0.94, snow: 0.85 }[weather];
+    this.skyMaterial.uniforms.day.value = illumination;
+    this.skyMaterial.uniforms.coverage.value = cover;
     this.direction.copy(direction);
     this.horizon
       .set("#25313d")
@@ -112,7 +127,12 @@ export class Atmosphere {
     fog.far = range * 1.37 * visibility;
   }
 
-  follow(camera: THREE.Camera) {
+  setRealitySky(sky: THREE.Texture | null) {
+    this.skyMaterial.uniforms.hdrSky.value = sky;
+    this.skyMaterial.uniforms.photographed.value = sky ? 1 : 0;
+  }
+  follow(camera: THREE.Camera, elapsed = 0) {
+    this.skyMaterial.uniforms.skyTime.value = elapsed;
     // Snap the shadow projection to its texel grid to suppress shimmering.
     camera
       .getWorldDirection(this.focus)
