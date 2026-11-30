@@ -1,0 +1,1534 @@
+{
+  "generated": "2026-11-30T04:07:16.925Z",
+  "baseline": "f956c56570881835374ae1e779ff3805d631c48f",
+  "loadedSourceSHA256": {
+    "before": "787599a40016d69e56edbaf2f28a24300e486a3a3d6705cf8ca9b74d4ddbdeba",
+    "after": "ea57fcef6c929851a49b7eff963187f8e4831ca3faa775b3287e77cd6f05d839"
+  },
+  "node": "v26.0.0",
+  "cpu": "Apple M5 Pro",
+  "arch": "arm64",
+  "platform": "darwin",
+  "osRelease": "25.6.0",
+  "rounds": 15,
+  "tripsPerRound": 48,
+  "warmupRounds": 5,
+  "stepsPerTrip": 1800,
+  "structures": 289,
+  "fixture": "Synthetic sloped 161-by-161 terrain grid sampled by the production terrain sampler and RBush rectangular buildings. Indexed collision queries enabled; constant dry grip. No ambient actors, tile streaming, GPU or surveyed-deck queries.",
+  "cadencePatternSeconds": {
+    "hz30": [
+      0.03333333333333333
+    ],
+    "hz60": [
+      0.016666666666666666
+    ],
+    "hz120": [
+      0.008333333333333333
+    ],
+    "irregular": [
+      0.008,
+      0.019,
+      0.043,
+      0.012,
+      0.061,
+      0.016,
+      0.005,
+      0.034
+    ]
+  },
+  "traceOrder": [
+    "x",
+    "y",
+    "z",
+    "yaw",
+    "speed",
+    "trailerYaw"
+  ],
+  "cadence": {
+    "baselineSedan": {
+      "hz30": {
+        "steps": 1800,
+        "frames": 900,
+        "contacts": 110,
+        "reverse": 213,
+        "moving": 1183,
+        "travel": 158.75024999999908,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hz60": {
+        "steps": 1800,
+        "frames": 1800,
+        "contacts": 110,
+        "reverse": 213,
+        "moving": 1183,
+        "travel": 158.75024999999908,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hz120": {
+        "steps": 1800,
+        "frames": 3600,
+        "contacts": 110,
+        "reverse": 213,
+        "moving": 1183,
+        "travel": 158.75024999999908,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "irregular": {
+        "steps": 1800,
+        "frames": 1213,
+        "contacts": 110,
+        "reverse": 213,
+        "moving": 1183,
+        "travel": 158.75024999999908,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "sedan": {
+      "hz30": {
+        "steps": 1800,
+        "frames": 900,
+        "contacts": 245,
+        "reverse": 211,
+        "moving": 1046,
+        "travel": 117.77654871449677,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hz60": {
+        "steps": 1800,
+        "frames": 1800,
+        "contacts": 245,
+        "reverse": 211,
+        "moving": 1046,
+        "travel": 117.77654871449677,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hz120": {
+        "steps": 1800,
+        "frames": 3600,
+        "contacts": 245,
+        "reverse": 211,
+        "moving": 1046,
+        "travel": 117.77654871449677,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "irregular": {
+        "steps": 1800,
+        "frames": 1213,
+        "contacts": 245,
+        "reverse": 211,
+        "moving": 1046,
+        "travel": 117.77654871449677,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "boxTruck": {
+      "hz30": {
+        "steps": 1800,
+        "frames": 900,
+        "contacts": 0,
+        "reverse": 215,
+        "moving": 1613,
+        "travel": 133.45450801479106,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hz60": {
+        "steps": 1800,
+        "frames": 1800,
+        "contacts": 0,
+        "reverse": 215,
+        "moving": 1613,
+        "travel": 133.45450801479106,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hz120": {
+        "steps": 1800,
+        "frames": 3600,
+        "contacts": 0,
+        "reverse": 215,
+        "moving": 1613,
+        "travel": 133.45450801479106,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "irregular": {
+        "steps": 1800,
+        "frames": 1213,
+        "contacts": 0,
+        "reverse": 215,
+        "moving": 1613,
+        "travel": 133.45450801479106,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "semi": {
+      "hz30": {
+        "steps": 1800,
+        "frames": 900,
+        "contacts": 194,
+        "reverse": 221,
+        "moving": 1251,
+        "travel": 66.75977963251866,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hz60": {
+        "steps": 1800,
+        "frames": 1800,
+        "contacts": 194,
+        "reverse": 221,
+        "moving": 1251,
+        "travel": 66.75977963251866,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "hz120": {
+        "steps": 1800,
+        "frames": 3600,
+        "contacts": 194,
+        "reverse": 221,
+        "moving": 1251,
+        "travel": 66.75977963251866,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "irregular": {
+        "steps": 1800,
+        "frames": 1213,
+        "contacts": 194,
+        "reverse": 221,
+        "moving": 1251,
+        "travel": 66.75977963251866,
+        "maxAbsDifferenceVs60Hz": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "statistics": {
+    "baselineSedan/hz30": {
+      "threadCpuUsPerTick": {
+        "min": 0.2653587962962963,
+        "median": 0.3104050925925926,
+        "p90": 0.34715277777777775,
+        "max": 0.36135416666666664
+      },
+      "elapsedUsPerTick": {
+        "min": 0.26949989583333384,
+        "median": 0.32019578703705487,
+        "p90": 0.3861337731481424,
+        "max": 0.38745996527777776
+      }
+    },
+    "baselineSedan/hz60": {
+      "threadCpuUsPerTick": {
+        "min": 0.27283564814814815,
+        "median": 0.30844907407407407,
+        "p90": 0.3521875,
+        "max": 0.35421296296296295
+      },
+      "elapsedUsPerTick": {
+        "min": 0.2789154166666734,
+        "median": 0.32533372685185846,
+        "p90": 0.3643624537036982,
+        "max": 0.4093754861111165
+      }
+    },
+    "baselineSedan/hz120": {
+      "threadCpuUsPerTick": {
+        "min": 0.27003472222222225,
+        "median": 0.33194444444444443,
+        "p90": 0.3648726851851852,
+        "max": 0.36943287037037037
+      },
+      "elapsedUsPerTick": {
+        "min": 0.27383197916667207,
+        "median": 0.34484809027778357,
+        "p90": 0.3789433796296222,
+        "max": 0.3939713541666589
+      }
+    },
+    "baselineSedan/irregular": {
+      "threadCpuUsPerTick": {
+        "min": 0.27055555555555555,
+        "median": 0.32025462962962964,
+        "p90": 0.35836805555555556,
+        "max": 0.3608796296296296
+      },
+      "elapsedUsPerTick": {
+        "min": 0.27683834490742526,
+        "median": 0.33135319444444056,
+        "p90": 0.37583237268518344,
+        "max": 0.39121335648148814
+      }
+    },
+    "sedan/hz30": {
+      "threadCpuUsPerTick": {
+        "min": 0.4242708333333333,
+        "median": 0.5084953703703704,
+        "p90": 0.5609953703703704,
+        "max": 0.5825810185185185
+      },
+      "elapsedUsPerTick": {
+        "min": 0.43138648148149733,
+        "median": 0.5288179976851856,
+        "p90": 0.6100149421296321,
+        "max": 0.7085609606481621
+      }
+    },
+    "sedan/hz60": {
+      "threadCpuUsPerTick": {
+        "min": 0.425462962962963,
+        "median": 0.48885416666666665,
+        "p90": 0.5689467592592593,
+        "max": 0.573136574074074
+      },
+      "elapsedUsPerTick": {
+        "min": 0.433837291666666,
+        "median": 0.5099416550925921,
+        "p90": 0.6166772800925931,
+        "max": 0.6506814236110956
+      }
+    },
+    "sedan/hz120": {
+      "threadCpuUsPerTick": {
+        "min": 0.4365277777777778,
+        "median": 0.506087962962963,
+        "p90": 0.5823958333333333,
+        "max": 0.591400462962963
+      },
+      "elapsedUsPerTick": {
+        "min": 0.4467501041666664,
+        "median": 0.5258805902777837,
+        "p90": 0.6271426504629626,
+        "max": 0.6277734375000018
+      }
+    },
+    "sedan/irregular": {
+      "threadCpuUsPerTick": {
+        "min": 0.42875,
+        "median": 0.5322569444444445,
+        "p90": 0.5765625,
+        "max": 0.6007754629629629
+      },
+      "elapsedUsPerTick": {
+        "min": 0.439690879629632,
+        "median": 0.5484080902777821,
+        "p90": 0.6321122685185148,
+        "max": 0.6369637384259434
+      }
+    },
+    "boxTruck/hz30": {
+      "threadCpuUsPerTick": {
+        "min": 0.554074074074074,
+        "median": 0.6532407407407408,
+        "p90": 0.7202546296296296,
+        "max": 0.7274074074074074
+      },
+      "elapsedUsPerTick": {
+        "min": 0.5699956597222219,
+        "median": 0.6727946527777817,
+        "p90": 0.7502932175925834,
+        "max": 0.7780724305555649
+      }
+    },
+    "boxTruck/hz60": {
+      "threadCpuUsPerTick": {
+        "min": 0.5510879629629629,
+        "median": 0.6774305555555555,
+        "p90": 0.7262847222222222,
+        "max": 0.7415162037037037
+      },
+      "elapsedUsPerTick": {
+        "min": 0.5694372106481498,
+        "median": 0.7173225231481326,
+        "p90": 0.7619208217592451,
+        "max": 0.773741319444441
+      }
+    },
+    "boxTruck/hz120": {
+      "threadCpuUsPerTick": {
+        "min": 0.5496875,
+        "median": 0.6700231481481481,
+        "p90": 0.7245717592592592,
+        "max": 0.7388541666666667
+      },
+      "elapsedUsPerTick": {
+        "min": 0.559882812499992,
+        "median": 0.6994753124999946,
+        "p90": 0.7530068402777951,
+        "max": 0.7801509374999998
+      }
+    },
+    "boxTruck/irregular": {
+      "threadCpuUsPerTick": {
+        "min": 0.5495717592592593,
+        "median": 0.6592013888888889,
+        "p90": 0.7312384259259259,
+        "max": 0.7467592592592592
+      },
+      "elapsedUsPerTick": {
+        "min": 0.5612861689814752,
+        "median": 0.6809442476851809,
+        "p90": 0.7690764814814791,
+        "max": 0.8019439583333425
+      }
+    },
+    "semi/hz30": {
+      "threadCpuUsPerTick": {
+        "min": 0.9197453703703704,
+        "median": 1.0966782407407407,
+        "p90": 1.2208101851851851,
+        "max": 1.2385532407407407
+      },
+      "elapsedUsPerTick": {
+        "min": 0.9359934375000075,
+        "median": 1.1335324999999927,
+        "p90": 1.2865379050925994,
+        "max": 1.3010339583333328
+      }
+    },
+    "semi/hz60": {
+      "threadCpuUsPerTick": {
+        "min": 0.9401851851851852,
+        "median": 1.113900462962963,
+        "p90": 1.205138888888889,
+        "max": 1.2388310185185185
+      },
+      "elapsedUsPerTick": {
+        "min": 0.9580844907407448,
+        "median": 1.1671460300925989,
+        "p90": 1.243768321759262,
+        "max": 1.288658854166674
+      }
+    },
+    "semi/hz120": {
+      "threadCpuUsPerTick": {
+        "min": 0.9389004629629629,
+        "median": 1.1128703703703704,
+        "p90": 1.2038078703703703,
+        "max": 1.2451736111111111
+      },
+      "elapsedUsPerTick": {
+        "min": 0.9547873263888791,
+        "median": 1.138447141203703,
+        "p90": 1.259915115740758,
+        "max": 1.35712528935186
+      }
+    },
+    "semi/irregular": {
+      "threadCpuUsPerTick": {
+        "min": 0.9111111111111111,
+        "median": 1.094050925925926,
+        "p90": 1.2263425925925926,
+        "max": 1.2355671296296296
+      },
+      "elapsedUsPerTick": {
+        "min": 0.9248442245370404,
+        "median": 1.138815578703703,
+        "p90": 1.2726041666666716,
+        "max": 1.3154759837963141
+      }
+    }
+  },
+  "samples": {
+    "baselineSedan/hz30": [
+      {
+        "threadCpuUsPerTick": 0.3463541666666667,
+        "elapsedUsPerTick": 0.35934606481482156
+      },
+      {
+        "threadCpuUsPerTick": 0.32489583333333333,
+        "elapsedUsPerTick": 0.33634306712962647
+      },
+      {
+        "threadCpuUsPerTick": 0.29953703703703705,
+        "elapsedUsPerTick": 0.30784866898148655
+      },
+      {
+        "threadCpuUsPerTick": 0.2794097222222222,
+        "elapsedUsPerTick": 0.28639998842594294
+      },
+      {
+        "threadCpuUsPerTick": 0.2653587962962963,
+        "elapsedUsPerTick": 0.26949989583333384
+      },
+      {
+        "threadCpuUsPerTick": 0.34715277777777775,
+        "elapsedUsPerTick": 0.3861337731481424
+      },
+      {
+        "threadCpuUsPerTick": 0.36135416666666664,
+        "elapsedUsPerTick": 0.38745996527777776
+      },
+      {
+        "threadCpuUsPerTick": 0.31048611111111113,
+        "elapsedUsPerTick": 0.32019578703705487
+      },
+      {
+        "threadCpuUsPerTick": 0.3209490740740741,
+        "elapsedUsPerTick": 0.33204861111111467
+      },
+      {
+        "threadCpuUsPerTick": 0.2893634259259259,
+        "elapsedUsPerTick": 0.2985807291666468
+      },
+      {
+        "threadCpuUsPerTick": 0.30996527777777777,
+        "elapsedUsPerTick": 0.3202609027777759
+      },
+      {
+        "threadCpuUsPerTick": 0.2874305555555556,
+        "elapsedUsPerTick": 0.29476803240739896
+      },
+      {
+        "threadCpuUsPerTick": 0.31675925925925924,
+        "elapsedUsPerTick": 0.3301967592592434
+      },
+      {
+        "threadCpuUsPerTick": 0.3104050925925926,
+        "elapsedUsPerTick": 0.31597800925927305
+      },
+      {
+        "threadCpuUsPerTick": 0.2672569444444444,
+        "elapsedUsPerTick": 0.27066888888889984
+      }
+    ],
+    "baselineSedan/hz60": [
+      {
+        "threadCpuUsPerTick": 0.3521875,
+        "elapsedUsPerTick": 0.3643624537036982
+      },
+      {
+        "threadCpuUsPerTick": 0.34377314814814813,
+        "elapsedUsPerTick": 0.36271364583333926
+      },
+      {
+        "threadCpuUsPerTick": 0.3073611111111111,
+        "elapsedUsPerTick": 0.31552276620369973
+      },
+      {
+        "threadCpuUsPerTick": 0.27525462962962965,
+        "elapsedUsPerTick": 0.2789154166666734
+      },
+      {
+        "threadCpuUsPerTick": 0.27283564814814815,
+        "elapsedUsPerTick": 0.28511284722221125
+      },
+      {
+        "threadCpuUsPerTick": 0.35421296296296295,
+        "elapsedUsPerTick": 0.4093754861111165
+      },
+      {
+        "threadCpuUsPerTick": 0.3461111111111111,
+        "elapsedUsPerTick": 0.35621961805557273
+      },
+      {
+        "threadCpuUsPerTick": 0.3304166666666667,
+        "elapsedUsPerTick": 0.34303240740741703
+      },
+      {
+        "threadCpuUsPerTick": 0.3273726851851852,
+        "elapsedUsPerTick": 0.3357547222222163
+      },
+      {
+        "threadCpuUsPerTick": 0.3156365740740741,
+        "elapsedUsPerTick": 0.32951388888888133
+      },
+      {
+        "threadCpuUsPerTick": 0.2947916666666667,
+        "elapsedUsPerTick": 0.3000877777777675
+      },
+      {
+        "threadCpuUsPerTick": 0.2950462962962963,
+        "elapsedUsPerTick": 0.3036120833333253
+      },
+      {
+        "threadCpuUsPerTick": 0.30844907407407407,
+        "elapsedUsPerTick": 0.32533372685185846
+      },
+      {
+        "threadCpuUsPerTick": 0.3050231481481481,
+        "elapsedUsPerTick": 0.30942804398145435
+      },
+      {
+        "threadCpuUsPerTick": 0.2907175925925926,
+        "elapsedUsPerTick": 0.3039342245370302
+      }
+    ],
+    "baselineSedan/hz120": [
+      {
+        "threadCpuUsPerTick": 0.3648726851851852,
+        "elapsedUsPerTick": 0.3789433796296222
+      },
+      {
+        "threadCpuUsPerTick": 0.3460416666666667,
+        "elapsedUsPerTick": 0.37497059027777546
+      },
+      {
+        "threadCpuUsPerTick": 0.33194444444444443,
+        "elapsedUsPerTick": 0.34484809027778357
+      },
+      {
+        "threadCpuUsPerTick": 0.27253472222222225,
+        "elapsedUsPerTick": 0.27455295138890035
+      },
+      {
+        "threadCpuUsPerTick": 0.27003472222222225,
+        "elapsedUsPerTick": 0.27383197916667207
+      },
+      {
+        "threadCpuUsPerTick": 0.34912037037037036,
+        "elapsedUsPerTick": 0.37556278935184123
+      },
+      {
+        "threadCpuUsPerTick": 0.36943287037037037,
+        "elapsedUsPerTick": 0.3939713541666589
+      },
+      {
+        "threadCpuUsPerTick": 0.33649305555555553,
+        "elapsedUsPerTick": 0.35945263888888973
+      },
+      {
+        "threadCpuUsPerTick": 0.3307060185185185,
+        "elapsedUsPerTick": 0.340296585648153
+      },
+      {
+        "threadCpuUsPerTick": 0.3101273148148148,
+        "elapsedUsPerTick": 0.3188223379629562
+      },
+      {
+        "threadCpuUsPerTick": 0.3086921296296296,
+        "elapsedUsPerTick": 0.31573061342591563
+      },
+      {
+        "threadCpuUsPerTick": 0.29390046296296296,
+        "elapsedUsPerTick": 0.29935474537035556
+      },
+      {
+        "threadCpuUsPerTick": 0.33489583333333334,
+        "elapsedUsPerTick": 0.360065590277785
+      },
+      {
+        "threadCpuUsPerTick": 0.33238425925925924,
+        "elapsedUsPerTick": 0.34714699074074645
+      },
+      {
+        "threadCpuUsPerTick": 0.2973263888888889,
+        "elapsedUsPerTick": 0.3055955787037116
+      }
+    ],
+    "baselineSedan/irregular": [
+      {
+        "threadCpuUsPerTick": 0.3608796296296296,
+        "elapsedUsPerTick": 0.37583237268518344
+      },
+      {
+        "threadCpuUsPerTick": 0.35836805555555556,
+        "elapsedUsPerTick": 0.39121335648148814
+      },
+      {
+        "threadCpuUsPerTick": 0.31828703703703703,
+        "elapsedUsPerTick": 0.32739245370371
+      },
+      {
+        "threadCpuUsPerTick": 0.2757291666666667,
+        "elapsedUsPerTick": 0.281261574074068
+      },
+      {
+        "threadCpuUsPerTick": 0.27055555555555555,
+        "elapsedUsPerTick": 0.27683834490742526
+      },
+      {
+        "threadCpuUsPerTick": 0.3425810185185185,
+        "elapsedUsPerTick": 0.3570375231481438
+      },
+      {
+        "threadCpuUsPerTick": 0.3559837962962963,
+        "elapsedUsPerTick": 0.37186969907405976
+      },
+      {
+        "threadCpuUsPerTick": 0.3452777777777778,
+        "elapsedUsPerTick": 0.3671093749999988
+      },
+      {
+        "threadCpuUsPerTick": 0.3234490740740741,
+        "elapsedUsPerTick": 0.33135319444444056
+      },
+      {
+        "threadCpuUsPerTick": 0.30984953703703705,
+        "elapsedUsPerTick": 0.32221932870371534
+      },
+      {
+        "threadCpuUsPerTick": 0.3105787037037037,
+        "elapsedUsPerTick": 0.32736641203703803
+      },
+      {
+        "threadCpuUsPerTick": 0.2856134259259259,
+        "elapsedUsPerTick": 0.2916121759259298
+      },
+      {
+        "threadCpuUsPerTick": 0.3076851851851852,
+        "elapsedUsPerTick": 0.3199701041666635
+      },
+      {
+        "threadCpuUsPerTick": 0.34260416666666665,
+        "elapsedUsPerTick": 0.3632199999999894
+      },
+      {
+        "threadCpuUsPerTick": 0.32025462962962964,
+        "elapsedUsPerTick": 0.3330160185185007
+      }
+    ],
+    "sedan/hz30": [
+      {
+        "threadCpuUsPerTick": 0.5609953703703704,
+        "elapsedUsPerTick": 0.5893904282407376
+      },
+      {
+        "threadCpuUsPerTick": 0.546400462962963,
+        "elapsedUsPerTick": 0.5703708449074072
+      },
+      {
+        "threadCpuUsPerTick": 0.47175925925925927,
+        "elapsedUsPerTick": 0.478881168981481
+      },
+      {
+        "threadCpuUsPerTick": 0.43074074074074076,
+        "elapsedUsPerTick": 0.43920910879630054
+      },
+      {
+        "threadCpuUsPerTick": 0.4242708333333333,
+        "elapsedUsPerTick": 0.43138648148149733
+      },
+      {
+        "threadCpuUsPerTick": 0.5528240740740741,
+        "elapsedUsPerTick": 0.5899059606481514
+      },
+      {
+        "threadCpuUsPerTick": 0.5825810185185185,
+        "elapsedUsPerTick": 0.6100149421296321
+      },
+      {
+        "threadCpuUsPerTick": 0.5363310185185185,
+        "elapsedUsPerTick": 0.5568904282407587
+      },
+      {
+        "threadCpuUsPerTick": 0.4958564814814815,
+        "elapsedUsPerTick": 0.5069584375000128
+      },
+      {
+        "threadCpuUsPerTick": 0.5109027777777778,
+        "elapsedUsPerTick": 0.5335638541666614
+      },
+      {
+        "threadCpuUsPerTick": 0.5084953703703704,
+        "elapsedUsPerTick": 0.5218417245370373
+      },
+      {
+        "threadCpuUsPerTick": 0.5041550925925926,
+        "elapsedUsPerTick": 0.5273061342592621
+      },
+      {
+        "threadCpuUsPerTick": 0.5020833333333333,
+        "elapsedUsPerTick": 0.5288179976851856
+      },
+      {
+        "threadCpuUsPerTick": 0.5524074074074075,
+        "elapsedUsPerTick": 0.7085609606481621
+      },
+      {
+        "threadCpuUsPerTick": 0.5013888888888889,
+        "elapsedUsPerTick": 0.5161400462963296
+      }
+    ],
+    "sedan/hz60": [
+      {
+        "threadCpuUsPerTick": 0.573136574074074,
+        "elapsedUsPerTick": 0.5860329861111095
+      },
+      {
+        "threadCpuUsPerTick": 0.568599537037037,
+        "elapsedUsPerTick": 0.6006727430555522
+      },
+      {
+        "threadCpuUsPerTick": 0.4628009259259259,
+        "elapsedUsPerTick": 0.47348524305555706
+      },
+      {
+        "threadCpuUsPerTick": 0.425462962962963,
+        "elapsedUsPerTick": 0.433837291666666
+      },
+      {
+        "threadCpuUsPerTick": 0.43005787037037035,
+        "elapsedUsPerTick": 0.4396956944444347
+      },
+      {
+        "threadCpuUsPerTick": 0.5633680555555556,
+        "elapsedUsPerTick": 0.6166772800925931
+      },
+      {
+        "threadCpuUsPerTick": 0.5689467592592593,
+        "elapsedUsPerTick": 0.6132749768518461
+      },
+      {
+        "threadCpuUsPerTick": 0.5571180555555556,
+        "elapsedUsPerTick": 0.581238425925937
+      },
+      {
+        "threadCpuUsPerTick": 0.48783564814814817,
+        "elapsedUsPerTick": 0.5001171875000165
+      },
+      {
+        "threadCpuUsPerTick": 0.48777777777777775,
+        "elapsedUsPerTick": 0.49971932870370755
+      },
+      {
+        "threadCpuUsPerTick": 0.48885416666666665,
+        "elapsedUsPerTick": 0.5099416550925921
+      },
+      {
+        "threadCpuUsPerTick": 0.48608796296296297,
+        "elapsedUsPerTick": 0.5023287962963094
+      },
+      {
+        "threadCpuUsPerTick": 0.5073726851851852,
+        "elapsedUsPerTick": 0.5364612268518882
+      },
+      {
+        "threadCpuUsPerTick": 0.5509837962962963,
+        "elapsedUsPerTick": 0.6506814236110956
+      },
+      {
+        "threadCpuUsPerTick": 0.48105324074074074,
+        "elapsedUsPerTick": 0.48640962962963386
+      }
+    ],
+    "sedan/hz120": [
+      {
+        "threadCpuUsPerTick": 0.5781712962962963,
+        "elapsedUsPerTick": 0.5970013541666588
+      },
+      {
+        "threadCpuUsPerTick": 0.5823958333333333,
+        "elapsedUsPerTick": 0.6069974999999983
+      },
+      {
+        "threadCpuUsPerTick": 0.505150462962963,
+        "elapsedUsPerTick": 0.5226099537036972
+      },
+      {
+        "threadCpuUsPerTick": 0.4365277777777778,
+        "elapsedUsPerTick": 0.4467501041666664
+      },
+      {
+        "threadCpuUsPerTick": 0.45209490740740743,
+        "elapsedUsPerTick": 0.46267650462964494
+      },
+      {
+        "threadCpuUsPerTick": 0.5688888888888889,
+        "elapsedUsPerTick": 0.6271426504629626
+      },
+      {
+        "threadCpuUsPerTick": 0.591400462962963,
+        "elapsedUsPerTick": 0.6277734375000018
+      },
+      {
+        "threadCpuUsPerTick": 0.5567708333333333,
+        "elapsedUsPerTick": 0.5840904745370515
+      },
+      {
+        "threadCpuUsPerTick": 0.5023842592592592,
+        "elapsedUsPerTick": 0.5144772337963054
+      },
+      {
+        "threadCpuUsPerTick": 0.4784259259259259,
+        "elapsedUsPerTick": 0.4902064004629749
+      },
+      {
+        "threadCpuUsPerTick": 0.48758101851851854,
+        "elapsedUsPerTick": 0.501616516203706
+      },
+      {
+        "threadCpuUsPerTick": 0.5117939814814815,
+        "elapsedUsPerTick": 0.5419994212963031
+      },
+      {
+        "threadCpuUsPerTick": 0.48618055555555556,
+        "elapsedUsPerTick": 0.5050723379629626
+      },
+      {
+        "threadCpuUsPerTick": 0.580949074074074,
+        "elapsedUsPerTick": 0.6192129629629629
+      },
+      {
+        "threadCpuUsPerTick": 0.506087962962963,
+        "elapsedUsPerTick": 0.5258805902777837
+      }
+    ],
+    "sedan/irregular": [
+      {
+        "threadCpuUsPerTick": 0.5425694444444444,
+        "elapsedUsPerTick": 0.552339409722225
+      },
+      {
+        "threadCpuUsPerTick": 0.5594212962962963,
+        "elapsedUsPerTick": 0.5942592592592598
+      },
+      {
+        "threadCpuUsPerTick": 0.5322569444444445,
+        "elapsedUsPerTick": 0.5484080902777821
+      },
+      {
+        "threadCpuUsPerTick": 0.42875,
+        "elapsedUsPerTick": 0.439690879629632
+      },
+      {
+        "threadCpuUsPerTick": 0.46568287037037037,
+        "elapsedUsPerTick": 0.48714603009258367
+      },
+      {
+        "threadCpuUsPerTick": 0.5765625,
+        "elapsedUsPerTick": 0.6079451273148219
+      },
+      {
+        "threadCpuUsPerTick": 0.6007754629629629,
+        "elapsedUsPerTick": 0.6369637384259434
+      },
+      {
+        "threadCpuUsPerTick": 0.5393634259259259,
+        "elapsedUsPerTick": 0.561786261574079
+      },
+      {
+        "threadCpuUsPerTick": 0.5046875,
+        "elapsedUsPerTick": 0.5196812268518527
+      },
+      {
+        "threadCpuUsPerTick": 0.4942361111111111,
+        "elapsedUsPerTick": 0.5132161458333342
+      },
+      {
+        "threadCpuUsPerTick": 0.4786574074074074,
+        "elapsedUsPerTick": 0.4902879050925961
+      },
+      {
+        "threadCpuUsPerTick": 0.5490393518518518,
+        "elapsedUsPerTick": 0.6017129629629557
+      },
+      {
+        "threadCpuUsPerTick": 0.4683101851851852,
+        "elapsedUsPerTick": 0.47597366898146365
+      },
+      {
+        "threadCpuUsPerTick": 0.5600462962962963,
+        "elapsedUsPerTick": 0.6321122685185148
+      },
+      {
+        "threadCpuUsPerTick": 0.5074305555555556,
+        "elapsedUsPerTick": 0.5347328240740926
+      }
+    ],
+    "boxTruck/hz30": [
+      {
+        "threadCpuUsPerTick": 0.6588078703703704,
+        "elapsedUsPerTick": 0.670821284722228
+      },
+      {
+        "threadCpuUsPerTick": 0.7274074074074074,
+        "elapsedUsPerTick": 0.7502932175925834
+      },
+      {
+        "threadCpuUsPerTick": 0.6532407407407408,
+        "elapsedUsPerTick": 0.6727946527777817
+      },
+      {
+        "threadCpuUsPerTick": 0.6296064814814815,
+        "elapsedUsPerTick": 0.6526784374999979
+      },
+      {
+        "threadCpuUsPerTick": 0.554074074074074,
+        "elapsedUsPerTick": 0.5699956597222219
+      },
+      {
+        "threadCpuUsPerTick": 0.7186689814814815,
+        "elapsedUsPerTick": 0.7436448726851781
+      },
+      {
+        "threadCpuUsPerTick": 0.7202546296296296,
+        "elapsedUsPerTick": 0.7426273148147992
+      },
+      {
+        "threadCpuUsPerTick": 0.6815740740740741,
+        "elapsedUsPerTick": 0.7138995023148111
+      },
+      {
+        "threadCpuUsPerTick": 0.6350925925925925,
+        "elapsedUsPerTick": 0.6635310648148249
+      },
+      {
+        "threadCpuUsPerTick": 0.6223958333333334,
+        "elapsedUsPerTick": 0.6443812615740777
+      },
+      {
+        "threadCpuUsPerTick": 0.5803125,
+        "elapsedUsPerTick": 0.5919835069444498
+      },
+      {
+        "threadCpuUsPerTick": 0.6651273148148148,
+        "elapsedUsPerTick": 0.6867558796296357
+      },
+      {
+        "threadCpuUsPerTick": 0.6364583333333333,
+        "elapsedUsPerTick": 0.6731650347222529
+      },
+      {
+        "threadCpuUsPerTick": 0.7166898148148149,
+        "elapsedUsPerTick": 0.7780724305555649
+      },
+      {
+        "threadCpuUsPerTick": 0.6142013888888889,
+        "elapsedUsPerTick": 0.6353785648147752
+      }
+    ],
+    "boxTruck/hz60": [
+      {
+        "threadCpuUsPerTick": 0.6925,
+        "elapsedUsPerTick": 0.7157672685185217
+      },
+      {
+        "threadCpuUsPerTick": 0.7415162037037037,
+        "elapsedUsPerTick": 0.773741319444441
+      },
+      {
+        "threadCpuUsPerTick": 0.6887268518518519,
+        "elapsedUsPerTick": 0.7290518981481484
+      },
+      {
+        "threadCpuUsPerTick": 0.62375,
+        "elapsedUsPerTick": 0.6491039814814683
+      },
+      {
+        "threadCpuUsPerTick": 0.5510879629629629,
+        "elapsedUsPerTick": 0.5694372106481498
+      },
+      {
+        "threadCpuUsPerTick": 0.7140509259259259,
+        "elapsedUsPerTick": 0.7362885879629428
+      },
+      {
+        "threadCpuUsPerTick": 0.7262847222222222,
+        "elapsedUsPerTick": 0.7533675810185093
+      },
+      {
+        "threadCpuUsPerTick": 0.6919675925925926,
+        "elapsedUsPerTick": 0.7266454398148249
+      },
+      {
+        "threadCpuUsPerTick": 0.6191203703703704,
+        "elapsedUsPerTick": 0.6389207175925969
+      },
+      {
+        "threadCpuUsPerTick": 0.6566550925925926,
+        "elapsedUsPerTick": 0.6900954861111198
+      },
+      {
+        "threadCpuUsPerTick": 0.5876388888888889,
+        "elapsedUsPerTick": 0.6044386574074081
+      },
+      {
+        "threadCpuUsPerTick": 0.6774305555555555,
+        "elapsedUsPerTick": 0.7200858449074009
+      },
+      {
+        "threadCpuUsPerTick": 0.6684027777777778,
+        "elapsedUsPerTick": 0.7173225231481326
+      },
+      {
+        "threadCpuUsPerTick": 0.7135648148148148,
+        "elapsedUsPerTick": 0.7619208217592451
+      },
+      {
+        "threadCpuUsPerTick": 0.5892708333333333,
+        "elapsedUsPerTick": 0.5963831018518535
+      }
+    ],
+    "boxTruck/hz120": [
+      {
+        "threadCpuUsPerTick": 0.7206944444444444,
+        "elapsedUsPerTick": 0.7470688657407352
+      },
+      {
+        "threadCpuUsPerTick": 0.7158101851851851,
+        "elapsedUsPerTick": 0.7521354166666723
+      },
+      {
+        "threadCpuUsPerTick": 0.7388541666666667,
+        "elapsedUsPerTick": 0.7801509374999998
+      },
+      {
+        "threadCpuUsPerTick": 0.6700231481481481,
+        "elapsedUsPerTick": 0.6994753124999946
+      },
+      {
+        "threadCpuUsPerTick": 0.5767824074074074,
+        "elapsedUsPerTick": 0.5957417129629734
+      },
+      {
+        "threadCpuUsPerTick": 0.5496875,
+        "elapsedUsPerTick": 0.559882812499992
+      },
+      {
+        "threadCpuUsPerTick": 0.7245717592592592,
+        "elapsedUsPerTick": 0.7530068402777951
+      },
+      {
+        "threadCpuUsPerTick": 0.7069097222222223,
+        "elapsedUsPerTick": 0.7349618981481433
+      },
+      {
+        "threadCpuUsPerTick": 0.6062384259259259,
+        "elapsedUsPerTick": 0.6232301273148214
+      },
+      {
+        "threadCpuUsPerTick": 0.6811921296296296,
+        "elapsedUsPerTick": 0.7105430092592626
+      },
+      {
+        "threadCpuUsPerTick": 0.5815162037037037,
+        "elapsedUsPerTick": 0.5935807291666606
+      },
+      {
+        "threadCpuUsPerTick": 0.6476504629629629,
+        "elapsedUsPerTick": 0.6589443518518473
+      },
+      {
+        "threadCpuUsPerTick": 0.6512847222222222,
+        "elapsedUsPerTick": 0.6792862615741005
+      },
+      {
+        "threadCpuUsPerTick": 0.7000578703703704,
+        "elapsedUsPerTick": 0.7283203125000118
+      },
+      {
+        "threadCpuUsPerTick": 0.6060763888888889,
+        "elapsedUsPerTick": 0.6176644444444382
+      }
+    ],
+    "boxTruck/irregular": [
+      {
+        "threadCpuUsPerTick": 0.688587962962963,
+        "elapsedUsPerTick": 0.7152391898148169
+      },
+      {
+        "threadCpuUsPerTick": 0.7300347222222222,
+        "elapsedUsPerTick": 0.7649397106481544
+      },
+      {
+        "threadCpuUsPerTick": 0.7185300925925926,
+        "elapsedUsPerTick": 0.7690764814814791
+      },
+      {
+        "threadCpuUsPerTick": 0.6603819444444444,
+        "elapsedUsPerTick": 0.6809442476851809
+      },
+      {
+        "threadCpuUsPerTick": 0.5495717592592593,
+        "elapsedUsPerTick": 0.5612861689814752
+      },
+      {
+        "threadCpuUsPerTick": 0.5602314814814815,
+        "elapsedUsPerTick": 0.581036851851856
+      },
+      {
+        "threadCpuUsPerTick": 0.7312384259259259,
+        "elapsedUsPerTick": 0.7612297453703655
+      },
+      {
+        "threadCpuUsPerTick": 0.7467592592592592,
+        "elapsedUsPerTick": 0.8019439583333425
+      },
+      {
+        "threadCpuUsPerTick": 0.5892939814814815,
+        "elapsedUsPerTick": 0.602142175925914
+      },
+      {
+        "threadCpuUsPerTick": 0.6577199074074074,
+        "elapsedUsPerTick": 0.6837813425925822
+      },
+      {
+        "threadCpuUsPerTick": 0.5668287037037038,
+        "elapsedUsPerTick": 0.5785185185185229
+      },
+      {
+        "threadCpuUsPerTick": 0.6592013888888889,
+        "elapsedUsPerTick": 0.6830883564814654
+      },
+      {
+        "threadCpuUsPerTick": 0.6172453703703704,
+        "elapsedUsPerTick": 0.6440967361110898
+      },
+      {
+        "threadCpuUsPerTick": 0.6702662037037037,
+        "elapsedUsPerTick": 0.6803192476851799
+      },
+      {
+        "threadCpuUsPerTick": 0.5910185185185185,
+        "elapsedUsPerTick": 0.6091517129629699
+      }
+    ],
+    "semi/hz30": [
+      {
+        "threadCpuUsPerTick": 1.2208101851851851,
+        "elapsedUsPerTick": 1.2672473032407399
+      },
+      {
+        "threadCpuUsPerTick": 1.1634375,
+        "elapsedUsPerTick": 1.1947429629629651
+      },
+      {
+        "threadCpuUsPerTick": 1.2204861111111112,
+        "elapsedUsPerTick": 1.2865379050925994
+      },
+      {
+        "threadCpuUsPerTick": 1.0966782407407407,
+        "elapsedUsPerTick": 1.1335324999999927
+      },
+      {
+        "threadCpuUsPerTick": 0.9197453703703704,
+        "elapsedUsPerTick": 0.9359934375000075
+      },
+      {
+        "threadCpuUsPerTick": 0.99125,
+        "elapsedUsPerTick": 1.026277013888893
+      },
+      {
+        "threadCpuUsPerTick": 1.2385532407407407,
+        "elapsedUsPerTick": 1.3010339583333328
+      },
+      {
+        "threadCpuUsPerTick": 1.1487962962962963,
+        "elapsedUsPerTick": 1.1809731944444584
+      },
+      {
+        "threadCpuUsPerTick": 1.0308449074074073,
+        "elapsedUsPerTick": 1.062781631944429
+      },
+      {
+        "threadCpuUsPerTick": 1.144976851851852,
+        "elapsedUsPerTick": 1.198915405092588
+      },
+      {
+        "threadCpuUsPerTick": 0.9850925925925926,
+        "elapsedUsPerTick": 1.00925829861111
+      },
+      {
+        "threadCpuUsPerTick": 1.0816782407407408,
+        "elapsedUsPerTick": 1.098591342592596
+      },
+      {
+        "threadCpuUsPerTick": 1.044837962962963,
+        "elapsedUsPerTick": 1.074991319444423
+      },
+      {
+        "threadCpuUsPerTick": 1.1286458333333333,
+        "elapsedUsPerTick": 1.1464935416666708
+      },
+      {
+        "threadCpuUsPerTick": 1.001400462962963,
+        "elapsedUsPerTick": 1.0202927199074348
+      }
+    ],
+    "semi/hz60": [
+      {
+        "threadCpuUsPerTick": 1.1612615740740742,
+        "elapsedUsPerTick": 1.182437303240744
+      },
+      {
+        "threadCpuUsPerTick": 1.1299768518518518,
+        "elapsedUsPerTick": 1.1671460300925989
+      },
+      {
+        "threadCpuUsPerTick": 1.1499074074074074,
+        "elapsedUsPerTick": 1.1993007291666735
+      },
+      {
+        "threadCpuUsPerTick": 1.0257407407407408,
+        "elapsedUsPerTick": 1.0533955439814866
+      },
+      {
+        "threadCpuUsPerTick": 0.966087962962963,
+        "elapsedUsPerTick": 1.0028525231481606
+      },
+      {
+        "threadCpuUsPerTick": 1.113900462962963,
+        "elapsedUsPerTick": 1.195845879629621
+      },
+      {
+        "threadCpuUsPerTick": 1.2388310185185185,
+        "elapsedUsPerTick": 1.288658854166674
+      },
+      {
+        "threadCpuUsPerTick": 1.1287962962962963,
+        "elapsedUsPerTick": 1.1749527430555629
+      },
+      {
+        "threadCpuUsPerTick": 1.205138888888889,
+        "elapsedUsPerTick": 1.243768321759262
+      },
+      {
+        "threadCpuUsPerTick": 1.135011574074074,
+        "elapsedUsPerTick": 1.1833892708333198
+      },
+      {
+        "threadCpuUsPerTick": 0.9401851851851852,
+        "elapsedUsPerTick": 0.9580844907407448
+      },
+      {
+        "threadCpuUsPerTick": 1.065810185185185,
+        "elapsedUsPerTick": 1.0928525347222158
+      },
+      {
+        "threadCpuUsPerTick": 1.075150462962963,
+        "elapsedUsPerTick": 1.1308154976851863
+      },
+      {
+        "threadCpuUsPerTick": 1.1075462962962963,
+        "elapsedUsPerTick": 1.1333280324074033
+      },
+      {
+        "threadCpuUsPerTick": 1.0215625,
+        "elapsedUsPerTick": 1.0790571875000095
+      }
+    ],
+    "semi/hz120": [
+      {
+        "threadCpuUsPerTick": 1.2451736111111111,
+        "elapsedUsPerTick": 1.35712528935186
+      },
+      {
+        "threadCpuUsPerTick": 1.1723032407407408,
+        "elapsedUsPerTick": 1.2164236111111129
+      },
+      {
+        "threadCpuUsPerTick": 1.1128703703703704,
+        "elapsedUsPerTick": 1.138447141203703
+      },
+      {
+        "threadCpuUsPerTick": 1.0337152777777778,
+        "elapsedUsPerTick": 1.0616512384259353
+      },
+      {
+        "threadCpuUsPerTick": 0.9389004629629629,
+        "elapsedUsPerTick": 0.9547873263888791
+      },
+      {
+        "threadCpuUsPerTick": 1.1413310185185186,
+        "elapsedUsPerTick": 1.259915115740758
+      },
+      {
+        "threadCpuUsPerTick": 1.2038078703703703,
+        "elapsedUsPerTick": 1.2557445949074184
+      },
+      {
+        "threadCpuUsPerTick": 1.1700347222222223,
+        "elapsedUsPerTick": 1.2213025694444468
+      },
+      {
+        "threadCpuUsPerTick": 1.1835300925925927,
+        "elapsedUsPerTick": 1.2179137731481484
+      },
+      {
+        "threadCpuUsPerTick": 1.0255324074074075,
+        "elapsedUsPerTick": 1.0573958333333378
+      },
+      {
+        "threadCpuUsPerTick": 0.9825115740740741,
+        "elapsedUsPerTick": 1.0081057175926003
+      },
+      {
+        "threadCpuUsPerTick": 1.060150462962963,
+        "elapsedUsPerTick": 1.0842500925926086
+      },
+      {
+        "threadCpuUsPerTick": 1.0833796296296296,
+        "elapsedUsPerTick": 1.1371363888888988
+      },
+      {
+        "threadCpuUsPerTick": 1.1158912037037036,
+        "elapsedUsPerTick": 1.1644444444444464
+      },
+      {
+        "threadCpuUsPerTick": 1.0203703703703704,
+        "elapsedUsPerTick": 1.062592592592603
+      }
+    ],
+    "semi/irregular": [
+      {
+        "threadCpuUsPerTick": 1.2263425925925926,
+        "elapsedUsPerTick": 1.2726041666666716
+      },
+      {
+        "threadCpuUsPerTick": 1.1759606481481482,
+        "elapsedUsPerTick": 1.2350679976851906
+      },
+      {
+        "threadCpuUsPerTick": 1.066712962962963,
+        "elapsedUsPerTick": 1.0884876620370307
+      },
+      {
+        "threadCpuUsPerTick": 0.9671180555555555,
+        "elapsedUsPerTick": 0.9861622222222068
+      },
+      {
+        "threadCpuUsPerTick": 0.9111111111111111,
+        "elapsedUsPerTick": 0.9248442245370404
+      },
+      {
+        "threadCpuUsPerTick": 1.094050925925926,
+        "elapsedUsPerTick": 1.1417168287037098
+      },
+      {
+        "threadCpuUsPerTick": 1.2355671296296296,
+        "elapsedUsPerTick": 1.3154759837963141
+      },
+      {
+        "threadCpuUsPerTick": 1.0946064814814815,
+        "elapsedUsPerTick": 1.1260406944444412
+      },
+      {
+        "threadCpuUsPerTick": 1.1296643518518519,
+        "elapsedUsPerTick": 1.163260023148159
+      },
+      {
+        "threadCpuUsPerTick": 1.0013078703703704,
+        "elapsedUsPerTick": 1.0287090162037034
+      },
+      {
+        "threadCpuUsPerTick": 1.093912037037037,
+        "elapsedUsPerTick": 1.138815578703703
+      },
+      {
+        "threadCpuUsPerTick": 1.069247685185185,
+        "elapsedUsPerTick": 1.0919376967592598
+      },
+      {
+        "threadCpuUsPerTick": 1.1396296296296295,
+        "elapsedUsPerTick": 1.210000960648156
+      },
+      {
+        "threadCpuUsPerTick": 1.117175925925926,
+        "elapsedUsPerTick": 1.1790697337962937
+      },
+      {
+        "threadCpuUsPerTick": 0.9453587962962963,
+        "elapsedUsPerTick": 0.9661848958333192
+      }
+    ]
+  }
+}

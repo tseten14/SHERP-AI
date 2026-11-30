@@ -1,0 +1,52 @@
+# Open World reference audit
+
+On November 29, 2026, we ran Muhammad Hassnain’s published Open World and a local checkout of commit `3597431f844b1fb17008d8d4e5a5d4a0285386fa`. Both loaded geographic data, built meshes and drew playable views at downtown Ann Arbor and Davis. Test mode exposed the live Three.js renderer, camera and world index. We set clear daylight and waited for built chunks before taking each screenshot. The four screenshots include the game’s credits. [Published application](https://open-world-sigma-two.vercel.app/) · [Pinned repository](https://github.com/muhammad-hassnain/open-world/tree/3597431f844b1fb17008d8d4e5a5d4a0285386fa)
+
+| Environment | Location | Ready in | Full / light chunks | Draw calls | Triangles | Image |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Published | Downtown Ann Arbor | 5.56 s | 4 / 8 | 319 | 1,432,760 | [Street](reference/published-ann-arbor.jpg) |
+| Local clone | Downtown Ann Arbor | 7.69 s | 4 / 8 | 319 | 1,426,590 | [Street](reference/local-ann-arbor.jpg) |
+| Published | Davis | 6.52 s | 4 / 9 | 314 | 907,727 | [Street](reference/published-davis.jpg) |
+| Local clone | Davis | 6.32 s | 4 / 9 | 304 | 891,605 | [Street](reference/local-davis.jpg) |
+
+The Ann Arbor world index contained 2,997 road entries and 2,549 building entries summed over resident chunks. A building or road crossing chunk edges may contribute more than once. The Davis index contained 2,057 and 1,907. Both runs used Chromium 159.0.8154.6, 1280 × 800, DPR 1, and ANGLE Metal on an Apple M5 Pro. On both runs the independent browser animation callback delivered approximately 60 Hz. This measures browser scheduling. The SherpAI measurements separately instrument its actual renderer. Each reference run reported zero uncaught page exceptions and failed network requests. [Local sample](reference/local.json) · [Published sample](reference/published.json) · [Reproduction script](reference-view.mjs)
+
+In the Ann Arbor view, the combination of recessed window bands, darker ground-floor storefronts, aligned curb edges, crosswalk paint and far-side intersections gives the street a recognizable hierarchy. In Davis, the high-frequency pavement material and vegetation provide near-field depth. Architectural bays, individual trees and sign designs in these frames are illustrative unless their source documents those specific attributes. The camera centers use the same downtown coordinates as the SherpAI tests. The two engines expose different local origins and camera controls. The identical camera-matrix requirement applies to the SherpAI before/after comparison.
+
+## Source inspection
+
+| Files inspected | Engineering finding | Implication for SherpAI |
+| --- | --- | --- |
+| `js/main.js`, `player.js` | The main loop coordinates input, chunk arrival, fixed driving updates, collision, camera and weather. Player transitions reset state and use terrain contact. | Preserve geographic pose through mode changes. Keep camera damping separate from simulation timesteps. |
+| `js/geo.js`, `chunks.js`, `clip.js` | Zoom 14 source tiles supply zoom 16 chunks in a local metric frame. The manager prioritizes detailed builds within 230 m, light geometry to 650 m and disposes evicted chunks. Ring and line clipping share exact boundary intersections. | Divide load and mesh budgets independently. Reuse coordinates and align boundaries across independently built tiles. |
+| `js/tiledata.js`, `overture.js` | Global OpenFreeMap vectors and local OSM detail normalize to one shape. Overture PMTiles range requests add places/buildings, with confidence, area and proximity filters. The loader checks release availability and retains base data when enrichment fails. | Keep a usable geographic foundation when an optional data source fails. Preserve source identity when reconciling duplicates. |
+| `js/terrain.js`, `surface.js`, `world.js` | Terrain decodes Terrarium DEM tiles. Ground contact queries use the same triangle planes as drawing, spatially indexed roads, sidewalk offsets and bridge decks. Road classification, relative lane position and junction topology are shared. | Use one support-surface query for rendering and wheel contact. A route crossing in plan view can be vertically separated. |
+| `js/buildings.js`, `materials.js`, `aerial.js` | Footprints, holes, height and tags constrain meshes. Seeded roof/facade styles and material atlases add depth. US aerial samples influence roof color. | A source footprint or sampled roof tint supports those particular attributes. Windows, facade treatments and roof equipment require separate provenance. |
+| `js/streets.js`, `bridges.js` | Street ribbons, curb strips, sidewalks and junction treatments follow classified paths. Marking phase follows along-road distance. Elevated spans share deck profiles with vehicle queries. | Keep lane paint continuous across segments and approach grades continuous at deck ends. |
+| `js/props.js`, `trees.js`, `roadsigns.js` | Meshes for furniture, foliage and road signs are batched/reused. The sign builder combines source road/destination tags and inferred designs. Vegetation uses localized variation. | Use mapped anchors where available, keep estimated appearance deterministic and avoid claiming an observed sign face or species without evidence. |
+| `js/geometry.js`, `rendering.js`, `farview.js` | Indexing geometry preserves differing attributes at seam vertices. The renderer adapts resolution with a 45 FPS target. A separate, much coarser horizon representation extends the view. | Compare visual error and bytes after mesh optimization. Spend detailed geometry on nearby street features. |
+| `js/vehicles.js`, `carphysics.js` | Ground samples drive tire contact, steering, wheel animation, steering limits, load transfer and friction. The vehicle renderer reads the resulting movement state. | Compare stopping and cornering against explicit scenario inputs and require agreement across display rates. |
+| `js/traffic.js`, `pedestrians.js` | Synthetic traffic follows road lanes and reacts to other vehicles and signals. Walking routes, gait, avatar variants and population density respond to the local environment. | Keep actor identity persistent, distinguish simulation from observations, and validate actor ground placement and cadence. |
+| `js/atmosphere.js`, `drivingfx.js`, `soundscape.js` | Daylight/weather change lighting, fog and precipitation. Driving effects depend on motion and surface. The Web Audio soundscape synthesizes signals on demand. | Environmental cues should agree with physics and time. Audio remains optional for a professional investigation workspace. |
+| `js/labels.js`, `minimap.js` | Labels prioritize spatial context, named points and readable labels. The minimap caches chunk imagery and rotates/locates the player with the same geographic frame. | Maintain a coherent coordinate system between the scene, HUD, navigation and inspection panels. |
+| `tools/build_detail.py` | A cache-backed Overpass build emits detailed zoom-14 tiles and an availability index. The pinned release specifies downtown Davis tile 14/2651/6288. | Davis is the detailed reference case. Open World’s global vector coverage supplies the Ann Arbor reference frame. |
+
+Sources for the file inventory and architecture are available in the upstream snapshot. [JavaScript modules](https://github.com/muhammad-hassnain/open-world/tree/3597431f844b1fb17008d8d4e5a5d4a0285386fa/js) · [Build and validation tools](https://github.com/muhammad-hassnain/open-world/tree/3597431f844b1fb17008d8d4e5a5d4a0285386fa/tools) · [Architecture](https://github.com/muhammad-hassnain/open-world/blob/3597431f844b1fb17008d8d4e5a5d4a0285386fa/docs/ARCHITECTURE.md)
+
+## Upstream checks executed
+
+| Check | Measured result on the pinned checkout |
+| --- | --- |
+| `tools/check_ground.mjs` | Passed slopes, normals, chunk boundaries, bridge decks, curbs and rebuilds. |
+| `tools/check_carphysics.mjs` | Passed at 30/60/144 Hz. Reported 30.04 m dry, 46.92 m wet, 106.66 m snow and 48.32 m dirt stopping distance from 90 km/h. These are the reference’s synthetic model outputs. |
+| `tools/check_geometry.py` | Indexed fixture decreased from 138,240 to 100,800 geometry bytes. Maximum lighting pixel error measured zero. |
+| `tools/check_gait.py` | All eight avatar/LOD combinations passed. Opposite-limb correlations ranged from 0.881 to 0.898. |
+| `tools/check_rendering.py davis --seconds 4` | The upstream Python runner selected SwiftShader. At 325 draws, 1,141,060 triangles and three resident map tiles it measured 1,233 ms median, 1,250 ms p95, 77.36 MiB geometry and 139.5 MiB estimated texture storage. This short software rendering sample is separate from the Metal screenshots and unsuitable for a hardware comparison. |
+
+The browser checkers ran under a temporary Python virtual environment with Playwright 1.65.1, its matching headless shell and Pillow. The fixture geometry and gait checks completed without browser errors. [Upstream checks](https://github.com/muhammad-hassnain/open-world/tree/3597431f844b1fb17008d8d4e5a5d4a0285386fa/tools)
+
+## Attribution boundary
+
+Open World code is MIT, copyright 2026 Muhammad Hassnain. Substantial copied code must retain the upstream copyright and permission notice. Screenshots here identify Open World as the source and retain its interface credits. The inspected upstream repository and its assets are separate from the SherpAI application bundle. [License](https://github.com/muhammad-hassnain/open-world/blob/3597431f844b1fb17008d8d4e5a5d4a0285386fa/LICENSE)
+
+The upstream credits list OpenStreetMap contributors and ODbL, OpenFreeMap/OpenMapTiles, source-specific Overture attribution, Terrain Tiles’ underlying elevation sources, and USGS/USDA orthoimagery. Material and vegetation textures use Poly Haven/ambientCG CC0. Cars and smoke effects use Kenney CC0. Character packs include Innerscene/MakeHuman and Quaternius CC0. Optional weather is credited to Open-Meteo under CC BY 4.0. Place photography has per-file Wikimedia terms. Three.js is MIT and MapLibre GL JS is BSD. Routing and search service providers have their own usage terms. Each source and asset used in a downstream release needs its own terms reviewed. [Upstream credits](https://github.com/muhammad-hassnain/open-world/blob/3597431f844b1fb17008d8d4e5a5d4a0285386fa/README.md#credits-and-license) · [Data providers](https://github.com/muhammad-hassnain/open-world/blob/3597431f844b1fb17008d8d4e5a5d4a0285386fa/docs/DATA.md)

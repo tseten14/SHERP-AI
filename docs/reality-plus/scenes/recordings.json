@@ -1,0 +1,61 @@
+[
+  {
+    "start": "-83.74852, 42.27952",
+    "end": "-83.74866, 42.27925",
+    "travelledMetres": 32,
+    "mode": "Drive",
+    "profile": "Reality View",
+    "errors": [],
+    "phase": "before",
+    "buildId": "X1IoUEB1ySzhBrVrO2EWM",
+    "path": "scenes/before/drive.webm",
+    "decodedFrames": 168,
+    "durationSeconds": 6.97,
+    "codec": "vp9"
+  },
+  {
+    "start": "-83.74852, 42.27952",
+    "end": "-83.74831, 42.27984",
+    "travelledMetres": 40,
+    "mode": "Drone",
+    "profile": "Reality View",
+    "sceneCenterAtEnd": "-83.74819669863092,42.28001701162563",
+    "errors": [],
+    "phase": "before",
+    "buildId": "X1IoUEB1ySzhBrVrO2EWM",
+    "path": "scenes/before/drone.webm",
+    "decodedFrames": 167,
+    "durationSeconds": 6.97,
+    "codec": "vp9"
+  },
+  {
+    "start": "-83.74865, 42.27952",
+    "end": "-83.74866, 42.27923",
+    "travelledMetres": 32,
+    "buildId": "CrDs2QxO42Kv_oGJkq89H",
+    "mode": "Drive",
+    "profile": "Reality+",
+    "sceneCenterAtEnd": "-83.7486729681429,42.279030223832",
+    "errors": [],
+    "phase": "after",
+    "path": "scenes/after/drive.webm",
+    "decodedFrames": 167,
+    "durationSeconds": 6.98,
+    "codec": "vp9"
+  },
+  {
+    "start": "-83.74852, 42.27952",
+    "end": "-83.74832, 42.27983",
+    "travelledMetres": 38,
+    "buildId": "CrDs2QxO42Kv_oGJkq89H",
+    "mode": "Drone",
+    "profile": "Reality+",
+    "sceneCenterAtEnd": "-83.74819974283434,42.2800123274667",
+    "errors": [],
+    "phase": "after",
+    "path": "scenes/after/drone.webm",
+    "decodedFrames": 167,
+    "durationSeconds": 6.97,
+    "codec": "vp9"
+  }
+]

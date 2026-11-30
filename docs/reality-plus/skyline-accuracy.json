@@ -1,0 +1,106 @@
+{
+  "archiveSha256": "47367b58ca079b91297e2db258665e85b125cea396f90f8da69bcc9d2ccd380d",
+  "recordsCompared": 10663,
+  "below95PercentOverlap": [],
+  "duplicateIds": 0,
+  "invalidDecodedPolygons": 0,
+  "compiledIdsMissingSource": 0,
+  "intersectionOverUnion": {
+    "min": 0.9999999,
+    "median": 1.0,
+    "p95": 1.0,
+    "max": 1.0
+  },
+  "centroidShiftM": {
+    "min": 0.0,
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-07
+  },
+  "absoluteAreaChangePercent": {
+    "min": 0.0,
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1.6e-06
+  },
+  "orientationChangeDegreesElongatedFootprints": {
+    "min": 0.0,
+    "median": 0.0,
+    "p95": 0.0,
+    "max": 1e-07
+  },
+  "coordinateFrameTrials": [
+    {
+      "latitude": 0,
+      "squareRadiusM": 100,
+      "maxGeodesicDiscrepancyM": 1.1854402358512109e-08,
+      "maxRoundTripM": 1.4577494766854215e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 1.2013057472874661e-08,
+      "tangentPlaneRoundTripM": 8.988578770185995e-09
+    },
+    {
+      "latitude": 0,
+      "squareRadiusM": 500,
+      "maxGeodesicDiscrepancyM": 1.1684859144595864e-06,
+      "maxRoundTripM": 7.289031600521412e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 1.4530255547161834e-06,
+      "tangentPlaneRoundTripM": 7.777259725324623e-09
+    },
+    {
+      "latitude": 0,
+      "squareRadiusM": 2000,
+      "maxGeodesicDiscrepancyM": 7.412471699515836e-05,
+      "maxRoundTripM": 2.482920535840094e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 9.333232643116589e-05,
+      "tangentPlaneRoundTripM": 7.904645830054114e-09
+    },
+    {
+      "latitude": 42.28,
+      "squareRadiusM": 100,
+      "maxGeodesicDiscrepancyM": 0.001595043701704335,
+      "maxRoundTripM": 4.5267057749303326e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 1.1203520569910435e-08,
+      "tangentPlaneRoundTripM": 6.667379600585703e-09
+    },
+    {
+      "latitude": 42.28,
+      "squareRadiusM": 500,
+      "maxGeodesicDiscrepancyM": 0.03987684444233318,
+      "maxRoundTripM": 2.6639315742387545e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 1.4533621152123775e-06,
+      "tangentPlaneRoundTripM": 2.9548705956476026e-09
+    },
+    {
+      "latitude": 42.28,
+      "squareRadiusM": 2000,
+      "maxGeodesicDiscrepancyM": 0.6380756427481411,
+      "maxRoundTripM": 3.5296319386744406e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 9.276044415359467e-05,
+      "tangentPlaneRoundTripM": 7.222109839628806e-09
+    },
+    {
+      "latitude": 70,
+      "squareRadiusM": 100,
+      "maxGeodesicDiscrepancyM": 0.004804117974089501,
+      "maxRoundTripM": 7.506764796625195e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 1.230203044952058e-08,
+      "tangentPlaneRoundTripM": 1.3308226557068125e-09
+    },
+    {
+      "latitude": 70,
+      "squareRadiusM": 500,
+      "maxGeodesicDiscrepancyM": 0.12010344698756346,
+      "maxRoundTripM": 4.618541774645637e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 1.440825811379868e-06,
+      "tangentPlaneRoundTripM": 2.92360401341387e-09
+    },
+    {
+      "latitude": 70,
+      "squareRadiusM": 2000,
+      "maxGeodesicDiscrepancyM": 1.9216825325885132,
+      "maxRoundTripM": 2.610839948238841e-10,
+      "tangentPlaneGeodesicDiscrepancyM": 9.222876855539581e-05,
+      "tangentPlaneRoundTripM": 3.2944851857009837e-09
+    }
+  ]
+}

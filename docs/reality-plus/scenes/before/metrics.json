@@ -1,0 +1,989 @@
+{
+  "phase": "before",
+  "buildId": "X1IoUEB1ySzhBrVrO2EWM",
+  "profile": "Reality View",
+  "browser": "159.0.8154.6",
+  "startupMs": 3145,
+  "results": [
+    {
+      "scene": "downtown",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 904,
+      "groundAtEye": -0.092,
+      "loadedTreeInstances": [
+        52,
+        540,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation \u00b7 1 invalid records excluded",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 2.75,
+        "p95": 2.92
+      },
+      "onePercentLowFps": 49.3,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.4,
+        "p95": 17.5,
+        "p99": 17.8,
+        "max": 22.8
+      },
+      "cpuSubmitP95Ms": 1.8,
+      "drawsMedian": 358,
+      "trianglesMedian": 484145,
+      "geometries": 293,
+      "textures": 44,
+      "heapBytes": 140936483,
+      "resourceEntries": 57,
+      "encodedBytes": 9994618,
+      "maxResourceMs": 14,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "11"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74865, 42.27952",
+        "sceneCenter": "-83.74852,42.27952"
+      },
+      "naturalPose": {
+        "position": [
+          -10.252951209340827,
+          3.9028628754417465,
+          -9.618098590961718
+        ],
+        "rotation": [
+          -0.002347411592062475,
+          0.9917136863175131,
+          0.12713442012037998,
+          0.018311014444903743
+        ],
+        "projection": [
+          1.247865550022269,
+          0,
+          0,
+          0,
+          0,
+          2.3558523658237527,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "campus",
+      "coord": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Walk",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 498,
+      "groundAtEye": -1.226,
+      "loadedTreeInstances": [
+        48,
+        309,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation \u00b7 2 invalid records excluded",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 1.24,
+        "p95": 2.38
+      },
+      "onePercentLowFps": 57.8,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.8,
+        "p95": 16.9,
+        "p99": 17.2,
+        "max": 17.4
+      },
+      "cpuSubmitP95Ms": 1.7,
+      "drawsMedian": 335,
+      "trianglesMedian": 449284,
+      "geometries": 347,
+      "textures": 47,
+      "heapBytes": 211998937,
+      "resourceEntries": 62,
+      "encodedBytes": 10402667,
+      "maxResourceMs": 55,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "5"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "28238",
+        "coordinates": "-83.73776, 42.27644",
+        "sceneCenter": "-83.73825,42.27695"
+      },
+      "naturalPose": {
+        "position": [
+          42.028456740026,
+          1.2138075345344261,
+          60.45379450800983
+        ],
+        "rotation": [
+          -0.08038942630886385,
+          0.1095552843569727,
+          0.008889898644944974,
+          0.9906846872286245
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "residential",
+      "coord": [
+        -83.7328,
+        42.2677
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 911,
+      "groundAtEye": -0.1,
+      "loadedTreeInstances": [
+        46,
+        622,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 2.93,
+        "p95": 4.26
+      },
+      "onePercentLowFps": 57.5,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.8,
+        "p95": 17.1,
+        "p99": 17.2,
+        "max": 17.6
+      },
+      "cpuSubmitP95Ms": 1.5,
+      "drawsMedian": 344,
+      "trianglesMedian": 477329,
+      "geometries": 277,
+      "textures": 53,
+      "heapBytes": 255913029,
+      "resourceEntries": 68,
+      "encodedBytes": 10852537,
+      "maxResourceMs": 55,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "8"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.73314, 42.26770",
+        "sceneCenter": "-83.7328,42.2677"
+      },
+      "naturalPose": {
+        "position": [
+          -28.45202691958824,
+          3.984801008636981,
+          -8.805849773194607
+        ],
+        "rotation": [
+          0.00095170820504919,
+          0.9918549369200547,
+          0.12715252798124088,
+          -0.007423812146500358
+        ],
+        "projection": [
+          1.247865550022269,
+          0,
+          0,
+          0,
+          0,
+          2.3558523658237527,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "highway",
+      "coord": [
+        -83.69011667,
+        42.32261111
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 542,
+      "groundAtEye": -0.359,
+      "loadedTreeInstances": [
+        0,
+        0,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 1.69,
+        "p95": 2.23
+      },
+      "onePercentLowFps": 57.3,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.8,
+        "p95": 17.2,
+        "p99": 17.4,
+        "max": 17.5
+      },
+      "cpuSubmitP95Ms": 0.9,
+      "drawsMedian": 179,
+      "trianglesMedian": 224755,
+      "geometries": 206,
+      "textures": 48,
+      "heapBytes": 282889573,
+      "resourceEntries": 73,
+      "encodedBytes": 11070897,
+      "maxResourceMs": 55,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "5",
+        "parked": "0",
+        "historical": "0"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.69011, 42.32262",
+        "sceneCenter": "-83.69011667,42.32261111"
+      },
+      "naturalPose": {
+        "position": [
+          -1.0522266194694134,
+          28.467729154952693,
+          2.8610592344653023
+        ],
+        "rotation": [
+          -0.0789686027784809,
+          -0.22237306603391044,
+          -0.018073968195714225,
+          0.9715901970231858
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "fuller-bridge",
+      "coord": [
+        -83.72536389,
+        42.28710833
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 596,
+      "groundAtEye": -1.847,
+      "loadedTreeInstances": [
+        1,
+        24,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 1.78,
+        "p95": 3.24
+      },
+      "onePercentLowFps": 57.3,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.8,
+        "p95": 17.1,
+        "p99": 17.3,
+        "max": 17.6
+      },
+      "cpuSubmitP95Ms": 0.7,
+      "drawsMedian": 150,
+      "trianglesMedian": 342698,
+      "geometries": 274,
+      "textures": 48,
+      "heapBytes": 325451074,
+      "resourceEntries": 73,
+      "encodedBytes": 11070897,
+      "maxResourceMs": 55,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "0"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.72536, 42.28711",
+        "sceneCenter": "-83.72536389,42.28710833"
+      },
+      "naturalPose": {
+        "position": [
+          -1.739862136444921,
+          28.33817721605301,
+          3.6017884094107075
+        ],
+        "rotation": [
+          -0.07896860277848089,
+          -0.22237306603391033,
+          -0.018073968195714215,
+          0.9715901970231858
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "briarwood-parking",
+      "coord": [
+        -83.74814,
+        42.24133
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 732,
+      "groundAtEye": -0.024,
+      "loadedTreeInstances": [
+        0,
+        244,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 2.82,
+        "p95": 7.1
+      },
+      "onePercentLowFps": 57.3,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.8,
+        "p95": 17,
+        "p99": 17.4,
+        "max": 17.5
+      },
+      "cpuSubmitP95Ms": 1.1,
+      "drawsMedian": 270,
+      "trianglesMedian": 444150,
+      "geometries": 270,
+      "textures": 55,
+      "heapBytes": 196010114,
+      "resourceEntries": 77,
+      "encodedBytes": 11245867,
+      "maxResourceMs": 55,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "0"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74814, 42.24133",
+        "sceneCenter": "-83.74814,42.24133"
+      },
+      "naturalPose": {
+        "position": [
+          -1.739862136444921,
+          28.20098153343424,
+          3.6017884094107075
+        ],
+        "rotation": [
+          -0.07896860277848089,
+          -0.22237306603391033,
+          -0.018073968195714215,
+          0.9715901970231858
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "campus-aerial",
+      "coord": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 381,
+      "groundAtEye": -3.991,
+      "loadedTreeInstances": [
+        0,
+        907,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation \u00b7 2 invalid records excluded",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 4.61,
+        "p95": 4.68
+      },
+      "onePercentLowFps": 57.1,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.9,
+        "p95": 17.1,
+        "p99": 17.5,
+        "max": 17.5
+      },
+      "cpuSubmitP95Ms": 1.2,
+      "drawsMedian": 522,
+      "trianglesMedian": 518544,
+      "geometries": 659,
+      "textures": 55,
+      "heapBytes": 277987671,
+      "resourceEntries": 77,
+      "encodedBytes": 11245867,
+      "maxResourceMs": 55,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "5"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "28238",
+        "coordinates": "-83.73825, 42.27695",
+        "sceneCenter": "-83.73825,42.27695"
+      },
+      "naturalPose": {
+        "position": [
+          244.16548451202866,
+          427.5631730901037,
+          468.998076464058
+        ],
+        "rotation": [
+          -0.3239286767193507,
+          0.22409526007252117,
+          0.0792707576814188,
+          0.9157334075966069
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "wet-street",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 16,
+      "weather": "rain",
+      "acquireMs": 917,
+      "groundAtEye": -0.092,
+      "loadedTreeInstances": [
+        60,
+        532,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation \u00b7 1 invalid records excluded",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 3.06,
+        "p95": 3.52
+      },
+      "onePercentLowFps": 56.7,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.1,
+        "p95": 17.2,
+        "p99": 17.6,
+        "max": 17.7
+      },
+      "cpuSubmitP95Ms": 1.3,
+      "drawsMedian": 370,
+      "trianglesMedian": 486386,
+      "geometries": 348,
+      "textures": 56,
+      "heapBytes": 318593545,
+      "resourceEntries": 77,
+      "encodedBytes": 11245867,
+      "maxResourceMs": 55,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "19",
+        "historical": "12"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74865, 42.27952",
+        "sceneCenter": "-83.74852,42.27952"
+      },
+      "naturalPose": {
+        "position": [
+          -10.252951209340825,
+          3.902862875441745,
+          -9.618098590961718
+        ],
+        "rotation": [
+          -0.002347411592062484,
+          0.9917136863175131,
+          0.1271344201203799,
+          0.018311014444903826
+        ],
+        "projection": [
+          1.247865550022269,
+          0,
+          0,
+          0,
+          0,
+          2.3558523658237527,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "night-street",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 22,
+      "weather": "clear",
+      "acquireMs": 1350,
+      "groundAtEye": -0.092,
+      "loadedTreeInstances": [
+        60,
+        532,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation \u00b7 1 invalid records excluded",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 3.54,
+        "p95": 4.81
+      },
+      "onePercentLowFps": 56.5,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.1,
+        "p95": 17.3,
+        "p99": 17.7,
+        "max": 17.7
+      },
+      "cpuSubmitP95Ms": 1.4,
+      "drawsMedian": 358,
+      "trianglesMedian": 403758,
+      "geometries": 298,
+      "textures": 55,
+      "heapBytes": 290169888,
+      "resourceEntries": 77,
+      "encodedBytes": 11245867,
+      "maxResourceMs": 55,
+      "population": {
+        "observed": "0",
+        "vehicles": "41",
+        "pedestrians": "15",
+        "parked": "16",
+        "historical": "10"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74865, 42.27952",
+        "sceneCenter": "-83.74852,42.27952"
+      },
+      "naturalPose": {
+        "position": [
+          -10.252951209340825,
+          3.9028628754417447,
+          -9.618098590961718
+        ],
+        "rotation": [
+          -0.002347411592062484,
+          0.9917136863175131,
+          0.1271344201203799,
+          0.018311014444903826
+        ],
+        "projection": [
+          1.247865550022269,
+          0,
+          0,
+          0,
+          0,
+          2.3558523658237527,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "fuller-oblique",
+      "coord": [
+        -83.72536389,
+        42.28710833
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 689,
+      "groundAtEye": -1.549,
+      "loadedTreeInstances": [
+        6,
+        37,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 1.64,
+        "p95": 3.69
+      },
+      "onePercentLowFps": 56.5,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.2,
+        "p95": 17.5,
+        "p99": 17.7,
+        "max": 17.7
+      },
+      "cpuSubmitP95Ms": 1.1,
+      "drawsMedian": 249,
+      "trianglesMedian": 384498,
+      "geometries": 272,
+      "textures": 33,
+      "heapBytes": 110070005,
+      "resourceEntries": 48,
+      "encodedBytes": 9285042,
+      "maxResourceMs": 9,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "0"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.72536, 42.28711",
+        "sceneCenter": "-83.72536389,42.28710833"
+      },
+      "naturalPose": {
+        "position": [
+          -1.739862136444921,
+          28.33817721605301,
+          3.6017884094107075
+        ],
+        "rotation": [
+          -0.07896860277848089,
+          -0.22237306603391033,
+          -0.018073968195714215,
+          0.9715901970231858
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "main-storefront",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 612,
+      "groundAtEye": 0.749,
+      "loadedTreeInstances": [
+        94,
+        692,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive \u00b7 Terrain Tiles elevation \u00b7 1 invalid records excluded",
+      "frames": 149,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 1.95,
+        "p95": 2.93
+      },
+      "onePercentLowFps": 30,
+      "renderFps": 59.6,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.1,
+        "p95": 17.3,
+        "p99": 18.5,
+        "max": 48.2
+      },
+      "cpuSubmitP95Ms": 1.9,
+      "drawsMedian": 313,
+      "trianglesMedian": 511302,
+      "geometries": 470,
+      "textures": 47,
+      "heapBytes": 156860999,
+      "resourceEntries": 62,
+      "encodedBytes": 10402667,
+      "maxResourceMs": 10,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "11"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74852, 42.27952",
+        "sceneCenter": "-83.74852,42.27952"
+      },
+      "naturalPose": {
+        "position": [
+          244.16548451207996,
+          427.563931758653,
+          468.998076464155
+        ],
+        "rotation": [
+          -0.32392867671935094,
+          0.2240952600725227,
+          0.07927075768141943,
+          0.9157334075966064
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0001471969798643,
+          -1,
+          0,
+          0,
+          -0.340025023486577,
+          0
+        ]
+      }
+    }
+  ],
+  "errors": []
+}

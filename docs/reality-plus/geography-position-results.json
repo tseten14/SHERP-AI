@@ -1,0 +1,558 @@
+{
+  "archiveSha256": "47367b58ca079b91297e2db258665e85b125cea396f90f8da69bcc9d2ccd380d",
+  "inputsSha256": {
+    "road-centerline.geojson": "5ef60cf97d2e623d6bb4c9d5bc7a21aeca0cfe23702e9314085add9cb64cfce4",
+    "street-trees.geojson": "a028162a2acc17533bc00798b0e45536f7f91229b8a1477e9d187efb76701097",
+    "surfaces.npz": "4bd301d6222e06a5f2671c386c55cf2a0b178345e2b70f2e8dca9afe8b961836",
+    "canopy.bin": "a89d647f0f29065edea6c7f7ce0b84d41e92c13bafb3afe391221732bf34b4ff"
+  },
+  "municipalRoadFeatures": 9757,
+  "municipalTreeRecords": 77304,
+  "liveMunicipalTreeRecords": 73000,
+  "perWindow": {
+    "downtown": {
+      "renderRoadToMunicipal": {
+        "lines": 366,
+        "linesWithMatch": 165,
+        "sampleCount": 1419,
+        "sampleOutcomes": {
+          "unnamed": 584,
+          "matched": 799,
+          "ambiguous": 26,
+          "noEligibleGeometricNameMatch": 10
+        },
+        "kilometresByOutcome": {
+          "unnamed": 9.536,
+          "matched": 14.209,
+          "ambiguous": 0.463,
+          "noEligibleGeometricNameMatch": 0.178
+        },
+        "matchedLengthPercent": 58.27,
+        "pointOffsetMetres": {
+          "p10": 0.127,
+          "median": 0.588,
+          "p90": 1.418,
+          "p95": 1.681,
+          "max": 8.647
+        }
+      },
+      "municipalRoadToRender": {
+        "lines": 227,
+        "linesWithMatch": 195,
+        "sampleCount": 1013,
+        "sampleOutcomes": {
+          "matched": 833,
+          "noEligibleGeometricNameMatch": 161,
+          "ambiguous": 19
+        },
+        "kilometresByOutcome": {
+          "matched": 14.466,
+          "noEligibleGeometricNameMatch": 2.844,
+          "ambiguous": 0.331
+        },
+        "matchedLengthPercent": 82.0,
+        "pointOffsetMetres": {
+          "p10": 0.123,
+          "median": 0.594,
+          "p90": 1.459,
+          "p95": 1.747,
+          "max": 16.495
+        }
+      },
+      "cityTreeIdentity": {
+        "archiveCityAnchors": 2835,
+        "outcomes": {
+          "nowVacantOrNonliving": 130,
+          "nameChanged": 2588,
+          "objectIdFartherThan3m": 117
+        },
+        "offsetMetres": null,
+        "currentLiveCityTreesInWindow": 2834,
+        "currentLiveCityTreesWithoutConfirmedArchiveId": 2834
+      },
+      "osmTreeGeometric": {
+        "osmAnchors": 11,
+        "uniqueMatches": 0,
+        "unmatched": 11,
+        "offsetMetres": null
+      },
+      "terrain": {
+        "regionalSurfaceAvailable": true,
+        "samplesInSurveyExtent": 2107,
+        "directGroundCells": 1468,
+        "signedRenderingMinusLidarMetres": {
+          "p10": -0.044,
+          "median": 0.073,
+          "p90": 0.194,
+          "p95": 0.257,
+          "max": 1.034
+        },
+        "absoluteMetres": {
+          "p10": 0.018,
+          "median": 0.087,
+          "p90": 0.214,
+          "p95": 0.305,
+          "max": 2.153
+        }
+      }
+    },
+    "campus": {
+      "renderRoadToMunicipal": {
+        "lines": 292,
+        "linesWithMatch": 127,
+        "sampleCount": 1038,
+        "sampleOutcomes": {
+          "unnamed": 382,
+          "matched": 578,
+          "ambiguous": 41,
+          "noEligibleGeometricNameMatch": 37
+        },
+        "kilometresByOutcome": {
+          "unnamed": 5.883,
+          "matched": 10.454,
+          "ambiguous": 0.714,
+          "noEligibleGeometricNameMatch": 0.677
+        },
+        "matchedLengthPercent": 58.97,
+        "pointOffsetMetres": {
+          "p10": 0.146,
+          "median": 0.645,
+          "p90": 1.521,
+          "p95": 1.7,
+          "max": 16.155
+        }
+      },
+      "municipalRoadToRender": {
+        "lines": 265,
+        "linesWithMatch": 234,
+        "sampleCount": 787,
+        "sampleOutcomes": {
+          "matched": 680,
+          "noEligibleGeometricNameMatch": 91,
+          "ambiguous": 16
+        },
+        "kilometresByOutcome": {
+          "matched": 11.195,
+          "noEligibleGeometricNameMatch": 1.453,
+          "ambiguous": 0.269
+        },
+        "matchedLengthPercent": 86.67,
+        "pointOffsetMetres": {
+          "p10": 0.153,
+          "median": 0.669,
+          "p90": 1.612,
+          "p95": 2.3,
+          "max": 19.928
+        }
+      },
+      "cityTreeIdentity": {
+        "archiveCityAnchors": 968,
+        "outcomes": {
+          "nameChanged": 888,
+          "objectIdFartherThan3m": 41,
+          "nowVacantOrNonliving": 39
+        },
+        "offsetMetres": null,
+        "currentLiveCityTreesInWindow": 967,
+        "currentLiveCityTreesWithoutConfirmedArchiveId": 967
+      },
+      "osmTreeGeometric": {
+        "osmAnchors": 192,
+        "uniqueMatches": 0,
+        "unmatched": 192,
+        "offsetMetres": null
+      },
+      "terrain": {
+        "regionalSurfaceAvailable": true,
+        "samplesInSurveyExtent": 2254,
+        "directGroundCells": 1452,
+        "signedRenderingMinusLidarMetres": {
+          "p10": -0.057,
+          "median": 0.101,
+          "p90": 0.223,
+          "p95": 0.288,
+          "max": 2.81
+        },
+        "absoluteMetres": {
+          "p10": 0.029,
+          "median": 0.117,
+          "p90": 0.273,
+          "p95": 0.456,
+          "max": 10.689
+        }
+      }
+    },
+    "residential": {
+      "renderRoadToMunicipal": {
+        "lines": 179,
+        "linesWithMatch": 64,
+        "sampleCount": 1056,
+        "sampleOutcomes": {
+          "unnamed": 317,
+          "matched": 698,
+          "ambiguous": 20,
+          "noEligibleGeometricNameMatch": 21
+        },
+        "kilometresByOutcome": {
+          "unnamed": 5.088,
+          "matched": 13.28,
+          "ambiguous": 0.383,
+          "noEligibleGeometricNameMatch": 0.365
+        },
+        "matchedLengthPercent": 69.47,
+        "pointOffsetMetres": {
+          "p10": 0.092,
+          "median": 0.561,
+          "p90": 1.476,
+          "p95": 1.907,
+          "max": 3.193
+        }
+      },
+      "municipalRoadToRender": {
+        "lines": 177,
+        "linesWithMatch": 157,
+        "sampleCount": 860,
+        "sampleOutcomes": {
+          "matched": 761,
+          "noEligibleGeometricNameMatch": 96,
+          "ambiguous": 3
+        },
+        "kilometresByOutcome": {
+          "matched": 13.587,
+          "noEligibleGeometricNameMatch": 1.695,
+          "ambiguous": 0.047
+        },
+        "matchedLengthPercent": 88.64,
+        "pointOffsetMetres": {
+          "p10": 0.089,
+          "median": 0.564,
+          "p90": 1.478,
+          "p95": 1.884,
+          "max": 12.612
+        }
+      },
+      "cityTreeIdentity": {
+        "archiveCityAnchors": 2331,
+        "outcomes": {
+          "nameChanged": 2057,
+          "objectIdFartherThan3m": 124,
+          "nowVacantOrNonliving": 150
+        },
+        "offsetMetres": null,
+        "currentLiveCityTreesInWindow": 2334,
+        "currentLiveCityTreesWithoutConfirmedArchiveId": 2334
+      },
+      "osmTreeGeometric": {
+        "osmAnchors": 2,
+        "uniqueMatches": 0,
+        "unmatched": 2,
+        "offsetMetres": null
+      },
+      "terrain": {
+        "regionalSurfaceAvailable": true,
+        "samplesInSurveyExtent": 24,
+        "directGroundCells": 24,
+        "signedRenderingMinusLidarMetres": {
+          "p10": 0.03,
+          "median": 0.135,
+          "p90": 0.269,
+          "p95": 0.292,
+          "max": 0.403
+        },
+        "absoluteMetres": {
+          "p10": 0.042,
+          "median": 0.137,
+          "p90": 0.269,
+          "p95": 0.292,
+          "max": 0.403
+        }
+      }
+    },
+    "highway": {
+      "renderRoadToMunicipal": {
+        "lines": 39,
+        "linesWithMatch": 12,
+        "sampleCount": 454,
+        "sampleOutcomes": {
+          "unnamed": 340,
+          "matched": 101,
+          "ambiguous": 2,
+          "noEligibleGeometricNameMatch": 11
+        },
+        "kilometresByOutcome": {
+          "unnamed": 6.542,
+          "matched": 1.893,
+          "ambiguous": 0.037,
+          "noEligibleGeometricNameMatch": 0.2
+        },
+        "matchedLengthPercent": 21.82,
+        "pointOffsetMetres": {
+          "p10": 0.121,
+          "median": 0.732,
+          "p90": 1.94,
+          "p95": 2.305,
+          "max": 3.379
+        }
+      },
+      "municipalRoadToRender": {
+        "lines": 35,
+        "linesWithMatch": 20,
+        "sampleCount": 398,
+        "sampleOutcomes": {
+          "noEligibleGeometricNameMatch": 290,
+          "matched": 108
+        },
+        "kilometresByOutcome": {
+          "noEligibleGeometricNameMatch": 5.677,
+          "matched": 1.93
+        },
+        "matchedLengthPercent": 25.37,
+        "pointOffsetMetres": {
+          "p10": 0.119,
+          "median": 0.713,
+          "p90": 1.885,
+          "p95": 2.284,
+          "max": 3.603
+        }
+      },
+      "cityTreeIdentity": {
+        "archiveCityAnchors": 37,
+        "outcomes": {
+          "nameChanged": 36,
+          "nowVacantOrNonliving": 1
+        },
+        "offsetMetres": null,
+        "currentLiveCityTreesInWindow": 37,
+        "currentLiveCityTreesWithoutConfirmedArchiveId": 37
+      },
+      "osmTreeGeometric": {
+        "osmAnchors": 0,
+        "uniqueMatches": 0,
+        "unmatched": 0,
+        "offsetMetres": null
+      },
+      "terrain": {
+        "regionalSurfaceAvailable": false,
+        "samplesInSurveyExtent": 0,
+        "directGroundCells": 0,
+        "signedRenderingMinusLidarMetres": null,
+        "absoluteMetres": null
+      }
+    },
+    "fuller-bridge": {
+      "renderRoadToMunicipal": {
+        "lines": 125,
+        "linesWithMatch": 31,
+        "sampleCount": 623,
+        "sampleOutcomes": {
+          "unnamed": 410,
+          "matched": 159,
+          "noEligibleGeometricNameMatch": 54
+        },
+        "kilometresByOutcome": {
+          "unnamed": 7.413,
+          "matched": 2.881,
+          "noEligibleGeometricNameMatch": 0.964
+        },
+        "matchedLengthPercent": 25.59,
+        "pointOffsetMetres": {
+          "p10": 0.269,
+          "median": 0.835,
+          "p90": 3.256,
+          "p95": 5.669,
+          "max": 8.662
+        }
+      },
+      "municipalRoadToRender": {
+        "lines": 25,
+        "linesWithMatch": 16,
+        "sampleCount": 236,
+        "sampleOutcomes": {
+          "noEligibleGeometricNameMatch": 94,
+          "matched": 136,
+          "ambiguous": 6
+        },
+        "kilometresByOutcome": {
+          "noEligibleGeometricNameMatch": 1.769,
+          "matched": 2.6,
+          "ambiguous": 0.116
+        },
+        "matchedLengthPercent": 57.98,
+        "pointOffsetMetres": {
+          "p10": 0.255,
+          "median": 0.729,
+          "p90": 2.116,
+          "p95": 2.983,
+          "max": 15.326
+        }
+      },
+      "cityTreeIdentity": {
+        "archiveCityAnchors": 424,
+        "outcomes": {
+          "nameChanged": 382,
+          "objectIdFartherThan3m": 26,
+          "nowVacantOrNonliving": 16
+        },
+        "offsetMetres": null,
+        "currentLiveCityTreesInWindow": 426,
+        "currentLiveCityTreesWithoutConfirmedArchiveId": 426
+      },
+      "osmTreeGeometric": {
+        "osmAnchors": 10,
+        "uniqueMatches": 0,
+        "unmatched": 10,
+        "offsetMetres": null
+      },
+      "terrain": {
+        "regionalSurfaceAvailable": false,
+        "samplesInSurveyExtent": 0,
+        "directGroundCells": 0,
+        "signedRenderingMinusLidarMetres": null,
+        "absoluteMetres": null
+      }
+    },
+    "briarwood-parking": {
+      "renderRoadToMunicipal": {
+        "lines": 322,
+        "linesWithMatch": 37,
+        "sampleCount": 1744,
+        "sampleOutcomes": {
+          "unnamed": 1465,
+          "matched": 271,
+          "ambiguous": 8
+        },
+        "kilometresByOutcome": {
+          "unnamed": 26.426,
+          "matched": 5.102,
+          "ambiguous": 0.156
+        },
+        "matchedLengthPercent": 16.1,
+        "pointOffsetMetres": {
+          "p10": 0.137,
+          "median": 0.715,
+          "p90": 1.859,
+          "p95": 2.438,
+          "max": 4.603
+        }
+      },
+      "municipalRoadToRender": {
+        "lines": 68,
+        "linesWithMatch": 53,
+        "sampleCount": 437,
+        "sampleOutcomes": {
+          "noEligibleGeometricNameMatch": 155,
+          "matched": 275,
+          "ambiguous": 7
+        },
+        "kilometresByOutcome": {
+          "noEligibleGeometricNameMatch": 2.876,
+          "matched": 5.011,
+          "ambiguous": 0.128
+        },
+        "matchedLengthPercent": 62.52,
+        "pointOffsetMetres": {
+          "p10": 0.121,
+          "median": 0.685,
+          "p90": 1.734,
+          "p95": 2.106,
+          "max": 3.566
+        }
+      },
+      "cityTreeIdentity": {
+        "archiveCityAnchors": 473,
+        "outcomes": {
+          "nameChanged": 441,
+          "objectIdFartherThan3m": 15,
+          "nowVacantOrNonliving": 17
+        },
+        "offsetMetres": null,
+        "currentLiveCityTreesInWindow": 473,
+        "currentLiveCityTreesWithoutConfirmedArchiveId": 473
+      },
+      "osmTreeGeometric": {
+        "osmAnchors": 0,
+        "uniqueMatches": 0,
+        "unmatched": 0,
+        "offsetMetres": null
+      },
+      "terrain": {
+        "regionalSurfaceAvailable": false,
+        "samplesInSurveyExtent": 0,
+        "directGroundCells": 0,
+        "signedRenderingMinusLidarMetres": null,
+        "absoluteMetres": null
+      }
+    }
+  },
+  "pooledWindowSamples": {
+    "forward": {
+      "count": 2606,
+      "metres": {
+        "p10": 0.114,
+        "median": 0.619,
+        "p90": 1.568,
+        "p95": 2.015,
+        "max": 16.155
+      }
+    },
+    "reverse": {
+      "count": 2793,
+      "metres": {
+        "p10": 0.114,
+        "median": 0.621,
+        "p90": 1.575,
+        "p95": 2.02,
+        "max": 19.928
+      }
+    },
+    "cityTrees": {
+      "count": 0,
+      "metres": null
+    },
+    "osmTrees": {
+      "count": 0,
+      "metres": null
+    },
+    "terrain": {
+      "count": 2944,
+      "metres": {
+        "p10": -0.049,
+        "median": 0.085,
+        "p90": 0.209,
+        "p95": 0.277,
+        "max": 2.81
+      }
+    }
+  },
+  "terrainAbsoluteMetres": {
+    "p10": 0.022,
+    "median": 0.1,
+    "p90": 0.246,
+    "p95": 0.373,
+    "max": 10.689
+  },
+  "canopyIndependentSurvey": {
+    "ann_arbor_trees": {
+      "mappedAnchors": 131,
+      "withThreeOrMoreCandidateReturnsWithin3m": 119,
+      "nearestCandidateReturnMetres": {
+        "p10": 0.135,
+        "median": 0.339,
+        "p90": 1.926,
+        "p95": 4.972,
+        "max": 11.031
+      }
+    },
+    "osm": {
+      "mappedAnchors": 125,
+      "withThreeOrMoreCandidateReturnsWithin3m": 114,
+      "nearestCandidateReturnMetres": {
+        "p10": 0.12,
+        "median": 0.352,
+        "p90": 1.117,
+        "p95": 5.022,
+        "max": 11.205
+      }
+    }
+  }
+}

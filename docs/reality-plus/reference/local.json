@@ -1,0 +1,43 @@
+{
+  "browser": "159.0.8154.6",
+  "results": [
+    {
+      "scene": "ann-arbor",
+      "url": "http://127.0.0.1:3191/?at=42.27952%2C-83.74852%2C0&test=1",
+      "status": 200,
+      "readyMs": 7686,
+      "roads": 2997,
+      "buildings": 2549,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "fullChunks": 4,
+      "liteChunks": 8,
+      "mapTiles": 2,
+      "draws": 319,
+      "triangles": 1426590,
+      "geometries": 311,
+      "textures": 96,
+      "rafFps": 60.004959087527894,
+      "issues": [],
+      "failedHosts": {}
+    },
+    {
+      "scene": "davis",
+      "url": "http://127.0.0.1:3191/?at=38.54487%2C-121.74363%2C0&test=1",
+      "status": 200,
+      "readyMs": 6322,
+      "roads": 2057,
+      "buildings": 1907,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "fullChunks": 4,
+      "liteChunks": 9,
+      "mapTiles": 3,
+      "draws": 304,
+      "triangles": 891605,
+      "geometries": 308,
+      "textures": 117,
+      "rafFps": 60.00300015000746,
+      "issues": [],
+      "failedHosts": {}
+    }
+  ]
+}

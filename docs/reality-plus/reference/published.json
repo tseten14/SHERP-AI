@@ -1,0 +1,43 @@
+{
+  "browser": "159.0.8154.6",
+  "results": [
+    {
+      "scene": "ann-arbor",
+      "url": "https://open-world-sigma-two.vercel.app/?at=42.27952%2C-83.74852%2C0&test=1",
+      "status": 200,
+      "readyMs": 5561,
+      "roads": 2997,
+      "buildings": 2549,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "fullChunks": 4,
+      "liteChunks": 8,
+      "mapTiles": 2,
+      "draws": 319,
+      "triangles": 1432760,
+      "geometries": 331,
+      "textures": 96,
+      "rafFps": 60,
+      "issues": [],
+      "failedHosts": {}
+    },
+    {
+      "scene": "davis",
+      "url": "https://open-world-sigma-two.vercel.app/?at=38.54487%2C-121.74363%2C0&test=1",
+      "status": 200,
+      "readyMs": 6517,
+      "roads": 2057,
+      "buildings": 1907,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "fullChunks": 4,
+      "liteChunks": 9,
+      "mapTiles": 3,
+      "draws": 314,
+      "triangles": 907727,
+      "geometries": 328,
+      "textures": 126,
+      "rafFps": 60,
+      "issues": [],
+      "failedHosts": {}
+    }
+  ]
+}

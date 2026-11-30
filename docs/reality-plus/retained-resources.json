@@ -1,0 +1,96 @@
+{
+  "baseline": [
+    {
+      "iteration": 0,
+      "jsHeapAfterGC": 63463448,
+      "domNodes": 1057,
+      "jsListeners": 413,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 312,
+      "textures": 53
+    },
+    {
+      "iteration": 1,
+      "jsHeapAfterGC": 63766200,
+      "domNodes": 1057,
+      "jsListeners": 413,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 312,
+      "textures": 53
+    },
+    {
+      "iteration": 2,
+      "jsHeapAfterGC": 64092208,
+      "domNodes": 1057,
+      "jsListeners": 413,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 312,
+      "textures": 53
+    },
+    {
+      "iteration": 3,
+      "jsHeapAfterGC": 64429680,
+      "domNodes": 1057,
+      "jsListeners": 413,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 312,
+      "textures": 53
+    },
+    {
+      "iteration": 4,
+      "jsHeapAfterGC": 64505640,
+      "domNodes": 1057,
+      "jsListeners": 413,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 312,
+      "textures": 53
+    }
+  ],
+  "release": [
+    {
+      "iteration": 0,
+      "jsHeapAfterGC": 89844332,
+      "domNodes": 1290,
+      "jsListeners": 417,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 309,
+      "textures": 57
+    },
+    {
+      "iteration": 1,
+      "jsHeapAfterGC": 90338360,
+      "domNodes": 1290,
+      "jsListeners": 417,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 309,
+      "textures": 57
+    },
+    {
+      "iteration": 2,
+      "jsHeapAfterGC": 90850640,
+      "domNodes": 1290,
+      "jsListeners": 417,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 309,
+      "textures": 57
+    },
+    {
+      "iteration": 3,
+      "jsHeapAfterGC": 90605448,
+      "domNodes": 1290,
+      "jsListeners": 417,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 309,
+      "textures": 57
+    },
+    {
+      "iteration": 4,
+      "jsHeapAfterGC": 91154224,
+      "domNodes": 1290,
+      "jsListeners": 417,
+      "center": "-83.73825,42.27695",
+      "meshBuffers": 309,
+      "textures": 57
+    }
+  ]
+}

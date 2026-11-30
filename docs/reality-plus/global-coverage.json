@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "city": "San Francisco",
+      "coordinate": "-122.41942,37.7749",
+      "loaded": true,
+      "elapsedMs": 1044,
+      "observations": "1,040 buildings\n948 road & path segments",
+      "population": "Simulated · 54 vehicles · 48 pedestrians",
+      "data": "OpenFreeMap · Terrain Tiles elevation · 1 invalid records excluded · 240 duplicate records removed",
+      "error": null
+    },
+    {
+      "city": "Stockholm",
+      "coordinate": "18.0686,59.3293",
+      "loaded": true,
+      "elapsedMs": 670,
+      "observations": "678 buildings\n969 road & path segments",
+      "population": "Simulated · 54 vehicles · 48 pedestrians",
+      "data": "OpenFreeMap · Terrain Tiles elevation · 1164 duplicate records removed",
+      "error": null
+    },
+    {
+      "city": "Tokyo",
+      "coordinate": "139.7671,35.6812",
+      "loaded": true,
+      "elapsedMs": 647,
+      "observations": "555 buildings\n850 road & path segments",
+      "population": "Simulated · 54 vehicles · 48 pedestrians",
+      "data": "OpenFreeMap · Terrain Tiles elevation · 764 duplicate records removed",
+      "error": null
+    }
+  ],
+  "errors": []
+}

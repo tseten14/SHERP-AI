@@ -1,0 +1,997 @@
+{
+  "phase": "after",
+  "buildId": "CrDs2QxO42Kv_oGJkq89H",
+  "profile": "Reality+",
+  "browser": "159.0.8154.6",
+  "startupMs": 1829,
+  "results": [
+    {
+      "scene": "downtown",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 768,
+      "groundAtEye": -0.145,
+      "loadedTreeInstances": [
+        80,
+        512,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · USGS 3DEP · 1 invalid records excluded96 mapped façade names · 258 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 3.9,
+        "p95": 5.55
+      },
+      "onePercentLowFps": 58.7,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.9,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.1
+      },
+      "cpuSubmitP95Ms": 1.8,
+      "drawsMedian": 308,
+      "trianglesMedian": 523961,
+      "geometries": 228,
+      "textures": 51,
+      "heapBytes": 175961005,
+      "resourceEntries": 107,
+      "encodedBytes": 11553844,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "11"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "playerModel": "sedan",
+        "playerAsset": "ready",
+        "coordinates": "-83.74865, 42.27952",
+        "sceneCenter": "-83.74852,42.27952"
+      },
+      "naturalPose": {
+        "position": [
+          -10.252941745385344,
+          3.859247121601345,
+          -9.618108597621601
+        ],
+        "rotation": [
+          -0.0023474736493409335,
+          0.9917136773793612,
+          0.12713441897453834,
+          0.018311498523505956
+        ],
+        "projection": [
+          1.247865550022269,
+          0,
+          0,
+          0,
+          0,
+          2.3558523658237527,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "campus",
+      "coord": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 543,
+      "groundAtEye": -1.157,
+      "loadedTreeInstances": [
+        73,
+        284,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · USGS 3DEP · 2 invalid records excluded96 mapped façade names · 191 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 3.21,
+        "p95": 4.37
+      },
+      "onePercentLowFps": 58.3,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.9,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.3
+      },
+      "cpuSubmitP95Ms": 1.8,
+      "drawsMedian": 296,
+      "trianglesMedian": 481169,
+      "geometries": 627,
+      "textures": 51,
+      "heapBytes": 248601287,
+      "resourceEntries": 107,
+      "encodedBytes": 11553844,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "5"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "28249",
+        "coordinates": "-83.73776, 42.27644",
+        "sceneCenter": "-83.73825,42.27695"
+      },
+      "naturalPose": {
+        "position": [
+          284.83004153527594,
+          426.4897211146542,
+          525.5556891428082
+        ],
+        "rotation": [
+          -0.32392867671935016,
+          0.22409526007252223,
+          0.07927075768141906,
+          0.9157334075966067
+        ],
+        "projection": [
+          1.189739325467391,
+          0,
+          0,
+          0,
+          0,
+          2.2461155407053988,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "residential",
+      "coord": [
+        -83.7328,
+        42.2677
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 737,
+      "groundAtEye": -0.13,
+      "loadedTreeInstances": [
+        109,
+        559,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · USGS 3DEP43 mapped façade names · 189 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 1.64,
+        "p95": 4.88
+      },
+      "onePercentLowFps": 56.7,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.3,
+        "p95": 17.5,
+        "p99": 17.6,
+        "max": 17.7
+      },
+      "cpuSubmitP95Ms": 1.5,
+      "drawsMedian": 284,
+      "trianglesMedian": 493830,
+      "geometries": 329,
+      "textures": 56,
+      "heapBytes": 320405658,
+      "resourceEntries": 124,
+      "encodedBytes": 12085226,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "8"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.73275, 42.26751",
+        "sceneCenter": "-83.7328,42.2677",
+        "playerModel": "sedan",
+        "playerAsset": "ready"
+      },
+      "naturalPose": {
+        "position": [
+          -4.732737429526287,
+          3.78224734681106,
+          20.991504556679395
+        ],
+        "rotation": [
+          -0.09098342286727984,
+          -0.6929160052166757,
+          -0.0888295439810515,
+          0.7097173652898991
+        ],
+        "projection": [
+          1.247865550022269,
+          0,
+          0,
+          0,
+          0,
+          2.3558523658237527,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "highway",
+      "coord": [
+        -83.69011667,
+        42.32261111
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 560,
+      "groundAtEye": -0.359,
+      "loadedTreeInstances": [
+        0,
+        0,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · Terrain Tiles elevation1 mapped façade names · 17 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 1.77,
+        "p95": 2.52
+      },
+      "onePercentLowFps": 57.1,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.9,
+        "p95": 17.1,
+        "p99": 17.4,
+        "max": 17.6
+      },
+      "cpuSubmitP95Ms": 1.1,
+      "drawsMedian": 197,
+      "trianglesMedian": 221402,
+      "geometries": 168,
+      "textures": 51,
+      "heapBytes": 333286015,
+      "resourceEntries": 129,
+      "encodedBytes": 12303586,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "5",
+        "parked": "0",
+        "historical": "0"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.69011, 42.32262",
+        "sceneCenter": "-83.69011667,42.32261111"
+      },
+      "naturalPose": {
+        "position": [
+          -1.052218778170409,
+          28.467730868836068,
+          2.8610498689961528
+        ],
+        "rotation": [
+          -0.0789686027784809,
+          -0.22237306603391038,
+          -0.018073968195714222,
+          0.9715901970231858
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "fuller-bridge",
+      "coord": [
+        -83.72536389,
+        42.28710833
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 642,
+      "groundAtEye": -1.847,
+      "loadedTreeInstances": [
+        17,
+        8,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · Terrain Tiles elevation10 mapped façade names · 83 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 0.79,
+        "p95": 1.86
+      },
+      "onePercentLowFps": 56.5,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.3,
+        "p95": 17.4,
+        "p99": 17.7,
+        "max": 17.7
+      },
+      "cpuSubmitP95Ms": 1,
+      "drawsMedian": 174,
+      "trianglesMedian": 345820,
+      "geometries": 239,
+      "textures": 52,
+      "heapBytes": 358378214,
+      "resourceEntries": 142,
+      "encodedBytes": 12376850,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "0"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.72536, 42.28711",
+        "sceneCenter": "-83.72536389,42.28710833"
+      },
+      "naturalPose": {
+        "position": [
+          -1.739862136444921,
+          28.338177812099456,
+          3.6017884094107075
+        ],
+        "rotation": [
+          -0.07896860277848089,
+          -0.22237306603391033,
+          -0.018073968195714215,
+          0.9715901970231858
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "briarwood-parking",
+      "coord": [
+        -83.74814,
+        42.24133
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 728,
+      "groundAtEye": -0.024,
+      "loadedTreeInstances": [
+        0,
+        244,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · Terrain Tiles elevation57 mapped façade names · 393 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 2.42,
+        "p95": 3.83
+      },
+      "onePercentLowFps": 57,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.2,
+        "p95": 17.3,
+        "p99": 17.5,
+        "max": 17.6
+      },
+      "cpuSubmitP95Ms": 1.3,
+      "drawsMedian": 274,
+      "trianglesMedian": 448399,
+      "geometries": 236,
+      "textures": 59,
+      "heapBytes": 233920172,
+      "resourceEntries": 146,
+      "encodedBytes": 12551820,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "0"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74814, 42.24133",
+        "sceneCenter": "-83.74814,42.24133"
+      },
+      "naturalPose": {
+        "position": [
+          -1.739862136444921,
+          28.200981488497927,
+          3.6017884094107075
+        ],
+        "rotation": [
+          -0.07896860277848089,
+          -0.22237306603391033,
+          -0.018073968195714215,
+          0.9715901970231858
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "campus-aerial",
+      "coord": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 495,
+      "groundAtEye": -3.945,
+      "loadedTreeInstances": [
+        0,
+        907,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · USGS 3DEP · 2 invalid records excluded96 mapped façade names · 191 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 2.51,
+        "p95": 4.9
+      },
+      "onePercentLowFps": 56.2,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.1,
+        "p95": 17.3,
+        "p99": 17.8,
+        "max": 17.8
+      },
+      "cpuSubmitP95Ms": 1.9,
+      "drawsMedian": 544,
+      "trianglesMedian": 570123,
+      "geometries": 644,
+      "textures": 59,
+      "heapBytes": 300477279,
+      "resourceEntries": 156,
+      "encodedBytes": 12685864,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "5"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "28249",
+        "coordinates": "-83.73825, 42.27695",
+        "sceneCenter": "-83.73825,42.27695"
+      },
+      "naturalPose": {
+        "position": [
+          244.1654845120287,
+          427.57925633247544,
+          468.99807646405804
+        ],
+        "rotation": [
+          -0.3239286767193506,
+          0.2240952600725212,
+          0.07927075768141878,
+          0.9157334075966067
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "wet-street",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 16,
+      "weather": "rain",
+      "acquireMs": 514,
+      "groundAtEye": -0.145,
+      "loadedTreeInstances": [
+        80,
+        512,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · USGS 3DEP · 1 invalid records excluded96 mapped façade names · 258 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 4.27,
+        "p95": 4.95
+      },
+      "onePercentLowFps": 56.2,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.4,
+        "p95": 17.5,
+        "p99": 17.8,
+        "max": 17.8
+      },
+      "cpuSubmitP95Ms": 1.3,
+      "drawsMedian": 314,
+      "trianglesMedian": 524528,
+      "geometries": 318,
+      "textures": 60,
+      "heapBytes": 391657133,
+      "resourceEntries": 167,
+      "encodedBytes": 12832321,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "19",
+        "historical": "12"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74865, 42.27952",
+        "sceneCenter": "-83.74852,42.27952",
+        "playerModel": "sedan",
+        "playerAsset": "ready"
+      },
+      "naturalPose": {
+        "position": [
+          -10.252941745385334,
+          3.8592471216013466,
+          -9.618108597621596
+        ],
+        "rotation": [
+          -0.0023474736493409986,
+          0.9917136773793612,
+          0.12713441897453845,
+          0.01831149852350645
+        ],
+        "projection": [
+          1.247865550022269,
+          0,
+          0,
+          0,
+          0,
+          2.3558523658237527,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "night-street",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 22,
+      "weather": "clear",
+      "acquireMs": 1052,
+      "groundAtEye": -0.145,
+      "loadedTreeInstances": [
+        80,
+        512,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · USGS 3DEP · 1 invalid records excluded96 mapped façade names · 258 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 4.71,
+        "p95": 6.1
+      },
+      "onePercentLowFps": 56.8,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.8,
+        "p95": 17,
+        "p99": 17.6,
+        "max": 17.6
+      },
+      "cpuSubmitP95Ms": 1.4,
+      "drawsMedian": 323,
+      "trianglesMedian": 443952,
+      "geometries": 275,
+      "textures": 59,
+      "heapBytes": 438865579,
+      "resourceEntries": 167,
+      "encodedBytes": 12832321,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "41",
+        "pedestrians": "15",
+        "parked": "16",
+        "historical": "10"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74865, 42.27952",
+        "sceneCenter": "-83.74852,42.27952",
+        "playerModel": "sedan",
+        "playerAsset": "ready"
+      },
+      "naturalPose": {
+        "position": [
+          -10.252941745385344,
+          3.859247121601345,
+          -9.618108597621603
+        ],
+        "rotation": [
+          -0.0023474736493409335,
+          0.9917136773793612,
+          0.12713441897453834,
+          0.018311498523505956
+        ],
+        "projection": [
+          1.247865550022269,
+          0,
+          0,
+          0,
+          0,
+          2.3558523658237527,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "fuller-oblique",
+      "coord": [
+        -83.72536389,
+        42.28710833
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 1228,
+      "groundAtEye": -1.549,
+      "loadedTreeInstances": [
+        6,
+        37,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · Terrain Tiles elevation10 mapped façade names · 83 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 2.19,
+        "p95": 2.36
+      },
+      "onePercentLowFps": 56.2,
+      "renderFps": 60,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 16.9,
+        "p95": 17.3,
+        "p99": 17.7,
+        "max": 17.9
+      },
+      "cpuSubmitP95Ms": 1,
+      "drawsMedian": 236,
+      "trianglesMedian": 356173,
+      "geometries": 271,
+      "textures": 54,
+      "heapBytes": 347304580,
+      "resourceEntries": 174,
+      "encodedBytes": 12868464,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "0"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.72536, 42.28706",
+        "sceneCenter": "-83.72536389,42.28710833"
+      },
+      "naturalPose": {
+        "position": [
+          -1.5090572510014786,
+          28.475799076033763,
+          8.889389917328705
+        ],
+        "rotation": [
+          -0.07896860277848089,
+          -0.22237306603391033,
+          -0.018073968195714215,
+          0.9715901970231858
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    },
+    {
+      "scene": "main-storefront",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "acquireMs": 414,
+      "groundAtEye": 0.746,
+      "loadedTreeInstances": [
+        163,
+        623,
+        0
+      ],
+      "surfaceSource": "Ann Arbor archive · USGS 3DEP · 1 invalid records excluded96 mapped façade names · 258 paved junctions · ",
+      "frames": 150,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "gpuMainDrawMs": {
+        "samples": 13,
+        "p50": 3.87,
+        "p95": 5.82
+      },
+      "onePercentLowFps": 56.3,
+      "renderFps": 60.1,
+      "intervalMs": {
+        "p50": 16.7,
+        "p90": 17.1,
+        "p95": 17.5,
+        "p99": 17.7,
+        "max": 17.8
+      },
+      "cpuSubmitP95Ms": 1.6,
+      "drawsMedian": 327,
+      "trianglesMedian": 544877,
+      "geometries": 549,
+      "textures": 62,
+      "heapBytes": 419368570,
+      "resourceEntries": 178,
+      "encodedBytes": 12918191,
+      "maxResourceMs": 160,
+      "population": {
+        "observed": "0",
+        "vehicles": "54",
+        "pedestrians": "48",
+        "parked": "22",
+        "historical": "11"
+      },
+      "data": {
+        "ready": "true",
+        "engine": "three.js r187",
+        "captureImage": "ready",
+        "capturePoints": "0",
+        "coordinates": "-83.74852, 42.27952",
+        "sceneCenter": "-83.74852,42.27952"
+      },
+      "naturalPose": {
+        "position": [
+          244.16548451202868,
+          427.56731694656946,
+          468.99807646405793
+        ],
+        "rotation": [
+          -0.32392867671935066,
+          0.22409526007252123,
+          0.0792707576814188,
+          0.9157334075966067
+        ],
+        "projection": [
+          1.1896976036773892,
+          0,
+          0,
+          0,
+          0,
+          2.2460367739042155,
+          0,
+          0,
+          0,
+          0,
+          -1.0000981289125297,
+          -1,
+          0,
+          0,
+          -0.34001668191513007,
+          0
+        ]
+      }
+    }
+  ],
+  "errors": []
+}

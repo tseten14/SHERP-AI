@@ -1,0 +1,102 @@
+{
+  "browser": "159.0.8154.6",
+  "tile": "4-3.4ffafd79760d.json",
+  "center": [
+    -83.7445,
+    42.277499999999996
+  ],
+  "measurements": [
+    {
+      "backend": "webgl2",
+      "available": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "initialReadyMs": 71.6,
+      "intervalMs": {
+        "p50": 16.7,
+        "p95": 17.4,
+        "p99": 17.5
+      },
+      "submitMs": {
+        "p50": 0.2,
+        "p95": 0.3,
+        "p99": 0.3
+      },
+      "frames": 124,
+      "triangles": 3809,
+      "buildings": 213,
+      "vertexBytes": 253908,
+      "indexBytes": 22854,
+      "timestampQueryAvailable": true,
+      "errors": []
+    },
+    {
+      "backend": "webgpu",
+      "available": true,
+      "renderer": "metal-3",
+      "initialReadyMs": 200.3,
+      "intervalMs": {
+        "p50": 16.7,
+        "p95": 17.2,
+        "p99": 17.4
+      },
+      "submitMs": {
+        "p50": 0.3,
+        "p95": 0.6,
+        "p99": 1
+      },
+      "frames": 124,
+      "triangles": 3809,
+      "buildings": 213,
+      "vertexBytes": 253908,
+      "indexBytes": 22854,
+      "timestampQueryAvailable": true,
+      "errors": []
+    },
+    {
+      "backend": "webgpu",
+      "available": true,
+      "renderer": "metal-3",
+      "initialReadyMs": 15.7,
+      "intervalMs": {
+        "p50": 16.7,
+        "p95": 17.4,
+        "p99": 17.6
+      },
+      "submitMs": {
+        "p50": 0.3,
+        "p95": 0.4,
+        "p99": 0.5
+      },
+      "frames": 124,
+      "triangles": 3809,
+      "buildings": 213,
+      "vertexBytes": 253908,
+      "indexBytes": 22854,
+      "timestampQueryAvailable": true,
+      "errors": []
+    },
+    {
+      "backend": "webgl2",
+      "available": true,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "initialReadyMs": 14.2,
+      "intervalMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17.2
+      },
+      "submitMs": {
+        "p50": 0.1,
+        "p95": 0.2,
+        "p99": 0.3
+      },
+      "frames": 124,
+      "triangles": 3809,
+      "buildings": 213,
+      "vertexBytes": 253908,
+      "indexBytes": 22854,
+      "timestampQueryAvailable": true,
+      "errors": []
+    }
+  ]
+}

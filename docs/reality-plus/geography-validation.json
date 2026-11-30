@@ -1,0 +1,52 @@
+{
+  "evidenceRows": 5399,
+  "sampledColours": 5399,
+  "relativeHeights": 125,
+  "holdoutP90HeightDifferenceMetres": {
+    "p10": 0.01,
+    "median": 0.06,
+    "p90": 0.592
+  },
+  "inputsSha256": {
+    "footprints.geojsonl": "90d494b4c6e93149015e91d5b60e9f24b902cef7caa132effc51669cb5b79d89",
+    "surfaces.npz": "4bd301d6222e06a5f2671c386c55cf2a0b178345e2b70f2e8dca9afe8b961836",
+    "ann-arbor-naip-2022.webp": "f2e76f65bd16cb314a42f0ccd1e346a04fa8325cb39d3f7262353929b7afc1d6",
+    "naip.webp": "5487188cd1d614d55db6ab80134b827c777907e12d35cd7d1275b4149eefc520",
+    "city.geojson": "7c397ee9ceb4f4b8cd805df38f390bbdd6b8033b404a3149e9eb17761643791f"
+  },
+  "cityComparison": {
+    "sourceFeatures": 35112,
+    "testedOsmFootprints": 12875,
+    "uniqueMatches": 3330,
+    "footprintIoU": {
+      "p10": 0.759,
+      "median": 0.804,
+      "p90": 0.881
+    },
+    "heightComparisons": 79,
+    "absoluteDifferenceFromCityMeanMetres": {
+      "before": {
+        "p10": 0.723,
+        "median": 4.037,
+        "p90": 9.092
+      },
+      "after": {
+        "p10": 0.077,
+        "median": 1.056,
+        "p90": 3.876
+      }
+    },
+    "signedDifferenceFromCityMeanMetres": {
+      "before": {
+        "p10": -9.092,
+        "median": -4.037,
+        "p90": 0.23
+      },
+      "after": {
+        "p10": -1.456,
+        "median": 0.453,
+        "p90": 3.067
+      }
+    }
+  }
+}

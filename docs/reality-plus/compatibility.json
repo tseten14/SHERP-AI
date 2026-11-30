@@ -1,0 +1,32 @@
+[
+  {
+    "name": "touch-chromium",
+    "browser": "159.0.8154.6",
+    "buildId": "CrDs2QxO42Kv_oGJkq89H",
+    "defaultProfile": "Balanced",
+    "layout": {
+      "pageWidth": 390,
+      "viewport": 390,
+      "canvasWidth": 390,
+      "canvasHeight": 666
+    },
+    "errors": [],
+    "losses": [],
+    "stableCanvas": true
+  },
+  {
+    "name": "desktop-webkit",
+    "browser": "27.2",
+    "buildId": "CrDs2QxO42Kv_oGJkq89H",
+    "defaultProfile": "Balanced",
+    "layout": {
+      "pageWidth": 1366,
+      "viewport": 1366,
+      "canvasWidth": 1079,
+      "canvasHeight": 646
+    },
+    "errors": [],
+    "losses": [],
+    "stableCanvas": true
+  }
+]
