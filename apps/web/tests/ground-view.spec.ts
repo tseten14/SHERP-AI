@@ -23,9 +23,14 @@ test("the map toolbar is the only header and the map fills the viewport", async 
     await expect(page.locator("body > .site-header")).toBeHidden();
     await expect(page.locator("body > .site-footer")).toBeHidden();
     await expect(toolbar).toBeVisible();
+    const switcher = page.getByText("Workspaces", { exact: true });
+    await switcher.click();
     await expect(
-      toolbar.getByRole("link", { name: "Traffic GeoAI" }),
+      page
+        .getByRole("navigation", { name: "Project workspace" })
+        .getByRole("link", { name: "Traffic GeoAI" }),
     ).toHaveAttribute("href", "/tools/traffic-geoai");
+    await switcher.click();
     await expect
       .poll(() => map.boundingBox())
       .toMatchObject({

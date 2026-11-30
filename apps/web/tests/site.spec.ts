@@ -31,15 +31,18 @@ test("the homepage and Work use the same linked project cards", async ({
   await expect(page).toHaveURL("/work/solartrace");
 });
 
-test("the site header appears only on the homepage", async ({ page }) => {
+test("studio navigation gives way to workspace navigation on the map", async ({
+  page,
+}) => {
   await page.goto("/");
   const header = page.locator("body > .site-header");
   await expect(header).toBeVisible();
   await page.getByRole("link", { name: "Open maps" }).click();
   await expect(page).toHaveURL("/map");
   await expect(header).toHaveCount(0);
+  await page.getByText("Workspaces", { exact: true }).click();
   await page
-    .getByRole("contentinfo")
+    .getByRole("navigation", { name: "Project workspace" })
     .getByRole("link", { name: "SherpAI home" })
     .click();
   await expect(page).toHaveURL("/");
@@ -51,7 +54,7 @@ test("visitor sees the offer, opens work, and finds the sources and limits", asy
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Better maps start with evidence." }),
+    page.getByRole("heading", { name: "The spatial workbench." }),
   ).toBeVisible();
   await expect(
     page.getByRole("img", { name: /carved terrain model/ }),
@@ -144,11 +147,7 @@ test("case study route and social image use the canonical project entry", async 
   );
 });
 
-for (const route of [
-  "/",
-  "/work/ann-arbor-footprints",
-  "/platform",
-]) {
+for (const route of ["/", "/work/ann-arbor-footprints", "/platform"]) {
   test(`${route} has no automated accessibility violations`, async ({
     page,
   }) => {

@@ -185,8 +185,9 @@ test("independent world loads, supports flying, walking, driving and route playb
   expect(worldRequests).toBe(0);
   await page.goto("/map");
   await expect(page).toHaveURL("/map");
+  await page.getByText("Workspaces", { exact: true }).click();
   await page
-    .getByRole("navigation", { name: "Map modes" })
+    .getByRole("navigation", { name: "Project workspace" })
     .getByRole("link", { name: "RealWorld Simulation" })
     .click();
   await expect(page).toHaveURL(pathname);
@@ -316,26 +317,24 @@ test("independent world loads, supports flying, walking, driving and route playb
     page.getByRole("navigation", { name: "Map modes" }),
   ).toBeVisible();
   const modes = page.getByRole("navigation", { name: "Map modes" });
-  await expect(modes.locator(":scope > *").nth(0)).toHaveText("Explore");
-  const simulator = modes.locator(":scope > *").nth(1);
-  await expect(simulator).toHaveText("RealWorld Simulation");
-  await expect(simulator).toHaveAttribute("href", pathname);
-  const a2 = modes.locator(":scope > *").nth(2);
-  await expect(a2).toHaveText("A2 Building Footprints");
-  await expect(a2).not.toHaveAttribute("target", "_blank");
-  await expect(a2).toHaveAttribute("href", "/tools/a2-footprints");
-  const satellite = modes.locator(":scope > *").nth(3);
-  await expect(satellite).toHaveText("CV Scan Satellite");
-  await expect(satellite).not.toHaveAttribute("target", "_blank");
-  await expect(satellite).toHaveAttribute("href", "/tools/cv-scan-satellite");
-  const thermal = modes.locator(":scope > *").nth(4);
-  await expect(thermal).toHaveText("ThermalPredict AI");
-  await expect(thermal).not.toHaveAttribute("target", "_blank");
-  await expect(thermal).toHaveAttribute("href", "/tools/thermalpredict-ai");
-  const traffic = modes.locator(":scope > *").nth(5);
-  await expect(traffic).toHaveText("Traffic GeoAI");
-  await expect(traffic).not.toHaveAttribute("target", "_blank");
-  await expect(traffic).toHaveAttribute("href", "/tools/traffic-geoai");
+  await expect(
+    modes.getByRole("button", { name: "Explore", exact: true }),
+  ).toBeVisible();
+  await page.getByText("Workspaces", { exact: true }).click();
+  const destinations = page.getByRole("navigation", {
+    name: "Project workspace",
+  });
+  for (const [name, href] of [
+    ["RealWorld Simulation", pathname],
+    ["A2 Building Footprints", "/tools/a2-footprints"],
+    ["CV Scan Satellite", "/tools/cv-scan-satellite"],
+    ["ThermalPredict AI", "/tools/thermalpredict-ai"],
+    ["Traffic GeoAI", "/tools/traffic-geoai"],
+  ]) {
+    const link = destinations.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).not.toHaveAttribute("target", "_blank");
+  }
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
 });

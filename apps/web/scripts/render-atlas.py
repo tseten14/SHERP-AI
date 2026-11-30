@@ -27,11 +27,17 @@ def render():
     query = """
         SELECT class, subclass, feature FROM object_bounds b JOIN objects o ON o.rowid=b.id
         WHERE b.maxx>=? AND b.minx<=? AND b.maxy>=? AND b.miny<=?
-        AND class IN ('greenery','ground','waterways')
+        AND class IN ('ground','waterways')
+        UNION ALL
+        SELECT class, subclass, feature FROM objects
+        WHERE class='greenery' AND subclass='tree'
+        AND json_extract(feature,'$.geometry.coordinates[0]') BETWEEN ? AND ?
+        AND json_extract(feature,'$.geometry.coordinates[1]') BETWEEN ? AND ?
     """
     roads = []
     with sqlite3.connect(f"file:{WEB}/map-data/ann-arbor.mbtiles?mode=ro", uri=True) as db:
-        for cls, sub, feature in db.execute(query, (CENTER[0]-dx, CENTER[0]+dx, CENTER[1]-dy, CENTER[1]+dy)):
+        bounds = (CENTER[0]-dx, CENTER[0]+dx, CENTER[1]-dy, CENTER[1]+dy)
+        for cls, sub, feature in db.execute(query, bounds + bounds):
             geometry = json.loads(feature)["geometry"]
             if cls == "greenery" and sub == "tree" and geometry["type"] == "Point":
                 x, y = project(geometry["coordinates"])

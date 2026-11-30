@@ -1,12 +1,12 @@
 :root {
   color-scheme: light;
   --sherp-surface: 51.429 25.926% 94.706%;
-  --sherp-raised: 48.000 100.000% 99.020%;
+  --sherp-raised: 48 100% 99.02%;
   --sherp-ink: 174.545 33.333% 12.941%;
   --sherp-muted: 170.526 10.857% 34.314%;
   --sherp-signal: 173.647 85.859% 19.412%;
   --sherp-line: 133.333 7.692% 77.059%;
-  --sherp-accent: 32.727 69.620% 69.020%;
+  --sherp-accent: 32.727 69.62% 69.02%;
   --sherp-chart: 182.308 37.143% 13.725%;
   --sherp-dark-surface: 150 22% 10%;
   --sherp-dark-raised: 150 23% 15%;

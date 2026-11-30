@@ -8,6 +8,7 @@ test("companion workspace keeps navigation on SherpAI at phone widths", async ({
   const workspace = page.getByRole("region", {
     name: "A2 Building Footprints",
   });
+  await workspace.getByText("Workspaces", { exact: true }).click();
   const nav = workspace.getByRole("navigation", { name: "Project workspace" });
   await expect(
     nav.getByRole("link", { name: "A2 Building Footprints" }),
