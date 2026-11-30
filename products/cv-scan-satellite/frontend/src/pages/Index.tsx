@@ -33,6 +33,7 @@ const Index = () => {
   );
   /** Bounds at satellite Scan Map capture — needed to project footprint rings, not just centers. */
   const [buildingMapBounds, setBuildingMapBounds] = useState<MapScanBounds | null>(null);
+  const [comparisonActive, setComparisonActive] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [detectionResult, setDetectionResult] = useState<DetectionResult | null>(null);
@@ -186,7 +187,7 @@ const Index = () => {
   const API_BASE = import.meta.env.VITE_API_URL ?? `${import.meta.env.BASE_URL}api`;
 
   const handleScanMap = useCallback(async () => {
-    if (isProcessing) return;
+    if (isProcessing || mapPanelRef.current?.isComparison()) return;
 
     if (mapPanelRef.current?.isStreetView()) {
       const pin = mapPanelRef.current.getPin();
@@ -286,12 +287,13 @@ const Index = () => {
       {/* Split panes */}
       <div className="relative z-20 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* Left: Map */}
-        <div className="h-96 w-full min-w-0 shrink-0 border-b border-border bg-card md:h-full md:flex-1 md:border-b-0 md:border-r">
+        <div className={`w-full min-w-0 shrink-0 border-b border-border bg-card md:h-full md:flex-1 md:border-b-0 md:border-r ${comparisonActive ? "h-full" : "h-96"}`}>
           <div className="h-full w-full">
             <div className="h-full w-full overflow-hidden rounded-[var(--radius)] border border-border">
               <MapPanel
                 ref={mapPanelRef}
                 onPinDrop={setSelectedPin}
+                onComparisonChange={setComparisonActive}
                 selectedPin={selectedPin}
                 buildingMarkers={buildingMapMarkers}
               />
@@ -300,7 +302,7 @@ const Index = () => {
         </div>
 
         {/* Right: Image analysis */}
-        <div className="relative z-20 flex w-full min-w-0 shrink-0 flex-col bg-card md:min-h-0 md:w-[clamp(330px,38%,600px)] md:overflow-hidden">
+        <div className={`relative z-20 w-full min-w-0 shrink-0 flex-col bg-card md:min-h-0 md:w-[clamp(330px,38%,600px)] md:overflow-hidden ${comparisonActive ? "hidden" : "flex"}`}>
           {/* Panel header — flex-wrap + min-w-0 so controls are never clipped horizontally */}
           <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border/70 bg-card px-3 py-2.5 sm:gap-x-3 sm:px-4 sm:py-3 md:px-5">
             <h2 className="w-full text-sm font-semibold">Image analysis</h2>
@@ -420,7 +422,7 @@ const Index = () => {
             <button
               type="button"
               onClick={handleScanMap}
-              disabled={isProcessing}
+              disabled={isProcessing || comparisonActive}
               className={`group flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 hover:border-primary/55 sm:px-3 sm:text-xs ${
                 isProcessing ? "pointer-events-none opacity-50" : ""
               }`}

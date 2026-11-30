@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from "react";
+import { DatedImagery } from "@/components/DatedImagery";
 import { listenForWorkspaceCenter } from "@/lib/workspaceCenter";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -6,9 +7,10 @@ import { MapPin } from "@/types/detection";
 import type { MapScanBounds } from "@/lib/satelliteScanMarkers";
 import { Map, Search, Satellite } from "lucide-react";
 
-type MapView = "map" | "satellite" | "streetview";
+type MapView = "map" | "satellite" | "streetview" | "compare";
 
 interface MapPanelProps {
+  onComparisonChange: (active: boolean) => void;
   onPinDrop: (pin: MapPin) => void;
   selectedPin: MapPin | null;
   /** Building centroids from a satellite map capture (distinct from the user pin). */
@@ -17,6 +19,7 @@ interface MapPanelProps {
 
 export interface MapPanelHandle {
   getContainerEl: () => HTMLDivElement | null;
+  isComparison: () => boolean;
   isStreetView: () => boolean;
   isSatelliteView: () => boolean;
   getPin: () => { lat: number; lng: number } | null;
@@ -27,13 +30,21 @@ export interface MapPanelHandle {
 
 const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
   onPinDrop,
+  onComparisonChange,
   selectedPin,
   buildingMarkers = [],
 }, ref) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const [activeView, setActiveView] = useState<MapView>("map");
 
+  const comparisonActive = useRef(false);
+  useEffect(() => {
+    comparisonActive.current = activeView === "compare";
+    onComparisonChange(comparisonActive.current);
+  }, [activeView, onComparisonChange]);
+
   useImperativeHandle(ref, () => ({
+    isComparison: () => activeView === "compare",
     getContainerEl: () => mapRef.current,
     isStreetView: () => activeView === "streetview",
     isSatelliteView: () => activeView === "satellite",
@@ -158,8 +169,12 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
     const map = L.map(mapRef.current, {
       center: [42.2808, -83.743],
       zoom: 15,
-      zoomControl: true,
+      zoomControl: false,
     });
+
+    L.control.zoom({position: "bottomleft"}).addTo(map);
+    const resize = new ResizeObserver(() => map.invalidateSize({ animate: false, pan: true }));
+    resize.observe(map.getContainer());
 
     const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
@@ -199,6 +214,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
     });
 
     map.on("click", (e: L.LeafletMouseEvent) => {
+      if (comparisonActive.current) return;
       const { lat, lng } = e.latlng;
       if (markerRef.current) {
         markerRef.current.setLatLng([lat, lng]);
@@ -229,6 +245,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
         annArborBoundaryLayerRef.current.remove();
         annArborBoundaryLayerRef.current = null;
       }
+      resize.disconnect();
       map.remove();
       mapInstanceRef.current = null;
       bumpMapVersion();
@@ -277,7 +294,10 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
     const osm = osmLayerRef.current;
     const sat = satLayerRef.current;
     if (!map || !osm || !sat) return;
-    if (activeView === "satellite") {
+    if (activeView === "compare") {
+      if (map.hasLayer(osm)) map.removeLayer(osm);
+      if (map.hasLayer(sat)) map.removeLayer(sat);
+    } else if (activeView === "satellite") {
       if (map.hasLayer(osm)) map.removeLayer(osm);
       if (!map.hasLayer(sat)) map.addLayer(sat);
     } else {
@@ -357,13 +377,12 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
       {/* Header bar */}
       <div className="absolute top-0 left-0 right-0 z-[1000] flex flex-col gap-2.5 border-b border-border bg-card px-3 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="h-2 w-2 rounded-full bg-primary shadow-[0_0_18px_hsl(var(--primary)/0.55)] animate-pulse-glow" />
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">
             {activeView === "streetview" && selectedPin
               ? "Street View"
               : activeView === "satellite"
               ? "Satellite View"
-              : "Spatial Selection"}
+              : activeView === "compare" ? "Imagery comparison" : "Spatial selection"}
           </span>
 
           <div className="ml-auto flex items-center gap-2">
@@ -379,6 +398,10 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
               >
                 <Map className="h-3 w-3" />
                 Map
+              </button>
+              <button type="button" onClick={() => setActiveView("compare")} aria-pressed={activeView === "compare"}
+                className="border-l border-border px-2 py-1.5 text-xs font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                Compare dates
               </button>
               <button
                 type="button"
@@ -410,7 +433,8 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
         </div>
 
         {/* Search bar - visible when map is shown */}
-        {activeView !== "streetview" && (
+        {activeView === "compare" && mapInstanceRef.current && <DatedImagery map={mapInstanceRef.current} />}
+        {activeView !== "streetview" && activeView !== "compare" && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
