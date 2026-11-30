@@ -1,5 +1,6 @@
 // Rebuild the locally served mobility assets from pinned CC0 sources.
 import fs from "node:fs/promises";
+import { addBoxBody } from "./bake-box-body.mjs";
 import path from "node:path";
 import os from "node:os";
 import { createHash } from "node:crypto";
@@ -132,14 +133,19 @@ async function packVehicle(kind) {
     pivots = new Map([["body", [0, 0, 0]]]);
   for (const node of nodes) {
     if (!node.getMesh()) continue;
+    if (kind === "box-truck" && /^(boom|underlift|hook)/.test(node.getName()))
+      continue;
     let par = node;
     while (
       par &&
       !/^(trailer_)?wheel_(?:[FMR]|[0-9]+)[LR]?$/.test(par.getName())
     )
       par = par.getParentNode();
-    const wheel = par?.getName() ?? "body",
-      pivot = par?.getWorldTranslation() ?? [0, 0, 0];
+    let trailer = kind === "semi" ? node : null;
+    while (trailer && trailer.getName() !== "trailer")
+      trailer = trailer.getParentNode();
+    const wheel = par?.getName() ?? (trailer ? "trailer_body" : "body"),
+      pivot = (par ?? trailer)?.getWorldTranslation() ?? [0, 0, 0];
     pivots.set(wheel, pivot);
     const mat4 = new Matrix4().fromArray(node.getWorldMatrix()),
       normal = new Matrix3().getNormalMatrix(mat4);
@@ -221,10 +227,17 @@ async function packVehicle(kind) {
     if (mesh.listPrimitives().length)
       scene.addChild(doc.createNode(wheel).setTranslation(pivot).setMesh(mesh));
   }
+  if (kind === "box-truck") addBoxBody(doc, scene, buf);
   // Quantizing individual wheels in node space would replace their engineering pivots.
   await doc.transform(weld(), prune());
   await io.write(file, doc);
   const j = JSON.parse(await fs.readFile(file));
+  // The box derivative retains the tow truck's exact checked UV maps and finish palettes.
+  // A shared URI avoids downloading a second copy when either vehicle is already cached.
+  if (kind === "box-truck") {
+    for (const image of j.images) image.uri = "../truck/" + image.uri;
+    await fs.writeFile(file, JSON.stringify(j, null, 2) + "\n");
+  }
   const keep = new Set([
     "model.gltf",
     ...j.buffers.map((i) => i.uri),
@@ -387,6 +400,7 @@ try {
   for (const [kind, source] of Object.entries(inputs).sort(([a], [b]) =>
     a.localeCompare(b),
   )) {
+    if (process.argv[2] && kind !== process.argv[2]) continue;
     const response = await fetch(source.url);
     if (!response.ok) throw Error(`HTTP ${response.status}: ${source.url}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -394,11 +408,11 @@ try {
       throw Error("Source digest mismatch for " + kind);
     await decode(kind, bytes, basis);
     if (!source.rigged) {
-      vehicles.push(kind);
+      if (!source.playerOnly) vehicles.push(kind);
       await packVehicle(kind);
     }
   }
-  await distanceFleet(vehicles, output);
+  if (!process.argv[2]) await distanceFleet(vehicles, output);
   await fs.cp(output, target, { recursive: true });
 } finally {
   await fs.rm(workspace, { recursive: true, force: true });

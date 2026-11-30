@@ -1,0 +1,16 @@
+Campus architectural facade photographs by w_lemay
+
+Both original photographs, the adapted atlas (campus-facades.webp) and its
+photographic portions in rendered views are licensed under Creative Commons
+Attribution-ShareAlike 2.0 Generic.
+https://creativecommons.org/licenses/by-sa/2.0/
+
+“Angell Hall, University of Michigan, State Street, Ann Arbor, MI”
+https://commons.wikimedia.org/wiki/File:Angell_Hall,_University_of_Michigan,_State_Street,_Ann_Arbor,_MI_-_54381374389.jpg
+
+“Burton Memorial Tower, Ingalls Mall, University of Michigan, University Avenue, Ann Arbor, MI”
+https://commons.wikimedia.org/wiki/File:Burton_Memorial_Tower,_Ingalls_Mall,_University_of_Michigan,_University_Avenue,_Ann_Arbor,_MI_-_54381368569.jpg
+
+SherpAI cropped and projectively rectified architectural surfaces, masked
+dark carillon openings and packed the images into a texture atlas. The source
+file descriptions link to the originals and author. No endorsement is implied.

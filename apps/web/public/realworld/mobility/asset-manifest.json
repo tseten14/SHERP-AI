@@ -1,0 +1,671 @@
+{
+  "sedan": {
+    "classification": "sedan",
+    "source": "https://tevy.dev/models/family-sedan/v1/lod2.glb",
+    "sha256": "5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 4.55,
+      "width": 1.82,
+      "height": 1.49
+    },
+    "nearTriangles": 5632,
+    "farTriangles": 585,
+    "materials": 4,
+    "textures": [
+      {
+        "file": "finish.png",
+        "width": 128,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 128,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "suv": {
+    "classification": "suv",
+    "source": "https://tevy.dev/models/suv/v1/lod2.glb",
+    "sha256": "58e1dd78021bd9d10c21980ae447b686d8a79cf9b01a0735bac79a8354b395e4",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 4.8,
+      "width": 1.94,
+      "height": 1.79
+    },
+    "nearTriangles": 3581,
+    "farTriangles": 625,
+    "materials": 5,
+    "textures": [
+      {
+        "file": "finish.png",
+        "width": 112,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 112,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "pickup": {
+    "classification": "pickup",
+    "source": "https://tevy.dev/models/pickup-truck/v1/lod2.glb",
+    "sha256": "e7d540525cd730d5f92bd01298277823ae4e67a54cdaf2dffe7597649dc05fe0",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 5.55,
+      "width": 2,
+      "height": 1.88
+    },
+    "nearTriangles": 3903,
+    "farTriangles": 566,
+    "materials": 5,
+    "textures": [
+      {
+        "file": "finish.png",
+        "width": 144,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 144,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "hatchback": {
+    "classification": "hatchback",
+    "source": "https://tevy.dev/models/hatchback/v1/lod2.glb",
+    "sha256": "a313acc6600f7b0085875695ee477c39bbf8fa78c9c2d5127759a5ffc3252600",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 3.94,
+      "width": 1.75,
+      "height": 1.48
+    },
+    "nearTriangles": 4086,
+    "farTriangles": 572,
+    "materials": 5,
+    "textures": [
+      {
+        "file": "finish.png",
+        "width": 112,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 112,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "sports": {
+    "classification": "sports",
+    "source": "https://tevy.dev/models/muscle-car/v1/lod2.glb",
+    "sha256": "b6be8eecc7b9ca2984af4d3393955e74fc2a9ed98f9ac6201a57eab9f2d9da39",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 4.4,
+      "width": 1.91,
+      "height": 1.24
+    },
+    "nearTriangles": 4939,
+    "farTriangles": 601,
+    "materials": 5,
+    "textures": [
+      {
+        "file": "finish.png",
+        "width": 152,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 152,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "electric": {
+    "classification": "electric",
+    "source": "https://tevy.dev/models/electric-gt/v1/lod2.glb",
+    "sha256": "0a6ae1eb931161d7310bfaebaa1bab22948d28a3cdcdbb162e9917946440b837",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 4.65,
+      "width": 1.86,
+      "height": 1.49
+    },
+    "nearTriangles": 7567,
+    "farTriangles": 540,
+    "materials": 5,
+    "textures": [
+      {
+        "file": "map-0.jpg",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "file": "map-1.jpg",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "file": "finish.png",
+        "width": 136,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 136,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "van": {
+    "classification": "van",
+    "source": "https://tevy.dev/models/delivery-van/v1/lod2.glb",
+    "sha256": "4c6d165e7ed863c8aabba89af2b8e38ac4ec9f0529e4ee0c362161e6bc6c7d79",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 5.65,
+      "width": 2.04,
+      "height": 2.61
+    },
+    "nearTriangles": 3253,
+    "farTriangles": 630,
+    "materials": 5,
+    "textures": [
+      {
+        "file": "finish.png",
+        "width": 112,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 112,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "truck": {
+    "classification": "truck",
+    "source": "https://tevy.dev/models/tow-truck/v1/lod2.glb",
+    "sha256": "19094c62dbaedae14ee86a9918267b1f278303dc9c32eea7fb3799a8ffd27f99",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 7.55,
+      "width": 2.45,
+      "height": 3.25
+    },
+    "nearTriangles": 5487,
+    "farTriangles": 506,
+    "materials": 4,
+    "textures": [
+      {
+        "file": "map-0.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-1.jpg",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "file": "map-2.jpg",
+        "width": 512,
+        "height": 128
+      },
+      {
+        "file": "finish.png",
+        "width": 72,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 72,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "semi": {
+    "classification": "semi",
+    "source": "https://tevy.dev/models/semi-truck/v1/lod2.glb",
+    "sha256": "7886effedc2fda3c1477523c54a39d3e19ed9ab32f22ffeb4f82d918648046aa",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 14.8,
+      "width": 2.55,
+      "height": 3.9
+    },
+    "nearTriangles": 11042,
+    "farTriangles": 583,
+    "materials": 4,
+    "textures": [
+      {
+        "file": "map-0.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-1.jpg",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "file": "map-2.jpg",
+        "width": 512,
+        "height": 128
+      },
+      {
+        "file": "finish.png",
+        "width": 72,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 72,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_ML",
+      "wheel_MR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Separate swept tractor and trailer envelopes"
+  },
+  "bus": {
+    "classification": "bus",
+    "source": "https://tevy.dev/models/city-bus/v1/lod2.glb",
+    "sha256": "39a41f717064f7f98f7d06572ccde86bd83e349373057e88b8c80968690a827a",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 10.7,
+      "width": 2.5,
+      "height": 3.09
+    },
+    "nearTriangles": 4036,
+    "farTriangles": 598,
+    "materials": 5,
+    "textures": [
+      {
+        "file": "finish.png",
+        "width": 152,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 152,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "motorcycle": {
+    "classification": "motorcycle",
+    "source": "https://tevy.dev/models/cruiser-motorcycle/v1/lod2.glb",
+    "sha256": "e9920dd16fc061077b3d5644603f4c48e4b2f590031488a44ab2f61a45b15ba5",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 2.17,
+      "width": 0.82,
+      "height": 1.36
+    },
+    "nearTriangles": 6924,
+    "farTriangles": 453,
+    "materials": 3,
+    "textures": [
+      {
+        "file": "map-0.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-1.jpg",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "file": "finish.png",
+        "width": 72,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 72,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_F",
+      "wheel_R"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "taxi": {
+    "classification": "taxi",
+    "source": "https://tevy.dev/models/city-taxi/v1/lod2.glb",
+    "sha256": "468fd8c6b6c7356345f7db2f25f04cf06e9cfa2e8ab715c7f4d1d0ef416f8d39",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 4.67,
+      "width": 1.85,
+      "height": 1.52
+    },
+    "nearTriangles": 4215,
+    "farTriangles": 602,
+    "materials": 5,
+    "textures": [
+      {
+        "file": "finish.png",
+        "width": 160,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 160,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "service": {
+    "classification": "service",
+    "source": "https://tevy.dev/models/garbage-truck/v1/lod2.glb",
+    "sha256": "d30fb03ad4294653b8409caf58a0ad572a9b9035a885f5e4ae57e5d4fcb638ae",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 5.82,
+      "width": 2.06,
+      "height": 2.19
+    },
+    "nearTriangles": 6674,
+    "farTriangles": 520,
+    "materials": 4,
+    "textures": [
+      {
+        "file": "map-0.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-1.jpg",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "file": "map-2.jpg",
+        "width": 512,
+        "height": 128
+      },
+      {
+        "file": "finish.png",
+        "width": 72,
+        "height": 8
+      },
+      {
+        "file": "reflectance.png",
+        "width": 72,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_ML",
+      "wheel_MR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  },
+  "pedestrian": {
+    "classification": "pedestrian",
+    "source": "https://tevy.dev/models/casual-walker/v1/lod1.glb",
+    "sha256": "ed578eebe688843f684391719158a08bf454665fd63f16df6b4745a57cffda9f",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "standingHeight": 1.73
+    },
+    "nearTriangles": 8999,
+    "farTriangles": null,
+    "materials": 1,
+    "textures": [
+      {
+        "file": "map-0.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-1.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-2.jpg",
+        "width": 256,
+        "height": 256
+      }
+    ],
+    "animation": [
+      "idle",
+      "look_around",
+      "walk",
+      "wave"
+    ],
+    "collision": "Pedestrian radius"
+  },
+  "hiker": {
+    "classification": "hiker",
+    "source": "https://tevy.dev/models/hiker/v1/lod1.glb",
+    "sha256": "bbf5f07bf23991a967cd29ef6c692d852047f1fc0d6860f689108e8e485b2f6e",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "standingHeight": 1.73
+    },
+    "nearTriangles": 8999,
+    "farTriangles": null,
+    "materials": 1,
+    "textures": [
+      {
+        "file": "map-0.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-1.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-2.jpg",
+        "width": 256,
+        "height": 256
+      }
+    ],
+    "animation": [
+      "idle",
+      "look_around",
+      "walk",
+      "wave"
+    ],
+    "collision": "Pedestrian radius"
+  },
+  "walker": {
+    "classification": "walker",
+    "source": "https://tevy.dev/models/dog-walker/v1/lod1.glb",
+    "sha256": "a5408cf77434f9a74b112bc4924f07e1f86191edfac7f11eb4bb29b7d28b0ef4",
+    "creator": "Tevy",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "standingHeight": 1.73
+    },
+    "nearTriangles": 8999,
+    "farTriangles": null,
+    "materials": 1,
+    "textures": [
+      {
+        "file": "map-0.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-1.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "map-2.jpg",
+        "width": 256,
+        "height": 256
+      }
+    ],
+    "animation": [
+      "idle",
+      "look_around",
+      "walk",
+      "wave"
+    ],
+    "collision": "Pedestrian radius"
+  },
+  "box-truck": {
+    "classification": "box-truck",
+    "source": "https://tevy.dev/models/tow-truck/v1/lod2.glb",
+    "sha256": "19094c62dbaedae14ee86a9918267b1f278303dc9c32eea7fb3799a8ffd27f99",
+    "creator": "SherpAI derivative of Tevy source",
+    "license": "CC0-1.0",
+    "profileMeters": {
+      "length": 8,
+      "width": 2.45,
+      "height": 3.52
+    },
+    "nearTriangles": 5092,
+    "farTriangles": null,
+    "materials": 9,
+    "textures": [
+      {
+        "file": "../truck/map-0.jpg",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "file": "../truck/map-1.jpg",
+        "width": 256,
+        "height": 256
+      },
+      {
+        "file": "../truck/map-2.jpg",
+        "width": 512,
+        "height": 128
+      },
+      {
+        "file": "../truck/finish.png",
+        "width": 72,
+        "height": 8
+      },
+      {
+        "file": "../truck/reflectance.png",
+        "width": 72,
+        "height": 8
+      }
+    ],
+    "animation": [
+      "wheel_FL",
+      "wheel_FR",
+      "wheel_RL",
+      "wheel_RR"
+    ],
+    "collision": "Class-scaled vehicle envelope"
+  }
+}

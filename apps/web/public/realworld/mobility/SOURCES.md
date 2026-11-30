@@ -12,6 +12,7 @@ Tevy publishes these synthetic vehicle and human models under [CC0 1.0](https://
 | electric | [Electric Grand Tourer](https://tevy.dev/models/electric-gt) |
 | van | [High-Roof Delivery Van](https://tevy.dev/models/delivery-van) |
 | truck | [Tow Truck](https://tevy.dev/models/tow-truck) |
+| box-truck (player) | [Tow Truck CC0 cab, running gear and chassis](https://tevy.dev/models/tow-truck) with a SherpAI enclosed cargo body |
 | semi | [Semi Truck and Trailer](https://tevy.dev/models/semi-truck) |
 | bus | [Low-Floor City Bus](https://tevy.dev/models/city-bus) |
 | motorcycle | [Cruiser Motorcycle](https://tevy.dev/models/cruiser-motorcycle) |
@@ -29,3 +30,5 @@ The application loads only local glTF, binary geometry and image files. The offl
 npm install --prefix /tmp/sherpai-model-tools @gltf-transform/core@4.5.1 @gltf-transform/extensions@4.5.1 @gltf-transform/functions@4.5.1 meshoptimizer@1.3.0 sharp@0.35.6
 MOBILITY_BAKE_TOOLS=/tmp/sherpai-model-tools node apps/web/scripts/bake-mobility.mjs
 ```
+
+The player-only rigid box truck discards the pinned tow equipment meshes, retaining the cab, chassis, doors, trim and individual wheel pivots. The locally authored cargo box has PBR enamel panels, rails, rear doors, latches, reflectors and a rear underride bar. Its nominal 8.0 × 2.45 × 3.52 m envelope is a simulation class specification. Rebuild it with the same bake command followed by `box-truck`. Its mesh does not enter the ambient traffic distribution.

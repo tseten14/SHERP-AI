@@ -22,6 +22,15 @@ DEMO = {
     "osm/way/97181956",
     "osm/way/30839105",
     "osm/way/30839085",
+    # Hill Auditorium's aggregate outline is hidden by the archive: sample its
+    # real structural parts independently and retain the ones with good returns.
+    "osm/way/412290302",
+    "osm/way/984790871",
+    "osm/way/984790872",
+    "osm/way/984790873",
+    "osm/way/984790874",
+    "osm/way/984790886",
+    "osm/way/300676078",  # Angell Hall
     "osm/way/97181955",
 }
 

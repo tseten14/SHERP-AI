@@ -94,5 +94,12 @@
     "url": "https://tevy.dev/models/dog-walker/v1/lod1.glb",
     "sha256": "a5408cf77434f9a74b112bc4924f07e1f86191edfac7f11eb4bb29b7d28b0ef4",
     "rigged": true
+  },
+  "box-truck": {
+    "model": "Rigid box truck, SherpAI cargo body on Tevy cab and chassis",
+    "url": "https://tevy.dev/models/tow-truck/v1/lod2.glb",
+    "sha256": "19094c62dbaedae14ee86a9918267b1f278303dc9c32eea7fb3799a8ffd27f99",
+    "rigged": false,
+    "playerOnly": true
   }
 }
