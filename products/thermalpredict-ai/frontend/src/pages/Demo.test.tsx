@@ -54,7 +54,7 @@ it("retries with the selected files and clears metrics when the reference change
   ).toBeVisible();
   expect(predict).toHaveBeenCalledTimes(2);
   expect(predict).toHaveBeenLastCalledWith(
-    expect.objectContaining({ image: "cmdi", ground_truth_thermal: "cmVm" }),
+    { image: "cmdi", ground_truth_thermal: "cmVm" },
   );
   expect(
     screen.getByRole("heading", { name: "Reference comparison" }),

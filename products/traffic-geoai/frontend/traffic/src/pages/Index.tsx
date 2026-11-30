@@ -1,12 +1,13 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
+import { listenForWorkspaceCenter } from "@/lib/workspaceCenter";
 import { Header } from '@/components/Header';
 import { CoordinateInput } from '@/components/CoordinateInput';
 import { MapView } from '@/components/MapView';
 import { PipelineStatus } from '@/components/PipelineStatus';
 import { AnalysisDashboard } from '@/components/AnalysisDashboard';
-import { analyzeTraffic, TrafficAnalysis, AnalysisMetadata, POIMarker, RouteData } from '@/lib/api/traffic';
+import { analyzeTraffic, TrafficAnalysis, AnalysisMetadata, POIMarker, RouteData, RoadSegment } from '@/lib/api/traffic';
 import { Map as MapIcon, Route } from 'lucide-react';
 
 import { useSearchParams } from 'react-router-dom';
@@ -21,8 +22,11 @@ export default function Index() {
   const urlLng = searchParams.get('lng');
   const urlRadius = searchParams.get('radius');
 
-  const initialLat = urlLat ? parseFloat(urlLat) : 40.7128;
-  const initialLng = urlLng ? parseFloat(urlLng) : -74.006;
+  const lat = urlLat?.trim() ? Number(urlLat) : NaN;
+  const lon = urlLng?.trim() ? Number(urlLng) : NaN;
+  const validCenter = Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lon) && Math.abs(lon) <= 180;
+  const initialLat = validCenter ? lat : 40.7128;
+  const initialLng = validCenter ? lon : -74.006;
   const initialRadius = (() => {
     if (!urlRadius) return 0.1;
     const trimmed = urlRadius.trim();
@@ -41,6 +45,9 @@ export default function Index() {
   const [metadata, setMetadata] = useState<AnalysisMetadata | null>(null);
   
   // New Visual Data State
+  const [roads, setRoads] = useState<RoadSegment[]>([]);
+  const [selectedRoadId, setSelectedRoadId] = useState("");
+  const selectedRoad = roads.find(road => String(road.id) === selectedRoadId);
   const [routes, setRoutes] = useState<RouteData[] | null>(null);
   const [poiMarkers, setPoiMarkers] = useState<POIMarker[]>([]);
   const [poiDisplayMode, setPoiDisplayMode] = useState<'heatmap' | 'points'>('heatmap');
@@ -62,6 +69,8 @@ export default function Index() {
     setMetadata(null);
     setRoutes(null);
     setPoiMarkers([]);
+    setRoads([]);
+    setSelectedRoadId("");
     setCenter([lat, lon]);
     if (radiusMiles != null && Number.isFinite(radiusMiles)) setRadius(radiusMiles);
 
@@ -71,13 +80,10 @@ export default function Index() {
     setPendingRouteDest(isRouteRequest ? [dLat, dLon] : null);
     if (isRouteRequest) setRouteDestPreview(null);
 
-    // Simulate ETL stages
     setPipelineStage('extract');
-    await new Promise(resolve => setTimeout(resolve, 600));
 
     if (requestId !== analysisRequestIdRef.current) return;
 
-    setPipelineStage('transform');
 
     try {
       const response = await analyzeTraffic(lat, lon, destLat, destLon, radiusMiles);
@@ -88,8 +94,6 @@ export default function Index() {
         throw new Error('No response from server');
       }
       if (response.success && response.data && response.metadata) {
-        setPipelineStage('load');
-        await new Promise(resolve => setTimeout(resolve, 400));
 
         if (requestId !== analysisRequestIdRef.current) return;
 
@@ -97,6 +101,7 @@ export default function Index() {
         setMetadata(response.metadata);
         
         if (response.visualData) {
+          setRoads(response.visualData.roadSegments ?? []);
           if (response.visualData.routes) setRoutes(response.visualData.routes);
           if (response.visualData.poiMarkers) setPoiMarkers(response.visualData.poiMarkers);
         }
@@ -149,12 +154,21 @@ export default function Index() {
     }
   }, [toast]);
 
+  const previewDestination = useCallback((lat: number, lon: number) => {
+    setRouteDestPreview([lat, lon]);
+  }, []);
+
   const handleFormModeChange = useCallback((next: 'radius' | 'route') => {
+    ++analysisRequestIdRef.current;
+    setIsLoading(false);
+    setPendingRouteDest(null);
     setFormMode(next);
     setAnalysis(null);
     setMetadata(null);
     setRoutes(null);
     setPoiMarkers([]);
+    setRoads([]);
+    setSelectedRoadId("");
     setPipelineStage('idle');
     if (next === 'radius') {
       setRouteDestPreview(null);
@@ -170,9 +184,25 @@ export default function Index() {
     setAnalysis(null);
     setMetadata(null);
     setPoiMarkers([]);
+    setRoads([]);
+    setSelectedRoadId("");
     setRoutes(null);
     setPipelineStage('idle');
   }, [isLoading]);
+
+  useEffect(() => listenForWorkspaceCenter((lat, lon) => {
+    ++analysisRequestIdRef.current;
+    setIsLoading(false);
+    setPendingRouteDest(null);
+    setCenter([lat, lon]);
+    setAnalysis(null);
+    setMetadata(null);
+    setRoutes(null);
+    setPoiMarkers([]);
+    setRoads([]);
+    setSelectedRoadId("");
+    setPipelineStage('idle');
+  }), []);
 
   const routeDest =
     metadata?.destination != null
@@ -201,9 +231,26 @@ export default function Index() {
               initialRadius={radius}
               mode={formMode}
               onModeChange={handleFormModeChange}
-              onDestinationPreviewChange={(dlat, dlon) => setRouteDestPreview([dlat, dlon])}
+              onDestinationPreviewChange={previewDestination}
             />
 
+            {analysis && metadata && (
+              <section className="space-y-2 border-t border-border pt-3">
+                <label htmlFor="road-inspector" className="block text-sm font-semibold">Inspect mapped road</label>
+                <select id="road-inspector" value={selectedRoadId} onChange={event => setSelectedRoadId(event.target.value)}
+                  disabled={!roads.length} className="w-full rounded border border-border bg-background p-2 text-sm">
+                  <option value="">{roads.length ? "Choose an OSM way" : "No mapped geometry available"}</option>
+                  {roads.map(road => <option key={road.id} value={road.id}>{road.name ?? road.highway} · {road.id}</option>)}
+                </select>
+                {selectedRoad && <dl className="grid grid-cols-2 gap-1 text-sm" aria-live="polite">
+                  <dt>Road class</dt><dd>{selectedRoad.highway}</dd>
+                  <dt>Tagged speed limit</dt><dd>{selectedRoad.speedLimit || "Unspecified"}</dd>
+                  <dt>One-way tag</dt><dd>{selectedRoad.oneway || "Unspecified"}</dd>
+                  <dt>Full way length</dt><dd>{selectedRoad.lengthMeters.toLocaleString()} m</dd>
+                </dl>}
+                <p className="text-xs text-muted-foreground">{roads.length} inspectable of {metadata.roadWaysMatched ?? roads.length} matched OSM ways. Tagged limits describe road restrictions. Actual vehicle speeds are unavailable.</p>
+              </section>
+            )}
             <AnimatePresence>
               {pipelineStage !== 'idle' && (
                 <PipelineStatus stage={pipelineStage} />
@@ -274,6 +321,7 @@ export default function Index() {
                   radiusMiles={radius}
                   onMapClick={handleMapClick}
                   routes={routes}
+                  selectedRoad={selectedRoad}
                   poiMarkers={poiMarkers}
                   isRouteMode={mapRouteMode}
                   destination={routeDest}

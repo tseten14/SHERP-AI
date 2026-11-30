@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from inference import predict_rgb_to_thermal, get_model_info
+from inference import predict_rgb_to_thermal, get_model_info, evaluate_images, InvalidImage
 
 
 @asynccontextmanager
@@ -52,8 +52,35 @@ class PredictBody(BaseModel):
     )
 
 
+class RasterInfo(BaseModel):
+    width: int
+    height: int
+    kind: str
+    units: str
+    grid_size: int
+    colormap: str
+    display_stretch: str
+    model: str
+    temperature_calibration: str | None = None
+
+
+class EvaluateBody(BaseModel):
+    predicted_image: str
+    ground_truth_image: str
+
+
+@app.post("/api/evaluate")
+def evaluate_endpoint(body: EvaluateBody):
+    try:
+        return evaluate_images(body.predicted_image, body.ground_truth_image)
+    except InvalidImage as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 class PredictResponse(BaseModel):
     thermal_image: str
+    intensity_png: str
+    raster: RasterInfo
     psnr: float | None = None
     ssim: float | None = None
     lpips: float | None = None
@@ -74,6 +101,8 @@ def model_info():
 def predict_endpoint(body: PredictBody):
     try:
         return predict_rgb_to_thermal(body.image, body.ground_truth_thermal, metadata=body.metadata)
+    except InvalidImage as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e)) from e

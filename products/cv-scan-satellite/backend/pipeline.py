@@ -18,7 +18,7 @@ from gis.georef import GeorefBounds, bounds_to_geodataframe, pixel_polygons_to_g
 from postprocess.nms import nms_detections
 from postprocess.vectorize import RegularizationConfig, mask_to_building_detections
 from segmentation.config import SegmentationConfig
-from segmentation.inference import predict_mask
+from segmentation.inference import predict_probabilities
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +49,9 @@ def run_building_pipeline(
     width, height = image.size
 
     start = time.perf_counter()
-    mask = predict_mask(image_array, weights, config=cfg)
-    detections = mask_to_building_detections(mask, regularization_config)
+    probabilities = predict_probabilities(image_array, weights, config=cfg)
+    mask = (probabilities >= cfg.threshold).astype(np.uint8) * 255
+    detections = mask_to_building_detections(mask, regularization_config, probabilities=probabilities)
     detections = nms_detections(detections, iou_threshold=0.55)
 
     polygons_px: list[Polygon] = []
@@ -109,16 +110,14 @@ def _build_geodataframe(
     raster_path: str | Path | None,
 ) -> gpd.GeoDataFrame:
     if not polygons:
-        return gpd.GeoDataFrame(columns=["id", "label", "confidence", "geometry"], crs="EPSG:4326")
+        return gpd.GeoDataFrame(columns=["id", "label", "confidence", "geometry"], geometry="geometry", crs="EPSG:4326")
 
     if raster_path is not None:
         transform, source_crs = read_raster_georef(str(raster_path))
-        return pixel_polygons_to_geodataframe(
-            polygons,
-            pixel_transform=transform,
-            source_crs=source_crs,
-            properties=properties,
-        )
+        if source_crs:
+            return pixel_polygons_to_geodataframe(
+                polygons, pixel_transform=transform, source_crs=source_crs, properties=properties,
+            )
 
     if georef_bounds is not None:
         bounds = GeorefBounds(
@@ -132,7 +131,7 @@ def _build_geodataframe(
         return bounds_to_geodataframe(polygons, bounds, properties)
 
     logger.info("No georef supplied; returning empty GeoDataFrame (pixel polygons only).")
-    return gpd.GeoDataFrame(columns=["id", "label", "confidence", "geometry"], crs="EPSG:4326")
+    return gpd.GeoDataFrame(columns=["id", "label", "confidence", "geometry"], geometry="geometry", crs="EPSG:4326")
 
 
 def export_pipeline_gis(

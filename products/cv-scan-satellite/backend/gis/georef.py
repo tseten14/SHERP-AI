@@ -7,7 +7,7 @@ from typing import Iterable
 
 import geopandas as gpd
 import numpy as np
-from rasterio.transform import Affine, xy
+from rasterio.transform import Affine
 from shapely.geometry import Polygon, mapping
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import transform
@@ -15,12 +15,7 @@ from shapely.ops import transform
 
 @dataclass(frozen=True)
 class GeorefBounds:
-    """
-    Linear georeferencing from image pixels to WGS84 using map bounds.
-
-    Matches the frontend ``satelliteScanMarkers`` affine model: image top = north,
-    left = west, image fills the bounding box.
-    """
+    """WGS84 bounds of a north-up Web Mercator viewport."""
 
     west: float
     south: float
@@ -30,12 +25,16 @@ class GeorefBounds:
     image_height: int
 
     def to_affine(self) -> Affine:
-        """Return an Affine transform from pixel (col, row) to lon/lat."""
-        w = max(self.image_width, 1)
-        h = max(self.image_height, 1)
-        lon_scale = (self.east - self.west) / w
-        lat_scale = (self.north - self.south) / h
-        return Affine.translation(self.west, self.north) * Affine.scale(lon_scale, -lat_scale)
+        """Transform screenshot pixel edges into EPSG:3857 meters."""
+        if not (-180 <= self.west < self.east <= 180 and
+                -85.051129 <= self.south < self.north <= 85.051129 and
+                self.image_width > 0 and self.image_height > 0):
+            raise ValueError("Invalid extent for a Web Mercator map capture")
+        radius = 6378137
+        west, east = np.radians([self.west, self.east]) * radius
+        south, north = np.arcsinh(np.tan(np.radians([self.south, self.north]))) * radius
+        return Affine.translation(west, north) * Affine.scale(
+            (east - west) / self.image_width, (south - north) / self.image_height)
 
 
 def read_raster_georef(image_path: str) -> tuple[Affine, str | None]:
@@ -59,8 +58,7 @@ def _transform_polygon_pixels_to_wgs84(
     """Map a pixel polygon through affine transform and reproject to EPSG:4326."""
 
     def _pixel_to_geo(x: float, y: float, z: float | None = None) -> tuple[float, float]:
-        lon, lat = xy(pixel_transform, y, x, offset="center")
-        return float(lon), float(lat)
+        return pixel_transform * (np.asarray(x), np.asarray(y))
 
     geo_poly = transform(_pixel_to_geo, polygon)
     if source_crs and source_crs.upper() not in {"EPSG:4326", "OGC:CRS84"}:
@@ -85,7 +83,7 @@ def pixel_polygons_to_geodataframe(
     Args:
         polygons: Footprints in image pixel coordinates (x=col, y=row).
         pixel_transform: Rasterio-style affine from pixel to source CRS coordinates.
-        source_crs: CRS of the affine target (defaults to EPSG:4326 when omitted).
+        source_crs: CRS of the affine target (required for geographic export).
         properties: Optional per-polygon attribute dicts.
 
     Returns:
@@ -99,11 +97,13 @@ def pixel_polygons_to_geodataframe(
             crs="EPSG:4326",
         )
 
+    if not source_crs:
+        raise ValueError("A source coordinate reference system is required")
     props = list(properties) if properties is not None else [{} for _ in poly_list]
     if len(props) != len(poly_list):
         raise ValueError("properties length must match polygons length")
 
-    src_crs = source_crs or "EPSG:4326"
+    src_crs = source_crs
     geoms = [
         _transform_polygon_pixels_to_wgs84(poly, pixel_transform, src_crs)
         for poly in poly_list
@@ -117,11 +117,11 @@ def bounds_to_geodataframe(
     bounds: GeorefBounds,
     properties: Iterable[dict] | None = None,
 ) -> gpd.GeoDataFrame:
-    """Convenience wrapper using linear map-bounds georeferencing."""
+    """Convenience wrapper using Web Mercator viewport georeferencing."""
     return pixel_polygons_to_geodataframe(
         polygons,
         pixel_transform=bounds.to_affine(),
-        source_crs="EPSG:4326",
+        source_crs="EPSG:3857",
         properties=properties,
     )
 

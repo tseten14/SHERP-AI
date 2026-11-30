@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from "react";
+import { listenForWorkspaceCenter } from "@/lib/workspaceCenter";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapPin } from "@/types/detection";
@@ -63,6 +64,11 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
   const osmLayerRef = useRef<L.TileLayer | null>(null);
   const satLayerRef = useRef<L.TileLayer | null>(null);
   const annArborBoundaryLayerRef = useRef<L.LayerGroup | null>(null);
+
+  useEffect(() => listenForWorkspaceCenter((lat, lon) => {
+    setActiveView("satellite");
+    mapInstanceRef.current?.setView([lat, lon], mapInstanceRef.current.getZoom(), { animate: false });
+  }), []);
 
   /**
    * Load and render the Ann Arbor city boundary outline.

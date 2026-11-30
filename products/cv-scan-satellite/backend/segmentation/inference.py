@@ -76,26 +76,10 @@ def load_model(model_path: str | Path, config: SegmentationConfig | None = None)
     return model
 
 
-def predict_mask(
-    image_array: np.ndarray,
-    model_path: str | Path,
-    *,
-    config: SegmentationConfig | None = None,
-    threshold: float | None = None,
+def predict_probabilities(
+    image_array: np.ndarray, model_path: str | Path, *, config: SegmentationConfig | None = None,
 ) -> np.ndarray:
-    """
-    Run fast building segmentation inference on an RGB image array.
-
-    Args:
-        image_array: HxWx3 uint8 RGB image.
-        model_path: Path to a `.pt` checkpoint saved by the training script.
-        config: Optional segmentation config overrides.
-        threshold: Probability threshold for binarization (default from config).
-
-    Returns:
-        HxW uint8 binary mask with values {0, 255}. Empty (all zeros) when no
-        buildings are detected above threshold.
-    """
+    """Return the original-grid sigmoid output used to score and threshold footprints."""
     if image_array.ndim != 3 or image_array.shape[2] != 3:
         raise ValueError("image_array must be HxWx3 RGB")
 
@@ -107,15 +91,17 @@ def predict_mask(
     transform = _build_inference_transform(cfg.image_size)
     tensor = transform(image=image_array)["image"].unsqueeze(0).to(device)
 
-    prob_threshold = cfg.threshold if threshold is None else threshold
-
     with torch.inference_mode():
         logits = model(tensor)
         probs = torch.sigmoid(logits)[0, 0].cpu().numpy()
 
-    mask_small = (probs >= prob_threshold).astype(np.uint8) * 255
-    if mask_small.max() == 0:
-        return np.zeros((orig_h, orig_w), dtype=np.uint8)
+    return cv2.resize(probs, (orig_w, orig_h), interpolation=cv2.INTER_NEAREST)
 
-    mask = cv2.resize(mask_small, (orig_w, orig_h), interpolation=cv2.INTER_NEAREST)
-    return mask
+
+def predict_mask(
+    image_array: np.ndarray, model_path: str | Path, *,
+    config: SegmentationConfig | None = None, threshold: float | None = None,
+) -> np.ndarray:
+    cfg = config or SegmentationConfig.from_env()
+    scores = predict_probabilities(image_array, model_path, config=cfg)
+    return (scores >= (cfg.threshold if threshold is None else threshold)).astype(np.uint8) * 255

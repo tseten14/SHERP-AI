@@ -23,6 +23,8 @@ export interface AnalysisMetadata {
   center: { lat: number; lon: number };
   destination: { lat: number; lon: number } | null;
   radiusMiles: number | null;
+  roadWaysMatched?: number;
+  waysWithGeometry?: number;
   elementsProcessed: number;
   timestamp: string;
   routeDurationEstimateStr: string | null;
@@ -53,7 +55,18 @@ export interface RouteData {
   distanceMeters: number;
 }
 
+export interface RoadSegment {
+  id: number;
+  name: string | null;
+  highway: string;
+  speedLimit: string | null;
+  oneway: string | null;
+  lengthMeters: number;
+  coordinates: [number, number][];
+}
+
 export interface TrafficVisualData {
+  roadSegments?: RoadSegment[];
   routes: RouteData[] | null;
   poiMarkers: POIMarker[];
 }

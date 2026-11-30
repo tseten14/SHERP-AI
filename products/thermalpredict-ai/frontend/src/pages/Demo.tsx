@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Upload } from "lucide-react";
 import { predict, type PredictOutput } from "@/api/predict";
-import { demoApiMetadata } from "@/data/projectData";
+import { RasterInspector } from "@/components/RasterInspector";
 
 function ImagePreview({ file, label }: { file: File; label: string }) {
   const [url, setUrl] = useState("");
@@ -41,6 +41,7 @@ export default function Demo() {
       setError("Choose an image file.");
       return;
     }
+    if (setImage === setFile) setReference(null);
     setImage(image);
     setResult(null);
     setError(null);
@@ -58,12 +59,6 @@ export default function Demo() {
       ]);
       const output = await predict({
         image,
-        metadata: {
-          lat: demoApiMetadata.lat,
-          lng: demoApiMetadata.lng,
-          timestamp: new Date().toISOString(),
-          weather: { ...demoApiMetadata.weather },
-        },
         ground_truth_thermal: groundTruth,
       });
       if (!output.thermal_image.trim()) {
@@ -162,8 +157,7 @@ export default function Demo() {
                 id="reference-note"
                 className="my-2 text-sm text-muted-foreground"
               >
-                Match the RGB image’s alignment and size for the PSNR, SSIM and
-                LPIPS comparisons.
+                Use a co-registered grayscale reference with the same pixel dimensions and intensity scaling. The service checks dimensions. Spatial alignment requires source documentation.
               </p>
               <input
                 id="reference-thermal"
@@ -236,6 +230,7 @@ export default function Demo() {
               "Your prediction will appear here."
             )}
           </div>
+          {result?.raster && result.intensity_png && <RasterInspector raster={result.raster} encoded={result.intensity_png} />}
           {result && (
             <p className="mt-2 text-xs text-muted-foreground">
               Color represents relative predicted thermal intensity. Absolute temperatures and per-pixel uncertainty are unavailable.

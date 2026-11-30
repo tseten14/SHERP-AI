@@ -172,7 +172,7 @@ def mask_to_polygons(
 def _polygon_to_detection_dict(
     polygon: Polygon,
     index: int,
-    confidence: float = 1.0,
+    confidence: float | None = None,
 ) -> dict:
     """Convert a pixel-space Shapely polygon to the API detection schema."""
     minx, miny, maxx, maxy = polygon.bounds
@@ -196,7 +196,8 @@ def mask_to_building_detections(
     mask: np.ndarray,
     config: RegularizationConfig | None = None,
     *,
-    default_confidence: float = 1.0,
+    default_confidence: float | None = None,
+    probabilities: np.ndarray | None = None,
 ) -> list[dict]:
     """
     Vectorize a binary mask into detection dicts compatible with the frontend API.
@@ -204,7 +205,21 @@ def mask_to_building_detections(
     Handles empty masks gracefully by returning ``[]``.
     """
     polygons = mask_to_polygons(mask, config)
-    return [
-        _polygon_to_detection_dict(poly, idx, confidence=default_confidence)
-        for idx, poly in enumerate(polygons)
-    ]
+    if probabilities is not None and (probabilities.shape != mask.shape or
+            not np.isfinite(probabilities).all() or probabilities.min() < 0 or probabilities.max() > 1):
+        raise ValueError("Model scores must be finite, in [0,1], and aligned with the mask")
+    result = []
+    for idx, polygon in enumerate(polygons):
+        score = default_confidence
+        if probabilities is not None:
+            vertices = np.rint(polygon.exterior.coords).astype(np.int32)
+            x0, y0 = np.maximum(vertices.min(axis=0), 0)
+            x1, y1 = np.minimum(vertices.max(axis=0) + 1, mask.shape[::-1])
+            region = probabilities[y0:y1, x0:x1]
+            if region.size == 0:
+                continue
+            interior = np.zeros(region.shape, dtype=np.uint8)
+            cv2.fillPoly(interior, [vertices - [x0, y0]], 1)
+            score = cv2.mean(region, mask=interior)[0]
+        result.append(_polygon_to_detection_dict(polygon, idx, confidence=score))
+    return result

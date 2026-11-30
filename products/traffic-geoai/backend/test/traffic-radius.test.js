@@ -22,6 +22,7 @@ test('radius analysis uses one OSM query and counts overlapping features once', 
             { type: 'way', id: 1, nodes: [1, 2], tags: { highway: 'primary', bridge: 'yes', name: 'Main Street' } },
             { type: 'node', id: 2, lat: 42.28, lon: -83.74, tags: { highway: 'traffic_signals' } },
             { type: 'node', id: 3, lat: 42.28, lon: -83.74, tags: { highway: 'bus_stop' } },
+            { type: 'way', id: 1, nodes: [1, 2], geometry: [{lat:42.28,lon:-83.75},{lat:42.28,lon:-83.73}], tags: { highway:'primary', bridge:'yes', name:'Main Street', maxspeed:'25 mph' } },
             { type: 'way', id: 4, tags: { amenity: 'parking' } },
         ] }));
     });
@@ -49,6 +50,12 @@ test('radius analysis uses one OSM query and counts overlapping features once', 
     const result = await response.json();
     assert.equal(requests.length, 1);
     assert.match(requests[0], /out body center;/);
+    assert.match(requests[0], /out body geom;/);
+    assert.equal(result.visualData.roadSegments[0].speedLimit, '25 mph');
+    assert.equal(result.visualData.roadSegments[0].id, 1);
+    assert.ok(result.visualData.roadSegments[0].lengthMeters > 1500);
+    assert.equal(result.data.roads.totalLength, 0.32); // 0.1-mile circle diameter in km
+    assert.equal(result.metadata.waysWithGeometry, 1);
     assert.equal(result.data.roads.total, 1);
     assert.equal(result.data.trafficSignals, 1);
     assert.equal(result.data.busStops, 1);

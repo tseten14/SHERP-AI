@@ -12,10 +12,8 @@ interface DetectionOverlayProps {
   /** True after Scan Map — exports include WGS84 lat/lng. */
   hasMapLinkedPoints?: boolean;
   onDownloadBuildingExport?: () => void;
-  /** WGS84 GeoJSON polygons (footprints) — map bounds from scan or current map view, else pixel rings in properties. */
+  /** WGS84 GeoJSON polygons (footprints) — map bounds from scan, else pixel rings in properties. */
   onDownloadFootprintsExport?: () => void;
-  /** WGS84 GeoJSON export using current left-map bounds (for uploads / PostGIS — pixel exports lack geometry). */
-  onDownloadWgs84FromMapExtent?: () => void;
 }
 
 const DetectionOverlay = ({
@@ -25,10 +23,9 @@ const DetectionOverlay = ({
   onUploadClick,
   isProcessing,
   satelliteMode,
-  hasMapLinkedPoints: _hasMapLinkedPoints,
+  hasMapLinkedPoints,
   onDownloadBuildingExport,
   onDownloadFootprintsExport,
-  onDownloadWgs84FromMapExtent: _onDownloadWgs84FromMapExtent,
 }: DetectionOverlayProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -48,10 +45,8 @@ const DetectionOverlay = ({
           ? "sam3"
           : "smp";
 
-  const filteredDetections = result.detections.filter((det) => {
-    const lbl = det.label.trim().toLowerCase();
-    return lbl !== "car" && lbl !== "truck";
-  });
+  const filteredDetections = result.detections;
+  const selected = filteredDetections.find(det => det.id === activeTooltip);
 
   const LABEL_COLORS: Record<string, string> = {
     Entrance: "hsl(150 80% 45%)",
@@ -234,6 +229,16 @@ const DetectionOverlay = ({
         {satelliteMode ? (
           result.detections.length > 0 && onDownloadBuildingExport ? (
             <div className="flex flex-wrap items-center gap-2">
+              <label className="grid gap-1 text-xs">Inspect prediction
+                <select value={activeTooltip ?? ""} onChange={event => setActiveTooltip(event.target.value || null)}
+                  className="rounded border border-border bg-background p-1.5">
+                  <option value="">Choose a feature</option>
+                  {filteredDetections.map(det => <option key={det.id} value={det.id}>{det.label} · {det.id}</option>)}
+                </select>
+              </label>
+              {selected && <p className="text-xs" aria-live="polite">
+                Model score {(selected.confidence * 100).toFixed(1)}% · bounds ({selected.bbox.xmin.toFixed(0)}, {selected.bbox.ymin.toFixed(0)}) to ({selected.bbox.xmax.toFixed(0)}, {selected.bbox.ymax.toFixed(0)}) px
+              </p>}
               <button
                 type="button"
                 onClick={() => onDownloadBuildingExport()}
@@ -241,7 +246,7 @@ const DetectionOverlay = ({
                 className="inline-flex items-center gap-1.5 rounded-md border border-primary/50 bg-primary/10 px-3 py-1.5 font-mono text-[11px] font-medium text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
-                GeoJSON points
+                {hasMapLinkedPoints ? "WGS84 points" : "Pixel centers"}
               </button>
               {onDownloadFootprintsExport ? (
                 <button
@@ -251,7 +256,7 @@ const DetectionOverlay = ({
                   className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 font-mono text-[11px] font-medium text-primary transition-colors hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5 shrink-0" />
-                  GeoJSON footprints
+                  {hasMapLinkedPoints ? "WGS84 footprints" : "Pixel footprints"}
                 </button>
               ) : null}
             </div>

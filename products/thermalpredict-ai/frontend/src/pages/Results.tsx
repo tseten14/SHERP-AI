@@ -37,8 +37,7 @@ export default function Results() {
           <div className="mb-12">
             <h1 className="text-3xl sm:text-4xl font-bold">Evaluation</h1>
             <p className="text-muted-foreground mt-2">
-              Reported metrics for models evaluated on this project&apos;s held-out test split. Only verified runs
-              are listed—no sample leaderboard data.
+              Historical benchmark values recorded in this project. The original evaluation outputs and sample-level predictions are unavailable for independent verification.
             </p>
             {note && <p className="text-sm text-muted-foreground/90 mt-3 border-l-2 border-primary/40 pl-3">{note}</p>}
           </div>

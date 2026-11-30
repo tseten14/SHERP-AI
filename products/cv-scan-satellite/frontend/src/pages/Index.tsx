@@ -6,10 +6,9 @@ import MapPanel from "@/components/MapPanel";
 import type { MapPanelHandle } from "@/components/MapPanel";
 import DetectionOverlay from "@/components/DetectionOverlay";
 import { runBackendDetection } from "@/lib/backendDetection";
-import { runMockDetection } from "@/lib/mockDetection";
 import type { MapPin as MapPinType, DetectionResult, DetectionEngineId } from "@/types/detection";
 import type { MapScanBounds } from "@/lib/satelliteScanMarkers";
-import { mergedBuildingCentersToMapPoints } from "@/lib/satelliteScanMarkers";
+import { mergedBuildingCentersToMapPoints, usableMapBounds } from "@/lib/satelliteScanMarkers";
 import { mergeSatelliteDetectionsOnePerBuilding } from "@/lib/satelliteBuildingDedupe";
 import {
   buildBuildingsGeoJSON,
@@ -45,6 +44,7 @@ const Index = () => {
   const runDetectionOnFile = useCallback(
     async (file: File, mode?: DetectionMode, scanMapBounds?: MapScanBounds | null) => {
     const activeMode = mode ?? detectionMode;
+    setDetectionMode(activeMode);
     // Clear previous building dots; satellite map scans will repopulate after inference.
     setBuildingMapMarkers([]);
     setBuildingMapBounds(null);
@@ -59,24 +59,11 @@ const Index = () => {
     try {
       const url = URL.createObjectURL(file);
       setImageUrl(url);
-      let result: DetectionResult | null = null;
-      try {
-        result = await runBackendDetection(file, activeMode, detectionEngine);
-      } catch (backendErr) {
-        console.warn("Backend detection failed:", backendErr);
-        const hint =
-          backendErr instanceof Error ? backendErr.message : String(backendErr);
-        if (detectionEngine === "sam3") {
-          setStatusMessage(`SAM 3 unavailable — mock preview. ${hint.slice(0, 160)}`);
-          result = await runMockDetection(file, { mode: activeMode, engine: "sam3" });
-        } else {
-          setStatusMessage(`${engineNames[detectionEngine]} unavailable. ${hint.slice(0, 260)}`);
-        }
-      }
+      const result = await runBackendDetection(file, activeMode, detectionEngine);
       if (result) {
         setDetectionResult(result);
         if (!result.mock) setStatusMessage("");
-        if (activeMode === "satellite" && scanMapBounds) {
+        if (activeMode === "satellite" && usableMapBounds(scanMapBounds)) {
           const merged = mergeSatelliteDetectionsOnePerBuilding(
             result.detections,
             result.image_width,
@@ -124,6 +111,7 @@ const Index = () => {
       image_width: detectionResult.image_width,
       image_height: detectionResult.image_height,
       processing_time_s: detectionResult.processing_time_s,
+      engine: detectionResult.engine,
     };
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
     const hasMapPoints =
@@ -152,96 +140,22 @@ const Index = () => {
       image_width: detectionResult.image_width,
       image_height: detectionResult.image_height,
       processing_time_s: detectionResult.processing_time_s,
+      engine: detectionResult.engine,
     };
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
-    const scanBoundsOk =
-      buildingMapBounds &&
-      buildingMapMarkers.length > 0 &&
-      buildingMapMarkers.length === merged.length;
-
-    let bounds: MapScanBounds | null = scanBoundsOk ? buildingMapBounds : null;
-    if (!bounds && !mapPanelRef.current?.isStreetView()) {
-      bounds = mapPanelRef.current?.getVisibleMapBounds() ?? null;
-    }
-
-    if (bounds && merged.length > 0) {
-      const note = scanBoundsOk
-        ? "WGS84 from Scan Map capture. Polygon rings are [longitude, latitude]."
-        : "WGS84 from visible LEFT map bounds at export time — align the map with your image first or footprints will be misplaced.";
-      const data = buildBuildingsFootprintsGeoJSON(merged, bounds, meta, {
+    if (buildingMapBounds) {
+      const data = buildBuildingsFootprintsGeoJSON(merged, buildingMapBounds, meta, {
         crs: "EPSG:4326",
-        note,
+        note: "Predicted footprints from a north-up Web Mercator map capture. Positional accuracy depends on imagery and model error.",
       });
-      downloadJsonFile(
-        scanBoundsOk
-          ? `building-footprints-wgs84-${stamp}.geojson`
-          : `building-footprints-wgs84-map-${stamp}.geojson`,
-        data,
-        "application/geo+json",
-      );
+      downloadJsonFile(`building-footprints-wgs84-${stamp}.geojson`, data, "application/geo+json");
       return;
     }
 
     const data = buildBuildingsFootprintsGeoJSONPixels(merged, meta);
     downloadJsonFile(`building-footprints-pixels-${stamp}.geojson`, data, "application/geo+json");
   }, [detectionResult, detectionMode, buildingMapBounds, buildingMapMarkers]);
-
-  /**
-   * For uploaded images: spatial DB / map apps need real lon/lat. Pixel exports have geometry:null.
-   * User aligns the left Leaflet map with the image, then downloads WGS84 GeoJSON.
-   */
-  const handleDownloadWgs84FromMapExtent = useCallback(() => {
-      if (!detectionResult || detectionMode !== "satellite") return;
-      if (mapPanelRef.current?.isStreetView()) {
-        setStatusMessage(
-          "Switch the left panel to Map or Satellite, align it with your image, then export again.",
-        );
-        setTimeout(() => setStatusMessage(""), 6500);
-        return;
-      }
-      const bounds = mapPanelRef.current?.getVisibleMapBounds();
-      if (!bounds) {
-        setStatusMessage("Map not ready — wait a moment and try again.");
-        setTimeout(() => setStatusMessage(""), 4000);
-        return;
-      }
-      const merged = mergeSatelliteDetectionsOnePerBuilding(
-        detectionResult.detections,
-        detectionResult.image_width,
-        detectionResult.image_height,
-      );
-      const mapPoints = mergedBuildingCentersToMapPoints(
-        merged,
-        bounds,
-        detectionResult.image_width,
-        detectionResult.image_height,
-      );
-      const paired = merged
-        .map((b, i) => ({ b, p: mapPoints[i] }))
-        .filter((x) => Number.isFinite(x.p.lat) && Number.isFinite(x.p.lng));
-      if (paired.length === 0) {
-        setStatusMessage("Could not compute coordinates — check map and image dimensions.");
-        setTimeout(() => setStatusMessage(""), 5000);
-        return;
-      }
-      const mergedOk = paired.map((x) => x.b);
-      const pointsOk = paired.map((x) => x.p);
-      const meta = {
-        image_width: detectionResult.image_width,
-        image_height: detectionResult.image_height,
-        processing_time_s: detectionResult.processing_time_s,
-      };
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-      const note =
-        "WGS84 EPSG:4326. Each feature is a Point [longitude, latitude]. Pixel centers were projected using the visible bounds of the LEFT map at export time — align that map with your uploaded image first, or locations will be wrong. Use this file for PostGIS, spatial SQL, and map viewers.";
-      const data = buildBuildingsGeoJSON(mergedOk, pointsOk, meta, { crs: "EPSG:4326", note });
-      downloadJsonFile(
-        `building-points-wgs84-epsg4326-${stamp}.geojson`,
-        data,
-        "application/geo+json",
-      );
-  }, [detectionResult, detectionMode]);
 
   const handlePaste = useCallback(
     (e: ClipboardEvent) => {
@@ -322,11 +236,17 @@ const Index = () => {
         scanMode === "satellite" ? mapPanelRef.current?.getVisibleMapBounds() ?? null : null;
       const canvas = await html2canvas(el, {
         useCORS: true,
-        allowTaint: true,
+        allowTaint: false,
+        ignoreElements: (element) => ["leaflet-control-container", "leaflet-overlay-pane",
+          "leaflet-marker-pane", "leaflet-shadow-pane", "leaflet-tooltip-pane",
+          "leaflet-popup-pane"].some((name) => element.classList.contains(name)),
         backgroundColor: null,
         // scale 1 produced ~200–300px wide captures; YOLO v9 / v8-world / SAM need more pixels.
         scale: Math.min(3, Math.max(2, typeof window !== "undefined" ? window.devicePixelRatio || 2 : 2)),
       });
+      if (scanBounds && JSON.stringify(scanBounds) !== JSON.stringify(mapPanelRef.current?.getVisibleMapBounds())) {
+        throw new Error("The map moved during capture. Scan the stationary view again.");
+      }
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Canvas capture failed"))), "image/png")
       );
@@ -335,7 +255,7 @@ const Index = () => {
       runDetectionOnFile(file, scanMode, scanBounds);
     } catch (err) {
       console.error("Map capture failed:", err);
-      setStatusMessage("Map capture failed");
+      setStatusMessage(err instanceof Error ? err.message : "Map capture failed");
       setIsProcessing(false);
     }
   }, [isProcessing, runDetectionOnFile, API_BASE, detectionMode, detectionEngine]);
@@ -345,7 +265,7 @@ const Index = () => {
 
       {/* Top bar */}
       <header className="relative z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-3">
-        <h1 className="font-display text-lg font-semibold tracking-tight">Facade Mapper</h1>
+        <h1 className="font-display text-lg font-semibold tracking-tight">CV Scan Satellite</h1>
         <div className="flex items-center gap-4">
           <StatusIndicator
             icon={<MapPin className="h-3 w-3" />}
@@ -387,7 +307,7 @@ const Index = () => {
             <div className="flex shrink-0 overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
               <button
                 type="button"
-                onClick={() => setDetectionMode("streetview")}
+                onClick={() => { if (detectionMode !== "streetview") handleReset(); setDetectionMode("streetview"); }}
                 aria-pressed={detectionMode === "streetview"}
                 disabled={isProcessing}
                 className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
@@ -401,7 +321,7 @@ const Index = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setDetectionMode("satellite")}
+                onClick={() => { if (detectionMode !== "satellite") handleReset(); setDetectionMode("satellite"); }}
                 aria-pressed={detectionMode === "satellite"}
                 disabled={isProcessing}
                 className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
@@ -527,7 +447,6 @@ const Index = () => {
                 hasMapLinkedPoints={buildingMapMarkers.length > 0}
                 onDownloadBuildingExport={handleDownloadBuildingExport}
                 onDownloadFootprintsExport={handleDownloadFootprintsExport}
-                onDownloadWgs84FromMapExtent={handleDownloadWgs84FromMapExtent}
               />
             ) : imageUrl && statusMessage && !isProcessing ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-5 p-10">

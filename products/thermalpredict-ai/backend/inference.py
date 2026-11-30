@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import csv
 import io
+import math
 import os
 import re
 import sys
@@ -102,10 +103,17 @@ def _strip_data_url(b64: str) -> str:
     return DATA_URL_RE.sub("", s)
 
 
+class InvalidImage(ValueError):
+    """Client input cannot be decoded or aligned."""
+
+
 def _decode_pil(b64: str) -> Image.Image:
-    raw = base64.b64decode(_strip_data_url(b64), validate=False)
-    img = Image.open(io.BytesIO(raw))
-    return img.convert("RGB")
+    try:
+        raw = base64.b64decode(_strip_data_url(b64), validate=True)
+        with Image.open(io.BytesIO(raw)) as image:
+            return image.convert("RGB")
+    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise InvalidImage("Supply a valid base64-encoded image.") from exc
 
 
 def _letterbox_rgb_tensor(
@@ -510,7 +518,7 @@ class _NotebookPTRuntime:
     def predict(self, rgb: torch.Tensor, metadata: dict | None = None) -> torch.Tensor:
         bs = rgb.shape[0]
         use_metadata = os.environ.get("THERMALGEN_PT_USE_METADATA", "0").strip().lower() in ("1", "true", "yes")
-        if use_metadata:
+        if use_metadata and metadata:
             meta_vec = _build_metadata_vector(metadata, self.meta_dim)
         else:
             meta_vec = [0.0] * self.meta_dim
@@ -786,12 +794,14 @@ def _maybe_metrics(
 ) -> tuple[float | None, float | None, float | None]:
     if not ground_truth_b64:
         return None, None, None
+    gt_rgb = _decode_pil(ground_truth_b64)
+    _, _, h, w = pred.shape
+    if gt_rgb.size != (w, h):
+        raise InvalidImage(f"Reference must match the source image dimensions ({w} × {h} pixels).")
+    gt_l = gt_rgb.convert("L")
     from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
     from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 
-    gt_rgb = _decode_pil(ground_truth_b64)
-    gt_l = gt_rgb.convert("L")
-    _, _, h, w = pred.shape
     target = _tensor_from_grayscale_pil(gt_l, (h, w), device)
 
     p = pred.detach()
@@ -811,19 +821,27 @@ def _maybe_metrics(
     psnr_m.update(p, target)
     psnr_v = float(psnr_m.compute())
 
-    ssim_m = StructuralSimilarityIndexMeasure(data_range=1.0).to(device)
-    ssim_m.update(p, target)
-    ssim_v = float(ssim_m.compute())
+    ssim_v = None
+    if min(h, w) >= 11:
+        ssim_m = StructuralSimilarityIndexMeasure(data_range=1.0).to(device)
+        ssim_v = float(ssim_m(p, target))
 
-    # Inputs are [0,1]; normalize=False (True would expect [-1,1])
-    lpips_m = LearnedPerceptualImagePatchSimilarity(net_type="alex", normalize=False).to(device)
-    if p.shape[1] == 1:
-        lpips_m.update(p.repeat(1, 3, 1, 1), target.repeat(1, 3, 1, 1))
-    else:
-        lpips_m.update(p, target)
-    lpips_v = float(lpips_m.compute())
+    lpips_v = None
+    if min(h, w) >= 64:
+        lpips_m = LearnedPerceptualImagePatchSimilarity(net_type="alex", normalize=True).to(device)
+        rgb_pred = p.expand(-1, 3, -1, -1)
+        rgb_target = target.expand(-1, 3, -1, -1)
+        lpips_v = float(lpips_m(rgb_pred, rgb_target))
 
-    return psnr_v, ssim_v, lpips_v
+    return tuple(value if value is not None and math.isfinite(value) else None
+                 for value in (psnr_v, ssim_v, lpips_v))
+
+
+def evaluate_images(predicted_b64: str, reference_b64: str) -> dict:
+    predicted = _decode_pil(predicted_b64).convert("L")
+    tensor = TF.pil_to_tensor(predicted).float().unsqueeze(0) / 255.0
+    psnr, ssim, lpips = _maybe_metrics(tensor, reference_b64, "cpu")
+    return {"psnr": psnr, "ssim": ssim, "lpips": lpips}
 
 
 def _grayscale_01_to_rgb_pil(thermal_chw: torch.Tensor, cmap_name: str, normalize: bool = False) -> Image.Image:
@@ -884,8 +902,18 @@ def _predict_once(image_b64: str, ground_truth_thermal_b64: str | None, metadata
     thermal_pil.save(buf, format="PNG")
     out_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
+    intensity = pred[0].detach().float().cpu().mean(dim=0).clamp(0, 1)
+    raw_buf = io.BytesIO()
+    Image.fromarray((intensity * 255).round().to(torch.uint8).numpy()).save(raw_buf, format="PNG")
     return {
         "thermal_image": out_b64,
+        "intensity_png": base64.b64encode(raw_buf.getvalue()).decode("ascii"),
+        "raster": {
+            "width": ow, "height": oh, "kind": "predicted", "units": "relative intensity",
+            "grid_size": 256, "colormap": cmap,
+            "display_stretch": "1st–99th percentile" if use_normalize else "fixed 0–1",
+            "model": Path(get_model_info()["source"]).name, "temperature_calibration": None,
+        },
         "psnr": psnr_v,
         "ssim": ssim_v,
         "lpips": lpips_v,

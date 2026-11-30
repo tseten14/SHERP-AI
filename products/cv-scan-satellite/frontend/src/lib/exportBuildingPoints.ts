@@ -7,6 +7,8 @@ import { bboxPxToWgs84Ring, polygonPxToWgs84Ring } from "@/lib/satelliteScanMark
 export type BuildingsGeoJSON = {
   type: "FeatureCollection";
   metadata: {
+    model?: string;
+    result_kind: "predicted";
     generator: string;
     buildings_count: number;
     /** e.g. EPSG:4326 — helps PostGIS / spatial apps */
@@ -73,7 +75,7 @@ function zipMergedWithMapPoints(
 export function buildBuildingsGeoJSON(
   merged: MergedSatelliteBuilding[],
   mapPoints: Array<{ lat: number; lng: number }>,
-  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s">,
+  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s" | "engine">,
   options?: { note?: string; crs?: string },
 ): BuildingsGeoJSON {
   const pairs = zipMergedWithMapPoints(merged, mapPoints);
@@ -82,6 +84,8 @@ export function buildBuildingsGeoJSON(
   return {
     type: "FeatureCollection",
     metadata: {
+      result_kind: "predicted",
+      model: meta.engine,
       generator: "CV-Scan-Satellite",
       buildings_count: pairs.length,
       crs: options?.crs ?? "EPSG:4326",
@@ -115,7 +119,7 @@ export function buildBuildingsGeoJSON(
 export function buildBuildingsPointsJSON(
   merged: MergedSatelliteBuilding[],
   mapPoints: Array<{ lat: number; lng: number }>,
-  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s">,
+  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s" | "engine">,
 ): BuildingsPointsJSON {
   const pairs = zipMergedWithMapPoints(merged, mapPoints);
   const generated_at = new Date().toISOString();
@@ -144,6 +148,8 @@ export function buildBuildingsPointsJSON(
 export type BuildingsGeoJSONPixels = {
   type: "FeatureCollection";
   metadata: {
+    model?: string;
+    result_kind: "predicted";
     generator: string;
     coordinate_space: "image_pixels";
     buildings_count: number;
@@ -191,12 +197,14 @@ export type BuildingsPointsPixelsJSON = {
 /** Export when no map scan: one merged building per point, pixel coordinates. */
 export function buildBuildingsGeoJSONPixels(
   merged: MergedSatelliteBuilding[],
-  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s">,
+  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s" | "engine">,
 ): BuildingsGeoJSONPixels {
   const generated_at = new Date().toISOString();
   return {
     type: "FeatureCollection",
     metadata: {
+      result_kind: "predicted",
+      model: meta.engine,
       generator: "CV-Scan-Satellite",
       coordinate_space: "image_pixels",
       buildings_count: merged.length,
@@ -226,7 +234,7 @@ export function buildBuildingsGeoJSONPixels(
 
 export function buildBuildingsPointsJSONPixels(
   merged: MergedSatelliteBuilding[],
-  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s">,
+  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s" | "engine">,
 ): BuildingsPointsPixelsJSON {
   const generated_at = new Date().toISOString();
   return {
@@ -285,6 +293,8 @@ function closedFootprintRingPx(b: MergedSatelliteBuilding): [number, number][] |
 export type BuildingsFootprintsGeoJSON = {
   type: "FeatureCollection";
   metadata: {
+    model?: string;
+    result_kind: "predicted";
     generator: string;
     buildings_count: number;
     crs?: string;
@@ -315,7 +325,7 @@ export type BuildingsFootprintsGeoJSON = {
 export function buildBuildingsFootprintsGeoJSON(
   merged: MergedSatelliteBuilding[],
   bounds: MapScanBounds,
-  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s">,
+  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s" | "engine">,
   options?: { note?: string; crs?: string },
 ): BuildingsFootprintsGeoJSON {
   const { image_width: iw, image_height: ih } = meta;
@@ -350,6 +360,8 @@ export function buildBuildingsFootprintsGeoJSON(
   return {
     type: "FeatureCollection",
     metadata: {
+      result_kind: "predicted",
+      model: meta.engine,
       generator: "CV-Scan-Satellite",
       buildings_count: features.length,
       crs: options?.crs ?? "EPSG:4326",
@@ -369,6 +381,8 @@ export function buildBuildingsFootprintsGeoJSON(
 export type BuildingsFootprintsGeoJSONPixels = {
   type: "FeatureCollection";
   metadata: {
+    model?: string;
+    result_kind: "predicted";
     generator: string;
     coordinate_space: "image_pixels";
     buildings_count: number;
@@ -396,7 +410,7 @@ export type BuildingsFootprintsGeoJSONPixels = {
 
 export function buildBuildingsFootprintsGeoJSONPixels(
   merged: MergedSatelliteBuilding[],
-  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s">,
+  meta: Pick<DetectionResult, "image_width" | "image_height" | "processing_time_s" | "engine">,
 ): BuildingsFootprintsGeoJSONPixels {
   const generated_at = new Date().toISOString();
   const features: BuildingsFootprintsGeoJSONPixels["features"] = [];
@@ -425,6 +439,8 @@ export function buildBuildingsFootprintsGeoJSONPixels(
   return {
     type: "FeatureCollection",
     metadata: {
+      result_kind: "predicted",
+      model: meta.engine,
       generator: "CV-Scan-Satellite",
       coordinate_space: "image_pixels",
       buildings_count: features.length,

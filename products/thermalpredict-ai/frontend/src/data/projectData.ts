@@ -121,20 +121,6 @@ export const leaderboardRows: LeaderboardRow[] = [
     psnr: 24.37,
     ssim: 0.743,
     lpips: 0.198,
-    note: "Pretrained ThermalGen checkpoint; metrics on project test split.",
+    note: "Project-reported pretrained baseline. These values do not evaluate the active checkpoint on your uploaded image.",
   },
 ];
-
-/** Default metadata sent with `/api/predict` from the Demo page (Ann Arbor reference capture). */
-export const demoApiMetadata = {
-  lat: 42.2808,
-  lng: -83.743,
-  weather: {
-    temp: 32,
-    humidity: 65,
-    windspeed: 8,
-    wind_dir: 180,
-    radiation: 850,
-    cloud_cover: 20,
-  },
-} as const;

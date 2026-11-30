@@ -271,9 +271,14 @@ async def export_gis(
     if any(v is not None for v in bounds_values):
         if any(v is None for v in bounds_values):
             raise HTTPException(400, "Provide all bounds: west, south, east, north")
+        if not (-180 <= west < east <= 180 and -85.051129 <= south < north <= 85.051129):
+            raise HTTPException(400, "Bounds must describe a north-up Web Mercator viewport within one world")
         from PIL import Image
 
-        img = Image.open(io.BytesIO(image_bytes))
+        try:
+            img = Image.open(io.BytesIO(image_bytes))
+        except OSError as exc:
+            raise HTTPException(400, "Invalid input image") from exc
         w, h = img.size
         georef_bounds = GeorefBounds(
             west=west,  # type: ignore[arg-type]

@@ -6,36 +6,16 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'leaflet/dist/leaflet.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import 'leaflet.heat'; // Import the heatmap plugin
-import { POIMarker, RouteData } from '@/lib/api/traffic';
+import { POIMarker, RouteData, RoadSegment } from '@/lib/api/traffic';
 import { filterPoisWithinRadiusMiles } from '@/lib/geo';
 
 setWorkerUrl(workerUrl);
 
-/** Leaflet expects [lat, lng]. Decode is normally lat-first; swap if any vertex has invalid latitude magnitude. */
+/** The API decodes OSRM routes in latitude/longitude order. */
 function normalizeRouteLatLngs(coords: [number, number][] | undefined): L.LatLngExpression[] {
-  if (!coords?.length) return [];
-  const swap = coords.some(
-    (pair) =>
-      pair &&
-      pair.length >= 2 &&
-      Number.isFinite(pair[0]) &&
-      Number.isFinite(pair[1]) &&
-      Math.abs(pair[0]) > 90
-  );
-  const out: L.LatLngTuple[] = [];
-  for (const pair of coords) {
-    if (!pair || pair.length < 2) continue;
-    let a = pair[0];
-    let b = pair[1];
-    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-    if (swap) {
-      const t = a;
-      a = b;
-      b = t;
-    }
-    out.push([a, b]);
-  }
-  return out;
+  return coords?.every(pair => Array.isArray(pair) && pair.length === 2 &&
+    Number.isFinite(pair[0]) && Math.abs(pair[0]) <= 90 &&
+    Number.isFinite(pair[1]) && Math.abs(pair[1]) <= 180) ? coords : [];
 }
 
 interface MapViewProps {
@@ -43,6 +23,7 @@ interface MapViewProps {
   radiusMiles: number;
   onMapClick?: (lat: number, lon: number) => void;
   routes?: RouteData[] | null;
+  selectedRoad?: RoadSegment;
   poiMarkers?: POIMarker[];
   isRouteMode?: boolean;
   destination?: [number, number];
@@ -54,6 +35,7 @@ export function MapView({
   radiusMiles,
   onMapClick,
   routes,
+  selectedRoad,
   poiMarkers,
   isRouteMode,
   destination,
@@ -61,6 +43,8 @@ export function MapView({
 }: MapViewProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const clickRef = useRef(onMapClick);
+  useEffect(() => { clickRef.current = onMapClick; }, [onMapClick]);
   const layersRef = useRef<L.LayerGroup | null>(null);
   const heatLayerRef = useRef<L.HeatLayer | null>(null);
 
@@ -88,9 +72,7 @@ export function MapView({
     layersRef.current = L.layerGroup().addTo(map);
 
     map.on('click', (e: L.LeafletMouseEvent) => {
-      if (onMapClick) {
-        onMapClick(e.latlng.lat, e.latlng.lng);
-      }
+      clickRef.current?.(e.latlng.lat, e.latlng.lng);
     });
 
     mapInstanceRef.current = map;
@@ -100,6 +82,16 @@ export function MapView({
       mapInstanceRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !selectedRoad) return;
+    const line = L.polyline(selectedRoad.coordinates, {
+      color: "var(--color-signal)", weight: 6, opacity: 0.9, interactive: false,
+    }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [32, 32], maxZoom: 17, animate: false });
+    return () => { line.remove(); };
+  }, [selectedRoad]);
 
   useEffect(() => {
     if (!mapInstanceRef.current || !layersRef.current) return;

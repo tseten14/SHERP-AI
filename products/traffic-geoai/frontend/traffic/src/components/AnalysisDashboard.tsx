@@ -56,20 +56,19 @@ export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardPro
         <section aria-labelledby="congestion-title" className="border-y border-border py-4">
           <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
             <div>
-              <h3 id="congestion-title" className="text-sm font-medium">Estimated congestion</h3>
-              <p className="mt-1 text-xl font-semibold">{analysis.congestionLevel}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Index calculated from mapped infrastructure.</p>
+              <h3 id="congestion-title" className="text-sm font-medium">Infrastructure index</h3>
+              <p className="mt-1 text-xl font-semibold">{metadata.routeCorridorLimitedScan || metadata.routeUnionFallbackApplied || !metadata.elementsProcessed ? "Insufficient network coverage" : analysis.congestionLevel}</p>
+              <p className="mt-1 text-sm text-muted-foreground">Static index based on mapped road classes, junctions and signals. Live congestion, speed and flow are unavailable.</p>
             </div>
             <dl>
               <dt className="text-sm text-muted-foreground">Mapped traffic signals</dt>
               <dd className="mt-1 font-mono text-lg">{analysis.trafficSignals.toLocaleString()}</dd>
             </dl>
           </div>
-          <div className="mt-3 flex items-center gap-3">
-            <meter min={0} max={100} value={analysis.congestionScore} aria-label="Estimated congestion index" className="h-3 w-full" />
+          {!(metadata.routeCorridorLimitedScan || metadata.routeUnionFallbackApplied || !metadata.elementsProcessed) && <div className="mt-3 flex items-center gap-3">
+            <meter min={0} max={100} value={analysis.congestionScore} aria-label="Infrastructure index index" className="h-3 w-full" />
             <span className="whitespace-nowrap font-mono text-sm">{analysis.congestionScore} / 100</span>
-          </div>
-          <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>Ideal</span><span>Gridlock</span></div>
+          </div>}
         </section>
 
         {/* Metadata Footer */}
@@ -81,8 +80,8 @@ export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardPro
             ) : (
               <span>Radius: {metadata.radiusMiles} mi</span>
             )}
-            <span>Roads: {analysis.roads.total.toLocaleString()}</span>
-            <span>{new Date(metadata.timestamp).toLocaleString()}</span>
+            <span>Distinct road names: {analysis.roads.total.toLocaleString()}</span>
+            <span>Retrieved {new Date(metadata.timestamp).toLocaleString()}</span>
           </div>
         </div>
       </div>

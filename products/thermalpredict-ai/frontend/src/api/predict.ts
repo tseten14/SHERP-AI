@@ -2,7 +2,7 @@ const API_BASE = (import.meta.env.VITE_API_URL ?? import.meta.env.BASE_URL).repl
 
 export interface PredictInput {
   image: string; // base64
-  metadata: {
+  metadata?: {
     lat: number;
     lng: number;
     timestamp: string;
@@ -21,6 +21,11 @@ export interface PredictInput {
 
 export interface PredictOutput {
   thermal_image: string;
+  intensity_png?: string;
+  raster?: {
+    width: number; height: number; grid_size: number; model: string;
+    colormap: string; display_stretch: string;
+  };
   psnr: number | null;
   ssim: number | null;
   lpips: number | null;
@@ -66,6 +71,8 @@ export async function predict(input: PredictInput): Promise<PredictOutput> {
     }
     const data = (await res.json()) as PredictOutput;
     return {
+      intensity_png: data.intensity_png,
+      raster: data.raster,
       thermal_image: data.thermal_image ?? "",
       psnr: data.psnr ?? null,
       ssim: data.ssim ?? null,
@@ -76,9 +83,13 @@ export async function predict(input: PredictInput): Promise<PredictOutput> {
   }
 }
 
-export async function evaluate(_input: EvaluateInput): Promise<{ psnr: number; ssim: number; lpips: number }> {
-  await new Promise((r) => setTimeout(r, 1000));
-  return { psnr: 25.1, ssim: 0.78, lpips: 0.15 };
+export async function evaluate(input: EvaluateInput): Promise<Pick<PredictOutput, "psnr" | "ssim" | "lpips">> {
+  const response = await fetch(`${API_BASE}/api/evaluate`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Reference comparison failed");
+  return data;
 }
 
 export async function getModels(): Promise<ModelInfo[]> {

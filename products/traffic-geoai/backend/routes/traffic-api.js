@@ -95,20 +95,35 @@ function filterPoiMarkersToAnalysisRegion(poiMarkers, opts) {
     return poiMarkers;
 }
 
-// Estimated segment length per road type (meters) when Overpass returns no geometry — avoids huge `out geom` payloads that trigger 406/blocks on public instances.
-function estimateRoadLength(roadType) {
-    const avgLengths = {
-        motorway: 2000,
-        trunk: 1500,
-        primary: 800,
-        secondary: 500,
-        tertiary: 400,
-        residential: 200,
-        service: 100,
-        unclassified: 300,
-        living_street: 150,
-    };
-    return avgLengths[roadType] || 200;
+// Clip each centerline edge to the search disk in a local tangent plane.
+function lengthInsideRadius(a, b, lat, lon, radius) {
+    const toMeters = Math.PI / 180 * 6371000;
+    const local = ([y, x]) => [(((x - lon + 540) % 360) - 180) * toMeters * Math.cos(lat * Math.PI / 180), (y - lat) * toMeters];
+    const [ax, ay] = local(a);
+    const [bx, by] = local(b);
+    const dx = bx - ax, dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) return 0;
+    const closest = -(ax * dx + ay * dy) / lengthSquared;
+    const offsetSquared = (ax + closest * dx) ** 2 + (ay + closest * dy) ** 2;
+    if (offsetSquared >= radius * radius) return 0;
+    const span = Math.sqrt((radius * radius - offsetSquared) / lengthSquared);
+    const fraction = Math.max(0, Math.min(1, closest + span) - Math.max(0, closest - span));
+    return fraction * getDistanceFromLatLonInM(...a, ...b);
+}
+
+function inspectRoad(way) {
+    if (!Array.isArray(way.geometry) || way.geometry.length < 2 ||
+        !way.geometry.every(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon) &&
+            Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180)) return null;
+    const coordinates = way.geometry.map(p => [p.lat, p.lon]);
+    let length = 0;
+    for (let i = 1; i < coordinates.length; i++) {
+        length += getDistanceFromLatLonInM(...coordinates[i - 1], ...coordinates[i]);
+    }
+    return { id: way.id, name: way.tags.name || null, highway: way.tags.highway,
+        speedLimit: way.tags.maxspeed || null, oneway: way.tags.oneway || null,
+        lengthMeters: Math.round(length), coordinates };
 }
 
 // Overpass: use a descriptive User-Agent; Accept: application/json can trigger HTTP 406 on some instances (content negotiation).
@@ -154,8 +169,8 @@ function getOverpassHttpTimeoutMs() {
 
 /** Overpass often returns { elements: [], remark: "runtime error: ..." } with HTTP 200. */
 function parseOverpassResponse(data) {
-    if (data == null || typeof data !== 'object') {
-        return { elements: [], remark: null };
+    if (data == null || typeof data !== 'object' || (!Array.isArray(data.elements) && !data.remark && !data.error)) {
+        throw new Error('Overpass returned an invalid feature response');
     }
     const remark = data.remark || data.error || null;
     const elements = Array.isArray(data.elements) ? data.elements : [];
@@ -217,7 +232,7 @@ function dedupeOverpassElements(elements) {
     for (const el of elements) {
         if (el && el.type != null && el.id != null) {
             const k = `${el.type}/${el.id}`;
-            if (!seen.has(k)) seen.set(k, el);
+            seen.set(k, { ...seen.get(k), ...el });
         }
     }
     return Array.from(seen.values());
@@ -259,15 +274,15 @@ function buildRouteModeQueries(sampledCoords, bufferMeters, maxPointsPerChunk = 
     const roadsQuery = `
       [out:json][timeout:60];
       (
-      ${roadParts.join(';\n')}
+      ${roadParts.join(';\n')};
       );
-      out body;
+      out body geom;
     `;
 
     const trafficSignalsQuery = `
       [out:json][timeout:60];
       (
-      ${signalParts.join(';\n')}
+      ${signalParts.join(';\n')};
       );
       out center;
     `;
@@ -275,9 +290,9 @@ function buildRouteModeQueries(sampledCoords, bufferMeters, maxPointsPerChunk = 
     const otherInfraQuery = `
       [out:json][timeout:60];
       (
-      ${otherParts.join(';\n')}
+      ${otherParts.join(';\n')};
       );
-      out body;
+      out body center;
     `;
 
     return { roadsQuery, trafficSignalsQuery, otherInfraQuery };
@@ -556,6 +571,7 @@ router.post('/traffic-analysis', async (req, res) => {
         way["tunnel"="yes"]["highway"]${queryAreaStr};
       );
       out body center;
+      way._["highway"~"${HIGHWAY_ROAD_RE}"]; out body geom;
     `;
         }
 
@@ -660,6 +676,8 @@ router.post('/traffic-analysis', async (req, res) => {
         const nodeConnections = new Map();
         const namedRoads = new Set();
         let weightedRoadScore = 0; // Heavier weight for primary/motorways vs residential
+        const roadSegments = [];
+        let waysWithGeometry = 0;
         const poiMarkers = []; 
 
         if (isRouteMode) {
@@ -682,23 +700,19 @@ router.post('/traffic-analysis', async (req, res) => {
                 else if (['secondary', 'tertiary'].includes(roadType)) weightedRoadScore += 2;
                 else weightedRoadScore += 1;
 
-                if (!isRouteMode) {
-                    let wayLength = 0;
-                    if (element.geometry && element.geometry.length > 1) {
-                        for (let i = 0; i < element.geometry.length - 1; i++) {
-                            const p1 = element.geometry[i];
-                            const p2 = element.geometry[i + 1];
-                            if (p1 && p2 && p1.lat && p1.lon && p2.lat && p2.lon) {
-                                wayLength += getDistanceFromLatLonInM(p1.lat, p1.lon, p2.lat, p2.lon);
-                            }
+                const road = inspectRoad(element);
+                if (road) {
+                    waysWithGeometry++;
+                    if (roadSegments.length < 500) roadSegments.push(road);
+                    if (!isRouteMode) {
+                        for (let i = 1; i < road.coordinates.length; i++) {
+                            analysis.roads.totalLength += lengthInsideRadius(
+                                road.coordinates[i - 1], road.coordinates[i], latN, lonN, searchRadiusMeters);
                         }
-                    } else {
-                        wayLength = estimateRoadLength(roadType);
                     }
-                    analysis.roads.totalLength += wayLength;
                 }
 
-                if (element.tags.oneway === 'yes') analysis.oneWayRoads++;
+                if (['yes', '1', 'true', '-1'].includes(element.tags.oneway)) analysis.oneWayRoads++;
                 if (element.tags.maxspeed) {
                     const speedLimit = element.tags.maxspeed;
                     analysis.speedLimits[speedLimit] = (analysis.speedLimits[speedLimit] || 0) + 1;
@@ -817,6 +831,13 @@ router.post('/traffic-analysis', async (req, res) => {
             data: analysis,
             metadata: {
                 isRouteMode,
+                source: 'OpenStreetMap via Overpass',
+                sourceUpdatedAt: null,
+                coordinateSystem: 'EPSG:4326',
+                roadWaysMatched: roadElements.length,
+                waysWithGeometry,
+                reportedLengthMethod: isRouteMode ? 'OSRM route distance' : 'Mapped centerlines clipped to the search disk in a local tangent plane',
+                trafficObservation: 'No measured speed, traffic flow or travel times',
                 center: { lat: latN, lon: lonN },
                 destination: isRouteMode ? { lat: destLatN, lon: destLonN } : null,
                 radiusMiles: isRouteMode ? null : radiusMi,
@@ -843,6 +864,7 @@ router.post('/traffic-analysis', async (req, res) => {
             visualData: {
                 routes: isRouteMode ? routeGeoJsonCoordsList : null,
                 poiMarkers: poiMarkersForMap,
+                roadSegments,
             },
         });
     } catch (error) {
