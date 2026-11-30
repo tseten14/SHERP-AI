@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useWorkspace } from "@/components/workspace/context";
 import type {
   Map as CityMap,
   GeoJSONSource,
@@ -71,6 +72,11 @@ export function Game({
   changeSettings: (settings: VehicleSettings) => void;
   draw: (at: Coord, bearing: number, motion: VehicleMotion, dt: number) => void;
 }) {
+  const { activePath } = useWorkspace();
+  const active = activePath === "/map";
+  const canRun = useEffectEvent(() => active);
+  const changeActivity = useRef<((enabled: boolean) => void) | undefined>(undefined);
+  useEffect(() => { changeActivity.current?.(active); }, [active]);
   const [scan, setScan] = useState(false),
     [log, setLog] = useState(false),
     [selection, select] = useState<RecordHit | null>(null),
@@ -181,7 +187,7 @@ export function Game({
       lastSample = "",
       lastCircle = "";
     function index() {
-      if (!on.current) return;
+      if (!canRun() || !on.current) return;
       dirty = false;
       revision++;
       worker.postMessage({
@@ -205,7 +211,7 @@ export function Game({
     }: {
       data: { run: number; reading: Detection[] };
     }) => {
-      if (ctrl.signal.aborted || !on.current || data.run !== epoch.current)
+      if (ctrl.signal.aborted || !canRun() || !on.current || data.run !== epoch.current)
         return;
       const hits = data.reading,
         fresh = hits.filter((h) => !session.items.has(h.id));
@@ -246,6 +252,7 @@ export function Game({
     }
     function down(e: KeyboardEvent) {
       if (
+        !canRun() ||
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||
@@ -380,11 +387,21 @@ export function Game({
         }
         frame = requestAnimationFrame(step);
       }
-      frame = requestAnimationFrame(step);
+      changeActivity.current = (enabled) => {
+        cancelAnimationFrame(frame);
+        clear();
+        if (enabled) {
+          last = performance.now();
+          dirty = true;
+          frame = requestAnimationFrame(step);
+        }
+      };
+      changeActivity.current(canRun());
     }
     void run();
     return () => {
       ctrl.abort();
+      changeActivity.current = undefined;
       cancelAnimationFrame(frame);
       clearTimeout(indexTimer);
       worker.terminate();
