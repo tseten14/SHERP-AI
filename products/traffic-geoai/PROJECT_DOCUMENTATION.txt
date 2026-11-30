@@ -69,9 +69,7 @@
 
   Default URL: http://127.0.0.1:3000 (see index.js / normalizePort for PORT).
 
-  Demo login (defined in index.js; change for production)
-    Username: sherpa_14
-    Password: geocode
+  Contacts authentication settings are documented in README.md.
 
   Traffic Insights UI
   - Production-style: build the React app so Express can serve frontend/traffic/dist

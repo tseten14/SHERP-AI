@@ -5,14 +5,16 @@ var path = require('path');
 var fs = require('fs');
 var logger = require('morgan');
 var cookieParser = require('cookie-parser');
-var bodyParser = require('body-parser');
+var { randomBytes } = require('node:crypto');
 var ex_session = require('express-session');
 var methodOverride = require('method-override');
 var bcrypt = require('bcryptjs');
 
-var username = 'sherpa_14';
-var password = 'geocode';
-password = bcrypt.hashSync(password, 10);
+const admin = process.env.TRAFFIC_ADMIN_USERNAME;
+const passwordHash = process.env.TRAFFIC_ADMIN_PASSWORD_HASH;
+const sessionSecret = process.env.TRAFFIC_SESSION_SECRET;
+const loginEnabled = Boolean(admin && passwordHash &&
+  (process.env.NODE_ENV !== 'production' || sessionSecret?.length >= 32));
 
 var routes = require('./routes/index');
 var app = express();
@@ -22,15 +24,15 @@ var webIndex = path.join(webDist, 'index.html');
 var trafficDist = path.join(__dirname, '..', 'frontend', 'traffic', 'dist');
 
 app.use(logger('dev'));
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: false }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 app.use(methodOverride());
 app.use(cookieParser());
 app.use(ex_session({
-  secret: 'cmps369',
+  secret: sessionSecret || randomBytes(32).toString('hex'),
   resave: false,
   saveUninitialized: false,
-  cookie: { sameSite: 'lax', httpOnly: true }
+  cookie: { sameSite: 'lax', httpOnly: true, secure: 'auto' }
 }));
 
 var passport = require('passport');
@@ -44,19 +46,9 @@ passport.use(new LocalStrategy(
     passwordField: 'password'
   },
   function (user, pswd, done) {
-    if (user != username) {
-      console.log('Username mismatch');
-      return done(null, false);
-    }
-
-    bcrypt.compare(pswd, password, function (err, isMatch) {
-      if (err) return done(err);
-      if (!isMatch) {
-        console.log('Password mismatch');
-      } else {
-        console.log('Valid credentials');
-      }
-      done(null, isMatch);
+    if (!loginEnabled || user !== admin) return done(null, false);
+    bcrypt.compare(pswd, passwordHash, function (err, matches) {
+      done(err, matches ? admin : false);
     });
   }
 ));
@@ -66,7 +58,7 @@ passport.serializeUser(function (username, done) {
 });
 
 passport.deserializeUser(function (username, done) {
-  done(null, username);
+  done(null, loginEnabled && username === admin ? admin : false);
 });
 
 app.use('/', routes);
@@ -95,25 +87,13 @@ app.use(function (req, res, next) {
   next(err);
 });
 
-if (app.get('env') === 'development') {
-  app.use(function (err, req, res, next) {
-    res.status(err.status || 500);
-    if (req.path.indexOf('/api/') === 0) {
-      return res.json({ message: err.message, error: err.stack });
-    }
-    res.type('html').send('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Error</title></head><body><h1>'
-      + err.message + '</h1><pre>' + (err.stack || '') + '</pre></body></html>');
-  });
-} else {
-  app.use(function (err, req, res, next) {
-    res.status(err.status || 500);
-    if (req.path.indexOf('/api/') === 0) {
-      return res.json({ message: err.message });
-    }
-    res.type('html').send('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Error</title></head><body><h1>'
-      + err.message + '</h1></body></html>');
-  });
-}
+app.use(function (err, req, res, next) {
+  if (res.headersSent) return next(err);
+  const status = err.status || 500;
+  const message = status >= 500 ? 'Internal server error' : err.message;
+  if (req.path.startsWith('/api/')) return res.status(status).json({ message });
+  return res.status(status).type('text/plain').send(message);
+});
 
 module.exports = app;
 
@@ -126,7 +106,7 @@ app.set('port', port);
 var server = http.createServer(app);
 var hostname = '127.0.0.1';
 
-(async function () {
+async function start() {
   server.on('error', onError);
   server.on('listening', onListening);
   if (process.env.TRAFFIC_API_SOCKET) {
@@ -135,7 +115,9 @@ var hostname = '127.0.0.1';
     await routes.dbReady;
     server.listen(port, hostname);
   }
-})();
+}
+
+if (require.main === module) start();
 
 function normalizePort(val) {
   var port = parseInt(val, 10);

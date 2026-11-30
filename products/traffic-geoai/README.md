@@ -35,7 +35,7 @@ Or: `npm run install:all` after `npm install` at root (installs backend + both f
    - API: **http://127.0.0.1:3000**
    - Contacts: **http://127.0.0.1:5173** — proxies `/api` to the API and **`/traffic`** to the Traffic Vite dev server on **8080** when `npm run dev` is running (HMR).
 
-   Login: `sherpa_14` / `geocode`.
+   Contacts sign-in requires `TRAFFIC_ADMIN_USERNAME` and `TRAFFIC_ADMIN_PASSWORD_HASH` (bcrypt). Set `TRAFFIC_SESSION_SECRET` to at least 32 random characters in production. Restart the API after changing credentials. Traffic analysis is public.
 
    For a **static** Traffic build under contacts without the traffic dev server, run **`npm run build:traffic`**, then open **`http://127.0.0.1:5173/traffic/`** (served from `frontend/traffic/dist` via the API in production-style setups).
 

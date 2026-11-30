@@ -187,19 +187,17 @@ router.post('/api/auth/login', function (req, res, next) {
   })(req, res, next);
 });
 
-router.post('/api/auth/logout', function (req, res) {
-  try {
-    req.logout(function () { });
-  } catch (e) { /* ignore */ }
-  if (req.session) {
-    req.session.destroy(function () {
-      res.clearCookie('connect.sid');
-      res.json({ ok: true });
-    });
-  } else {
+function endSession(req, res, next, complete) {
+  if (!req.session) return complete();
+  req.session.destroy(function (err) {
+    if (err) return next(err);
     res.clearCookie('connect.sid');
-    res.json({ ok: true });
-  }
+    complete();
+  });
+}
+
+router.post('/api/auth/logout', function (req, res, next) {
+  endSession(req, res, next, () => res.json({ ok: true }));
 });
 
 router.get('/api/auth/me', function (req, res) {
@@ -268,19 +266,8 @@ router.delete('/api/contacts/:id', ensureLoggedIn, async function (req, res) {
 });
 
 // Legacy GET /logout (bookmark / direct link)
-router.get('/logout', function (req, res) {
-  try {
-    req.logout(function () { });
-  } catch (e) { /* ignore */ }
-  if (req.session) {
-    req.session.destroy(function () {
-      res.clearCookie('connect.sid');
-      res.redirect('/login');
-    });
-  } else {
-    res.clearCookie('connect.sid');
-    res.redirect('/login');
-  }
+router.get('/logout', function (req, res, next) {
+  endSession(req, res, next, () => res.redirect('/login'));
 });
 
 router.dbReady = dbReady;
