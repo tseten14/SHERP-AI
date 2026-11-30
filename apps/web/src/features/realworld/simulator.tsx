@@ -225,7 +225,7 @@ function SimulationDesk({
   const [location, setLocation] = useState(initial.location),
     [activeName, setActiveName] = useState(initial.location.name);
   const [radius, setRadius] = useState<Radius>(initial.radius);
-  const mode: Mode = "Navigate";
+  const [mode] = useState<Mode>("Navigate");
   const [graphics, setGraphics] = useState<Quality>("Balanced"),
     [details, setDetails] = useState(true);
   const [layers, setLayers] = useState(defaultLayers);
