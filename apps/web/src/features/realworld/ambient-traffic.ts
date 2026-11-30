@@ -10,9 +10,9 @@ import {
   SphereGeometry,
 } from "three";
 import { coachwork, roadWheel } from "./actor-meshes";
-import { frame } from "./geo";
+import { frame, type XY } from "./geo";
 import { rideSurface } from "./ground-vehicle";
-import type { MobileObstacle } from "./mobility-contact";
+import { playbackCorridor, type MobileObstacle } from "./mobility-contact";
 import { surfaceAt } from "./terrain";
 import {
   TrafficNetwork,
@@ -21,6 +21,18 @@ import {
 } from "./traffic-network";
 import type { World } from "./world.worker";
 
+import { DetailedMobility, signalling } from "./detailed-mobility";
+import {
+  defaultPopulation,
+  fleet,
+  parkingLimit,
+  peopleLimit,
+  vehicleLimit,
+  type Population,
+} from "./population";
+import type { ObservedActor } from "./observed-traffic";
+
+const vehicleCapacity = 2 * vehicleLimit + parkingLimit;
 const paint = ["#b4c1be", "#576c7c", "#ba6149", "#dedcd3", "#495954"];
 const unit = new Color();
 
@@ -29,6 +41,7 @@ export class AmbientTraffic {
   readonly group = new Group();
   private readonly transform = new Object3D();
   private network?: TrafficNetwork;
+  private playbackSpace?: ReturnType<typeof playbackCorridor>;
   private readonly box = new BoxGeometry(1, 1, 1);
   private readonly sphere = new SphereGeometry(0.5, 8, 6);
   private readonly material = new MeshStandardMaterial({ roughness: 0.74 });
@@ -47,21 +60,65 @@ export class AmbientTraffic {
     roughness: 0.63,
     vertexColors: true,
   });
-  private readonly bodies = new InstancedMesh(this.bodyShape, this.enamel, 28);
-  private readonly cabins = new InstancedMesh(this.cabinShape, this.glass, 28);
-  private readonly roofs = new InstancedMesh(this.bodyShape, this.enamel, 28);
-  private readonly wheels = new InstancedMesh(this.wheelShape, this.rims, 112);
-  private readonly walkers = new InstancedMesh(this.sphere, this.material, 20);
-  private readonly heads = new InstancedMesh(this.sphere, this.material, 20);
-  private readonly legs = new InstancedMesh(this.sphere, this.material, 40);
-  private readonly arms = new InstancedMesh(this.sphere, this.material, 80);
-  private readonly shoes = new InstancedMesh(this.box, this.material, 40);
-  private readonly calves = new InstancedMesh(this.sphere, this.material, 40);
+  private readonly bodies = new InstancedMesh(
+    this.bodyShape,
+    this.enamel,
+    vehicleCapacity,
+  );
+  private readonly cabins = new InstancedMesh(
+    this.cabinShape,
+    this.glass,
+    vehicleCapacity,
+  );
+  private readonly roofs = new InstancedMesh(
+    this.bodyShape,
+    this.enamel,
+    vehicleCapacity,
+  );
+  private readonly wheels = new InstancedMesh(
+    this.wheelShape,
+    this.rims,
+    vehicleCapacity * 4,
+  );
+  private readonly walkers = new InstancedMesh(
+    this.sphere,
+    this.material,
+    peopleLimit,
+  );
+  private readonly heads = new InstancedMesh(
+    this.sphere,
+    this.material,
+    peopleLimit,
+  );
+  private readonly legs = new InstancedMesh(
+    this.sphere,
+    this.material,
+    peopleLimit * 2,
+  );
+  private readonly arms = new InstancedMesh(
+    this.sphere,
+    this.material,
+    peopleLimit * 4,
+  );
+  private readonly shoes = new InstancedMesh(
+    this.box,
+    this.material,
+    peopleLimit * 2,
+  );
+  private readonly calves = new InstancedMesh(
+    this.sphere,
+    this.material,
+    peopleLimit * 2,
+  );
   private readonly sampleGround = (x: number, z: number) =>
     surfaceAt(this.world.grid, x, z);
 
   private readonly lensMaterial = new MeshBasicMaterial();
-  private readonly lamps = new InstancedMesh(this.box, this.lensMaterial, 168);
+  private readonly lamps = new InstancedMesh(
+    this.box,
+    this.lensMaterial,
+    vehicleCapacity * 6,
+  );
   private readonly batches = [
     [this.bodies, 1, false],
     [this.cabins, 1, false],
@@ -79,7 +136,22 @@ export class AmbientTraffic {
   private readonly signalPositions;
   private priorAspect = "";
   private dirty = true;
+  private economy = false;
+  private readonly detailed = new DetailedMobility(() => {
+    this.dirty = true;
+  });
+  private readonly carIds: number[] = [];
+  private readonly walkerIds: number[] = [];
+  private observed: ObservedActor[] = [];
+  private config: Population = defaultPopulation;
+  private hour = 14;
+  private seconds = 0;
+  private alpha = 1;
+  private cameraX = 0;
+  private cameraZ = 0;
+  private cameraY: number | undefined;
   constructor(private readonly world: World) {
+    this.group.add(this.detailed.group);
     this.signalPositions = world.objects.filter(
       (item) =>
         item.category === "traffic signals" && item.geometryType === "Point",
@@ -90,6 +162,7 @@ export class AmbientTraffic {
       Math.max(1, this.signalPositions.length * 4),
     );
     this.signals.frustumCulled = false;
+    this.signals.name = "Scenario signal aspects";
     this.group.add(this.signals);
     this.group.name = "Simulated street traffic";
     for (const [mesh] of this.batches) {
@@ -100,7 +173,32 @@ export class AmbientTraffic {
     }
   }
   get actors() {
-    return this.network?.actors ?? [];
+    if (!this.config.enabled) return [];
+    const synthetic = this.network?.actors ?? [];
+    return this.observed.length ? [...synthetic, ...this.observed] : synthetic;
+  }
+  get counts() {
+    let vehicles = 0,
+      pedestrians = 0,
+      parked = 0,
+      historical = 0;
+    if (this.config.enabled)
+      for (const a of this.network?.actors ?? []) {
+        if (a.kind === "pedestrian") pedestrians++;
+        else {
+          vehicles++;
+          if (a.stall) parked++;
+          else if (a.edge.aadt) historical++;
+        }
+      }
+    return { vehicles, pedestrians, parked, historical };
+  }
+  get detailCounts() {
+    return this.detailed.diagnostics;
+  }
+  setObserved(actors: ObservedActor[]) {
+    this.observed = actors;
+    this.dirty = true;
   }
   forEachActor(
     visit: (
@@ -135,18 +233,28 @@ export class AmbientTraffic {
         mesh.computeBoundingSphere();
     }
     const hit = ray.intersectObjects(meshes, false)[0];
-    if (!hit || hit.instanceId === undefined) return null;
-    const batch = this.batches.find(([mesh]) => hit.object === mesh);
-    if (!batch) return null;
-    const [, partsPerActor, pedestrian] = batch;
-    const batchIndex = Math.floor(hit.instanceId / partsPerActor);
-    const actor = this.actors.filter(
-      (a) => (a.kind === "pedestrian") === pedestrian,
-    )[batchIndex];
+    const detail = this.detailed.pick(ray);
+    let id: number | undefined,
+      distance = Infinity;
+    if (hit?.instanceId !== undefined) {
+      const batch = this.batches.find(([m]) => hit.object === m);
+      if (batch) {
+        const [, parts, person] = batch;
+        id = (person ? this.walkerIds : this.carIds)[
+          Math.floor(hit.instanceId / parts)
+        ];
+        distance = hit.distance;
+      }
+    }
+    if (detail && detail.distance < distance) {
+      id = detail.id;
+      distance = detail.distance;
+    }
+    const actor = this.actors.find((a) => a.id === id);
     if (!actor) return null;
     return {
       kind: "scenario-actor",
-      distance: hit.distance,
+      distance,
       point: [
         actor.x,
         surfaceAt(this.world.grid, actor.x, actor.z) + actor.edge.deck,
@@ -154,6 +262,10 @@ export class AmbientTraffic {
       ] as [number, number, number],
       actor: {
         id: actor.id,
+        model: actor.model,
+        observed: "observed" in actor ? actor.observed : undefined,
+        parked: !!actor.stall,
+        counted: "aadt" in actor.edge && !!actor.edge.aadt,
         kind: actor.shuttle ? "shuttle" : actor.kind,
         speed: actor.speed,
         heading: ((actor.yaw * 180) / Math.PI + 360) % 360,
@@ -161,15 +273,48 @@ export class AmbientTraffic {
     };
   }
   setDensity(density: TrafficDensity) {
-    if (density && !this.network)
-      this.network = new TrafficNetwork(this.world.roads, this.world.objects);
-    this.network?.setDensity(density);
-    this.group.visible = density > 0;
+    this.setPopulation(
+      {
+        ...this.config,
+        enabled: density > 0,
+        vehicles: density === 2 ? 1.5 : 1,
+      },
+      this.hour,
+      this.cameraX,
+      this.cameraZ,
+    );
+  }
+  reservePlayback(paths: XY[][]) {
+    if (!this.playbackSpace && !paths.length) return false;
+    this.playbackSpace = playbackCorridor(paths);
+    this.network?.reservePlayback(this.playbackSpace);
     this.dirty = true;
-    this.update();
+    return true;
+  }
+  setPopulation(config: Population, hour: number, focusX = 0, focusZ = 0) {
+    this.config = config;
+    this.hour = hour;
+    if (config.enabled && !this.network) {
+      this.network = new TrafficNetwork(
+        this.world.roads,
+        this.world.objects,
+        this.world.parkingAreas,
+        this.world.colliders,
+        this.sampleGround,
+      );
+      this.network.setSeconds(this.seconds);
+      this.network.reservePlayback(this.playbackSpace);
+    }
+    this.network?.setPopulation(config, hour, focusX, focusZ);
+    this.dirty = true;
+    this.refresh(1, focusX, focusZ);
   }
   continueFrom(previous: AmbientTraffic) {
-    if (!this.network || !previous.network) return;
+    this.seconds = previous.seconds;
+    if (!this.network || !previous.network) {
+      this.network?.setSeconds(this.seconds);
+      return;
+    }
     const from = frame(previous.world.center),
       to = frame(this.world.center);
     this.network.continueFrom(previous.network, (x, z) =>
@@ -179,16 +324,46 @@ export class AmbientTraffic {
     this.update();
   }
   step(dt: number, ego?: MobileObstacle) {
-    if (!this.group.visible || !this.network) return;
-    this.network.step(dt, ego);
-    this.dirty = true;
+    if (!Number.isFinite(dt) || dt <= 0) return;
+    this.network?.step(dt, ego, this.observed);
+    this.seconds = this.network?.seconds ?? this.seconds + dt;
+    if (
+      this.config.enabled ||
+      signalAspect(this.seconds, 0, 1) + signalAspect(this.seconds, 1, 0) !==
+        this.priorAspect
+    )
+      this.dirty = true;
   }
-  refresh() {
-    if (this.group.visible && this.dirty) this.update();
+  refresh(
+    alpha = 1,
+    cameraX = this.cameraX,
+    cameraZ = this.cameraZ,
+    cameraY = this.cameraY,
+    economy = this.economy,
+  ) {
+    if (economy !== this.economy) {
+      this.economy = economy;
+      this.dirty = true;
+    }
+    if (!this.config.enabled && !this.dirty) return;
+    const interpolation = Math.max(0, Math.min(1, alpha));
+    if (
+      !this.dirty &&
+      this.alpha === interpolation &&
+      this.cameraX === cameraX &&
+      this.cameraZ === cameraZ &&
+      this.cameraY === cameraY
+    )
+      return;
+    this.alpha = interpolation;
+    this.cameraX = cameraX;
+    this.cameraZ = cameraZ;
+    this.cameraY = cameraY;
+    this.update();
   }
   private update() {
     this.dirty = false;
-    const seconds = this.network?.seconds ?? 0;
+    const seconds = this.seconds;
     const ns = signalAspect(seconds, 0, 1),
       ew = signalAspect(seconds, 1, 0);
     if (ns + ew !== this.priorAspect) {
@@ -218,19 +393,62 @@ export class AmbientTraffic {
     }
     let cars = 0,
       people = 0;
-    for (const a of this.actors) {
+    const actors = this.actors;
+    this.carIds.length = 0;
+    this.walkerIds.length = 0;
+    this.detailed.begin(
+      actors,
+      this.cameraX,
+      this.cameraZ,
+      this.economy && this.config.animation === "adaptive"
+        ? "economy"
+        : this.config.animation,
+      this.cameraY === undefined || !actors.length
+        ? Infinity
+        : Math.max(
+            0,
+            this.cameraY - this.sampleGround(this.cameraX, this.cameraZ),
+          ),
+    );
+    for (const a of actors) {
+      const x = a.priorX + (a.x - a.priorX) * this.alpha,
+        z = a.priorZ + (a.z - a.priorZ) * this.alpha;
+      const dyaw = Math.atan2(
+        Math.sin(a.yaw - a.priorYaw),
+        Math.cos(a.yaw - a.priorYaw),
+      );
+      const yaw = a.priorYaw + dyaw * this.alpha;
       const pedestrian = a.kind === "pedestrian";
       const surface = pedestrian
         ? null
-        : rideSurface(a.x, a.z, a.yaw, this.sampleGround);
+        : rideSurface(x, z, yaw, this.sampleGround);
       const y =
-        (surface?.height ?? this.sampleGround(a.x, a.z)) +
+        (surface?.height ?? this.sampleGround(x, z)) +
         a.edge.deck +
         (pedestrian ? 0.044 : 0.075);
-      const sin = Math.sin(a.yaw),
-        cos = Math.cos(a.yaw);
+      const sin = Math.sin(yaw),
+        cos = Math.cos(yaw);
       const pitch = surface?.pitch ?? 0,
         roll = surface?.roll ?? 0;
+      if (
+        this.detailed.write(
+          a,
+          x,
+          y,
+          z,
+          yaw,
+          pitch,
+          roll,
+          seconds,
+          this.hour < 7 || this.hour >= 19,
+        )
+      )
+        continue;
+      if (pedestrian) this.walkerIds.push(a.id);
+      else this.carIds.push(a.id);
+      const worldX = x,
+        worldZ = z;
+      const [modelLength, modelWidth, modelHeight] = fleet[a.model ?? "sedan"];
       const part = (
         mesh: InstancedMesh,
         i: number,
@@ -247,13 +465,21 @@ export class AmbientTraffic {
       ) => {
         const t = this.transform;
         // Small ground-slope angles in actor coordinates keep all four tyres on the pavement.
+        if (!pedestrian) {
+          const sx = modelWidth / 1.84,
+            sy = modelHeight / (a.kind === "van" ? 1.93 : 1.51);
+          x *= sx;
+          h *= sy;
+          w *= sx;
+          dy *= sy;
+        }
         const height = h - z * Math.sin(pitch) + x * Math.sin(roll);
         t.position.set(
-          a.x + x * cos - z * sin,
+          worldX + x * cos - z * sin,
           y + height,
-          a.z + x * sin + z * cos,
+          worldZ + x * sin + z * cos,
         );
-        t.rotation.set(pitch + rx, -a.yaw - steer, roll + rz, "YXZ");
+        t.rotation.set(pitch + rx, -yaw - steer, roll + rz, "YXZ");
         t.scale.set(w, dy, l);
         t.updateMatrix();
         mesh.setMatrixAt(i, t.matrix);
@@ -265,7 +491,7 @@ export class AmbientTraffic {
           phase = (a.distance * 2 * Math.PI) / 1.42 + a.id * 1.7;
         const bob = (1 - Math.cos(phase * 2)) * 0.014 * pace;
         const skin = ["#976e54", "#c69976", "#8a604a", "#d8b090"][a.id % 4];
-        const jacket = paint[a.id % paint.length];
+        const jacket = paint[Math.abs(a.id) % paint.length];
         part(
           this.walkers,
           people,
@@ -368,8 +594,10 @@ export class AmbientTraffic {
         people++;
       } else {
         const van = a.kind === "van",
-          length = van ? 4.8 : 4.3;
-        const color = a.shuttle ? "#d1af73" : paint[a.id % paint.length];
+          length = modelLength;
+        const color = a.shuttle
+          ? "#d1af73"
+          : paint[Math.abs(a.id) % paint.length];
         const dive = Math.max(-0.045, Math.min(0.045, a.acceleration * 0.007));
         const lean = Math.max(
           -0.055,
@@ -389,7 +617,7 @@ export class AmbientTraffic {
           lean,
         );
         const cabY = van ? 1.41 : 1.18,
-          cabLength = van ? 3.66 : 2.72,
+          cabLength = length * (van ? 0.78 : 0.64),
           cabHeight = van ? 0.98 : 0.6;
         part(
           this.cabins,
@@ -418,7 +646,7 @@ export class AmbientTraffic {
           lean,
         );
         const steer = Math.atan2(a.turnRate * 2.65, Math.max(1.1, a.speed));
-        const blink = Math.floor(seconds * 2.8) % 2 === 0;
+        const indicator = signalling(a, seconds);
         for (let i = 0; i < 2; i++) {
           const side = i === 0 ? -1 : 1;
           part(
@@ -441,7 +669,9 @@ export class AmbientTraffic {
             0.37,
             0.084,
             0.047,
-            a.acceleration < -0.85 ? "#ff503e" : "#9a2925",
+            !a.stall && (a.acceleration < -0.85 || a.speed < 0.14)
+              ? "#ff503e"
+              : "#9a2925",
           );
           part(
             this.lamps,
@@ -452,7 +682,7 @@ export class AmbientTraffic {
             0.085,
             0.066,
             0.047,
-            blink && side * a.turnRate > 0.12 ? "#ffbb46" : "#823e22",
+            side === indicator ? "#ffbb46" : "#823e22",
           );
           for (let j = 0; j < 2; j++)
             part(
@@ -473,6 +703,7 @@ export class AmbientTraffic {
         cars++;
       }
     }
+    this.detailed.end();
     for (const [mesh, parts, pedestrian] of this.batches) {
       const count = parts * (pedestrian ? people : cars);
       mesh.count = count;
@@ -482,7 +713,9 @@ export class AmbientTraffic {
   }
   dispose() {
     this.group.removeFromParent();
-    for (const mesh of this.group.children as InstancedMesh[]) mesh.dispose();
+    this.detailed.dispose();
+    for (const [mesh] of this.batches) mesh.dispose();
+    this.signals.dispose();
     this.bodyShape.dispose();
     this.cabinShape.dispose();
     this.wheelShape.dispose();

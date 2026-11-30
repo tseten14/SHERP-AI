@@ -20,6 +20,9 @@ import { TreeLayer } from "./vegetation";
 import { ScannerView } from "./scanner-view";
 import { Orthophoto } from "./orthophoto";
 import { PerceptionOverlay } from "./perception";
+import { defaultPopulation, type Population } from "./population";
+import { ObservedTraffic } from "./observed-traffic";
+import { emptyTransit, type TransitSnapshot } from "./transit-observations";
 import { AmbientTraffic } from "./ambient-traffic";
 import type { MobileObstacle } from "./mobility-contact";
 import { streetLayers, type StreetLayer } from "./street-inventory";
@@ -242,7 +245,14 @@ export class SceneView {
   private readonly scanner = new ScannerView();
   private mode = "Overview";
   private traffic?: AmbientTraffic;
-  private density: 0 | 1 | 2 = 0;
+  private readonly observed = new ObservedTraffic();
+  private population: Population = defaultPopulation;
+  private populationHour = 14;
+  private observedCount = 0;
+  private observedSampleTime = 0;
+  private focusX = 0;
+  private focusZ = 0;
+  private appliedPopulationHour = 14;
   private elapsed = 0;
   private range = 700;
   private environment: SceneEnvironment = {
@@ -594,13 +604,17 @@ export class SceneView {
     this.groundFinish.setWindow(world.center, world.radius);
     this.terrainContext.setWindow(world.center, world.grid);
     const priorTraffic = shift ? this.traffic : undefined;
-    this.traffic?.dispose();
-    this.traffic?.group.removeFromParent();
+    const previous = this.traffic;
     this.scanner.setWorld(world.colliders);
     this.ortho.setWindow(world.center, world.radius);
     this.traffic = new AmbientTraffic(world);
-    this.traffic.setDensity(this.density);
+    this.observed.setWindow(world.center, world.radius);
+    this.focusX = 0;
+    this.focusZ = 0;
+    this.observedCount = 0;
+    this.updatePopulation();
     if (priorTraffic) this.traffic.continueFrom(priorTraffic);
+    previous?.dispose();
     this.scene.add(this.traffic.group);
     if (this.retiring) this.releaseLandscape(this.retiring);
     this.retiring = undefined;
@@ -772,6 +786,11 @@ export class SceneView {
 
   setEnvironment(options: SceneEnvironment) {
     this.environment = { ...options };
+    this.populationHour = options.hour;
+    if (Math.floor(options.hour) !== this.appliedPopulationHour) {
+      this.appliedPopulationHour = Math.floor(options.hour);
+      this.updatePopulation();
+    }
     this.reality?.weather(options);
     this.capture.setLighting(1.04 - (this.reality?.night.value ?? 0) * 0.95);
     Object.assign(this.scene, {
@@ -789,9 +808,80 @@ export class SceneView {
     this.perception.lines.visible = options.perception;
   }
 
-  setTrafficDensity(density: 0 | 1 | 2) {
-    this.density = density;
-    this.traffic?.setDensity(density);
+  setPopulation(config: Population) {
+    this.population = config;
+    if (!config.enabled) this.setTransit(emptyTransit("unconfigured"));
+    this.applyObserved();
+    this.updatePopulation();
+  }
+  private updatePopulation() {
+    const budget = this.observedCount
+      ? {
+          ...this.population,
+          maxVehicles: Math.max(
+            0,
+            this.population.maxVehicles - this.observedCount,
+          ),
+        }
+      : this.population;
+    this.traffic?.setPopulation(
+      budget,
+      this.populationHour,
+      this.focusX,
+      this.focusZ,
+    );
+  }
+  focusPopulation(x: number, z: number) {
+    if (
+      !this.population.enabled ||
+      Math.hypot(x - this.focusX, z - this.focusZ) <
+        Math.max(55, this.population.radius * 0.32)
+    )
+      return;
+    this.focusX = x;
+    this.focusZ = z;
+    this.updatePopulation();
+  }
+  setTransit(packet: TransitSnapshot) {
+    this.observed.receive(packet);
+    this.applyObserved();
+  }
+  private applyObserved() {
+    this.observedSampleTime = Date.now();
+    const actors = this.observed.sample(
+      this.observedSampleTime,
+      [this.focusX, this.focusZ],
+      this.population.radius,
+      this.population.enabled && this.population.vehicles > 0
+        ? this.population.maxVehicles
+        : 0,
+    );
+    this.traffic?.setObserved(actors);
+    if (this.observedCount !== actors.length) {
+      this.observedCount = actors.length;
+      this.updatePopulation();
+    }
+  }
+  get populationCounts() {
+    const simulated = this.traffic?.counts ?? {
+      vehicles: 0,
+      pedestrians: 0,
+      parked: 0,
+      historical: 0,
+    };
+    return {
+      ...simulated,
+      observed: this.observed.actors.length,
+      feed: this.observed.status,
+      lastUpdate: this.observed.lastUpdate,
+      age:
+        this.observed.lastUpdate === null
+          ? null
+          : Math.max(
+              0,
+              Math.floor((Date.now() - this.observed.lastUpdate) / 1000),
+            ),
+    };
   }
 
   get captureStatus() {
@@ -804,6 +894,7 @@ export class SceneView {
 
   stepTraffic(dt: number, ego?: MobileObstacle) {
     this.elapsed += dt;
+    if (this.population.enabled && this.observed.hasFixes) this.applyObserved();
     this.traffic?.step(dt, ego);
   }
 
@@ -830,17 +921,20 @@ export class SceneView {
       : null;
   }
 
-  setRoute(world: World, points: Coord[]) {
+  setRoute(world: World, points: Coord[], reserveForPlayback: boolean) {
     if (this.course) {
       this.course.removeFromParent();
       this.course.geometry.dispose();
       (this.course.material as THREE.Material).dispose();
       this.course = undefined;
     }
-    if (points.length < 2) return;
     const proj = frame(world.center);
+    const chunks = clipRoute(points.map(proj.toLocal), world.radius);
+    if (this.traffic?.reservePlayback(reserveForPlayback ? chunks : []))
+      this.updatePopulation();
+    if (points.length < 2) return;
     const verts: number[] = [];
-    for (const chunk of clipRoute(points.map(proj.toLocal), world.radius)) {
+    for (const chunk of chunks) {
       const samples: XY[] = [chunk[0]];
       for (let i = 1; i < chunk.length; i++) {
         const [x, z] = samples.at(-1)!,
@@ -952,8 +1046,10 @@ export class SceneView {
       });
   }
 
-  draw() {
+  draw(interpolation = 1) {
     if (this.closed) return;
+    if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 1000)
+      this.applyObserved();
     if (this.pendingMeshes.length) this.uploadMeshes();
     if (this.retiring && !this.pendingMeshes.length) {
       this.releaseLandscape(this.retiring);
@@ -968,7 +1064,13 @@ export class SceneView {
       this.fog.far,
       performance.now(),
     );
-    this.traffic?.refresh();
+    this.traffic?.refresh(
+      interpolation,
+      this.camera.position.x,
+      this.camera.position.z,
+      this.camera.position.y,
+      this.graphics === "Low" || this.scale <= 0.77,
+    );
     const scanActor =
       this.mode === "Drone"
         ? this.drone

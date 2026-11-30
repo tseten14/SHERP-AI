@@ -1,8 +1,44 @@
+import { streetActivity, type StreetUse } from "./street-activity";
+import { crossesClosure } from "./traffic-advisories";
+import {
+  advanceLane,
+  allowedTurn,
+  chooseLane,
+  joinLanes,
+  laneGeometry,
+  positionInLane,
+  type Lane,
+  type TurnRule,
+} from "./ambient-lanes";
 import { bodyDistanceSq, type MobileObstacle } from "./mobility-contact";
 import type { XY } from "./geo";
-import type { Road } from "./geometry";
+import type { Collider, ParkingArea, Road } from "./geometry";
+import { Physics } from "./physics";
+import {
+  expandSidewalks,
+  parkingSites,
+  type ParkingSite,
+  type ContextPoint,
+} from "./population-sites";
+import {
+  activity,
+  fleet,
+  parkingLimit,
+  peopleLimit,
+  seed,
+  vehicleClass,
+  vehicleLimit,
+  type FleetClass,
+  type Population,
+} from "./population";
 
 type Edge = {
+  nearBuilding?: boolean;
+  use?: StreetUse;
+  lane?: Lane;
+  rules?: TurnRule[];
+  entrance?: XY;
+  exit?: XY;
   a: XY;
   b: XY;
   from: string;
@@ -17,8 +53,31 @@ type Edge = {
   level: number;
   speed: number;
   signal: boolean;
+  kind: string;
+  source: string;
+  aadt?: number;
+  freight: number;
+  priority: number;
+  stop: boolean;
+  yield: boolean;
+  turns?: string;
+  roundabout: boolean;
+  sequence: string;
 };
 type Agent = {
+  clearance?: {
+    x: number;
+    z: number;
+    y: number;
+    yaw: number;
+    distance: number;
+    radial: boolean;
+  };
+  laneIndex?: number;
+  laneGoal?: number;
+  laneOffset?: number;
+  nextLaneCheck?: number;
+  indicator?: number;
   id: number;
   edge: Edge;
   along: number;
@@ -31,9 +90,21 @@ type Agent = {
   yaw: number;
   kind: "car" | "van" | "pedestrian";
   parked: boolean;
+  stall: boolean;
+  model?: FleetClass;
+  priorX: number;
+  priorZ: number;
+  priorYaw: number;
+  destination?: string;
+  planned?: { from: Edge; to: Edge | undefined };
+  walk?: { path: Edge[]; index: number; dwell: number };
+  crossingCommitted?: boolean;
+  endedAt?: number;
+  stopSeconds?: number;
+  stopServed?: Edge;
   shuttle?: { path: Edge[]; index: number; dwell: number };
 };
-type Signal = { x: number; z: number; category: string };
+type Signal = ContextPoint;
 export type TrafficDensity = 0 | 1 | 2;
 
 const key = (p: XY, drive: boolean, level: number) =>
@@ -53,40 +124,83 @@ export class TrafficNetwork {
   readonly edges: Edge[] = [];
   private outgoing = new Map<string, Edge[]>();
   private elapsed = 0;
+  private carry = 0;
   private density: TrafficDensity = 0;
   private nextId = 0;
   private readonly shuttlePath: Edge[];
-  constructor(roads: Road[], signals: Signal[]) {
+  private readonly sites: ParkingSite[];
+  private goals = new Map<string, string>();
+  private limits = { cars: 0, walkers: 0, parked: 0 };
+  private signature = "";
+  private hour = 12;
+  private junctions = new Set<string>();
+  private reservations = new Map<string, { id: number; until: number }>();
+  private matchedRoads = 0;
+  private readonly structures?: Physics;
+  private playbackSpace?: Physics;
+  private arrivals: { edge: Edge; along: number; token: string }[] = [];
+  private arrivalCursor = 0;
+  private populationUpdate = 0;
+  private focus?: { x: number; z: number; radius: number };
+  constructor(
+    roads: Road[],
+    signals: Signal[],
+    areas: ParkingArea[] = [],
+    colliders: Collider[] = [],
+    private readonly ground: (x: number, z: number) => number = () => 0,
+  ) {
+    const physics = new Physics(colliders);
+    this.structures = colliders.length ? physics : undefined;
+    this.sites = parkingSites(areas, roads, physics);
+    roads = [...roads, ...expandSidewalks(roads, physics)];
     const controls = new Map<string, Signal[]>();
     for (const signal of signals) {
-      if (!/traffic[_ ]signals?|traffic light/i.test(signal.category)) continue;
+      if (
+        !/traffic[_ ]signals?|traffic light|^stop(?: sign)?$|give.way|yield/i.test(
+          signal.category,
+        )
+      )
+        continue;
       const id = bucket(signal.x, signal.z);
       if (!controls.has(id)) controls.set(id, []);
       controls.get(id)!.push(signal);
     }
-    function signalAt(x: number, z: number) {
+    function controlAt(x: number, z: number) {
+      let nearest: Signal | undefined,
+        best = 8;
       for (const i of [-16, 0, 16])
-        for (const j of [-16, 0, 16])
-          if (
-            controls
-              .get(bucket(x + i, z + j))
-              ?.some((s) => Math.hypot(s.x - x, s.z - z) < 9)
-          )
-            return true;
-      return false;
+        for (const j of [-16, 0, 16]) {
+          for (const s of controls.get(bucket(x + i, z + j)) ?? []) {
+            const distance = Math.hypot(s.x - x, s.z - z);
+            if (distance < best) {
+              best = distance;
+              nearest = s;
+            }
+          }
+        }
+      return nearest?.category ?? "";
     }
+    const activityAt = streetActivity(signals);
+    const contexts = new Map<string, StreetUse | undefined>();
     const seen = new Set<string>();
     for (const road of roads) {
+      if (road.ambientClosed) continue;
       if (
         !road.drive &&
         !/footway|sidewalk|pedestrian|crossing|path/.test(road.kind ?? "")
       )
         continue;
+      const crossingSignal =
+        road.kind === "crossing" &&
+        road.points.some((point) =>
+          /signal|traffic light/i.test(controlAt(...point)),
+        );
       for (let i = 1; i < road.points.length; i++) {
         for (const reverse of [false, true]) {
           if (road.drive && road.oneway === (reverse ? 1 : -1)) continue;
           const a = road.points[reverse ? i : i - 1],
             b = road.points[reverse ? i - 1 : i];
+          if (road.drive && crossesClosure(a, b, road.closure)) continue;
           const from = key(a, road.drive, road.layer ?? 0),
             to = key(b, road.drive, road.layer ?? 0);
           const id = from + "|" + to,
@@ -95,7 +209,21 @@ export class TrafficNetwork {
           seen.add(id);
           const dx = (b[0] - a[0]) / length,
             dz = (b[1] - a[1]) / length;
+          const control = controlAt(...b),
+            kind = road.kind ?? "";
+          const major = /motorway|trunk|primary|secondary/.test(kind);
+          const lane = road.drive ? laneGeometry(road, reverse) : undefined;
+          const cell =
+            Math.round((a[0] + b[0]) / 80) +
+            "/" +
+            Math.round((a[1] + b[1]) / 80);
+          if (!contexts.has(cell))
+            contexts.set(
+              cell,
+              activityAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2),
+            );
           const edge: Edge = {
+            use: contexts.get(cell),
             a,
             b,
             from,
@@ -105,25 +233,134 @@ export class TrafficNetwork {
             dz,
             drive: road.drive,
             crossing: road.kind === "crossing",
-            offset:
-              road.drive && (road.lanes ?? 0) >= 2
-                ? Math.min(1.6, (road.width ?? 6) / 4)
-                : 0,
+            offset: lane?.outside ?? 0,
+            lane,
+            rules: road.rules,
             deck: road.deck ?? 0,
             level: road.layer ?? 0,
-            signal: road.drive && signalAt(...b),
+            kind,
+            sequence: (road.id ?? id) + "/" + (i - 1) + "/" + Number(reverse),
+            source: road.id ?? "",
+            aadt: road.aadt,
+            freight:
+              road.aadt != null && road.commercial != null
+                ? Math.min(
+                    0.5,
+                    Math.max(0, road.commercial / Math.max(1, road.aadt)),
+                  )
+                : major
+                  ? 0.09
+                  : 0.018,
+            priority: /motorway|trunk/.test(kind)
+              ? 4
+              : /primary/.test(kind)
+                ? 3
+                : /secondary|tertiary/.test(kind)
+                  ? 2
+                  : 1,
+            signal:
+              (road.layer ?? 0) === 0 &&
+              (crossingSignal ||
+                (road.drive && /signal|traffic light/i.test(control))),
+            stop: road.drive && /^stop(?: sign)?$/i.test(control),
+            yield: road.drive && /give.way|yield/i.test(control),
+            roundabout: !!road.roundabout,
+            turns:
+              road.oneway && (reverse ? i === 1 : i === road.points.length - 1)
+                ? road.turns
+                : undefined,
             speed: road.drive
-              ? /motorway|trunk/.test(road.kind ?? "")
-                ? 18
-                : 8.5
+              ? (road.speedLimit ??
+                (/motorway|trunk/.test(kind)
+                  ? 21
+                  : major
+                    ? 11.2
+                    : /service|living_street/.test(kind)
+                      ? 4.5
+                      : 8.5))
               : 1.3,
           };
+          if (this.structures) {
+            const x = (a[0] + b[0]) / 2,
+              z = (a[1] + b[1]) / 2;
+            // One spatial query rejects distant buildings for the lifetime of this edge.
+            edge.nearBuilding = physics.blocked(
+              x,
+              z,
+              -Infinity,
+              Infinity,
+              length / 2 + Math.abs(edge.offset) + 10,
+            );
+            if (edge.nearBuilding) {
+              const availableLanes = edge.lane?.count ?? 1;
+              let passable = false;
+              for (let l = 0; l < availableLanes && !passable; l++) {
+                const off = edge.offset - l * (edge.lane?.width ?? 0);
+                const px = x - dz * off,
+                  pz = z + dx * off,
+                  floor = this.ground(px, pz) + edge.deck + 0.12;
+                if (
+                  !physics.blocked(
+                    px,
+                    pz,
+                    floor,
+                    floor + (edge.drive ? 1.2 : 1.7),
+                    edge.drive ? 0.41 : 0.25,
+                  )
+                )
+                  passable = true;
+              }
+              if (!passable) continue;
+            }
+          }
           this.edges.push(edge);
           if (!this.outgoing.has(from)) this.outgoing.set(from, []);
           this.outgoing.get(from)!.push(edge);
         }
       }
     }
+    joinLanes(this.edges, this.outgoing);
+    const walkNodes = new Map<string, Edge[]>();
+    for (const e of this.edges.filter((e) => !e.drive)) {
+      const b = bucket(...e.a);
+      if (!walkNodes.has(b)) walkNodes.set(b, []);
+      walkNodes.get(b)!.push(e);
+    }
+    for (const obj of signals) {
+      if (
+        !/entrance|bus.stop|station|shop|retail|school|university|cafe|restaurant|office|hospital|library|parking|college|supermarket|playground/.test(
+          obj.category.toLowerCase(),
+        )
+      )
+        continue;
+      let closest: Edge | undefined,
+        best = 30;
+      for (let i = -32; i <= 32; i += 16)
+        for (let j = -32; j <= 32; j += 16)
+          for (const e of walkNodes.get(bucket(obj.x + i, obj.z + j)) ?? []) {
+            const d = Math.hypot(obj.x - e.a[0], obj.z - e.a[1]);
+            if (d < best) {
+              best = d;
+              closest = e;
+            }
+          }
+      if (closest) this.goals.set(closest.from, obj.category);
+    }
+    const degrees = new Map<string, Set<string>>();
+    for (const e of this.edges.filter((e) => e.drive)) {
+      for (const [a, b] of [
+        [e.from, e.to],
+        [e.to, e.from],
+      ]) {
+        if (!degrees.has(a)) degrees.set(a, new Set());
+        degrees.get(a)!.add(b);
+      }
+    }
+    for (const [node, neighbors] of degrees)
+      if (neighbors.size >= 3) this.junctions.add(node);
+    this.matchedRoads = new Set(
+      this.edges.filter((e) => e.drive && e.aadt != null).map((e) => e.source),
+    ).size;
     this.shuttlePath = this.planShuttle(signals);
   }
   // A scenario shuttle connects two mapped bus stops via directed road edges.
@@ -154,7 +391,13 @@ export class TrafficNetwork {
       const queue = [origin];
       for (let i = 0; i < queue.length; i++) {
         for (const edge of this.outgoing.get(queue[i]) ?? []) {
-          if (edge.to === origin || previous.has(edge.to)) continue;
+          const approach = previous.get(queue[i]);
+          if (
+            edge.to === origin ||
+            previous.has(edge.to) ||
+            (approach && !allowedTurn(approach, edge, "bus"))
+          )
+            continue;
           previous.set(edge.to, edge);
           queue.push(edge.to);
           if (
@@ -174,10 +417,19 @@ export class TrafficNetwork {
   get seconds() {
     return this.elapsed;
   }
+  setSeconds(seconds: number) {
+    if (!Number.isFinite(seconds)) return;
+    this.elapsed = Math.max(0, seconds);
+    this.carry = 0;
+    this.populationUpdate = this.elapsed;
+    this.reservations.clear();
+  }
   setDensity(density: TrafficDensity) {
-    if (density === this.density) return;
+    if (density === this.density && !this.signature) return;
+    this.signature = "";
+    this.focus = undefined;
     this.density = density;
-    this.elapsed = 0;
+    this.limits = { cars: density * 14, walkers: density * 10, parked: 0 };
     this.actors.length = 0;
     const used = new Set<string>();
     if (density && this.shuttlePath.length) {
@@ -185,6 +437,11 @@ export class TrafficNetwork {
       this.actors.push({
         id: 0,
         kind: "van",
+        model: "bus",
+        stall: false,
+        priorX: first.a[0],
+        priorZ: first.a[1],
+        priorYaw: Math.atan2(first.dx, -first.dz),
         edge: first,
         along: 0,
         distance: 0,
@@ -197,7 +454,9 @@ export class TrafficNetwork {
         parked: false,
         shuttle: { path: this.shuttlePath, index: 0, dwell: 6 },
       });
-      used.add([first.from, first.to].sort().join("|"));
+      if (this.bodyFits(this.actors[0]))
+        used.add([first.from, first.to].sort().join("|"));
+      else this.actors.pop();
     }
     for (const drive of [true, false]) {
       const count = density * (drive ? 14 : 10);
@@ -230,6 +489,11 @@ export class TrafficNetwork {
         const actor: Agent = {
           id,
           edge: e,
+          stall: false,
+          priorX: x,
+          priorZ: z,
+          priorYaw: Math.atan2(e.dx, -e.dz),
+          model: drive ? "sedan" : undefined,
           along,
           distance: 0,
           acceleration: 0,
@@ -242,14 +506,429 @@ export class TrafficNetwork {
           parked: false,
         };
         this.position(actor);
+        actor.priorX = actor.x;
+        actor.priorZ = actor.z;
+        if (!this.bodyFits(actor)) continue;
         this.actors.push(actor);
         seeded++;
       }
     }
   }
+  /** Regional demand seeds a repeatable scenario. AADT weights the share of vehicles
+   * using each mapped section; it never supplies live occupancy or a measured speed. */
+  setPopulation(config: Population, hour: number, focusX = 0, focusZ = 0) {
+    const center: XY = [focusX, focusZ];
+    const radius = Math.max(0, config.radius);
+    this.focus = { x: focusX, z: focusZ, radius };
+    const time = activity(hour, config.day);
+    this.hour = hour;
+    // Refresh only when the density regime, controls or geographic focus change.
+    const cell = Math.max(45, radius * 0.2);
+    const signature = [
+      config.enabled,
+      config.vehicles,
+      config.pedestrians,
+      config.parking,
+      radius,
+      config.maxVehicles,
+      config.maxPeople,
+      config.day,
+      time.drive,
+      time.walk,
+      Math.floor(focusX / cell),
+      Math.floor(focusZ / cell),
+    ].join("/");
+    if (signature === this.signature) return;
+    this.signature = signature;
+    this.density = config.enabled ? 1 : 0;
+    if (!config.enabled) {
+      this.actors.length = 0;
+      this.limits = { cars: 0, walkers: 0, parked: 0 };
+      this.reservations.clear();
+      this.arrivals = [];
+      return;
+    }
+    const candidates: {
+      edge: Edge;
+      along: number;
+      score: number;
+      distance: number;
+      token: string;
+    }[] = [];
+    let drivableMetres = 0,
+      walkMetres = 0;
+    for (const e of this.edges) {
+      const length = e.length;
+      const dx = focusX - e.a[0],
+        dz = focusZ - e.a[1],
+        t = Math.min(length, Math.max(0, dx * e.dx + dz * e.dz));
+      const d = Math.hypot(
+        e.a[0] + e.dx * t - focusX,
+        e.a[1] + e.dz * t - focusZ,
+      );
+      if (d > radius || length < (e.drive ? 4 : 2)) continue;
+      const footDemand =
+        e.use === "industrial"
+          ? 0.45
+          : e.use === "campus" || e.use === "commercial"
+            ? 1.5
+            : e.use === "park"
+              ? 1.15
+              : 1;
+      const volume = e.aadt
+        ? Math.max(0.55, Math.min(4, Math.sqrt(e.aadt / 4500)))
+        : [0, 0.65, 1.25, 2, 2.8][e.priority];
+      if (e.drive) drivableMetres += Math.min(length, 2 * radius) * volume;
+      else
+        walkMetres +=
+          Math.min(length, 2 * radius) *
+          footDemand *
+          (this.goals.has(e.to) ? 1.6 : 1);
+      const slots = Math.max(
+        1,
+        Math.min(24, Math.floor(length / (e.drive ? 25 : 15))),
+      );
+      for (let i = 0; i < slots; i++) {
+        const token = e.sequence + "/" + i;
+        const along = (length * (i + 0.25 + 0.5 * seed(token + "s"))) / slots;
+        const localDistance = Math.hypot(
+          e.a[0] + along * e.dx - center[0],
+          e.a[1] + along * e.dz - center[1],
+        );
+        if (localDistance > radius) continue;
+        // Weighted deterministic sampling favors nearby active streets and walking destinations.
+        const weight =
+          (e.drive ? volume : footDemand * (this.goals.has(e.to) ? 2 : 1)) /
+          (1 + 4 * (localDistance / Math.max(1, radius)) ** 2);
+        candidates.push({
+          edge: e,
+          along,
+          distance: localDistance,
+          score: -Math.log(0.0001 + 0.9999 * seed(token + "d")) / weight,
+          token,
+        });
+      }
+    }
+    const vcap = Math.min(
+      vehicleLimit,
+      Math.max(0, Math.floor(config.maxVehicles)),
+    );
+    const sites = this.sites.filter(
+      (s) => Math.hypot(s.x - focusX, s.z - focusZ) <= radius,
+    );
+    const parked = Math.min(
+      vcap,
+      parkingLimit,
+      sites.length,
+      Math.round(
+        config.parking * time.park * Math.min(22, sites.length * 0.44),
+      ),
+    );
+    const cars = Math.max(
+      0,
+      Math.min(
+        vcap - parked,
+        Math.round(
+          config.vehicles * time.drive * Math.min(60, drivableMetres / 115),
+        ),
+      ),
+    );
+    const walkers = Math.max(
+      0,
+      Math.min(
+        peopleLimit,
+        Math.floor(config.maxPeople),
+        Math.round(
+          config.pedestrians * time.walk * Math.min(60, walkMetres / 115),
+        ),
+      ),
+    );
+    this.limits = { cars, walkers, parked };
+    let vehicles = 0,
+      people = 0,
+      occupied = 0;
+    for (let i = 0; i < this.actors.length;) {
+      const a = this.actors[i];
+      const admit =
+        Math.hypot(a.x - focusX, a.z - focusZ) <= radius * 1.1 &&
+        (a.stall
+          ? occupied < parked
+          : a.edge.drive
+            ? vehicles < cars
+            : people < walkers);
+      if (!admit) {
+        this.actors.splice(i, 1);
+        continue;
+      }
+      if (a.stall) occupied++;
+      else if (a.edge.drive) vehicles++;
+      else people++;
+      i++;
+    }
+    this.nextId = Math.max(this.nextId, ...this.actors.map((a) => a.id + 1), 0);
+    if (
+      cars > vehicles &&
+      this.shuttlePath.length &&
+      !this.actors.some((a) => a.shuttle)
+    ) {
+      const e = this.shuttlePath[0];
+      if (
+        Math.hypot(e.a[0] - focusX, e.a[1] - focusZ) <= radius &&
+        this.spaceFree(...e.a, 8, e.deck)
+      ) {
+        const bus = this.createActor(e, 0, "bus");
+        bus.shuttle = { path: this.shuttlePath, index: 0, dwell: 6 };
+        bus.destination = "mapped bus stop";
+        if (this.bodyFits(bus)) {
+          this.actors.push(bus);
+          vehicles++;
+        }
+      }
+    }
+    candidates.sort((a, b) => a.score - b.score);
+    this.arrivals = candidates.filter(
+      (c) =>
+        !c.edge.drive ||
+        (this.outgoing.get(c.edge.to) ?? []).some(
+          (next) => next.to !== c.edge.from,
+        ),
+    );
+    // In a fresh scene reserve some of the budget for the streets and paths at the
+    // point of interest. Keep the remainder distributed across the larger window.
+    const local = candidates.filter(
+      (c) => c.distance < (c.edge.drive ? 105 : 66),
+    );
+    const ranked =
+      this.actors.length <= 1 ? [...local, ...candidates] : candidates;
+    for (let i = 0; i < ranked.length; i++) {
+      const c = ranked[i],
+        e = c.edge;
+      if (
+        ranked !== candidates &&
+        i < local.length &&
+        (e.drive
+          ? vehicles >= Math.ceil(cars * 0.46)
+          : people >= Math.ceil(walkers * 0.44))
+      )
+        continue;
+      if (e.drive ? vehicles >= cars : people >= walkers) continue;
+      const model = e.drive
+        ? vehicleClass(
+            e.kind,
+            e.freight,
+            seed(c.token + "f"),
+            e.priority < 4,
+            e.use,
+          )
+        : undefined;
+      // Articulated vehicles require a sufficiently long segment outside local service approaches.
+      const fit = model === "semi" && e.length < 26 ? "truck" : model;
+      const actor = this.createActor(e, c.along, fit);
+      if (
+        !this.spaceFree(
+          actor.x,
+          actor.z,
+          fit ? fleet[fit][0] * 0.5 + 3 : 0.95,
+          e.deck,
+        )
+      )
+        continue;
+      if (!e.drive) {
+        this.assignWalk(actor);
+        actor.crossingCommitted = e.crossing && c.along > 1;
+      }
+      if (
+        !e.signal &&
+        !e.stop &&
+        !e.crossing &&
+        !this.junctions.has(e.to) &&
+        e.length - c.along > 16
+      )
+        actor.speed = e.drive ? Math.min(5, e.speed * 0.45) : 0.75;
+      if (!this.bodyFits(actor)) continue;
+      this.actors.push(actor);
+      if (e.drive) vehicles++;
+      else people++;
+      if (vehicles === cars && people === walkers) break;
+    }
+    sites.sort((a, b) => seed(a.id) - seed(b.id));
+    for (const site of sites) {
+      if (occupied >= parked) break;
+      if (
+        this.actors.some((a) => a.stall && a.edge.sequence === site.id) ||
+        !this.spaceFree(site.x, site.z, 3.6, site.deck)
+      )
+        continue;
+      const a: XY = [site.x, site.z],
+        b: XY = [site.x + site.dx, site.z + site.dz];
+      const e: Edge = {
+        a,
+        b,
+        from: site.id,
+        to: site.id,
+        length: 1,
+        dx: site.dx,
+        dz: site.dz,
+        drive: true,
+        crossing: false,
+        offset: 0,
+        deck: site.deck,
+        level: 0,
+        speed: 0,
+        signal: false,
+        stop: false,
+        yield: false,
+        kind: "parking",
+        source: site.source,
+        freight: 0,
+        priority: 0,
+        roundabout: false,
+        sequence: site.id,
+      };
+      const draw = seed(site.id + "p"),
+        model =
+          draw < 0.16
+            ? "electric"
+            : draw < 0.36
+              ? "hatchback"
+              : draw < 0.62
+                ? "suv"
+                : "sedan";
+      const actor = this.createActor(e, 0, model);
+      actor.parked = true;
+      actor.stall = true;
+      actor.destination = site.source;
+      if (!this.bodyFits(actor)) continue;
+      this.actors.push(actor);
+      occupied++;
+    }
+  }
+
+  private spaceFree(x: number, z: number, clearance: number, deck: number) {
+    return !this.actors.some(
+      (a) =>
+        Math.abs(a.edge.deck - deck) < 2 &&
+        Math.hypot(a.x - x, a.z - z) <
+          clearance + (a.model ? fleet[a.model][0] * 0.5 : 0.35),
+    );
+  }
+  private createActor(e: Edge, along: number, model?: FleetClass): Agent {
+    const id = this.nextId++,
+      yaw = Math.atan2(e.dx, -e.dz);
+    const actor: Agent = {
+      id,
+      edge: e,
+      along,
+      model,
+      kind: !e.drive
+        ? "pedestrian"
+        : model && ["bus", "truck", "semi", "van", "service"].includes(model)
+          ? "van"
+          : "car",
+      parked: false,
+      stall: false,
+      speed: 0,
+      distance: 0,
+      acceleration: 0,
+      turnRate: 0,
+      x: 0,
+      z: 0,
+      yaw,
+      priorX: 0,
+      priorZ: 0,
+      priorYaw: yaw,
+    };
+    if (
+      model &&
+      e.lane &&
+      e.lane.count > 1 &&
+      !e.turns &&
+      !["semi", "truck", "bus", "service"].includes(model)
+    ) {
+      actor.laneGoal = Math.min(
+        e.lane.count - 1,
+        Math.floor(seed(e.sequence + "/" + along) * e.lane.count),
+      );
+      actor.laneIndex = actor.laneGoal;
+    }
+    advanceLane(actor, 0);
+    this.position(actor);
+    actor.priorX = actor.x;
+    actor.priorZ = actor.z;
+    return actor;
+  }
+
+  private assignWalk(actor: Agent) {
+    if (!this.goals.size) return;
+    const origin = actor.edge.to,
+      prior = new Map<string, Edge>(),
+      queue = [origin];
+    const destinations: { at: string; category: string; score: number }[] = [];
+    for (let i = 0; i < queue.length && i < 160; i++) {
+      const key = queue[i],
+        category = this.goals.get(key);
+      if (category && i > 0) {
+        const dayUse = /school|college|office|library|university/.test(
+            category,
+          ),
+          night = this.hour < 6 || this.hour >= 21;
+        destinations.push({
+          at: key,
+          category,
+          score:
+            seed(actor.id + "/" + Math.floor(actor.distance / 20) + "/" + key) *
+            (dayUse && night ? 0.25 : 1),
+        });
+      }
+      for (const e of this.outgoing.get(key) ?? [])
+        if (!e.drive && e.to !== origin && !prior.has(e.to)) {
+          prior.set(e.to, e);
+          queue.push(e.to);
+        }
+    }
+    destinations.sort((a, b) => b.score - a.score);
+    const chosen = destinations[0];
+    if (!chosen) return;
+    const reversed: Edge[] = [];
+    let at = chosen.at;
+    while (at !== origin) {
+      const edge = prior.get(at);
+      if (!edge) return;
+      reversed.push(edge);
+      at = edge.from;
+    }
+    actor.walk = {
+      path: [actor.edge, ...reversed.reverse()],
+      index: 0,
+      dwell: 0,
+    };
+    actor.destination = chosen.category;
+  }
+  get summary() {
+    const classes = new Set<FleetClass>();
+    let moving = 0,
+      people = 0,
+      parked = 0;
+    for (const a of this.actors) {
+      if (a.model) classes.add(a.model);
+      if (a.stall) parked++;
+      else if (a.edge.drive) moving++;
+      else people++;
+    }
+    return {
+      moving,
+      people,
+      parked,
+      classes: [...classes],
+      matchedRoads: this.matchedRoads,
+    };
+  }
+
   /** Rebind agents on shared directed geometry when a streamed scene changes its local origin. */
   continueFrom(old: TrafficNetwork, rebase: (x: number, z: number) => XY) {
-    if (!this.density || !old.actors.length) return;
+    this.elapsed = old.elapsed;
+    this.carry = old.carry;
+    if (!old.actors.length || !this.actors.length) return;
     const seeded = this.actors.splice(0);
     const byEndpoints = new Map(
       this.edges.map((e) => [e.from + "|" + e.to, e]),
@@ -269,7 +948,22 @@ export class TrafficNetwork {
     };
     this.nextId = Math.max(old.nextId, ...old.actors.map((a) => a.id + 1));
     this.elapsed = old.elapsed;
+    let retainedCars = 0,
+      retainedPeople = 0;
     for (const prior of old.actors) {
+      if (
+        prior.stall ||
+        (prior.edge.drive
+          ? retainedCars >= this.limits.cars
+          : retainedPeople >= this.limits.walkers)
+      )
+        continue;
+      const [x, z] = rebase(prior.x, prior.z);
+      if (
+        this.focus &&
+        Math.hypot(x - this.focus.x, z - this.focus.z) > this.focus.radius * 1.1
+      )
+        continue;
       const edge = match(prior.edge);
       if (!edge) continue;
       let shuttle: Agent["shuttle"];
@@ -280,24 +974,47 @@ export class TrafficNetwork {
       }
       const actor = {
         ...prior,
+        planned: undefined,
+        clearance: undefined,
         edge,
         shuttle,
+        walk: undefined,
+        stopServed: prior.stopServed === prior.edge ? edge : undefined,
+        priorX: rebase(prior.priorX, prior.priorZ)[0],
+        priorZ: rebase(prior.priorX, prior.priorZ)[1],
         along: Math.min(
           edge.length,
           (prior.along * edge.length) / prior.edge.length,
         ),
       };
       this.position(actor);
+      if (!this.bodyFits(actor)) continue;
+      if (!actor.edge.drive && prior.walk) {
+        const path = prior.walk.path.map(match);
+        if (path.every(Boolean))
+          Object.assign(actor, { walk: { ...prior.walk, path } });
+        else this.assignWalk(actor);
+      }
+      if (actor.edge.drive) retainedCars++;
+      else retainedPeople++;
       this.actors.push(actor);
     }
     // Only seed newly admitted geometry. Repeatedly streaming the same street
     // must not spawn another set behind the actors that already moved along it.
     const sharedEdges = new Set(old.edges.map(match));
-    const limits = { cars: this.density * 14, walkers: this.density * 10 };
+    const limits = this.limits;
     let cars = this.actors.filter((a) => a.edge.drive).length;
     let walkers = this.actors.length - cars;
     for (const actor of seeded) {
-      if (sharedEdges.has(actor.edge)) continue;
+      if (actor.stall) {
+        const previous = old.actors.find(
+          (a) => a.stall && a.edge.sequence === actor.edge.sequence,
+        );
+        actor.id = previous?.id ?? this.nextId++;
+        this.actors.push(actor);
+        continue;
+      }
+      if (!this.signature && sharedEdges.has(actor.edge)) continue;
       if (actor.edge.drive ? cars >= limits.cars : walkers >= limits.walkers)
         continue;
       if (actor.shuttle && this.actors.some((a) => a.shuttle)) continue;
@@ -317,74 +1034,366 @@ export class TrafficNetwork {
     }
   }
 
+  private nextConnection(actor: Agent): Edge | undefined {
+    const e = actor.edge;
+    const adjacent = this.outgoing.get(e.to) ?? [];
+    let choices = adjacent.filter((next) => next.to !== e.from);
+    if (!choices.length && !e.drive) choices = adjacent;
+    if (e.rules?.length)
+      choices = choices.filter((next) => allowedTurn(e, next, actor.model));
+    if (e.turns && choices.length) {
+      const fields = e.turns.split("|");
+      const field =
+        fields.length === e.lane?.count
+          ? fields[fields.length - 1 - Math.round(actor.laneIndex ?? 0)]
+          : e.turns;
+      const allowed = (field ?? "").split(/[;|]/);
+      choices = choices.filter((next) => {
+        const angle = Math.atan2(
+          e.dx * next.dz - e.dz * next.dx,
+          e.dx * next.dx + e.dz * next.dz,
+        );
+        return (
+          allowed.includes("none") ||
+          allowed.includes("") ||
+          allowed.includes(
+            Math.abs(angle) < 0.48 ? "through" : angle < 0 ? "left" : "right",
+          ) ||
+          (allowed.includes(angle < 0 ? "slight_left" : "slight_right") &&
+            Math.abs(angle) < 0.85)
+        );
+      });
+    }
+    if (actor.model === "semi" && choices.some((next) => next.priority >= 2))
+      choices = choices.filter((next) => next.priority >= 2);
+    return choices[
+      (actor.id + Math.floor(actor.distance / 70)) % choices.length
+    ];
+  }
+
+  /** A fixed route replay occupies a predetermined strip of the road. Keep
+   * adjacent lanes and other decks available to independent scenario traffic. */
+  reservePlayback(space?: Physics) {
+    if (!space && !this.playbackSpace) return;
+    this.playbackSpace = space;
+    this.signature = "";
+    for (let i = this.actors.length - 1; i >= 0; i--) {
+      const actor = this.actors[i];
+      actor.clearance = undefined;
+      if (!this.bodyFits(actor)) this.actors.splice(i, 1);
+    }
+  }
+  private bodyFits(a: Agent) {
+    const structures =
+      a.edge.nearBuilding || a.stall ? this.structures : undefined;
+    const replay = this.playbackSpace;
+    if (!structures && !replay) return true;
+    const y = this.ground(a.x, a.z) + a.edge.deck + 0.12;
+    const height = a.model ? fleet[a.model][2] : 1.83;
+    const length = this.halfLength(a),
+      r = a.model ? fleet[a.model][1] / 2 : 0.3;
+    const cached = a.clearance;
+    if (cached && Math.abs(y - cached.y) < 0.25) {
+      const rotation = cached.radial
+        ? 0
+        : length *
+          Math.abs(
+            Math.atan2(
+              Math.sin(a.yaw - cached.yaw),
+              Math.cos(a.yaw - cached.yaw),
+            ),
+          );
+      if (
+        Math.hypot(a.x - cached.x, a.z - cached.z) + rotation <
+        cached.distance
+      )
+        return true;
+    }
+    // Certify a buffered disc first. Along open stretches a heading change does not
+    // invalidate it, and several metres of travel can reuse one building query.
+    const blocked = (x: number, z: number, radius: number) =>
+      structures?.blocked(x, z, y - 0.26, y + height + 0.26, radius) ||
+      replay?.blocked(x, z, a.edge.deck, a.edge.deck + height, radius);
+    const radial = !blocked(a.x, a.z, length + 2);
+    if (!radial) {
+      const end = Math.max(0, length - r),
+        n = Math.max(1, Math.ceil((2 * end) / 0.65));
+      const sin = Math.sin(a.yaw),
+        cos = Math.cos(a.yaw);
+      for (let i = 0; i <= n; i++) {
+        const d = -end + (2 * end * i) / n;
+        if (blocked(a.x + d * sin, a.z - d * cos, r + 0.29)) return false;
+      }
+    }
+    a.clearance = {
+      x: a.x,
+      z: a.z,
+      y,
+      yaw: a.yaw,
+      distance: radial ? 1.95 : 0.15,
+      radial,
+    };
+    return true;
+  }
+  private halfLength(actor: Agent) {
+    return actor.model
+      ? fleet[actor.model][0] / 2
+      : actor.edge.drive
+        ? 2.25
+        : 0.3;
+  }
   private position(actor: Agent) {
     const e = actor.edge;
-    // Fade the illustrative lane offset at shared nodes for continuity through turns.
+    if (e.drive) {
+      positionInLane(actor);
+      return;
+    }
+    // Opposing walkers converge at mapped crossing and path junctions.
     const offset =
       (actor.kind === "pedestrian" && !e.crossing ? 0.29 : e.offset) *
       Math.min(1, actor.along / 5, (e.length - actor.along) / 5);
     actor.x = e.a[0] + e.dx * actor.along - e.dz * offset;
     actor.z = e.a[1] + e.dz * actor.along + e.dx * offset;
   }
-  step(dt: number, ego?: MobileObstacle) {
-    if (!this.actors.length || dt <= 0) return;
+  step(
+    dt: number,
+    ego?: MobileObstacle,
+    buses: readonly { x: number; z: number; speed: number; yaw: number }[] = [],
+  ) {
+    if (!Number.isFinite(dt) || dt <= 0) return;
+    const tick = 1 / 60;
+    this.carry += Math.min(dt, 0.5);
+    while (this.carry >= tick - 1e-9) {
+      this.carry = Math.max(0, this.carry - tick);
+      this.advance(tick, ego, buses);
+    }
+  }
+  private advance(
+    dt: number,
+    ego: MobileObstacle | undefined,
+    buses: readonly { x: number; z: number; speed: number; yaw: number }[],
+  ) {
     this.elapsed += dt;
+    if (!this.actors.length) return;
+    const requests = this.junctions.size
+      ? new Map<string, { actor: Agent; score: number }>()
+      : undefined;
+    for (const [node, r] of this.reservations)
+      if (r.until <= this.elapsed) this.reservations.delete(node);
+    for (const a of this.actors) {
+      const e = a.edge;
+      a.priorX = a.x;
+      a.priorZ = a.z;
+      a.priorYaw = a.yaw;
+      if (!e.drive || a.parked) continue;
+      const remaining = e.length - a.along;
+      if (
+        e.stop &&
+        a.stopServed !== e &&
+        remaining <= this.halfLength(a) + 1.8 &&
+        a.speed < 0.25
+      ) {
+        a.stopSeconds = (a.stopSeconds ?? 0) + dt;
+        if (a.stopSeconds >= 0.9) a.stopServed = e;
+      }
+      if (
+        !requests ||
+        remaining >
+          Math.max(17, (a.speed * a.speed) / 7 + this.halfLength(a) + 1) ||
+        !this.junctions.has(e.to) ||
+        this.reservations.has(e.to) ||
+        (e.stop && a.stopServed !== e) ||
+        (e.signal && signalAspect(this.elapsed, e.dx, e.dz) !== "green")
+      )
+        continue;
+      const score =
+        (e.roundabout ? 4 : e.yield ? 0 : e.priority) * 1.2 -
+        remaining / Math.max(2, a.speed) +
+        Math.min(8, a.stopSeconds ?? 0);
+      const contender = requests.get(e.to);
+      if (
+        !contender ||
+        score > contender.score ||
+        (score === contender.score && a.id < contender.actor.id)
+      )
+        requests.set(e.to, { actor: a, score });
+    }
+    if (requests)
+      for (const [node, { actor }] of requests)
+        this.reservations.set(node, {
+          id: actor.id,
+          until: this.elapsed + 2.5,
+        });
+
+    // The broad phase keeps the following and crosswalk rules local as density grows.
+    const grid =
+      this.actors.length > 55 ? new Map<number, Agent[]>() : undefined;
+    const gridId = (x: number, z: number) =>
+      Math.floor(x / 40) * 65537 + Math.floor(z / 40);
+    if (grid)
+      for (const a of this.actors) {
+        const k = gridId(a.x, a.z),
+          group = grid.get(k);
+        if (group) group.push(a);
+        else grid.set(k, [a]);
+      }
     const targets = this.actors.map((actor) => {
       const e = actor.edge;
       if (actor.parked) return 0;
+      if (actor.walk && actor.walk.dwell > 0) {
+        actor.walk.dwell -= dt;
+        if (actor.walk.dwell <= 0) {
+          actor.walk = undefined;
+          actor.destination = undefined;
+          this.assignWalk(actor);
+        }
+        return 0;
+      }
       if (actor.shuttle && actor.shuttle.dwell > 0) {
         actor.shuttle.dwell -= dt;
         return 0;
       }
+      const half = this.halfLength(actor),
+        remaining = e.length - actor.along;
+      let following = Infinity;
       let clearance =
         actor.shuttle && actor.shuttle.index === actor.shuttle.path.length - 1
-          ? Math.max(0, e.length - actor.along)
+          ? Math.max(0, remaining)
           : Infinity;
+      if (e.drive) {
+        const red =
+          e.signal && signalAspect(this.elapsed, e.dx, e.dz) !== "green";
+        const hold =
+          (e.stop && actor.stopServed !== e) ||
+          (red && remaining > half + 0.25) ||
+          (this.junctions.has(e.to) &&
+            remaining <=
+              Math.max(17, (actor.speed * actor.speed) / 7 + half + 1) &&
+            this.reservations.get(e.to)?.id !== actor.id &&
+            remaining > half + 0.25);
+        if (hold) clearance = Math.min(clearance, remaining - half - 1);
+      }
       if (
-        e.drive &&
+        e.crossing &&
+        !actor.crossingCommitted &&
         e.signal &&
-        e.length - actor.along > 2 &&
         signalAspect(this.elapsed, e.dx, e.dz) !== "green"
       )
-        clearance = e.length - actor.along - 3;
-      if (e.drive)
-        for (const other of this.actors) {
-          if (actor === other || Math.abs(e.deck - other.edge.deck) > 2)
-            continue;
-          const dx = other.x - actor.x,
-            dz = other.z - actor.z,
-            ahead = dx * e.dx + dz * e.dz;
-          if (ahead <= 0 || ahead > 28 || Math.abs(dx * e.dz - dz * e.dx) > 2.4)
-            continue;
-          if (other.edge.drive || other.edge.crossing)
-            clearance = Math.min(clearance, ahead - 5);
-        }
-      if (!e.drive) {
-        for (const other of this.actors) {
-          if (actor === other || Math.abs(e.deck - other.edge.deck) > 1.5)
-            continue;
-          const dx = other.x - actor.x,
-            dz = other.z - actor.z;
-          const ahead = dx * e.dx + dz * e.dz;
-          if (other.kind === "pedestrian") {
-            // Walkers going opposite ways keep to their side. Limit closing speed in queues.
-            if (
-              other.edge === e &&
-              ahead > 0 &&
-              ahead < 1.5 &&
-              Math.abs(dx * e.dz - dz * e.dx) < 0.5
-            )
-              clearance = Math.min(clearance, Math.max(0, ahead - 0.65) * 0.35);
-          } else if (
-            e.crossing &&
-            other.speed > 1.0 &&
-            ahead > -1 &&
-            ahead < 4 &&
-            Math.abs(dx * e.dz - dz * e.dx) < 2.8
+        clearance = 0;
+      const nearby: Agent[] = grid ? [] : this.actors;
+      if (grid)
+        for (const dx of [-40, 0, 40])
+          for (const dz of [-40, 0, 40]) {
+            const group = grid.get(gridId(actor.x + dx, actor.z + dz));
+            if (group) nearby.push(...group);
+          }
+      if (e.drive) chooseLane(actor, nearby, this.elapsed);
+      for (const other of nearby) {
+        if (
+          other === actor ||
+          e.level !== other.edge.level ||
+          Math.abs(e.deck - other.edge.deck) > 2
+        )
+          continue;
+        const x = other.x - actor.x,
+          z = other.z - actor.z,
+          ahead = x * e.dx + z * e.dz;
+        if (ahead < -2 || ahead > 39) continue;
+        const side = Math.abs(x * e.dz - z * e.dx);
+        if (e.drive) {
+          const crossing =
+            other.edge.crossing && (other.crossingCommitted || other.along > 1);
+          const approachingLane =
+            (x * e.dz - z * e.dx) *
+              (other.edge.dx * e.dz - other.edge.dz * e.dx) <
+            0;
+          const lateralClearance =
+            crossing && approachingLane ? 3.5 : other.edge.drive ? 2.15 : 1.95;
+          if (ahead <= 0 || side > lateralClearance) continue;
+          // Opposing traffic uses the other lane. At nodes the lane ribbon tapers.
+          if (
+            other.edge.drive &&
+            !other.stall &&
+            e.dx * other.edge.dx + e.dz * other.edge.dz < -0.6
           )
-            clearance = 0;
+            continue;
+          if (other.edge.drive || crossing) {
+            const aligned = e.dx * other.edge.dx + e.dz * other.edge.dz;
+            if (other.edge.drive && aligned > 0.72 && !other.stall) {
+              const net = ahead - half - this.halfLength(other);
+              const accel = actor.model ? fleet[actor.model][3] : 1.6;
+              const comfort =
+                actor.model === "semi" || actor.model === "bus" ? 2.0 : 2.8;
+              const closing = actor.speed - other.speed;
+              const headway = 1.15 + (actor.id % 7) * 0.065;
+              const gap =
+                1.5 +
+                Math.max(
+                  0,
+                  actor.speed * headway +
+                    (actor.speed * closing) / (2 * Math.sqrt(accel * comfort)),
+                );
+              const command =
+                accel *
+                (1 -
+                  (actor.speed / e.speed) ** 4 -
+                  (gap / Math.max(0.1, net)) ** 2);
+              following = Math.min(
+                following,
+                Math.max(0, actor.speed + Math.max(-5, command) * dt),
+              );
+              continue;
+            }
+            const gap =
+              half +
+              this.halfLength(other) +
+              0.85 +
+              Math.min(3, actor.speed * 0.28);
+            clearance = Math.min(clearance, ahead - gap);
+          }
+        } else if (
+          !other.edge.drive &&
+          other.edge === e &&
+          ahead > 0 &&
+          ahead < 1.6 &&
+          side < 0.6
+        ) {
+          clearance = Math.min(clearance, Math.max(0, ahead - 0.67) * 0.35);
+        } else if (
+          e.crossing &&
+          !actor.crossingCommitted &&
+          other.edge.drive &&
+          other.speed > 1 &&
+          ahead >= -1 &&
+          ahead < e.length + 1 &&
+          side < 3.5
+        ) {
+          // Wait at the curb. A pedestrian already in the crossing has priority.
+          clearance = 0;
         }
       }
+      if ((e.drive || e.crossing) && e.level === 0)
+        for (const bus of buses) {
+          const dx = bus.x - actor.x,
+            dz = bus.z - actor.z,
+            forward = dx * e.dx + dz * e.dz;
+          if (forward <= 0 || forward > 48) continue;
+          const alignment = Math.abs(
+            e.dx * Math.sin(bus.yaw) - e.dz * Math.cos(bus.yaw),
+          );
+          const lateral = Math.abs(dx * e.dz - dz * e.dx);
+          if (
+            lateral <
+            1.25 +
+              4.1 * Math.sqrt(Math.max(0, 1 - alignment * alignment)) +
+              (e.drive ? 1 : 0.35)
+          ) {
+            clearance = Math.min(
+              clearance,
+              forward - half - 2.25 - 4.1 * alignment,
+            );
+          }
+        }
       if (ego && Math.abs(e.deck - ego.deck) < 2.4) {
         const dx = ego.x - actor.x,
           dz = ego.z - actor.z;
@@ -396,14 +1405,26 @@ export class TrafficNetwork {
         )
           clearance = Math.min(
             clearance,
-            ahead - ego.halfSegment - ego.radius - (e.drive ? 3 : 0.5),
+            ahead -
+              ego.halfSegment -
+              ego.radius -
+              (e.drive ? half + 0.75 : 0.5),
           );
       }
-      return Math.min(e.speed, Math.sqrt(2 * 3.5 * Math.max(0, clearance)));
+      let speed = e.speed;
+      if (!e.drive) speed *= 0.87 + (actor.id % 11) * 0.025;
+      if (e.drive && this.junctions.has(e.to) && remaining < 14)
+        speed = Math.min(speed, 6);
+      return Math.min(
+        speed,
+        following,
+        Math.sqrt(2 * 3.5 * Math.max(0, clearance)),
+      );
     });
     this.actors.forEach((actor, i) => {
+      if (actor.parked || (actor.walk && actor.walk.dwell > 0)) return;
       const target = targets[i],
-        accel = actor.edge.drive ? 2 : 1.3;
+        accel = actor.model ? fleet[actor.model][3] : 1.3;
       const priorSpeed = actor.speed;
       actor.speed += Math.max(
         -5 * dt,
@@ -415,6 +1436,8 @@ export class TrafficNetwork {
         priorX = actor.x,
         priorZ = actor.z;
       actor.along += actor.speed * dt;
+      if (actor.edge.crossing && actor.along > 0.5)
+        actor.crossingCommitted = true;
       while (actor.along >= actor.edge.length) {
         const e = actor.edge;
         if (actor.shuttle) {
@@ -423,6 +1446,7 @@ export class TrafficNetwork {
             actor.along = e.length;
             actor.speed = 0;
             actor.parked = true;
+            actor.endedAt = this.elapsed;
             break;
           }
           actor.shuttle.index++;
@@ -430,17 +1454,66 @@ export class TrafficNetwork {
           actor.edge = next;
           continue;
         }
-        const choices = (this.outgoing.get(e.to) ?? []).filter(
-          (next) => next.to !== e.from,
-        );
-        if (!choices.length) {
+        if (actor.walk) {
+          const next = actor.walk.path[actor.walk.index + 1];
+          if (next) {
+            actor.walk.index++;
+            actor.along -= e.length;
+            actor.crossingCommitted = e.crossing && next.crossing;
+            actor.edge = next;
+            continue;
+          }
+          actor.walk.dwell = 3 + (actor.id % 7);
+          actor.along = e.length;
+          actor.speed = 0;
+          break;
+        }
+        const next =
+          actor.planned?.from === e
+            ? actor.planned.to
+            : this.nextConnection(actor);
+        actor.planned = undefined;
+        actor.stopServed = undefined;
+        actor.stopSeconds = 0;
+        if (this.reservations.get(e.to)?.id === actor.id)
+          this.reservations.set(e.to, {
+            id: actor.id,
+            until: this.elapsed + 1.3,
+          });
+        if (!next) {
           actor.along = e.length;
           actor.speed = 0;
           actor.parked = true;
+          actor.endedAt = this.elapsed;
           break;
         }
         actor.along -= e.length;
-        actor.edge = choices[actor.id % choices.length];
+        actor.edge = next;
+        actor.crossingCommitted = e.crossing && actor.edge.crossing;
+        if (!e.drive && this.signature && this.goals.size && !actor.walk)
+          this.assignWalk(actor);
+      }
+      advanceLane(actor, dt);
+      if (
+        actor.edge.drive &&
+        actor.edge.length - actor.along < Math.max(12, actor.speed * 2.5)
+      ) {
+        const road = actor.edge;
+        if (actor.planned?.from !== road)
+          actor.planned = {
+            from: road,
+            to: actor.shuttle
+              ? actor.shuttle.path[actor.shuttle.index + 1]
+              : this.nextConnection(actor),
+          };
+        const next = actor.planned.to;
+        if (next) {
+          const bend = Math.atan2(
+            road.dx * next.dz - road.dz * next.dx,
+            road.dx * next.dx + road.dz * next.dz,
+          );
+          if (Math.abs(bend) > 0.45) actor.indicator = Math.sign(bend);
+        }
       }
       this.position(actor);
       if (
@@ -454,6 +1527,8 @@ export class TrafficNetwork {
           separation < (ego.radius + (actor.edge.drive ? 2.45 : 0.3)) ** 2 &&
           separation < bodyDistanceSq(priorX, priorZ, ego)
         ) {
+          if (actor.walk && actor.edge !== priorEdge)
+            actor.walk.index = Math.max(0, actor.walk.index - 1);
           if (actor.shuttle && priorShuttleIndex !== undefined)
             actor.shuttle.index = priorShuttleIndex;
           actor.edge = priorEdge;
@@ -464,7 +1539,11 @@ export class TrafficNetwork {
           actor.parked = false;
         }
       }
-      const goal = Math.atan2(actor.edge.dx, -actor.edge.dz);
+      const moved = Math.hypot(actor.x - priorX, actor.z - priorZ);
+      const goal =
+        moved > 0.001
+          ? Math.atan2(actor.x - priorX, priorZ - actor.z)
+          : actor.yaw;
       const delta = Math.atan2(
         Math.sin(goal - actor.yaw),
         Math.cos(goal - actor.yaw),
@@ -474,6 +1553,85 @@ export class TrafficNetwork {
       actor.acceleration = (actor.speed - priorSpeed) / dt;
       actor.distance += Math.hypot(actor.x - priorX, actor.z - priorZ);
       actor.yaw += turn;
+      if (
+        (moved > 0.0001 || Math.abs(turn) > 0.0001) &&
+        !this.bodyFits(actor)
+      ) {
+        // The mapped centerline or corner is incompatible with this body's swept
+        // envelope. End the trip at its last verified position.
+        actor.edge = priorEdge;
+        actor.along = priorAlong;
+        actor.x = priorX;
+        actor.z = priorZ;
+        actor.yaw = actor.priorYaw;
+        actor.distance -= moved;
+        actor.speed = 0;
+        actor.turnRate = 0;
+        actor.acceleration = 0;
+        actor.parked = true;
+        actor.endedAt = this.elapsed;
+      }
     });
+    if (this.signature && this.elapsed >= this.populationUpdate) {
+      this.populationUpdate = this.elapsed + 2;
+      this.recycleTrips(ego);
+    }
+  }
+
+  private recycleTrips(ego?: MobileObstacle) {
+    const focus = this.focus;
+    if (!focus) return;
+    // A completed trip ends at the network boundary. New trips enter away from
+    // the nearby observer, with new identities and a checked gap in their lane.
+    for (let i = this.actors.length - 1; i >= 0; i--) {
+      const a = this.actors[i];
+      if (
+        !a.stall &&
+        a.endedAt !== undefined &&
+        this.elapsed - a.endedAt > (a.shuttle ? 8 : 3)
+      )
+        this.actors.splice(i, 1);
+    }
+    let cars =
+        this.limits.cars -
+        this.actors.filter((a) => a.edge.drive && !a.stall).length,
+      people =
+        this.limits.walkers - this.actors.filter((a) => !a.edge.drive).length;
+    if ((cars <= 0 && people <= 0) || !this.arrivals.length) return;
+    for (
+      let i = 0;
+      i < Math.min(72, this.arrivals.length) && (cars > 0 || people > 0);
+      i++
+    ) {
+      const c = this.arrivals[this.arrivalCursor++ % this.arrivals.length],
+        e = c.edge;
+      if (e.drive ? cars <= 0 : people <= 0 || e.crossing) continue;
+      const x = e.a[0] + e.dx * c.along,
+        z = e.a[1] + e.dz * c.along;
+      const range = Math.hypot(x - focus.x, z - focus.z);
+      if (
+        range < Math.min(65, focus.radius * 0.37) ||
+        range > focus.radius ||
+        (ego && Math.hypot(x - ego.x, z - ego.z) < 16)
+      )
+        continue;
+      const model = e.drive
+        ? vehicleClass(
+            e.kind,
+            e.freight,
+            seed(c.token + "/" + this.nextId),
+            e.priority < 4,
+            e.use,
+          )
+        : undefined;
+      if (!this.spaceFree(x, z, model ? fleet[model][0] / 2 + 2 : 0.95, e.deck))
+        continue;
+      const actor = this.createActor(e, c.along, model);
+      if (!this.bodyFits(actor)) continue;
+      if (!e.drive) this.assignWalk(actor);
+      this.actors.push(actor);
+      if (e.drive) cars--;
+      else people--;
+    }
   }
 }

@@ -1,3 +1,42 @@
+import { fleet, type FleetClass } from "./population";
+import type { Collider } from "./geometry";
+import type { XY } from "./geo";
+import { Physics } from "./physics";
+
+export function playbackCorridor(paths: XY[][]) {
+  const shapes: Collider[] = [];
+  for (const path of paths) {
+    for (let i = 1; i < path.length; i++) {
+      const [ax, az] = path[i - 1],
+        [bx, bz] = path[i];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.01) continue;
+      const dx = (bx - ax) / length,
+        dz = (bz - az) / length;
+      // Mirror the route vehicle's swept contact capsule, including the ends.
+      const x0 = ax - dx * 1.3,
+        z0 = az - dz * 1.3;
+      const x1 = bx + dx * 1.3,
+        z1 = bz + dz * 1.3;
+      const nx = -dz * 1.1,
+        nz = dx * 1.1;
+      shapes.push({
+        rings: [
+          [
+            [x0 + nx, z0 + nz],
+            [x0 - nx, z0 - nz],
+            [x1 - nx, z1 - nz],
+            [x1 + nx, z1 + nz],
+          ],
+        ],
+        bottom: 0.08,
+        top: 1.65,
+      });
+    }
+  }
+  return shapes.length ? new Physics(shapes) : undefined;
+}
+
 /** A horizontal capsule in local metres. Deck is height above the sampled ground. */
 export type MobileObstacle = {
   x: number;
@@ -25,6 +64,7 @@ type MobileActor = {
   z: number;
   yaw: number;
   kind: "car" | "van" | "pedestrian";
+  model?: FleetClass;
   edge: { deck: number };
 };
 export function intersectsTraffic(
@@ -37,23 +77,22 @@ export function intersectsTraffic(
   ground: (x: number, z: number) => number,
 ) {
   for (const actor of actors) {
-    if (
-      Math.abs(actor.x - x) > 4 + radius ||
-      Math.abs(actor.z - z) > 4 + radius
-    )
+    const person = actor.kind === "pedestrian";
+    const shape =
+      fleet[actor.model ?? (actor.kind === "van" ? "van" : "sedan")];
+    const bodyRadius = person ? 0.3 : shape[1] / 2;
+    const reach = (person ? bodyRadius : shape[0] / 2) + radius;
+    if (Math.abs(actor.x - x) > reach || Math.abs(actor.z - z) > reach)
       continue;
     const base = ground(actor.x, actor.z) + actor.edge.deck;
-    const height =
-      actor.kind === "car" ? 1.5 : actor.kind === "van" ? 2.15 : 1.83;
-    if (bottom >= base + height || top <= base) continue;
-    const person = actor.kind === "pedestrian";
+    if (bottom >= base + (person ? 1.83 : shape[2]) || top <= base) continue;
     const distance = bodyDistanceSq(x, z, {
       ...actor,
       deck: actor.edge.deck,
-      radius: person ? 0.3 : 0.92,
-      halfSegment: person ? 0 : actor.kind === "van" ? 1.5 : 1.2,
+      radius: bodyRadius,
+      halfSegment: person ? 0 : Math.max(0, shape[0] / 2 - bodyRadius),
     });
-    if (distance < (radius + (person ? 0.3 : 0.92)) ** 2) return true;
+    if (distance < (radius + bodyRadius) ** 2) return true;
   }
   return false;
 }

@@ -84,7 +84,10 @@ test("control desk inspects mapped features, operates the drone and exports a re
   await expect(inspector.getByText("License", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Exit inspection" }).click();
   await page.getByLabel("Weather", { exact: true }).selectOption("rain");
-  await page.getByLabel("Simulated traffic", { exact: true }).selectOption("2");
+  await page.getByText("Population settings", { exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Moving vehicles", exact: true })
+    .selectOption("2");
   await page.getByLabel("Simulated perception", { exact: true }).check();
   await page.getByRole("button", { name: "Drone", exact: true }).click();
   await page

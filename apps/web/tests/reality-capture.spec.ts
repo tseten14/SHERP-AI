@@ -188,6 +188,11 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
   page,
 }) => {
   test.setTimeout(50000);
+  // Register the failure listener before the first transition into Reality View,
+  // including on machines that choose that profile automatically at startup.
+  await page.addInitScript(() =>
+    localStorage.setItem("sherpai.realworld.graphics", "Balanced"),
+  );
   const asset = "**/realworld/capture/naip.webp";
   await page.route(asset, (r) => r.abort());
   await page.goto("/maps/realworld-simulation");

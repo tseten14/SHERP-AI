@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
+import { Color, InstancedMesh } from "three";
+import { fleet, defaultPopulation } from "../src/features/realworld/population";
+import { AmbientTraffic } from "../src/features/realworld/ambient-traffic";
+import type { World } from "../src/features/realworld/world.worker";
+
+const base = path.join(__dirname, "../public/realworld/mobility");
+test("every fleet class has a local articulated model and a bounded distance mesh", async () => {
+  const sources = JSON.parse(
+    await readFile(path.join(base, "sources.json"), "utf8"),
+  );
+  const far = JSON.parse(
+    await readFile(path.join(base, "distance.gltf"), "utf8"),
+  );
+  expect(far.meshes.map((m: { name: string }) => m.name).sort()).toEqual(
+    Object.keys(fleet).sort(),
+  );
+  for (const m of far.meshes) {
+    expect(m.primitives).toHaveLength(1);
+    expect(
+      far.accessors[m.primitives[0].indices].count / 3,
+    ).toBeLessThanOrEqual(640);
+  }
+  for (const model of [
+    ...Object.keys(fleet),
+    "pedestrian",
+    "walker",
+    "hiker",
+  ]) {
+    const dir = path.join(base, model),
+      g = JSON.parse(await readFile(path.join(dir, "model.gltf"), "utf8"));
+    expect(sources[model].sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(g.extensionsRequired ?? []).not.toContain("KHR_texture_basisu");
+    expect(g.extensionsRequired ?? []).not.toContain("EXT_meshopt_compression");
+    for (const resource of [...g.buffers, ...g.images]) {
+      expect(resource.uri).toMatch(/^[\w.-]+$/);
+      expect((await stat(path.join(dir, resource.uri))).size).toBeGreaterThan(
+        0,
+      );
+    }
+    if (sources[model].rigged) {
+      expect(g.skins[0].joints.length).toBeGreaterThan(30);
+      expect(g.animations.map((a: { name: string }) => a.name)).toEqual(
+        expect.arrayContaining(["idle", "walk"]),
+      );
+    } else {
+      const wheels = g.nodes.filter((n: { name: string }) =>
+        /^(trailer_)?wheel_/.test(n.name),
+      );
+      expect(wheels.length).toBeGreaterThanOrEqual(
+        model === "motorcycle" ? 2 : 4,
+      );
+      for (const w of wheels)
+        expect(w.translation.every(Number.isFinite)).toBe(true);
+    }
+  }
+});
+test("scenario signal lamps keep their phase when population is disabled, enabled, and streamed", () => {
+  const world = {
+    roads: [],
+    objects: [
+      {
+        geometryType: "Point",
+        category: "traffic signals",
+        x: 0,
+        z: 0,
+        height: 0,
+      },
+    ],
+    parkingAreas: [],
+    colliders: [],
+    center: [-83.74, 42.28],
+  } as unknown as World;
+  const first = new AmbientTraffic(world),
+    next = new AmbientTraffic(world);
+  function colors(lights: AmbientTraffic) {
+    lights.refresh();
+    const signal = lights.group.getObjectByName(
+      "Scenario signal aspects",
+    ) as InstancedMesh;
+    const c = new Color();
+    return [0, 1].map((i) => {
+      signal.getColorAt(i, c);
+      return c.getHexString();
+    });
+  }
+  try {
+    first.setPopulation({ ...defaultPopulation, enabled: false }, 12);
+    const initial = colors(first);
+    for (let i = 0; i < 25 * 60; i++) first.step(1 / 60);
+    const changed = colors(first);
+    expect(changed).toEqual([...initial].reverse());
+    next.setPopulation({ ...defaultPopulation, enabled: false }, 12);
+    next.continueFrom(first);
+    next.setPopulation(defaultPopulation, 12);
+    next.step(1 / 60);
+    expect(colors(next)).toEqual(changed);
+    expect(next.counts).toEqual({
+      vehicles: 0,
+      parked: 0,
+      historical: 0,
+      pedestrians: 0,
+    });
+  } finally {
+    first.dispose();
+    next.dispose();
+  }
+});

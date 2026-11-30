@@ -1,0 +1,224 @@
+import type { Road } from "./geometry";
+import type { XY } from "./geo";
+import { fleet, type FleetClass } from "./population";
+
+export type Lane = { count: number; width: number; outside: number };
+export function laneGeometry(road: Road, reverse: boolean): Lane {
+  const oneWay = !!road.oneway;
+  const total = Math.max(
+    1,
+    road.lanes ?? (oneWay || (road.width ?? 6) < 4.5 ? 1 : 2),
+  );
+  const directed = reverse ? road.backwardLanes : road.forwardLanes;
+  const count = Math.min(
+    8,
+    Math.max(1, Math.floor(directed ?? (oneWay ? total : total / 2))),
+  );
+  const width = Math.min(3.2, (road.width ?? total * 3.15) / total);
+  return {
+    count,
+    width,
+    outside: oneWay
+      ? ((count - 1) * width) / 2
+      : total === 1
+        ? 0
+        : (count - 0.5) * width,
+  };
+}
+
+export type TurnRule = {
+  at: XY;
+  to: string;
+  restriction: string;
+  except: string;
+};
+type Directed = {
+  a: XY;
+  b: XY;
+  from: string;
+  to: string;
+  dx: number;
+  dz: number;
+  source: string;
+  rules?: TurnRule[];
+};
+export function allowedTurn(from: Directed, to: Directed, model?: FleetClass) {
+  return (from.rules ?? []).every((rule) => {
+    if (Math.hypot(from.b[0] - rule.at[0], from.b[1] - rule.at[1]) > 2)
+      return true;
+    const exempt = rule.except.split(";");
+    if (
+      exempt.includes("motor_vehicle") ||
+      exempt.includes("vehicle") ||
+      (model === "bus" && (exempt.includes("psv") || exempt.includes("bus"))) ||
+      (model === "taxi" &&
+        (exempt.includes("psv") || exempt.includes("taxi"))) ||
+      (model === "motorcycle" && exempt.includes("motorcycle"))
+    )
+      return true;
+    const sameWayUTurn =
+      from.source === rule.to && rule.restriction === "no_u_turn";
+    const matches =
+      to.source === rule.to && (!sameWayUTurn || from.from === to.to);
+    return rule.restriction.startsWith("only_") ? matches : !matches;
+  });
+}
+
+type Segment = Directed & {
+  drive: boolean;
+  length: number;
+  speed: number;
+  offset: number;
+  level: number;
+  signal: boolean;
+  stop: boolean;
+  yield: boolean;
+  roundabout: boolean;
+  turns?: string;
+  lane?: Lane;
+  entrance?: XY;
+  exit?: XY;
+};
+type Vehicle = {
+  id: number;
+  x: number;
+  z: number;
+  speed: number;
+  along: number;
+  model?: FleetClass;
+  edge: Segment;
+  laneIndex?: number;
+  laneGoal?: number;
+  laneOffset?: number;
+  nextLaneCheck?: number;
+  indicator?: number;
+  stall: boolean;
+};
+const half = (a: Vehicle) => (a.model ? fleet[a.model][0] / 2 : 2.3);
+
+/** Preserve parallel lanes across shape vertices. At junctions the ribbons meet the conflict area. */
+export function joinLanes<E extends Segment>(
+  edges: E[],
+  outgoing: Map<string, E[]>,
+) {
+  const incoming = new Map<string, E[]>();
+  for (const e of edges)
+    if (e.drive) {
+      const list = incoming.get(e.to);
+      if (list) list.push(e);
+      else incoming.set(e.to, [e]);
+    }
+  function joint(e: E, candidates: E[], adjacent: string, start: boolean): XY {
+    const valid = candidates.filter(
+      (n) => (start ? n.from : n.to) !== adjacent,
+    );
+    if (!valid.length) return [-e.dz, e.dx];
+    if (valid.length !== 1) return [0, 0];
+    const other = valid[0],
+      dot = e.dx * other.dx + e.dz * other.dz;
+    if (dot < 0.6 || Math.abs(e.offset - other.offset) > 0.4) return [0, 0];
+    return [-(e.dz + other.dz) / (1 + dot), (e.dx + other.dx) / (1 + dot)];
+  }
+  for (const e of edges)
+    if (e.drive) {
+      e.entrance = joint(e, incoming.get(e.from) ?? [], e.to, true);
+      e.exit = joint(e, outgoing.get(e.to) ?? [], e.from, false);
+    }
+}
+
+export function positionInLane(a: Vehicle) {
+  const e = a.edge,
+    side = a.laneOffset ?? e.offset;
+  const ne = -e.dz,
+    ns = e.dx;
+  let ox = ne,
+    oz = ns;
+  // Share the end position between connected edges and blend the last few metres.
+  const span = Math.min(7, e.length * 0.5);
+  const nearStart = a.along < span;
+  const joint = nearStart ? e.entrance : e.exit;
+  if (joint && span > 0) {
+    const t = Math.min(
+      1,
+      Math.max(0, (nearStart ? a.along : e.length - a.along) / span),
+    );
+    const w = t * t * (3 - 2 * t);
+    ox = joint[0] + (ne - joint[0]) * w;
+    oz = joint[1] + (ns - joint[1]) * w;
+  }
+  a.x = e.a[0] + a.along * e.dx + side * ox;
+  a.z = e.a[1] + a.along * e.dz + side * oz;
+}
+
+/** Permit a passing manoeuvre only on a measured multi-lane approach with room ahead and behind. */
+export function chooseLane(
+  a: Vehicle,
+  nearby: readonly Vehicle[],
+  seconds: number,
+) {
+  const e = a.edge,
+    lane = e.lane;
+  if (
+    !lane ||
+    lane.count < 2 ||
+    !a.model ||
+    a.stall ||
+    e.turns ||
+    e.signal ||
+    e.stop ||
+    e.yield ||
+    e.roundabout ||
+    a.along < 9 ||
+    e.length - a.along < Math.max(30, a.speed * 5) ||
+    seconds < (a.nextLaneCheck ?? 0)
+  )
+    return;
+  a.nextLaneCheck = seconds + 0.8 + (a.id % 5) * 0.09;
+  const current = Math.min(lane.count - 1, a.laneGoal ?? 0);
+  if (Math.abs((a.laneIndex ?? 0) - current) > 0.03) return;
+  let slowLeader = false,
+    safe = true;
+  const next = current === 0 ? 1 : current - 1;
+  for (const b of nearby) {
+    if (a === b || !b.edge.drive || b.edge.level !== e.level) continue;
+    const x = b.x - a.x,
+      z = b.z - a.z,
+      forward = x * e.dx + z * e.dz;
+    if (Math.abs(forward) > 45 || e.dx * b.edge.dx + e.dz * b.edge.dz < 0.65)
+      continue;
+    const side = e.dx * z - e.dz * x;
+    const gap = half(a) + half(b);
+    if (
+      Math.abs(side) < lane.width * 0.5 &&
+      forward > gap &&
+      forward < gap + 24 &&
+      b.speed < e.speed * 0.7
+    )
+      slowLeader = true;
+    if (
+      Math.abs(side - (current - next) * lane.width) < lane.width * 0.64 &&
+      forward > -(gap + 3 + b.speed * 1.6) &&
+      forward < gap + 4 + a.speed * 1.5
+    )
+      safe = false;
+  }
+  if (safe && (current === 0 ? slowLeader && a.speed > 1.2 : !slowLeader)) {
+    a.laneGoal = next;
+    a.nextLaneCheck = seconds + 9;
+  }
+}
+
+export function advanceLane(a: Vehicle, dt: number) {
+  const lane = a.edge.lane;
+  if (!lane) return;
+  const goal = Math.min(lane.count - 1, a.laneGoal ?? 0),
+    current = Math.min(lane.count - 1, a.laneIndex ?? 0);
+  const d = goal - current;
+  a.indicator = Math.abs(d) > 0.015 ? -Math.sign(d) : 0;
+  a.laneGoal = goal;
+  a.laneIndex = current + Math.sign(d) * Math.min(Math.abs(d), dt * 0.34);
+  const idx = a.laneIndex,
+    fraction = idx - Math.floor(idx);
+  const smooth = Math.floor(idx) + fraction * fraction * (3 - 2 * fraction);
+  a.laneOffset = lane.outside - smooth * lane.width;
+}

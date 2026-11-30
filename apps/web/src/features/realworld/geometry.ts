@@ -1,5 +1,10 @@
 import { feature, pointOnFeature } from "@turf/turf";
 import { streetLayer, type StreetLayer } from "./street-inventory";
+import { localAdvisories, type LocalClosure } from "./traffic-advisories";
+import restrictions from "./turn-rules.json";
+import type { TurnRule } from "./ambient-lanes";
+import volumes from "./traffic-volumes.json";
+import { parseSpeedLimit } from "./population";
 import { drapeTriangle, walkFinish, type Paving } from "./ground-mesh";
 import { streetModel } from "./street-models";
 import { clipRoute } from "./streaming";
@@ -73,7 +78,24 @@ export type Collider = {
   top: number;
   roofField?: SurveyField;
 };
+const counts: Record<string, (number | null)[]> = volumes;
+export type ParkingArea = { id: string; rings: XY[][] };
+const turnRelations: Record<string, (string | number)[][]> = restrictions.ways;
 export type Road = {
+  rules?: TurnRule[];
+  closure?: LocalClosure;
+  ambientClosed?: boolean;
+  speedLimit?: number;
+  aadt?: number;
+  commercial?: number | null;
+  id?: string;
+  sidewalk?: string;
+  parkingSide?: string;
+  turns?: string;
+  forwardLanes?: number;
+  backwardLanes?: number;
+  roundabout?: boolean;
+
   points: XY[];
   drive: boolean;
   kind?: string;
@@ -230,6 +252,7 @@ export function geometry(
   dem: (x: number, z: number) => number,
 ) {
   const project = frame(center);
+  const closures = localAdvisories(center, Date.now());
   const entrances = new MappedEntrances(features, project.toLocal, radius);
   const inAnnArbor = annArbor(project.bounds(radius));
   const steps = Math.min(160, Math.ceil((radius * 2) / 7));
@@ -241,6 +264,7 @@ export function geometry(
   const batches = new Map<string, { kind: Kind; data: Builder }>();
   const colliders: Collider[] = [],
     roads: Road[] = [],
+    parkingAreas: ParkingArea[] = [],
     trees: Point[] = [];
   let buildings = 0,
     mappedHeights = 0,
@@ -607,7 +631,48 @@ export function geometry(
                 );
             }
           }
+          const count = counts[p.id ?? ""];
+          const access = drive
+            ? (tags.motor_vehicle ?? tags.vehicle ?? tags.access)
+            : (tags.foot ?? tags.access);
           roads.push({
+            closure: drive ? closures.get(p.name ?? "") : undefined,
+            rules: turnRelations[p.id ?? ""]?.map(
+              ([lon, lat, to, movement, except]) => ({
+                at: project.toLocal([Number(lon), Number(lat)]),
+                to: String(to),
+                restriction: String(movement),
+                except: String(except),
+              }),
+            ),
+            id: p.id,
+            speedLimit: parseSpeedLimit(tags.maxspeed),
+            aadt: count?.[0] ?? undefined,
+            commercial: count?.[1],
+            ambientClosed:
+              /^(no|private|customers|delivery|agricultural|forestry)$/.test(
+                access ?? "",
+              ) ||
+              !!(tags.construction && tags.construction !== "no") ||
+              cls === "construction",
+            sidewalk:
+              tags.sidewalk ??
+              (tags["sidewalk:both"] === "yes"
+                ? "both"
+                : tags["sidewalk:right"] === "yes"
+                  ? "right"
+                  : tags["sidewalk:left"] === "yes"
+                    ? "left"
+                    : undefined),
+            parkingSide: ["both", "right", "left"].find((side) =>
+              /^(lane|street_side|parallel|marked|on_street)$/.test(
+                tags["parking:" + side] ?? tags["parking:lane:" + side] ?? "",
+              ),
+            ),
+            forwardLanes: Number(tags["lanes:forward"]) || undefined,
+            backwardLanes: Number(tags["lanes:backward"]) || undefined,
+            turns: tags["turn:lanes"],
+            roundabout: tags.junction === "roundabout",
             points: retained,
             drive,
             kind: cls,
@@ -692,6 +757,15 @@ export function geometry(
           undefined,
           isWater ? waterSurface : parking ? lotSurface : parkSurface,
         );
+        if (
+          parking &&
+          !/underground|multi-storey|rooftop/.test(tags.parking ?? "") &&
+          tags.access !== "no" &&
+          (!tags.building || tags.building === "no") &&
+          !Number(tags.layer) &&
+          !/garage|parking structure/i.test(p.name ?? "")
+        )
+          parkingAreas.push({ id: p.id ?? String(parkingAreas.length), rings });
         parkingDrawn ||= parking;
         continue;
       }
@@ -956,6 +1030,7 @@ export function geometry(
     grid,
     meshes,
     roads,
+    parkingAreas,
     colliders,
     trees,
     streetCounts,

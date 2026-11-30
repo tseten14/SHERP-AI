@@ -1,0 +1,340 @@
+import { expect, test } from "@playwright/test";
+import { defaultPopulation } from "../src/features/realworld/population";
+import { TrafficNetwork } from "../src/features/realworld/traffic-network";
+import { allowedTurn } from "../src/features/realworld/ambient-lanes";
+import {
+  crossesClosure,
+  localAdvisories,
+} from "../src/features/realworld/traffic-advisories";
+import { frame, type Coord } from "../src/features/realworld/geo";
+import { ObservedTraffic } from "../src/features/realworld/observed-traffic";
+import {
+  intersectsTraffic,
+  playbackCorridor,
+} from "../src/features/realworld/mobility-contact";
+
+test("a lane change requires rear clearance and traverses the adjacent lane progressively", () => {
+  const n = new TrafficNetwork(
+    [
+      {
+        id: "test",
+        drive: true,
+        lanes: 2,
+        oneway: 1,
+        width: 6.4,
+        points: [
+          [-300, 0],
+          [300, 0],
+        ],
+      },
+    ],
+    [],
+  );
+  n.setPopulation({ ...defaultPopulation, parking: 0 }, 14);
+  const [car, leader, blocker] = n.actors;
+  const arrange = (
+    actor: typeof car,
+    x: number,
+    lane: number,
+    speed: number,
+  ) => {
+    Object.assign(actor, {
+      model: "sedan",
+      along: x + 300,
+      x,
+      z: 1.6 - lane * 3.2,
+      laneOffset: 1.6 - lane * 3.2,
+      laneIndex: lane,
+      laneGoal: lane,
+      speed,
+      parked: false,
+    });
+  };
+  n.actors.splice(3);
+  arrange(car, -90, 0, 7);
+  arrange(leader, -72, 0, 0);
+  arrange(blocker, -96, 1, 9);
+  n.step(1 / 60);
+  expect(car.laneGoal).toBe(0);
+  n.actors.pop();
+  car.nextLaneCheck = 0;
+  n.step(1 / 60);
+  expect(car.laneGoal).toBe(1);
+  expect(car.indicator).toBe(-1);
+  let previous = car.z;
+  for (let i = 0; i < 200; i++) {
+    n.step(1 / 60);
+    expect(Math.abs(car.z - previous)).toBeLessThan(0.045);
+    previous = car.z;
+  }
+  expect(car.z).toBeCloseTo(-1.6, 1);
+});
+
+test("a signed restriction only applies at the surveyed node and to the relevant class", () => {
+  const n = new TrafficNetwork(
+    [
+      {
+        drive: true,
+        oneway: 1,
+        id: "approach",
+        points: [
+          [0, 0],
+          [50, 0],
+        ],
+        rules: [
+          {
+            at: [50, 0],
+            to: "left",
+            restriction: "no_left_turn",
+            except: "psv",
+          },
+        ],
+      },
+      {
+        drive: true,
+        oneway: 1,
+        id: "left",
+        points: [
+          [50, 0],
+          [50, -60],
+        ],
+      },
+      {
+        drive: true,
+        oneway: 1,
+        id: "through",
+        points: [
+          [50, 0],
+          [95, 0],
+        ],
+      },
+    ],
+    [],
+  );
+  const [e, l, f] = n.edges;
+  expect(allowedTurn(e, l, "sedan")).toBe(false);
+  expect(allowedTurn(e, l, "bus")).toBe(true);
+  expect(allowedTurn(e, f, "sedan")).toBe(true);
+});
+
+test("the dated Willard through closure preserves the west leg of the same mapped way", () => {
+  const center: Coord = [-83.7345686, 42.2737671],
+    local = frame(center),
+    e = local.toLocal([-83.7331148, 42.273783]),
+    w = local.toLocal([-83.73576, 42.273757]);
+  const active = localAdvisories(
+    center,
+    Date.parse("2026-11-29T12:00:00Z"),
+  ).get("Willard Street");
+  expect(crossesClosure([0, 0], e, active)).toBe(true);
+  expect(crossesClosure(w, [0, 0], active)).toBe(false);
+  expect(
+    localAdvisories(center, Date.parse("2027-06-15T11:00:00Z")).has(
+      "Willard Street",
+    ),
+  ).toBe(false);
+});
+
+test("stale bus observations release the full bus collision body", () => {
+  const track = new ObservedTraffic(),
+    origin: Coord = [-83.74, 42.28],
+    now = Date.UTC(2026, 10, 29, 18);
+  track.setWindow(origin, 500);
+  track.receive({
+    source: "U-M Magic Bus",
+    status: "available",
+    staleCount: 0,
+    fetchedAt: now,
+    vehicles: [
+      {
+        id: "test-fleet",
+        route: "fixture",
+        position: origin,
+        heading: 0,
+        observedAt: now,
+        speedMps: null,
+      },
+    ],
+  });
+  expect(
+    intersectsTraffic(
+      track.sample(now, [0, 0], 300, 1),
+      0,
+      -4.7,
+      0,
+      2,
+      0.3,
+      () => 0,
+    ),
+  ).toBe(true);
+  expect(track.sample(now + 91000, [0, 0], 300, 1)).toHaveLength(0);
+});
+
+test("a fresh scene populates, survives camera and toggle cycles, and falls back when transit is unavailable", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  await page.route("**/api/realworld/transit", (route) =>
+    route.fulfill({ status: 503, body: "unavailable" }),
+  );
+  await page.goto("/maps/realworld-simulation");
+  const toggle = page.getByRole("button", {
+      name: "Traffic & Pedestrians",
+      exact: true,
+    }),
+    status = page.getByLabel("Ambient population");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const count = (name: string) =>
+    status.getAttribute("data-" + name).then(Number);
+  await expect
+    .poll(() => count("vehicles"), { timeout: 35000 })
+    .toBeGreaterThan(0);
+  await expect.poll(() => count("pedestrians")).toBeGreaterThan(0);
+  await expect.poll(() => count("parked")).toBeGreaterThan(0);
+  await expect.poll(() => count("observed")).toBe(0);
+  await page
+    .getByRole("button", { name: "Pause simulation", exact: true })
+    .click();
+  const cars = await count("vehicles");
+  const people = await count("pedestrians");
+  const canvas = page.locator(".rw-world");
+  const center = await canvas.getAttribute("data-scene-center");
+  for (const mode of ["Drone", "Drive", "Walk", "Overview"]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    await expect(canvas).toHaveAttribute("data-scene-center", center!);
+    expect(await count("vehicles")).toBe(cars);
+    expect(await count("pedestrians")).toBe(people);
+  }
+  for (let i = 0; i < 5; i++) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => count("vehicles")).toBe(0);
+    await expect.poll(() => count("pedestrians")).toBe(0);
+    await expect.poll(() => count("parked")).toBe(0);
+    await toggle.click();
+    await expect.poll(() => count("vehicles")).toBe(cars);
+    await expect.poll(() => count("pedestrians")).toBe(people);
+  }
+  await page.getByText("Population settings", { exact: true }).click();
+  await page.getByLabel("Vehicle limit", { exact: true }).fill("4");
+  await expect.poll(() => count("vehicles")).toBeLessThanOrEqual(4);
+  await page
+    .getByRole("combobox", { name: "Pedestrians", exact: true })
+    .selectOption("0");
+  await expect.poll(() => count("pedestrians")).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test("an authorized-feed fixture occupies one visible bus slot and clears on toggle", async ({
+  page,
+}) => {
+  await page.route("**/api/realworld/transit", (route) => {
+    const now = Date.now();
+    return route.fulfill({
+      json: {
+        source: "U-M Magic Bus",
+        status: "available",
+        fetchedAt: now,
+        staleCount: 0,
+        vehicles: [
+          {
+            id: "fixture-campus-bus",
+            route: "test",
+            position: [-83.7386, 42.2761],
+            heading: 90,
+            speedMps: 5,
+            observedAt: now,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/maps/realworld-simulation");
+  const status = page.getByLabel("Ambient population");
+  await expect(status).toHaveAttribute("data-observed", "1", {
+    timeout: 35000,
+  });
+  await expect(status).toContainText("Mixed");
+  expect(
+    Number(await status.getAttribute("data-vehicles")),
+  ).toBeLessThanOrEqual(defaultPopulation.maxVehicles);
+  await page.getByText("Data & performance", { exact: true }).click();
+  await expect(page.getByLabel("Population data source")).toContainText(
+    "1 observed",
+  );
+  await page
+    .getByRole("button", { name: "Traffic & Pedestrians", exact: true })
+    .click();
+  await expect(status).toHaveAttribute("data-observed", "0");
+  await expect(status).toHaveAttribute("data-vehicles", "0");
+});
+
+test("fixed playback reserves its body width for synthetic traffic and releases the road on exit", () => {
+  const network = new TrafficNetwork(
+    [
+      {
+        id: "route",
+        drive: true,
+        kind: "primary",
+        aadt: 26000,
+        lanes: 1,
+        oneway: 1,
+        points: [
+          [-100, 0],
+          [100, 0],
+        ],
+      },
+      {
+        id: "adjacent",
+        drive: true,
+        kind: "primary",
+        aadt: 26000,
+        lanes: 1,
+        oneway: 1,
+        points: [
+          [-100, 6],
+          [100, 6],
+        ],
+      },
+      {
+        id: "overpass",
+        drive: true,
+        kind: "primary",
+        aadt: 26000,
+        deck: 8,
+        layer: 1,
+        lanes: 1,
+        oneway: 1,
+        points: [
+          [0, -100],
+          [0, 100],
+        ],
+      },
+    ],
+    [],
+  );
+  const populate = () =>
+    network.setPopulation(
+      { ...defaultPopulation, parking: 0, pedestrians: 0, vehicles: 2 },
+      14,
+    );
+  const streets = () => new Set(network.actors.map((a) => a.edge.source));
+  populate();
+  expect(streets().has("route")).toBe(true);
+  network.reservePlayback(
+    playbackCorridor([
+      [
+        [-110, 0],
+        [110, 0],
+      ],
+    ]),
+  );
+  populate();
+  expect(streets()).toEqual(new Set(["adjacent", "overpass"]));
+  network.reservePlayback();
+  network.setPopulation({ ...defaultPopulation, enabled: false }, 14);
+  populate();
+  expect(streets().has("route")).toBe(true);
+});

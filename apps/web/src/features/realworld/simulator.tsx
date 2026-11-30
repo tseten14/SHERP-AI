@@ -33,7 +33,9 @@ import { streetLayers, type StreetLayer } from "./street-inventory";
 import { ObjectInspector } from "./object-inspector";
 import { nearestSceneObject, type SceneObject } from "./scene-object";
 import { SessionTrace, useSessionTrace } from "./session-trace";
-import type { TrafficDensity } from "./traffic-network";
+import { emptyTransit, subscribeTransit } from "./transit-observations";
+import { defaultPopulation } from "./population";
+import { PopulationControls } from "./population-controls";
 import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
@@ -98,7 +100,7 @@ function SimulationDesk({
   const [rigHeight, setRigHeight] = useState(4);
   const [rigAngle, setRigAngle] = useState(18);
   const [perception, setPerception] = useState(false);
-  const [density, setDensity] = useState<TrafficDensity>(0);
+  const [population, setPopulation] = useState(defaultPopulation);
   const [labelsOn, setLabelsOn] = useState(true);
   const [waypoints, setWaypoints] = useState<Coord[]>([]);
   const [editingPlan, setEditingPlan] = useState(false);
@@ -324,9 +326,20 @@ function SimulationDesk({
     }, 1000);
     return () => clearInterval(id);
   }, [daylightCycle, active, paused]);
+  const transitInRange =
+    !!world && annArbor([...world.center, ...world.center]);
   useEffect(() => {
-    engine.current?.setTrafficDensity(density);
-  }, [density]);
+    if (!population.enabled || !active || !transitInRange) return;
+    const instance = engine.current;
+    const stop = subscribeTransit((packet) => instance?.setTransit(packet));
+    return () => {
+      stop();
+      instance?.setTransit(emptyTransit("unconfigured"));
+    };
+  }, [population.enabled, active, transitInRange]);
+  useEffect(() => {
+    engine.current?.setPopulation(population);
+  }, [population]);
   useEffect(() => {
     engine.current?.setPaused(paused);
   }, [paused]);
@@ -507,16 +520,28 @@ function SimulationDesk({
           if (hit && "actor" in hit && hit.actor) {
             const actor = hit.actor;
             const [x, height, z] = hit.point;
+            const observation = actor.observed;
             setObject({
-              id: "scenario/" + actor.id,
-              name: "Simulated " + actor.kind,
-              category: actor.kind,
+              id: observation?.id ?? "scenario/" + actor.id,
+              name: observation
+                ? "U-M bus · " + observation.route
+                : (actor.parked ? "Parked " : "Simulated ") +
+                  (actor.model ?? actor.kind),
+              category: actor.model ?? actor.kind,
               group: "scenario",
-              source: "SherpAI traffic scenario",
-              sourceId: "simulation",
-              sourceDate: null,
-              license: "Generated locally",
-              status: "Simulated at selection",
+              source: observation
+                ? "U-M Magic Bus"
+                : "SherpAI traffic simulation",
+              sourceId: observation?.id ?? "simulation",
+              sourceDate: observation
+                ? new Date(observation.observedAt).toISOString()
+                : null,
+              license: observation
+                ? "Agency-authorized feed"
+                : "Generated locally",
+              status: observation
+                ? "Reported bus position · interpolated display"
+                : "Simulated at selection",
               at: hit.at,
               x,
               z,
@@ -528,8 +553,24 @@ function SimulationDesk({
               minY: z,
               maxY: z,
               attributes: {
-                "Ground speed": (actor.speed * 3.6).toFixed(1) + " km/h",
-                Heading: Math.round(actor.heading) + "°",
+                Placement: observation
+                  ? "Agency vehicle fix"
+                  : actor.parked
+                    ? "Inferred parking space"
+                    : actor.kind === "pedestrian"
+                      ? "Synthetic pedestrian path"
+                      : "Inferred lane on mapped road",
+                ...(actor.counted
+                  ? { "Road count": "MDOT 2025 annual average daily traffic" }
+                  : {}),
+                "Ground speed":
+                  observation?.speedMps === null
+                    ? "Unreported"
+                    : (actor.speed * 3.6).toFixed(1) + " km/h",
+                Heading:
+                  observation?.heading === null
+                    ? "Unreported"
+                    : Math.round(actor.heading) + "°",
               },
             });
           } else {
@@ -586,6 +627,14 @@ function SimulationDesk({
             </button>
           ))}
         </nav>
+        <button
+          type="button"
+          className="rw-population-toggle"
+          aria-pressed={population.enabled}
+          onClick={() => setPopulation((p) => ({ ...p, enabled: !p.enabled }))}
+        >
+          Traffic &amp; Pedestrians
+        </button>
         <div className="rw-top-actions">
           <button
             disabled={!world || fatal}
@@ -812,20 +861,7 @@ function SimulationDesk({
                 />{" "}
                 Advance daylight at 60×
               </label>
-              <label className="rw-select-row">
-                Simulated traffic
-                <select
-                  aria-label="Simulated traffic"
-                  value={density}
-                  onChange={(e) =>
-                    setDensity(Number(e.target.value) as TrafficDensity)
-                  }
-                >
-                  <option value="0">Off</option>
-                  <option value="1">Light</option>
-                  <option value="2">Busy</option>
-                </select>
-              </label>
+              <PopulationControls value={population} update={setPopulation} />
               <label>
                 <input
                   type="checkbox"
@@ -844,12 +880,6 @@ function SimulationDesk({
                     setAngle={setRigAngle}
                   />
                 )}
-              {density > 0 && (
-                <small>
-                  Cars and pedestrians use mapped roads and paths. A simulated
-                  shuttle runs where two mapped bus stops connect.
-                </small>
-              )}
               {perception && overlays && (
                 <small>
                   Actor boxes show scenario positions. Lines project two seconds
@@ -1340,12 +1370,52 @@ function SimulationDesk({
             {hud.at[1].toFixed(5)}°, {hud.at[0].toFixed(5)}°
           </span>
         )}
+        {hud && (
+          <span
+            className="rw-population-readout"
+            aria-label="Ambient population"
+            title="Simulated vehicles include parked vehicles. All pedestrians are simulated."
+            data-observed={hud.population.observed}
+            data-vehicles={hud.population.vehicles + hud.population.observed}
+            data-pedestrians={hud.population.pedestrians}
+            data-parked={hud.population.parked}
+            data-historical={hud.population.historical}
+          >
+            {population.enabled
+              ? `${hud.population.observed ? "Mixed" : "Simulated"} · ${hud.population.vehicles + hud.population.observed} vehicles · ${hud.population.pedestrians} pedestrians`
+              : "Traffic off"}
+          </span>
+        )}
         <p className="rw-guide">{guide[mode]}</p>
       </div>
 
       <details className="rw-card rw-credits">
         <summary>Data &amp; performance</summary>
         <div>
+          {world && hud && (
+            <p aria-label="Population data source">
+              {population.enabled
+                ? hud.population.observed
+                  ? "Mixed coverage · U-M Magic Bus and simulated traffic"
+                  : hud.population.historical
+                    ? "Historical traffic counts · synthetic positions"
+                    : "Synthetic traffic"
+                : "Ambient traffic off"}
+              {" · "}
+              {hud.population.vehicles} simulated vehicles (
+              {hud.population.parked} parked)
+              {" · "}
+              {hud.population.pedestrians} synthetic pedestrians ·{" "}
+              {hud.population.observed} observed buses.
+              {hud.population.feed === "unavailable" &&
+                " Bus feed unavailable."}
+              {hud.population.lastUpdate !== null &&
+                ` Last successful bus update ${new Date(hud.population.lastUpdate).toLocaleTimeString()} (${hud.population.age} s ago).`}
+              {hud.population.historical > 0 &&
+                " Road weights use MDOT 2025 annual daily counts, retrieved Nov 29, 2026."}
+              {" "}<a href="/realworld/mobility/SOURCES.md">Actor models and licenses</a>
+            </p>
+          )}
           {world && (
             <p>
               {dataLabel[world.source]} ·{" "}

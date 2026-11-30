@@ -32,9 +32,12 @@ import { leadStopScenario } from "./traffic-scenario";
 import { routeProfile } from "./route-profile";
 import { projectedPath } from "./trajectory";
 import { surfaceAt } from "./terrain";
+import type { TransitSnapshot } from "./transit-observations";
+import type { Population } from "./population";
 import type { World } from "./world.worker";
 
 export type Snapshot = {
+  population: SceneView["populationCounts"];
   capture: SceneView["captureStatus"];
   at: Coord;
   x: number;
@@ -413,8 +416,11 @@ export class Explorer {
     );
   }
 
-  setTrafficDensity(density: 0 | 1 | 2) {
-    this.view.setTrafficDensity(density);
+  setTransit(packet: TransitSnapshot) {
+    this.view.setTransit(packet);
+  }
+  setPopulation(config: Population) {
+    this.view.setPopulation(config);
   }
 
   pickSurface(clientX: number, clientY: number) {
@@ -458,8 +464,10 @@ export class Explorer {
 
   setMode(mode: Mode) {
     if (this.mode === mode) return;
+    const playbackChanged = this.mode === "Navigate" || mode === "Navigate";
     const at: XY = [this.pose.x, this.pose.z];
     this.mode = mode;
+    if (playbackChanged) this.drawJourney();
     this.flightPlan = [];
     this.pilotView = false;
     this.distanceM = 0;
@@ -497,7 +505,7 @@ export class Explorer {
   private drawJourney() {
     if (!this.world) return;
     const points = this.journey?.points ?? [];
-    this.view.setRoute(this.world, points);
+    this.view.setRoute(this.world, points, this.mode === "Navigate");
     this.routeLabels = clipRoute(
       points.map(this.local.toLocal),
       this.world.radius,
@@ -1062,7 +1070,7 @@ export class Explorer {
     camera.up.copy(up);
     camera.lookAt(this.goal);
     this.tracking = true;
-    this.view.draw();
+    this.view.draw(t);
     this.updateLabels(now, x, z);
     this.positionLabels();
     if (dt > 0 && Number.isFinite(dt)) {
@@ -1073,11 +1081,13 @@ export class Explorer {
     this.lastSnapshot = now;
     const frames = [...this.timing].sort((a, b) => a - b);
     const [mx, mz] = this.mode === "Overview" ? this.target : [x, z];
+    this.view.focusPopulation(mx, mz);
     const meter = this.view.renderer.info.render;
     const progress = this.progressAt(this.routeClock);
     const upcoming = this.journey?.turns[sample(this.journey, progress).next];
     this.onFrame({
       capture: this.view.captureStatus,
+      population: this.view.populationCounts,
       trajectory:
         this.mode === "Drive"
           ? projectedPath(
