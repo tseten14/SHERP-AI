@@ -30,13 +30,6 @@ export function WorkspaceSwitcher({ active }: { active: string }) {
     <details
       className="workspace-switcher"
       ref={menu}
-      onBlur={(event) => {
-        if (
-          event.relatedTarget &&
-          !event.currentTarget.contains(event.relatedTarget)
-        )
-          event.currentTarget.open = false;
-      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && menu.current?.open) {
           menu.current.open = false;

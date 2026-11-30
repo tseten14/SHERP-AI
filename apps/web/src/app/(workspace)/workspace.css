@@ -20,6 +20,7 @@ body:has(.instrument-shell) > footer {
   padding-inline: var(--space-12);
 }
 .instrument-header .sherp-brand {
+  color: hsl(var(--sherp-dark-ink));
   gap: 0.35rem;
 }
 .instrument-header .sherp-mark {
