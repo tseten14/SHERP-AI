@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Guide signs over and beside major roads, and route shields along freeways, from the sign
 // data in each chunk (overture.js mergeSigns). Built only near the player: each panel is a
 // canvas texture.

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Speed cameras and speed zones on real major roads. Placed on a latitude/longitude grid (one
 // try per ~900 m cell, seeded by the cell) so each sits at the same real place on every visit;
 // personal bests are kept in this browser by place. A camera records your speed as you pass;

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Speed limits by road class and the speed units to show. The US and the UK sign limits in mph,
 // elsewhere in km/h; OpenStreetMap's maxspeed isn't in our data, so limits are typical values
 // for the road class there.

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // The globe/map view: MapLibre GL (loaded as a global script) with OpenFreeMap's free style,
 // plus place search and reverse geocoding via Nominatim.
 

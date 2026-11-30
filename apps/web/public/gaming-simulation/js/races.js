@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Races on real streets. Race starts sit at major roads on a latitude/longitude grid (the same
 // place every visit), shown as orange beacons and on the minimap. Drive into one (slowly) to
 // start: a sprint to a point about 3.5 km away, or a 2-lap circuit through two nearby points,

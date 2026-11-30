@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Contact heights from the same triangles that draw streets, rather than a second
 // interpolation of the elevation image. Each chunk owns and drops its small spatial grid.
 const CELL = 8, STRIDE = 10;

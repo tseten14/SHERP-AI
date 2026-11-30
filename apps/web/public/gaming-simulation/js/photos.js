@@ -1,10 +1,10 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Photos of named places from Wikimedia. Finds the Wikidata item near the place whose name (in
 // any language) matches, then its main image (P18) and a few more from its Commons category
 // (P373), each with author and license for the credit. Results are cached per place.
 const WIKIDATA = 'https://www.wikidata.org/w/api.php';
 const COMMONS = 'https://commons.wikimedia.org/w/api.php';
-const HEADERS = { 'Api-User-Agent': 'SherpAI Roaming Simulation/1.0 (Tseten Sherpa)' };
+const HEADERS = { 'Api-User-Agent': 'SherpAI World Simulation/1.0 (Tseten Sherpa)' };
 const RADIUS = 300;   // meters around the place to look for its Wikidata item
 const MAX = 8;        // photos per place
 const WIDTH = 640;    // thumbnail width; the viewer swaps in 1280

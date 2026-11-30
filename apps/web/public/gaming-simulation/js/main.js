@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import * as THREE from 'three';
 import { Frame } from './geo.js';
 import { World } from './world.js';
@@ -40,7 +40,7 @@ const MOUSE_SENS = 0.0024;
 const FOV = 62;
 // Phones and tablets: lighter rendering (their GPUs and batteries are smaller).
 const MOBILE = matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
-// RealWorld uses this engine in Ann Arbor. Roaming Simulation keeps the Davis start.
+// RealWorld uses this engine in Ann Arbor. World Simulation keeps the Davis start.
 const REALWORLD = params.get('product') === 'realworld';
 const EMBED = params.get('embed') === 'shell';
 if (EMBED) document.body.dataset.embed = 'shell';

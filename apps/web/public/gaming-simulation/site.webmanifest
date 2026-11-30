@@ -1,6 +1,6 @@
 {
-  "name": "Roaming Simulation",
-  "short_name": "Roaming Simulation",
+  "name": "World Simulation",
+  "short_name": "World Simulation",
   "description": "An open world of the whole planet, built from OpenStreetMap and explored on foot.",
   "start_url": "/gaming-simulation/",
   "display": "fullscreen",

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Loads map data for a z14 tile and converts it to the game's common format.
 //
 // Source 1 (everywhere): OpenFreeMap vector tiles (OpenMapTiles schema), fetched by the browser.

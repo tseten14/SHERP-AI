@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import * as THREE from 'three';
 
 // Weld only byte-identical vertices: UV seams, sharp normals and color boundaries

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // One deterministic appearance/behavior factory for the pooled street population.
 // Templates are data: adding an occupation doesn't require another Character subclass.
 import { rng, pick } from './util.js';

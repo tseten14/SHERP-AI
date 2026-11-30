@@ -1,9 +1,9 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import { pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(
   "/maps/gaming-simulation",
-  "Roaming Simulation",
+  "World Simulation",
   "Walk and drive a planet-scale street world inside the SherpAI workspace.",
 );
 

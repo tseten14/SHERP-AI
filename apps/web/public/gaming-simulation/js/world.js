@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import * as THREE from 'three';
 import {
   SpatialHash, bboxOf, orient, pointInShape, closestOnSeg, centroid, signedArea,

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Turn-by-turn navigation. Routes come from OSRM on OpenStreetMap data (the FOSSGIS server
 // that openstreetmap.org uses, falling back to the OSRM demo server): geometry, maneuvers with
 // exit numbers and signposted destinations, and the lanes at each junction. The route is

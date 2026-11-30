@@ -11,7 +11,7 @@ const groups = [
       { href: "/map", label: "Explore Map" },
       { href: "/map?mode=navigate", label: "Navigate" },
       { href: "/maps/realworld-simulation", label: "Driving Simulation" },
-      { href: "/maps/gaming-simulation", label: "Roaming Simulation" },
+      { href: "/maps/gaming-simulation", label: "World Simulation" },
     ],
   },
   { title: "Analysis", links: companions },

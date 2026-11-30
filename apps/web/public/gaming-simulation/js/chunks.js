@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Streams the world around the player in chunks.
 //
 // Data arrives per z14 tile (one download covers 16 chunks). Each z16 chunk is clipped out

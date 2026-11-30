@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Ground elevation from AWS Terrain Tiles (Terrarium encoding; free, no key, global).
 // Sources include USGS 3DEP in the US (~3-10 m) and SRTM elsewhere (~30 m). Heights are
 // returned in meters relative to the walk-in point, so the origin stays near y = 0.

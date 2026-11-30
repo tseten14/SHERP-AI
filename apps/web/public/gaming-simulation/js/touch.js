@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Touch controls for phones and tablets: a joystick fixed in a bottom corner (hold it pushed all
 // the way to lock into a sprint, which keeps going after you let go until you touch the stick
 // again), drag anywhere else to look and steer, pinch to zoom the camera, and a Jump button in

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Driving rewards: Speed Points (SP) for near misses, driving into oncoming
 // traffic, handbrake drifts and top speed; nitrous that refills from
 // them; gas stations that repair, refill nitrous and respray the car.

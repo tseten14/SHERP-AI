@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Overture Maps (https://overturemaps.org): fresher places (shops, restaurants, … with
 // open/closed status, phones, websites) and extra building footprints (Microsoft, Esri, Google)
 // merged into each z14 tile from either data source.

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Clip polygons and polylines to an axis-aligned rectangle {minX, maxX, minZ, maxZ}.
 // Points are [x, z]. Points created on the boundary get the boundary coordinate exactly,
 // so seams between neighboring chunks can be recognized with onBoundary().

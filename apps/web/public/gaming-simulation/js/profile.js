@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // The player's name and look, kept on this device.
 import { LOOKS } from './character.js';
 

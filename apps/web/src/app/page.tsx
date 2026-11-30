@@ -63,7 +63,7 @@ export default function Home() {
             },
             {
               href: "/maps/gaming-simulation",
-              label: "Roaming Simulation",
+              label: "World Simulation",
             },
             ...companions,
           ].map((tool) => (

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // A small local population on verified, continuous sidewalks and footpaths. No network calls.
 import * as THREE from 'three';
 import { Character } from './character.js';

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import * as THREE from 'three';
 import { MultiBuilder, col, resample, offsetPolyline, rng, pointInShape } from './util.js';
 import { inRect } from './clip.js';

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import * as THREE from 'three';
 import { MultiBuilder, col, shade, hash01, orientedBox, pick } from './util.js';
 import { onBoundary } from './clip.js';

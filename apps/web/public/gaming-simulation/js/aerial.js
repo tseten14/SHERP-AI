@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Roof colors from aerial photos. In the United States, USGS/USDA orthoimagery (public domain,
 // about 1 m per pixel) is sampled under each building footprint; other countries keep the
 // generated roof colors for now.

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Minimal Mapbox Vector Tile (v2) decoder: protobuf wire format -> layers of features.
 // Geometry stays in tile coordinates (0..extent, y down).
 

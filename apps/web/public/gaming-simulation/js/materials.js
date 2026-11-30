@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Shared materials. Textured ones use CC0 textures from assets/textures (see CREDITS.md);
 // vertex colors tint them, so one stucco texture can be any paint color.
 import * as THREE from 'three';

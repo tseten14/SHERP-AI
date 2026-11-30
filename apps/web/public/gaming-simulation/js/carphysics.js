@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Original SI-unit vehicle dynamics. General mechanisms studied in reVC's ProcessWheel,
 // suspension and transmission: contact forces, combined adhesion, axle bias and spring damping.
 // No re3/reVC code or handling data is included. This module has no rendering dependencies.

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Bridges, overpasses and their ramps.
 //
 // Terrain is a bare-earth model: bridges aren't in it, so every road would follow the ground

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Original synthesized game audio. One shared AudioContext, no downloads or audio assets.
 import { clamp } from './util.js';
 

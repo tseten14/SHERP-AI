@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Tire tracks, smoke and light halos. Original effects; smoke artwork is Kenney CC0.
 // Four bounded batches, independent of chunk meshes. No extra lights or render passes.
 import * as THREE from 'three';

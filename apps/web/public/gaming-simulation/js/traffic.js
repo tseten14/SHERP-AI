@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Traffic: cars driving the streets around the player, and traffic lights.
 // Cars follow car roads through the World's road nodes (so they cross chunk borders), keep to the
 // right-hand lane, choose a way at junctions, stop at red lights, keep their distance from

@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Time of day and weather. The sun's position comes from the place and the real time (or a time
 // the player picks); weather comes live from Open-Meteo (free, no key; CC BY 4.0) every 15
 // minutes (or the player picks). Together they set the sky, fog, sun and ambient light, the

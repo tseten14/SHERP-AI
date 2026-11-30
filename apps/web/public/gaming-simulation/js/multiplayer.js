@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Other players. A WebSocket to the relay (relay/, one room per zoom-6 map tile) shares each
 // player's name, look and position as lat/lon, so it works even though everyone walked in at a
 // different spot (each has their own Frame). Other players are drawn as Characters with name tags.

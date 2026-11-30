@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import * as THREE from 'three';
 import { clamp, closestOnSeg, pointInShape, hash01, SpatialHash } from './util.js';
 

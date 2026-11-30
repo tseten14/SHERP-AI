@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Geographic helpers: Web Mercator tiles and a local metric frame around an origin.
 //
 // The game works in meters relative to an origin point (the place you walked in):

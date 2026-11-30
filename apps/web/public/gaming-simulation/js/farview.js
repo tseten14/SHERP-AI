@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // The far view: low-detail land and sea out to about 20 km, beyond the streamed chunks, so from a
 // hill or a tower you can see the landscape (and the sunset over the sea). Elevation comes from
 // the same Terrain Tiles at zoom 12 (about 30 m per pixel); the land is colored by height and

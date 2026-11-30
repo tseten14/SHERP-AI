@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Cars and bicycles: models, vehicle dynamics and their place in the world.
 // Cars are Kenney's "Car Kit" (CC0, assets/vehicles/), stretched to real-world proportions; the
 // bicycle is built here. A Vehicle faces -Z at yaw 0, like the player; its root sits on the ground.

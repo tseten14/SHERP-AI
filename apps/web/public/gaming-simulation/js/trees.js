@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 // Shared, instanced botanical geometry. Original branch construction; CC0 photographic
 // bark/foliage from Poly Haven (assets/nature/CREDITS.md). No per-tree objects or frame loops.
 import * as THREE from 'three';

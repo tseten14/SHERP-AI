@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import { CATS } from './labels.js';
 
 const AREA_COLORS = {

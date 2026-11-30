@@ -216,7 +216,7 @@ function contactShadow() {
   return mesh;
 }
 
-/** Drawing-buffer controller. Starts near 2.4 million pixels and steps with frame time, the same budget Roaming Simulation uses. */
+/** Drawing-buffer controller. Starts near 2.4 million pixels and steps with frame time, the same budget World Simulation uses. */
 class FrameQuality {
   ratio = 1;
   maxRatio = 1;

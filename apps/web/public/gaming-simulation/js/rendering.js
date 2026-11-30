@@ -1,4 +1,4 @@
-// Tseten Sherpa — Roaming Simulation
+// Tseten Sherpa — World Simulation
 import * as THREE from 'three';
 
 // Keep the fixed light slots (no shader recompilation at dusk), but don't evaluate
