@@ -14,6 +14,7 @@ type Edge = {
   crossing: boolean;
   offset: number;
   deck: number;
+  level: number;
   speed: number;
   signal: boolean;
 };
@@ -21,6 +22,9 @@ type Agent = {
   id: number;
   edge: Edge;
   along: number;
+  distance: number;
+  acceleration: number;
+  turnRate: number;
   speed: number;
   x: number;
   z: number;
@@ -50,6 +54,7 @@ export class TrafficNetwork {
   private outgoing = new Map<string, Edge[]>();
   private elapsed = 0;
   private density: TrafficDensity = 0;
+  private nextId = 0;
   private readonly shuttlePath: Edge[];
   constructor(roads: Road[], signals: Signal[]) {
     const controls = new Map<string, Signal[]>();
@@ -105,6 +110,7 @@ export class TrafficNetwork {
                 ? Math.min(1.6, (road.width ?? 6) / 4)
                 : 0,
             deck: road.deck ?? 0,
+            level: road.layer ?? 0,
             signal: road.drive && signalAt(...b),
             speed: road.drive
               ? /motorway|trunk/.test(road.kind ?? "")
@@ -181,6 +187,9 @@ export class TrafficNetwork {
         kind: "van",
         edge: first,
         along: 0,
+        distance: 0,
+        acceleration: 0,
+        turnRate: 0,
         speed: 0,
         x: first.a[0],
         z: first.a[1],
@@ -222,6 +231,9 @@ export class TrafficNetwork {
           id,
           edge: e,
           along,
+          distance: 0,
+          acceleration: 0,
+          turnRate: 0,
           speed: 0,
           x,
           z,
@@ -235,11 +247,82 @@ export class TrafficNetwork {
       }
     }
   }
+  /** Rebind agents on shared directed geometry when a streamed scene changes its local origin. */
+  continueFrom(old: TrafficNetwork, rebase: (x: number, z: number) => XY) {
+    if (!this.density || !old.actors.length) return;
+    const seeded = this.actors.splice(0);
+    const byEndpoints = new Map(
+      this.edges.map((e) => [e.from + "|" + e.to, e]),
+    );
+    const matches = new Map<Edge, Edge | null>();
+    const match = (before: Edge) => {
+      if (matches.has(before)) return matches.get(before);
+      const a = rebase(...before.a),
+        b = rebase(...before.b);
+      const result = byEndpoints.get(
+        key(a, before.drive, before.level) +
+          "|" +
+          key(b, before.drive, before.level),
+      );
+      matches.set(before, result ?? null);
+      return result;
+    };
+    this.nextId = Math.max(old.nextId, ...old.actors.map((a) => a.id + 1));
+    this.elapsed = old.elapsed;
+    for (const prior of old.actors) {
+      const edge = match(prior.edge);
+      if (!edge) continue;
+      let shuttle: Agent["shuttle"];
+      if (prior.shuttle) {
+        const path = prior.shuttle.path.map(match);
+        if (path.some((e) => !e)) continue;
+        shuttle = { ...prior.shuttle, path: path as Edge[] };
+      }
+      const actor = {
+        ...prior,
+        edge,
+        shuttle,
+        along: Math.min(
+          edge.length,
+          (prior.along * edge.length) / prior.edge.length,
+        ),
+      };
+      this.position(actor);
+      this.actors.push(actor);
+    }
+    // Only seed newly admitted geometry. Repeatedly streaming the same street
+    // must not spawn another set behind the actors that already moved along it.
+    const sharedEdges = new Set(old.edges.map(match));
+    const limits = { cars: this.density * 14, walkers: this.density * 10 };
+    let cars = this.actors.filter((a) => a.edge.drive).length;
+    let walkers = this.actors.length - cars;
+    for (const actor of seeded) {
+      if (sharedEdges.has(actor.edge)) continue;
+      if (actor.edge.drive ? cars >= limits.cars : walkers >= limits.walkers)
+        continue;
+      if (actor.shuttle && this.actors.some((a) => a.shuttle)) continue;
+      if (
+        this.actors.some(
+          (a) =>
+            Math.abs(a.edge.deck - actor.edge.deck) < 1.5 &&
+            Math.hypot(a.x - actor.x, a.z - actor.z) <
+              (actor.edge.drive ? 9 : 2),
+        )
+      )
+        continue;
+      actor.id = this.nextId++;
+      this.actors.push(actor);
+      if (actor.edge.drive) cars++;
+      else walkers++;
+    }
+  }
+
   private position(actor: Agent) {
     const e = actor.edge;
     // Fade the illustrative lane offset at shared nodes for continuity through turns.
     const offset =
-      e.offset * Math.min(1, actor.along / 5, (e.length - actor.along) / 5);
+      (actor.kind === "pedestrian" && !e.crossing ? 0.29 : e.offset) *
+      Math.min(1, actor.along / 5, (e.length - actor.along) / 5);
     actor.x = e.a[0] + e.dx * actor.along - e.dz * offset;
     actor.z = e.a[1] + e.dz * actor.along + e.dx * offset;
   }
@@ -276,6 +359,32 @@ export class TrafficNetwork {
           if (other.edge.drive || other.edge.crossing)
             clearance = Math.min(clearance, ahead - 5);
         }
+      if (!e.drive) {
+        for (const other of this.actors) {
+          if (actor === other || Math.abs(e.deck - other.edge.deck) > 1.5)
+            continue;
+          const dx = other.x - actor.x,
+            dz = other.z - actor.z;
+          const ahead = dx * e.dx + dz * e.dz;
+          if (other.kind === "pedestrian") {
+            // Walkers going opposite ways keep to their side. Limit closing speed in queues.
+            if (
+              other.edge === e &&
+              ahead > 0 &&
+              ahead < 1.5 &&
+              Math.abs(dx * e.dz - dz * e.dx) < 0.5
+            )
+              clearance = Math.min(clearance, Math.max(0, ahead - 0.65) * 0.35);
+          } else if (
+            e.crossing &&
+            other.speed > 1.0 &&
+            ahead > -1 &&
+            ahead < 4 &&
+            Math.abs(dx * e.dz - dz * e.dx) < 2.8
+          )
+            clearance = 0;
+        }
+      }
       if (ego && Math.abs(e.deck - ego.deck) < 2.4) {
         const dx = ego.x - actor.x,
           dz = ego.z - actor.z;
@@ -295,6 +404,7 @@ export class TrafficNetwork {
     this.actors.forEach((actor, i) => {
       const target = targets[i],
         accel = actor.edge.drive ? 2 : 1.3;
+      const priorSpeed = actor.speed;
       actor.speed += Math.max(
         -5 * dt,
         Math.min(accel * dt, target - actor.speed),
@@ -359,7 +469,11 @@ export class TrafficNetwork {
         Math.sin(goal - actor.yaw),
         Math.cos(goal - actor.yaw),
       );
-      actor.yaw += delta * (1 - Math.exp(-7 * dt));
+      const turn = delta * (1 - Math.exp(-7 * dt));
+      actor.turnRate = turn / dt;
+      actor.acceleration = (actor.speed - priorSpeed) / dt;
+      actor.distance += Math.hypot(actor.x - priorX, actor.z - priorZ);
+      actor.yaw += turn;
     });
   }
 }

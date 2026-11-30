@@ -9,6 +9,9 @@ import {
   Object3D,
   SphereGeometry,
 } from "three";
+import { coachwork, roadWheel } from "./actor-meshes";
+import { frame } from "./geo";
+import { rideSurface } from "./ground-vehicle";
 import type { MobileObstacle } from "./mobility-contact";
 import { surfaceAt } from "./terrain";
 import {
@@ -29,14 +32,49 @@ export class AmbientTraffic {
   private readonly box = new BoxGeometry(1, 1, 1);
   private readonly sphere = new SphereGeometry(0.5, 8, 6);
   private readonly material = new MeshStandardMaterial({ roughness: 0.74 });
-  private readonly bodies = new InstancedMesh(this.box, this.material, 28);
-  private readonly cabins = new InstancedMesh(this.box, this.material, 28);
-  private readonly wheels = new InstancedMesh(this.sphere, this.material, 112);
+  private readonly bodyShape = coachwork(false);
+  private readonly cabinShape = coachwork(true);
+  private readonly wheelShape = roadWheel();
+  private readonly enamel = new MeshStandardMaterial({
+    roughness: 0.32,
+    metalness: 0.35,
+  });
+  private readonly glass = new MeshStandardMaterial({
+    roughness: 0.16,
+    metalness: 0.5,
+  });
+  private readonly rims = new MeshStandardMaterial({
+    roughness: 0.63,
+    vertexColors: true,
+  });
+  private readonly bodies = new InstancedMesh(this.bodyShape, this.enamel, 28);
+  private readonly cabins = new InstancedMesh(this.cabinShape, this.glass, 28);
+  private readonly roofs = new InstancedMesh(this.bodyShape, this.enamel, 28);
+  private readonly wheels = new InstancedMesh(this.wheelShape, this.rims, 112);
   private readonly walkers = new InstancedMesh(this.sphere, this.material, 20);
   private readonly heads = new InstancedMesh(this.sphere, this.material, 20);
-  private readonly legs = new InstancedMesh(this.box, this.material, 40);
-  private elapsed = 0;
+  private readonly legs = new InstancedMesh(this.sphere, this.material, 40);
+  private readonly arms = new InstancedMesh(this.sphere, this.material, 80);
+  private readonly shoes = new InstancedMesh(this.box, this.material, 40);
+  private readonly calves = new InstancedMesh(this.sphere, this.material, 40);
+  private readonly sampleGround = (x: number, z: number) =>
+    surfaceAt(this.world.grid, x, z);
+
   private readonly lensMaterial = new MeshBasicMaterial();
+  private readonly lamps = new InstancedMesh(this.box, this.lensMaterial, 168);
+  private readonly batches = [
+    [this.bodies, 1, false],
+    [this.cabins, 1, false],
+    [this.roofs, 1, false],
+    [this.wheels, 4, false],
+    [this.lamps, 6, false],
+    [this.walkers, 1, true],
+    [this.heads, 1, true],
+    [this.legs, 2, true],
+    [this.calves, 2, true],
+    [this.arms, 4, true],
+    [this.shoes, 2, true],
+  ] as const;
   private signals: InstancedMesh;
   private readonly signalPositions;
   private priorAspect = "";
@@ -54,14 +92,8 @@ export class AmbientTraffic {
     this.signals.frustumCulled = false;
     this.group.add(this.signals);
     this.group.name = "Simulated street traffic";
-    for (const mesh of [
-      this.bodies,
-      this.cabins,
-      this.wheels,
-      this.walkers,
-      this.heads,
-      this.legs,
-    ]) {
+    for (const [mesh] of this.batches) {
+      mesh.castShadow = true;
       mesh.count = 0;
       mesh.frustumCulled = false;
       this.group.add(mesh);
@@ -94,14 +126,7 @@ export class AmbientTraffic {
     if (!this.group.visible || !this.actors.length) return null;
     // Bound each instanced batch after motion before testing it on a click.
     // The draw path keeps frustum culling disabled for these small moving pools.
-    const meshes = [
-      this.bodies,
-      this.cabins,
-      this.wheels,
-      this.walkers,
-      this.heads,
-      this.legs,
-    ];
+    const meshes = this.batches.map(([mesh]) => mesh);
     for (const mesh of meshes) {
       if (
         "computeBoundingSphere" in mesh &&
@@ -111,14 +136,10 @@ export class AmbientTraffic {
     }
     const hit = ray.intersectObjects(meshes, false)[0];
     if (!hit || hit.instanceId === undefined) return null;
-    const pedestrian =
-      hit.object === this.walkers ||
-      hit.object === this.heads ||
-      hit.object === this.legs;
-    const batchIndex = Math.floor(
-      hit.instanceId /
-        (hit.object === this.wheels ? 4 : hit.object === this.legs ? 2 : 1),
-    );
+    const batch = this.batches.find(([mesh]) => hit.object === mesh);
+    if (!batch) return null;
+    const [, partsPerActor, pedestrian] = batch;
+    const batchIndex = Math.floor(hit.instanceId / partsPerActor);
     const actor = this.actors.filter(
       (a) => (a.kind === "pedestrian") === pedestrian,
     )[batchIndex];
@@ -147,9 +168,18 @@ export class AmbientTraffic {
     this.dirty = true;
     this.update();
   }
+  continueFrom(previous: AmbientTraffic) {
+    if (!this.network || !previous.network) return;
+    const from = frame(previous.world.center),
+      to = frame(this.world.center);
+    this.network.continueFrom(previous.network, (x, z) =>
+      to.toLocal(from.toGeo(x, z)),
+    );
+    this.dirty = true;
+    this.update();
+  }
   step(dt: number, ego?: MobileObstacle) {
     if (!this.group.visible || !this.network) return;
-    this.elapsed += dt;
     this.network.step(dt, ego);
     this.dirty = true;
   }
@@ -189,9 +219,18 @@ export class AmbientTraffic {
     let cars = 0,
       people = 0;
     for (const a of this.actors) {
-      const y = surfaceAt(this.world.grid, a.x, a.z) + a.edge.deck + 0.12;
+      const pedestrian = a.kind === "pedestrian";
+      const surface = pedestrian
+        ? null
+        : rideSurface(a.x, a.z, a.yaw, this.sampleGround);
+      const y =
+        (surface?.height ?? this.sampleGround(a.x, a.z)) +
+        a.edge.deck +
+        (pedestrian ? 0.044 : 0.075);
       const sin = Math.sin(a.yaw),
         cos = Math.cos(a.yaw);
+      const pitch = surface?.pitch ?? 0,
+        roll = surface?.roll ?? 0;
       const part = (
         mesh: InstancedMesh,
         i: number,
@@ -201,92 +240,241 @@ export class AmbientTraffic {
         w: number,
         dy: number,
         l: number,
-        color: string,
+        color: string | null,
+        rx = 0,
+        rz = 0,
+        steer = 0,
       ) => {
         const t = this.transform;
-        t.position.set(a.x + x * cos - z * sin, y + h, a.z + x * sin + z * cos);
-        t.rotation.set(0, -a.yaw, 0);
+        // Small ground-slope angles in actor coordinates keep all four tyres on the pavement.
+        const height = h - z * Math.sin(pitch) + x * Math.sin(roll);
+        t.position.set(
+          a.x + x * cos - z * sin,
+          y + height,
+          a.z + x * sin + z * cos,
+        );
+        t.rotation.set(pitch + rx, -a.yaw - steer, roll + rz, "YXZ");
         t.scale.set(w, dy, l);
         t.updateMatrix();
         mesh.setMatrixAt(i, t.matrix);
-        mesh.setColorAt(i, unit.set(color));
+        if (color) mesh.setColorAt(i, unit.set(color));
       };
-      if (a.kind === "pedestrian") {
-        const step =
-          Math.sin(this.elapsed * 6 + a.id) * Math.min(a.speed, 1) * 0.2;
+      if (pedestrian) {
+        // Distance phase locks footfalls to the walked path as pedestrians slow and stop.
+        const pace = Math.min(1, a.speed / 1.1),
+          phase = (a.distance * 2 * Math.PI) / 1.42 + a.id * 1.7;
+        const bob = (1 - Math.cos(phase * 2)) * 0.014 * pace;
+        const skin = ["#976e54", "#c69976", "#8a604a", "#d8b090"][a.id % 4];
+        const jacket = paint[a.id % paint.length];
         part(
           this.walkers,
           people,
           0,
-          1.11,
+          1.14 + bob,
           0,
-          0.53,
-          0.75,
-          0.34,
-          paint[a.id % 5],
+          0.49,
+          0.66,
+          0.3,
+          jacket,
+          -0.05 * pace,
         );
-        part(this.heads, people, 0, 1.63, 0, 0.26, 0.31, 0.26, "#af866c");
-        for (const [i, side] of [-1, 1].entries())
+        part(
+          this.heads,
+          people,
+          0,
+          1.61 + bob,
+          -0.025,
+          0.225,
+          0.29,
+          0.235,
+          skin,
+        );
+        for (let i = 0; i < 2; i++) {
+          const side = i === 0 ? -1 : 1,
+            cycle = phase + i * Math.PI;
+          const thigh = Math.sin(cycle) * 0.51 * pace;
+          const shin = thigh - Math.max(0, Math.cos(cycle)) * 0.81 * pace;
+          const kneeY = 0.84 + bob - 0.398 * Math.cos(thigh),
+            kneeZ = -0.398 * Math.sin(thigh);
+          const ankleY = kneeY - 0.386 * Math.cos(shin),
+            ankleZ = kneeZ - 0.386 * Math.sin(shin);
+          const strap = people * 2 + i,
+            x = 0.108 * side;
           part(
             this.legs,
-            people * 2 + i,
-            0.13 * side,
-            0.42,
-            side * step,
-            0.16,
-            0.78,
+            strap,
+            x,
+            0.84 + bob - 0.199 * Math.cos(thigh),
+            -0.199 * Math.sin(thigh),
+            0.172,
+            0.43,
             0.18,
-            "#3e4349",
+            "#35414a",
+            thigh,
           );
+          part(
+            this.calves,
+            strap,
+            x,
+            kneeY - 0.193 * Math.cos(shin),
+            kneeZ - 0.193 * Math.sin(shin),
+            0.13,
+            0.41,
+            0.14,
+            "#35414a",
+            shin,
+          );
+          part(
+            this.shoes,
+            strap,
+            x,
+            Math.max(0.045, ankleY),
+            ankleZ - 0.044,
+            0.143,
+            0.086,
+            0.23,
+            "#343636",
+            shin * 0.3,
+          );
+          const arm = -thigh * 0.8,
+            forearm = arm + 0.34 + Math.max(0, -Math.cos(cycle)) * 0.13 * pace;
+          const elbowY = 1.36 + bob - 0.262 * Math.cos(arm),
+            elbowZ = -0.262 * Math.sin(arm);
+          part(
+            this.arms,
+            people * 4 + i * 2,
+            0.223 * side,
+            1.36 + bob - 0.131 * Math.cos(arm),
+            -0.131 * Math.sin(arm),
+            0.119,
+            0.295,
+            0.123,
+            jacket,
+            arm,
+          );
+          part(
+            this.arms,
+            people * 4 + i * 2 + 1,
+            0.228 * side,
+            elbowY - 0.119 * Math.cos(forearm),
+            elbowZ - 0.119 * Math.sin(forearm),
+            0.095,
+            0.262,
+            0.105,
+            skin,
+            forearm,
+          );
+        }
         people++;
       } else {
-        const van = a.kind === "van";
+        const van = a.kind === "van",
+          length = van ? 4.8 : 4.3;
+        const color = a.shuttle ? "#d1af73" : paint[a.id % paint.length];
+        const dive = Math.max(-0.045, Math.min(0.045, a.acceleration * 0.007));
+        const lean = Math.max(
+          -0.055,
+          Math.min(0.055, a.turnRate * a.speed * 0.013),
+        );
         part(
           this.bodies,
           cars,
           0,
-          0.59,
+          0.625,
           0,
-          1.78,
-          0.59,
-          van ? 4.7 : 4.15,
-          a.shuttle ? "#d3a23f" : paint[a.id % 5],
+          1.84,
+          0.62,
+          length,
+          color,
+          dive,
+          lean,
         );
+        const cabY = van ? 1.41 : 1.18,
+          cabLength = van ? 3.66 : 2.72,
+          cabHeight = van ? 0.98 : 0.6;
         part(
           this.cabins,
           cars,
           0,
-          van ? 1.35 : 1.08,
+          cabY,
           0.12,
-          1.55,
-          van ? 1.08 : 0.56,
-          van ? 3.2 : 2.32,
-          van ? "#bfc4bc" : "#354b55",
+          1.7,
+          cabHeight,
+          cabLength,
+          "#5d7982",
+          dive,
+          lean,
         );
-        for (const [i, side] of [-1, 1].entries())
-          for (const [j, end] of [-1, 1].entries())
+        part(
+          this.roofs,
+          cars,
+          0,
+          cabY + cabHeight * 0.48,
+          0.17,
+          1.28,
+          0.065,
+          cabLength * 0.47,
+          color,
+          dive,
+          lean,
+        );
+        const steer = Math.atan2(a.turnRate * 2.65, Math.max(1.1, a.speed));
+        const blink = Math.floor(seconds * 2.8) % 2 === 0;
+        for (let i = 0; i < 2; i++) {
+          const side = i === 0 ? -1 : 1;
+          part(
+            this.lamps,
+            cars * 6 + i,
+            side * 0.61,
+            0.73,
+            -length * 0.495,
+            0.41,
+            0.08,
+            0.047,
+            "#e4e6d4",
+          );
+          part(
+            this.lamps,
+            cars * 6 + 2 + i,
+            side * 0.64,
+            0.72,
+            length * 0.496,
+            0.37,
+            0.084,
+            0.047,
+            a.acceleration < -0.85 ? "#ff503e" : "#9a2925",
+          );
+          part(
+            this.lamps,
+            cars * 6 + 4 + i,
+            side * 0.82,
+            0.73,
+            length * 0.49,
+            0.085,
+            0.066,
+            0.047,
+            blink && side * a.turnRate > 0.12 ? "#ffbb46" : "#823e22",
+          );
+          for (let j = 0; j < 2; j++)
             part(
               this.wheels,
               cars * 4 + i * 2 + j,
-              side * 0.84,
-              0.32,
-              end * 1.3,
-              0.23,
-              0.63,
-              0.63,
-              "#282c2c",
+              side * 0.836,
+              0.333,
+              (j === 0 ? -1 : 1) * length * 0.3,
+              0.25,
+              0.665,
+              0.665,
+              null,
+              -a.distance / 0.333,
+              0,
+              j === 0 ? steer : 0,
             );
+        }
         cars++;
       }
     }
-    for (const [mesh, count] of [
-      [this.bodies, cars],
-      [this.cabins, cars],
-      [this.wheels, 4 * cars],
-      [this.walkers, people],
-      [this.heads, people],
-      [this.legs, people * 2],
-    ] as const) {
+    for (const [mesh, parts, pedestrian] of this.batches) {
+      const count = parts * (pedestrian ? people : cars);
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -295,6 +483,12 @@ export class AmbientTraffic {
   dispose() {
     this.group.removeFromParent();
     for (const mesh of this.group.children as InstancedMesh[]) mesh.dispose();
+    this.bodyShape.dispose();
+    this.cabinShape.dispose();
+    this.wheelShape.dispose();
+    this.enamel.dispose();
+    this.glass.dispose();
+    this.rims.dispose();
     this.box.dispose();
     this.sphere.dispose();
     this.material.dispose();
