@@ -12,6 +12,7 @@ import { clamp, frame, type Coord, type Mode, type XY } from "./geo";
 import { Physics, roadSpawn } from "./physics";
 import { SceneView, type Layers, type Quality } from "./render";
 import { clipRoute, nextWindow } from "./streaming";
+import { leadStopScenario } from "./traffic-scenario";
 import { projectedPath } from "./trajectory";
 import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
@@ -24,6 +25,9 @@ export type Snapshot = {
   kmh: number;
   agl: number;
   progress: number;
+  timeline: number;
+  duration: number;
+  traffic: { gap: number | null; phase: string } | null;
   maneuver: string;
   trajectory: XY[];
   fps: number;
@@ -91,6 +95,16 @@ export class Explorer {
   private drivetrain = { ...parkedMotion };
   private journey?: Journey;
   private routeClock = 0;
+  private traffic: ReturnType<typeof leadStopScenario> = null;
+  private get duration() {
+    return this.traffic?.duration ?? this.journey?.seconds ?? 0;
+  }
+  private progressAt(time: number) {
+    return (
+      this.traffic?.at(time).progress ??
+      (this.duration ? clamp(time / this.duration, 0, 1) : 0)
+    );
+  }
   private walkFrame?: XY;
   private rate = 1;
   private movementRate = 1;
@@ -270,7 +284,7 @@ export class Explorer {
       this.local = local;
       this.physics = new Physics(world.colliders);
       this.view.setWorld(world);
-      this.seekRoute(this.journey ? this.routeClock / this.journey.seconds : 0);
+      this.seekRoute(this.duration ? this.routeClock / this.duration : 0);
     } else {
       const oldGround = this.floor(this.pose.x, this.pose.z);
       const dy = surfaceAt(world.grid, ...current) - oldGround;
@@ -321,11 +335,7 @@ export class Explorer {
       radius = this.world.radius;
     let ahead: XY;
     if (this.mode === "Navigate") {
-      if (
-        !this.journey ||
-        !this.playing ||
-        this.routeClock >= this.journey.seconds
-      )
+      if (!this.journey || !this.playing || this.routeClock >= this.duration)
         return;
       const lookahead = Math.min(
         12,
@@ -334,7 +344,7 @@ export class Explorer {
       ahead = this.local.toLocal(
         sample(
           this.journey,
-          (this.routeClock + lookahead * this.rate) / this.journey.seconds,
+          this.progressAt(this.routeClock + lookahead * this.rate),
         ).at,
       );
     } else {
@@ -407,8 +417,12 @@ export class Explorer {
     this.applyGraphics();
   }
 
-  setJourney(journey: Journey | undefined) {
+  setJourney(journey: Journey | undefined, leadStop = false) {
     this.journey = journey;
+    this.traffic =
+      journey && leadStop
+        ? leadStopScenario(journey.offsets.at(-1)!, journey.seconds)
+        : null;
     this.routeClock = 0;
     this.playing = false;
     this.waitingStart = undefined;
@@ -435,8 +449,8 @@ export class Explorer {
 
   seekRoute(fraction: number) {
     if (this.mode !== "Navigate" || !this.journey) return;
-    const progress = clamp(fraction, 0, 1);
-    this.routeClock = progress * this.journey.seconds;
+    this.routeClock = clamp(fraction, 0, 1) * this.duration;
+    const progress = this.progressAt(this.routeClock);
     this.speed = 0;
     this.tracking = false;
     const point = sample(this.journey, progress);
@@ -468,7 +482,12 @@ export class Explorer {
 
   cycleCamera() {
     if (this.mode !== "Drive" && this.mode !== "Navigate") return;
-    this.perspective = this.perspective === "Chase" ? "Overhead" : this.perspective === "Overhead" ? "Driver view" : "Chase";
+    this.perspective =
+      this.perspective === "Chase"
+        ? "Overhead"
+        : this.perspective === "Overhead"
+          ? "Driver view"
+          : "Chase";
     this.tracking = false;
     this.onCamera(this.perspective);
   }
@@ -553,23 +572,24 @@ export class Explorer {
         !route ||
         !this.playing ||
         this.waitingStart ||
-        this.routeClock >= route.seconds
+        this.routeClock >= this.duration
       ) {
         this.speed = 0;
         return;
       }
       const nextClock = Math.min(
-        route.seconds,
+        this.duration,
         this.routeClock + dt * this.rate,
       );
-      const r = sample(route, nextClock / route.seconds);
+      const step = this.traffic?.at(nextClock);
+      const r = sample(route, step?.progress ?? nextClock / route.seconds);
       const [x, z] = this.local.toLocal(r.at);
       if (!this.inWorld(x, z)) {
         this.speed = 0;
         return;
       }
       this.routeClock = nextClock;
-      this.speed = route.offsets.at(-1)! / route.seconds;
+      this.speed = step?.speed ?? route.offsets.at(-1)! / route.seconds;
       this.pose = { x, y: this.floor(x, z), z, yaw: r.bearing * rad };
       return;
     }
@@ -744,10 +764,21 @@ export class Explorer {
       drone.position.set(x, y, z);
       drone.rotation.y = -yaw;
     }
+    const traffic =
+      this.mode === "Navigate" && !this.waitingStart
+        ? this.traffic?.at(this.routeClock)
+        : undefined;
+    let leadPosition: [number, number, number, number] | null = null;
+    if (this.journey && traffic?.leadProgress != null) {
+      const lead = sample(this.journey, traffic.leadProgress);
+      const [lx, lz] = this.local.toLocal(lead.at);
+      if (this.inWorld(lx, lz))
+        leadPosition = [lx, this.floor(lx, lz), lz, -lead.bearing * rad];
+    }
+    this.view.setLeadVehicle(leadPosition);
     const travel =
       this.mode === "Navigate" && this.journey
-        ? (this.routeClock / this.journey.seconds) *
-          this.journey.offsets.at(-1)!
+        ? this.progressAt(this.routeClock) * this.journey.offsets.at(-1)!
         : this.drivetrain.travel;
     this.view.animateActors(this.drivetrain.steering, travel, now);
     const step =
@@ -825,9 +856,10 @@ export class Explorer {
       this.eye.y,
       this.floor(this.eye.x, this.eye.z) + 0.35,
     );
-    const dtSmooth = this.tracking && !(driving && this.perspective === "Driver view")
-      ? 1 - Math.exp(-dt * (this.mode === "Overview" ? 12 : driving ? 7 : 19))
-      : 1;
+    const dtSmooth =
+      this.tracking && !(driving && this.perspective === "Driver view")
+        ? 1 - Math.exp(-dt * (this.mode === "Overview" ? 12 : driving ? 7 : 19))
+        : 1;
     camera.position.lerp(this.eye, dtSmooth);
     this.goal.lerp(this.look, dtSmooth);
     camera.up.copy(up);
@@ -845,10 +877,19 @@ export class Explorer {
     const frames = [...this.timing].sort((a, b) => a - b);
     const [mx, mz] = this.mode === "Overview" ? this.target : [x, z];
     const meter = this.view.renderer.info.render;
-    const progress = this.journey ? this.routeClock / this.journey.seconds : 0;
+    const progress = this.progressAt(this.routeClock);
     const upcoming = this.journey?.turns[sample(this.journey, progress).next];
     this.onFrame({
-      trajectory: this.mode === "Drive" ? projectedPath([mx, mz], yaw, this.speed, this.drivetrain.steering, wheelbase) : [],
+      trajectory:
+        this.mode === "Drive"
+          ? projectedPath(
+              [mx, mz],
+              yaw,
+              this.speed,
+              this.drivetrain.steering,
+              wheelbase,
+            )
+          : [],
       at: this.local.toGeo(mx, mz),
       x: mx,
       z: mz,
@@ -865,6 +906,9 @@ export class Explorer {
       drawCalls: meter.calls,
       objects: this.view.renderer.info.memory.geometries,
       progress,
+      duration: this.duration,
+      timeline: this.duration ? this.routeClock / this.duration : 0,
+      traffic: traffic ? { gap: traffic.gap, phase: traffic.leadPhase } : null,
       maneuver: upcoming?.instruction ?? "",
     });
   };

@@ -114,6 +114,7 @@ export class SceneView {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(48, 1, 0.17, 3200);
   readonly vehicle = new THREE.Group();
+  private lead?: THREE.Group;
   private readonly pedestrian = createPedestrian();
   readonly person = this.pedestrian.root;
   private readonly contact = contactShadow();
@@ -518,6 +519,28 @@ export class SceneView {
     this.contact.material.uniforms.strength.value = car
       ? 0.58
       : 0.5 / (1 + Math.max(0, y - ground) * 2);
+  }
+
+  setLeadVehicle(pose: [number, number, number, number] | null) {
+    if (!pose) {
+      if (this.lead) this.lead.visible = false;
+      return;
+    }
+    if (!this.lead) {
+      this.lead = new THREE.Group();
+      const model = createCarModel();
+      model.rotation.x = -Math.PI / 2;
+      model.traverse((part) => {
+        if (part instanceof THREE.Mesh && part.material?.name === "body_paint")
+          part.material.color.set("#c36e23");
+      });
+      this.lead.add(model);
+      this.scene.add(this.lead);
+    }
+    const [x, y, z, yaw] = pose;
+    this.lead.position.set(x, y + 0.075, z);
+    this.lead.rotation.y = yaw;
+    this.lead.visible = true;
   }
 
   animateActors(steering: number, travel: number, now: number) {

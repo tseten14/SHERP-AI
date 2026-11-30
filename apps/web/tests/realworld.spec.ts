@@ -14,8 +14,32 @@ import { geometry } from "../src/features/realworld/geometry";
 import { Physics } from "../src/features/realworld/physics";
 import { roof } from "../src/features/realworld/roof";
 import { clipRoute, nextWindow } from "../src/features/realworld/streaming";
+import { leadStopScenario } from "../src/features/realworld/traffic-scenario";
 import { surfaceAt } from "../src/features/realworld/terrain";
 import type { Journey } from "../src/components/navigation/routes";
+
+test("a scripted lead stop preserves route order and the minimum following separation", () => {
+  expect(leadStopScenario(30, 10)).toBeNull();
+  const schedule = leadStopScenario(150, 44)!;
+  let last = 0,
+    stopped = false;
+  for (let t = 0; t <= schedule.duration; t += 0.05) {
+    const result = schedule.at(t);
+    expect(result.progress).toBeGreaterThanOrEqual(last);
+    if (result.gap !== null)
+      expect(result.gap).toBeGreaterThanOrEqual(9 - 1e-6);
+    if (result.leadPhase === "Stopped" && result.speed === 0) {
+      expect(result.gap).toBeCloseTo(9);
+      stopped = true;
+    }
+    last = result.progress;
+  }
+  expect(stopped).toBe(true);
+  expect(schedule.at(schedule.duration)).toMatchObject({
+    progress: 1,
+    leadProgress: null,
+  });
+});
 
 test("metric coordinates, tile coverage, terrain triangles, pitched roofs and courtyard collision", () => {
   const projection = frame(campus);
@@ -320,6 +344,21 @@ test("independent world loads, supports flying, walking, driving and route playb
   await cameraControl.click();
   await expect(cameraControl).toHaveText("Chase");
   await page.getByRole("button", { name: "Switch to heading up" }).click();
+  const scenario = page.getByRole("combobox", { name: "Traffic scenario" });
+  await scenario.selectOption("lead-stop");
+  const traffic = page.getByRole("group", {
+    name: "Simulated traffic scenario",
+  });
+  await expect(traffic).toContainText("30.0 m center-to-center");
+  await timeline.focus();
+  await timeline.press("Home");
+  for (let part = 0; part < 4; part++) await timeline.press("PageUp");
+  await expect(traffic).toContainText("9.0 m center-to-center");
+  await expect(traffic).toContainText("Stopped");
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Restart", exact: true }).click();
+  await expect(traffic).toContainText("30.0 m center-to-center");
 
   await page.getByRole("link", { name: "Original map" }).click();
   await expect(page).toHaveURL("/map");
@@ -437,65 +476,73 @@ test("window planning anticipates travel and clips disconnected route sections",
   ]);
 });
 
-test("route playback loads an off-scene origin and crosses scene windows without resetting", async ({
-  page,
-}) => {
-  const points: Journey["points"] = [
-    [-83.749, 42.2796],
-    [-83.743, 42.2796],
-    [-83.735, 42.2796],
-  ];
-  const path: Journey = {
-    points,
-    offsets: [0, 494, 1153],
-    seconds: 64,
-    km: 1.153,
-    turns: [{ begin_shape_index: 0, instruction: "Head east.", time: 64 }],
-  };
-  await page.route("**/api/map/route?*", (route) =>
-    route.fulfill({ json: { routes: [path] } }),
+for (const scenario of ["solo", "lead-stop"] as const)
+  test(
+    scenario +
+      " playback loads an off-scene origin and crosses scene windows without resetting",
+    async ({ page }) => {
+      test.setTimeout(85000);
+      const points: Journey["points"] = [
+        [-83.749, 42.2796],
+        [-83.743, 42.2796],
+        [-83.735, 42.2796],
+      ];
+      const path: Journey = {
+        points,
+        offsets: [0, 494, 1153],
+        seconds: 64,
+        km: 1.153,
+        turns: [{ begin_shape_index: 0, instruction: "Head east.", time: 64 }],
+      };
+      await page.route("**/api/map/route?*", (route) =>
+        route.fulfill({ json: { routes: [path] } }),
+      );
+      await page.goto("/maps/realworld-simulation");
+      const canvas = page.locator(".rw-world");
+      await expect(canvas).toHaveAttribute("data-ready", "true");
+      await page.getByLabel("Scene radius").selectOption("250");
+      await expect(
+        page.getByText("Loading geographic layers…", { exact: true }),
+      ).toBeHidden();
+      await page.getByRole("button", { name: "Navigate", exact: true }).click();
+      for (const [label, point] of [
+        ["Origin", points[0]],
+        ["Destination", points[2]],
+      ] as const) {
+        const at = point.join(",");
+        const input = page.getByLabel(label, { exact: true });
+        await input.fill(at);
+        await input.press("Enter");
+        await page.getByRole("button", { name: at, exact: true }).click();
+      }
+      await page.getByRole("button", { name: "Calculate route" }).click();
+      await expect(canvas).toHaveAttribute(
+        "data-scene-center",
+        points[0].join(","),
+      );
+      if (scenario === "lead-stop")
+        await page.getByLabel("Traffic scenario").selectOption(scenario);
+      await page.getByLabel("Playback speed").selectOption("8");
+      await page.getByRole("button", { name: "Start route" }).click();
+      const center = new Set<string>();
+      let previous = 0;
+      const progress = page.getByLabel("Route progress");
+      await expect
+        .poll(
+          async () => {
+            center.add((await canvas.getAttribute("data-scene-center"))!);
+            const value = await progress.evaluate(
+              (el: HTMLInputElement) => el.valueAsNumber,
+            );
+            expect(value).toBeGreaterThanOrEqual(previous);
+            previous = value;
+            return { arrived: value === 1, streamed: center.size >= 3 };
+          },
+          { timeout: scenario === "solo" ? 22_000 : 45_000, intervals: [250] },
+        )
+        .toEqual({ arrived: true, streamed: true });
+      await expect(page.getByText("Arrived", { exact: true })).toBeVisible();
+      if (scenario === "lead-stop")
+        await expect(page.locator(".rw-following")).toContainText("Left route");
+    },
   );
-  await page.goto("/maps/realworld-simulation");
-  const canvas = page.locator(".rw-world");
-  await expect(canvas).toHaveAttribute("data-ready", "true");
-  await page.getByLabel("Scene radius").selectOption("250");
-  await expect(
-    page.getByText("Loading geographic layers…", { exact: true }),
-  ).toBeHidden();
-  await page.getByRole("button", { name: "Navigate", exact: true }).click();
-  for (const [label, point] of [
-    ["Origin", points[0]],
-    ["Destination", points[2]],
-  ] as const) {
-    const at = point.join(",");
-    const input = page.getByLabel(label, { exact: true });
-    await input.fill(at);
-    await input.press("Enter");
-    await page.getByRole("button", { name: at, exact: true }).click();
-  }
-  await page.getByRole("button", { name: "Calculate route" }).click();
-  await expect(canvas).toHaveAttribute(
-    "data-scene-center",
-    points[0].join(","),
-  );
-  await page.getByLabel("Playback speed").selectOption("8");
-  await page.getByRole("button", { name: "Start route" }).click();
-  const center = new Set<string>();
-  let previous = 0;
-  const progress = page.getByLabel("Route progress");
-  await expect
-    .poll(
-      async () => {
-        center.add((await canvas.getAttribute("data-scene-center"))!);
-        const value = await progress.evaluate(
-          (el: HTMLInputElement) => el.valueAsNumber,
-        );
-        expect(value).toBeGreaterThanOrEqual(previous);
-        previous = value;
-        return { arrived: value === 1, streamed: center.size >= 3 };
-      },
-      { timeout: 22_000, intervals: [250] },
-    )
-    .toEqual({ arrived: true, streamed: true });
-  await expect(page.getByText("Arrived", { exact: true })).toBeVisible();
-});

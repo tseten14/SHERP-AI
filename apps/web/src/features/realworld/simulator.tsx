@@ -61,6 +61,7 @@ const dataLabel: Record<World["source"], string> = {
 export default function Simulator() {
   const { activePath, geography } = useWorkspace();
   const active = activePath === "/maps/realworld-simulation";
+  const [leadStop, setLeadStop] = useState(false);
   const [trajectory, setTrajectory] = useState(false);
   const shell = useRef<HTMLElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
@@ -234,7 +235,9 @@ export default function Simulator() {
     };
   }, []);
 
-  useEffect(() => { engine.current?.setActive(active); }, [active]);
+  useEffect(() => {
+    engine.current?.setActive(active);
+  }, [active]);
   useEffect(() => {
     engine.current?.settings(graphics, details, dusk);
   }, [graphics, details, dusk]);
@@ -245,8 +248,8 @@ export default function Simulator() {
     engine.current?.setMode(mode);
   }, [mode]);
   useEffect(() => {
-    engine.current?.setJourney(trip);
-  }, [trip]);
+    engine.current?.setJourney(trip, leadStop);
+  }, [trip, leadStop]);
   useEffect(() => {
     engine.current?.setPlayback(playing, rate);
   }, [playing, rate]);
@@ -360,6 +363,8 @@ export default function Simulator() {
   }
 
   const fraction = hud?.progress ?? 0;
+  const timeline = hud?.timeline ?? 0;
+  const duration = hud?.duration || trip?.seconds || 0;
   const fingerprint = hud && hud.at.map((v) => v.toFixed(5)).join(", ");
   return (
     <section className="rw-shell" ref={shell} aria-label="RealWorld Simulation">
@@ -466,7 +471,15 @@ export default function Simulator() {
               {world.center[1].toFixed(5)}°, {world.center[0].toFixed(5)}°
             </p>
           )}
-          {geography && <button onClick={() => generate({at: geography.center, name: "Explore map center"})}>Use Explore location</button>}
+          {geography && (
+            <button
+              onClick={() =>
+                generate({ at: geography.center, name: "Explore map center" })
+              }
+            >
+              Use Explore location
+            </button>
+          )}
           <LocationSearch label="Find a location" onPick={(p) => generate(p)} />
           <label className="rw-select-row">
             Scene radius
@@ -540,6 +553,45 @@ export default function Simulator() {
                     </select>
                   </label>
                 )}
+                {trip.offsets.at(-1)! >= 60 && (
+                  <label className="rw-select-row">
+                    Scenario
+                    <select
+                      aria-label="Traffic scenario"
+                      value={leadStop ? "lead-stop" : "solo"}
+                      onChange={(e) => {
+                        setPlaying(false);
+                        setLeadStop(e.target.value === "lead-stop");
+                      }}
+                    >
+                      <option value="solo">Solo route</option>
+                      <option value="lead-stop">Lead vehicle stop</option>
+                    </select>
+                  </label>
+                )}
+                {leadStop && trip.offsets.at(-1)! >= 60 && (
+                  <div
+                    className="rw-following"
+                    aria-label="Simulated traffic scenario"
+                    role="group"
+                  >
+                    <small>
+                      Simulated vehicles follow the route centerline. The lead
+                      vehicle brakes once and resumes.
+                    </small>
+                    {hud?.traffic && (
+                      <p>
+                        Lead vehicle · {hud.traffic.phase}{" "}
+                        {hud.traffic.gap !== null && (
+                          <span>
+                            {" "}
+                            · {hud.traffic.gap.toFixed(1)} m center-to-center
+                          </span>
+                        )}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <p className="rw-maneuver">
                   {fraction >= 1
                     ? "Arrived"
@@ -548,35 +600,34 @@ export default function Simulator() {
                 <div className="rw-timeline-label">
                   <span>Route time</span>{" "}
                   <span>
-                    {routeTime(trip.seconds * fraction)} /{" "}
-                    {routeTime(trip.seconds)}
+                    {routeTime(duration * timeline)} / {routeTime(duration)}
                   </span>
                 </div>
                 <input
                   className="rw-timeline"
                   aria-label="Route progress"
                   aria-valuetext={
-                    routeTime(trip.seconds * fraction) +
+                    routeTime(duration * timeline) +
                     " of " +
-                    routeTime(trip.seconds)
+                    routeTime(duration)
                   }
                   type="range"
                   min={0}
                   max={1}
                   step={0.001}
-                  value={fraction}
+                  value={timeline}
                   onChange={(event) => {
                     const next = event.currentTarget.valueAsNumber;
                     setPlaying(false);
                     engine.current?.seekRoute(next);
                     setHud(
-                      (current) => current && { ...current, progress: next },
+                      (current) => current && { ...current, timeline: next },
                     );
                   }}
                 />
                 <small>
                   {(trip.km * (1 - fraction)).toFixed(2)} km remaining ·{" "}
-                  {Math.ceil((trip.seconds * (1 - fraction)) / 60)} min
+                  {Math.ceil((duration * (1 - timeline)) / 60)} min
                 </small>
                 <div className="rw-playback">
                   <button
@@ -631,11 +682,20 @@ export default function Simulator() {
                 ))}
               </select>
             </label>
-            {mode === "Drive" && <label>
-              <input type="checkbox" checked={trajectory} onChange={e => setTrajectory(e.target.checked)} />
-              Project 3 s of motion on the minimap
-              <small>Constant speed and steering. Excludes collisions and other vehicles.</small>
-            </label>}
+            {mode === "Drive" && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={trajectory}
+                  onChange={(e) => setTrajectory(e.target.checked)}
+                />
+                Project 3 s of motion on the minimap
+                <small>
+                  Constant speed and steering. Excludes collisions and other
+                  vehicles.
+                </small>
+              </label>
+            )}
             {Object.entries(layers).map(([key, enabled]) => (
               <label key={key}>
                 <input
