@@ -12,7 +12,9 @@ test("the homepage and Work use the same linked project cards", async ({
   for (const path of ["/", "/work"]) {
     await page.goto(path);
     const gallery = page.locator(".project-gallery");
-    await expect(gallery.locator(".project-feature")).toHaveCount(5);
+    await expect(gallery.locator(".project-feature")).toHaveCount(
+      path === "/" ? 6 : 5,
+    );
     for (const name of projectNames) {
       const card = gallery.locator(".project-feature").filter({
         has: page.getByRole("link", { name, exact: true }),

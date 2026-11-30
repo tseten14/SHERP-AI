@@ -169,9 +169,6 @@ h2,
 .project-feature h3 {
   font-size: 1.3rem;
 }
-.map-feature {
-  gap: 1.5rem;
-}
 .source-panel {
   background: var(--color-raised);
 }

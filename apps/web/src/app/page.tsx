@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ProjectGallery, MapFeature } from "@/components/project-plates";
+import { ProjectGallery } from "@/components/project-plates";
 import { companions } from "@/lib/companion-apps";
 
 export default function Home() {
@@ -81,8 +81,7 @@ export default function Home() {
             All projects
           </Link>
         </div>
-        <ProjectGallery />
-        <MapFeature />
+        <ProjectGallery includeMapFeature />
       </section>
     </>
   );

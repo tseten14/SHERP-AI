@@ -193,9 +193,15 @@ function RoadDrawing({ mapFeature = false }: { mapFeature?: boolean }) {
   );
 }
 
+const MAP_PROMO_TITLE = "MAP · Ann Arbor";
+
+function compareGalleryTitle(a: string, b: string) {
+  return a.localeCompare(b, undefined, { sensitivity: "base" });
+}
+
 export function MapFeature() {
   return (
-    <article className="project-feature map-feature">
+    <article className="project-feature">
       <div
         className="project-plate project-plate-navigation"
         aria-hidden="true"
@@ -207,7 +213,7 @@ export function MapFeature() {
         <p className="data-label">Interactive mapping</p>
         <h3>
           {/* Load the MAP document so its tile and worker policy applies. */}
-          <a href="/map">MAP · Ann Arbor</a>
+          <a href="/map">{MAP_PROMO_TITLE}</a>
         </h3>
         <p>
           Inspect the city inventory, compare routes or follow a simulated
@@ -218,11 +224,19 @@ export function MapFeature() {
   );
 }
 
-export function ProjectGallery({ heading = "h3" }: { heading?: "h2" | "h3" }) {
+export function ProjectGallery({
+  heading = "h3",
+  includeMapFeature = false,
+}: {
+  heading?: "h2" | "h3";
+  includeMapFeature?: boolean;
+}) {
   const Heading = heading;
-  return (
-    <div className="project-gallery">
-      {publishedProjects.map((project) => (
+  const items = [
+    ...publishedProjects.map((project) => ({
+      key: project.slug,
+      title: project.title,
+      node: (
         <article className="project-feature" key={project.slug}>
           <ProjectPlate slug={project.slug} />
           <div className="project-feature-copy">
@@ -233,7 +247,18 @@ export function ProjectGallery({ heading = "h3" }: { heading?: "h2" | "h3" }) {
             <p>{project.summary}</p>
           </div>
         </article>
-      ))}
-    </div>
-  );
+      ),
+    })),
+    ...(includeMapFeature
+      ? [
+          {
+            key: "map-feature",
+            title: MAP_PROMO_TITLE,
+            node: <MapFeature key="map-feature" />,
+          },
+        ]
+      : []),
+  ].sort((a, b) => compareGalleryTitle(a.title, b.title));
+
+  return <div className="project-gallery">{items.map((item) => item.node)}</div>;
 }
