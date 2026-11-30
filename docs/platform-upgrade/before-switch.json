@@ -1,0 +1,67 @@
+[
+  {
+    "run": 1,
+    "outwardMs": 800,
+    "returnMs": 465,
+    "documents": [
+      "/tools/thermalpredict-ai",
+      "/map"
+    ],
+    "sameDocument": false,
+    "sameCanvas": false,
+    "restoredBasemap": "Streets",
+    "errors": []
+  },
+  {
+    "run": 2,
+    "outwardMs": 1240,
+    "returnMs": 474,
+    "documents": [
+      "/tools/thermalpredict-ai",
+      "/map"
+    ],
+    "sameDocument": false,
+    "sameCanvas": false,
+    "restoredBasemap": "Streets",
+    "errors": []
+  },
+  {
+    "run": 3,
+    "outwardMs": 1305,
+    "returnMs": 476,
+    "documents": [
+      "/tools/thermalpredict-ai",
+      "/map"
+    ],
+    "sameDocument": false,
+    "sameCanvas": false,
+    "restoredBasemap": "Streets",
+    "errors": []
+  },
+  {
+    "run": 4,
+    "outwardMs": 1186,
+    "returnMs": 483,
+    "documents": [
+      "/tools/thermalpredict-ai",
+      "/map"
+    ],
+    "sameDocument": false,
+    "sameCanvas": false,
+    "restoredBasemap": "Streets",
+    "errors": []
+  },
+  {
+    "run": 5,
+    "outwardMs": 639,
+    "returnMs": 469,
+    "documents": [
+      "/tools/thermalpredict-ai",
+      "/map"
+    ],
+    "sameDocument": false,
+    "sameCanvas": false,
+    "restoredBasemap": "Streets",
+    "errors": []
+  }
+]
