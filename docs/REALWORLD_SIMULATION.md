@@ -1,6 +1,6 @@
 # RealWorld Simulation
 
-The current simulator shares the persistent mapping workspace. Its driver camera, timeline, optional lead-vehicle scenario, data coverage and measured rendering behavior are documented in the [platform upgrade report](platform-upgrade/README.md). The milestones below describe the earlier engine work.
+The current simulator, its controls, data coverage, measured performance and operating limits are documented in the [RealWorld engineering report](realworld-overhaul/README.md). The sections below record earlier implementation checkpoints.
 
 RealWorld is a native, separate SherpAI mapping experience at `/maps/realworld-simulation`. This checkpoint covers world reconstruction, drone and pedestrian exploration, manual driving, and in-scene playback of Ann Arbor routes.
 
@@ -36,7 +36,7 @@ Reviewed the [upstream source at 2c42aa2](https://github.com/perezjoan/opengeowo
 
 OpenStreetMap supplies mapped geometry under the ODbL. OpenFreeMap and OpenMapTiles are credited when serving tile data. In Ann Arbor, the city tree inventory supplies mapped trees and USGS 3DEP supplies the pilot building-height derivation. Explicit OSM height tags are reported separately from lidar-derived heights and estimated or unspecified values. The [AWS Terrain Tiles dataset](https://registry.opendata.aws/terrain-tiles/) has source-specific attribution and vertical datums. The simulator shows metres above its rendered ground, and it identifies flat-ground fallback. Road widths, facades, some roof dimensions and model scale are illustrative. Route playback offers road-level guidance.
 
-## Current bounds
+## Bounds at the original implementation checkpoint
 
 - World loading uses overlapping bounded reconstructions with a local origin per window. The app still fetches and builds each window as a unit. Independent feature and mesh tile caching and long-session memory verification are pending.
 - Global imagery and routing, national terrain/roof providers, lane guidance, bridge-grade driving and tunnel interiors are pending. The bridge deck is an approximate rendering offset. Motion currently follows sampled ground, and navigation uses the routing provider's overall time rather than a speed profile.

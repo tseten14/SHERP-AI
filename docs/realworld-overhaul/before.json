@@ -1,0 +1,29 @@
+{
+  "viewport": "1280x800 @1x",
+  "browser": "159.0.8154.6",
+  "readyMs": 1275,
+  "samples": [
+    {
+      "mode": "Overview",
+      "frames": 42,
+      "fps": 7.6,
+      "p95Ms": 133.4,
+      "engine": "8 fps · p95 133.4 ms · 353 draws · 309,905 triangles · 353 GPU geometries"
+    },
+    {
+      "mode": "Drive",
+      "frames": 76,
+      "fps": 13.7,
+      "p95Ms": 83.4,
+      "engine": "11 fps · p95 133.4 ms · 195 draws · 164,247 triangles · 376 GPU geometries"
+    },
+    {
+      "mode": "Drone",
+      "frames": 87,
+      "fps": 15.7,
+      "p95Ms": 66.7,
+      "engine": "15 fps · p95 83.3 ms · 150 draws · 149,008 triangles · 383 GPU geometries"
+    }
+  ],
+  "errors": []
+}

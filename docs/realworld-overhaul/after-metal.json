@@ -1,0 +1,30 @@
+{
+  "viewport": "1280x800 @1x",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+  "browser": "159.0.8154.6",
+  "readyMs": 972,
+  "samples": [
+    {
+      "mode": "Overview",
+      "frames": 331,
+      "fps": 60,
+      "p95Ms": 16.8,
+      "engine": "60 fps · p95 16.7 ms · 380 draws · 301,599 triangles · 382 GPU geometries"
+    },
+    {
+      "mode": "Drive",
+      "frames": 330,
+      "fps": 60,
+      "p95Ms": 16.8,
+      "engine": "60 fps · p95 16.7 ms · 204 draws · 144,415 triangles · 405 GPU geometries"
+    },
+    {
+      "mode": "Drone",
+      "frames": 330,
+      "fps": 60,
+      "p95Ms": 16.7,
+      "engine": "60 fps · p95 16.8 ms · 157 draws · 128,577 triangles · 418 GPU geometries"
+    }
+  ],
+  "errors": []
+}

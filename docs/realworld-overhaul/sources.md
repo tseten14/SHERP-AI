@@ -21,6 +21,14 @@ At the 22,000-record ceiling, streets used for driving and building footprints r
 | TheRide GTFS | AAATA offers schedules and a developer API subject to purpose restrictions and a required permission credit. No agency feed was redistributed. Mapped stop and platform records have their own source identities. Scenario vehicles do not represent live transit service. [AAATA developer terms](https://www.theride.org/business/software-developers) |
 | Additional land-cover and footprints | The national canopy product's 30 m cells describe canopy percentages, too coarse to position individual trees. Google Open Buildings v3's published geographic coverage excludes Michigan. Microsoft's predicted footprints would require reconciliation and a local accuracy evaluation before mixing them with the city geometry. [MRLC land cover](https://www.mrlc.gov/data) · [Google Open Buildings](https://sites.research.google/gr/open-buildings/) · [Microsoft GlobalMLBuildingFootprints](https://github.com/microsoft/GlobalMLBuildingFootprints) |
 
+## 3D assets and licensing
+
+The shipped pavement material uses locally compressed derivatives of Poly Haven's CC0 source. Its source record identifies the color and normal maps. Road shape, width and direction still come from geographic data. [Poly Haven licensing](https://polyhaven.com/license) · [Packaged material record](../../apps/web/public/realworld/ASPHALT_LICENSE.txt)
+
+Kenney's CC0 City Kit offers modular road pieces, signs and traffic lights. Prefabricated road segments would require reshaping to match the source network and the terrain. This version builds pavement directly from the mapped geometry and places sign and signal geometry at sourced positions. [City Kit (Roads)](https://kenney.nl/assets/city-kit-roads)
+
+Quaternius's eight-model CC0 Cars Pack is available in FBX, OBJ and Blender formats. It is an option for additional visual variants after conversion and verification of wheel positions, dimensions and axes. The shipped vehicle renderer retains its existing steerable wheel model. Downloadable Sketchfab models carry individual licenses, and its Download API ordinarily requires an authenticated user. The shipped simulator serves its assets locally and has no dependency on model-library accounts. [Quaternius Cars Pack](https://quaternius.com/packs/cars.html) · [Sketchfab Download API requirements](https://sketchfab.com/developers/download-api/guidelines)
+
 ## Reproduce the bridge extract
 
 From the repository root, download the dated file and regenerate the extract in a temporary location.

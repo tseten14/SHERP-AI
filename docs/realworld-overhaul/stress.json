@@ -1,0 +1,51 @@
+{
+  "durationSeconds": 107,
+  "cpuThrottle": 4,
+  "graphics": "headless Chromium with SwiftShader",
+  "scenario": "Busy traffic, perception, manual flight, twelve camera/weather switches and five driving perspectives",
+  "samples": [
+    {
+      "seconds": 4,
+      "coordinate": "-83.73825, 42.27695",
+      "heapMB": 30.9,
+      "engine": "11 fps · p95 199.9 ms · 151 draws · 141,591 triangles · 317 GPU geometries"
+    },
+    {
+      "seconds": 10,
+      "coordinate": "-83.73812, 42.27715",
+      "heapMB": 36.3,
+      "engine": "17 fps · p95 66.8 ms · 142 draws · 131,338 triangles · 317 GPU geometries"
+    },
+    {
+      "seconds": 17,
+      "coordinate": "-83.73774, 42.27774",
+      "heapMB": 31.1,
+      "engine": "19 fps · p95 66.7 ms · 116 draws · 118,610 triangles · 317 GPU geometries"
+    },
+    {
+      "seconds": 23,
+      "coordinate": "-83.73734, 42.27835",
+      "heapMB": 23.7,
+      "engine": "22 fps · p95 50.1 ms · 89 draws · 83,265 triangles · 317 GPU geometries"
+    },
+    {
+      "seconds": 29,
+      "coordinate": "-83.73662, 42.27819",
+      "heapMB": 21.2,
+      "engine": "26 fps · p95 50.0 ms · 93 draws · 93,465 triangles · 317 GPU geometries"
+    },
+    {
+      "seconds": 36,
+      "coordinate": "-83.73582, 42.27791",
+      "heapMB": 30.7,
+      "engine": "25 fps · p95 50.1 ms · 91 draws · 89,151 triangles · 317 GPU geometries"
+    },
+    {
+      "seconds": 107,
+      "coordinate": "-83.73511, 42.27792",
+      "heapMB": 40.5,
+      "engine": "12 fps · p95 83.4 ms · 217 draws · 160,347 triangles · 214 GPU geometries"
+    }
+  ],
+  "errors": []
+}
