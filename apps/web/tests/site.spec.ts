@@ -57,24 +57,10 @@ test("visitor sees the offer, opens work, and finds the sources and limits", asy
     page.getByRole("heading", { name: "The spatial workbench." }),
   ).toBeVisible();
   await expect(
-    page.getByRole("img", { name: /carved terrain model/ }),
+    page.getByRole("img", {
+      name: /Ann Arbor street network and surveyed trees/,
+    }),
   ).toBeVisible();
-  const terrain = page.getByRole("radio", { name: "Terrain illustration" });
-  await terrain.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(
-    page.getByRole("radio", { name: "Reference only" }),
-  ).toBeChecked();
-  const map = page
-    .locator(".atlas-plate")
-    .getByRole("img", { name: /Illustrated map/ });
-  await expect(map).toBeVisible();
-  await expect(map.locator(".candidate-overlay")).toHaveCSS("opacity", "0");
-  await page.keyboard.press("ArrowRight");
-  await expect(
-    page.getByRole("radio", { name: "Show candidates" }),
-  ).toBeChecked();
-  await expect(map.locator(".candidate-overlay")).toHaveCSS("opacity", "1");
   await page
     .getByRole("link", { name: "Ann Arbor footprint workflow" })
     .click();
@@ -169,19 +155,6 @@ test("touch layout reflows and the candidate control is usable", async ({
     reducedMotion: "reduce",
   });
   try {
-    await page.goto("/");
-    await page.getByText("Show candidates", { exact: true }).tap();
-    await expect(
-      page.getByRole("radio", { name: "Show candidates" }),
-    ).toBeChecked();
-    await expect(page.locator(".atlas-plate .candidate-overlay")).toHaveCSS(
-      "opacity",
-      "1",
-    );
-    await expect(page.locator(".atlas-plate .candidate-overlay")).toHaveCSS(
-      "transition-duration",
-      "0s",
-    );
     await page.goto("/platform");
     await page
       .getByRole("combobox", { name: "Candidate", exact: true })

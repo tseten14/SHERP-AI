@@ -50,8 +50,7 @@ test("restores the map style and active journey after WebGL context loss", async
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   const progress = page.getByRole("slider", { name: /Route progress/ });
   await progress.fill("350");
-  await page.getByRole("button", { name: "Game Mode", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Scanner off" })).toBeVisible();
+  await page.getByRole("button", { name: "Explore", exact: true }).click();
   await page.getByRole("button", { name: "Navigate", exact: true }).click();
   await expect(progress).toHaveValue("350");
   const map = page.locator(".nav-map canvas");

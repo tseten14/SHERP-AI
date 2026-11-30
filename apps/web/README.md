@@ -53,7 +53,7 @@ The map is a client-heavy module under `src/components/navigation/`.
 
 | File / area | Responsibility |
 | --- | --- |
-| `app.tsx` | Main map shell, modes (Street, Game, Navigate, Labs) |
+| `app.tsx` | Main map shell (Explore, Navigate, Street driving) |
 | `free-drive.ts`, `drive-model.ts` | Manual driving and route following |
 | `routes.ts`, `app/api/map/route` | Valhalla directions |
 | `city-store.ts`, `app/api/map/city` | PostGIS or MBTiles inventory |

@@ -23,18 +23,15 @@ await mkdir(output, { recursive: true });
       await search.fill("New York Pizza Depot");
       await button("New York Pizza Depot").click();
       await page.waitForTimeout(750);
-      await button("Game Mode").click();
+      await button("3D ground view").click();
       await page.waitForFunction(() =>
-        document
-          .querySelector(".game-panel strong")
-          ?.textContent.includes("mph"),
+        document.querySelector(".nav-panel output")?.textContent?.length,
       );
-      await button("Scanner off").click();
       await page.waitForTimeout(1200);
       console.log(
         phase,
         scale,
-        await page.locator(".game-panel strong").innerText(),
+        await page.locator(".nav-panel output").innerText(),
       );
       if (scale === 1)
         await page.screenshot({ path: output + "/" + phase + ".png" });

@@ -803,6 +803,20 @@ export default function App({ area }: { area: AreaConfig }) {
 
   const scanGrid = async () => {
     if (gridScanning || scanningRef.current || paintingRef.current || mergingRef.current) return;
+    const progress = cityLayers.progress;
+    if (
+      progress &&
+      progress.total > 0 &&
+      progress.scanned >= progress.total &&
+      progress.failed === 0
+    ) {
+      setScanMsg(
+        `City grid already complete (${progress.scanned}/${progress.total} cells). ` +
+          "Scan Grid only runs unscanned cells. To scan where you are: keep Square selected, " +
+          "click the map, then use Scan square. Turn on Confirmed buildings in Layers if nothing appears.",
+      );
+      return;
+    }
     setGridScanning(true);
     scanningRef.current = true;
     setScanning(true);
@@ -833,7 +847,15 @@ export default function App({ area }: { area: AreaConfig }) {
       } else {
         const saved = outcome.result?.scanned_this_run ?? 0;
         const failed = outcome.result?.failed_this_run ?? 0;
-        setScanMsg(`Scan Grid finished — ${saved} cells saved${failed ? `, ${failed} failed` : ""}.`);
+        const p = cityLayers.progress;
+        if (saved === 0 && p && p.total > 0 && p.scanned >= p.total && failed === 0) {
+          setScanMsg(
+            `Scan Grid finished — 0 cells saved (grid already ${p.scanned}/${p.total}). ` +
+              "Use Scan square on the map for a custom area.",
+          );
+        } else {
+          setScanMsg(`Scan Grid finished — ${saved} cells saved${failed ? `, ${failed} failed` : ""}.`);
+        }
       }
       cityLayers.refresh();
       void hydratePendingQueue(false, { preserveDecisions: true });
@@ -1629,6 +1651,7 @@ export default function App({ area }: { area: AreaConfig }) {
             onUndoGridSectionComplete={() => void onUndoGridSectionComplete()}
             gridScanning={gridScanning}
             onScanGrid={() => void scanGrid()}
+            cityGridPercent={cityLayers.progress?.percent ?? null}
           />
           </>
           )}

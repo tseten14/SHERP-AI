@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Image from "next/image";
-import { AtlasPlate } from "@/components/atlas-plate";
 import { ProjectGallery, MapFeature } from "@/components/project-plates";
 import { companions } from "@/lib/companion-apps";
 
@@ -80,20 +79,6 @@ export default function Home() {
         </div>
         <ProjectGallery />
         <MapFeature />
-      </section>
-      <section className="wrap sample-section">
-        <div>
-          <p className="eyebrow">Interactive sample</p>
-          <h2>Footprint comparison</h2>
-          <p>
-            Switch between the illustration, reference outlines and candidate
-            geometry.
-          </p>
-          <Link className="text-link" href="/platform">
-            Open review exercise
-          </Link>
-        </div>
-        <AtlasPlate />
       </section>
     </>
   );

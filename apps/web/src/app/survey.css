@@ -50,8 +50,7 @@
   letter-spacing: -0.062em;
   font-weight: 650;
 }
-.survey-intro > p:not(.eyebrow),
-.sample-section > div > p:not(.eyebrow) {
+.survey-intro > p:not(.eyebrow) {
   color: var(--color-muted);
   max-width: 36ch;
   line-height: 1.55;
@@ -122,8 +121,7 @@
   border-radius: 50%;
   background: var(--color-vegetation);
 }
-.workspace-directory,
-.sample-section {
+.workspace-directory {
   display: grid;
   grid-template-columns: minmax(13rem, 0.72fr) minmax(0, 1.35fr);
   gap: clamp(2rem, 5vw, 5rem);
@@ -158,21 +156,6 @@ h2,
 }
 .directory-links span {
   color: var(--color-muted);
-}
-.sample-section {
-  margin-bottom: 3rem;
-  align-items: start;
-  border-bottom: 0;
-}
-.atlas-plate {
-  background: var(--color-chart);
-  color: var(--color-surface);
-  box-shadow: none;
-  border: 0;
-}
-.plate-layers label:has(input:checked) {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
 }
 .project-gallery {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -224,8 +207,7 @@ h2,
 }
 @media (max-width: 780px) {
   .survey-index,
-  .workspace-directory,
-  .sample-section {
+  .workspace-directory {
     grid-template-columns: 1fr;
     gap: 1.25rem;
   }

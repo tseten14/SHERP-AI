@@ -85,6 +85,7 @@ export interface ScanToolsPanelProps {
   onUndoGridSectionComplete: () => void;
   gridScanning: boolean;
   onScanGrid: () => void;
+  cityGridPercent?: number | null;
 }
 
 export default function ScanToolsPanel({
@@ -134,6 +135,7 @@ export default function ScanToolsPanel({
   onUndoGridSectionComplete,
   gridScanning,
   onScanGrid,
+  cityGridPercent,
 }: ScanToolsPanelProps) {
   // Circle erase is batch-reversible via Undo next to Erase; still confirm first.
   const [confirmErase, setConfirmErase] = useState(false);
@@ -190,6 +192,11 @@ export default function ScanToolsPanel({
       >
         {gridScanning ? "Scanning grid…" : "Scan Grid"}
       </button>
+      {cityGridPercent != null && cityGridPercent >= 100 && (
+        <p className="hint" style={{ marginTop: 6 }}>
+          City grid is fully scanned. Use <strong>Scan square</strong> below for a custom patch.
+        </p>
+      )}
       <p className="hint hint-callout">
         {mapTool === "point"
           ? "Click the map to drop a GPS point."
