@@ -1,0 +1,234 @@
+{
+  "driver": "metal",
+  "results": [
+    {
+      "profile": "Low",
+      "mode": "Overview",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 35894428,
+        "texture": 27962020,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        758,
+        508
+      ],
+      "sourceAssetBytes": 1497162,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Low",
+      "mode": "Drive",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 35933156,
+        "texture": 27962020,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        758,
+        508
+      ],
+      "sourceAssetBytes": 1497162,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Low",
+      "mode": "Drone",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 36051772,
+        "texture": 27962020,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        758,
+        508
+      ],
+      "sourceAssetBytes": 1497162,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": 462
+    },
+    {
+      "profile": "Balanced",
+      "mode": "Overview",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 35894428,
+        "texture": 29360120,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 0,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Balanced",
+      "mode": "Drive",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 35947076,
+        "texture": 29360120,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 0,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Balanced",
+      "mode": "Drone",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 36125956,
+        "texture": 29360120,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 11324,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": 545
+    },
+    {
+      "profile": "Ultra",
+      "mode": "Overview",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 35960236,
+        "texture": 33554424,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 1330558,
+      "slowestAssetMs": 2,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Ultra",
+      "mode": "Drive",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 35998964,
+        "texture": 33554424,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 1330558,
+      "slowestAssetMs": 2,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Ultra",
+      "mode": "Drone",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 36177844,
+        "texture": 33554424,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 1341882,
+      "slowestAssetMs": 2,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": 430
+    },
+    {
+      "profile": "Reality View",
+      "mode": "Overview",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 36849301,
+        "texture": 112983952,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 4721427,
+      "slowestAssetMs": 11,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Reality View",
+      "mode": "Drive",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 36901949,
+        "texture": 112983952,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 4721427,
+      "slowestAssetMs": 11,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Reality View",
+      "mode": "Drone",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 37080829,
+        "texture": 112983952,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 4732751,
+      "slowestAssetMs": 11,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": 563
+    }
+  ],
+  "errors": []
+}

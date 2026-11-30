@@ -1,0 +1,120 @@
+{
+  "driver": "metal",
+  "results": [
+    {
+      "profile": "Balanced",
+      "mode": "Overview",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 32185252,
+        "texture": 29360120,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 1497162,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Balanced",
+      "mode": "Drive",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 32237900,
+        "texture": 29360120,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 1497162,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Balanced",
+      "mode": "Drone",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 32347444,
+        "texture": 29360120,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 1508486,
+      "slowestAssetMs": 3,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": 556
+    },
+    {
+      "profile": "Ultra",
+      "mode": "Overview",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 32242420,
+        "texture": 33554424,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 0,
+      "slowestAssetMs": 2,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Ultra",
+      "mode": "Drive",
+      "fps": 60,
+      "p95ms": 16.8,
+      "trackedWebGLBytes": {
+        "buffer": 32295068,
+        "texture": 33554424,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 0,
+      "slowestAssetMs": 2,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": null
+    },
+    {
+      "profile": "Ultra",
+      "mode": "Drone",
+      "fps": 60,
+      "p95ms": 16.7,
+      "trackedWebGLBytes": {
+        "buffer": 32404612,
+        "texture": 33554424,
+        "renderbuffer": 0
+      },
+      "buffer": [
+        1011,
+        678
+      ],
+      "sourceAssetBytes": 11324,
+      "slowestAssetMs": 2,
+      "webgpuExposed": true,
+      "inputToPublishedPoseMs": 597
+    }
+  ],
+  "errors": []
+}

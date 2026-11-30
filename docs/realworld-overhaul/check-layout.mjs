@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { writeFile } from "node:fs/promises";
-const [origin, dir] = process.argv.slice(2);
+const [origin, dir, profile] = process.argv.slice(2);
 if (!origin || !dir) throw Error("Pass a local URL and output directory.");
 const browser = await chromium.launch({
   headless: true,
@@ -20,6 +20,18 @@ try {
       .locator(".rw-world[data-ready=true]")
       .waitFor({ timeout: 35000 });
     await page.getByRole("button", { name: "Drone", exact: true }).click();
+    if (profile) {
+      const expand = page.getByRole("button", {
+        name: "Show panel",
+        exact: true,
+      });
+      if (await expand.isVisible()) await expand.click();
+      await page
+        .getByRole("combobox", { name: "Rendering profile", exact: true })
+        .selectOption(profile);
+      await page.getByRole("button", { name: "Drive", exact: true }).click();
+      await page.getByText("Tracking camera", { exact: true }).click();
+    }
     const audit = await new AxeBuilder({ page })
       .include(".rw-shell")
       .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
@@ -34,6 +46,20 @@ try {
           })
           .map((el) => el.textContent.trim()),
       );
+    if (profile) {
+      const overflow = await page
+        .locator(".rw-render-controls select")
+        .evaluateAll((items) =>
+          items
+            .filter((el) => {
+              const rect = el.getBoundingClientRect();
+              const parent = el.closest(".rw-rail").getBoundingClientRect();
+              return rect.left < parent.left || rect.right > parent.right + 0.5;
+            })
+            .map((el) => el.getAttribute("aria-label") || el.value),
+        );
+      clipped.push(...overflow);
+    }
     results.push({
       width,
       clippedControls: clipped,

@@ -1,6 +1,6 @@
 # RealWorld Simulation
 
-The current simulator, its controls, data coverage, measured performance and operating limits are documented in the [RealWorld engineering report](realworld-overhaul/README.md). The sections below record earlier implementation checkpoints.
+The [Reality View report](project-reality/README.md) documents the Ann Arbor reconstruction, rendering profiles, matched-camera comparisons and measured graphics costs. The [RealWorld engineering report](realworld-overhaul/README.md) covers the underlying simulator, controls and data coverage. The sections below record earlier implementation checkpoints.
 
 RealWorld is a native, separate SherpAI mapping experience at `/maps/realworld-simulation`. This checkpoint covers world reconstruction, drone and pedestrian exploration, manual driving, and in-scene playback of Ann Arbor routes.
 

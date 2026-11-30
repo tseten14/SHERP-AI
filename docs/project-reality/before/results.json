@@ -1,0 +1,228 @@
+{
+  "profile": "Balanced",
+  "driver": "metal",
+  "browser": "159.0.8154.6",
+  "errors": [],
+  "samples": [
+    {
+      "name": "campus",
+      "coord": [
+        -83.73825,
+        42.27695
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "at": "-83.73825, 42.27695",
+      "loadMs": 46,
+      "fps": 60,
+      "p95ms": 16.7,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1497162,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation36 tagged heights · 165 lidar-derived · 297 estimated or unspecified60 fps · p95 16.7 ms · 399 draws · 310,081 triangles · 401 GPU geometries335 named places and buildings · 43 street label anchors143 ms scene ready · 11 ms data · 115 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "downtown",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "clear",
+      "at": "-83.74865, 42.27952",
+      "loadMs": 358,
+      "fps": 60,
+      "p95ms": 16.7,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1497162,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation29 tagged heights · 461 lidar-derived · 478 estimated or unspecified60 fps · p95 16.7 ms · 161 draws · 115,748 triangles · 193 GPU geometries350 named places and buildings · 61 street label anchors320 ms scene ready · 197 ms data · 105 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "commercial",
+      "coord": [
+        -83.74096,
+        42.27564
+      ],
+      "mode": "Walk",
+      "hour": 14,
+      "weather": "clear",
+      "at": "-83.74075, 42.27564",
+      "loadMs": 267,
+      "fps": 60,
+      "p95ms": 16.7,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1497162,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation28 tagged heights · 275 lidar-derived · 336 estimated or unspecified60 fps · p95 16.7 ms · 153 draws · 104,653 triangles · 196 GPU geometries322 named places and buildings · 41 street label anchors225 ms scene ready · 105 ms data · 105 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "residential",
+      "coord": [
+        -83.72975,
+        42.26685
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "at": "-83.72975, 42.26685",
+      "loadMs": 399,
+      "fps": 60,
+      "p95ms": 16.8,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1497162,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation0 tagged heights · 0 lidar-derived · 1177 estimated or unspecified60 fps · p95 16.8 ms · 273 draws · 222,709 triangles · 322 GPU geometries41 named places and buildings · 41 street label anchors356 ms scene ready · 258 ms data · 86 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "intersection",
+      "coord": [
+        -83.7471,
+        42.28155
+      ],
+      "mode": "Overview",
+      "hour": 14,
+      "weather": "clear",
+      "at": "-83.74710, 42.28155",
+      "loadMs": 441,
+      "fps": 60,
+      "p95ms": 16.8,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1497162,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation22 tagged heights · 377 lidar-derived · 523 estimated or unspecified60 fps · p95 16.7 ms · 342 draws · 302,646 triangles · 391 GPU geometries413 named places and buildings · 56 street label anchors398 ms scene ready · 261 ms data · 120 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "parking",
+      "coord": [
+        -83.74583,
+        42.27892
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "at": "-83.74583, 42.27892",
+      "loadMs": 281,
+      "fps": 60,
+      "p95ms": 16.7,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1508486,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation16 tagged heights · 547 lidar-derived · 339 estimated or unspecified60 fps · p95 16.7 ms · 150 draws · 136,138 triangles · 245 GPU geometries454 named places and buildings · 58 street label anchors238 ms scene ready · 124 ms data · 98 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "trees",
+      "coord": [
+        -83.72961,
+        42.26729
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "clear",
+      "at": "-83.72980, 42.26729",
+      "loadMs": 210,
+      "fps": 60,
+      "p95ms": 16.7,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1508486,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation0 tagged heights · 0 lidar-derived · 1135 estimated or unspecified60 fps · p95 16.7 ms · 146 draws · 92,931 triangles · 188 GPU geometries47 named places and buildings · 37 street label anchors169 ms scene ready · 82 ms data · 76 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "flyover",
+      "coord": [
+        -83.7376,
+        42.2765
+      ],
+      "mode": "Drone",
+      "hour": 14,
+      "weather": "clear",
+      "at": "-83.73774, 42.27643",
+      "loadMs": 253,
+      "fps": 60,
+      "p95ms": 16.7,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1508486,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation35 tagged heights · 146 lidar-derived · 305 estimated or unspecified60 fps · p95 16.7 ms · 153 draws · 127,846 triangles · 203 GPU geometries334 named places and buildings · 40 street label anchors208 ms scene ready · 90 ms data · 104 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "night",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 22,
+      "weather": "clear",
+      "at": "-83.74865, 42.27952",
+      "loadMs": 176,
+      "fps": 60,
+      "p95ms": 16.7,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1508486,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation29 tagged heights · 461 lidar-derived · 478 estimated or unspecified60 fps · p95 16.7 ms · 161 draws · 115,748 triangles · 204 GPU geometries350 named places and buildings · 61 street label anchors139 ms scene ready · 16 ms data · 106 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    },
+    {
+      "name": "wet",
+      "coord": [
+        -83.74852,
+        42.27952
+      ],
+      "mode": "Drive",
+      "hour": 14,
+      "weather": "rain",
+      "at": "-83.74865, 42.27952",
+      "loadMs": 28,
+      "fps": 60,
+      "p95ms": 16.7,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+      "buffer": [
+        1280,
+        678
+      ],
+      "assetBytes": 1508486,
+      "maxAssetMs": 6,
+      "telemetry": "Data & performanceLaptop PostGIS · Terrain Tiles elevation29 tagged heights · 461 lidar-derived · 478 estimated or unspecified60 fps · p95 16.7 ms · 162 draws · 113,944 triangles · 180 GPU geometries350 named places and buildings · 61 street label anchors137 ms scene ready · 17 ms data · 105 ms worker meshOpenStreetMap contributors · OpenFreeMap · OpenMapTiles · AWS Terrain TilesAnn Arbor trees · USGS 3DEPWeather, daylight, road users, signal timing and perception overlays are simulated. Poly Haven asphalt (CC0). Central Ann Arbor imagery is a historical USDA NAIP 2022 aerial photograph.Illustrative façades, markings and street fixtures. Mapped objects use recorded locations. OpenGeoWorld license"
+    }
+  ]
+}

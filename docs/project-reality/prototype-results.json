@@ -1,0 +1,24 @@
+[
+  {
+    "representation": "depth-tested opaque survey points",
+    "points": 144045,
+    "draws": 1,
+    "gpuPayloadBytes": 4033260,
+    "samples": 50,
+    "synchronizedP50ms": 1.1,
+    "synchronizedP95ms": 1.3,
+    "depthOrderP95ms": 0,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+  },
+  {
+    "representation": "CPU depth-sorted isotropic Gaussian kernels",
+    "points": 144045,
+    "draws": 1,
+    "gpuPayloadBytes": 4033260,
+    "samples": 50,
+    "synchronizedP50ms": 16.9,
+    "synchronizedP95ms": 19.5,
+    "depthOrderP95ms": 14.1,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+  }
+]
