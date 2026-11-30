@@ -55,7 +55,6 @@ export class RealityCapture {
     slope: "idle",
     canopy: "idle",
   };
-  private readonly textures: THREE.Texture[] = [];
   constructor(
     private readonly redraw: () => void,
     private readonly invalidateTrees: () => void = () => {},
@@ -211,7 +210,6 @@ export class RealityCapture {
       );
       if (slot === this.photo) Object.assign(texture, { colorSpace: "srgb" });
       texture.anisotropy = 4;
-      this.textures.push(texture);
     }
   }
   setTrees(
@@ -341,6 +339,9 @@ export class RealityCapture {
     this.canopy.removeFromParent();
     this.returns.geometry.dispose();
     this.foliage.dispose();
-    for (const t of this.textures) t.dispose();
+    for (const slot of [this.photo, this.normals]) {
+      slot.value?.dispose();
+      slot.value = null;
+    }
   }
 }

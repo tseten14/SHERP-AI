@@ -196,15 +196,22 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
   const quality = page.getByLabel("Rendering profile");
   if (!(await quality.isVisible()))
     await page.getByText("Layers & graphics", { exact: true }).click();
-  await quality.selectOption("Reality View");
-  await expect(world).toHaveAttribute("data-capture-image", "unavailable", {
-    timeout: 15000,
-  });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await Promise.all([
+      page.waitForEvent("requestfailed", (request) =>
+        request.url().endsWith("/realworld/capture/naip.webp"),
+      ),
+      quality.selectOption("Reality View"),
+    ]);
+    await expect(world).toHaveAttribute("data-capture-image", "unavailable", {
+      timeout: 15000,
+    });
+    await quality.selectOption("Balanced");
+  }
   await expect(
     page.getByRole("button", { name: "Drive", exact: true }),
   ).toBeEnabled();
   await page.unroute(asset);
-  await quality.selectOption("Balanced");
   await quality.selectOption("Reality View");
   await expect(world).toHaveAttribute("data-capture-image", "ready", {
     timeout: 15000,
