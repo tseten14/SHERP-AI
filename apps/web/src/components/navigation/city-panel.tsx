@@ -61,8 +61,12 @@ const mapSources: Record<string, [name: string, terms: string, url: string]> = {
 
 export function CityLayers({
   visible,
-  change,
+  change, opacity, onOpacity, terrain, onTerrain,
 }: {
+  opacity: number;
+  onOpacity: (value: number) => void;
+  terrain: boolean;
+  onTerrain: (value: boolean) => void;
   visible: LayerVisibility;
   change: (next: LayerVisibility) => void;
 }) {
@@ -107,6 +111,13 @@ export function CityLayers({
           <span className="city-key" style={{ background: "#ac4a86" }} />
           CV review candidates
         </label>
+        <label className="inline-control">
+          <input type="checkbox" checked={terrain} onChange={e => onTerrain(e.target.checked)} />Terrain elevation · 1×
+        </label>
+        <label className="layer-opacity">Building opacity
+          <input type="range" min="0" max="100" step="1" value={opacity} disabled={!visible.buildings} onChange={e => onOpacity(Number(e.target.value))} />
+          <output>{opacity}%</output>
+        </label>
         {groups.map((key) => (
           <label key={key} className="inline-control">
             <input
@@ -127,6 +138,9 @@ export function CityLayers({
       </details>
       <details>
         <summary>Map data sources</summary>
+        <a href="/api/map/city" download="sherpai-city-source-catalog.json">
+          Download source and release metadata (JSON)
+        </a>
         <ul>
           {[...sourceIds].map((source) => {
             if (!Object.hasOwn(mapSources, source))

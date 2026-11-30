@@ -88,6 +88,7 @@ export function applyBasemap(map: CityMap, style: string) {
   map.setPaintProperty("water", "fill-color", p.water);
   map.setPaintProperty("roads", "line-color", roadColor(p));
   map.setPaintProperty("roads", "line-opacity", satellite ? 0.45 : 1);
+  map.setPaintProperty("building-footprints", "fill-color", p.building);
   map.setPaintProperty("buildings", "fill-extrusion-color", p.building);
   map.setPaintProperty(
     "names",
@@ -192,6 +193,11 @@ export function cityStyle(): StyleSpecification {
             widthAtZoom(18, 12, 6),
           ],
         },
+      },
+      {
+        id: "building-footprints", type: "fill", source: "city", "source-layer": "building", minzoom: 13,
+        filter: outsideLocalBuildings, layout: { visibility: "none" },
+        paint: { "fill-color": palettes.streets.building, "fill-outline-color": "#655f55" },
       },
       {
         id: "buildings",

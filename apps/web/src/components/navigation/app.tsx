@@ -5,7 +5,10 @@ import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
 import dynamic from "next/dynamic";
-import { WorkspaceSwitcher } from "@/components/workspace-switcher";
+import { useSearchParams } from "next/navigation";
+import { useWorkspace } from "@/components/workspace/context";
+import { SurveyPanel } from "./survey-panel";
+import { maxSurveyPoints, type SurveyMode } from "./survey";
 import { applyBasemap, cityStyle, outsideLocalBuildings } from "./style";
 import type { vehicle } from "./car";
 
@@ -101,6 +104,28 @@ function TourStatus({ route, progress }: { route: Journey; progress: number }) {
   );
 }
 export default function NavigationApp() {
+  const { activePath, setGeography } = useWorkspace();
+  const active = activePath === "/map";
+  const navigate = useSearchParams().get("mode") === "navigate";
+  const [surveyMode, setSurveyMode] = useState<SurveyMode>("Inspect");
+  const [vertices, setVertices] = useState<Coord[]>([]);
+  const [coordinate, setCoordinate] = useState<Coord | null>(null);
+  const [buildingOpacity, setBuildingOpacity] = useState(92);
+  const [terrain, setTerrain] = useState(false);
+  function addVertex(at: Coord) {
+    setVertices(current => {
+      const last = current.at(-1);
+      if (current.length >= maxSurveyPoints || (last?.[0] === at[0] && last[1] === at[1])) return current;
+      return [...current, at];
+    });
+  }
+  const measure = useEffectEvent((at: Coord) => {
+    if (mode !== "Explore") return false;
+    setCoordinate(at);
+    if (surveyMode === "Inspect") return false;
+    addVertex(at);
+    return true;
+  });
   const host = useRef<HTMLDivElement>(null),
     shell = useRef<HTMLDivElement>(null),
     map = useRef<CityMap | null>(null),
@@ -108,7 +133,7 @@ export default function NavigationApp() {
     car = useRef<ReturnType<typeof vehicle> | null>(null);
   const [loadedStyle, setLoadedStyle] = useState<{ map: CityMap } | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
-    [mode, setMode] = useState<Mode>("Explore"),
+    [mode, setMode] = useState<Mode>(navigate ? "Route" : "Explore"),
     [style, setStyle] = useState("Streets"),
     [three, setThree] = useState(true),
     [panel, setPanel] = useState(true);
@@ -144,9 +169,18 @@ export default function NavigationApp() {
   const currentPaint = useEffectEvent(() => vehicleSettings.paint);
   const street = mode === "Street";
   const vehicleActive = driving || street;
-  const resizeForMode = useEffectEvent((map: CityMap) =>
-    resizeMap(map, street),
-  );
+  const resizeForMode = useEffectEvent((map: CityMap) => {
+    if (active) resizeMap(map, street);
+  });
+  const publishView = useEffectEvent((map: CityMap) => {
+    if (!active || vehicleActive) return;
+    setGeography({
+      center: map.getCenter().toArray() as Coord,
+      zoom: map.getZoom(),
+      bearing: map.getBearing(),
+      pitch: map.getPitch(),
+    });
+  });
   const [visibleCity, setVisibleCity] = useState(visibleCityLayers);
   const [object, setObject] = useState<CityProperties | null>(null);
   const [attributes, setAttributes] = useState<{
@@ -164,7 +198,7 @@ export default function NavigationApp() {
     seconds: number;
     stops: number;
   } | null>(null);
-  const sensor = useCitySensor(ready, vehicleActive);
+  const sensor = useCitySensor(ready, active && vehicleActive);
   useCityModels(three ? ready : null, visibleCity);
   useEffect(() => {
     update(
@@ -230,11 +264,12 @@ export default function NavigationApp() {
       );
     for (const group of groups)
       for (const layer of cityLayerIds[group]) {
+        const showGeometry = group !== "buildings" || (!driving && (layer === "city-building-footprints" ? !three : three));
         if (ready.getLayer(layer))
           ready.setLayoutProperty(
             layer,
             "visibility",
-            visibleCity[group] && (group !== "buildings" || (three && !driving))
+            visibleCity[group] && showGeometry
               ? "visible"
               : "none",
           );
@@ -243,14 +278,31 @@ export default function NavigationApp() {
     ready.setLayoutProperty(
       "buildings",
       "visibility",
-      three && (!driving || visibleCity.buildings) ? "visible" : "none",
+      three && visibleCity.buildings ? "visible" : "none",
     );
     ready.setPaintProperty(
       "buildings",
       "fill-extrusion-opacity",
-      driving ? 1 : 0.92,
+      driving ? 1 : buildingOpacity / 100,
     );
-  }, [ready, visibleCity, three, driving]);
+    ready.setLayoutProperty("building-footprints", "visibility", visibleCity.buildings && !three ? "visible" : "none");
+    ready.setPaintProperty("building-footprints", "fill-opacity", buildingOpacity / 100);
+    ready.setPaintProperty("city-building-footprints", "fill-opacity", buildingOpacity / 100);
+    ready.setPaintProperty("city-buildings", "fill-extrusion-opacity", buildingOpacity / 100);
+  }, [ready, visibleCity, three, driving, buildingOpacity]);
+  useEffect(() => {
+    if (!ready) return;
+    if (!terrain || mode !== "Explore") {
+      if (ready.getTerrain()) ready.setTerrain(null);
+      return;
+    }
+    if (!ready.getSource("elevation-dem")) ready.addSource("elevation-dem", {
+      type: "raster-dem", encoding: "terrarium", tileSize: 256, minzoom: 8, maxzoom: 15,
+      tiles: [window.location.origin + "/api/realworld/tiles/dem/{z}/{x}/{y}"],
+      attribution: "Elevation: <a href='https://registry.opendata.aws/terrain-tiles/'>Terrain Tiles on AWS</a>",
+    });
+    ready.setTerrain({source:"elevation-dem", exaggeration:1});
+  }, [ready, terrain, mode]);
   const [carReady, setCarReady] = useState(false);
   useEffect(() => {
     const m = loadedStyle?.map;
@@ -308,6 +360,7 @@ export default function NavigationApp() {
   }
   function choose(p: Place) {
     selected.current = p.at;
+    setCoordinate(p.at);
     if (mode === "Route") {
       stopRoute();
       (target === "Origin" ? setOrigin : setDest)(p);
@@ -381,6 +434,7 @@ export default function NavigationApp() {
         new maplibregl.FullscreenControl({ container: shell.current }),
         "bottom-right",
       );
+    m.on("moveend", () => publishView(m));
     m.on("error", (event) => {
       console.warn(
         "Map resource",
@@ -399,13 +453,14 @@ export default function NavigationApp() {
     m.on("style.load", () => {
       controls(m);
       cityIcons(m);
+      publishView(m);
       setLoadedStyle({ map: m });
       setMessage("");
     });
     function info(x: number, y: number, select = false) {
       if (!m.getLayer("roads")) return "";
       const f = m.queryRenderedFeatures([x, y], {
-        layers: ["buildings", "names", "roads"],
+        layers: ["buildings", "building-footprints", "names", "roads"],
       })[0];
       if (select)
         update(
@@ -430,6 +485,7 @@ export default function NavigationApp() {
         .join(" · ");
     }
     m.on("click", (e) => {
+      if (measure([e.lngLat.lng, e.lngLat.lat])) return;
       const layers = cityHitLayers.filter((id) => m.getLayer(id));
       const hit = layers.length
         ? m.queryRenderedFeatures(e.point, { layers })[0]
@@ -464,8 +520,9 @@ export default function NavigationApp() {
     };
   }, []);
   useEffect(() => {
-    if (ready) resizeMap(ready, street);
-  }, [ready, street]);
+    if (ready && active) resizeMap(ready, street);
+    if (ready && !active) ready.stop();
+  }, [ready, street, active]);
   useEffect(() => {
     const m = loadedStyle?.map;
     if (!m || m !== map.current || !m.getLayer("paper")) return;
@@ -659,6 +716,7 @@ export default function NavigationApp() {
   }
   const frame = useEffectEvent(move);
   useEffect(() => {
+    if (!active) return;
     if (!loadedStyle || loadedStyle.map !== map.current || !driving || !route) {
       if (mode !== "Street" && mode !== "Game Mode") car.current?.set(null);
       map.current?.triggerRepaint();
@@ -757,6 +815,7 @@ export default function NavigationApp() {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [
+    active,
     route,
     playing,
     speed,
@@ -802,6 +861,7 @@ export default function NavigationApp() {
     }
     setPlaying(false);
     setMode(next);
+    setSurveyMode("Inspect");
     setObject(null);
     if (
       next === "Map Lab" ||
@@ -888,6 +948,15 @@ export default function NavigationApp() {
         : mode === "Map Lab" || mode === "Map Matching"
           ? "Labs"
           : "Navigate";
+  const syncMode = useEffectEvent(() => {
+    if (!active) return;
+    if (navigate && primary !== "Navigate") switchMode(lastNavigation.current);
+    if (!navigate && primary === "Navigate") switchMode("Explore");
+  });
+  useEffect(() => {
+    syncMode();
+  }, [active, navigate]);
+
   function resetDrive() {
     completedStops.current.clear();
     elapsed.current = 0;
@@ -1025,10 +1094,37 @@ export default function NavigationApp() {
     );
     return pose;
   });
+  const snapStreet = useEffectEvent(() => { if (active) freeFrame(0, true); });
   useEffect(() => {
     if (mode !== "Street" || !loadedStyle || !freeStart) return;
-    const current = loadedStyle.map,
-      ctrl = new AbortController();
+    const ctrl = new AbortController();
+    drivingFeatures([freeStart], ctrl.signal, 0.013)
+      .then((features) => {
+        if (ctrl.signal.aborted) return;
+        roadDrive.current = new RoadDrive(
+          features,
+          freeStart,
+          freeSeed.current.heading,
+          freeSeed.current.speed,
+        );
+        snapStreet();
+      })
+      .catch((error) => {
+        if (!ctrl.signal.aborted)
+          setFreeReadout(
+            error instanceof Error
+              ? error.message
+              : "No mapped road is available.",
+          );
+      });
+    return () => {
+      ctrl.abort();
+      roadDrive.current = null;
+    };
+  }, [mode, loadedStyle, freeStart]);
+  useEffect(() => {
+    if (!active || mode !== "Street" || !loadedStyle || !freeStart) return;
+    const current = loadedStyle.map;
     let raf = 0,
       last: number | undefined,
       previousReport = 0;
@@ -1044,26 +1140,7 @@ export default function NavigationApp() {
       }
       raf = requestAnimationFrame(step);
     }
-    drivingFeatures([freeStart], ctrl.signal, 0.013)
-      .then((features) => {
-        if (ctrl.signal.aborted) return;
-        roadDrive.current = new RoadDrive(
-          features,
-          freeStart,
-          freeSeed.current.heading,
-          freeSeed.current.speed,
-        );
-        freeFrame(0, true);
-        raf = requestAnimationFrame(step);
-      })
-      .catch((error) => {
-        if (!ctrl.signal.aborted)
-          setFreeReadout(
-            error instanceof Error
-              ? error.message
-              : "No mapped road is available.",
-          );
-      });
+    raf = requestAnimationFrame(step);
     const textInput = (target: EventTarget | null) =>
       target instanceof HTMLElement &&
       !!target.closest("input,select,textarea");
@@ -1104,16 +1181,14 @@ export default function NavigationApp() {
     window.addEventListener("blur", clear);
     current.keyboard.disable();
     return () => {
-      ctrl.abort();
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
       current.keyboard.enable();
       clear();
-      roadDrive.current = null;
     };
-  }, [mode, loadedStyle, freeStart]);
+  }, [active, mode, loadedStyle, freeStart]);
   useEffect(() => {
     if (!ready || !vehicleActive || camera === "Orbit") return;
     ready.dragPan.disable();
@@ -1155,13 +1230,7 @@ export default function NavigationApp() {
   return (
     <section className="nav-app" ref={shell}>
       <header className="nav-bar">
-        {/* Map and site routes use different document security policies. */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a className="nav-wordmark" href="/" aria-label="SherpAI home">
-          SherpAI
-        </a>
         <h1>Map</h1>
-        <WorkspaceSwitcher active="/map" />
         <nav aria-label="Map modes">
           {(["Explore", "Navigate", "Game Mode", "Labs"] as const).map((x) => (
             <button
@@ -1171,6 +1240,12 @@ export default function NavigationApp() {
                 if (primary === x) {
                   setPanel(true);
                   return;
+                }
+                if (x === "Explore" || x === "Navigate") {
+                  const url = new URL(window.location.href);
+                  if (x === "Navigate") url.searchParams.set("mode", "navigate");
+                  else url.searchParams.delete("mode");
+                  window.history.pushState(null, "", url);
                 }
                 switchMode(
                   x === "Game Mode"
@@ -1677,7 +1752,11 @@ export default function NavigationApp() {
             />
           )}
           {(mode === "Explore" || mode === "Map Lab") && (
-            <CityLayers visible={visibleCity} change={setVisibleCity} />
+            <>
+              {mode === "Explore" && <SurveyPanel map={ready} coordinate={coordinate} vertices={vertices} mode={surveyMode}
+                changeMode={setSurveyMode} add={addVertex} undo={() => setVertices(v => v.slice(0,-1))} clear={() => setVertices([])} />}
+              <CityLayers visible={visibleCity} change={setVisibleCity} opacity={buildingOpacity} onOpacity={setBuildingOpacity} terrain={terrain} onTerrain={setTerrain} />
+            </>
           )}
           {object && (
             <CityObjectDetails object={object} close={() => setObject(null)} />

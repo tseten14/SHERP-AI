@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { places, type Place } from "./routes";
+import { places, type Coord, type Place } from "./routes";
+
+function localPoint(at: unknown): at is Coord {
+  return (
+    Array.isArray(at) &&
+    at.length === 2 &&
+    at.every(Number.isFinite) &&
+    at[0] >= -83.95 &&
+    at[0] <= -83.5 &&
+    at[1] >= 42.1 &&
+    at[1] <= 42.45
+  );
+}
 export function Search({
   label,
   onPick,
@@ -28,6 +40,23 @@ export function Search({
     cancel();
     const query = value.trim().toLowerCase();
     if (!query) return;
+    const coordinate = /^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)$/.exec(
+      query,
+    );
+    if (coordinate) {
+      const pair = [Number(coordinate[1]), Number(coordinate[2])];
+      const at = localPoint(pair) ? pair : [pair[1], pair[0]];
+      if (localPoint(at)) {
+        setHits([
+          { name: at[1].toFixed(5) + "°, " + at[0].toFixed(5) + "°", at },
+        ]);
+        setMessage("");
+      } else {
+        setHits([]);
+        setMessage("Coordinates are outside the Ann Arbor search area.");
+      }
+      return;
+    }
     const known = places.filter((p) => p.name.toLowerCase().includes(query));
     const cached = known.length ? known : cache.current.get(query);
     if (cached) {
@@ -48,17 +77,19 @@ export function Search({
         .then(async (res) => (res.ok ? (await res.json()).features : []))
         .catch(() => []);
       ctrl.signal.throwIfAborted();
-      const cityHits: Place[] = city.flatMap(
+      const cityHits: Place[] = (Array.isArray(city) ? city : []).flatMap(
         (entry: {
           geometry: { type: string; coordinates: Place["at"] };
           properties: { name?: string; subclass: string };
         }) =>
-          entry.geometry.type === "Point"
+          entry?.geometry?.type === "Point" &&
+          localPoint(entry.geometry.coordinates)
             ? [
                 {
                   name:
-                    entry.properties.name ||
-                    entry.properties.subclass.replaceAll("_", " "),
+                    entry.properties?.name ||
+                    entry.properties?.subclass?.replaceAll("_", " ") ||
+                    "Mapped location",
                   at: entry.geometry.coordinates,
                 },
               ]
@@ -83,17 +114,28 @@ export function Search({
       if (!res.ok) throw Error();
       const data = await res.json();
       ctrl.signal.throwIfAborted();
-      const found: Place[] = data.features.map(
+      const found: Place[] = (
+        Array.isArray(data.features) ? data.features : []
+      ).flatMap(
         (f: {
           geometry: { coordinates: Place["at"] };
           properties: Record<string, string>;
-        }) => ({
-          name:
-            [f.properties.name, f.properties.housenumber, f.properties.street]
-              .filter(Boolean)
-              .join(" ") || value,
-          at: f.geometry.coordinates,
-        }),
+        }) =>
+          localPoint(f?.geometry?.coordinates)
+            ? [
+                {
+                  name:
+                    [
+                      f.properties?.name,
+                      f.properties?.housenumber,
+                      f.properties?.street,
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || value,
+                  at: f.geometry.coordinates,
+                },
+              ]
+            : [],
       );
       if (cache.current.size >= 30) cache.current.clear();
       cache.current.set(query, found);
@@ -118,7 +160,7 @@ export function Search({
         <span>{label}</span>
         <input
           value={q}
-          placeholder="Search Ann Arbor"
+          placeholder="Place, address or coordinates"
           onChange={(e) => {
             cancel();
             const value = e.target.value;

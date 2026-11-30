@@ -62,7 +62,7 @@ export const cityLayerIds: Record<CityClass, string[]> = {
     "city-road",
     "city-lanes",
   ],
-  buildings: ["city-buildings"],
+  buildings: ["city-buildings", "city-building-footprints"],
   utilities: thematicIds("utilities"),
   barriers: thematicIds("barriers"),
   waterways: thematicIds("waterways"),
@@ -92,6 +92,7 @@ export const cityHitLayers = [
   "city-place-names",
   "city-parking",
   "city-buildings",
+  "city-building-footprints",
   "city-paths",
   "city-road",
   "city-land",
@@ -396,6 +397,11 @@ export function objectLayers(): LayerSpecification[] {
         "line-width": ["interpolate", ["linear"], ["zoom"], 16, 1, 19, 3.2],
         "line-dasharray": [1.8, 1.3],
       },
+    },
+    {
+      id: "city-building-footprints", type: "fill", source: citySource, "source-layer": "objects", minzoom: 13,
+      filter: ["==", ["get", "class"], "buildings"], layout: { visibility: "none" },
+      paint: { "fill-color": cityClasses.buildings.color, "fill-outline-color": "#655f55" },
     },
     {
       id: "city-buildings",

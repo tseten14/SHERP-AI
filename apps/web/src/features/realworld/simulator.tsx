@@ -12,7 +12,8 @@ import {
   type Journey,
   type Place,
 } from "@/components/navigation/routes";
-import { WorkspaceSwitcher } from "@/components/workspace-switcher";
+import Link from "next/link";
+import { useWorkspace } from "@/components/workspace/context";
 import { Explorer, type Snapshot } from "./explorer";
 import {
   annArbor,
@@ -58,6 +59,9 @@ const dataLabel: Record<World["source"], string> = {
 };
 
 export default function Simulator() {
+  const { activePath, geography } = useWorkspace();
+  const active = activePath === "/maps/realworld-simulation";
+  const [trajectory, setTrajectory] = useState(false);
   const shell = useRef<HTMLElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Explorer | null>(null),
@@ -230,6 +234,7 @@ export default function Simulator() {
     };
   }, []);
 
+  useEffect(() => { engine.current?.setActive(active); }, [active]);
   useEffect(() => {
     engine.current?.settings(graphics, details, dusk);
   }, [graphics, details, dusk]);
@@ -370,10 +375,9 @@ export default function Simulator() {
       <PlaceLabels labels={labels} onPick={pickPlace} onElement={bindLabel} />
       <header className="rw-top">
         <div className="rw-topline">
-          <a href="/map" className="rw-back">
+          <Link href="/map" className="rw-back">
             ← <span>Original map</span>
-          </a>
-          <WorkspaceSwitcher active="/maps/realworld-simulation" />
+          </Link>
           <h1>RealWorld Simulation</h1>
         </div>
         <div className="rw-top-actions">
@@ -462,6 +466,7 @@ export default function Simulator() {
               {world.center[1].toFixed(5)}°, {world.center[0].toFixed(5)}°
             </p>
           )}
+          {geography && <button onClick={() => generate({at: geography.center, name: "Explore map center"})}>Use Explore location</button>}
           <LocationSearch label="Find a location" onPick={(p) => generate(p)} />
           <label className="rw-select-row">
             Scene radius
@@ -626,6 +631,11 @@ export default function Simulator() {
                 ))}
               </select>
             </label>
+            {mode === "Drive" && <label>
+              <input type="checkbox" checked={trajectory} onChange={e => setTrajectory(e.target.checked)} />
+              Project 3 s of motion on the minimap
+              <small>Constant speed and steering. Excludes collisions and other vehicles.</small>
+            </label>}
             {Object.entries(layers).map(([key, enabled]) => (
               <label key={key}>
                 <input
@@ -743,6 +753,7 @@ export default function Simulator() {
           <Minimap
             world={world}
             position={hud}
+            trajectory={mode === "Drive" && trajectory}
             route={trip?.points ?? none}
             onPlace={pickPlace}
             recenter={() => engine.current?.recenter()}

@@ -17,18 +17,32 @@ async function loadTile([z, x, y]: Tile, signal: AbortSignal) {
       willReadFrequently: true,
     })!;
     context.drawImage(bitmap, 0, 0);
+    if (bitmap.width !== pixels || bitmap.height !== pixels) throw Error("Unexpected elevation tile dimensions.");
     const rgba = context.getImageData(0, 0, pixels, pixels).data;
     const heights = new Float32Array(pixels * pixels);
     for (let i = 0; i < heights.length; i++) {
       const j = i * 4;
-      heights[i] = rgba[j] * 256 + rgba[j + 1] + rgba[j + 2] / 256 - 32768;
+      heights[i] = rgba[j + 3] === 0 ? NaN : rgba[j] * 256 + rgba[j + 1] + rgba[j + 2] / 256 - 32768;
     }
+    if (heights.some(value => !Number.isFinite(value))) throw Error("Incomplete elevation tile.");
     if (cache.size >= 32) cache.delete(cache.keys().next().value!);
     cache.set(id, heights);
     return heights;
   } finally {
     bitmap.close();
   }
+}
+
+/** Nearest native Terrarium pixel. The stored DEM height is in metres. */
+export async function pointElevation(at: Coord, signal: AbortSignal) {
+  const zoom = 15;
+  const [x,y] = tilePixel(...at, zoom);
+  const col = Math.floor(x), row = Math.floor(y);
+  const heights = await loadTile([zoom,col,row], signal);
+  const i = Math.floor((x-col)*pixels), j = Math.floor((y-row)*pixels);
+  const height = heights[j*pixels+i];
+  if (!Number.isFinite(height)) throw Error("Elevation pixel unavailable.");
+  return height;
 }
 
 export async function elevation(

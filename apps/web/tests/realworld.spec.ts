@@ -251,6 +251,8 @@ test("independent world loads, supports flying, walking, driving and route playb
   await page.keyboard.press("KeyC");
   await expect(cameraControl).toHaveText("Overhead");
   await page.keyboard.press("KeyC");
+  await expect(cameraControl).toHaveText("Driver view");
+  await page.keyboard.press("KeyC");
   await expect(cameraControl).toHaveText("Chase");
 
   await page.getByRole("button", { name: "Drone", exact: true }).click();
@@ -314,6 +316,8 @@ test("independent world loads, supports flying, walking, driving and route playb
   await cameraControl.click();
   await expect(cameraControl).toHaveText("Overhead");
   await cameraControl.click();
+  await expect(cameraControl).toHaveText("Driver view");
+  await cameraControl.click();
   await expect(cameraControl).toHaveText("Chase");
   await page.getByRole("button", { name: "Switch to heading up" }).click();
 
@@ -322,6 +326,17 @@ test("independent world loads, supports flying, walking, driving and route playb
   await expect(
     page.getByRole("navigation", { name: "Map modes" }),
   ).toBeVisible();
+  await expect(world).toBeHidden();
+  const inputAccepted = await page.evaluate(() =>
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        code: "KeyW",
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
+  );
+  expect(inputAccepted).toBe(true);
   const modes = page.getByRole("navigation", { name: "Map modes" });
   await expect(
     modes.getByRole("button", { name: "Explore", exact: true }),
@@ -341,6 +356,13 @@ test("independent world loads, supports flying, walking, driving and route playb
     await expect(link).toHaveAttribute("href", href);
     await expect(link).not.toHaveAttribute("target", "_blank");
   }
+  await destinations
+    .getByRole("link", { name: "RealWorld Simulation" })
+    .click();
+  await expect(world).toHaveAttribute("data-ready", "true");
+  await expect(
+    page.getByRole("button", { name: "Use Explore location" }),
+  ).toBeVisible();
   expect(worldRequests).toBe(1);
   expect(failures).toEqual([]);
 });

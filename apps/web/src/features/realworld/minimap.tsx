@@ -11,6 +11,7 @@ export function Minimap({
   world,
   position,
   route,
+  trajectory,
   recenter,
   pick,
   onPlace,
@@ -18,6 +19,7 @@ export function Minimap({
   world: World;
   position?: Snapshot;
   route: Coord[];
+  trajectory: boolean;
   recenter: () => void;
   pick?: (at: Coord) => void;
   onPlace: (item: ScenePlace) => void;
@@ -94,6 +96,15 @@ export function Minimap({
       c.fillStyle = "#fbdf9a";
       c.fill();
     }
+    if (trajectory && position?.trajectory.length) {
+      c.beginPath();
+      position.trajectory.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v));
+      c.strokeStyle = "#ffd48c";
+      c.lineWidth = 8 / scale;
+      c.setLineDash([11 / scale, 6 / scale]);
+      c.stroke();
+      c.setLineDash([]);
+    }
     c.translate(x, z);
     c.rotate(bearing);
     c.beginPath();
@@ -108,7 +119,7 @@ export function Minimap({
     c.strokeStyle = "#152521";
     c.stroke();
     c.restore();
-  }, [base, bearing, scale, theta, track, world.radius, x, z]);
+  }, [base, bearing, scale, theta, track, world.radius, x, z, trajectory, position]);
 
   const mini = ([u, v]: [number, number]): [number, number] => {
     const dx = u - x,
@@ -194,6 +205,7 @@ export function Minimap({
         }}
       />
       <PlaceLabels labels={labels} onPick={onPlace} mini />
+      {trajectory && <small className="rw-trajectory-key">3 s simulated path</small>}
       <div className="rw-minimap-bottom">
         <button aria-label="Recenter scene" onClick={recenter}>
           ⌖

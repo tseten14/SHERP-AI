@@ -12,6 +12,7 @@ import { clamp, frame, type Coord, type Mode, type XY } from "./geo";
 import { Physics, roadSpawn } from "./physics";
 import { SceneView, type Layers, type Quality } from "./render";
 import { clipRoute, nextWindow } from "./streaming";
+import { projectedPath } from "./trajectory";
 import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
 
@@ -24,6 +25,7 @@ export type Snapshot = {
   agl: number;
   progress: number;
   maneuver: string;
+  trajectory: XY[];
   fps: number;
   p95: number;
   triangles: number;
@@ -68,6 +70,7 @@ export class Explorer {
   private readonly input = new Set<string>();
   private readonly hooks = new AbortController();
   private loop = 0;
+  private active = true;
   private last = 0;
   private lastSnapshot = 0;
   private readonly timing: number[] = [];
@@ -82,7 +85,7 @@ export class Explorer {
   private tilt = 0.68;
   private distance = 400;
   private pitch = 0;
-  private overhead = false;
+  private perspective: "Chase" | "Overhead" | "Driver view" = "Chase";
   private jump = 0;
   private speed = 0;
   private drivetrain = { ...parkedMotion };
@@ -131,6 +134,7 @@ export class Explorer {
     const signal = this.hooks.signal;
     const keydown = (e: KeyboardEvent) => {
       if (
+        !this.active ||
         !controls.has(e.code) ||
         this.mode === "Overview" ||
         (e.target instanceof HTMLElement &&
@@ -219,6 +223,16 @@ export class Explorer {
       { passive: false, signal },
     );
     this.loop = requestAnimationFrame(this.animate);
+  }
+
+  setActive(active: boolean) {
+    if (this.active === active || this.hooks.signal.aborted) return;
+    this.active = active;
+    this.input.clear();
+    this.drag = undefined;
+    this.last = 0;
+    if (active) this.loop = requestAnimationFrame(this.animate);
+    else cancelAnimationFrame(this.loop);
   }
 
   attachLabel(id: string, element: HTMLElement | null) {
@@ -378,7 +392,7 @@ export class Explorer {
     const at: XY = [this.pose.x, this.pose.z];
     this.mode = mode;
     this.waitingStart = undefined;
-    this.overhead = false;
+    this.perspective = "Chase";
     this.input.clear();
     this.pitch = mode === "Drone" ? -0.24 : 0;
     this.playing = false;
@@ -454,8 +468,9 @@ export class Explorer {
 
   cycleCamera() {
     if (this.mode !== "Drive" && this.mode !== "Navigate") return;
-    this.overhead = !this.overhead;
-    this.onCamera(this.overhead ? "Overhead" : "Chase");
+    this.perspective = this.perspective === "Chase" ? "Overhead" : this.perspective === "Overhead" ? "Driver view" : "Chase";
+    this.tracking = false;
+    this.onCamera(this.perspective);
   }
 
   recenter() {
@@ -721,7 +736,7 @@ export class Explorer {
     person.visible = this.mode === "Walk";
     person.position.set(x, y + 0.055, z);
     person.rotation.y = -yaw;
-    vehicle.visible = driving;
+    vehicle.visible = driving && this.perspective !== "Driver view";
     vehicle.position.set(x, y + 0.075, z);
     vehicle.rotation.y = -yaw;
     drone.visible = this.mode === "Drone";
@@ -756,7 +771,10 @@ export class Explorer {
         tz + h * Math.cos(this.orbit),
       );
       this.look.set(tx, ty, tz);
-    } else if (driving && this.overhead) {
+    } else if (driving && this.perspective === "Driver view") {
+      this.eye.set(x + sin * 0.55, y + 1.45, z - cos * 0.55);
+      this.look.set(x + sin * 15, y + 1.35, z - cos * 15);
+    } else if (driving && this.perspective === "Overhead") {
       this.eye.set(x, y + 33, z + 2);
       this.look.set(x, y, z - 0.8);
     } else if (driving) {
@@ -807,7 +825,7 @@ export class Explorer {
       this.eye.y,
       this.floor(this.eye.x, this.eye.z) + 0.35,
     );
-    const dtSmooth = this.tracking
+    const dtSmooth = this.tracking && !(driving && this.perspective === "Driver view")
       ? 1 - Math.exp(-dt * (this.mode === "Overview" ? 12 : driving ? 7 : 19))
       : 1;
     camera.position.lerp(this.eye, dtSmooth);
@@ -830,6 +848,7 @@ export class Explorer {
     const progress = this.journey ? this.routeClock / this.journey.seconds : 0;
     const upcoming = this.journey?.turns[sample(this.journey, progress).next];
     this.onFrame({
+      trajectory: this.mode === "Drive" ? projectedPath([mx, mz], yaw, this.speed, this.drivetrain.steering, wheelbase) : [],
       at: this.local.toGeo(mx, mz),
       x: mx,
       z: mz,
