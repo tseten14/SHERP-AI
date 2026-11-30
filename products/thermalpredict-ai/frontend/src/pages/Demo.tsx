@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Upload } from "lucide-react";
 import { predict, type PredictOutput } from "@/api/predict";
+import { ObservedThermal } from "@/components/ObservedThermal";
 import { RasterInspector } from "@/components/RasterInspector";
 
 function ImagePreview({ file, label }: { file: File; label: string }) {
@@ -28,6 +29,8 @@ function readImage(file: File) {
 }
 
 export default function Demo() {
+  const [workflow, setWorkflow] = useState<"initial" | "prediction" | "observations">("initial");
+  const observations = workflow === "observations";
   const [file, setFile] = useState<File | null>(null);
   const [reference, setReference] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -78,18 +81,23 @@ export default function Demo() {
     <main className="mx-auto max-w-6xl px-4 pb-12 pt-24 sm:px-6">
       <header className="mb-6 border-b border-border pb-5">
         <p className="mb-2 font-mono text-sm text-primary">
-          ThermalGen Baseline
+          {observations ? "Terra MODIS" : "ThermalGen Baseline"}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Thermal prediction
+          {observations ? "Satellite observations" : "Thermal prediction"}
         </h1>
         <p className="mt-3 max-w-2xl text-base text-muted-foreground">
-          Upload an RGB aerial image to generate a thermal prediction. Add a
-          thermal image of the same scene to compare the result with the
-          reference.
+          {observations ? "Compare archived daytime land surface temperatures over Ann Arbor and inspect the quality of each satellite retrieval." :
+            "Upload an RGB aerial image to generate a thermal prediction. Add a thermal image of the same scene to compare the result with the reference."}
         </p>
       </header>
 
+      <div className="obs-views" role="group" aria-label="Thermal workflow">
+        <button type="button" aria-pressed={!observations} onClick={()=>setWorkflow("prediction")}>Image prediction</button>
+        <button type="button" aria-pressed={observations} onClick={()=>setWorkflow("observations")}>Satellite observations</button>
+      </div>
+      {workflow !== "initial" && <div hidden={!observations}><ObservedThermal /></div>}
+      <div hidden={observations}>
       {error && (
         <p
           role="alert"
@@ -299,6 +307,7 @@ export default function Demo() {
           </div>
         </section>
       )}
+      </div>
     </main>
   );
 }
