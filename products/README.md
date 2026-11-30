@@ -3,7 +3,7 @@
 Five standalone applications copied into this monorepo. Each has its own frontend build, backends, and (often) local database. The SherpAI site **does not bundle** their UI into Next.js; instead, `/tools/<id>` pages embed them in iframes.
 
 **Shell integration:** `apps/web/src/lib/companion-apps.ts`  
-**Dev orchestration:** `scripts/dev-companions.mjs` (invoked by root `npm run dev`)
+**Dev orchestration:** `scripts/dev-server.mjs` (root `npm run dev`, one HTTP port).
 
 ## Index
 
@@ -27,7 +27,7 @@ products/<name>/
 └── README.md     # Setup, ports, env vars — read this first
 ```
 
-## Local ports (default)
+## Standalone ports
 
 | Product | UI | APIs / notes |
 | --- | --- | --- |

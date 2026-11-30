@@ -12,6 +12,25 @@ if [[ "$("$repo/.venv/bin/python" -c 'import sys; sys.path.insert(0,"scripts"); 
   "$repo/.venv/bin/python" scripts/database/local_postgres.py start
 fi
 
+api_args=()
+if [[ -f "$repo/.env" ]]; then api_args=(--env-file "$repo/.env"); fi
+model_server="$("$repo/.venv/bin/python" -c 'import os; from dotenv import dotenv_values; print((os.getenv("CVSCAN_API_URL") or dotenv_values(".env").get("CVSCAN_API_URL") or "").rstrip("/"))')"
+
+if [[ -n "${REVIEW_API_SOCKET:-}" ]]; then
+  if [[ -n "${SAM3_SOCKET:-}" && -x "${SAM3_PYTHON:-.venv-model/bin/python}" ]]; then
+    case "$model_server" in
+      ''|http://127.0.0.1:8012|http://localhost:8012|http://127.0.0.1:8112|http://localhost:8112)
+        bash scripts/dev/dev-model.sh &
+        model_pid=$!
+        trap 'kill "$model_pid" 2>/dev/null || true' EXIT
+        export CVSCAN_SOCKET="$SAM3_SOCKET"
+        ;;
+    esac
+  fi
+  "$repo/.venv/bin/python" -m uvicorn --app-dir "$repo/backend/pipeline" review_api:app --uds "$REVIEW_API_SOCKET" "${api_args[@]}"
+  exit
+fi
+
 port="${REVIEW_API_PORT:-$(node -e 'const fs=require("fs");const s=fs.existsSync(".env")?fs.readFileSync(".env","utf8"):"";console.log(s.match(/^REVIEW_API_PORT=([0-9]+)$/m)?.[1]||"8011")')}"
 model_port="${SAM3_PORT:-8012}"
 local_model_url="http://127.0.0.1:${model_port}"
@@ -26,13 +45,10 @@ else
     exit 1
   fi
   echo "review API starting at http://127.0.0.1:${port}"
-  api_args=()
-  if [[ -f "$repo/.env" ]]; then api_args=(--env-file "$repo/.env"); fi
   "$repo/.venv/bin/python" -m uvicorn --app-dir "$repo/backend/pipeline" review_api:app --host 127.0.0.1 --port "$port" "${api_args[@]}" &
   api_pid=$!
 fi
 
-model_server="$("$repo/.venv/bin/python" -c 'import os; from dotenv import dotenv_values; print((os.getenv("CVSCAN_API_URL") or dotenv_values(".env").get("CVSCAN_API_URL") or "").rstrip("/"))')"
 if [[ -x "$repo/.venv-model/bin/python" && ( -z "$model_server" || "$model_server" == "$local_model_url" ) ]]; then
   if health="$(curl -fsS --max-time 1 "$local_model_url/health" 2>/dev/null)"; then
     echo "SAM 3 already running: ${health}"

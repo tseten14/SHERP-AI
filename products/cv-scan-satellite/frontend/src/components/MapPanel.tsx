@@ -75,7 +75,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
    */
   const loadAnnArborBoundary = useCallback(async (map: L.Map) => {
     try {
-      const res = await fetch("/ann_arbor_city_boundary.csv");
+      const res = await fetch(import.meta.env.BASE_URL + "ann_arbor_city_boundary.csv");
       if (!res.ok) throw new Error(`Failed to load boundary csv: ${res.status}`);
       const text = await res.text();
 

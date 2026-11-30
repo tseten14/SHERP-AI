@@ -94,7 +94,7 @@ export async function analyzeTraffic(
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), clientTimeoutMs);
     try {
-      const response = await fetch('/api/traffic-analysis', {
+      const response = await fetch(new URL('../api/traffic-analysis', window.location.origin + import.meta.env.BASE_URL), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

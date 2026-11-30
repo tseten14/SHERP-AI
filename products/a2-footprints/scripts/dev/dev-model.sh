@@ -43,4 +43,9 @@ fi
 echo "sam3: starting on SAM3_DEVICE=${SAM3_DEVICE} sat_conf=${SAM3_SAT_CONF} tiling=${SAM3_SAT_TILING} max_dim=${SAM3_SAT_MAX_DIM}" >&2
 set --
 if [[ -f .env ]]; then set -- --env-file "$PWD/.env"; fi
-exec "$runner" -m uvicorn --app-dir backend/model_service app:app --host 127.0.0.1 --port "${SAM3_PORT:-8012}" "$@"
+if [[ -n "${SAM3_SOCKET:-}" ]]; then
+  set -- --uds "$SAM3_SOCKET" "$@"
+else
+  set -- --host 127.0.0.1 --port "${SAM3_PORT:-8012}" "$@"
+fi
+exec "$runner" -m uvicorn --app-dir backend/model_service app:app "$@"

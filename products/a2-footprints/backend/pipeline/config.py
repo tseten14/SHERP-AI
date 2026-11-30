@@ -86,6 +86,7 @@ SCAN_IMAGERY_URL = os.getenv("SCAN_IMAGERY_URL", "https://imagery.nationalmap.go
 SCAN_IMAGERY_ATTRIBUTION = "Map services and data available from U.S. Geological Survey, National Geospatial Program."
 DETECT_AOI = STUDY_BBOX
 REVIEW_API_PORT = int(os.getenv("REVIEW_API_PORT", "8011"))
+CVSCAN_SOCKET = os.getenv("CVSCAN_SOCKET")
 CVSCAN_API_URL = os.getenv("CVSCAN_API_URL", "http://127.0.0.1:8012").rstrip("/")
 DETECT_ENGINE = "sam3"
 GRID_CELL_M = int(os.getenv("GRID_CELL_M", "500"))

@@ -235,7 +235,7 @@ export function DashboardAnalyzePanel({ selectedSector, selectedTarget }: Dashbo
 
   const callAnalyzeApi = useCallback(
     async (action?: DashboardQuickAction, question?: string): Promise<AiAnalysisResponse> => {
-      const res = await fetch("/api/v1/dashboard/analyze", {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/v1/dashboard/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, question, context }),

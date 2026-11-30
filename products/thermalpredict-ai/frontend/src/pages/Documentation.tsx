@@ -21,7 +21,7 @@ const sections = [
 function CopyAnchor({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/docs#${id}`);
+    navigator.clipboard.writeText(`${window.location.origin}${import.meta.env.BASE_URL}docs#${id}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

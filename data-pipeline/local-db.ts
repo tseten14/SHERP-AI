@@ -170,8 +170,9 @@ switch (action) {
       spawn(
         process.execPath,
         [
-          "scripts/dev-companions.mjs",
-          action === "dev" ? "--dev-web" : "--start-web",
+          ...(action === "dev"
+            ? ["scripts/dev-server.mjs"]
+            : ["scripts/dev-companions.mjs", "--start-web"]),
           "--hostname",
           "127.0.0.1",
           ...args,

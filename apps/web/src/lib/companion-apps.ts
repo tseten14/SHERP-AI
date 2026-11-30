@@ -1,3 +1,5 @@
+import { companionMount } from "./companion-mount.mjs";
+
 const mapCompanions = [
   {
     id: "a2-footprints",
@@ -62,6 +64,20 @@ export function companionUrl(app: (typeof companions)[number]) {
     // Invalid deployment configuration renders the unavailable panel.
   }
   return null;
+}
+
+export function mountedCompanionPath(app: (typeof companions)[number]) {
+  if (!process.env.SHERPAI_DEV_ORIGIN) return null;
+  const configured = app.url?.trim();
+  if (
+    configured &&
+    !["localhost", "127.0.0.1", "[::1]"].includes(
+      URL.parse(configured)?.hostname ?? "",
+    )
+  ) {
+    return null;
+  }
+  return companionMount(app.id) + new URL(app.local).pathname.slice(1);
 }
 
 export function localhostAlias(app: (typeof companions)[number], url: URL) {

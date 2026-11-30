@@ -25,7 +25,7 @@ SherpAI/
 ├── packages/         # Shared libraries consumed by apps/web and companions
 ├── products/         # Five standalone tool codebases (Vite/React/Python/Node)
 ├── data-pipeline/    # Ann Arbor PostGIS import, height pilot, local DB launcher
-├── scripts/          # Root dev orchestration (e.g. dev-companions.mjs)
+├── scripts/          # Root dev server and standalone launchers
 ├── docs/             # Architecture, plans, evidence, deep dives
 └── research/         # Public-source captures (not runtime code)
 ```
@@ -92,7 +92,7 @@ Map-specific scripts and bundled data:
 | NDC Data Explorer | `products/ndc-data-explorer/` | `:8086` | API `:8789` |
 
 Registration for the workspace shell: `apps/web/src/lib/companion-apps.ts`.  
-Launcher and ports: `scripts/dev-companions.mjs`.
+Root `npm run dev` serves all tools on port 3000 via `scripts/dev-server.mjs`. The ports above are for the standalone launcher, `scripts/dev-companions.mjs`.
 
 Each product has its own **README** with setup, env vars, and internal layout. Start from [products/README.md](../products/README.md).
 

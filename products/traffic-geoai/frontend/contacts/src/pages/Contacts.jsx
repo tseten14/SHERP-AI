@@ -151,7 +151,7 @@ export default function Contacts() {
   function trafficHref(c) {
     const lat = encodeURIComponent(c.Latitude ?? '');
     const lng = encodeURIComponent(c.Longitude ?? '');
-    return `/traffic/?lat=${lat}&lng=${lng}&radius=1`;
+    return `${import.meta.env.BASE_URL}traffic/?lat=${lat}&lng=${lng}&radius=1`;
   }
 
   if (loading) {
@@ -164,7 +164,7 @@ export default function Contacts() {
         <Link to="/contacts/new" className="btn btn-primary">
           Add Customer
         </Link>
-        <a href="/traffic/" className="btn btn-ghost">
+        <a href={import.meta.env.BASE_URL + "traffic/"} className="btn btn-ghost">
           Traffic insights
         </a>
         <div className="toolbar-spacer" />

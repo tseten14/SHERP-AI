@@ -15,6 +15,6 @@ L.Control.Attribution.prototype.options.prefix = false;
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <BrowserRouter><AreaApp /></BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}><AreaApp /></BrowserRouter>
   </React.StrictMode>,
 );

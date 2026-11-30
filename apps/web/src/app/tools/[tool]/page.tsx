@@ -1,6 +1,11 @@
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { companions, companionUrl, localhostAlias } from "@/lib/companion-apps";
+import {
+  companions,
+  companionUrl,
+  localhostAlias,
+  mountedCompanionPath,
+} from "@/lib/companion-apps";
 import { pageMetadata } from "@/lib/site";
 import { RetryLocalService } from "./retry-local-service";
 import "./workspace.css";
@@ -26,9 +31,7 @@ export async function generateMetadata(props: Props) {
   );
 }
 
-async function isReady(app: (typeof companions)[number], url: URL) {
-  // Probe only the built-in local service. Hosted URLs are opened by the browser.
-  if (url.origin !== new URL(app.local).origin) return true;
+async function isReady(url: URL) {
   try {
     // Keep navigation available while a local model is processing another request.
     const response = await fetch(url, {
@@ -46,12 +49,18 @@ async function isReady(app: (typeof companions)[number], url: URL) {
 export default async function ToolPage(props: Props) {
   const app = await findTool(props);
   const url = companionUrl(app);
-  const ready = url && (await isReady(app, url));
+  const mounted = mountedCompanionPath(app);
+  const probe = mounted
+    ? new URL(mounted, process.env.SHERPAI_DEV_ORIGIN)
+    : url?.origin === new URL(app.local).origin
+      ? url
+      : null;
+  const ready = url && (!probe || (await isReady(probe)));
   const host = (await headers()).get("host") ?? "";
   const alias =
     url && /^localhost(?::\d+)?$/i.test(host) && localhostAlias(app, url);
   const localWorkspace = /^(localhost|127\.0\.0\.1)(?::\d+)?$/i.test(host);
-  const href = alias ? alias.href : url?.href;
+  const href = mounted ?? (alias ? alias.href : url?.href);
 
   return (
     <section className="companion-workspace" aria-labelledby="workspace-title">
@@ -96,10 +105,12 @@ export default async function ToolPage(props: Props) {
           </h2>
           {url ? (
             <p>
-              {localWorkspace
-                ? "This tool may still be starting. To start it separately, run this command from the SherpAI repository."
-                : "This workspace needs a hosted address for the project."}
-              {localWorkspace && (
+              {mounted
+                ? "This tool may still be starting. Check the development terminal if it stays unavailable."
+                : localWorkspace
+                  ? "To start this tool separately, run this command from the SherpAI repository."
+                  : "This workspace needs a hosted address for the project."}
+              {localWorkspace && !mounted && (
                 <code>npm run dev:companions -- {app.launcher}</code>
               )}
             </p>

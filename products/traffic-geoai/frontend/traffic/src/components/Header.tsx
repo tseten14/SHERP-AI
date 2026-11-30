@@ -9,7 +9,7 @@ export function Header() {
           Traffic GeoAI
         </NavLink>
         <nav aria-label="Traffic GeoAI">
-          <a href="/contacts" className="sherp-nav-link">
+          <a href={new URL("../contacts", window.location.origin + import.meta.env.BASE_URL).pathname} className="sherp-nav-link">
             Geocoded Database
           </a>
         </nav>

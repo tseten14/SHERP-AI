@@ -342,7 +342,7 @@ function AiPanel({ doc }: { doc: PolicyDocument }) {
     if (!doc.contentUrl) {
       throw new Error("PDF not available for AI analysis on this document.");
     }
-    const res = await fetch("/api/v1/policy/analyze", {
+    const res = await fetch(`${import.meta.env.BASE_URL}api/v1/policy/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

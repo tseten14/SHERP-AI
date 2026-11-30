@@ -1,0 +1,454 @@
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, request } from "node:http";
+import { createRequire } from "node:module";
+import { createConnection } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import next from "next";
+import { companionMount } from "../apps/web/src/lib/companion-mount.mjs";
+
+const { values: flags } = parseArgs({
+  options: {
+    hostname: { type: "string", short: "H", default: "127.0.0.1" },
+    port: { type: "string", short: "p", default: process.env.PORT || "3000" },
+    help: { type: "boolean", short: "h" },
+  },
+});
+if (flags.help) {
+  console.log(
+    "npm run dev -- [--port <port>] [--hostname 127.0.0.1|localhost]",
+  );
+  process.exit(0);
+}
+
+const host = flags.hostname;
+const port = Number(flags.port);
+if (
+  !["127.0.0.1", "localhost"].includes(host) ||
+  !Number.isInteger(port) ||
+  port < 1 ||
+  port > 65535
+) {
+  throw Error(
+    "Use a loopback hostname (127.0.0.1 or localhost) and a valid port.",
+  );
+}
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const products = join(root, "products");
+// macOS has a 104-byte limit on Unix socket paths.
+const runtime = await mkdtemp(
+  join(process.platform === "darwin" ? "/tmp" : tmpdir(), "sherpai-"),
+);
+const origins = ["127.0.0.1", "localhost"].map(
+  (name) => `http://${name}:${port}`,
+);
+const origin = `http://${host}:${port}`;
+process.env.SHERPAI_DEV_ORIGIN = origin;
+process.env.NODE_ENV = "development";
+const workerEnv = { ...process.env };
+
+const web = join(root, "apps/web");
+// Match the Next CLI workspace cwd when loading next.config.ts.
+process.chdir(web);
+const nextApp = next({ dev: true, dir: web, hostname: host, port });
+const handleNext = nextApp.getRequestHandler();
+const frontends = new Map();
+let webReady = false;
+const children = new Set();
+let stopping = false;
+
+function worker(label, directory, command, args, env = {}) {
+  if (stopping) return;
+  const child = spawn(command, args, {
+    cwd: join(products, directory),
+    env: { ...workerEnv, ...env },
+    stdio: ["ignore", "inherit", "inherit"],
+    detached: true,
+  });
+  children.add(child);
+  child.once("error", (error) => console.error(`[${label}] ${error.message}`));
+  child.once("exit", (code, signal) => {
+    if (!stopping && (signal || code !== 0)) {
+      console.error(`[${label}] exited (${signal ?? code})`);
+    }
+  });
+  child.once("close", () => children.delete(child));
+  return child;
+}
+
+function canConnect(options) {
+  return new Promise((resolve) => {
+    const socket = createConnection(options);
+    const done = (ready) => {
+      socket.destroy();
+      resolve(ready);
+    };
+    socket.setTimeout(500, () => done(false));
+    socket.once("error", () => done(false));
+    socket.once("connect", () => done(true));
+  });
+}
+
+async function prepareMapDatabase() {
+  const configured = URL.parse(process.env.MAP_DATABASE_URL || "");
+  const socket = join(root, ".local-db", "socket");
+  if (configured?.searchParams.get("host") !== socket) return;
+  const port = configured.searchParams.get("port");
+  if (await canConnect({ path: join(socket, `.s.PGSQL.${port}`) })) return;
+  const child = worker("Map PostGIS", "..", process.execPath, [
+    "data-pipeline/local-db.ts",
+    "start",
+  ]);
+  if (!child) return;
+  const [code] = await once(child, "exit");
+  if (code !== 0) console.error("[Map PostGIS] Map data may be unavailable.");
+}
+
+async function trafficDatabaseUrl() {
+  if (process.env.MONGO_URL) return process.env.MONGO_URL;
+  const configuredPath = process.env.TRAFFIC_MONGO_DB_PATH;
+  if (!configuredPath && (await canConnect({ port: 27017, host: "localhost" })))
+    return;
+
+  // Reuse the data directory from the documented Homebrew setup when available.
+  const homes = ["/opt/homebrew", "/usr/local"];
+  const defaultHome =
+    process.platform === "darwin" &&
+    homes.find(
+      (home) =>
+        existsSync(join(home, "bin/mongod")) &&
+        existsSync(join(home, "var/mongodb/WiredTiger")),
+    );
+  const data =
+    configuredPath || (defaultHome && join(defaultHome, "var/mongodb"));
+  if (!data) return;
+  const socket = join(runtime, "mongo.sock");
+  const log = join(runtime, "mongo.log");
+  worker(
+    `Traffic MongoDB (log: ${log})`,
+    "traffic-geoai",
+    defaultHome ? join(defaultHome, "bin/mongod") : "mongod",
+    [
+      "--dbpath",
+      data,
+      "--bind_ip",
+      socket,
+      "--nounixsocket", // Keep only the explicitly bound socket.
+      "--logpath",
+      log,
+    ],
+  );
+  return `mongodb://${encodeURIComponent(socket)}/cmps369`;
+}
+
+const a2 = companionMount("a2-footprints");
+const satellite = companionMount("cv-scan-satellite");
+const thermal = companionMount("thermalpredict-ai");
+const traffic = companionMount("traffic-geoai");
+const ndc = companionMount("ndc-data-explorer");
+const sockets = {
+  a2: join(runtime, "a2"),
+  satellite: join(runtime, "sat"),
+  thermal: join(runtime, "heat"),
+  traffic: join(runtime, "traffic"),
+  ndc: join(runtime, "ndc"),
+};
+
+let reviewKey;
+const apiRoutes = [
+  [a2, sockets.a2, "/api", () => reviewKey && { "x-api-key": reviewKey }],
+  [satellite, sockets.satellite, ""],
+  [thermal, sockets.thermal, "/api"],
+  [traffic, sockets.traffic, "/api"],
+  [ndc, sockets.ndc, "/api"],
+];
+
+function sendError(res, code, message) {
+  if (res.headersSent) return res.destroy();
+  res.writeHead(code, {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  });
+  res.end(JSON.stringify({ detail: message }));
+}
+
+function removeHopHeaders(headers) {
+  const nominated = String(headers.connection || "")
+    .split(",")
+    .map((name) => name.trim().toLowerCase());
+  for (const name of [
+    ...nominated,
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+  ]) {
+    delete headers[name];
+  }
+}
+
+function proxyApi(req, res, mount, socketPath, path, prefix, extraHeaders) {
+  // Keep request and response streaming for inference uploads, jobs, and exports.
+  const headers = { ...req.headers, ...extraHeaders };
+  removeHopHeaders(headers);
+  delete headers.forwarded;
+  for (const name of Object.keys(headers)) {
+    if (name.startsWith("x-forwarded-")) delete headers[name];
+  }
+  const upstream = request(
+    { socketPath, path, method: req.method, headers },
+    (response) => {
+      const headers = response.headers;
+      removeHopHeaders(headers);
+      if (headers["set-cookie"]) {
+        headers["set-cookie"] = headers["set-cookie"].map((cookie) =>
+          cookie.replace(
+            /(;\s*Path=)\/([^;]*)/i,
+            (_, attribute, path) => attribute + mount + (path || "api"),
+          ),
+        );
+      }
+      if (headers.location) {
+        const location = URL.parse(headers.location);
+        const internal =
+          location && origins.includes(location.origin)
+            ? location.pathname + location.search
+            : headers.location;
+        if (internal.startsWith("/") && !internal.startsWith("//")) {
+          headers.location = mount + (prefix ? "" : "api/") + internal.slice(1);
+        }
+      }
+      res.writeHead(response.statusCode, headers);
+      response.on("error", () => res.destroy());
+      response.pipe(res);
+    },
+  );
+  upstream.on("error", () =>
+    sendError(
+      res,
+      503,
+      "The tool API is unavailable. Check the development terminal.",
+    ),
+  );
+  res.on("close", () => upstream.destroy());
+  req.on("error", () => upstream.destroy());
+  req.pipe(upstream);
+}
+
+function allowedHost(req) {
+  return origins.some((allowed) => allowed === `http://${req.headers.host}`);
+}
+
+const server = createServer((req, res) => {
+  if (!allowedHost(req))
+    return sendError(res, 403, "Use the local SherpAI URL.");
+  if (!req.url?.startsWith("/") || req.url.startsWith("//")) {
+    return sendError(res, 400, "Use a relative request path.");
+  }
+  const { pathname, search } = new URL(req.url, origin);
+  if (pathname !== req.url.split("?")[0]) {
+    return sendError(res, 400, "Invalid request path.");
+  }
+  if (pathname.startsWith("/local-tools/")) {
+    const api = apiRoutes.find(
+      ([mount]) =>
+        pathname === mount + "api" || pathname.startsWith(mount + "api/"),
+    );
+    if (api) {
+      if (req.headers.origin && !origins.includes(req.headers.origin)) {
+        return sendError(res, 403, "Untrusted browser origin.");
+      }
+      if (req.headers["sec-fetch-site"] === "cross-site") {
+        return sendError(res, 403, "Untrusted browser request.");
+      }
+      const [mount, socket, prefix, extraHeaders] = api;
+      const path = prefix + pathname.slice(mount.length + 3);
+      return proxyApi(
+        req,
+        res,
+        mount,
+        socket,
+        (path || "/") + search,
+        prefix,
+        extraHeaders?.(),
+      );
+    }
+    for (const [mount, vite] of frontends) {
+      if (pathname.startsWith(mount)) {
+        res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");
+        return vite.middlewares(req, res, () =>
+          sendError(res, 404, "Page not found."),
+        );
+      }
+    }
+    const tool = apiRoutes.find(([mount]) => pathname === mount.slice(0, -1));
+    if (tool) {
+      res.writeHead(308, { Location: tool[0] + search });
+      return res.end();
+    }
+    return sendError(res, 503, "The tool is starting or unavailable.");
+  }
+  if (!webReady) return sendError(res, 503, "SherpAI is starting.");
+  handleNext(req, res).catch((error) => {
+    console.error(error);
+    sendError(res, 500, "SherpAI request failed.");
+  });
+});
+
+// Each Vite instance uses this server for hot reload, with its own base path.
+server.prependListener("upgrade", (req, socket) => {
+  if (
+    !allowedHost(req) ||
+    (req.headers.origin && !origins.includes(req.headers.origin))
+  )
+    socket.destroy();
+});
+
+async function frontend(directory, base) {
+  try {
+    const dir = join(products, directory);
+    const resolve = createRequire(join(dir, "package.json"));
+    const viteModule = pathToFileURL(
+      join(dirname(resolve.resolve("vite/package.json")), "dist/node/index.js"),
+    );
+    const { createServer: createVite, loadEnv } = await import(viteModule.href);
+    if (stopping) return;
+    if (base === a2)
+      reviewKey = loadEnv("development", dirname(dir), "").REVIEW_API_KEY;
+    const vite = await createVite({
+      root: dir,
+      base,
+      server: {
+        middlewareMode: true,
+        hmr: { server, clientPort: port },
+      },
+    });
+    if (stopping) return vite.close();
+    frontends.set(base, vite);
+  } catch (error) {
+    console.error(`[${directory}] ${error.message}`);
+  }
+}
+
+async function shutdown(code) {
+  if (stopping) return;
+  stopping = true;
+  server.close();
+  server.closeAllConnections();
+  for (const child of children) {
+    if (!child.pid) continue;
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch (error) {
+      if (error.code !== "ESRCH") console.error(error.message);
+    }
+  }
+  await Promise.race([
+    Promise.allSettled([
+      ...[...children].map((child) => once(child, "close")),
+      ...[...frontends.values()].map((vite) => vite.close()),
+      nextApp.close(),
+    ]),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
+  for (const child of children) {
+    if (child.pid) {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch (error) {
+        if (error.code !== "ESRCH") console.error(error.message);
+      }
+    }
+  }
+  await rm(runtime, { recursive: true, force: true });
+  process.exit(code);
+}
+
+process.once("SIGINT", () => void shutdown(0));
+process.once("SIGTERM", () => void shutdown(0));
+
+try {
+  server.listen(port, host);
+  await once(server, "listening");
+  await import("../apps/web/scripts/prepare-map.mjs");
+  await nextApp.prepare();
+  await prepareMapDatabase();
+  webReady = true;
+
+  worker(
+    "A2 Review and SAM 3",
+    "a2-footprints",
+    "bash",
+    ["scripts/dev/dev.sh"],
+    {
+      REVIEW_API_SOCKET: sockets.a2,
+      SAM3_SOCKET: join(runtime, "sam"),
+      CORS_ORIGINS: [...origins, process.env.CORS_ORIGINS]
+        .filter(Boolean)
+        .join(","),
+    },
+  );
+  worker("CV Scan Satellite", "cv-scan-satellite/backend", "venv/bin/python", [
+    "-m",
+    "uvicorn",
+    "main:app",
+    "--uds",
+    sockets.satellite,
+  ]);
+  worker("ThermalPredict", "thermalpredict-ai/backend", "../.venv/bin/python", [
+    "-m",
+    "uvicorn",
+    "main:app",
+    "--uds",
+    sockets.thermal,
+  ]);
+  const mongoUrl = await trafficDatabaseUrl();
+  worker(
+    "Traffic GeoAI",
+    "traffic-geoai/backend",
+    process.execPath,
+    ["index.js"],
+    {
+      TRAFFIC_API_SOCKET: sockets.traffic,
+      ...(mongoUrl && { MONGO_URL: mongoUrl }),
+    },
+  );
+  worker(
+    "NDC",
+    "ndc-data-explorer",
+    process.execPath,
+    ["--import", "tsx", "backend/server.js"],
+    {
+      NDC_API_SOCKET: sockets.ndc,
+      FRONTEND_ORIGIN: origins.join(","),
+    },
+  );
+
+  console.log(`\nSherpAI running at ${origin}\n`);
+  // Traffic Insights has a nested base and must be matched before contact pages.
+  await frontend("traffic-geoai/frontend/traffic", traffic + "traffic/");
+  await Promise.all([
+    frontend("a2-footprints/frontend", a2),
+    frontend("cv-scan-satellite/frontend", satellite),
+    frontend("thermalpredict-ai/frontend", thermal),
+    frontend("traffic-geoai/frontend/contacts", traffic),
+    frontend("ndc-data-explorer/frontend", ndc),
+  ]);
+} catch (error) {
+  console.error(
+    error.code === "EADDRINUSE"
+      ? `Port ${port} is already in use. Stop the previous server or pass --port.`
+      : error,
+  );
+  await shutdown(1);
+}

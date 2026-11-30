@@ -46,7 +46,7 @@ export default function Auth() {
           password,
           options: {
             data: { display_name: name.trim() || email.trim().split("@")[0] },
-            emailRedirectTo: `${window.location.origin}/auth`,
+            emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}auth`,
           },
         });
         if (signupError) throw signupError;

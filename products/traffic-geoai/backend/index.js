@@ -127,10 +127,14 @@ var server = http.createServer(app);
 var hostname = '127.0.0.1';
 
 (async function () {
-  await routes.dbReady;
-  server.listen(port, hostname);
   server.on('error', onError);
   server.on('listening', onListening);
+  if (process.env.TRAFFIC_API_SOCKET) {
+    server.listen(process.env.TRAFFIC_API_SOCKET);
+  } else {
+    await routes.dbReady;
+    server.listen(port, hostname);
+  }
 })();
 
 function normalizePort(val) {

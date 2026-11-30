@@ -45,7 +45,8 @@ async function startServer() {
   }
 
   if (!process.env.VERCEL) {
-    app.listen(port, process.env.API_BIND_HOST || undefined, () => {
+    const socket = process.env.NDC_API_SOCKET;
+    const onListening = () => {
       logger.info(
         {
           event: "server_started",
@@ -53,12 +54,14 @@ async function startServer() {
           mock_mode: isMockMode(),
           persistence_mode: persistence.mode,
         },
-        `NDC API listening on http://localhost:${port}`,
+        socket ? "NDC API ready" : `NDC API listening on http://localhost:${port}`,
       );
       if (persistence.mode === "fallback") {
         logger.info({ event: "persistence_fallback" }, "USE_DB_FALLBACK=true — serving bundled seed data");
       }
-    });
+    };
+    if (socket) app.listen(socket, onListening);
+    else app.listen(port, process.env.API_BIND_HOST || undefined, onListening);
   }
 }
 

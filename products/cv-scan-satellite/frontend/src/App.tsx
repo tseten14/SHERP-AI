@@ -15,7 +15,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}>
         <div className="flex h-screen flex-col overflow-hidden bg-background">
           <SuiteNav />
           <div className="min-h-0 flex-1 overflow-hidden">

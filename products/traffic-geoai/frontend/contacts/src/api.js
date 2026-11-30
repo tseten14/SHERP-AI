@@ -4,7 +4,7 @@ export async function api(path, options = {}) {
   if (body != null && typeof body === 'string' && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
-  const res = await fetch(path, {
+  const res = await fetch(import.meta.env.BASE_URL + path.slice(1), {
     credentials: 'include',
     ...rest,
     body,

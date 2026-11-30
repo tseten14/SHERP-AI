@@ -251,7 +251,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <CountryProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}>
             {/* Tracks whether importing is unlocked on this device. Wrapped
                 around the router so the state survives navigation between the
                 import tabs. */}

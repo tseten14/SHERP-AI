@@ -26,6 +26,8 @@ const base = {
   standardHeaders: true,
   legacyHeaders: false,
   handler: rateLimitHandler,
+  // The private dev socket serves one laptop and has no client IP.
+  ...(process.env.NDC_API_SOCKET ? { keyGenerator: () => "local-dev" } : {}),
 };
 
 /** 200 GET requests / 15 min per IP on /api/v1/* */

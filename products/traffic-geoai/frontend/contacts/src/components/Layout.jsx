@@ -22,7 +22,7 @@ export default function Layout() {
             Geocoded Database
           </Link>
           <nav aria-label="Traffic GeoAI">
-            <a href="/traffic/" className="sherp-nav-link">Traffic analysis</a>
+            <a href={import.meta.env.BASE_URL + "traffic/"} className="sherp-nav-link">Traffic analysis</a>
             <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>Log out</button>
           </nav>
         </div>

@@ -38,12 +38,12 @@ import {
 export function resolveApiHost(): string {
   const env = import.meta.env.VITE_API_BASE_URL?.trim();
   if (import.meta.env.DEV) {
-    return env || "";
+    return env || import.meta.env.BASE_URL.replace(/\/$/, "");
   }
   if (env && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/i.test(env)) {
     return env.replace(/\/$/, "");
   }
-  return "";
+  return import.meta.env.BASE_URL.replace(/\/$/, "");
 }
 
 const BASE = resolveApiHost();

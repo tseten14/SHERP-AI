@@ -50,21 +50,21 @@ export const SATELLITE_ATTRIBUTION =
 export const LAYERS = {
   reference: "/api/baseline", // Microsoft footprints ("known")
   strata: "/api/reference", // optional reference strata
-  candidates: "/data/candidates.geojson", // static fallback when the API is offline
+  candidates: import.meta.env.BASE_URL + "data/candidates.geojson", // static fallback when the API is offline
   /** MS footprints with no overlapping confirmed detection (recall holes). */
-  msMiss: "/data/ms_miss.geojson",
+  msMiss: import.meta.env.BASE_URL + "data/ms_miss.geojson",
   /** Point layer for the MS-miss paint queue sidebar. */
-  msMissPoints: "/data/ms_miss_points.geojson",
+  msMissPoints: import.meta.env.BASE_URL + "data/ms_miss_points.geojson",
   /** Gap sites where SAM found nothing — paint queue. */
-  hardFn: "/data/hard_fn_paint_todo.geojson",
+  hardFn: import.meta.env.BASE_URL + "data/hard_fn_paint_todo.geojson",
   /** Completed 500 m batch-grid land cells (map overlay). */
-  gridDone: "/data/grid_scan_done.geojson",
+  gridDone: import.meta.env.BASE_URL + "data/grid_scan_done.geojson",
   /** Batch-grid progress summary (done / total / ok counts). */
-  gridProgress: "/data/grid_scan_progress.json",
+  gridProgress: import.meta.env.BASE_URL + "data/grid_scan_progress.json",
   /** Live feed while scripts/scan/scan_confirmed_grid_cells.py is running. */
-  confirmedCellsScanLive: "/data/confirmed_cells_scan_live.json",
+  confirmedCellsScanLive: import.meta.env.BASE_URL + "data/confirmed_cells_scan_live.json",
   /** Completed cells from the confirmed-buildings batch scan. */
-  confirmedCellsScanDone: "/data/confirmed_cells_scan_done.geojson",
+  confirmedCellsScanDone: import.meta.env.BASE_URL + "data/confirmed_cells_scan_done.geojson",
 } as const;
 
 /** Prefix for all review API routes (proxied to backend in development). */

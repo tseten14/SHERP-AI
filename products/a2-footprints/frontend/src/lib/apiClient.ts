@@ -64,7 +64,10 @@ export function apiFetch(
     connection.pending++;
     emitConnection();
   }
-  return fetch(input, { ...init, headers })
+  const url = typeof input === "string" && input.startsWith("/api/")
+    ? import.meta.env.BASE_URL + input.slice(1)
+    : input;
+  return fetch(url, { ...init, headers })
     .then((response) => {
       if (response.status === 401 && !isLogin) {
         window.dispatchEvent(new Event("cv:auth-expired"));

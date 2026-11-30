@@ -31,7 +31,7 @@ function parseCSVLine(line: string): string[] {
  * Columns: index, stationName, uniqueId, lat, lon
  */
 export async function loadCtaFromData(): Promise<CtaEntrance[]> {
-  const res = await fetch("/data/entrances/cta.txt");
+  const res = await fetch(import.meta.env.BASE_URL + "data/entrances/cta.txt");
   if (!res.ok) throw new Error(`Failed to load CTA data: ${res.status}`);
   const text = await res.text();
   const lines = text.split(/\r?\n/).filter((line) => line.trim());

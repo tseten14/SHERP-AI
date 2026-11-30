@@ -106,8 +106,7 @@ const tools = {
 };
 
 const [option, ...args] = process.argv.slice(2);
-const web =
-  option === "--dev-web" ? "dev" : option === "--start-web" ? "start" : null;
+const web = option === "--start-web" ? "start" : null;
 const requested = web ? [] : process.argv.slice(2);
 const selected = requested.length
   ? [...new Set(requested)]

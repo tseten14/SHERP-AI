@@ -25,6 +25,7 @@ In plain English:
 """
 from __future__ import annotations
 
+import httpx
 import requests
 
 import config
@@ -61,10 +62,21 @@ class RemoteCVScanModel(SegmentationModel):
         Returns: The remote JSON body (pixel polygons + image size).
         Side effects: Network call; raises if the service is down or errors.
         """
+        params = {"mode": mode, "engine": self.name}
+        files = {"file": ("area.jpg", image, "image/jpeg")}
+        if config.CVSCAN_SOCKET and self.url == config.CVSCAN_API_URL:
+            transport = httpx.HTTPTransport(uds=config.CVSCAN_SOCKET)
+            try:
+                with httpx.Client(transport=transport, timeout=self.timeout) as client:
+                    response = client.post("http://localhost/detect", params=params, files=files)
+                    response.raise_for_status()
+                    return response.json()
+            except httpx.HTTPError as error:
+                raise requests.RequestException(str(error)) from error
         resp = requests.post(
             f"{self.url}/detect",
-            params={"mode": mode, "engine": self.name},
-            files={"file": ("area.jpg", image, "image/jpeg")},
+            params=params,
+            files=files,
             timeout=self.timeout,
         )
         resp.raise_for_status()

@@ -298,7 +298,7 @@ const Index = () => {
     return () => document.removeEventListener("paste", handlePaste);
   }, [handlePaste]);
 
-  const API_BASE = import.meta.env.VITE_API_URL ?? "/api";
+  const API_BASE = import.meta.env.VITE_API_URL ?? `${import.meta.env.BASE_URL}api`;
 
   const handleScanMap = useCallback(async () => {
     if (isProcessing) return;

@@ -104,7 +104,7 @@ export default function ContactForm() {
         <Link to="/contacts" className="btn btn-ghost">
           ← Contacts
         </Link>
-        <a href="/traffic/" className="btn btn-ghost">
+        <a href={import.meta.env.BASE_URL + "traffic/"} className="btn btn-ghost">
           Traffic insights
         </a>
       </div>

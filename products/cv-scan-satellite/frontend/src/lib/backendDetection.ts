@@ -1,6 +1,6 @@
 import type { DetectionEngineId, DetectionResult } from "@/types/detection";
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "/api";
+const API_BASE = import.meta.env.VITE_API_URL ?? `${import.meta.env.BASE_URL}api`;
 
 // Detection can take a while because SAM 3 is heavy and depends on model download,
 // input image size, and available hardware acceleration.

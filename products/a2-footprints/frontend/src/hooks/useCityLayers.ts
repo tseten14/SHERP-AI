@@ -85,7 +85,7 @@ export function useCityLayers() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void readLayer<FeatureCollection>("/city-boundary.geojson", controller.signal)
+    void readLayer<FeatureCollection>(import.meta.env.BASE_URL + "city-boundary.geojson", controller.signal)
       .then((value) => { if (!controller.signal.aborted) setBoundary(cityOutline(value)); });
     return () => controller.abort();
   }, []);

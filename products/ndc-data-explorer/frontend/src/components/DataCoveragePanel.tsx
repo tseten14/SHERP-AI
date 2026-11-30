@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, ExternalLink, Info } from "lucide-react";
 import { useEmissionsData } from "@/context/EmissionsDataContext";
+import { resolveApiHost } from "@/lib/api";
 
 export function DataCoveragePanel() {
   const [open, setOpen] = useState(false);
@@ -74,7 +75,7 @@ export function DataCoveragePanel() {
 
           <div className="flex flex-wrap gap-3 pt-1">
             <a
-              href="/api/v1/provenance"
+              href={`${resolveApiHost()}/api/v1/provenance`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-primary "
