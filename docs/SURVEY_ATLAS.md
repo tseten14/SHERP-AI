@@ -28,7 +28,7 @@ SherpAI serves two distinct visits. A practitioner opens an instrument to inspec
 
 ## Applying the system
 
-- **Surfaces.** Paper is the reading surface, raised ivory supports inputs and panels, and deep teal frames maps. Use one-pixel separators between adjacent records. Use the shadow token treatment on temporary overlays where their stacking order matters.
+- **Surfaces.** Paper is the reading surface, raised ivory supports inputs and panels, and deep teal frames maps. Use one-pixel separators between adjacent records. Use a shallow shadow on temporary overlays where their stacking order matters.
 - **Color.** Ink and muted ink carry text. Teal identifies actions and selections on light backgrounds. Light ochre highlights a selection on dark chrome. The theme also defines water, vegetation, warning and danger. Scientific legends belong to the model or data layer.
 - **Type.** Use the existing local Avenir Next and Segoe UI stack for prose and controls. Use the data face for coordinates, short labels, scale, units and timings. Values that change during observation use tabular numerals. An instrument title should fit beside its controls.
 - **Geometry.** The spacing scale runs through 4, 8, 12, 16, 24, 32, 48 and 64 px. Controls use a 4 px radius. Two columns support study and source comparisons, then stack at smaller widths. Map and simulation styles have dedicated small-screen layouts.
@@ -48,3 +48,13 @@ The following decisions are SherpAI design judgments informed by the referenced 
 ## Verification artifacts
 
 The QA folder contains paired [baseline captures](design-qa/before/), [redesigned captures](design-qa/after/), [workflow checks](design-qa/workflows.json) and [performance observations](design-qa/performance.json). The test matrix distinguishes opening a route from exercising a workflow, and local development timings from production performance.
+
+### Local production build comparison
+
+Five fresh Chromium contexts per page and version, alternating baseline and redesigned localhost servers after one warmup pair. The viewport was 1440 × 900 with reduced motion. Median first contentful paint increased by 8–12 ms on the three reading pages. These short loopback measurements describe this machine and this build. The separate development runs cover map and simulation startup. [Production measurements](design-qa/production-timings.json)
+
+| Route | First contentful paint before → after | DOM ready before → after |
+| --- | --- | --- |
+| Home | 32 → 44 ms | 23 → 39 ms |
+| Work | 28 → 36 ms | 20 → 31 ms |
+| Footprint review exercise | 28 → 40 ms | 21 → 33 ms |

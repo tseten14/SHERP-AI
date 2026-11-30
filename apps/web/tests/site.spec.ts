@@ -178,12 +178,10 @@ test("touch layout reflows and the candidate control is usable", async ({
       "opacity",
       "1",
     );
-    const scan = page.locator(".plate-scan");
-    expect(
-      await scan.evaluate(
-        (el) => getComputedStyle(el, "::after").animationName,
-      ),
-    ).toBe("none");
+    await expect(page.locator(".atlas-plate .candidate-overlay")).toHaveCSS(
+      "transition-duration",
+      "0s",
+    );
     await page.goto("/platform");
     await page
       .getByRole("combobox", { name: "Candidate", exact: true })

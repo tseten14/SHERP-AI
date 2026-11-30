@@ -1,0 +1,242 @@
+[
+  {
+    "version": "after",
+    "path": "/",
+    "run": 1,
+    "fcpMs": 44,
+    "domReadyMs": 41,
+    "imageKiB": 118
+  },
+  {
+    "version": "before",
+    "path": "/",
+    "run": 1,
+    "fcpMs": 32,
+    "domReadyMs": 23,
+    "imageKiB": 118
+  },
+  {
+    "version": "before",
+    "path": "/",
+    "run": 2,
+    "fcpMs": 32,
+    "domReadyMs": 23,
+    "imageKiB": 118
+  },
+  {
+    "version": "after",
+    "path": "/",
+    "run": 2,
+    "fcpMs": 40,
+    "domReadyMs": 35,
+    "imageKiB": 118
+  },
+  {
+    "version": "after",
+    "path": "/",
+    "run": 3,
+    "fcpMs": 40,
+    "domReadyMs": 35,
+    "imageKiB": 118
+  },
+  {
+    "version": "before",
+    "path": "/",
+    "run": 3,
+    "fcpMs": 32,
+    "domReadyMs": 22,
+    "imageKiB": 118
+  },
+  {
+    "version": "before",
+    "path": "/",
+    "run": 4,
+    "fcpMs": 36,
+    "domReadyMs": 27,
+    "imageKiB": 118
+  },
+  {
+    "version": "after",
+    "path": "/",
+    "run": 4,
+    "fcpMs": 44,
+    "domReadyMs": 40,
+    "imageKiB": 118
+  },
+  {
+    "version": "after",
+    "path": "/",
+    "run": 5,
+    "fcpMs": 44,
+    "domReadyMs": 39,
+    "imageKiB": 118
+  },
+  {
+    "version": "before",
+    "path": "/",
+    "run": 5,
+    "fcpMs": 32,
+    "domReadyMs": 21,
+    "imageKiB": 118
+  },
+  {
+    "version": "after",
+    "path": "/work",
+    "run": 1,
+    "fcpMs": 40,
+    "domReadyMs": 34,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/work",
+    "run": 1,
+    "fcpMs": 24,
+    "domReadyMs": 20,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/work",
+    "run": 2,
+    "fcpMs": 24,
+    "domReadyMs": 20,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/work",
+    "run": 2,
+    "fcpMs": 36,
+    "domReadyMs": 32,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/work",
+    "run": 3,
+    "fcpMs": 36,
+    "domReadyMs": 31,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/work",
+    "run": 3,
+    "fcpMs": 28,
+    "domReadyMs": 22,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/work",
+    "run": 4,
+    "fcpMs": 28,
+    "domReadyMs": 21,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/work",
+    "run": 4,
+    "fcpMs": 36,
+    "domReadyMs": 30,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/work",
+    "run": 5,
+    "fcpMs": 36,
+    "domReadyMs": 31,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/work",
+    "run": 5,
+    "fcpMs": 36,
+    "domReadyMs": 19,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/platform",
+    "run": 1,
+    "fcpMs": 40,
+    "domReadyMs": 32,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/platform",
+    "run": 1,
+    "fcpMs": 28,
+    "domReadyMs": 21,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/platform",
+    "run": 2,
+    "fcpMs": 24,
+    "domReadyMs": 19,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/platform",
+    "run": 2,
+    "fcpMs": 44,
+    "domReadyMs": 36,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/platform",
+    "run": 3,
+    "fcpMs": 40,
+    "domReadyMs": 33,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/platform",
+    "run": 3,
+    "fcpMs": 28,
+    "domReadyMs": 19,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/platform",
+    "run": 4,
+    "fcpMs": 32,
+    "domReadyMs": 24,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/platform",
+    "run": 4,
+    "fcpMs": 40,
+    "domReadyMs": 34,
+    "imageKiB": 0
+  },
+  {
+    "version": "after",
+    "path": "/platform",
+    "run": 5,
+    "fcpMs": 40,
+    "domReadyMs": 31,
+    "imageKiB": 0
+  },
+  {
+    "version": "before",
+    "path": "/platform",
+    "run": 5,
+    "fcpMs": 28,
+    "domReadyMs": 21,
+    "imageKiB": 0
+  }
+]
