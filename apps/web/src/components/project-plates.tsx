@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { publishedProjects, type ProjectSlug } from "@sherpai/content";
 import { useId } from "react";
@@ -77,14 +78,10 @@ export function ProjectPlate({ slug }: { slug: ProjectSlug }) {
   }
 }
 
-function RoadDrawing({ mapFeature = false }: { mapFeature?: boolean }) {
+function RoadDrawing() {
   const gridId = useId();
   return (
-    <svg
-      viewBox="0 0 960 420"
-      preserveAspectRatio={mapFeature ? "xMidYMid meet" : "xMidYMid slice"}
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 960 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
         <pattern
           id={gridId}
@@ -150,21 +147,6 @@ function RoadDrawing({ mapFeature = false }: { mapFeature?: boolean }) {
         stroke="#233d2e"
         strokeWidth="5"
       />
-      {mapFeature && (
-        <g transform="translate(30 22)">
-          <rect width="220" height="46" rx="3" fill="#16261d" />
-          <text
-            x="18"
-            y="30"
-            fill="#f7faee"
-            fontFamily="sans-serif"
-            fontSize="18"
-            fontWeight="700"
-          >
-            MAP · ANN ARBOR
-          </text>
-        </g>
-      )}
       <g transform="translate(760 305)">
         <rect
           width="170"
@@ -202,12 +184,16 @@ function compareGalleryTitle(a: string, b: string) {
 export function MapFeature() {
   return (
     <article className="project-feature">
-      <div
-        className="project-plate project-plate-navigation"
-        aria-hidden="true"
-      >
-        <RoadDrawing mapFeature />
-        <span className="plate-tag">Illustrative interface</span>
+      <div className="project-plate project-plate-inventory" aria-hidden="true">
+        <Image
+          src="/art/ann-arbor-inventory.webp"
+          alt=""
+          fill
+          className="project-plate-inventory-art"
+          sizes="(min-width: 880px) 12rem, 45vw"
+          unoptimized
+        />
+        <span className="plate-tag">City inventory map</span>
       </div>
       <div className="project-feature-copy">
         <p className="data-label">Interactive mapping</p>
