@@ -57,7 +57,15 @@ const workerEnv = { ...process.env };
 const web = join(root, "apps/web");
 // Match the Next CLI workspace cwd when loading next.config.ts.
 process.chdir(web);
-const nextApp = next({ dev: true, dir: web, hostname: host, port });
+// Turbopack can repeatedly reload the shell on an HMR hash mismatch in this
+// custom development server. Use Webpack Fast Refresh for the integrated app.
+const nextApp = next({
+  dev: true,
+  webpack: true,
+  dir: web,
+  hostname: host,
+  port,
+});
 const handleNext = nextApp.getRequestHandler();
 const frontends = new Map();
 let webReady = false;

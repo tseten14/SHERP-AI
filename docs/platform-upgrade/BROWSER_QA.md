@@ -26,8 +26,8 @@ Cross-module records are available for [desktop Chromium](chromium-1440.json), [
 
 | Metric | Before | After |
 | --- | ---: | ---: |
-| Explore → first Thermal frame visible, integrated development server | 1,186 ms | 1,530 ms |
-| Thermal → Explore canvas visible, integrated development server | 474 ms | 114 ms |
+| Explore → first Thermal frame visible, integrated development server | 1,186 ms | 512 ms |
+| Thermal → Explore canvas visible, integrated development server | 474 ms | 317 ms |
 | Top-level requests across one round trip | 2 in every run | 0 in every run |
 | Original map canvas, document and selected Dark style restored | 0 of 5 | 5 of 5 |
 | Direct Explore DOM ready, local production | 16 ms | 19 ms |
@@ -37,7 +37,7 @@ Cross-module records are available for [desktop Chromium](chromium-1440.json), [
 | Local PostGIS bounding box, 654 features | 5.48 ms | 5.29 ms |
 | Local PostGIS 500 m scene, 6,527 features | 69.35 ms | 73.00 ms |
 
-Values are medians of five observations. The return trip improved and map identity stayed intact. First opening Thermal was slower in the development measurements. Production first paint and canvas insertion were also slower in this sample.
+Values are medians of five observations. Both switch medians fell in the final development run and map identity stayed intact. The [intermediate Turbopack run](after-switch-turbopack.json) measured 1,530 ms outward and 114 ms returning. The final integrated launcher uses Webpack in development, so these observations include a compiler change. Production first paint and canvas insertion were slower in the matched-build sample.
 
 Switch measurements cover opening the workspace menu, selecting a link and waiting for the frame or canvas element. A visible iframe can precede its imagery, model or data. Every round used a fresh browser context at 1440 × 900 with reduced motion. The browser ran with software WebGL. Development service initialization and concurrent local work can affect those timings. The production paint comparison alternated the two loopback builds, used five fresh browser contexts per build, and excluded a warm-up load per build. Initial paint can precede the first map tiles. These checks do not estimate end-user network speed or GPU frame rate.
 
@@ -63,6 +63,14 @@ The matched before/after production comparison alternated two localhost servers 
 | NDC | [Desktop](ndc-data-explorer-1440.jpg) | [Phone](ndc-data-explorer-390.jpg) |
 
 The [original design audit](../design-qa/README.md) contains the prior release’s studio and companion screenshots. The captures above show real local workflows during the integration pass. Rendering and UI changes made after a capture are documented by the subsequent production and feature tests.
+
+## Development hot reload
+
+Two 11-second browser samples on the original failing integrated development process recorded 250 and 262 top-level requests. The Next HMR socket repeatedly requested a document reload for a hash mismatch, and neither sample reached a map canvas. A fresh process could stay healthy even with the same saved build artifacts. Reusing those files alone did not reproduce the failure. The exact trigger for the initial Turbopack version divergence remains unidentified.
+
+The custom development launcher now selects Webpack Fast Refresh for the Next shell. Companion Vite servers retain hot reload, and the production build continues to use Turbopack. On a fresh process with an empty generated development directory, the first browser session visited every module. The map and Thermal each remained idle for 11 seconds. The session made one document request, retained the same canvas and header on return and received zero forced reloads. A second, warm run passed the same checks. Editing and reverting workspace CSS and switcher component text updated the screen without navigation and preserved the map. Editing the map shell itself refreshed its child canvas while preserving the current document.
+
+Run `node docs/platform-upgrade/check-dev-session.mjs` against the integrated local server to exercise the development regression. [Cold and warm development evidence](dev-reload.json).
 
 ## Issues confirmed in this pass
 

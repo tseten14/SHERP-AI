@@ -1,52 +1,47 @@
 [
   {
     "run": 1,
-    "outwardMs": 192,
-    "returnMs": 289,
+    "outwardMs": 1480,
+    "returnMs": 129,
     "documents": [],
-    "sameDocument": true,
-    "sameCanvas": true,
     "restoredBasemap": "Dark",
-    "errors": []
+    "sameCanvas": true,
+    "sameDocument": true
   },
   {
     "run": 2,
-    "outwardMs": 1530,
-    "returnMs": 112,
+    "outwardMs": 498,
+    "returnMs": 317,
     "documents": [],
-    "sameDocument": true,
-    "sameCanvas": true,
     "restoredBasemap": "Dark",
-    "errors": []
+    "sameCanvas": true,
+    "sameDocument": true
   },
   {
     "run": 3,
-    "outwardMs": 1391,
-    "returnMs": 101,
+    "outwardMs": 500,
+    "returnMs": 113,
     "documents": [],
-    "sameDocument": true,
-    "sameCanvas": true,
     "restoredBasemap": "Dark",
-    "errors": []
+    "sameCanvas": true,
+    "sameDocument": true
   },
   {
     "run": 4,
-    "outwardMs": 1688,
-    "returnMs": 446,
+    "outwardMs": 512,
+    "returnMs": 445,
     "documents": [],
-    "sameDocument": true,
-    "sameCanvas": true,
     "restoredBasemap": "Dark",
-    "errors": []
+    "sameCanvas": true,
+    "sameDocument": true
   },
   {
     "run": 5,
-    "outwardMs": 1611,
-    "returnMs": 114,
+    "outwardMs": 2869,
+    "returnMs": 773,
     "documents": [],
-    "sameDocument": true,
-    "sameCanvas": true,
     "restoredBasemap": "Dark",
-    "errors": []
+    "sameCanvas": true,
+    "sameDocument": true
   }
 ]

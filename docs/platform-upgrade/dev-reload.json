@@ -1,0 +1,86 @@
+{
+  "failingTurbopackProcess": [
+    {
+      "seconds": 11,
+      "documentRequests": 250,
+      "hashMismatchMessages": 133,
+      "canvasCount": 0
+    },
+    {
+      "seconds": 11,
+      "documentRequests": 262,
+      "hashMismatchMessages": 91,
+      "canvasCount": 0
+    }
+  ],
+  "restartedTurbopackWithOriginalArtifacts": {
+    "seconds": 11,
+    "documentRequests": 1,
+    "hashMismatchMessages": 0,
+    "canvasCount": 1
+  },
+  "coldWebpack": {
+    "origin": "http://127.0.0.1:3000",
+    "visited": [
+      "Navigate",
+      "RealWorld Simulation",
+      "A2 Building Footprints",
+      "CV Scan Satellite",
+      "ThermalPredict AI",
+      "Traffic GeoAI",
+      "NDC",
+      "Explore Map"
+    ],
+    "documents": [
+      "/map"
+    ],
+    "forcedReloads": [],
+    "errors": [],
+    "retained": true,
+    "stableMsPerIdleCheck": 11000
+  },
+  "warmWebpack": {
+    "origin": "http://127.0.0.1:3000",
+    "visited": [
+      "Navigate",
+      "RealWorld Simulation",
+      "A2 Building Footprints",
+      "CV Scan Satellite",
+      "ThermalPredict AI",
+      "Traffic GeoAI",
+      "NDC",
+      "Explore Map"
+    ],
+    "documents": [
+      "/map"
+    ],
+    "forcedReloads": [],
+    "errors": [],
+    "retained": true,
+    "stableMsPerIdleCheck": 11000
+  },
+  "cssEdit": {
+    "documents": 1,
+    "sockets": [
+      "/_next/hmr"
+    ],
+    "retained": true,
+    "cssAppliedAndReverted": true
+  },
+  "switcherEdit": {
+    "documents": 1,
+    "sockets": [
+      "/_next/hmr"
+    ],
+    "retained": true,
+    "reactTextAppliedAndReverted": true
+  },
+  "shellEdit": {
+    "documents": 1,
+    "sockets": [
+      "/_next/hmr"
+    ],
+    "retained": false,
+    "reactTextAppliedAndReverted": true
+  }
+}
