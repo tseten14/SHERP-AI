@@ -66,6 +66,15 @@ test("scanner preserves canonical records and rejects late responses across togg
   await expect(page.locator(".city-object-detail")).toContainText("Unverified");
   await expect(page.locator(".city-object-detail")).toContainText("one");
   await button("Recenter car").click();
+  await page.getByText("Workspaces", {exact: true}).click();
+  await page.getByRole("link", {name:"Traffic GeoAI", exact:true}).click();
+  await expect(page).toHaveURL("/tools/traffic-geoai");
+  const accepted = await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", {
+    key:"g", code:"KeyG", bubbles:true, cancelable:true,
+  })));
+  expect(accepted).toBe(true);
+  await page.goBack();
+  await expect(button("Scanner off")).toBeVisible();
   await button("New game").click();
   await expect(button("Collection (0)")).toBeVisible();
 });
