@@ -17,6 +17,11 @@ import {
 } from "./geo";
 import { MappedEntrances } from "./entrances";
 import { turnArrows } from "./lane-guidance";
+import {
+  measuredCeiling,
+  measuredRoof,
+  type SurveyField,
+} from "./measured-roof";
 import { area, roof } from "./roof";
 import { surfaceAt, type SurfaceGrid } from "./terrain";
 
@@ -60,7 +65,12 @@ export type MeshData = {
   uvs: Float32Array;
   depth: Float32Array;
 };
-export type Collider = { rings: XY[][]; bottom: number; top: number };
+export type Collider = {
+  rings: XY[][];
+  bottom: number;
+  top: number;
+  roofField?: SurveyField;
+};
 export type Road = {
   points: XY[];
   drive: boolean;
@@ -245,14 +255,12 @@ export function geometry(
         tri(builder, pa, pb, pc, color),
       );
   const roadSurface = drape(0.075),
-    walkSurface = drape(0.12),
-    crossingSurface = drape(0.14);
+    walkSurface = drape(0.12);
   const markings = drape(0.16),
     waterSurface = drape(0.035),
     parkSurface = drape(0.025),
     lotSurface = drape(0.06);
-  const crossingPaint = new Color("#a4a094"),
-    crossStripe = new Color("#e1dfd1"),
+  const crossStripe = new Color("#e1dfd1"),
     gravel = new Color("#978d74");
 
   for (let j = 0; j < steps; j++)
@@ -466,32 +474,27 @@ export function geometry(
             /gravel|dirt|ground|unpaved|compacted|fine_gravel/.test(
               tags.surface ?? "",
             );
-          ribbon(
-            points,
-            width,
-            surface,
-            crossing
-              ? crossingPaint
-              : trails
-                ? gravel
-                : drive
-                  ? pavement
-                  : sidewalk,
-            (at) =>
-              get(
-                crossing
-                  ? "traffic"
-                  : drive && !trails
+          // A crossing centreline is a walking link. Its mapped width alone
+          // does not imply a solid band of paint across the asphalt.
+          if (!crossing)
+            ribbon(
+              points,
+              width,
+              surface,
+              trails ? gravel : drive ? pavement : sidewalk,
+              (at) =>
+                get(
+                  drive && !trails
                     ? "road"
                     : /concrete|paving_stones/.test(tags.surface ?? "") ||
                         (cls === "sidewalk" && !trails)
                       ? "concrete"
                       : "path",
-                at,
-              ),
-            false,
-            crossing ? crossingSurface : drive ? roadSurface : walkSurface,
-          );
+                  at,
+                ),
+              false,
+              drive ? roadSurface : walkSurface,
+            );
           if (crossing) {
             streetCounts.traffic++;
             if (/^zebra(?:$|:)/.test(tags["crossing:markings"] ?? "")) {
@@ -645,8 +648,16 @@ export function geometry(
       const footprint = Math.abs(area(outer));
       if (footprint < 2) continue;
       const base = clamp(Number(p.base_m) || 0, 0, 450);
+      const surveyedHeight =
+        !base &&
+        rings.length === 1 &&
+        p.height_basis === "Estimated from footprint area"
+          ? measuredCeiling(p.id, outer, center)
+          : undefined;
       const total = clamp(
-        Number(p.height_m) || 3 + Math.min(19, Math.sqrt(footprint) * 0.13),
+        surveyedHeight ||
+          Number(p.height_m) ||
+          3 + Math.min(19, Math.sqrt(footprint) * 0.13),
         base + 0.5,
         560,
       );
@@ -662,15 +673,20 @@ export function geometry(
       // uses an illustrative ridge below the existing total-height envelope.
       const inferredGable =
         house && footprint < 280 && height < 13 && outer.length <= 7;
+      const measured =
+        !base && rings.length === 1
+          ? measuredRoof(p.id, outer, center, height)
+          : undefined;
       const profile =
-        rings.length > 1
+        measured ??
+        (rings.length > 1
           ? roof(outer, "flat", height, 0)
           : roof(
               outer,
               tags["roof:shape"] || (inferredGable ? "gabled" : "flat"),
               height,
               parseFloat(tags["roof:height"] ?? ""),
-            );
+            ));
       const eaves = bottom + height - profile.rise;
       const material = tags["building:material"] ?? "";
       const face =
@@ -727,7 +743,7 @@ export function geometry(
       for (const face of profile.faces)
         flatPolygon(
           tops,
-          profile.rise ? [face] : rings,
+          measured || profile.rise ? [face] : rings,
           (at) => eaves + profile.at(at),
           slab,
           depth,
@@ -793,7 +809,8 @@ export function geometry(
               yAt,
             );
           const split = profile.split(a, b);
-          const points = split ? [a, split, b] : [a, b];
+          const points =
+            measured?.edge(a, b) ?? (split ? [a, split, b] : [a, b]);
           let u = 0;
           for (let j = 1; j < points.length; j++) {
             const [x, z] = points[j - 1],
@@ -852,9 +869,11 @@ export function geometry(
         rings,
         bottom: base ? bottom : bottom - 5,
         top: bottom + height,
+        ...(measured ? { roofField: measured.field } : {}),
       });
       buildings++;
-      if (/lidar/i.test(p.height_basis ?? "")) lidarHeights++;
+      if (surveyedHeight !== undefined || /lidar/i.test(p.height_basis ?? ""))
+        lidarHeights++;
       else if (/explicit|^OSM height$/i.test(p.height_basis ?? ""))
         mappedHeights++;
       else estimatedHeights++;

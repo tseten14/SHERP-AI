@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PavementReflection } from "./pavement-reflection";
 import { daylight, type SceneEnvironment } from "./environment";
 
 type Facade =
@@ -117,6 +118,7 @@ function facadeMaterial(
 }
 
 export class RealityMaterials {
+  readonly reflection = new PavementReflection();
   readonly byKind = new Map<string, THREE.MeshStandardMaterial>();
   readonly night = { value: 0 };
   readonly wet = { value: 0 };
@@ -186,17 +188,21 @@ export class RealityMaterials {
     });
     pavement.normalScale.setScalar(0.47);
     pavement.onBeforeCompile = (s) => {
+      s.uniforms.streetMirror = this.reflection.image;
+      s.uniforms.mirrorMatrix = this.reflection.projection;
+      s.uniforms.mirrorLevel = this.reflection.level;
+      s.uniforms.mirrorStrength = this.reflection.strength;
       s.uniforms.wetRoad = this.wet;
       s.uniforms.snowRoad = this.snow;
       s.uniforms.surfacePhase = this.phase;
       s.vertexShader =
-        "varying vec2 street; uniform vec2 surfacePhase;\n" +
+        "varying vec2 street; varying vec4 mirrored; varying float streetY; uniform mat4 mirrorMatrix; uniform vec2 surfacePhase;\n" +
         s.vertexShader.replace(
           "#include <uv_vertex>",
-          "#include <uv_vertex>\nstreet=position.xz+surfacePhase; vMapUv=street*.25; vNormalMapUv=vMapUv; vRoughnessMapUv=vMapUv;",
+          "#include <uv_vertex>\nvec4 pavementWorld=modelMatrix*vec4(position,1.);mirrored=mirrorMatrix*pavementWorld;streetY=pavementWorld.y;street=position.xz+surfacePhase; vMapUv=street*.25; vNormalMapUv=vMapUv; vRoughnessMapUv=vMapUv;",
         );
       s.fragmentShader =
-        "varying vec2 street;uniform float wetRoad,snowRoad;\n" +
+        "varying vec2 street;varying vec4 mirrored;varying float streetY;uniform sampler2D streetMirror;uniform float mirrorLevel,mirrorStrength;uniform float wetRoad,snowRoad;\n" +
         s.fragmentShader
           .replace(
             "#include <map_fragment>",
@@ -205,16 +211,30 @@ export class RealityMaterials {
         vec3 second=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.71+.31).rgb;
         float wearZone=sin(street.x*.064+street.y*.083+sin(street.x*.17))*.5+.5;
         vec3 albedo=mix(aggregate,second,smoothstep(.23,.76,wearZone));
-        float damp=smoothstep(.18,.7,wearZone)*wetRoad;
+        float damp=(.62+.38*smoothstep(.18,.7,wearZone))*wetRoad;
         float seamDistance=abs(sin(street.x*.19+sin(street.y*.27)*.23+sin(street.y*1.7)*.026));
         float tar=(1.-smoothstep(.001,.008+fwidth(seamDistance),seamDistance))*smoothstep(.55,.8,wearZone);
-        diffuseColor.rgb=clamp(albedo,vec3(.037),vec3(.27)) * mix(.70,.31,damp)*(1.-.39*tar);
+        diffuseColor.rgb=clamp(albedo,vec3(.026),vec3(.25)) * mix(.44,.11,damp)*(1.-.39*tar);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.73,.75),snowRoad*smoothstep(.40,.74,wearZone)*.62);
       `,
           )
           .replace(
             "#include <roughnessmap_fragment>",
-            "#include <roughnessmap_fragment>\nroughnessFactor=mix(.55+roughnessFactor*.43,.115,damp);",
+            "#include <roughnessmap_fragment>\nroughnessFactor=mix(.68+roughnessFactor*.30,.12,damp);",
+          )
+          .replace(
+            "#include <opaque_fragment>",
+            `
+            if(mirrorStrength>.5 && mirrored.w>.1 && damp>.4){
+              vec2 uv=mirrored.xy/mirrored.w*.5+.5;
+              uv+=.0015*vec2(sin(street.y*4.),cos(street.x*3.));
+              vec2 margin=min(uv,1.-uv);
+              float edge=smoothstep(0.,.06,min(margin.x,margin.y))*(1.-smoothstep(.25,1.1,abs(streetY-mirrorLevel)));
+              float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.);
+              outgoingLight=mix(outgoingLight,texture2D(streetMirror,uv).rgb,edge*(.05+.47*fresnel)*damp*damp);
+            }
+            #include <opaque_fragment>
+          `,
           );
     };
     this.byKind.set("road", pavement);
@@ -259,6 +279,7 @@ export class RealityMaterials {
   }
   dispose() {
     this.closed = true;
+    this.reflection.release();
     this.sky?.dispose();
     for (const texture of this.textures) texture.dispose();
     for (const material of new Set(this.byKind.values())) material.dispose();

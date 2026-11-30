@@ -76,3 +76,24 @@ test("house illustration keeps the height envelope and respects explicit flat ro
   building.properties.tags = { "roof:shape": "flat" };
   expect(roofHeights()).toEqual(new Set([18]));
 });
+
+test("mapped pedestrian crossings retain connectivity and only paint supported markings", () => {
+  const project = frame(campus);
+  const way: WorldFeature = {
+    type: "Feature",
+    geometry: {
+      type: "LineString",
+      coordinates: [project.toGeo(-7, 0), project.toGeo(7, 0)],
+    },
+    properties: { class: "ground", subclass: "crossing", tags: {} },
+  };
+  const first = geometry(campus, 100, [way], () => 10);
+  expect(first.roads[0].kind).toBe("crossing");
+  expect(first.meshes.some((m) => m.kind === "traffic")).toBe(false);
+  way.properties.tags = { "crossing:markings": "zebra" };
+  expect(
+    geometry(campus, 100, [way], () => 10).meshes.some(
+      (m) => m.kind === "traffic",
+    ),
+  ).toBe(true);
+});

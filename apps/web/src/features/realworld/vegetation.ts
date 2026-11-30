@@ -161,10 +161,10 @@ export class TreeLayer extends THREE.Group {
         this.cells.set(key, cell);
       }
       cell.bounds.expandByPoint(
-        new THREE.Vector3(x - size * 0.3, y, z - size * 0.3),
+        new THREE.Vector3(x - size * 0.8, y, z - size * 0.8),
       );
       cell.bounds.expandByPoint(
-        new THREE.Vector3(x + size * 0.3, y + size * 1.1, z + size * 0.3),
+        new THREE.Vector3(x + size * 0.8, y + size * 1.1, z + size * 0.8),
       );
       cell.trees.push({
         x,
@@ -279,7 +279,11 @@ export class TreeLayer extends THREE.Group {
             ? surveyed.diameter / 0.6
             : size * 1.17;
           t.position.y = y + height * 0.5;
-          t.scale.set(width, height / 0.94, width);
+          t.scale.set(
+            width,
+            height / 0.94,
+            surveyed ? surveyed.diameter / 0.885 : width,
+          );
         }
         t.updateMatrix();
         const mesh = detailed ? this.nearCanopies : this.farCanopies;

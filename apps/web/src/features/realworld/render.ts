@@ -9,6 +9,7 @@ import {
   Precipitation,
   type SceneEnvironment,
 } from "./environment";
+import { reflectionLayer } from "./pavement-reflection";
 import { MappedLighting } from "./mapped-lighting";
 import { RealityCapture } from "./reality-capture";
 import { RealityMaterials, attachGroundGrain } from "./reality-materials";
@@ -259,6 +260,7 @@ export class SceneView {
   private reality?: RealityMaterials;
   private sceneOverlays = true;
   private center?: Coord;
+  private grid?: World["grid"];
   private readonly ortho = new Orthophoto(() => this.draw());
   private readonly facade: THREE.Texture;
   private readonly urbanFacade: THREE.Texture;
@@ -303,6 +305,12 @@ export class SceneView {
     );
     this.capture.attachRoof(this.roofs);
     this.scene.add(this.capture.canopy, this.lighting.group);
+    for (const obj of [
+      this.atmosphere.sky,
+      this.atmosphere.sun,
+      this.atmosphere.hemisphere,
+    ])
+      obj.layers.enable(reflectionLayer);
     this.scene.background = this.sky;
     this.fog = new THREE.Fog(this.sky, 240, 900);
     this.scene.fog = this.fog;
@@ -546,6 +554,7 @@ export class SceneView {
   }
 
   setWorld(world: World, shift?: THREE.Vector3) {
+    this.grid = world.grid;
     this.center = world.center;
     this.lighting.setWorld(world);
     this.capture.setWindow(world.center, world.radius);
@@ -585,6 +594,7 @@ export class SceneView {
       frame(world.center).toGeo,
     );
     this.configureTrees();
+    this.treeLayer.traverse((child) => child.layers.enable(reflectionLayer));
     this.landscape.add(this.treeLayer);
     this.setLayers(this.layers);
   }
@@ -684,6 +694,12 @@ export class SceneView {
       geometry.computeBoundingSphere();
       const material = this.surface(entry.kind);
       const mesh = new THREE.Mesh(geometry, material);
+      if (
+        entry.kind.startsWith("walls") ||
+        entry.kind === "roofs" ||
+        entry.kind === "facade-trim"
+      )
+        mesh.layers.enable(reflectionLayer);
       mesh.name = entry.kind;
       mesh.castShadow =
         entry.kind.startsWith("walls") || entry.kind === "roofs";
@@ -993,6 +1009,17 @@ export class SceneView {
       this.environment.hour,
       this.graphics === "Reality View" && this.layers.furniture,
     );
+    if (this.reality && this.grid)
+      this.reality.reflection.update(
+        this.renderer,
+        this.scene,
+        this.camera,
+        surfaceAt(this.grid, this.camera.position.x, this.camera.position.z) +
+          0.075,
+        this.graphics === "Reality View" &&
+          this.environment.weather === "rain" &&
+          this.layers.roads,
+      );
     this.renderer.render(this.scene, this.camera);
   }
 

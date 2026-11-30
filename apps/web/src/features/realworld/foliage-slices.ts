@@ -36,6 +36,9 @@ export function foliageSlices(detailed: boolean) {
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute("sliceAxis", new THREE.Float32BufferAttribute(axes, 1));
+  // The source mesh's lowest 2.4% of vertices put the trunk centre at
+  // (-.031, -.158) in the normalized bake frame; rotate around the mapped stem.
+  geo.translate(0.031, 0, 0.158);
   geo.computeVertexNormals();
   return geo;
 }
