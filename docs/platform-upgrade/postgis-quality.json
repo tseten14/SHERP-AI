@@ -1,0 +1,147 @@
+{
+    "scope": "All served rows. GEOS geometry validity, source identity and SRID. No external survey comparison.",
+    "layers": [
+        {
+            "class": "addresses",
+            "features": 3622,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "barriers",
+            "features": 3947,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "buildings",
+            "features": 50675,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "facilities",
+            "features": 552,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "furniture",
+            "features": 3730,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "greenery",
+            "features": 79476,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "ground",
+            "features": 51781,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "heritage",
+            "features": 14,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "landuse",
+            "features": 621,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "places",
+            "features": 3778,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "recreation",
+            "features": 796,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "traffic",
+            "features": 7140,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "transit",
+            "features": 5033,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "utilities",
+            "features": 3018,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        },
+        {
+            "class": "waterways",
+            "features": 331,
+            "duplicate_ids": 0,
+            "missing_source": 0,
+            "unexpected_srid": 0,
+            "invalid_geometry": 0,
+            "missing_geometry": 0
+        }
+    ],
+    "inventory": "local-postgis",
+    "buildingHeightBasis": {
+        "OSM height": 89,
+        "Estimated from OSM levels": 2716,
+        "Estimated from USGS lidar": 800,
+        "Estimated from footprint area": 47070
+    }
+}
