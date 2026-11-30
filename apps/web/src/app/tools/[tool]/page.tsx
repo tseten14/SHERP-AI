@@ -7,6 +7,7 @@ import {
   mountedCompanionPath,
 } from "@/lib/companion-apps";
 import { pageMetadata } from "@/lib/site";
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { RetryLocalService } from "./retry-local-service";
 import "./workspace.css";
 
@@ -65,25 +66,8 @@ export default async function ToolPage(props: Props) {
   return (
     <section className="companion-workspace" aria-labelledby="workspace-title">
       <div className="workspace-toolbar sherp-bar">
+        <WorkspaceSwitcher active={app.href} />
         <h1 id="workspace-title">{app.label}</h1>
-        <nav aria-label="Project workspace">
-          <a href="/map" className="sherp-nav-link">
-            Map
-          </a>
-          <a href="/maps/realworld-simulation" className="sherp-nav-link">
-            RealWorld Simulation
-          </a>
-          {companions.map((tool) => (
-            <a
-              key={tool.id}
-              className="sherp-nav-link"
-              href={tool.href}
-              aria-current={tool.id === app.id ? "page" : undefined}
-            >
-              {tool.label}
-            </a>
-          ))}
-        </nav>
       </div>
       {ready ? (
         <iframe

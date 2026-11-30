@@ -23,29 +23,18 @@ body:has(.companion-workspace) > .site-footer {
 }
 
 .workspace-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-  padding: 0.6rem clamp(0.6rem, 2vw, 1.5rem);
+  display: flex;
+  position: relative;
+  z-index: 2;
+  align-items: center;
+  gap: var(--space-16);
+  padding: var(--space-8) var(--space-16);
 }
-
 .workspace-toolbar h1 {
   margin: 0;
-  color: inherit;
-  font-size: clamp(1.05rem, 2vw, 1.35rem);
-}
-
-.workspace-toolbar nav {
-  display: flex;
-  gap: 0.2rem;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding: 0.25rem;
-}
-
-.workspace-toolbar a {
-  flex: none;
-  white-space: nowrap;
+  font-size: 1rem;
+  letter-spacing: -.02em;
+  font-weight: 600;
 }
 
 .workspace-frame {

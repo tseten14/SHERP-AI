@@ -42,8 +42,8 @@ export function AtlasPlate() {
               alt="Illustration of a carved terrain model with layered ridges, a bay, wind turbines, and miniature buildings"
               width={1080}
               height={720}
-              fetchPriority="high"
-              loading="eager"
+              
+              loading="lazy"
               unoptimized
             />
           </picture>
@@ -52,12 +52,7 @@ export function AtlasPlate() {
           <FootprintDrawing />
           <div className="plate-scan" aria-hidden="true" />
         </div>
-        <div className="plate-reticle" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
+
       </div>
       <figcaption className="plate-caption">
         <p className="terrain-view">Concept art of an invented landscape</p>

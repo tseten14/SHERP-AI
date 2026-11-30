@@ -4,6 +4,7 @@ import "@sherpai/tokens/chrome.css";
 import "./styles.css";
 import "./foundation.css";
 import "./atlas.css";
+import "./survey.css";
 import { HomeHeader } from "@/components/home-header";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";

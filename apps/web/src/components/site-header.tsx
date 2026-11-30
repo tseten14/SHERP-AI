@@ -1,3 +1,6 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 
 export function Wordmark() {
@@ -10,10 +13,17 @@ export function Wordmark() {
 }
 
 export function SiteHeader() {
+  const path = usePathname();
   return (
     <header className="site-header">
       <div className="wrap header-inner">
         <Wordmark />
+        <nav aria-label="Studio">
+          {[["/work", "Work"], ["/insights", "Insights"], ["/about", "Studio"]].map(([href, name]) => (
+            <Link key={href} href={href} aria-current={path === href || path.startsWith(href + "/") ? "page" : undefined}>{name}</Link>
+          ))}
+        </nav>
+        <a className="header-workspace" href="/map">Workspace <span aria-hidden="true">↗</span></a>
       </div>
     </header>
   );
