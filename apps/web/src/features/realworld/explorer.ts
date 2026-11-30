@@ -256,7 +256,7 @@ export class Explorer {
       this.local = local;
       this.physics = new Physics(world.colliders);
       this.view.setWorld(world);
-      this.reset();
+      this.seekRoute(this.journey ? this.routeClock / this.journey.seconds : 0);
     } else {
       const oldGround = this.floor(this.pose.x, this.pose.z);
       const dy = surfaceAt(world.grid, ...current) - oldGround;
@@ -419,6 +419,20 @@ export class Explorer {
     ]);
   }
 
+  seekRoute(fraction: number) {
+    if (this.mode !== "Navigate" || !this.journey) return;
+    const progress = clamp(fraction, 0, 1);
+    this.routeClock = progress * this.journey.seconds;
+    this.speed = 0;
+    this.tracking = false;
+    const point = sample(this.journey, progress);
+    const [x, z] = this.local.toLocal(point.at);
+    this.waitingStart = this.inWorld(x, z) ? undefined : point.at;
+    if (this.waitingStart) return;
+    this.pose = { x, z, y: this.floor(x, z), yaw: point.bearing * rad };
+    this.previous = { ...this.pose };
+  }
+
   setPlayback(playing: boolean, rate: number) {
     this.playing = playing;
     this.rate = rate;
@@ -465,19 +479,18 @@ export class Explorer {
     this.drivetrain = { ...parkedMotion };
     this.routeClock = 0;
     this.tracking = false;
-    const nav =
-      this.mode === "Navigate" && this.journey
-        ? sample(this.journey, 0)
-        : undefined;
+    if (this.mode === "Navigate" && this.journey) {
+      this.seekRoute(0);
+      return;
+    }
     const spawn =
       this.mode === "Drive" || this.mode === "Walk"
         ? this.safeSpawn(start, this.mode === "Drive")
         : { at: start, yaw: 0.45 };
-    const [x, z] = nav ? this.local.toLocal(nav.at) : spawn.at;
-    this.waitingStart = nav && !this.inWorld(x, z) ? nav.at : undefined;
-    if (this.waitingStart) return;
+    const [x, z] = spawn.at;
+    this.waitingStart = undefined;
     const y = this.floor(x, z) + (this.mode === "Drone" ? 26 : 0);
-    this.pose = { x, y, z, yaw: nav ? nav.bearing * rad : spawn.yaw };
+    this.pose = { x, y, z, yaw: spawn.yaw };
     this.previous = { ...this.pose };
   }
 
@@ -933,11 +946,18 @@ export class Explorer {
       (item.kind === "street" && this.mode === "Overview" ? 16 : 0) -
       distance / (range ? 6 : 22);
     candidates.sort((a, b) => score(b) - score(a));
+    // Reserve more of the scene for the road while the vehicle is moving.
+    const labelArea = driving ? 120_000 : 78_000;
+    const labelBudget = clamp(
+      Math.round((w * h) / labelArea),
+      3,
+      driving ? 9 : 18,
+    );
     const next = declutter(
       candidates,
       w,
       h,
-      driving ? (w < 720 ? 5 : 9) : w < 720 ? 9 : 23,
+      labelBudget,
       this.labelBounds,
       this.routeLabels.map((point) => (point ? project(...point) : null)),
     );

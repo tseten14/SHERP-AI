@@ -163,7 +163,7 @@ export function Minimap({
           aria-label={headingUp ? "Switch to north up" : "Switch to heading up"}
           onClick={() => setHeadingUp(!headingUp)}
         >
-          {headingUp ? "Heading up" : "North up"}
+          {headingUp ? "North up" : "Heading up"}
         </button>
         <button
           aria-label={expanded ? "Shrink minimap" : "Expand minimap"}

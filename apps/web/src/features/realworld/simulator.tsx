@@ -12,6 +12,7 @@ import {
   type Journey,
   type Place,
 } from "@/components/navigation/routes";
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { Explorer, type Snapshot } from "./explorer";
 import {
   annArbor,
@@ -30,13 +31,7 @@ import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
 const start: Place = { at: campus, name: "Ann Arbor, Michigan" };
-const modes: { id: Mode; icon: string }[] = [
-  { id: "Overview", icon: "◈" },
-  { id: "Drone", icon: "✥" },
-  { id: "Walk", icon: "♟" },
-  { id: "Drive", icon: "▰" },
-  { id: "Navigate", icon: "➤" },
-];
+const modes: Mode[] = ["Overview", "Drone", "Walk", "Drive", "Navigate"];
 type ManualMode = "Drone" | "Walk" | "Drive";
 const movementRates = [0.5, 1, 1.5, 2];
 const guide: Record<Mode, string> = {
@@ -52,6 +47,10 @@ const guide: Record<Mode, string> = {
 const none: Coord[] = [];
 const radiusLabel = (value: number) =>
   value < 1000 ? value + " m" : value / 1000 + " km";
+function routeTime(seconds: number) {
+  const value = Math.max(0, Math.round(seconds));
+  return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
+}
 const dataLabel: Record<World["source"], string> = {
   "local-postgis": "Laptop PostGIS",
   "ann-arbor-archive": "Ann Arbor archive",
@@ -68,12 +67,16 @@ export default function Simulator() {
     loadStart = useRef(0);
   const stream = useRef({ id: 0, retryAt: 0, replacing: true });
   const [streamStatus, setStreamStatus] = useState("");
+  const [inspectorOpen, setInspectorOpen] = useState(true);
   const [labels, setLabels] = useState<ScreenPlace[]>([]);
   const [selected, setSelected] = useState<ScenePlace>();
   const bindLabel = useCallback((id: string, el: HTMLElement | null) => {
     engine.current?.attachLabel(id, el);
   }, []);
-  const pickPlace = useCallback((item: ScenePlace) => setSelected(item), []);
+  const pickPlace = useCallback((item: ScenePlace) => {
+    setSelected(item);
+    setInspectorOpen(true);
+  }, []);
   const [world, setWorld] = useState<World>();
   const [location, setLocation] = useState(start),
     [activeName, setActiveName] = useState(start.name);
@@ -274,6 +277,7 @@ export default function Simulator() {
   function chooseMode(next: Mode) {
     setPlaying(false);
     setMode(next);
+    if (next === "Navigate") setInspectorOpen(true);
     canvas.current?.focus({ preventScroll: true });
   }
 
@@ -369,10 +373,18 @@ export default function Simulator() {
           <a href="/map" className="rw-back">
             ← <span>Original map</span>
           </a>
-          <span className="rw-separator" aria-hidden="true" />
+          <WorkspaceSwitcher active="/maps/realworld-simulation" />
           <h1>RealWorld Simulation</h1>
         </div>
         <div className="rw-top-actions">
+          <button
+            type="button"
+            aria-controls="scene-inspector"
+            aria-expanded={inspectorOpen}
+            onClick={() => setInspectorOpen(!inspectorOpen)}
+          >
+            {inspectorOpen ? "Hide panel" : "Show panel"}
+          </button>
           <button type="button" onClick={() => engine.current?.recenter()}>
             Recenter
           </button>
@@ -389,7 +401,12 @@ export default function Simulator() {
         </div>
       </header>
 
-      <div className="rw-rail">
+      <aside
+        className="rw-rail"
+        id="scene-inspector"
+        aria-label="Scene inspector"
+        hidden={!inspectorOpen}
+      >
         {selected && (
           <section className="rw-card rw-selected" aria-label="Selected place">
             <div className="rw-selected-heading">
@@ -430,9 +447,21 @@ export default function Simulator() {
         <section className="rw-card rw-location" aria-label="Scene location">
           <div className="rw-index">
             <span className="rw-dot" />{" "}
-            {world && !message ? "SCENE READY" : "GEOGRAPHIC RECONSTRUCTION"}
+            {world && !message
+              ? "SCENE READY"
+              : fatal
+                ? "SCENE UNAVAILABLE"
+                : "LOADING SCENE"}
           </div>
           <h2>{activeName}</h2>
+          {world && (
+            <p
+              className="rw-coordinates"
+              aria-label="Scene center latitude and longitude"
+            >
+              {world.center[1].toFixed(5)}°, {world.center[0].toFixed(5)}°
+            </p>
+          )}
           <LocationSearch label="Find a location" onPick={(p) => generate(p)} />
           <label className="rw-select-row">
             Scene radius
@@ -511,10 +540,34 @@ export default function Simulator() {
                     ? "Arrived"
                     : hud?.maneuver || "Follow the highlighted route"}
                 </p>
-                <progress
-                  max={1}
-                  value={fraction}
+                <div className="rw-timeline-label">
+                  <span>Route time</span>{" "}
+                  <span>
+                    {routeTime(trip.seconds * fraction)} /{" "}
+                    {routeTime(trip.seconds)}
+                  </span>
+                </div>
+                <input
+                  className="rw-timeline"
                   aria-label="Route progress"
+                  aria-valuetext={
+                    routeTime(trip.seconds * fraction) +
+                    " of " +
+                    routeTime(trip.seconds)
+                  }
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.001}
+                  value={fraction}
+                  onChange={(event) => {
+                    const next = event.currentTarget.valueAsNumber;
+                    setPlaying(false);
+                    engine.current?.seekRoute(next);
+                    setHud(
+                      (current) => current && { ...current, progress: next },
+                    );
+                  }}
                 />
                 <small>
                   {(trip.km * (1 - fraction)).toFixed(2)} km remaining ·{" "}
@@ -608,7 +661,7 @@ export default function Simulator() {
             </label>
           </div>
         </details>
-      </div>
+      </aside>
 
       {(message || fault) && (
         <div
@@ -737,14 +790,14 @@ export default function Simulator() {
 
       <div className="rw-bottom">
         <nav aria-label="Exploration modes" className="rw-modes">
-          {modes.map(({ id, icon }) => (
+          {modes.map((id) => (
             <button
               key={id}
               disabled={!world}
               aria-pressed={mode === id}
               onClick={() => chooseMode(id)}
             >
-              <span aria-hidden="true">{icon}</span> {id}
+              {id}
             </button>
           ))}
         </nav>
