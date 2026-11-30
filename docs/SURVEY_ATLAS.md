@@ -1,5 +1,7 @@
 # SherpAI · Survey Atlas
 
+The subsequent platform upgrade retains the workspace across module switches. Its release report covers the current shell, simulation and scientific tools. [Platform upgrade](platform-upgrade/README.md)
+
 ## Design decision
 
 SherpAI serves two distinct visits. A practitioner opens an instrument to inspect a place or run a model. A reader visits a project record to find its method, sources and limits. The homepage now gives both a direct entry. A map drawn from the packaged Ann Arbor inventory establishes what the product works with before the visitor opens WebGL.
@@ -10,7 +12,7 @@ SherpAI serves two distinct visits. A practitioner opens an instrument to inspec
 | Control room | Dark surfaces throughout, persistent telemetry columns and an always-visible command rail | Suits driving and imagery inspection. Permanent side rails take too much space on a phone and dark prose panels make long project records harder to scan. |
 | Studio portfolio | Large project imagery, generous type, studio navigation and sequential case studies | Strong for describing the work. Repeated portfolio framing delays returning operators and pushes map controls away from their working context. |
 
-## Interface audit and changes
+## Initial redesign audit and changes
 
 | Surface | Baseline observation | Implemented response |
 | --- | --- | --- |
@@ -59,7 +61,7 @@ Five fresh Chromium contexts per page and version, alternating baseline and rede
 | Work | 28 → 36 ms | 20 → 31 ms |
 | Footprint review exercise | 28 → 40 ms | 21 → 33 ms |
 
-### Regression and release status
+### Initial redesign verification
 
 The integrated working checkout passed the Next.js production build, ESLint, TypeScript and all 37 Playwright regressions. These cover map context recovery, same-tab workspace switching, vehicle handoff, camera modes, seeking and streamed routes, as well as the keyboard-operated footprint review and CSV export. The six companion frontend builds passed. Companion suites reported 567 passes and one skip across A2, CV, Thermal, Traffic and NDC.
 

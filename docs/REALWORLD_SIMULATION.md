@@ -1,10 +1,12 @@
 # RealWorld Simulation
 
+The current simulator shares the persistent mapping workspace. Its driver camera, timeline, optional lead-vehicle scenario, data coverage and measured rendering behavior are documented in the [platform upgrade report](platform-upgrade/README.md). The milestones below describe the earlier engine work.
+
 RealWorld is a native, separate SherpAI mapping experience at `/maps/realworld-simulation`. This checkpoint covers world reconstruction, drone and pedestrian exploration, manual driving, and in-scene playback of Ann Arbor routes.
 
 ## Run locally
 
-Run `npm run dev:local` from the repository root to use the laptop PostGIS instance. Open [RealWorld Simulation](http://localhost:3000/maps/realworld-simulation). In the map toolbar, select **RealWorld Simulation** next to **Explore**. `npm run dev` uses the bundled Ann Arbor archive when `MAP_DATABASE_URL` is unset. Terrain, worldwide search, out-of-area vector tiles and routing use online providers. No database changes or credentials are required for the bundled archive.
+Run `npm run dev:local` from the repository root to use the laptop PostGIS instance. Open [RealWorld Simulation](http://localhost:3000/maps/realworld-simulation). In the **Workspaces** menu, select **RealWorld Simulation**. `npm run dev` uses the bundled Ann Arbor archive when `MAP_DATABASE_URL` is unset. Terrain, worldwide search, out-of-area vector tiles and routing use online providers. No database changes or credentials are required for the bundled archive.
 
 Try **University of Michigan Diag** to **Michigan Union** with the default 500 m scene. Choose Navigate, select both locations, calculate a route and start playback. The minimap can also set the destination. Use **Data & performance** to inspect the active source, height coverage and frame timing.
 
