@@ -447,10 +447,10 @@ export default function Simulator() {
         <section className="rw-card rw-location" aria-label="Scene location">
           <div className="rw-index">
             <span className="rw-dot" />{" "}
-            {world && !message
-              ? "SCENE READY"
-              : fatal
-                ? "SCENE UNAVAILABLE"
+            {fatal || (fault && !world && !message)
+              ? "SCENE UNAVAILABLE"
+              : world && !message
+                ? "SCENE READY"
                 : "LOADING SCENE"}
           </div>
           <h2>{activeName}</h2>

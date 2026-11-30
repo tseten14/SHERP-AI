@@ -648,3 +648,14 @@ body:has(.nav-app) > .site-footer {
     padding-inline: 6px;
   }
 }
+
+.nav-app.nav-loading {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-8);
+  height: 100dvh;
+}
+.nav-loading h1 {
+  font: 650 24px/1.15 var(--font-body);
+}
