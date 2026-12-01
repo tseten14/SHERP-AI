@@ -54,7 +54,7 @@ function aggregateByDistrict(points: MapSourcePoint[]): Float64Array {
 }
 
 export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) {
-  const [countryId, setCountryId] = useState<EmissionsMapCountryId>("UGA");
+  const [countryId, setCountryId] = useState<EmissionsMapCountryId>("USA");
   const [year, setYear] = useState<number>(2025);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [highlightedSector, setHighlightedSector] = useState<string | null>(null);
