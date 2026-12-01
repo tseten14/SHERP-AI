@@ -451,6 +451,28 @@ export function objectLayers(): LayerSpecification[] {
             ["==", ["get", "outline_only"], 1],
           ],
         ],
+        // Ground-level OSM parts stack on the outer shell and z-fight in fill-extrusion.
+        [
+          "!",
+          [
+            "all",
+            ["has", "tags"],
+            ["<=", ["coalesce", ["get", "base_m"], 0], 0],
+            [
+              "!",
+              [
+                "in",
+                ["coalesce", ["get", "tags"], ""],
+                ["literal", ["", "{}", "{\"building:part\":\"no\"}"]],
+              ],
+            ],
+            [
+              "!=",
+              ["index-of", "\"building:part\"", ["get", "tags"]],
+              -1,
+            ],
+          ],
+        ],
       ],
       paint: {
         "fill-extrusion-height": ["coalesce", ["get", "height_m"], 5],
@@ -468,7 +490,7 @@ export function objectLayers(): LayerSpecification[] {
           100,
           "#91a7a5",
         ],
-        "fill-extrusion-vertical-gradient": true,
+        "fill-extrusion-vertical-gradient": false,
         "fill-extrusion-opacity": 1,
       },
     },

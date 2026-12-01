@@ -220,17 +220,22 @@ export default function NavigationApp() {
         "visibility",
         visibleCity.cv && three ? "visible" : "none",
       );
+    const hideFlatGroundIn3d = three && !driving;
     for (const group of groups)
       for (const layer of cityLayerIds[group]) {
         const hideLowIn3d =
           circleLow(layer) ||
           layer === "city-trees-low" ||
           layer.endsWith("-low");
+        const flatGroundLayer =
+          layer === "city-land" || layer === "city-wood" || layer === "city-parking";
         const showGeometry = three
           ? hideLowIn3d
             ? false
-            : group !== "buildings" ||
-              (!driving && layer !== "city-building-footprints")
+            : hideFlatGroundIn3d && flatGroundLayer
+              ? false
+              : group !== "buildings" ||
+                (!driving && layer !== "city-building-footprints")
           : !pointMarker(layer) && layer !== "city-buildings";
         if (ready.getLayer(layer))
           ready.setLayoutProperty(
@@ -268,10 +273,11 @@ export default function NavigationApp() {
     ready.setPaintProperty("building-footprints", "fill-opacity", buildingOpacity / 100);
     ready.setPaintProperty("city-building-footprints", "fill-opacity", buildingOpacity / 100);
     ready.setPaintProperty("city-buildings", "fill-extrusion-opacity", extrusionOpacity);
+    ready.setPaintProperty("buildings", "fill-extrusion-vertical-gradient", false);
     ready.setPaintProperty(
       "city-buildings",
       "fill-extrusion-vertical-gradient",
-      three,
+      false,
     );
   }, [ready, visibleCity, three, driving, buildingOpacity]);
   useEffect(() => {

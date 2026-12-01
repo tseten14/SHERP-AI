@@ -67,6 +67,11 @@ LANGUAGE sql STABLE PARALLEL SAFE AS $body$
     FROM map_objects_render, bounds
     WHERE ST_Transform(geom,3857) && ST_Expand(tile, (ST_XMax(tile)-ST_XMin(tile))/64)
       AND COALESCE((properties->>'outline_only')::boolean,false)=false
+      AND NOT (
+        class = 'buildings'
+        AND COALESCE(tags->>'building:part', 'no') NOT IN ('no', '')
+        AND COALESCE((properties->>'base_m')::real, 0) <= 0
+      )
       AND (z>=15 OR class='buildings')
   ), clusters AS (
     SELECT class, 'cluster' AS subclass, 'aggregate' AS source, count(*)::int AS point_count,
