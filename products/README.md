@@ -1,6 +1,6 @@
 # Companion products
 
-Six standalone applications copied into this monorepo. Each has its own frontend build, backends, and (often) local database. The SherpAI site **does not bundle** their UI into Next.js; instead, `/tools/<id>` pages embed them in iframes.
+Six first-party companion applications in `products/`. Each has its own frontend build, backends, and (often) a local database. The SherpAI site **does not bundle** their UI into Next.js; instead, `/tools/<id>` pages embed them in iframes. You do not need any other repository to work on or run them.
 
 **Shell integration:** `apps/web/src/lib/companion-apps.ts`  
 **Dev orchestration:** `scripts/dev-server.mjs` (root `npm run dev`, one HTTP port).

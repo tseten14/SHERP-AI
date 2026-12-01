@@ -34,21 +34,19 @@
 | Traffic and routing work | Routing; mobility; traffic analysis | Private mapping, public infrastructure | React traffic SPA, Supabase-backed OSM analysis; separate route-assessment app uses OSM/OSRM; sample hazards/scores are labeled | exact relationship among repos, current status, data/license, proof of results | public project page uses README facts; personal contact-list functionality and records excluded | validate route/workflow claims and clear map data license |
 | SolarTrace | Grid/solar data; PV end-of-life; CV detection | Government/energy, public/development | README describes source/derived/modeled data distinctions, SAM 3 detection and human review; modeled tonnage and routes explicitly labeled | current source freshness, imagery/data rights, validation of estimates | public page uses README facts; no affiliations or third-party claims | source provenance/assumption audit and cleared demo |
 
-## Project integration map
+## Companion modules
 
-Sibling repositories read as project references, not runtime dependencies. Candidate reusable patterns:
+SherpAI ships integrated companions under `products/`. They are first-party code in this repository—not live dependencies on other checkouts. Use this map when aligning shared contracts or planning new cross-tool features:
 
-| Source | Candidate contribution | Integration boundary |
+| Module (`products/…`) | Capability | Integration boundary |
 |---|---|---|
-| `ndc-data-explorer` | climate dashboard, policy documents, citations, map layers | API/data provenance; exclude unverified/sample allocations from public claims |
-| `CV_Building_Footprints`, `CV_BuildingFootprints_A2`, `CV-Scan-Satellite` | detection/review/export workflow, map layers, vision API | shared detection schema and geography permission; never copy household frames or model weights |
-| `thermalpredict-AI` | thermal inference API and comparison workflow | separate model-serving service, cleared imagery and research claims |
-| `solar-panel-pathways` | solar detection/review and PV waste dashboard | source-labeled measured/derived/modeled values; no invented policy/fee data |
-| `Traffic-GeoAI`, `autonomy-roadmate` | traffic analytics and route comparison | keep route scores/hazards labeled as sample/simulation; exclude contact-list application/data |
-| `Energy_Equity` | energy equity decision support and community review | separate fictional/demo inputs from observed data; no client/community identity without approval |
-| `I-AM-HUMAN` | optional writing workflow pattern | no relevance to core geospatial product until user demand is established |
-| `Portfolio` | brand/content reference | no personal portfolio assets or third-party assets copied without review |
-| `pixel-perfect` | possible UI reference | currently only Vite cache is present; no source material was found to reuse |
+| `ndc-data-explorer` | Climate dashboard, policy documents, citations, map layers | API/data provenance; exclude unverified/sample allocations from public claims |
+| `a2-footprints`, `cv-scan-satellite` | Detection/review/export workflow, map layers, vision API | Shared detection schema and geography permission; never copy household frames or model weights |
+| `thermalpredict-ai` | Thermal inference API and comparison workflow | Separate model-serving service, cleared imagery and research claims |
+| `traffic-geoai` | Traffic analytics and routing context | Keep route scores/hazards labeled as sample/simulation; exclude contact-list application/data |
+| `autonomy-roadmate` | Route comparison and roadway data quality | Sample/simulation labels; exclude personal records from shared workspaces |
+
+Case-study or roadmap items not yet under `products/` (for example solar-pathways or energy-equity prototypes) stay **out of scope** for the default dev stack until their code is merged here. Do not wire the site to external repos for those features.
 
 ## Shared contracts
 

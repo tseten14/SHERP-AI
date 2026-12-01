@@ -8,9 +8,14 @@
 
 ## D2 — Repository boundary
 
-- **Decision:** create a separate `SHERP-AI` monorepo under the Projects workspace. Treat sibling repositories as read-only source references until a specific module is selected.
-- **Alternatives:** combine code in the existing Projects directory or copy every repository wholesale.
-- **Reason:** the parent directory is a collection of independent projects, not a Git checkout. Wholesale copying risks credentials, personal records, incompatible dependencies, and data/model licensing conflicts.
+- **Decision:** `SHERP-AI` is the single canonical repository. Companion apps live in `products/` and are developed here—not synced from other checkouts at build or run time.
+- **Alternatives:** keep multiple independent git roots and copy modules ad hoc; or combine every legacy folder wholesale.
+- **Reason:** one clone reduces credential and licensing risk, gives one CI surface, and matches how `npm run dev` orchestrates the site and companions.
+
+## D9 — No external repo dependency
+
+- **Decision:** do not document or implement runtime dependencies on sibling repositories, git submodules, or paths outside this repo root. Historical standalone repos may remain as archives only.
+- **Reason:** the merged monorepo is complete for day-to-day work; independence is a requirement for deployment, onboarding, and deletion of legacy remotes.
 
 ## D3 — Public identity and evidence
 

@@ -14,7 +14,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Ann Arbor map technical design |
 | [MAP.md](MAP.md) | Map modes and APIs |
 | [REALWORLD_SIMULATION.md](REALWORLD_SIMULATION.md) | 3D simulation |
-| [PLAN.md](PLAN.md) | Legacy repo integration map |
+| [PLAN.md](PLAN.md) | Product plan and companion module map |
 | [ROADMAP.md](ROADMAP.md) | Platform convergence |
 | [DECISIONS.md](DECISIONS.md) | Recorded decisions |
 

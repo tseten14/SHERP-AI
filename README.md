@@ -1,6 +1,6 @@
 # SherpAI
 
-SherpAI is a founder-led geospatial and energy-data studio. This repository is the home for the public website and the shared foundation for bringing the founder’s mapping, routing, energy, thermal-imagery, and policy-data projects into one platform.
+SherpAI is a founder-led geospatial and energy-data studio. **This repository is the entire product**: the public website, map and simulation shell, and six companion tools under `products/`. Nothing else must be cloned, linked, or checked out beside this repo for local development or deployment.
 
 The public site presents project methods and sources and a synthetic footprint review workflow. The authenticated product is a separate milestone.
 
@@ -70,9 +70,11 @@ Additional model checkpoints, datasets outside the source trees, local database 
 
 Feature-level “where is the code?” tables live in [docs/CODEMAP.md](docs/CODEMAP.md).
 
-## Project references
+## Repository independence
 
-The existing repositories under the parent `Projects` directory are source references, not runtime dependencies. See [the integration map](docs/PLAN.md) before copying a module. Never copy `.env` files, household/contact records, database snapshots, model checkpoints, or third-party data without a separate license and privacy review.
+All application source lives in this monorepo (`apps/`, `packages/`, `products/`, `data-pipeline/`). There are **no git submodules** and **no runtime paths** into sibling folders on your machine. Older standalone repositories, if any still exist elsewhere, are optional archives only—they are not part of the build.
+
+Shared design and API contracts between companions are described in [companion modules](docs/PLAN.md#companion-modules). Still treat `.env` files, household/contact records, database snapshots, model checkpoints, and licensed third-party data as runtime inputs you supply locally—never commit them without review.
 
 ## Status
 

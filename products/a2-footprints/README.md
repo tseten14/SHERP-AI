@@ -11,11 +11,13 @@ A React and Leaflet web app for scanning Ann Arbor, Michigan with SAM 3 and revi
 Requirements are Python 3.11, Node.js 22.12 or newer, and PostgreSQL with a matching PostGIS installation. On macOS with Homebrew, use `brew install postgresql@17 postgis`. Set `PG_BIN_DIR` in `.env` if your PostgreSQL binaries are installed in a custom location.
 
 ```sh
-cd ~/Desktop/UoM/Projects/CV_BuildingFootprints_A2
+cd products/a2-footprints
 npm run setup
 cp -n .env.example .env
 npm run dev
 ```
+
+Run that from the SherpAI repository root. This folder is the application; the old standalone checkout is not required.
 
 Open http://127.0.0.1:5181. The map opens at 42.2808, −83.7430 and shows the city limits. The dev command starts the project's PostgreSQL instance, applies the schema migrations, and seeds the city grid on first launch. It uses a private Unix socket and stores review data in the ignored `.local-db/` directory.
 

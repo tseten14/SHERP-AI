@@ -33,7 +33,7 @@ cd ../..
 npm run dev
 ```
 
-The source comes from [Autonomy-Roadmate](https://github.com/tseten14/autonomy-roadmate) at `90ed2ff`. The application keeps its own TanStack router, scoring engine, Leaflet map, server functions and account schema. The embedded view uses the central SherpAI tokens. Sending an Explore center pans the map and preserves both trip endpoints.
+Source of truth for this tool is `products/autonomy-roadmate/` in the SherpAI repository. The application keeps its own TanStack router, scoring engine, Leaflet map, server functions and account schema. The embedded view uses the central SherpAI tokens. Sending an Explore center pans the map and preserves both trip endpoints.
 
 ## Standalone and production
 

@@ -61,4 +61,4 @@ The Content Security Policy restricts browser connections to the site origin. De
 
 ## Product boundaries
 
-The public preview runs on synthetic data. See the [product roadmap](ROADMAP.md) and [project integration map](PLAN.md#project-integration-map) for future identity, data access, workflow and infrastructure work.
+The public preview runs on synthetic data. See the [product roadmap](ROADMAP.md) and [companion modules](PLAN.md#companion-modules) for future identity, data access, workflow and infrastructure work. Only this repository is required to build and run the stack.
