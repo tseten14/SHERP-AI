@@ -105,7 +105,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
-from shapely.geometry import mapping, shape
+from shapely.geometry import box, mapping, shape
 
 import api_security
 import attribute_table
@@ -113,7 +113,7 @@ import areas
 import config
 import city_geometry
 import city_scan
-from imagery import fetch_scan_image
+from imagery import fetch_esri_export, fetch_scan_image
 import db
 import export_confirmed as confirmed_export
 import job_queue
@@ -710,7 +710,7 @@ def scan(body: ScanIn) -> dict:
     return _scan_sync(body)
 
 
-def _validate_scan_extent(body: ScanIn):
+def _validate_scan_extent(body: ScanIn) -> tuple[float, float, float, float]:
     if len(body.bbox) != 4:
         raise HTTPException(400, "bbox must be [west, south, east, north]")
     west, south, east, north = body.bbox
@@ -720,11 +720,7 @@ def _validate_scan_extent(body: ScanIn):
         )
     requested = (west, south, east, north)
     api_security.check_scan_bbox(requested)
-    city = city_geometry.boundary(areas.current_area().boundary_path)
-    scope = city.intersection(city_geometry.box(*requested))
-    if not city_geometry.polygons(scope):
-        raise HTTPException(422, "Move the scan square inside the white Ann Arbor city boundary and try again.")
-    return requested, scope
+    return requested
 
 
 def _scan_sync(body: ScanIn) -> dict:
@@ -749,15 +745,19 @@ def _scan_sync(body: ScanIn) -> dict:
 
     Side effects: Writes scan row + detections to SQLite via scan_store.persist_scan.
     """
-    requested, scope = _validate_scan_extent(body)
-    imagery_bbox, (w, h) = city_geometry.imagery_window(requested)
+    requested = _validate_scan_extent(body)
+    w, h = _bbox_image_size(requested)
     try:
-        img = fetch_scan_image(imagery_bbox, (w, h))
+        img = fetch_esri_export(requested, (w, h))
     except requests.RequestException as e:
-        raise HTTPException(502, "Could not fetch satellite imagery.") from e
-    tile = models.Tile(image=img, bbox=imagery_bbox, size=(w, h))
+        raise HTTPException(
+            502,
+            api_security.upstream_detail("could not fetch satellite imagery.", str(e)),
+        ) from e
+    tile = models.Tile(image=img, bbox=requested, size=(w, h))
     name = body.model_name()
-    raw_features = list(city_geometry.clip_features(_run_model(name, tile, body)["features"], scope))
+    scan_scope = box(*requested)
+    raw_features = list(city_geometry.clip_features(_run_model(name, tile, body)["features"], scan_scope))
     keep_status = "confirmed" if body.auto_confirm else "pending"
 
     # Persist survivors — one SQLite transaction per request, committed before return.
@@ -773,7 +773,7 @@ def _scan_sync(body: ScanIn) -> dict:
             default_status=keep_status,
             allow_redetect=body.allow_redetect,
             actor="scan",
-            coverage_geometry=scope,
+            coverage_geometry=scan_scope,
             model_version=models.model_version(name),
         )
         revalidated = {"rejected": 0, "by_reason": {}}

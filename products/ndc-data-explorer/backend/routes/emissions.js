@@ -64,14 +64,28 @@ function resolveSector(raw) {
 function parseRange(query, gadmId = UGANDA_NATIONAL_GADM) {
   const { since, to } = defaultInventoryRange();
   const minYear =
-    gadmId !== UGANDA_NATIONAL_GADM ? SUBNATIONAL_INVENTORY_YEAR_MIN : since;
+    gadmId !== UGANDA_NATIONAL_GADM && !isNationalEmissionsGeography(gadmId)
+      ? SUBNATIONAL_INVENTORY_YEAR_MIN
+      : since;
   return parseInventoryRange(query, { defaultSince: minYear, defaultTo: to });
 }
 
 function parseYearQuery(query, gadmId = UGANDA_NATIONAL_GADM) {
   const minYear =
-    gadmId !== UGANDA_NATIONAL_GADM ? SUBNATIONAL_INVENTORY_YEAR_MIN : undefined;
+    gadmId !== UGANDA_NATIONAL_GADM && !isNationalEmissionsGeography(gadmId)
+      ? SUBNATIONAL_INVENTORY_YEAR_MIN
+      : undefined;
   return parseOptionalInventoryYear(query.year, latestInventoryYear(), { minYear });
+}
+
+function emissionsMapCountryId(raw) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const normalized = raw.trim().toUpperCase();
+  return EMISSIONS_MAP_COUNTRIES.find(({ id }) => id === normalized)?.id ?? null;
+}
+
+function isNationalEmissionsGeography(gadmId) {
+  return gadmId === UGANDA_NATIONAL_GADM || Boolean(emissionsMapCountryId(gadmId));
 }
 
 /**
@@ -84,6 +98,10 @@ function resolveGeography(query) {
   const raw = query.gadm_id ?? query.district ?? query.geography;
   if (raw == null || raw === "" || raw === "national" || raw === UGANDA_NATIONAL_GADM) {
     return { gadmId: UGANDA_NATIONAL_GADM, districtName: null };
+  }
+  const mapCountry = emissionsMapCountryId(String(raw));
+  if (mapCountry) {
+    return { gadmId: mapCountry, districtName: null };
   }
   const gadmId = resolveDistrictGadm(raw);
   if (!gadmId) {
@@ -149,7 +167,7 @@ router.get("/emissions/sources", async (req, res) => {
     const subsectors = typeof req.query.subsectors === "string" ? req.query.subsectors : "";
 
     const result = await getSources({ gadmId: geo.gadmId, year, subsectors, limit, offset });
-    const isDistrict = geo.gadmId !== UGANDA_NATIONAL_GADM;
+    const isDistrict = !isNationalEmissionsGeography(geo.gadmId);
 
     return res.json({
       ...result,
@@ -172,7 +190,7 @@ router.get("/emissions/spatial-confidence", async (req, res) => {
     if (yearResult.error) return res.status(400).json({ error: yearResult.error });
     const year = yearResult.value;
     const result = await getSpatialConfidence({ gadmId: geo.gadmId, year });
-    const isDistrict = geo.gadmId !== UGANDA_NATIONAL_GADM;
+    const isDistrict = !isNationalEmissionsGeography(geo.gadmId);
     return res.json({
       ...result,
       geography: isDistrict ? "district" : "national",
@@ -193,8 +211,7 @@ router.get("/emissions/spatial-confidence", async (req, res) => {
 
 router.get("/emissions/map", async (req, res) => {
   try {
-    const country = EMISSIONS_MAP_COUNTRIES.find(({ id }) => id === req.query.gadm_id);
-    const geo = country ? { gadmId: country.id, districtName: null } : resolveGeography(req.query);
+    const geo = resolveGeography(req.query);
     if (geo.error) return res.status(geo.status).json({ error: geo.error });
     const yearResult = parseYearQuery(req.query, geo.gadmId);
     if (yearResult.error) return res.status(400).json({ error: yearResult.error });
@@ -202,7 +219,7 @@ router.get("/emissions/map", async (req, res) => {
     const result = await getEmissionSourcesForMap({ gadmId: geo.gadmId, year });
     return res.json({
       ...result,
-      geography: country || geo.gadmId === UGANDA_NATIONAL_GADM ? "national" : "district",
+      geography: isNationalEmissionsGeography(geo.gadmId) ? "national" : "district",
       district_name: geo.districtName,
       data_source: "Climate TRACE",
       data_license: "Creative Commons 4.0",
@@ -312,7 +329,7 @@ router.get("/emissions/timeseries", async (req, res) => {
     if (range.error) return res.status(400).json({ error: range.error });
 
     const timeseries = await getTimeseries(sector, range.since, range.to, geo.gadmId);
-    const isDistrict = geo.gadmId !== UGANDA_NATIONAL_GADM;
+    const isDistrict = !isNationalEmissionsGeography(geo.gadmId);
 
     return res.json({
       sector,
@@ -343,7 +360,7 @@ router.get("/emissions/progress", async (req, res) => {
     if (geo.error) return res.status(geo.status).json({ error: geo.error });
     const range = parseRange(req.query, geo.gadmId);
     if (range.error) return res.status(400).json({ error: range.error });
-    const isDistrict = geo.gadmId !== UGANDA_NATIONAL_GADM;
+    const isDistrict = !isNationalEmissionsGeography(geo.gadmId);
 
     const series = await getTimeseries(sector, range.since, range.to, geo.gadmId);
     const progress = progressFromTimeseries(series, sector);

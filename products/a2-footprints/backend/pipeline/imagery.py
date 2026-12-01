@@ -1,10 +1,30 @@
-"""Georeferenced scans from the public-domain USGS National Map imagery service."""
+"""Georeferenced scan crops: Esri (Harvard live-scan path) and optional USGS NAIP."""
 from io import BytesIO
 
 from PIL import Image
 import requests
 
 import config
+
+
+def fetch_esri_export(bbox, size):
+    """One georeferenced JPEG for a WGS84 bbox (Harvard CV_Building_Footprints /api/scan)."""
+    west, south, east, north = bbox
+    w, h = size
+    response = requests.get(
+        config.ESRI_EXPORT_URL,
+        params={
+            "bbox": f"{west},{south},{east},{north}",
+            "bboxSR": "4326",
+            "imageSR": "4326",
+            "size": f"{w},{h}",
+            "format": "jpg",
+            "f": "image",
+        },
+        timeout=120,
+    )
+    response.raise_for_status()
+    return response.content
 
 
 def fetch_scan_image(bbox, size):

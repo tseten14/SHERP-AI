@@ -196,10 +196,17 @@ def test_an_oversized_scan_is_rejected_at_submit(client):
     assert res.status_code == 413
 
 
-def test_a_square_outside_ann_arbor_is_rejected_at_submit(client):
+def test_a_square_outside_ann_arbor_is_accepted_at_submit(client, monkeypatch):
+    """Square scans match Harvard: any bbox within size limits, not only city limits."""
+    import review_api
+
+    def fake_scan(body):
+        return {"type": "FeatureCollection", "features": [], "count": 0, "scan_id": 1}
+
+    monkeypatch.setattr(review_api, "_scan_sync", fake_scan)
     res = client.post("/api/jobs/scan", json={"bbox": [-83.846, 42.286, -83.841, 42.290]})
-    assert res.status_code == 422
-    assert "Move the scan square" in res.json()["detail"]
+    assert res.status_code == 200
+    assert res.json()["job_id"]
 
 
 def test_a_failed_job_reports_the_status_it_would_have_had_synchronously(

@@ -195,7 +195,7 @@ export default function ScanToolsPanel({
       {completedGridCells !== null && (
         <p className="hint" style={{ marginTop: 6 }}>
           All {completedGridCells} cells are scanned. To run SAM 3 again, choose <strong>Square</strong>,
-          click inside the white Ann Arbor boundary, then select <strong>Scan square</strong>.
+          place a square anywhere on the map, then select <strong>Scan square</strong>.
         </p>
       )}
       <p className="hint hint-callout">

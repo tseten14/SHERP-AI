@@ -82,6 +82,10 @@ def require_dedicated_project(url: str) -> None:
 TILE_ZOOM = 19
 TILE_SIZE = 256
 ESRI_TILE_URL = os.getenv("ESRI_TILE_URL", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}")
+ESRI_EXPORT_URL = os.getenv(
+    "ESRI_EXPORT_URL",
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export",
+)
 SCAN_IMAGERY_URL = os.getenv("SCAN_IMAGERY_URL", "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage")
 SCAN_IMAGERY_ATTRIBUTION = "Map services and data available from U.S. Geological Survey, National Geospatial Program."
 DETECT_AOI = STUDY_BBOX
