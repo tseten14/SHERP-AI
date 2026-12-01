@@ -36,7 +36,7 @@ const ndcMapPath = "/emissions-map";
 
 const ndc = {
   id: "ndc-data-explorer",
-  label: "NDC",
+  label: "3D Emissions Map",
   url: process.env.NEXT_PUBLIC_NDC_EXPLORER_URL,
   // The hosted explorer. Vercel cannot reach the local dev server.
   published: "https://ndc-data-explorer-e051f914.vercel.app/emissions-map",
