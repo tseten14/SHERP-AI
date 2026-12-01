@@ -710,6 +710,23 @@ def scan(body: ScanIn) -> dict:
     return _scan_sync(body)
 
 
+def _validate_scan_extent(body: ScanIn):
+    if len(body.bbox) != 4:
+        raise HTTPException(400, "bbox must be [west, south, east, north]")
+    west, south, east, north = body.bbox
+    if west >= east or south >= north:
+        raise HTTPException(
+            400, "bbox must have west < east and south < north (got an inverted or empty extent)"
+        )
+    requested = (west, south, east, north)
+    api_security.check_scan_bbox(requested)
+    city = city_geometry.boundary(areas.current_area().boundary_path)
+    scope = city.intersection(city_geometry.box(*requested))
+    if not city_geometry.polygons(scope):
+        raise HTTPException(422, "Move the scan square inside the white Ann Arbor city boundary and try again.")
+    return requested, scope
+
+
 def _scan_sync(body: ScanIn) -> dict:
     """Live CV scan of a circular/bbox area.
 
@@ -732,19 +749,7 @@ def _scan_sync(body: ScanIn) -> dict:
 
     Side effects: Writes scan row + detections to SQLite via scan_store.persist_scan.
     """
-    if len(body.bbox) != 4:
-        raise HTTPException(400, "bbox must be [west, south, east, north]")
-    west, south, east, north = body.bbox
-    if west >= east or south >= north:
-        raise HTTPException(
-            400, "bbox must have west < east and south < north (got an inverted or empty extent)"
-        )
-    api_security.check_scan_bbox((west, south, east, north))
-    requested = (west, south, east, north)
-    city = city_geometry.boundary(areas.current_area().boundary_path)
-    scope = city.intersection(city_geometry.box(*requested))
-    if not city_geometry.polygons(scope):
-        raise HTTPException(422, "Scan extent must intersect Ann Arbor city limits.")
+    requested, scope = _validate_scan_extent(body)
     imagery_bbox, (w, h) = city_geometry.imagery_window(requested)
     try:
         img = fetch_scan_image(imagery_bbox, (w, h))
@@ -761,7 +766,7 @@ def _scan_sync(body: ScanIn) -> dict:
         stored = scan_store.persist_scan(
             con,
             model=name,
-            bbox=(west, south, east, north),
+            bbox=requested,
             center=tuple(body.center) if body.center and len(body.center) == 2 else None,
             radius_m=body.radius_m,
             features=raw_features,
@@ -1717,16 +1722,7 @@ def _submit_job(kind: str, fn) -> dict:
 @app.post("/api/jobs/scan", dependencies=EXPENSIVE)
 def submit_scan_job(body: ScanIn) -> dict:
     """Queue a CV scan; returns immediately with a job id to poll."""
-    # Validate the cheap things now so an obviously bad request fails at submit
-    # rather than 40 seconds later inside a worker.
-    if len(body.bbox) != 4:
-        raise HTTPException(400, "bbox must be [west, south, east, north]")
-    west, south, east, north = body.bbox
-    if west >= east or south >= north:
-        raise HTTPException(
-            400, "bbox must have west < east and south < north (got an inverted or empty extent)"
-        )
-    api_security.check_scan_bbox((west, south, east, north))
+    _validate_scan_extent(body)
     return _submit_job("scan", lambda: _scan_sync(body))
 
 

@@ -85,7 +85,7 @@ export interface ScanToolsPanelProps {
   onUndoGridSectionComplete: () => void;
   gridScanning: boolean;
   onScanGrid: () => void;
-  cityGridPercent?: number | null;
+  completedGridCells: number | null;
 }
 
 export default function ScanToolsPanel({
@@ -135,7 +135,7 @@ export default function ScanToolsPanel({
   onUndoGridSectionComplete,
   gridScanning,
   onScanGrid,
-  cityGridPercent,
+  completedGridCells,
 }: ScanToolsPanelProps) {
   // Circle erase is batch-reversible via Undo next to Erase; still confirm first.
   const [confirmErase, setConfirmErase] = useState(false);
@@ -187,14 +187,15 @@ export default function ScanToolsPanel({
         type="button"
         className="btn btn-scan"
         style={{ width: "100%", marginTop: 8 }}
-        disabled={scanning || painting || merging || gridScanning}
+        disabled={scanning || painting || merging || gridScanning || completedGridCells !== null}
         onClick={onScanGrid}
       >
-        {gridScanning ? "Scanning grid…" : "Scan Grid"}
+        {gridScanning ? "Scanning grid…" : completedGridCells !== null ? "City grid complete" : "Scan Grid"}
       </button>
-      {cityGridPercent != null && cityGridPercent >= 100 && (
+      {completedGridCells !== null && (
         <p className="hint" style={{ marginTop: 6 }}>
-          City grid is fully scanned. Use <strong>Scan square</strong> below for a custom patch.
+          All {completedGridCells} cells are scanned. To run SAM 3 again, choose <strong>Square</strong>,
+          click inside the white Ann Arbor boundary, then select <strong>Scan square</strong>.
         </p>
       )}
       <p className="hint hint-callout">
@@ -602,11 +603,7 @@ export default function ScanToolsPanel({
                   color: "#ffc9cf",
                 }}
               >
-                SAM 3 / CV-Scan is not reachable on port 8000. Start the sibling{" "}
-                <strong>CV-Scan-Satellite</strong> backend (
-                <code>npm run dev:sam3</code> from this repo, with{" "}
-                <code>CVSCAN_DIR</code> and <code>HF_TOKEN</code> set). Review and export still
-                work without it.
+                Check the SAM 3 worker and its local checkpoint in the SherpAI development terminal.
               </div>
             )}
           {scanCount > 0 && (

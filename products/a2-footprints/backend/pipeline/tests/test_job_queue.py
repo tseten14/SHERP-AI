@@ -196,6 +196,12 @@ def test_an_oversized_scan_is_rejected_at_submit(client):
     assert res.status_code == 413
 
 
+def test_a_square_outside_ann_arbor_is_rejected_at_submit(client):
+    res = client.post("/api/jobs/scan", json={"bbox": [-83.846, 42.286, -83.841, 42.290]})
+    assert res.status_code == 422
+    assert "Move the scan square" in res.json()["detail"]
+
+
 def test_a_failed_job_reports_the_status_it_would_have_had_synchronously(
     client, monkeypatch
 ):
