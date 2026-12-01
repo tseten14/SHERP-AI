@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sendServerError } from "../server/errors.js";
+import { EMISSIONS_MAP_COUNTRIES } from "../../shared/emissionsMapCountries.js";
 import {
   getTimeseries,
   getSectorSummary,
@@ -192,16 +193,16 @@ router.get("/emissions/spatial-confidence", async (req, res) => {
 
 router.get("/emissions/map", async (req, res) => {
   try {
-    const geo = resolveGeography(req.query);
+    const country = EMISSIONS_MAP_COUNTRIES.find(({ id }) => id === req.query.gadm_id);
+    const geo = country ? { gadmId: country.id, districtName: null } : resolveGeography(req.query);
     if (geo.error) return res.status(geo.status).json({ error: geo.error });
     const yearResult = parseYearQuery(req.query, geo.gadmId);
     if (yearResult.error) return res.status(400).json({ error: yearResult.error });
     const year = yearResult.value;
     const result = await getEmissionSourcesForMap({ gadmId: geo.gadmId, year });
-    const isDistrict = geo.gadmId !== UGANDA_NATIONAL_GADM;
     return res.json({
       ...result,
-      geography: isDistrict ? "district" : "national",
+      geography: country || geo.gadmId === UGANDA_NATIONAL_GADM ? "national" : "district",
       district_name: geo.districtName,
       data_source: "Climate TRACE",
       data_license: "Creative Commons 4.0",

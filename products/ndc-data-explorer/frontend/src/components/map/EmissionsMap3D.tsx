@@ -1,8 +1,8 @@
 /**
  * The 3D emissions map.
  *
- * Renders Uganda in 3D with satellite imagery and terrain, and places a bubble
- * at every located emission source, sized by emissions and coloured by sector.
+ * Renders the chosen country with satellite imagery, terrain, and emissions
+ * bubbles sized by emissions and coloured by sector.
  * Clicking one opens its details.
  *
  * Uses map tiles that need no account or API key, so the map works on a fresh
@@ -14,15 +14,8 @@ import type { MapLayerMouseEvent, GeoJSONSource, StyleSpecification } from "mapl
 import type { MapSourcePoint } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { MAP_UI } from "@/lib/visual-palette";
-import ugandaGeo from "@/data/uganda-adm2.geo.json";
+import type { EmissionsMapView } from "@/lib/emissions-map-geography";
 import "maplibre-gl/dist/maplibre-gl.css";
-
-const DISTRICTS = ugandaGeo as unknown as FeatureCollection;
-
-/** Uganda extent [west, south, east, north] — used to frame the camera so the
- *  country fills the view at the correct aspect ratio regardless of container. */
-const UGANDA_BOUNDS: [number, number, number, number] = [29.5, -1.6, 35.1, 4.3];
-const UGANDA_CENTER: [number, number] = [32.4, 1.37];
 
 /** Keyless basemap + terrain sources.
  *  - Esri World Imagery: free satellite raster tiles (attribution required).
@@ -40,6 +33,7 @@ const MAX_RENDER_POINTS = 4000;
 const DIM_COLOR = "rgba(148, 163, 184, 0.35)";
 
 export interface EmissionsMap3DProps {
+  country: EmissionsMapView;
   points: MapSourcePoint[];
   maxPointMt: number;
   sectorColor: (sector: string) => string;
@@ -75,7 +69,7 @@ function capPoints(points: MapSourcePoint[], limit: number): MapSourcePoint[] {
 
 const BUBBLE_SOURCE = "emission-bubbles";
 const BUBBLE_LAYER = "emission-bubbles-circles";
-const DISTRICT_SOURCE = "uganda-districts";
+const BOUNDARY_SOURCE = "emissions-map-boundaries";
 
 function titleizeLabel(s: string): string {
   return s ? s.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : s;
@@ -113,6 +107,7 @@ function buildPopupHtml(
 }
 
 export function EmissionsMap3D({
+  country,
   points,
   maxPointMt,
   sectorColor,
@@ -197,12 +192,12 @@ export function EmissionsMap3D({
       const map = new maplibregl.Map({
         container: el,
         attributionControl: { compact: true },
-        center: UGANDA_CENTER,
-        zoom: 6,
-        pitch: 55,
+        bounds: country.bounds,
+        fitBoundsOptions: { padding: 24 },
+        pitch: country.pitch,
         bearing: -12,
         maxPitch: 75,
-        minZoom: 4.5,
+        minZoom: 1,
         maxZoom: 12,
         dragRotate: true,
         // Cap pixel ratio — full retina is the dominant frame-time cost.
@@ -244,6 +239,7 @@ export function EmissionsMap3D({
         } as unknown as StyleSpecification,
       });
 
+      mapRef.current = map;
       map.scrollZoom.setWheelZoomRate(1 / 200);
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
 
@@ -258,18 +254,18 @@ export function EmissionsMap3D({
           /* terrain optional */
         }
 
-        // District boundaries — thin light borders, faint fill (no opaque cover).
-        map.addSource(DISTRICT_SOURCE, { type: "geojson", data: DISTRICTS });
+        // Thin borders keep the satellite imagery legible.
+        map.addSource(BOUNDARY_SOURCE, { type: "geojson", data: country.boundary });
         map.addLayer({
           id: "district-fill",
           type: "fill",
-          source: DISTRICT_SOURCE,
+          source: BOUNDARY_SOURCE,
           paint: { "fill-color": "#ffffff", "fill-opacity": 0.04 },
         });
         map.addLayer({
           id: "district-line",
           type: "line",
-          source: DISTRICT_SOURCE,
+          source: BOUNDARY_SOURCE,
           paint: {
             "line-color": "rgba(255,255,255,0.55)",
             "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.4, 9, 1.1],
@@ -381,10 +377,8 @@ export function EmissionsMap3D({
           popup.setLngLat(coords).setHTML(buildPopupHtml(pr, sectorColorRef.current)).addTo(map);
         });
 
-        // Frame Uganda precisely once the map knows its size.
-        map.fitBounds(UGANDA_BOUNDS, { padding: 24, pitch: 55, bearing: -12, duration: 0 });
+        map.fitBounds(country.bounds, { padding: 24, pitch: country.pitch, bearing: -12, duration: 0 });
 
-        mapRef.current = map;
         setReady(true);
       });
 
@@ -430,12 +424,13 @@ export function EmissionsMap3D({
       mapRef.current = null;
       setReady(false);
     };
-  }, []);
+  }, [country]);
 
   // Push new bubble data whenever points / highlight change.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
+    popupRef.current?.remove();
     const src = map.getSource(BUBBLE_SOURCE) as GeoJSONSource | undefined;
     if (src) src.setData(bubbleData);
   }, [bubbleData, ready]);
@@ -445,7 +440,7 @@ export function EmissionsMap3D({
       ref={containerRef}
       className={cn("emissions-map relative h-full w-full min-h-[360px] overflow-hidden bg-card", className)}
       role="region"
-      aria-label="Satellite emissions map of Uganda; bubble size shows emissions and color shows sector"
+      aria-label={`Satellite emissions map of ${country.name}`}
     >
       {loadError && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-card px-4 text-center">

@@ -1,16 +1,14 @@
 /**
  * Screen: the emissions map.
  *
- * A 3D map of Uganda with a bubble at every emitting site Climate TRACE has
- * located — power stations, factories, roads, farmland — sized by how much it
- * emits and coloured by sector. Clicking a bubble gives that site's details.
+ * A 3D map of selected Climate TRACE emissions records, sized by emissions
+ * and coloured by sector. Clicking a bubble gives that source's details.
  *
  * The year selector re-draws the map for a chosen year, which is how a change
  * over time becomes visible geographically rather than as a line on a chart.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueries } from "@tanstack/react-query";
-import type { FeatureCollection } from "geojson";
+import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { emissionsApi, type MapSourcePoint } from "@/lib/api";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,11 +22,11 @@ import {
   AlertCircle, Layers,
   TrendingUp, TrendingDown, Factory,
 } from "lucide-react";
-import ugandaGeo from "@/data/uganda-adm2.geo.json";
 import { createDistrictLookup } from "@/lib/district-lookup";
+import { EMISSIONS_MAP_VIEWS, type EmissionsMapCountryId } from "@/lib/emissions-map-geography";
 
-const GEO = ugandaGeo as unknown as FeatureCollection;
-const findDistrictIndex = createDistrictLookup(GEO);
+const uganda = EMISSIONS_MAP_VIEWS.find(({ id }) => id === "UGA")!;
+const findDistrictIndex = createDistrictLookup(uganda.boundary);
 // Climate TRACE v7 (March 2026 dataset) is confirmed through 2025.
 const YEARS = [2021, 2022, 2023, 2024, 2025];
 
@@ -47,7 +45,7 @@ function fmtMt(v: number | null | undefined, digits = 2): string {
 }
 
 function aggregateByDistrict(points: MapSourcePoint[]): Float64Array {
-  const sums = new Float64Array(GEO.features.length);
+  const sums = new Float64Array(uganda.boundary.features.length);
   for (const p of points) {
     const idx = findDistrictIndex(p.lng, p.lat);
     if (idx >= 0) sums[idx] += p.mtco2e ?? 0;
@@ -56,27 +54,28 @@ function aggregateByDistrict(points: MapSourcePoint[]): Float64Array {
 }
 
 export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) {
+  const [countryId, setCountryId] = useState<EmissionsMapCountryId>("UGA");
   const [year, setYear] = useState<number>(2025);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [highlightedSector, setHighlightedSector] = useState<string | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<MapSourcePoint | null>(null);
   const [tip, setTip] = useState({ x: 0, y: 0 });
   const wrapRef = useRef<HTMLDivElement>(null);
+  const country = EMISSIONS_MAP_VIEWS.find(({ id }) => id === countryId)!;
 
   const query = useQuery({
-    queryKey: ["emissions", "map", year],
-    queryFn: ({ signal }) => emissionsApi.map(undefined, year, signal),
+    queryKey: ["emissions", "map", countryId, year],
+    queryFn: ({ signal }) => emissionsApi.map({ gadmId: countryId }, year, signal),
     staleTime: 60 * 60 * 1000,
     retry: 1,
   });
 
-  const trendQueries = useQueries({
-    queries: mapOnly ? [] : YEARS.map((y) => ({
-      queryKey: ["emissions", "map", y],
-      queryFn: ({ signal }) => emissionsApi.map(undefined, y, signal),
-      staleTime: 60 * 60 * 1000,
-      retry: 1,
-    })),
+  const previousYear = useQuery({
+    queryKey: ["emissions", "map", countryId, year - 1],
+    queryFn: ({ signal }) => emissionsApi.map({ gadmId: countryId }, year - 1, signal),
+    enabled: !mapOnly && year > YEARS[0] && query.data?.truncated === false,
+    staleTime: 60 * 60 * 1000,
+    retry: 1,
   });
 
   const data = query.data;
@@ -89,10 +88,13 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
       .sort((a, b) => (a.mtco2e ?? 0) - (b.mtco2e ?? 0));
   }, [data, hidden]);
 
-  const districtEmissions = useMemo(() => aggregateByDistrict(visiblePoints), [visiblePoints]);
+  const districtEmissions = useMemo(
+    () => countryId === "UGA" ? aggregateByDistrict(visiblePoints) : null,
+    [countryId, visiblePoints],
+  );
 
   const hoveredPointAreaMt = useMemo(() => {
-    if (!hoveredPoint) return null;
+    if (!hoveredPoint || !districtEmissions) return null;
     const idx = findDistrictIndex(hoveredPoint.lng, hoveredPoint.lat);
     return idx >= 0 ? districtEmissions[idx] : null;
   }, [hoveredPoint, districtEmissions]);
@@ -102,9 +104,9 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
     [visiblePoints],
   );
 
-  const prevYearData = trendQueries.find((q) => q.data?.year === year - 1)?.data;
+  const prevYearData = previousYear.data;
   const sectorChanges = useMemo(() => {
-    if (!data || !prevYearData) return { up: [], down: [] };
+    if (!data || !prevYearData || data.truncated || prevYearData.truncated) return { up: [], down: [] };
     const prev = Object.fromEntries((prevYearData.sectors ?? []).map((s) => [s.sector, s.mtco2e]));
     const changes = (data.sectors ?? [])
       .map((s) => {
@@ -157,10 +159,6 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
     }
   };
 
-  useEffect(() => {
-    setHighlightedSector(null);
-  }, [year]);
-
   return (
     <ScrollArea className="h-full">
       <div className="mx-auto w-full px-2 py-2 pb-6 space-y-3 sm:px-4">
@@ -168,18 +166,37 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
           <div className="px-2 py-2 text-foreground">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h1 className="mb-1 text-xl font-semibold">Uganda emissions map</h1>
+                <h1 className="mb-1 text-xl font-semibold">{country.name} emissions map</h1>
                 <p className="text-sm text-muted-foreground max-w-xl">
                   Geolocated emission sources · {year} · CO₂e 100-yr GWP · Climate TRACE
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
+                <select
+                  aria-label="Country"
+                  className="min-h-11 rounded-sm border border-border bg-card px-3 text-sm text-foreground"
+                  value={countryId}
+                  onChange={(event) => {
+                    const next = EMISSIONS_MAP_VIEWS.find(({ id }) => id === event.target.value);
+                    if (!next) return;
+                    setCountryId(next.id);
+                    setHidden(new Set());
+                    setHighlightedSector(null);
+                    setHoveredPoint(null);
+                  }}
+                >
+                  {EMISSIONS_MAP_VIEWS.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
                 <div className="flex flex-wrap overflow-hidden rounded-sm border border-border" aria-label="Map year">
                   {YEARS.map((y) => (
                     <button
                       key={y}
                       aria-pressed={y === year}
-                      onClick={() => setYear(y)}
+                      onClick={() => {
+                        setYear(y);
+                        setHighlightedSector(null);
+                        setHoveredPoint(null);
+                      }}
                       className={cn(
                         "min-h-11 border-r border-border px-3 py-2 text-sm font-medium tabular-nums",
                         y === year
@@ -296,7 +313,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                   <div className="relative w-full h-[clamp(300px,62vh,820px)] overflow-hidden rounded-sm border border-border">
                     {query.isLoading && (
                       <div className="absolute inset-0 z-10 flex items-center justify-center bg-card text-base text-foreground">
-                        Loading {year} sources…
+                        Loading {country.name} sources for {year}…
                       </div>
                     )}
                     {query.isError && (
@@ -308,6 +325,8 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                       </div>
                     )}
                     <EmissionsMap3D
+                      key={countryId}
+                      country={country}
                       points={visiblePoints}
                       maxPointMt={maxPointMt}
                       sectorColor={sectorColor}
@@ -366,7 +385,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                         />}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {sectorRow ? "Mt CO₂e — this sector" : "Mt CO₂e mapped"}
+                        {data.truncated ? "Mt CO₂e in shown records" : sectorRow ? "Mt CO₂e — this sector" : "Mt CO₂e mapped"}
                       </p>
                       {sectorRow ? (
                         <p className="mt-2 border-t border-border pt-2 text-sm lg:text-right">
@@ -416,7 +435,11 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                       ))}
                     </div>
                   ) : (
-                    <p className="text-[11px] text-muted-foreground">Not enough prior-year data to compare.</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {data?.truncated || prevYearData?.truncated
+                        ? "Year-over-year comparisons require a complete set of mapped records for both years."
+                        : "Not enough prior-year data to compare."}
+                    </p>
                   )}
                 </CardContent>
               </Card>
@@ -477,7 +500,9 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
             </div>
             {data?.truncated && (
               <Badge variant="outline" className="mt-2 text-[10px] border-at-risk/40 text-at-risk">
-                Showing capped sample — full inventory has more sources
+                {data.sample_limit_per_sector
+                  ? `Showing up to ${data.sample_limit_per_sector} top-ranked records per sector. Totals reflect the displayed sample.`
+                  : "Showing capped sample. Totals reflect the displayed records."}
               </Badge>
             )}
             <p className="mt-2 text-[10px] text-muted-foreground">

@@ -304,6 +304,7 @@ export interface EmissionsMapResponse {
   asset_count: number;
   total_mtco2e: number | null;
   truncated: boolean;
+  sample_limit_per_sector?: number | null;
   missing_coordinates?: number;
   missing_emissions?: number;
   sectors: MapSectorTotal[];

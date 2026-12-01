@@ -171,6 +171,7 @@ export const SOURCES_MAX_LIMIT = 200;
 export async function fetchSources({
   year = latestInventoryYear(),
   gadmId = CLIMATE_TRACE_GADM_UGANDA,
+  sectors = "",
   subsectors = "",
   limit = 50,
   offset = 0,
@@ -181,12 +182,15 @@ export async function fetchSources({
     year,
     gas: CLIMATE_TRACE_GAS,
     gadmId,
+    sectors,
     subsectors,
     limit: safeLimit,
     offset: safeOffset,
   });
   const data = await fetchUpstream(url, "sources");
-  const parsed = safeParseOrLog(climateTraceSourcesResponseSchema, data, "climateTrace.sources");
+  // Sector-filtered requests can return HTTP 200 with null when there are no
+  // matching source records. Preserve validation for unfiltered inventories.
+  const parsed = safeParseOrLog(climateTraceSourcesResponseSchema, sectors && data === null ? [] : data, "climateTrace.sources");
   if (!parsed.ok) {
     throw new Error("Climate TRACE sources response failed schema validation");
   }

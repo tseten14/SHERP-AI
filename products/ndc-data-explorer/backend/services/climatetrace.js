@@ -27,6 +27,7 @@ import {
   toMtco2e,
   SOURCES_MAX_LIMIT,
 } from "../../config/climateTrace.js";
+import { ALL_TRACE_SLUGS } from "../../config/ndcTargets.js";
 import { recordCacheAccess, setRegisteredCacheSize } from "./cacheMetrics.js";
 import { logCacheAccess, logger } from "../server/logger.js";
 
@@ -164,6 +165,22 @@ function completeSum(sources) {
   return sources.reduce((sum, source) => sum + source.emissions_tco2e, 0);
 }
 
+const MAP_SOURCES_PER_SECTOR = 100;
+
+async function sampleCountrySources(gadmId, year) {
+  const pages = await Promise.all(ALL_TRACE_SLUGS.map(async (sector) => {
+    const { sources } = await fetchSources({ gadmId, year, sectors: sector, limit: MAP_SOURCES_PER_SECTOR + 1 });
+    if (sources.some((source) => source.sector !== sector)) {
+      throw new Error("Climate TRACE sources returned a different sector");
+    }
+    return sources;
+  }));
+  return {
+    sources: pages.flatMap((page) => page.slice(0, MAP_SOURCES_PER_SECTOR)),
+    truncated: pages.some((page) => page.length > MAP_SOURCES_PER_SECTOR),
+  };
+}
+
 /**
  * Source coverage comparison for a location/year. The aggregate-minus-source
  * difference cannot establish spatial certainty. Preserve signed net emissions
@@ -228,10 +245,8 @@ export async function getSpatialConfidence({ gadmId = CLIMATE_TRACE_GADM_UGANDA,
 }
 
 /**
- * Collect geolocated emission sources for the GIS map. Paginates the /sources
- * endpoint (asset-level + GADM aggregations), keeps only rows with a centroid,
- * and returns lean rows ready to plot. Also returns per-sector totals and the
- * total emissions across returned rows. Cached for an hour.
+ * Return geolocated Climate TRACE records and totals for the records shown.
+ * For larger national maps, cap each sector to keep the map responsive.
  */
 export async function getEmissionSourcesForMap({ gadmId = CLIMATE_TRACE_GADM_UGANDA, year } = {}) {
   const effectiveYear = year ?? latestInventoryYear();
@@ -246,7 +261,10 @@ export async function getEmissionSourcesForMap({ gadmId = CLIMATE_TRACE_GADM_UGA
   recordCacheAccess({ hit: false });
   logCacheAccess({ key, hit: false, age_seconds: null });
 
-  const sources = await collectLocationSources(gadmId, effectiveYear);
+  const sampled = gadmId.length === 3 && gadmId !== CLIMATE_TRACE_GADM_UGANDA;
+  const { sources, truncated } = sampled
+    ? await sampleCountrySources(gadmId, effectiveYear)
+    : { sources: await collectLocationSources(gadmId, effectiveYear), truncated: false };
   const located = sources.filter(hasCoordinates);
   const points = [];
   const bySector = {};
@@ -282,7 +300,8 @@ export async function getEmissionSourcesForMap({ gadmId = CLIMATE_TRACE_GADM_UGA
     total_mtco2e: toMtco2e(completeSum(located)),
     missing_coordinates: sources.length - located.length,
     missing_emissions: located.filter((source) => source.emissions_tco2e == null).length,
-    truncated: false,
+    truncated,
+    sample_limit_per_sector: sampled ? MAP_SOURCES_PER_SECTOR : null,
     sectors,
     points,
   };

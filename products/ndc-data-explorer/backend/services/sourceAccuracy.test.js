@@ -34,6 +34,28 @@ describe("Climate TRACE source integrity", () => {
     expect(map.truncated).toBe(false);
   });
 
+  it("caps national map samples by sector and accepts empty sector responses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      const q = new URL(url).searchParams;
+      expect(q.get("gadmId")).toBe("CAN");
+      expect(q.get("limit")).toBe("101");
+      const sector = q.get("sectors");
+      if (sector === "power") {
+        return respond(Array.from({ length: 101 }, (_, id) => raw(id, 100, { country: "CAN", sector })));
+      }
+      if (sector === "forestry-and-land-use") {
+        return respond([raw(1, -1000, { country: "CAN", sector })]);
+      }
+      return respond(null);
+    }));
+    const { getEmissionSourcesForMap } = await import("./climatetrace.js");
+    const map = await getEmissionSourcesForMap({ gadmId: "CAN", year: 2025 });
+    expect(map.point_count).toBe(101);
+    expect(map.sample_limit_per_sector).toBe(100);
+    expect(map.truncated).toBe(true);
+    expect(map.total_mtco2e).toBe(0.009);
+  });
+
   it("keeps unknown emissions unavailable and excludes invalid coordinates", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => respond([raw(1, null), raw(2, 2), raw(3, 100, { centroid: { latitude: 999, longitude: 32 } })])));
     const { getEmissionSourcesForMap } = await import("./climatetrace.js");
