@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef, type RefObject } from "react"
 import { Upload, Building2, DoorOpen, ScanSearch, Boxes } from "lucide-react";
 import html2canvas from "html2canvas";
 import MapPanel from "@/components/MapPanel";
+import ScreenshotDock from "@/components/ScreenshotDock";
 import type { MapPanelHandle } from "@/components/MapPanel";
 import DetectionOverlay from "@/components/DetectionOverlay";
 import { runBackendDetection } from "@/lib/backendDetection";
@@ -41,6 +42,8 @@ const Index = () => {
   const [detectionEngine, setDetectionEngine] = useState<DetectionEngineId>("sam3");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mapPanelRef = useRef<MapPanelHandle>(null);
+  const [screenshotDrag, setScreenshotDrag] = useState(false);
+
   const runDetectionOnFile = useCallback(
     async (file: File, mode?: DetectionMode, scanMapBounds?: MapScanBounds | null) => {
     const activeMode = mode ?? detectionMode;
@@ -88,6 +91,12 @@ const Index = () => {
   },
   [detectionMode, detectionEngine],
   );
+
+  const inferDetectionModeFromMap = useCallback((): DetectionMode => {
+    if (mapPanelRef.current?.isStreetView()) return "streetview";
+    if (mapPanelRef.current?.isSatelliteView()) return "satellite";
+    return detectionMode;
+  }, [detectionMode]);
 
   const handleReset = useCallback(() => {
     setImageUrl((prev) => {
@@ -167,21 +176,60 @@ const Index = () => {
       e.preventDefault();
       const file = item.getAsFile();
       if (!file) return;
-      // Match pasted screenshots to the active map mode so Street View pastes use door prompts.
-      const pasteMode: DetectionMode = mapPanelRef.current?.isStreetView()
-        ? "streetview"
-        : mapPanelRef.current?.isSatelliteView()
-          ? "satellite"
-          : detectionMode;
-      runDetectionOnFile(file, pasteMode);
+      runDetectionOnFile(file, inferDetectionModeFromMap());
     },
-    [runDetectionOnFile, isProcessing, detectionMode]
+    [runDetectionOnFile, isProcessing, inferDetectionModeFromMap]
   );
 
   useEffect(() => {
     document.addEventListener("paste", handlePaste);
     return () => document.removeEventListener("paste", handlePaste);
   }, [handlePaste]);
+
+  useEffect(() => {
+    let depth = 0;
+    const hasImage = (event: DragEvent) =>
+      [...(event.dataTransfer?.types ?? [])].some(
+        (t) => t === "Files" || t.startsWith("image/"),
+      );
+
+    const onEnter = (event: DragEvent) => {
+      if (!hasImage(event)) return;
+      depth += 1;
+      setScreenshotDrag(true);
+    };
+    const onLeave = (event: DragEvent) => {
+      if (!hasImage(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setScreenshotDrag(false);
+    };
+    const onOver = (event: DragEvent) => {
+      if (!hasImage(event)) return;
+      event.preventDefault();
+    };
+    const onDrop = (event: DragEvent) => {
+      depth = 0;
+      setScreenshotDrag(false);
+      if (isProcessing) return;
+      const file = [...(event.dataTransfer?.files ?? [])].find((f) =>
+        f.type.startsWith("image/"),
+      );
+      if (!file) return;
+      event.preventDefault();
+      runDetectionOnFile(file, inferDetectionModeFromMap());
+    };
+
+    window.addEventListener("dragenter", onEnter);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragenter", onEnter);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, [isProcessing, runDetectionOnFile, inferDetectionModeFromMap]);
 
   const API_BASE = import.meta.env.VITE_API_URL ?? `${import.meta.env.BASE_URL}api`;
 
@@ -290,7 +338,23 @@ const Index = () => {
               {statusMessage}
             </p>
           )}
-          <div className="min-h-0 flex-1">
+          <div className="relative min-h-0 flex-1">
+            {screenshotDrag && !isProcessing && (
+              <div
+                className="pointer-events-none absolute inset-0 z-[400] flex items-center justify-center rounded-[var(--radius)] border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[1px]"
+                role="status"
+              >
+                <p className="rounded-md bg-card/90 px-3 py-1.5 font-mono text-xs text-primary shadow-md">
+                  Drop screenshot to analyze
+                </p>
+              </div>
+            )}
+            <ScreenshotDock
+              onImage={(file) => runDetectionOnFile(file, inferDetectionModeFromMap())}
+              isProcessing={isProcessing}
+              previewUrl={imageUrl}
+              fileInputRef={fileInputRef}
+            />
             <div className="h-full w-full overflow-hidden rounded-[var(--radius)] border border-border">
               <MapPanel
                 ref={mapPanelRef}
