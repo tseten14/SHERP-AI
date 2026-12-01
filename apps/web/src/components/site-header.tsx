@@ -16,11 +16,12 @@ function Wordmark() {
 export function SiteHeader() {
   const path = usePathname();
   const home = path === "/";
+  const login = path === "/login" || path === "/signup";
   return (
     <header className="site-header">
       <div className="wrap header-inner">
         <Wordmark />
-        {home ? null : (
+        {home || login ? null : (
           <nav aria-label="Studio">
             {[
               ["/work", "Work"],
@@ -40,6 +41,13 @@ export function SiteHeader() {
               </Link>
             ))}
           </nav>
+        )}
+        {login ? null : (
+          <form action="/api/logout" method="post">
+            <button className="sign-out" type="submit">
+              Sign out
+            </button>
+          </form>
         )}
         <ThemeToggle />
       </div>

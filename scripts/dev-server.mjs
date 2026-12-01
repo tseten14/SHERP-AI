@@ -1,6 +1,6 @@
 import { existingMongoSocket } from "./local-mongo.mjs";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, request } from "node:http";
@@ -12,6 +12,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import next from "next";
 import { companionMount } from "../apps/web/src/lib/companion-mount.mjs";
+import {
+  GATE_COOKIE,
+  gateTokenValid,
+  readCookie,
+} from "../apps/web/src/lib/site-gate.mjs";
 
 const { values: flags } = parseArgs({
   options: {
@@ -55,6 +60,28 @@ process.env.NODE_ENV = "development";
 const workerEnv = { ...process.env };
 
 const web = join(root, "apps/web");
+
+function loadEnvFile(file) {
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const separator = trimmed.indexOf("=");
+    if (separator < 1) continue;
+    const key = trimmed.slice(0, separator).trim();
+    if (process.env[key] !== undefined) continue;
+    let value = trimmed.slice(separator + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    )
+      value = value.slice(1, -1);
+    process.env[key] = value;
+  }
+}
+
+loadEnvFile(join(web, ".env"));
+loadEnvFile(join(web, ".env.local"));
 // Match the Next CLI workspace cwd when loading next.config.ts.
 process.chdir(web);
 // Turbopack can repeatedly reload the shell on an HMR hash mismatch in this
@@ -277,7 +304,38 @@ function allowedHost(req) {
   return origins.some((allowed) => allowed === `http://${req.headers.host}`);
 }
 
+function wantsDocument(req) {
+  return (
+    (req.method === "GET" || req.method === "HEAD") &&
+    String(req.headers.accept ?? "").includes("text/html")
+  );
+}
+
+function denyGate(req, res) {
+  if (wantsDocument(req)) {
+    const next = encodeURIComponent(req.url ?? "/");
+    res.writeHead(302, {
+      Location: `/login?next=${next}`,
+      "Cache-Control": "no-store",
+    });
+    res.end();
+    return;
+  }
+  sendError(res, 401, "Sign in required.");
+}
+
+async function signedIn(req) {
+  return gateTokenValid(readCookie(req.headers.cookie, GATE_COOKIE));
+}
+
 const server = createServer((req, res) => {
+  handleRequest(req, res).catch((error) => {
+    console.error(error);
+    sendError(res, 500, "SherpAI request failed.");
+  });
+});
+
+async function handleRequest(req, res) {
   if (!allowedHost(req))
     return sendError(res, 403, "Use the local SherpAI URL.");
   if (!req.url?.startsWith("/") || req.url.startsWith("//")) {
@@ -288,6 +346,7 @@ const server = createServer((req, res) => {
     return sendError(res, 400, "Invalid request path.");
   }
   if (pathname.startsWith("/local-tools/")) {
+    if (!(await signedIn(req))) return denyGate(req, res);
     // Roadmate serves TanStack server functions from the same full-stack Vite
     // mount as its framework assets. Validate requests before its SSR handler.
     if (
@@ -338,19 +397,25 @@ const server = createServer((req, res) => {
     return sendError(res, 503, "The tool is starting or unavailable.");
   }
   if (!webReady) return sendError(res, 503, "SherpAI is starting.");
-  handleNext(req, res).catch((error) => {
-    console.error(error);
-    sendError(res, 500, "SherpAI request failed.");
-  });
-});
+  return handleNext(req, res);
+}
 
 // Each Vite instance uses this server for hot reload, with its own base path.
 server.prependListener("upgrade", (req, socket) => {
   if (
     !allowedHost(req) ||
     (req.headers.origin && !origins.includes(req.headers.origin))
-  )
+  ) {
     socket.destroy();
+    return;
+  }
+  const path = req.url?.split("?")[0] ?? "";
+  if (!path.startsWith("/local-tools/")) return;
+  socket.pause();
+  void signedIn(req).then((ok) => {
+    if (!ok) socket.destroy();
+    else socket.resume();
+  });
 });
 
 function packageDir(dir) {

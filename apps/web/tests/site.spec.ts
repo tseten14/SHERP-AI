@@ -169,6 +169,7 @@ test("touch layout reflows and the candidate control is usable", async ({
     isMobile: true,
     hasTouch: true,
     reducedMotion: "reduce",
+    storageState: "tests/.auth/user.json",
   });
   try {
     await page.goto("/platform");

@@ -8,6 +8,7 @@ build/
 coverage/
 playwright-report/
 test-results/
+apps/web/tests/.auth/
 .vercel/
 *.log
 .DS_Store
