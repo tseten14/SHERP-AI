@@ -439,7 +439,19 @@ export function objectLayers(): LayerSpecification[] {
       source: citySource,
       "source-layer": "objects",
       minzoom: 13,
-      filter: ["all", ["==", ["get", "class"], "buildings"], ["!=", ["get", "outline_only"], true]],
+      filter: [
+        "all",
+        ["==", ["get", "class"], "buildings"],
+        [
+          "!",
+          [
+            "any",
+            ["==", ["get", "outline_only"], true],
+            ["==", ["get", "outline_only"], "true"],
+            ["==", ["get", "outline_only"], 1],
+          ],
+        ],
+      ],
       paint: {
         "fill-extrusion-height": ["coalesce", ["get", "height_m"], 5],
         "fill-extrusion-base": ["coalesce", ["get", "base_m"], 0],

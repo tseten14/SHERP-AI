@@ -82,7 +82,7 @@ export default function NavigationApp() {
   const [surveyMode, setSurveyMode] = useState<SurveyMode>("Inspect");
   const [vertices, setVertices] = useState<Coord[]>([]);
   const [coordinate, setCoordinate] = useState<Coord | null>(null);
-  const [buildingOpacity, setBuildingOpacity] = useState(92);
+  const [buildingOpacity, setBuildingOpacity] = useState(100);
   const [terrain, setTerrain] = useState(false);
   function addVertex(at: Coord) {
     setVertices(current => {
@@ -240,15 +240,19 @@ export default function NavigationApp() {
           );
       }
     ready.setFilter("buildings", driving ? null : outsideLocalBuildings);
+    // Explore 3D uses the local inventory only; OSM extrusions overlap at the city bbox edge.
+    const showGlobalBuildings =
+      visibleCity.buildings && three && driving;
     ready.setLayoutProperty(
       "buildings",
       "visibility",
-      three && visibleCity.buildings ? "visible" : "none",
+      showGlobalBuildings ? "visible" : "none",
     );
+    const extrusionOpacity = three || driving ? 1 : buildingOpacity / 100;
     ready.setPaintProperty(
       "buildings",
       "fill-extrusion-opacity",
-      driving ? 1 : buildingOpacity / 100,
+      extrusionOpacity,
     );
     if (ready.getLayer("building-footprints")) {
       ready.setFilter(
@@ -263,7 +267,12 @@ export default function NavigationApp() {
     }
     ready.setPaintProperty("building-footprints", "fill-opacity", buildingOpacity / 100);
     ready.setPaintProperty("city-building-footprints", "fill-opacity", buildingOpacity / 100);
-    ready.setPaintProperty("city-buildings", "fill-extrusion-opacity", buildingOpacity / 100);
+    ready.setPaintProperty("city-buildings", "fill-extrusion-opacity", extrusionOpacity);
+    ready.setPaintProperty(
+      "city-buildings",
+      "fill-extrusion-vertical-gradient",
+      three,
+    );
   }, [ready, visibleCity, three, driving, buildingOpacity]);
   useEffect(() => {
     if (!ready) return;
