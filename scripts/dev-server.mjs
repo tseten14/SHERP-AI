@@ -476,7 +476,7 @@ try {
     "NDC",
     "ndc-data-explorer",
     process.execPath,
-    ["--import", "tsx", "backend/server.js"],
+    ["--watch", "--watch-preserve-output", "--import", "tsx", "backend/server.js"],
     {
       NDC_API_SOCKET: sockets.ndc,
       FRONTEND_ORIGIN: origins.join(","),

@@ -60,8 +60,18 @@ async function startServer() {
         logger.info({ event: "persistence_fallback" }, "USE_DB_FALLBACK=true — serving bundled seed data");
       }
     };
-    if (socket) app.listen(socket, onListening);
-    else app.listen(port, process.env.API_BIND_HOST || undefined, onListening);
+    if (socket) {
+      const server = app.listen(socket, onListening);
+      // Close the listener so Node removes its socket before a watch restart.
+      const close = () => {
+        server.close(() => process.exit(0));
+        server.closeAllConnections();
+      };
+      process.once("SIGTERM", close);
+      process.once("SIGINT", close);
+    } else {
+      app.listen(port, process.env.API_BIND_HOST || undefined, onListening);
+    }
   }
 }
 
