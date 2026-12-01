@@ -43,13 +43,22 @@ export function SiteHeader() {
           </nav>
         )}
         {login ? null : (
-          <form action="/api/logout" method="post">
-            <button className="sign-out" type="submit">
-              Sign out
-            </button>
-          </form>
+          <div className="header-actions">
+            <Link
+              href="/settings"
+              className="header-settings"
+              aria-current={path === "/settings" ? "page" : undefined}
+            >
+              Settings
+            </Link>
+            <form action="/api/logout" method="post">
+              <button className="sign-out" type="submit">
+                Sign out
+              </button>
+            </form>
+            <ThemeToggle />
+          </div>
         )}
-        <ThemeToggle />
       </div>
     </header>
   );

@@ -58,6 +58,22 @@
   margin-top: 0.4rem;
   gap: 1.25rem;
 }
+.header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: clamp(0.65rem, 2vw, 1.25rem);
+  margin-left: auto;
+}
+.header-settings {
+  font-size: 0.875rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.header-settings[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.45rem;
+}
 .sign-out {
   border: 0;
   background: transparent;

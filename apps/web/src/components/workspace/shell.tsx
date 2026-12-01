@@ -6,6 +6,7 @@ import Navigation from "@/app/map/client";
 import Simulation from "@/app/maps/realworld-simulation/client";
 import GamingSimulation from "@/app/maps/gaming-simulation/client";
 import { companions } from "@/lib/companion-apps";
+import Link from "next/link";
 import { ThemeToggle } from "../theme-toggle";
 import { WorkspaceSwitcher } from "../workspace-switcher";
 import { CompanionPane } from "./companion-pane";
@@ -84,7 +85,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                     : "Explore Map"}
             </span>
           )}
-          <ThemeToggle />
+          <div className="instrument-header-actions">
+            <Link href="/settings" className="instrument-settings">
+              Settings
+            </Link>
+            <ThemeToggle />
+          </div>
         </header>
         {visited.map((path) => {
           const app = companions.find((item) => item.href === path);

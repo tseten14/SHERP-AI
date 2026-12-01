@@ -12,6 +12,10 @@ export function gateCookieAttributes(secure: boolean): {
 
 export function gateTokenValid(token: string | undefined): Promise<boolean>;
 
+export function parseGateSession(
+  token: string | undefined,
+): Promise<{ username: string; expiresAt: number } | null>;
+
 export function readCookie(header: string | undefined, name: string): string;
 
 export function requestOrigin(request: { url: string; headers: Headers }): string;

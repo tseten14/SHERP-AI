@@ -63,19 +63,25 @@ export function gateCookieAttributes(secure) {
 }
 
 export async function gateTokenValid(token) {
-  if (!gateSecret() || !token) return false;
+  return Boolean(await parseGateSession(token));
+}
+
+/** @returns {{ username: string, expiresAt: number } | null} */
+export async function parseGateSession(token) {
+  if (!gateSecret() || !token) return null;
   const parts = token.split(".");
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3) return null;
   const [username, expiresAt, signature] = parts;
-  if (!/^[a-z0-9_]{3,32}$/.test(username)) return false;
-  if (!/^\d+$/.test(expiresAt) || Number(expiresAt) < Date.now()) return false;
+  if (!/^[a-z0-9_]{3,32}$/.test(username)) return null;
+  if (!/^\d+$/.test(expiresAt) || Number(expiresAt) < Date.now()) return null;
   let provided;
   try {
     provided = decodeBase64Url(signature);
   } catch {
-    return false;
+    return null;
   }
-  return safeEqual(provided, await hmac(`${username}.${expiresAt}`));
+  if (!safeEqual(provided, await hmac(`${username}.${expiresAt}`))) return null;
+  return { username, expiresAt: Number(expiresAt) };
 }
 
 export function readCookie(header, name) {

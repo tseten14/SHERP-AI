@@ -16,8 +16,22 @@ body:has(.instrument-shell) {
   gap: var(--space-12);
   padding-inline: var(--space-12);
 }
-.instrument-header .theme-toggle {
+.instrument-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
   margin-left: auto;
+}
+.instrument-settings {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: hsl(var(--sherp-dark-ink));
+  white-space: nowrap;
+}
+.instrument-settings:hover {
+  color: hsl(var(--sherp-accent));
+}
+.instrument-header .theme-toggle {
   width: 1.9rem;
   height: 1.9rem;
   color: hsl(var(--sherp-dark-ink));
