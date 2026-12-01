@@ -106,6 +106,50 @@
   line-height: 1.55;
 }
 
+.settings-prose h3,
+.settings-prose h4 {
+  margin: 1.35rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.settings-prose p,
+.settings-prose li {
+  line-height: 1.55;
+}
+
+.settings-prose ul,
+.settings-prose ol {
+  margin: 0.4rem 0 0.8rem;
+  padding-left: 1.2rem;
+}
+
+.settings-prose pre {
+  overflow: auto;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font: 0.78rem/1.45 var(--font-data);
+}
+
+.settings-table-wrap {
+  overflow-x: auto;
+  margin: 0.6rem 0 1rem;
+}
+
+.settings-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.settings-prose th,
+.settings-prose td {
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+  vertical-align: top;
+}
+
 .settings-back {
   margin-top: 2rem;
   font-size: 0.9rem;

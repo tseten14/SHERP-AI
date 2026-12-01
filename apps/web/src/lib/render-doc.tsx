@@ -1,0 +1,189 @@
+import { createElement, type ReactNode } from "react";
+
+function inline(text: string, keyPrefix: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const pattern = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let index = 0;
+  while ((match = pattern.exec(text))) {
+    if (match.index > last) {
+      nodes.push(text.slice(last, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("**")) {
+      nodes.push(
+        createElement("strong", { key: `${keyPrefix}-b${index}` }, token.slice(2, -2)),
+      );
+    } else {
+      nodes.push(
+        createElement("code", { key: `${keyPrefix}-c${index}` }, token.slice(1, -1)),
+      );
+    }
+    last = match.index + token.length;
+    index += 1;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+function table(rows: string[][], key: string) {
+  const [head, ...body] = rows;
+  return createElement(
+    "div",
+    { key, className: "settings-table-wrap" },
+    createElement(
+      "table",
+      null,
+      createElement(
+        "thead",
+        null,
+        createElement(
+          "tr",
+          null,
+          head.map((cell, index) =>
+            createElement("th", { key: index }, inline(cell, `${key}-h${index}`)),
+          ),
+        ),
+      ),
+      createElement(
+        "tbody",
+        null,
+        body.map((row, rowIndex) =>
+          createElement(
+            "tr",
+            { key: rowIndex },
+            row.map((cell, index) =>
+              createElement(
+                "td",
+                { key: index },
+                inline(cell, `${key}-r${rowIndex}c${index}`),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/** Render the two SherpAI guides. Supports the markdown those files use. */
+export function renderDoc(markdown: string): ReactNode[] {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const blocks: ReactNode[] = [];
+  let index = 0;
+
+  const pushParagraph = (text: string) => {
+    blocks.push(
+      createElement("p", { key: `p${index}` }, inline(text, `p${index}`)),
+    );
+    index += 1;
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+
+    if (line.startsWith("```")) {
+      const code: string[] = [];
+      i += 1;
+      while (i < lines.length && !lines[i].startsWith("```")) {
+        code.push(lines[i]);
+        i += 1;
+      }
+      blocks.push(
+        createElement("pre", { key: `pre${index}` }, createElement("code", null, code.join("\n"))),
+      );
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith("|")) {
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].startsWith("|")) {
+        if (!/^\|\s*-+/.test(lines[i])) {
+          rows.push(
+            lines[i]
+              .split("|")
+              .slice(1, -1)
+              .map((cell) => cell.trim()),
+          );
+        }
+        i += 1;
+      }
+      i -= 1;
+      blocks.push(table(rows, `t${index}`));
+      index += 1;
+      continue;
+    }
+
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (heading) {
+      const level = heading[1].length;
+      const tag = level === 1 ? "h2" : level === 2 ? "h3" : "h4";
+      blocks.push(
+        createElement(tag, { key: `h${index}` }, inline(heading[2], `h${index}`)),
+      );
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith("- ")) {
+      const items: string[] = [];
+      while (i < lines.length && lines[i].startsWith("- ")) {
+        items.push(lines[i].slice(2));
+        i += 1;
+      }
+      i -= 1;
+      blocks.push(
+        createElement(
+          "ul",
+          { key: `ul${index}` },
+          items.map((item, itemIndex) =>
+            createElement("li", { key: itemIndex }, inline(item, `ul${index}-${itemIndex}`)),
+          ),
+        ),
+      );
+      index += 1;
+      continue;
+    }
+
+    const numbered = /^\d+\.\s+(.*)$/.exec(line);
+    if (numbered) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\d+\.\s+/, ""));
+        i += 1;
+      }
+      i -= 1;
+      blocks.push(
+        createElement(
+          "ol",
+          { key: `ol${index}` },
+          items.map((item, itemIndex) =>
+            createElement("li", { key: itemIndex }, inline(item, `ol${index}-${itemIndex}`)),
+          ),
+        ),
+      );
+      index += 1;
+      continue;
+    }
+
+    const paragraph = [line];
+    while (
+      i + 1 < lines.length &&
+      lines[i + 1].trim() &&
+      !lines[i + 1].startsWith("#") &&
+      !lines[i + 1].startsWith("- ") &&
+      !lines[i + 1].startsWith("|") &&
+      !lines[i + 1].startsWith("```") &&
+      !/^\d+\.\s+/.test(lines[i + 1])
+    ) {
+      i += 1;
+      paragraph.push(lines[i]);
+    }
+    pushParagraph(paragraph.join(" "));
+  }
+
+  return blocks;
+}

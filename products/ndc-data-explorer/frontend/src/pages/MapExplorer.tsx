@@ -67,7 +67,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
     queryKey: ["emissions", "map", countryId, year],
     queryFn: ({ signal }) => emissionsApi.map({ gadmId: countryId }, year, signal),
     staleTime: 60 * 60 * 1000,
-    retry: 1,
+    retry: 2,
   });
 
   const previousYear = useQuery({

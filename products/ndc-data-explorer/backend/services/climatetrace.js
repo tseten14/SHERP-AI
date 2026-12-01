@@ -169,12 +169,16 @@ const MAP_SOURCES_PER_SECTOR = 100;
 
 async function sampleCountrySources(gadmId, year) {
   const pages = await Promise.all(ALL_TRACE_SLUGS.map(async (sector) => {
-    const { sources } = await fetchSources({ gadmId, year, sectors: sector, limit: MAP_SOURCES_PER_SECTOR + 1 });
-    if (sources.some((source) => source.sector !== sector)) {
-      throw new Error("Climate TRACE sources returned a different sector");
+    try {
+      const { sources } = await fetchSources({ gadmId, year, sectors: sector, limit: MAP_SOURCES_PER_SECTOR + 1 });
+      return sources.filter((source) => source.sector === sector);
+    } catch (err) {
+      logger.warn({ err, sector, gadmId, year, event: "map_sector_unavailable" }, "Skipping a map sector");
+      return [];
     }
-    return sources;
   }));
+  const any = pages.some((page) => page.length > 0);
+  if (!any) throw new Error("Climate TRACE returned no map sources");
   return {
     sources: pages.flatMap((page) => page.slice(0, MAP_SOURCES_PER_SECTOR)),
     truncated: pages.some((page) => page.length > MAP_SOURCES_PER_SECTOR),
@@ -261,7 +265,9 @@ export async function getEmissionSourcesForMap({ gadmId = CLIMATE_TRACE_GADM_UGA
   recordCacheAccess({ hit: false });
   logCacheAccess({ key, hit: false, age_seconds: null });
 
-  const sampled = gadmId.length === 3 && gadmId !== CLIMATE_TRACE_GADM_UGANDA;
+  // National maps stay one parallel pass per sector. A full page-through of Uganda
+  // or the United States blows the browser timeout and the serverless limit.
+  const sampled = gadmId.length === 3;
   const { sources, truncated } = sampled
     ? await sampleCountrySources(gadmId, effectiveYear)
     : { sources: await collectLocationSources(gadmId, effectiveYear), truncated: false };

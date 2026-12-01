@@ -13,6 +13,7 @@
 import type { IndicatorPanelEntry } from "./emissions-integration";
 import { readJson } from "./api-request";
 import { defaultInventoryRange } from "../../../shared/inventoryYears.js";
+import { ALL_TRACE_SLUGS } from "../../../config/ndcTargets.js";
 import type {
   PolicyCatalogDocumentResponse,
   PolicyPassageCorpusMetaResponse,
@@ -63,8 +64,8 @@ const BASE = resolveApiHost();
  */
 const withCredentials: Pick<RequestInit, "credentials"> = { credentials: "include" };
 
-async function getJSON<T>(path: string, init: RequestInit = {}): Promise<T> {
-  return readJson<T>(`${BASE}${path}`, init);
+async function getJSON<T>(path: string, init: RequestInit = {}, timeoutMs?: number): Promise<T> {
+  return readJson<T>(`${BASE}${path}`, init, timeoutMs ?? 30_000);
 }
 
 async function getJSONValidated<T>(path: string, schema: ZodType<T>, label: string, init: RequestInit = {}): Promise<T> {
@@ -575,6 +576,63 @@ function applyGeography(q: URLSearchParams, opts?: GeographyOpts) {
   else if (opts?.district) q.set("district", opts.district);
 }
 
+/** Used when the SherpAI API is down. Climate TRACE allows browser reads. */
+async function mapFromClimateTrace(gadmId: string, year: number, signal?: AbortSignal): Promise<EmissionsMapResponse> {
+  const pages = await Promise.all(ALL_TRACE_SLUGS.map(async (sector) => {
+    const url = new URL("https://api.climatetrace.org/v7/sources");
+    url.searchParams.set("year", String(year));
+    url.searchParams.set("gas", "co2e_100yr");
+    url.searchParams.set("gadmId", gadmId);
+    url.searchParams.set("sectors", sector);
+    url.searchParams.set("limit", "100");
+    const response = await fetch(url, { signal });
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data) ? data.filter((row) => row?.sector === sector) : [];
+  }));
+  const points: MapSourcePoint[] = [];
+  const bySector = new Map<string, number>();
+  for (const row of pages.flat()) {
+    const lat = row?.centroid?.latitude;
+    const lng = row?.centroid?.longitude;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+    const tonnes = row.emissionsQuantity;
+    const mtco2e = typeof tonnes === "number" ? tonnes / 1_000_000 : null;
+    const sector = String(row.sector);
+    if (mtco2e != null) bySector.set(sector, (bySector.get(sector) ?? 0) + mtco2e);
+    points.push({
+      id: row.id ?? null,
+      name: row.name ?? null,
+      sector,
+      subsector: row.subsector ?? null,
+      is_asset: row.sourceType != null && row.sourceType !== "gadm-aggregation",
+      lat,
+      lng,
+      mtco2e,
+    });
+  }
+  if (!points.length) throw new Error("Climate TRACE returned no mapped sources");
+  const sectors = [...bySector.entries()]
+    .map(([sector, mtco2e]) => ({ sector, mtco2e }))
+    .sort((a, b) => b.mtco2e - a.mtco2e);
+  return {
+    gadm_id: gadmId,
+    year,
+    point_count: points.length,
+    asset_count: points.filter((point) => point.is_asset).length,
+    total_mtco2e: sectors.reduce((sum, sector) => sum + sector.mtco2e, 0),
+    truncated: true,
+    sample_limit_per_sector: 100,
+    sectors,
+    points,
+    geography: "national",
+    district_name: null,
+    data_source: "Climate TRACE",
+    data_license: "Creative Commons 4.0",
+    note: "Loaded directly from Climate TRACE because the map API was unavailable.",
+  };
+}
+
 export const emissionsApi = {
   dashboard: (since?: number, to?: number, opts?: GeographyOpts, signal?: AbortSignal) => {
     const q = new URLSearchParams();
@@ -616,12 +674,17 @@ export const emissionsApi = {
     const qs = q.toString();
     return getJSON<SpatialConfidenceResponse>(`/api/v1/emissions/spatial-confidence${qs ? `?${qs}` : ""}`);
   },
-  map: (opts?: GeographyOpts, year?: number, signal?: AbortSignal) => {
+  map: async (opts?: GeographyOpts, year?: number, signal?: AbortSignal) => {
     const q = new URLSearchParams();
     applyGeography(q, opts);
     if (year != null) q.set("year", String(year));
     const qs = q.toString();
-    return getJSON<EmissionsMapResponse>(`/api/v1/emissions/map${qs ? `?${qs}` : ""}`, { signal });
+    try {
+      return await getJSON<EmissionsMapResponse>(`/api/v1/emissions/map${qs ? `?${qs}` : ""}`, { signal }, 90_000);
+    } catch (error) {
+      if (!opts?.gadmId || year == null) throw error;
+      return mapFromClimateTrace(opts.gadmId, year, signal);
+    }
   },
   translatorMetadata: (signal?: AbortSignal) => getJSON<TranslatorMetadata>("/api/v1/emissions/translator/metadata", { signal }),
   translatorDistricts: (signal?: AbortSignal) => getJSON<GeoJSON.FeatureCollection<TranslatorGeometry>>("/api/v1/emissions/translator/districts", { signal }),

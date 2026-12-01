@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Architecture
 
-- Read `docs/architecture/SHERPAI_SYSTEM_ARCHITECTURE.md` before structural edits.
+- Read `docs/SYSTEM_DESIGN.md` before structural edits.
 - `apps/web` owns the site, `/map`, and `/maps/realworld-simulation`. Companion tools stay in `products/` and load as iframes.
 - RealWorld rendering stays Three.js WebGL2. Do not add Cesium, Babylon, or a second simulation route.
 - Map roads, footprints, and the terrain grid remain the geometry used for driving and collision.

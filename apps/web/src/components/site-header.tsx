@@ -22,11 +22,10 @@ export function SiteHeader() {
       <div className="wrap header-inner">
         <Wordmark />
         {home || login ? null : (
-          <nav aria-label="Studio">
+          <nav aria-label="Primary">
             {[
               ["/work", "Work"],
               ["/insights", "Insights"],
-              ["/about", "Studio"],
             ].map(([href, name]) => (
               <Link
                 key={href}

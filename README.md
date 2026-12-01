@@ -6,10 +6,10 @@ The public site presents project methods and sources and a synthetic footprint r
 
 ## Documentation
 
-**Contributors:** start with the [code map](docs/CODEMAP.md), then the [developer guide](docs/DEVELOPER_GUIDE.md). Folder entry points: [apps/](apps/README.md), [apps/web](apps/web/README.md), [packages/](packages/README.md), [products/](products/README.md), [docs index](docs/README.md).
+- [User guide](docs/USER_GUIDE.md) explains the whole app for people using it.
+- [System design](docs/SYSTEM_DESIGN.md) explains the repository for people changing it.
 
-- [Customer overview](docs/CUSTOMER_OVERVIEW.md) explains what SherpAI does, what customers can explore today, and how a pilot could work.
-- [Developer guide](docs/DEVELOPER_GUIDE.md) covers local setup, verification, inquiries, and publication.
+Folder entry points: [apps/](apps/README.md), [apps/web](apps/web/README.md), [packages/](packages/README.md), [products/](products/README.md).
 
 ## Start the website
 

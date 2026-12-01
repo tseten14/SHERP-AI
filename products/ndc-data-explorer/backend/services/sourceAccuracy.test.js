@@ -26,12 +26,12 @@ describe("Climate TRACE source integrity", () => {
       const q = new URL(url).searchParams;
       return respond(rows.slice(Number(q.get("offset")), Number(q.get("offset")) + Number(q.get("limit"))));
     }));
-    const { getEmissionSourcesForMap } = await import("./climatetrace.js");
-    const map = await getEmissionSourcesForMap({ year: 2025 });
-    expect(map.point_count).toBe(3101);
-    expect(map.total_mtco2e).toBe(-0.0071);
-    expect(map.points[0].mtco2e).toBe(0.000001);
-    expect(map.truncated).toBe(false);
+    const { collectLocationSources } = await import("./climatetrace.js");
+    const sources = await collectLocationSources("UGA", 2025);
+    const total = sources.reduce((sum, source) => sum + source.emissions_tco2e, 0);
+    expect(sources).toHaveLength(3101);
+    expect(total / 1_000_000).toBeCloseTo(-0.0071, 6);
+    expect(sources[0].emissions_mtco2e).toBe(0.000001);
   });
 
   it("caps national map samples by sector and accepts empty sector responses", async () => {

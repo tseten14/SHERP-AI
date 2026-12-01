@@ -8,7 +8,7 @@ import { config as loadDotEnv } from "dotenv";
 loadDotEnv();
 import express from "express";
 import { createApp } from "./server/createApp.js";
-import { bootstrapDatabase, getPersistenceMode } from "../database/bootstrap.ts";
+import { bootstrapDatabase } from "../database/bootstrap.ts";
 import { logger } from "./server/logger.js";
 import { isMockMode } from "./routes/health.js";
 
@@ -38,10 +38,7 @@ async function startServer() {
     persistence = await bootstrapDatabase();
   } catch (err) {
     logger.error({ err, event: "db_bootstrap_failed" }, err.message);
-    if (process.env.USE_DB_FALLBACK !== "true") {
-      throw err;
-    }
-    persistence = getPersistenceMode();
+    persistence = { mode: "disabled", reason: "database unavailable" };
   }
 
   if (!process.env.VERCEL) {

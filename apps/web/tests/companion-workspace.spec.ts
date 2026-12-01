@@ -78,7 +78,7 @@ test("companion workspace keeps navigation on SherpAI at phone widths", async ({
 
   const policy = await page.request.get("/tools/traffic-geoai");
   const map = await page.request.get("/map");
-  const site = await page.request.get("/about");
+  const site = await page.request.get("/work");
   const workspacePolicy = policy.headers()["content-security-policy"];
   expect(workspacePolicy).toContain("frame-src");
   expect(map.headers()["content-security-policy"]).toBe(workspacePolicy);
