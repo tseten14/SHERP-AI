@@ -375,7 +375,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
   return (
     <div ref={rootRef} className="relative h-full w-full">
       {/* Header bar */}
-      <div className="absolute top-0 left-0 right-0 z-[1000] flex flex-col gap-2.5 border-b border-border bg-card px-3 py-3">
+      <div className="absolute top-0 left-0 right-0 z-[1000] flex flex-col gap-1.5 border-b border-border/80 bg-card/95 px-2 py-2 sm:px-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">
             {activeView === "streetview" && selectedPin

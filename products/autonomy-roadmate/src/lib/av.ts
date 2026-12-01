@@ -158,11 +158,71 @@ function congestionFactor(id: string, hour: number) {
   return Math.max(0.85, 1 + Math.min(1, peak) * (0.18 + random() * 0.22) - (hour < 6 ? 0.06 : 0));
 }
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0;
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
-const hash = (str: string) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
+export const hashString = (str: string) =>
+  [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
+const hash = hashString;
+
+export type TrialRecord = {
+  winnerId: string;
+  winnerSuitability: number;
+  runnerUpId: string | null;
+  gap: number;
+  top2Ids: string[];
+  normalizedWeights: RouteWeights;
+  jitteredWeights: RouteWeights;
+};
+
+export function trialSeedKey(candidates: AvRoute[], profile: ProfileId, suffix = "") {
+  return candidates.map((route) => route.id).join("") + profile + suffix;
+}
+
+export function profileBaseWeights(profile: ProfileId, weights: RouteWeights): RouteWeights {
+  return profile === "custom" ? weights : PROFILE_WEIGHTS[profile];
+}
+
+/** Deterministic weight-jitter trials shared by robustness and experimentation stats. */
+export function runWeightPerturbationTrials(
+  candidates: AvRoute[],
+  profile: ProfileId,
+  weights: RouteWeights,
+  scenario: Scenario,
+  departHour: number | undefined,
+  trials: number,
+  seedSuffix = "",
+): TrialRecord[] {
+  if (!candidates.length || trials <= 0) return [];
+  const base = profileBaseWeights(profile, weights);
+  const random = rng(hash(trialSeedKey(candidates, profile, seedSuffix)));
+  const records: TrialRecord[] = [];
+  for (let t = 0; t < trials; t++) {
+    const jittered = Object.fromEntries(
+      Object.entries(base).map(([key, value]) => [
+        key,
+        Math.max(0, value * (0.7 + random() * 0.6)),
+      ]),
+    ) as RouteWeights;
+    const ranked = scoreCandidates(candidates, "custom", jittered, scenario, departHour).filter(
+      (route) => !route.excluded,
+    );
+    const winner = ranked[0];
+    const runner = ranked[1];
+    if (!winner) continue;
+    records.push({
+      winnerId: winner.id,
+      winnerSuitability: winner.suitability,
+      runnerUpId: runner?.id ?? null,
+      gap: winner.suitability - (runner?.suitability ?? winner.suitability),
+      top2Ids: ranked.slice(0, 2).map((route) => route.id),
+      normalizedWeights: normalizeWeights(jittered),
+      jitteredWeights: jittered,
+    });
+  }
+  return records;
+}
 const SOURCES: Source[] = [
   "HD map survey",
   "Fleet telemetry",
@@ -522,24 +582,18 @@ export function robustness(
   trials = 20,
 ) {
   if (!candidates.length) return { stable: 0, trials, winnerId: null as string | null };
-  const base = profile === "custom" ? weights : PROFILE_WEIGHTS[profile];
   const winnerId =
     scoreCandidates(candidates, profile, weights, scenario).find((route) => !route.excluded)?.id ??
     null;
-  const random = rng(hash(candidates.map((route) => route.id).join("") + profile));
-  let stable = 0;
-  for (let t = 0; t < trials; t++) {
-    const jittered = Object.fromEntries(
-      Object.entries(base).map(([key, value]) => [
-        key,
-        Math.max(0, value * (0.7 + random() * 0.6)),
-      ]),
-    ) as RouteWeights;
-    if (
-      scoreCandidates(candidates, "custom", jittered, scenario).find((route) => !route.excluded)
-        ?.id === winnerId
-    )
-      stable++;
-  }
+  if (!winnerId) return { stable: 0, trials, winnerId: null };
+  const records = runWeightPerturbationTrials(
+    candidates,
+    profile,
+    weights,
+    scenario,
+    undefined,
+    trials,
+  );
+  const stable = records.filter((record) => record.winnerId === winnerId).length;
   return { stable, trials, winnerId };
 }

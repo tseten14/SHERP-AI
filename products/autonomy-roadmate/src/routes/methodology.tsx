@@ -45,8 +45,8 @@ const sections = [
     body: "Each candidate gets seven normalized features: travel time, distance, simple geometry, data confidence, freshness, conditions, and predictability. A profile weights them; weights are normalized to sum to one. Candidates not beaten on every axis by another form the Pareto frontier.",
   },
   {
-    title: "Robustness",
-    body: "The lab re-scores candidates 20 times with each weight randomly varied by ±30% using a fixed seed, and reports how often the recommendation stays first.",
+    title: "Experimentation",
+    body: "When at least two routes stay viable, the Lab runs 200 deterministic trials: profile weights jitter ±30% per trial with a fixed seed. It reports empirical win probabilities, Wilson 95% confidence intervals on the leader, a binomial test against equal chance among viable routes, bootstrap intervals on the top-two suitability gap, regression of winner score on perturbed weights, and one-at-a-time scenario sensitivity (confidence, data age, hazards, departure hour). Quality inputs remain simulated — this is decision support, not a safety guarantee.",
   },
   {
     title: "Limits",

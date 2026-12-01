@@ -227,9 +227,31 @@ const explanationSchema = z.object({
     hazards: z.number().int().min(0),
   }),
   stability: z.object({ stable: z.number(), trials: z.number() }),
+  experimentation: z
+    .object({
+      winnerId: z.string().max(4),
+      runnerUpId: z.string().max(4).nullable(),
+      wins: z.number().int().min(0),
+      trials: z.number().int().min(1),
+      winRateCi: z.object({ lower: z.number(), upper: z.number() }),
+      pValueVsEqual: z.number(),
+      gapCi: z.object({
+        point: z.number(),
+        lower: z.number().nullable(),
+        upper: z.number().nullable(),
+      }),
+    })
+    .optional(),
 });
 
 /** Reproducible explanation derived only from the supplied computed scores. */
 export const explainRoute = createServerFn({ method: "POST" })
   .inputValidator(explanationSchema)
-  .handler(({ data }) => ({ text: describeRouteRecommendation(data) }));
+  .handler(({ data }) => ({
+    text: describeRouteRecommendation({
+      profile: data.profile,
+      route: data.route,
+      stability: data.stability,
+      ...(data.experimentation ? { experimentation: data.experimentation } : {}),
+    }),
+  }));

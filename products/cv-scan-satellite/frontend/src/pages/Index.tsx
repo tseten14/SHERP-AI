@@ -1,6 +1,5 @@
-import { useState, useCallback, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
-import { MapPin, Eye, Upload, Building2, DoorOpen, ScanSearch, Boxes } from "lucide-react";
+import { useState, useCallback, useEffect, useRef, type RefObject } from "react";
+import { Upload, Building2, DoorOpen, ScanSearch, Boxes } from "lucide-react";
 import html2canvas from "html2canvas";
 import MapPanel from "@/components/MapPanel";
 import type { MapPanelHandle } from "@/components/MapPanel";
@@ -261,34 +260,37 @@ const Index = () => {
     }
   }, [isProcessing, runDetectionOnFile, API_BASE, detectionMode, detectionEngine]);
 
+  const showAnalysisPanel = comparisonActive
+    ? false
+    : Boolean(imageUrl || detectionResult || isProcessing);
+
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-background">
-
-      {/* Top bar */}
-      <header className="relative z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-3">
-        <h1 className="font-display text-lg font-semibold tracking-tight">CV Scan Satellite</h1>
-        <div className="flex items-center gap-4">
-          <StatusIndicator
-            icon={<MapPin className="h-3 w-3" />}
-            label="Location"
-            active={!!selectedPin}
+      <div className="relative z-20 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex-row">
+        {/* Map — fills available height when analysis panel is hidden */}
+        <div
+          className={`flex min-h-0 min-w-0 flex-1 flex-col border-border bg-card ${
+            showAnalysisPanel ? "border-b md:border-b-0 md:border-r" : ""
+          }`}
+        >
+          <MapToolbar
+            detectionMode={detectionMode}
+            setDetectionMode={setDetectionMode}
+            detectionEngine={detectionEngine}
+            setDetectionEngine={setDetectionEngine}
+            isProcessing={isProcessing}
+            comparisonActive={comparisonActive}
+            handleReset={handleReset}
+            handleScanMap={handleScanMap}
+            runDetectionOnFile={runDetectionOnFile}
+            fileInputRef={fileInputRef}
           />
-          <StatusIndicator
-            icon={<Eye className="h-3 w-3" />}
-            label="Detection"
-            active={!!detectionResult}
-          />
-          <div className="ml-2 hidden rounded-md border border-border/60 bg-background/30 px-2.5 py-1 text-xs font-medium text-muted-foreground sm:block">
-            {detectionMode === "satellite" ? "Building detection" : "Entrance detection"}
-          </div>
-        </div>
-      </header>
-
-      {/* Split panes */}
-      <div className="relative z-20 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-        {/* Left: Map */}
-        <div className={`w-full min-w-0 shrink-0 border-b border-border bg-card md:h-full md:flex-1 md:border-b-0 md:border-r ${comparisonActive ? "h-full" : "h-96"}`}>
-          <div className="h-full w-full">
+          {statusMessage && !showAnalysisPanel && (
+            <p role="status" className="shrink-0 border-b border-border/60 px-3 py-1.5 text-xs text-muted-foreground">
+              {statusMessage}
+            </p>
+          )}
+          <div className="min-h-0 flex-1">
             <div className="h-full w-full overflow-hidden rounded-[var(--radius)] border border-border">
               <MapPanel
                 ref={mapPanelRef}
@@ -301,138 +303,14 @@ const Index = () => {
           </div>
         </div>
 
-        {/* Right: Image analysis */}
-        <div className={`relative z-20 w-full min-w-0 shrink-0 flex-col bg-card md:min-h-0 md:w-[clamp(330px,38%,600px)] md:overflow-hidden ${comparisonActive ? "hidden" : "flex"}`}>
-          {/* Panel header — flex-wrap + min-w-0 so controls are never clipped horizontally */}
-          <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border/70 bg-card px-3 py-2.5 sm:gap-x-3 sm:px-4 sm:py-3 md:px-5">
-            <h2 className="w-full text-sm font-semibold">Image analysis</h2>
-            <div className="flex shrink-0 overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
-              <button
-                type="button"
-                onClick={() => { if (detectionMode !== "streetview") handleReset(); setDetectionMode("streetview"); }}
-                aria-pressed={detectionMode === "streetview"}
-                disabled={isProcessing}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
-                  detectionMode === "streetview"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
-              >
-                <DoorOpen className="h-3 w-3 shrink-0" />
-                Entrances
-              </button>
-              <button
-                type="button"
-                onClick={() => { if (detectionMode !== "satellite") handleReset(); setDetectionMode("satellite"); }}
-                aria-pressed={detectionMode === "satellite"}
-                disabled={isProcessing}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3 ${
-                  detectionMode === "satellite"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
-              >
-                <Building2 className="h-3 w-3 shrink-0" />
-                Buildings
-              </button>
-            </div>
-            <div className="flex shrink-0 overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
-              <button
-                type="button"
-                onClick={() => setDetectionEngine("smp")}
-                aria-pressed={detectionEngine === "smp"}
-                disabled={isProcessing}
-                title="SMP U-Net — fast custom building segmentation (satellite)"
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  detectionEngine === "smp"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
-              >
-                <Building2 className="h-3 w-3 shrink-0" />
-                SMP U-Net
-              </button>
-              <button
-                type="button"
-                onClick={() => setDetectionEngine("sam3")}
-                aria-pressed={detectionEngine === "sam3"}
-                disabled={isProcessing}
-                title="Meta SAM 3 — promptable segmentation (mask polygons)"
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  detectionEngine === "sam3"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
-              >
-                <Boxes className="h-3 w-3 shrink-0" />
-                SAM 3
-              </button>
-              <button
-                type="button"
-                onClick={() => setDetectionEngine("yolo")}
-                aria-pressed={detectionEngine === "yolo"}
-                disabled={isProcessing}
-                title="YOLO v9 (Tiny, self-trained) — door / entrance boxes (needs local yolov9t.pt)"
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  detectionEngine === "yolo"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
-              >
-                <Boxes className="h-3 w-3 shrink-0" />
-                YOLO v9
-              </button>
-              <button
-                type="button"
-                onClick={() => setDetectionEngine("yolo_world")}
-                aria-pressed={detectionEngine === "yolo_world"}
-                disabled={isProcessing}
-                title="YOLO v8-world — open-vocabulary door / entrance prompts (downloads weights on first run)"
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  detectionEngine === "yolo_world"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                } ${isProcessing ? "opacity-50 pointer-events-none" : ""}`}
-              >
-                <Boxes className="h-3 w-3 shrink-0" />
-                YOLO v8-world
-              </button>
-            </div>
-            <label
-              className={`group flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 hover:border-primary/55 sm:px-3 sm:text-xs ${
-                isProcessing ? "pointer-events-none opacity-50" : ""
-              }`}
-            >
-              <Upload className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:-translate-y-[1px]" />
-              <input
-                id="facade-file-input"
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/*"
-                disabled={isProcessing}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) runDetectionOnFile(file);
-                  e.target.value = "";
-                }}
-                className="hidden"
-              />
-              Upload image
-            </label>
-            <button
-              type="button"
-              onClick={handleScanMap}
-              disabled={isProcessing || comparisonActive}
-              className={`group flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 hover:border-primary/55 sm:px-3 sm:text-xs ${
-                isProcessing ? "pointer-events-none opacity-50" : ""
-              }`}
-            >
-              <ScanSearch className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:-translate-y-[1px]" />
-              Scan Map
-            </button>
+        {showAnalysisPanel && (
+        <div className="relative z-20 flex min-h-0 w-full min-w-0 shrink-0 flex-col bg-card md:w-[clamp(300px,36%,520px)] md:overflow-hidden">
+          <div className="shrink-0 border-b border-border/70 px-4 py-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Detection results
+            </h2>
           </div>
-
-          <div className="flex flex-1 flex-col overflow-auto">
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto">
             {statusMessage && !isProcessing && (detectionResult || !imageUrl) && (
               <p role="status" className="px-4 py-2 text-sm text-foreground">
                 {statusMessage}
@@ -477,74 +355,136 @@ const Index = () => {
               </div>
             ) : isProcessing ? (
               <div className="p-6" role="status"><h2 className="text-base font-semibold">Processing imagery</h2><p className="mt-2 text-sm text-muted-foreground">Running {engineNames[detectionEngine]} on the selected image.</p><progress className="mt-4 h-1 w-full" aria-label="Inference progress" /></div>
-            ) : (
-              <div
-                className="flex min-h-0 flex-1 flex-col items-center justify-center gap-7 p-10 text-center"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const file = e.dataTransfer.files[0];
-                  if (file?.type.startsWith("image/") && !isProcessing)
-                    runDetectionOnFile(file);
-                }}
-              >
-                <p className="font-mono text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  Upload an image
-                </p>
-                {/* Primary upload: visible native file input - most reliable */}
-                <label className="flex cursor-pointer flex-col items-center gap-3">
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/*"
-                    disabled={isProcessing}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) runDetectionOnFile(file);
-                      e.target.value = "";
-                    }}
-                    className="block w-full max-w-xs font-mono text-xs file:mr-3 file:cursor-pointer file:rounded-[var(--radius)] file:border-0 file:bg-primary file:px-4 file:py-2.5 file:font-semibold file:text-primary-foreground hover:file:bg-primary/90"
-                  />
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    Drop or paste an image
-                  </span>
-                </label>
-                <p className="font-mono text-[10px] text-muted-foreground">
-                  Click map to get coordinates
-                </p>
-              </div>
-            )}
+            ) : null}
           </div>
         </div>
+        )}
       </div>
     </div>
   );
-};
+}
 
-function StatusIndicator({
-  icon,
-  label,
-  active,
+function MapToolbar({
+  detectionMode,
+  setDetectionMode,
+  detectionEngine,
+  setDetectionEngine,
+  isProcessing,
+  comparisonActive,
+  handleReset,
+  handleScanMap,
+  runDetectionOnFile,
+  fileInputRef,
 }: {
-  icon: React.ReactNode;
-  label: string;
-  active: boolean;
+  detectionMode: DetectionMode;
+  setDetectionMode: (mode: DetectionMode) => void;
+  detectionEngine: DetectionEngineId;
+  setDetectionEngine: (id: DetectionEngineId) => void;
+  isProcessing: boolean;
+  comparisonActive: boolean;
+  handleReset: () => void;
+  handleScanMap: () => void;
+  runDetectionOnFile: (file: File) => void;
+  fileInputRef: RefObject<HTMLInputElement | null>;
 }) {
   return (
-    <div className="flex items-center gap-1.5 font-mono text-[11px]">
-      <motion.div
-        animate={{ opacity: active ? 1 : 0.3 }}
-        className={active ? "text-primary" : "text-muted-foreground"}
-      >
-        {icon}
-      </motion.div>
-      <span className={active ? "text-primary" : "text-muted-foreground"}>
-        {label}
-      </span>
-      <div
-        className={`h-1.5 w-1.5 rounded-full ${
-          active ? "bg-success" : "bg-muted-foreground/30"
+    <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border/70 bg-card/90 px-2 py-1.5 sm:px-3">
+      <div className="flex shrink-0 overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
+        <button
+          type="button"
+          onClick={() => {
+            if (detectionMode !== "streetview") handleReset();
+            setDetectionMode("streetview");
+          }}
+          aria-pressed={detectionMode === "streetview"}
+          disabled={isProcessing}
+          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2 py-1 text-xs font-medium transition-colors ${
+            detectionMode === "streetview"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+          } ${isProcessing ? "pointer-events-none opacity-50" : ""}`}
+        >
+          <DoorOpen className="h-3 w-3 shrink-0" />
+          Entrances
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (detectionMode !== "satellite") handleReset();
+            setDetectionMode("satellite");
+          }}
+          aria-pressed={detectionMode === "satellite"}
+          disabled={isProcessing}
+          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2 py-1 text-xs font-medium transition-colors ${
+            detectionMode === "satellite"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+          } ${isProcessing ? "pointer-events-none opacity-50" : ""}`}
+        >
+          <Building2 className="h-3 w-3 shrink-0" />
+          Buildings
+        </button>
+      </div>
+      <div className="flex max-w-full shrink-0 flex-wrap overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
+        {(
+          [
+            ["smp", "SMP U-Net", Building2],
+            ["sam3", "SAM 3", Boxes],
+            ["yolo", "YOLO v9", Boxes],
+            ["yolo_world", "YOLO v8-world", Boxes],
+          ] as const
+        ).map(([id, label, Icon], index) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setDetectionEngine(id)}
+            aria-pressed={detectionEngine === id}
+            disabled={isProcessing}
+            className={`flex shrink-0 items-center gap-1 whitespace-nowrap px-2 py-1 text-[11px] font-medium transition-colors ${
+              index > 0 ? "border-l border-border/70" : ""
+            } ${
+              detectionEngine === id
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            } ${isProcessing ? "pointer-events-none opacity-50" : ""}`}
+          >
+            <Icon className="h-3 w-3 shrink-0" />
+            {label}
+          </button>
+        ))}
+      </div>
+      <label
+        className={`group ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2 py-1 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 ${
+          isProcessing ? "pointer-events-none opacity-50" : ""
         }`}
-      />
+      >
+        <Upload className="h-3.5 w-3.5 shrink-0" />
+        <input
+          id="facade-file-input"
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/*"
+          disabled={isProcessing}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) runDetectionOnFile(file);
+            e.target.value = "";
+          }}
+          className="hidden"
+        />
+        Upload
+      </label>
+      <button
+        type="button"
+        onClick={handleScanMap}
+        disabled={isProcessing || comparisonActive}
+        className={`group flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2 py-1 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 ${
+          isProcessing ? "pointer-events-none opacity-50" : ""
+        }`}
+      >
+        <ScanSearch className="h-3.5 w-3.5 shrink-0" />
+        Scan Map
+      </button>
     </div>
   );
 }

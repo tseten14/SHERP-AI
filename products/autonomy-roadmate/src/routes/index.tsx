@@ -11,14 +11,12 @@ import {
   Bookmark,
   Check,
   ChevronRight,
-  CircleUserRound,
   Clock3,
   FlaskConical,
   Gauge,
   Layers3,
   Loader2,
   LocateFixed,
-  LogOut,
   MapPin,
   Navigation,
   PanelLeftClose,
@@ -48,6 +46,18 @@ import {
   type Scenario,
   type WeightKey,
 } from "@/lib/av";
+import {
+  computeExperimentationStatistics,
+  summarizeExperimentation,
+  type ExperimentationStatistics,
+} from "@/lib/experimentation-statistics";
+import {
+  ExperimentationSummaryCard,
+  RegressionCoefficientsChart,
+  ScenarioSensitivityPanel,
+  SensitivityDriversList,
+  WinRateChart,
+} from "@/components/LabExperimentCharts";
 import type { Basemap, Layer } from "@/components/AvMap";
 import { Link } from "@tanstack/react-router";
 import { Download, Keyboard, BookOpen, Printer } from "lucide-react";
@@ -55,7 +65,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AccountDialog } from "@/components/AccountDialog";
 import { PlaceSearch, type Place } from "@/components/PlaceSearch";
 import { onWorkspaceCenter } from "@/lib/workspace-center";
 import { accountsConfigured, supabase } from "@/integrations/supabase/client";
@@ -164,8 +173,7 @@ function Index() {
     [keysOpen, setKeysOpen] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [user, setUser] = useState<User | null>(null),
-    [authOpen, setAuthOpen] = useState(false);
+    [user, setUser] = useState<User | null>(null);
   const [reportPoint, setReportPoint] = useState<LatLng | null>(null),
     [picking, setPicking] = useState(false),
     [focusPoint, setFocusPoint] = useState<LatLng | null>(null),
@@ -190,12 +198,7 @@ function Index() {
   });
   useEffect(() => {
     if (!accountsConfigured) return;
-    const returningToHost =
-      import.meta.env.BASE_URL === "/local-tools/autonomy-roadmate/" &&
-      window.top === window &&
-      new URLSearchParams(window.location.search).get("return") === "workspace";
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (returningToHost && session?.user) window.location.replace("/tools/autonomy-roadmate");
       if (["INITIAL_SESSION", "SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event))
         setUser(session?.user ?? null);
     });
@@ -216,6 +219,23 @@ function Index() {
   const stability = useMemo(
     () => robustness(rawRoutes, profile, weights, scenario),
     [rawRoutes, profile, weights, scenario],
+  );
+  const experimentationStats = useMemo(
+    () =>
+      rawRoutes.length
+        ? computeExperimentationStatistics(
+            rawRoutes,
+            profile,
+            weights,
+            scenario,
+            departHour ?? undefined,
+          )
+        : null,
+    [rawRoutes, profile, weights, scenario, departHour],
+  );
+  const experimentationSummary = useMemo(
+    () => summarizeExperimentation(experimentationStats),
+    [experimentationStats],
   );
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -311,7 +331,7 @@ function Index() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["workspace"] });
   async function saveCurrent() {
     if (!user) {
-      setAuthOpen(true);
+      toast.message("Cloud save is not available without a connected account.");
       return;
     }
     setWriting(true);
@@ -372,7 +392,7 @@ function Index() {
   }
   function beginReport() {
     if (!user) {
-      setAuthOpen(true);
+      toast.message("Private road reports require a connected account.");
       return;
     }
     setPicking(true);
@@ -434,13 +454,6 @@ function Index() {
             onClick={() => setSidebarOpen((value) => !value)}
           >
             <PanelLeftClose />
-          </Button>
-          <Button
-            className="account-button"
-            onClick={() => (user ? void supabase.auth.signOut() : setAuthOpen(true))}
-          >
-            {user ? <LogOut /> : <CircleUserRound />}
-            {user ? "Sign out" : "Sign in"}
           </Button>
         </div>
       </header>
@@ -517,6 +530,8 @@ function Index() {
               departHour={departHour}
               onSelect={setSelectedId}
               stability={stability}
+              experimentationStats={experimentationStats}
+              experimentationSummary={experimentationSummary}
             />
           )}
           {tab === "scenario" && (
@@ -527,6 +542,7 @@ function Index() {
               onClear={() => setScenario(DEFAULT_SCENARIO)}
               departHour={departHour}
               setDepartHour={setDepartHour}
+              experimentationStats={experimentationStats}
             />
           )}
           {(tab === "saved" || tab === "reports") && (
@@ -536,7 +552,6 @@ function Index() {
               loading={workspace.isPending}
               assessments={workspace.data?.assessments ?? []}
               reports={workspace.data?.reports ?? []}
-              onSignIn={() => setAuthOpen(true)}
               onOpen={openSaved}
               onDelete={deleteItem}
               onFocus={setFocusPoint}
@@ -734,7 +749,6 @@ function Index() {
           </div>
         </DialogContent>
       </Dialog>
-      <AccountDialog configured={accountsConfigured} open={authOpen} onOpenChange={setAuthOpen} />
       <ComparisonBoard
         open={compareOpen}
         onOpenChange={setCompareOpen}
@@ -756,7 +770,7 @@ function Index() {
         }}
         onSave={async (name) => {
           if (!user) {
-            setAuthOpen(true);
+            toast.message("Saving routing profiles requires a connected account.");
             return;
           }
           await saveProfile({ data: { name, weights } });
@@ -1119,6 +1133,8 @@ function LabPanel({
   departHour,
   onSelect,
   stability,
+  experimentationStats,
+  experimentationSummary,
 }: {
   routes: AvRoute[];
   rawRoutes: AvRoute[];
@@ -1128,6 +1144,8 @@ function LabPanel({
   departHour: number | null;
   onSelect: (id: string) => void;
   stability: { stable: number; trials: number; winnerId: string | null };
+  experimentationStats: ExperimentationStatistics | null;
+  experimentationSummary: ReturnType<typeof summarizeExperimentation>;
 }) {
   const fastest = routes.find((route) => route.fastest),
     shortest = routes.find((route) => route.shortest),
@@ -1167,6 +1185,7 @@ function LabPanel({
             hazards: recommended.hazards.length,
           },
           stability,
+          ...(experimentationSummary ? { experimentation: experimentationSummary } : {}),
         },
       });
       setExplanation(result.text);
@@ -1233,26 +1252,35 @@ function LabPanel({
         <span className="axis-y">confidence</span>
         <span className="axis-x">faster →</span>
       </div>
-      <div className="section-label">
-        <span>Robustness</span>
-        <small>{stability.trials} trials</small>
-      </div>
-      <div className="robust-card">
-        <span>Route {stability.winnerId ?? "—"} stays on top in</span>
-        <strong>
-          {stability.stable}/{stability.trials}
-        </strong>
-        <div className="robust-bar">
-          <i style={{ width: `${(stability.stable / Math.max(1, stability.trials)) * 100}%` }} />
+      {experimentationStats ? (
+        <>
+          <div className="section-label">
+            <span>Experimentation</span>
+            <small>{experimentationStats.experimentation.trials} trials · α=0.05</small>
+          </div>
+          <ExperimentationSummaryCard stats={experimentationStats} />
+          <div className="section-label">
+            <span>Win probability</span>
+            <small>Wilson 95% CI on leader</small>
+          </div>
+          <WinRateChart stats={experimentationStats} />
+          <div className="section-label">
+            <span>Weight regression</span>
+            <small>R²={experimentationStats.regression.weightDrivers.r2?.toFixed(2) ?? "n/a"}</small>
+          </div>
+          <RegressionCoefficientsChart stats={experimentationStats} />
+          <div className="section-label">
+            <span>Sensitivity drivers</span>
+          </div>
+          <SensitivityDriversList stats={experimentationStats} />
+        </>
+      ) : (
+        <div className="empty-panel stat-empty">
+          <FlaskConical />
+          <strong>Need at least two viable routes</strong>
+          <small>Assess a trip with multiple alternatives to run experimentation statistics.</small>
         </div>
-        <small className="text-muted-foreground">
-          {stability.stable >= 16
-            ? "Stable: small changes to your priorities do not change the pick."
-            : stability.stable >= 10
-              ? "Moderately stable: close alternatives exist."
-              : "Fragile: the pick depends heavily on exact weights."}
-        </small>
-      </div>
+      )}
       <div className="section-label">
         <span>What-if</span>
         <small>another profile</small>
@@ -1368,6 +1396,7 @@ function ScenarioPanel({
   onClear,
   departHour,
   setDepartHour,
+  experimentationStats,
 }: {
   scenario: Scenario;
   setScenario: (value: Scenario) => void;
@@ -1375,6 +1404,7 @@ function ScenarioPanel({
   onClear: () => void;
   departHour: number | null;
   setDepartHour: (value: number | null) => void;
+  experimentationStats: ExperimentationStatistics | null;
 }) {
   const affected = routes.filter((route) => route.excluded || route.rankDelta).length;
   return (
@@ -1483,6 +1513,17 @@ function ScenarioPanel({
           ))}
         </div>
       )}
+      {experimentationStats ? (
+        <ScenarioSensitivityPanel
+          stats={experimentationStats}
+          scenario={scenario}
+          departHour={departHour}
+        />
+      ) : (
+        <p className="stat-empty-inline">
+          Sensitivity charts appear when at least two routes remain viable.
+        </p>
+      )}
       <Button variant="ghost" className="reset-scenario" onClick={onClear}>
         Reset simulation
       </Button>
@@ -1534,7 +1575,6 @@ function WorkspacePanel({
   loading,
   assessments,
   reports,
-  onSignIn,
   onOpen,
   onDelete,
   onFocus,
@@ -1552,7 +1592,6 @@ function WorkspacePanel({
     latitude: number;
     longitude: number;
   }[];
-  onSignIn: () => void;
   onOpen: (snapshot: unknown) => void;
   onDelete: (table: "assessments" | "road_reports", id: string) => void;
   onFocus: (point: LatLng) => void;
@@ -1567,8 +1606,11 @@ function WorkspacePanel({
       {!user ? (
         <div className="empty-panel">
           <ShieldCheck />
-          <strong>Sign in to access your private workspace</strong>
-          <Button onClick={onSignIn}>Sign in</Button>
+          <strong>Private workspace unavailable</strong>
+          <small className="text-muted-foreground">
+            Saved assessments and reports need a connected account. Use export in Lab or print
+            reports to keep results locally.
+          </small>
         </div>
       ) : loading ? (
         <RouteSkeletons />
