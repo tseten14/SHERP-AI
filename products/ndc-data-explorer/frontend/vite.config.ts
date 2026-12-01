@@ -115,6 +115,7 @@ export default defineConfig(({ mode }) => {
     setupFiles: ["./src/test/setup.ts"],
     include: [
       "src/**/*.{test,spec}.{ts,tsx}",
+      "../backend/routes/**/*.test.js",
       "../backend/services/**/*.test.js",
       "../backend/server/**/*.test.js",
       "../shared/**/*.test.js",
