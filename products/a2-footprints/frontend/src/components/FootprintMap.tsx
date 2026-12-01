@@ -834,17 +834,14 @@ function FootprintMap({
             key={`${cityGrid.progress.size_m}:${cityGrid.progress.revision}`}
             data={cityGrid}
             interactive={false}
-            filter={(cell) => cell.properties?.status !== "unscanned"}
-            style={(cell) => {
-              const status = cell?.properties?.status;
-              switch (status) {
-                case "running": return { stroke: false, fillColor: "#86efac", fillOpacity: 0.62 };
-                case "failed": return { stroke: false, fillColor: "#f87171", fillOpacity: 0.28 };
-                case "scanned":
-                case "rescanned": return { stroke: false, fillColor: "#16a34a", fillOpacity: 0.45 };
-                default: return { stroke: false, fill: false };
-              }
-            }}
+            filter={(cell) =>
+              cell.properties?.status === "running" || cell.properties?.status === "failed"
+            }
+            style={(cell) =>
+              cell?.properties?.status === "running"
+                ? { stroke: false, fillColor: "#86efac", fillOpacity: 0.62 }
+                : { stroke: false, fillColor: "#f87171", fillOpacity: 0.28 }
+            }
           />
           <GeoJSON
             key={`lines-${cityGrid.progress.size_m}:${cityGrid.progress.total}`}
