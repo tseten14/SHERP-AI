@@ -1,0 +1,65 @@
+@import "./styles.css";
+@import "./chrome.css";
+
+/* Tailwind's color utilities use HSL channels so opacity modifiers still work. */
+:root {
+  --background: var(--sherp-surface);
+  --foreground: var(--sherp-ink);
+  --card: var(--sherp-raised);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--sherp-signal);
+  --primary-foreground: var(--sherp-raised);
+  --secondary: 135 19% 91%;
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: var(--sherp-muted);
+  --accent: var(--sherp-accent);
+  --accent-foreground: var(--sherp-ink);
+  --border: var(--sherp-line);
+  --input: var(--sherp-line);
+  --ring: var(--sherp-signal);
+  --radius: var(--radius-control);
+  --sidebar-background: var(--sherp-chart);
+  --sidebar-foreground: var(--sherp-dark-ink);
+  --sidebar-primary: var(--sherp-accent);
+  --sidebar-primary-foreground: var(--sherp-ink);
+  --sidebar-accent: var(--sherp-dark-subtle);
+  --sidebar-accent-foreground: var(--sidebar-foreground);
+  --sidebar-border: var(--sherp-dark-line);
+  --sidebar-ring: var(--sherp-accent);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --background: var(--sherp-dark-surface);
+  --foreground: var(--sherp-dark-ink);
+  --card: var(--sherp-dark-raised);
+  --primary: var(--sherp-accent);
+  --primary-foreground: var(--sherp-ink);
+  --secondary: var(--sherp-dark-subtle);
+  --muted-foreground: var(--sherp-dark-muted);
+  --border: var(--sherp-dark-line);
+  --input: var(--sherp-dark-line);
+  --ring: var(--sherp-accent);
+  --color-focus: var(--color-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

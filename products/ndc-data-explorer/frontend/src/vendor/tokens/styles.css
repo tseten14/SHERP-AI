@@ -1,0 +1,60 @@
+:root {
+  color-scheme: light;
+  --sherp-surface: 51.429 25.926% 94.706%;
+  --sherp-raised: 48 100% 99.02%;
+  --sherp-ink: 174.545 33.333% 12.941%;
+  --sherp-muted: 170.526 10.857% 34.314%;
+  --sherp-signal: 173.647 85.859% 19.412%;
+  --sherp-line: 133.333 7.692% 77.059%;
+  --sherp-accent: 32.727 69.62% 69.02%;
+  --sherp-chart: 182.308 37.143% 13.725%;
+  --sherp-dark-surface: 150 22% 10%;
+  --sherp-dark-raised: 150 23% 15%;
+  --sherp-dark-subtle: 150 18% 20%;
+  --sherp-dark-line: 150 14% 34%;
+  --sherp-dark-ink: 76 38% 95%;
+  --sherp-dark-muted: 140 13% 73%;
+  --color-surface: hsl(var(--sherp-surface));
+  --color-raised: hsl(var(--sherp-raised));
+  --color-ink: hsl(var(--sherp-ink));
+  --color-muted: hsl(var(--sherp-muted));
+  --color-signal: hsl(var(--sherp-signal));
+  --color-line: hsl(var(--sherp-line));
+  --color-accent: hsl(var(--sherp-accent));
+  --color-chart: hsl(var(--sherp-chart));
+  --color-ochre: #aa6421;
+  --color-water: #89b6c0;
+  --color-vegetation: #94b39a;
+  --color-danger: #a03732;
+  --color-warning: #815014;
+  --color-focus: #936019;
+  --radius-control: 4px;
+  --font-display: "Avenir Next", "Segoe UI", sans-serif;
+  --font-body: "Avenir Next", "Segoe UI", sans-serif;
+  --font-data: "SFMono-Regular", Consolas, monospace;
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+  --space-48: 3rem;
+  --space-64: 4rem;
+  --motion-feedback: 120ms;
+  --content-width: 76rem;
+}
+
+html.dark {
+  color-scheme: dark;
+  --sherp-surface: 150 22% 10%;
+  --sherp-raised: 150 23% 15%;
+  --sherp-ink: 76 38% 95%;
+  --sherp-muted: 140 13% 73%;
+  --sherp-signal: 168 52% 68%;
+  --sherp-line: 150 14% 34%;
+  --sherp-chart: 150 24% 8%;
+  --color-ochre: #e0a15a;
+  --color-danger: #e07a74;
+  --color-warning: #e0b15a;
+  --color-focus: #e0b15a;
+}

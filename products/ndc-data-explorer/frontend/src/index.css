@@ -1,4 +1,4 @@
-@import "../../../../packages/tokens/src/companion.css";
+@import "./vendor/tokens/companion.css";
 
 /* Defines global dashboard colors, typography and reusable light and dark theme styles. */
 @tailwind base;

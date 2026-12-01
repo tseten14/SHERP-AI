@@ -8,7 +8,7 @@
     "dev:frontend": "vite --config frontend/vite.config.ts",
     "dev:servers": "concurrently -k -n web,api -c cyan,magenta \"npm run dev:frontend\" \"npm run start:api\"",
     "verify:all": "npm run verify:climatetrace && npm run verify:predictions",
-    "build": "npm run build:qlik-targets && vite build --config frontend/vite.config.ts",
+    "build": "node scripts/sync-design-tokens.mjs && npm run build:qlik-targets && vite build --config frontend/vite.config.ts",
     "build:dev": "vite build --config frontend/vite.config.ts --mode development",
     "lint": "eslint frontend backend scripts config/ndcTargets.js --config config/eslint.config.js",
     "test:e2e": "playwright test --config config/playwright.config.ts",
