@@ -1,16 +1,16 @@
 # RealWorld Simulation
 
-Reality+ starts in Drive and includes commercial vehicles, drone flight, solar dates, registered bridges and a compiled skyline. The sections below record the earlier implementation, including its former Walk mode. [Current controls, evidence and verification](reality-plus/README.md)
+Driving Simulation starts at Munger Graduate Residences and supports routed exploration by car or loaded semitrailer. Find current controls in the [user guide](USER_GUIDE.md#driving-simulation) and current implementation in the [driving architecture](architecture/REALWORLD_SIMULATION.md).
 
 The [Reality View report](project-reality/README.md) documents the Ann Arbor reconstruction, rendering profiles, matched-camera comparisons and measured graphics costs. The [RealWorld engineering report](realworld-overhaul/README.md) covers the underlying simulator, controls and data coverage. The sections below record earlier implementation checkpoints.
 
-RealWorld is a native, separate SherpAI mapping experience at `/maps/realworld-simulation`. This checkpoint covers world reconstruction, drone and pedestrian exploration, manual driving, and in-scene playback of Ann Arbor routes.
+The implementation reports below are historical checkpoints. They include former controls and modes.
 
 ## Run locally
 
-Run `npm run dev:local` from the repository root to use the laptop PostGIS instance. Open [RealWorld Simulation](http://localhost:3000/maps/realworld-simulation). In the **Workspaces** menu, select **RealWorld Simulation**. `npm run dev` uses the bundled Ann Arbor archive when `MAP_DATABASE_URL` is unset. Terrain, worldwide search, out-of-area vector tiles and routing use online providers. No database changes or credentials are required for the bundled archive.
+Run `npm run dev:local` from the repository root to use a local PostGIS instance, or `npm run dev` for the bundled Ann Arbor archive when `MAP_DATABASE_URL` is unset. Sign in and open [Driving Simulation](http://localhost:3000/maps/realworld-simulation). Terrain, worldwide search, out-of-area vector tiles and routing can use online providers. The archive itself requires no database setup.
 
-Try **University of Michigan Diag** to **Michigan Union** with the default 500 m scene. Choose Navigate, select both locations, calculate a route and start playback. The minimap can also set the destination. Use **Data & performance** to inspect the active source, height coverage and frame timing.
+Choose **Calculate route** and **Start route** to try the default Munger-to-Hadley drive. Use **Data & performance** to inspect the active source, height coverage and frame timing.
 
 ## Relationship to the original map
 

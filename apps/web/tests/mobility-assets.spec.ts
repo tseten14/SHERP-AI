@@ -73,8 +73,7 @@ test("scenario signal lamps keep their phase when population is disabled, enable
     colliders: [],
     center: [-83.74, 42.28],
   } as unknown as World;
-  const first = new AmbientTraffic(world),
-    next = new AmbientTraffic(world);
+  const first = new AmbientTraffic(world);
   function colors(lights: AmbientTraffic) {
     lights.refresh();
     const signal = lights.group.getObjectByName(
@@ -92,12 +91,12 @@ test("scenario signal lamps keep their phase when population is disabled, enable
     for (let i = 0; i < 25 * 60; i++) first.step(1 / 60);
     const changed = colors(first);
     expect(changed).toEqual([...initial].reverse());
-    next.setPopulation({ ...defaultPopulation, enabled: false }, 12);
-    next.continueFrom(first);
-    next.setPopulation(defaultPopulation, 12);
-    next.step(1 / 60);
-    expect(colors(next)).toEqual(changed);
-    expect(next.counts).toEqual({
+    const actorModels = first.group.getObjectByName("Authored street actors");
+    first.streamWorld({ ...world, center: [-83.73, 42.28] }, defaultPopulation, 12);
+    first.step(1 / 60);
+    expect(colors(first)).toEqual(changed);
+    expect(first.group.getObjectByName("Authored street actors")).toBe(actorModels);
+    expect(first.counts).toEqual({
       vehicles: 0,
       parked: 0,
       historical: 0,
@@ -105,6 +104,5 @@ test("scenario signal lamps keep their phase when population is disabled, enable
     });
   } finally {
     first.dispose();
-    next.dispose();
   }
 });

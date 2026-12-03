@@ -20,11 +20,6 @@ const nextConfig: NextConfig = {
         destination: "/work/traffic-routing",
         permanent: true,
       },
-      {
-        source: "/insights/making-climate-plans-searchable",
-        destination: "/insights/reading-energy-policy-targets",
-        permanent: true,
-      },
     ];
   },
   async headers() {

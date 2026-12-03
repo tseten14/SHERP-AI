@@ -1,5 +1,11 @@
+import { sedan, type PlayerProfile } from "./player-vehicle";
+
 /** A scripted stop on the calculated route centerline. Distances are in metres, times in seconds. */
-export function leadStopScenario(length: number, seconds: number) {
+export function leadStopScenario(
+  length: number,
+  seconds: number,
+  vehicle: PlayerProfile = sedan,
+) {
   if (
     !Number.isFinite(length) ||
     !Number.isFinite(seconds) ||
@@ -7,11 +13,14 @@ export function leadStopScenario(length: number, seconds: number) {
     seconds <= 0
   )
     return null;
-  const speed = Math.min(12, length / seconds);
+  const truck = vehicle.trailer !== null;
+  const speed = Math.min(truck ? 8 : 12, length / seconds);
   const initialGap = Math.min(30, length * 0.2);
-  const stopGap = 9; // Center-to-center spacing along the route.
+  const stopGap = truck ? 12 : 9; // Center-to-center spacing along the route.
   const responseDelay = (initialGap - stopGap) / speed;
-  const brakeTime = Math.min(3, speed / 2, (length * 0.12) / speed);
+  const brakeTime = truck
+    ? speed / (vehicle.brakes / 3)
+    : Math.min(3, speed / 2, (length * 0.12) / speed);
   const holdTime = responseDelay + 4;
   const brakeAt = (length * 0.32) / speed;
   const duration = length / speed + brakeTime + holdTime;

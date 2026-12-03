@@ -199,8 +199,10 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
   const world = page.locator(".rw-world[data-ready=true]");
   await expect(world).toBeVisible({ timeout: 30000 });
   const quality = page.getByLabel("Rendering profile");
-  if (!(await quality.isVisible()))
-    await page.getByText("Layers & graphics", { exact: true }).click();
+  await page.getByText("Layers & graphics", { exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: "2022 aerial imagery · central Ann Arbor" })
+    .check();
   for (let attempt = 0; attempt < 3; attempt++) {
     await Promise.all([
       page.waitForEvent("requestfailed", (request) =>

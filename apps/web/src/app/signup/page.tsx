@@ -2,12 +2,13 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GATE_COOKIE, gateTokenValid, safeNextPath } from "@/lib/site-gate.mjs";
+import { AccountLayout } from "@/components/account-layout";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(
   "/signup",
   "Create account",
-  "Create a SherpAI account on this computer.",
+  "Create an account for this SherpAI workspace.",
   { noIndex: true },
 );
 
@@ -23,7 +24,7 @@ export default async function SignupPage({
   const error = Array.isArray(params.error) ? params.error[0] : params.error;
   const errorText: Record<string, string> = {
     invalid: "Use 3–32 letters, numbers, or underscores.",
-    short: "Use a password of at least 8 characters.",
+    short: "Use a password with 8–200 characters.",
     mismatch: "The passwords do not match.",
     taken: "That username is already in use.",
     unavailable: "The account database is unavailable. Try again.",
@@ -31,58 +32,74 @@ export default async function SignupPage({
   };
   const message = errorText[error ?? ""];
 
-  const loginHref = next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+  const loginHref =
+    next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
 
   return (
-    <section className="wrap gate">
-      <h1>Create account</h1>
-      <p>New accounts are saved in the local database on this computer.</p>
-      {message ? (
-        <p className="gate-error" role="alert">
-          {message}
-        </p>
-      ) : null}
-      <form className="gate-form" method="post" action="/api/signup">
+    <AccountLayout
+      title="Create account"
+      description="Choose a username and password for this workspace."
+    >
+      <form className="account-form" method="post" action="/api/signup">
         <input type="hidden" name="next" value={next} />
-        <label>
-          Username
+        {message && (
+          <p className="gate-error" role="alert">
+            {message}
+          </p>
+        )}
+        <div className="account-field">
+          <label htmlFor="signup-username">Username</label>
           <input
+            id="signup-username"
             name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            aria-describedby="signup-username-hint"
             required
             minLength={3}
             maxLength={32}
             pattern="[A-Za-z0-9_]+"
             spellCheck={false}
           />
-        </label>
-        <label>
-          Password
+          <p id="signup-username-hint" className="account-hint">
+            3–32 letters, numbers, or underscores.
+          </p>
+        </div>
+        <div className="account-field">
+          <label htmlFor="signup-password">Password</label>
           <input
+            id="signup-password"
             name="password"
             type="password"
             autoComplete="new-password"
+            aria-describedby="signup-password-hint"
             required
             minLength={8}
+            maxLength={200}
           />
-        </label>
-        <label>
-          Confirm password
+          <p id="signup-password-hint" className="account-hint">
+            8–200 characters.
+          </p>
+        </div>
+        <div className="account-field">
+          <label htmlFor="signup-confirm">Confirm password</label>
           <input
+            id="signup-confirm"
             name="confirm"
             type="password"
             autoComplete="new-password"
             required
             minLength={8}
+            maxLength={200}
           />
-        </label>
-        <button className="button primary" type="submit">
+        </div>
+        <button className="account-submit" type="submit">
           Create account
         </button>
       </form>
-      <p className="gate-switch">
+      <p className="account-switch">
         Already have an account? <Link href={loginHref}>Sign in</Link>
       </p>
-    </section>
+    </AccountLayout>
   );
 }

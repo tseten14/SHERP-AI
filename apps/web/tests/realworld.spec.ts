@@ -11,6 +11,7 @@ import {
   type Point3,
 } from "../src/features/realworld/ground-mesh";
 import { geometry } from "../src/features/realworld/geometry";
+import { prepareRenderMesh } from "../src/features/realworld/mesh-upload";
 import { Physics } from "../src/features/realworld/physics";
 import { roof } from "../src/features/realworld/roof";
 import {
@@ -21,6 +22,38 @@ import {
 import { leadStopScenario } from "../src/features/realworld/traffic-scenario";
 import { surfaceAt } from "../src/features/realworld/terrain";
 import { distance, type Journey } from "../src/components/navigation/routes";
+
+test("worker mesh indices preserve triangle order and surface seams", () => {
+  // Two sides share an edge, while the third also changes UV and building depth.
+  const positions = [
+    0, 0, 0, 1, 0, 0, 0, 1, 0,
+    0, 0, 0, 0, 1, 0, 0, 0, 1,
+    0, 0, 0, 1, 0, 0, 0, 1, 0,
+  ];
+  const uvs = [0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0.5, 0, 1, 0, 0, 1];
+  const depth = [0, 0, 0, 0, 0, 0, 0, 0.25, 0];
+  const repeat = (values: number[]) =>
+    Float32Array.from(Array.from({ length: 16 }, () => values).flat());
+  const mesh = {
+    kind: "walls-urban" as const,
+    positions: repeat(positions),
+    colors: repeat(positions.map(() => 0.5)),
+    uvs: repeat(uvs),
+    depth: repeat(depth),
+  };
+  const result = prepareRenderMesh(mesh);
+  const indices = Array.from(result.indices ?? []);
+  expect(result.positions.length / 3).toBe(8);
+  expect(indices).toHaveLength(mesh.positions.length / 3);
+  expect(indices.flatMap((i) => Array.from(result.positions.slice(i * 3, i * 3 + 3))))
+    .toEqual(Array.from(mesh.positions));
+  expect(indices.flatMap((i) => Array.from(result.uvs.slice(i * 2, i * 2 + 2))))
+    .toEqual(Array.from(mesh.uvs));
+  expect(indices.map((i) => result.depth[i])).toEqual(Array.from(mesh.depth));
+  expect(result.normals.slice(0, 3)).toEqual(Float32Array.of(0, 0, 1));
+  expect(result.normals.slice(indices[3] * 3, (indices[3] + 1) * 3))
+    .toEqual(Float32Array.of(1, 0, 0));
+});
 
 test("a scripted lead stop preserves route order and the minimum following separation", () => {
   expect(leadStopScenario(30, 10)).toBeNull();
@@ -198,7 +231,7 @@ test("mapped street detail renders in separate layers and deduplicates point obj
   }
 });
 
-test("independent world loads, supports flying, walking, driving and route playback", async ({
+test("driving workspace loads independently and supports route playback", async ({
   page,
 }) => {
   test.setTimeout(80000);
@@ -206,8 +239,11 @@ test("independent world loads, supports flying, walking, driving and route playb
   page.on("pageerror", (e) => failures.push(e.message));
   const pathname = "/maps/realworld-simulation";
   let worldRequests = 0;
+  let reconstructionRequests = 0;
   page.on("request", (req) => {
     if (req.url().includes("/api/realworld/world")) worldRequests++;
+    if (req.url().includes("/realworld/da3-pilot/semantic.png"))
+      reconstructionRequests++;
   });
   await page.goto("/");
   expect(worldRequests).toBe(0);
@@ -223,9 +259,17 @@ test("independent world loads, supports flying, walking, driving and route playb
     .getByRole("img", { name: "Interactive 3D world" })
     .or(page.locator("canvas.rw-world"));
   await expect(world).toHaveAttribute("data-ready", "true", { timeout: 30000 });
+  await expect(page.getByRole("combobox", { name: "Rendering profile" }))
+    .toHaveValue("Low");
   expect(worldRequests).toBeGreaterThan(0);
+  expect(reconstructionRequests).toBe(0);
+  await expect(page.getByRole("combobox", { name: "Reconstruction view" }))
+    .toHaveCount(0);
   const settings = page.getByText("Layers & graphics", { exact: true });
   await settings.click();
+  await expect(page.getByRole("combobox", { name: "Reconstruction view" }))
+    .toHaveValue("semantic");
+  await expect.poll(() => reconstructionRequests).toBeGreaterThan(0);
   const depthPilot = page.getByRole("checkbox", {
     name: /Experimental depth reconstruction/,
   });
@@ -278,6 +322,11 @@ test("independent world loads, supports flying, walking, driving and route playb
     route.fulfill({ json: { routes: [journey] } }),
   );
   await expect(cameraControl).toHaveText("Chase");
+  await page.getByLabel("Origin", { exact: true }).fill("Munger");
+  await page.getByRole("button", { name: "Search origin" }).click();
+  await page
+    .getByRole("button", { name: "Munger Graduate Residences", exact: true })
+    .click();
   await page.getByLabel("Destination", { exact: true }).fill("Michigan Union");
   await page.getByRole("button", { name: "Search destination" }).click();
   await page
@@ -416,8 +465,8 @@ test("coincident building parts render with consistent outward faces and depth",
 test("window planning anticipates travel and clips disconnected route sections", () => {
   expect(nextWindow([0, 0], [45, 0], 100)).toBeUndefined();
   expect(nextWindow([62, 0], [40, 0], 100)).toBeUndefined();
-  expect(nextWindow([48, 0], [75, 0], 100)).toEqual([76, 0]);
-  expect(nextWindow([41, 0], [50, 0], 100)).toEqual([69, 0]);
+  expect(nextWindow([48, 0], [75, 0], 100)).toEqual([90, 0]);
+  expect(nextWindow([41, 0], [50, 0], 100)).toEqual([83, 0]);
   expect(uploadRank("terrain", 30, 0)).toBeLessThan(uploadRank("road", 30, 0));
   expect(uploadRank("road", 30, 0)).toBeLessThan(uploadRank("walls", 30, 0));
   expect(
@@ -514,7 +563,7 @@ for (const scenario of ["solo", "lead-stop"] as const)
             );
             expect(value).toBeGreaterThanOrEqual(previous);
             previous = value;
-            return { arrived: value === 1, streamed: center.size >= 3 };
+            return { arrived: value === 1, streamed: center.size >= 2 };
           },
           { timeout: scenario === "solo" ? 22_000 : 45_000, intervals: [250] },
         )

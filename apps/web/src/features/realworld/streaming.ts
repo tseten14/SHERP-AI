@@ -38,7 +38,10 @@ export function nextWindow(at: XY, ahead: XY, radius: number): XY | undefined {
       Math.max(Math.abs(nx), Math.abs(nz)) < radius * 0.78)
   )
     return;
-  return [x + (dx / length) * radius * 0.28, z + (dz / length) * radius * 0.28];
+  // Put more of the incoming window ahead of the driver, while leaving over
+  // half a window of overlap for the current vehicle and its surroundings.
+  const shift = radius * 0.42;
+  return [x + (dx / length) * shift, z + (dz / length) * shift];
 }
 
 // Clip each leg before tessellation, preserving disconnected passes through the same window.

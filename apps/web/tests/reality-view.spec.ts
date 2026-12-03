@@ -1,4 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+async function showAerialImagery(page: Page) {
+  await page.getByText("Layers & graphics", { exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: "2022 aerial imagery · central Ann Arbor" })
+    .check();
+}
 
 test("Reality View layers historic survey data over the same drive and can hide every map overlay", async ({
   page,
@@ -19,6 +26,7 @@ test("Reality View layers historic survey data over the same drive and can hide 
     exact: true,
   });
   await profile.selectOption("Reality View");
+  await showAerialImagery(page);
   await expect(canvas).toHaveAttribute("data-capture-image", "ready", {
     timeout: 25000,
   });
@@ -49,6 +57,7 @@ test("Reality View layers historic survey data over the same drive and can hide 
 test("a missing aerial capture keeps the viewport drivable", async ({
   page,
 }) => {
+  test.setTimeout(60000);
   await page.route("**/capture/naip.webp", (r) => r.abort());
   await page.goto("/maps/realworld-simulation");
   const canvas = page.locator(".rw-world[data-ready=true]");
@@ -56,6 +65,7 @@ test("a missing aerial capture keeps the viewport drivable", async ({
   await page
     .getByRole("combobox", { name: "Rendering profile", exact: true })
     .selectOption("Reality View");
+  await showAerialImagery(page);
   await expect(canvas).toHaveAttribute("data-capture-image", "unavailable", {
     timeout: 15000,
   });

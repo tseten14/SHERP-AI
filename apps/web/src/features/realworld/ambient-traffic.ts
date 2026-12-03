@@ -3,15 +3,19 @@ import { playerProfile } from "./player-vehicle";
 import {
   BoxGeometry,
   Color,
+  DynamicDrawUsage,
   Group,
   InstancedMesh,
   MeshStandardMaterial,
   MeshBasicMaterial,
+  type Frustum,
   type Raycaster,
   Object3D,
+  Sphere,
   SphereGeometry,
 } from "three";
 import { coachwork, roadWheel } from "./actor-meshes";
+import { uploadInstances } from "./instance-upload";
 import { frame, type XY } from "./geo";
 import { rideSurface } from "./ground-vehicle";
 import { playbackCorridor, type MobileObstacle } from "./mobility-contact";
@@ -42,6 +46,9 @@ const unit = new Color();
 export class AmbientTraffic {
   readonly group = new Group();
   private readonly transform = new Object3D();
+  private readonly actorBounds = new Sphere();
+  private readonly visibleActors: AmbientTraffic["actors"] = [];
+  private readonly actorHeights: number[] = [];
   private network?: TrafficNetwork;
   private playbackSpace?: ReturnType<typeof playbackCorridor>;
   private readonly box = new BoxGeometry(1, 1, 1);
@@ -135,7 +142,7 @@ export class AmbientTraffic {
     [this.shoes, 2, true],
   ] as const;
   private signals: InstancedMesh;
-  private readonly signalPositions;
+  private signalPositions: World["objects"];
   private priorAspect = "";
   private dirty = true;
   private economy = false;
@@ -152,29 +159,38 @@ export class AmbientTraffic {
   private cameraX = 0;
   private cameraZ = 0;
   private cameraY: number | undefined;
-  private readonly roads: DrivingSurface;
-  constructor(private readonly world: World) {
+  private roads: DrivingSurface;
+  constructor(private world: World) {
     this.roads = drivingSurfaces(world.roads, this.sampleGround);
     this.group.add(this.detailed.group);
-    this.signalPositions = world.objects.filter(
-      (item) =>
-        item.category === "traffic signals" && item.geometryType === "Point",
-    );
-    this.signals = new InstancedMesh(
-      this.sphere,
-      this.lensMaterial,
-      Math.max(1, this.signalPositions.length * 4),
-    );
-    this.signals.frustumCulled = false;
-    this.signals.name = "Scenario signal aspects";
-    this.group.add(this.signals);
+    this.signalPositions = this.findSignals(world);
+    this.signals = this.makeSignals();
     this.group.name = "Simulated street traffic";
     for (const [mesh, , person] of this.batches) {
       mesh.castShadow = !person && mesh !== this.lamps;
       mesh.count = 0;
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       this.group.add(mesh);
     }
+  }
+  private findSignals(world: World) {
+    return world.objects.filter(
+      (item) =>
+        item.category === "traffic signals" && item.geometryType === "Point",
+    );
+  }
+  private makeSignals() {
+    const mesh = new InstancedMesh(
+      this.sphere,
+      this.lensMaterial,
+      Math.max(1, this.signalPositions.length * 4),
+    );
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    mesh.name = "Scenario signal aspects";
+    this.group.add(mesh);
+    return mesh;
   }
   get actors() {
     if (!this.config.enabled) return [];
@@ -308,27 +324,33 @@ export class AmbientTraffic {
         this.world.parkingAreas,
         this.world.colliders,
         this.sampleGround,
+        this.world.trafficLayout,
       );
       this.network.setSeconds(this.seconds);
       this.network.reservePlayback(this.playbackSpace);
     }
     this.network?.setPopulation(config, hour, focusX, focusZ);
     this.dirty = true;
-    this.refresh(1, focusX, focusZ);
+    return this.network;
   }
-  continueFrom(previous: AmbientTraffic) {
-    this.seconds = previous.seconds;
-    if (!this.network || !previous.network) {
-      this.network?.setSeconds(this.seconds);
-      return;
+  streamWorld(world: World, config: Population, hour: number) {
+    const from = frame(this.world.center);
+    const previous = this.network;
+    this.world = world;
+    this.network = undefined;
+    this.playbackSpace = undefined;
+    this.observed = [];
+    this.roads = drivingSurfaces(world.roads, this.sampleGround);
+    this.signalPositions = this.findSignals(world);
+    this.signals.removeFromParent();
+    this.signals.dispose();
+    this.signals = this.makeSignals();
+    this.priorAspect = "";
+    const network = this.setPopulation(config, hour);
+    if (previous) {
+      const to = frame(world.center);
+      network?.continueFrom(previous, (x, z) => to.toLocal(from.toGeo(x, z)));
     }
-    const from = frame(previous.world.center),
-      to = frame(this.world.center);
-    this.network.continueFrom(previous.network, (x, z) =>
-      to.toLocal(from.toGeo(x, z)),
-    );
-    this.dirty = true;
-    this.update();
   }
   step(dt: number, ego?: MobileObstacle) {
     if (!Number.isFinite(dt) || dt <= 0) return;
@@ -347,6 +369,7 @@ export class AmbientTraffic {
     cameraZ = this.cameraZ,
     cameraY = this.cameraY,
     economy = this.economy,
+    frustum?: Frustum,
   ) {
     if (economy !== this.economy) {
       this.economy = economy;
@@ -359,16 +382,17 @@ export class AmbientTraffic {
       this.alpha === interpolation &&
       this.cameraX === cameraX &&
       this.cameraZ === cameraZ &&
-      this.cameraY === cameraY
+      this.cameraY === cameraY &&
+      !frustum
     )
       return;
     this.alpha = interpolation;
     this.cameraX = cameraX;
     this.cameraZ = cameraZ;
     this.cameraY = cameraY;
-    this.update();
+    this.update(frustum);
   }
-  private update() {
+  private update(frustum?: Frustum) {
     this.dirty = false;
     const seconds = this.seconds;
     const ns = signalAspect(seconds, 0, 1),
@@ -394,13 +418,29 @@ export class AmbientTraffic {
         }
       });
       this.signals.count = this.signalPositions.length * 4;
-      this.signals.instanceMatrix.needsUpdate = true;
-      if (this.signals.instanceColor)
-        this.signals.instanceColor.needsUpdate = true;
+      uploadInstances(this.signals);
     }
     let cars = 0,
       people = 0;
-    const actors = this.actors;
+    const actors = this.visibleActors;
+    const heights = this.actorHeights;
+    actors.length = 0;
+    heights.length = 0;
+    for (const actor of this.actors) {
+      const x = actor.priorX + (actor.x - actor.priorX) * this.alpha;
+      const z = actor.priorZ + (actor.z - actor.priorZ) * this.alpha;
+      const height =
+        this.sampleGround(x, z) + edgeDeck(actor.edge, x, z, this.sampleGround);
+      if (frustum) {
+        const pedestrian = actor.kind === "pedestrian";
+        this.actorBounds.center.set(x, height + (pedestrian ? 0.9 : 1.5), z);
+        // Include nearby off-screen casters and the whole vehicle through turns.
+        this.actorBounds.radius = pedestrian ? 4 : 7;
+        if (!frustum.intersectsSphere(this.actorBounds)) continue;
+      }
+      actors.push(actor);
+      heights.push(height);
+    }
     this.carIds.length = 0;
     this.walkerIds.length = 0;
     this.detailed.begin(
@@ -417,7 +457,8 @@ export class AmbientTraffic {
             this.cameraY - this.sampleGround(this.cameraX, this.cameraZ),
           ),
     );
-    for (const a of actors) {
+    for (let i = 0; i < actors.length; i++) {
+      const a = actors[i];
       const x = a.priorX + (a.x - a.priorX) * this.alpha,
         z = a.priorZ + (a.z - a.priorZ) * this.alpha;
       const dyaw = Math.atan2(
@@ -448,9 +489,7 @@ export class AmbientTraffic {
             ground,
             a.model ? playerProfile(a.model) : undefined,
           );
-      const y =
-        (surface?.height ?? this.sampleGround(x, z) + deck) +
-        (pedestrian ? 0.044 : 0.075);
+      const y = (surface?.height ?? heights[i]) + (pedestrian ? 0.044 : 0.075);
       const sin = Math.sin(yaw),
         cos = Math.cos(yaw);
       const pitch = surface?.pitch ?? 0,
@@ -732,8 +771,7 @@ export class AmbientTraffic {
     for (const [mesh, parts, pedestrian] of this.batches) {
       const count = parts * (pedestrian ? people : cars);
       mesh.count = count;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      uploadInstances(mesh);
     }
   }
   dispose() {

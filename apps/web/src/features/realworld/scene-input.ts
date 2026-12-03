@@ -1,24 +1,3 @@
-const controls = new Set([
-  "KeyW",
-  "KeyA",
-  "KeyS",
-  "KeyD",
-  "ArrowUp",
-  "ArrowLeft",
-  "ArrowDown",
-  "ArrowRight",
-  "Space",
-  "ShiftLeft",
-  "ShiftRight",
-  "KeyQ",
-  "KeyE",
-  "Tab",
-  "KeyR",
-  "KeyC",
-  "KeyZ",
-  "KeyX",
-]);
-
 type Actions = {
   acceptsKeys: () => boolean;
   reset: () => void;
@@ -26,13 +5,11 @@ type Actions = {
   onVisibility: () => void;
   drag: (dx: number, dy: number, pan: boolean) => void;
   zoom: (delta: number) => boolean;
-  flightKeys?: () => boolean;
 };
 
-/** Owns browser event subscriptions, pointer capture, and held movement keys. */
+/** Owns route and camera shortcuts and canvas pointer capture. */
 export class SceneInput {
   private readonly hooks = new AbortController();
-  private readonly keys = new Set<string>();
   private drag?: { x: number; y: number; id: number; pan: boolean };
   get closed() {
     return this.hooks.signal.aborted;
@@ -44,25 +21,20 @@ export class SceneInput {
       (e) => {
         if (
           !actions.acceptsKeys() ||
-          !controls.has(e.code) ||
+          (e.code !== "KeyR" && e.code !== "KeyC") ||
           e.metaKey ||
           e.ctrlKey ||
           e.altKey ||
           (e.target instanceof HTMLElement &&
-            e.target.closest("input,select,textarea,button,[contenteditable]")) ||
-          (e.code === "Tab" && !actions.flightKeys?.())
+            e.target.closest("input,select,textarea,button,[contenteditable]"))
         )
           return;
         e.preventDefault();
         if (e.code === "KeyR" && !e.repeat) actions.reset();
         if (e.code === "KeyC" && !e.repeat) actions.camera();
-        this.keys.add(e.code);
       },
       { signal },
     );
-    window.addEventListener("keyup", (e) => this.keys.delete(e.code), {
-      signal,
-    });
     window.addEventListener("blur", () => this.clear(), { signal });
     document.addEventListener(
       "visibilitychange",
@@ -115,15 +87,7 @@ export class SceneInput {
       { signal, passive: false },
     );
   }
-  has(code: string) {
-    return this.keys.has(code);
-  }
-  touch(code: string, enabled: boolean) {
-    if (enabled) this.keys.add(code);
-    else this.keys.delete(code);
-  }
   clear() {
-    this.keys.clear();
     this.drag = undefined;
   }
   close() {

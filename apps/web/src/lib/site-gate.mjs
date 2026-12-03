@@ -52,6 +52,7 @@ export async function issueGateToken(username) {
   return `${body}.${signature}`;
 }
 
+/** @returns {{httpOnly: true, sameSite: "lax", path: "/", maxAge: number, secure: boolean}} */
 export function gateCookieAttributes(secure) {
   return {
     httpOnly: true,

@@ -84,6 +84,13 @@ const profiles = new Map(
 );
 export const playerProfile = (id: PlayerClass) => profiles.get(id)!;
 export const sedan = playerProfile("sedan");
+export const loadedSemitrailer = {
+  ...playerProfile(playerChoiceClass("truck")),
+  grossTonnes: 36.287,
+  axleTonnes: 9.07,
+  axles: 5,
+};
+
 export function gearNumber(p: PlayerProfile, v: number) {
   return Math.min(
     p.speeds,

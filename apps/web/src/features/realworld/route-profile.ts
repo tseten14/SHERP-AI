@@ -1,18 +1,25 @@
 import type { Journey } from "@/components/navigation/routes";
 import { clamp, frame } from "./geo";
+import { sedan, type PlayerProfile } from "./player-vehicle";
 
 /** A simulated centreline speed profile based on geometry and the routing ETA.
  * Acceleration and turn limits are scenario parameters, not observed traffic speeds. */
-export function routeProfile(route: Journey) {
+export function routeProfile(route: Journey, vehicle: PlayerProfile = sedan) {
   const length = route.offsets.at(-1) ?? 0;
   if (!Number.isFinite(length) || length <= 0 || route.seconds <= 0)
     return null;
-  const cruise = Math.min(30, (length / route.seconds) * 1.18);
-  const acceleration = 2.2,
-    braking = 3.5;
+  const truck = vehicle.trailer !== null;
+  const cruise = Math.min(
+    truck ? vehicle.topSpeed : 30,
+    (length / route.seconds) * 1.18,
+  );
+  const acceleration = truck ? vehicle.power * 0.75 : 2.2;
+  const braking = truck ? vehicle.brakes / 3 : 3.5;
+  const lateral = truck ? 1.05 : 2.2;
   const offsets = [0],
     limits = [0];
-  const spacing = Math.max(12, length / 15000);
+  const corners: { distance: number; speed: number }[] = [];
+  const spacing = Math.max(truck ? 5 : 12, length / 15000);
   for (let i = 1; i < route.points.length; i++) {
     const span = route.offsets[i] - offsets[offsets.length - 1];
     if (span < 1e-5) continue;
@@ -34,12 +41,31 @@ export function routeProfile(route: Journey) {
       );
       if (turn > 0.03) {
         const radius = Math.min(before, after, 15) / (2 * Math.sin(turn / 2));
-        limits[limits.length - 1] = Math.min(cruise, Math.sqrt(2.2 * radius));
+        const limit = Math.min(cruise, Math.sqrt(lateral * radius));
+        limits[limits.length - 1] = limit;
+        if (truck && turn >= Math.PI / 5 && limit < cruise) {
+          corners.push({
+            distance: route.offsets[i],
+            speed: Math.min(limit, 5),
+          });
+        }
       }
     }
   }
+  if (vehicle.trailer) {
+    // Hold the corner speed until the trailer, which turns inside the tractor,
+    // has had room to clear the intersection.
+    let first = 0;
+    for (const corner of corners) {
+      while (offsets[first] < corner.distance - vehicle.wheelbase) first++;
+      const clear =
+        corner.distance + vehicle.trailer.hitchBack + vehicle.trailer.tail;
+      for (let i = first; i < offsets.length && offsets[i] <= clear; i++)
+        limits[i] = Math.min(limits[i], corner.speed);
+    }
+  }
   limits[limits.length - 1] = 0;
-  // Forward/backward limits allow the car to accelerate out of and brake into each corner.
+  // Apply the vehicle's acceleration and braking limits on both sides of each corner.
   for (let i = 1; i < limits.length; i++)
     limits[i] = Math.min(
       limits[i],

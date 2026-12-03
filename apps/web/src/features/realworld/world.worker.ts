@@ -6,11 +6,15 @@ import type { InventoryQuality } from "./validate-inventory";
 import { sceneObjects, type SceneObject } from "./scene-object";
 import { elevation, surfaceAt } from "./terrain";
 import { geometry } from "./geometry";
+import { prepareRenderMesh, type RenderMesh } from "./mesh-upload";
+import { TrafficNetwork, type TrafficLayout } from "./traffic-network";
 import { inventory, type Source } from "./sources";
 import type { Coord, Radius } from "./geo";
 
 export type WorldRequest = { center: Coord; radius: Radius; id: number };
-export type World = ReturnType<typeof geometry> & {
+export type World = Omit<ReturnType<typeof geometry>, "meshes"> & {
+  meshes: RenderMesh[];
+  trafficLayout: TrafficLayout;
   objects: SceneObject[];
   quality: InventoryQuality;
   center: Coord;
@@ -55,20 +59,30 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
     scope.postMessage({ id, progress: "Building terrain and city geometry…" });
     const features = withBuildingEvidence(data.features, evidence);
     const result = geometry(center, radius, features, ground.at, ground.origin !== null);
-    const world = {
-      ...result,
-      objects: sceneObjects(
-        features,
-        center,
-        radius,
-        (x, z) => surfaceAt(result.grid, x, z),
-        data.sourceDates,
-        new Map(
-          result.colliders.flatMap((c) =>
-            c.roofField ? [[c.roofField.sourceId, c.roofField] as const] : [],
-          ),
+    const groundAt = (x: number, z: number) => surfaceAt(result.grid, x, z);
+    const objects = sceneObjects(
+      features,
+      center,
+      radius,
+      groundAt,
+      data.sourceDates,
+      new Map(
+        result.colliders.flatMap((c) =>
+          c.roofField ? [[c.roofField.sourceId, c.roofField] as const] : [],
         ),
       ),
+    );
+    const world: World = {
+      ...result,
+      objects,
+      meshes: result.meshes.map(prepareRenderMesh),
+      trafficLayout: new TrafficNetwork(
+        result.roads,
+        objects,
+        result.parkingAreas,
+        result.colliders,
+        groundAt,
+      ).layout(),
       center,
       radius,
       source: data.source,
@@ -90,6 +104,8 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
         item.colors.buffer,
         item.uvs.buffer,
         item.depth.buffer,
+        item.normals.buffer,
+        ...(item.indices ? [item.indices.buffer] : []),
       ]),
     ]);
   } catch (error) {

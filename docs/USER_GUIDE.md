@@ -7,7 +7,7 @@ SherpAI brings together an Ann Arbor map, two simulations, and tools for reviewi
 | Where to start | What you can do there |
 | --- | --- |
 | [Home](/) | Open Explore Map, switch workspaces, or browse selected projects. |
-| [Work](/work) and [Insights](/insights) | Read case studies and articles about the methods, sources, and limits behind the work. |
+| [Work](/work) | Read case studies about project methods, sources, and limitations. |
 | [Explore Map](/map) | Search Ann Arbor, inspect mapped features, and switch between 2D and 3D. |
 | [Navigate](/map?mode=navigate) | Choose two locations and preview a route on the map. |
 | [Driving Simulation](/maps/realworld-simulation) | Follow a route in a street-level reconstruction of Ann Arbor. |
@@ -18,8 +18,8 @@ The main site includes the maps and simulations. Analysis tools open inside the 
 
 ## Access and accounts
 
-- **Sign in** with the username and password supplied for this installation. Use **Sign up** when registration is available.
-- **Settings** shows your username and when the current session expires. **Sign out** ends that session in this browser.
+- **Sign in** with your SherpAI username and password. Use **Create an account** to register on this installation. Use the password control to check what you typed before submitting.
+- **Settings** shows your username and when the current session expires. **Sign out** returns you to sign-in. Opening a protected page while signed out takes you back to that page after you sign in.
 - Export work you need to keep using the controls in the workspace. Open tabs and map positions are useful while you work and can reset when you reload.
 
 ## Explore Map and Navigate
@@ -37,9 +37,13 @@ Building heights can come from surveys, mapped tags, or estimates. Read the sour
 1. Leave those endpoints in place for a first drive, or use the route planner to search for different places.
 2. Choose a **Car** or **Truck**, select **Calculate route**, then **Start route**.
 3. Switch cameras with the control next to the speed readout. Pause, move the progress slider, or select **Restart** to revisit part of the route.
-4. Open **Traffic & Pedestrians** to change how busy the scene is. Use **Balanced** or **Low** under **Rendering profile** if movement feels uneven.
+4. Open **Traffic & Pedestrians** to change how busy the scene is. **Performance** is the default rendering profile. The simulator remembers your selection when you choose another profile.
 
-Roads and terrain come from mapped data. The app reconstructs the street scene with illustrative vehicles, building finishes, and simulated traffic and pedestrians. In some deployments, reported U-M bus positions also appear with a source label.
+The yellow guide is your selected route. Pavement details such as stop bars and crossing markings appear where supported by the mapped features. In **Truck**, the planner uses a loaded semitrailer and mapped access, clearance and weight limits. It may end on a nearby road if the destination cannot be reached by the truck. Check the route note for the remaining distance.
+
+After calculating a route, choose **Lead vehicle stop** to see a scripted braking and restart sequence. **Simulated perception** is a debug view of actor positions and mapped walls. Use **Session recorder** to capture your own drive and export a GeoJSON track.
+
+Roads and terrain come from mapped data. The app reconstructs the street scene with illustrative vehicles, building finishes, and simulated traffic and pedestrians. In some deployments, reported U-M bus positions also appear with a source label. The reconstruction and truck routing depend on available map data. Use current restrictions and posted signs for real travel.
 
 ## World Simulation
 

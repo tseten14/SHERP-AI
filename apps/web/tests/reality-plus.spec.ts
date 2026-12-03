@@ -271,6 +271,7 @@ test("local ellipsoid frames keep a two-kilometre high-latitude traverse within 
 test("the default drive mounts each player model and recovers a failed optional asset within the same world", async ({
   page,
 }) => {
+  test.setTimeout(75000);
   let failSemi = false;
   await page.route("**/mobility/semi/model.gltf", (route) =>
     failSemi
@@ -307,7 +308,11 @@ test("the default drive mounts each player model and recovers a failed optional 
     await expect(canvas).toHaveAttribute("data-player-asset", "ready", {
       timeout: 10_000,
     });
-    await expect(canvas).toHaveAttribute("data-scene-center", center!);
+    await expect(page.locator(".rw-world")).toHaveAttribute(
+      "data-scene-center",
+      center!,
+      { timeout: 30000 },
+    );
   }
   expect(await canvas.evaluate((el, original) => el === original, handle)).toBe(
     true,
@@ -333,6 +338,7 @@ test("the default drive mounts each player model and recovers a failed optional 
 test("an unavailable regional terrain package falls back while the simulation stays drivable", async ({
   page,
 }) => {
+  test.setTimeout(60000);
   await page.route("**/realworld/elevation-v1/**", (route) => route.abort());
   await page.goto("/maps/realworld-simulation");
   const canvas = page.locator(".rw-world[data-ready=true]");

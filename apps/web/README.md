@@ -66,7 +66,6 @@ Architecture notes: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md), [docs/MA
 
 - Project cards and slugs: `packages/content/src/index.ts`
 - Case study detail: `src/lib/case-studies.ts`
-- Insights list: `src/lib/insights.ts`
 - Redirects for renamed slugs: `next.config.ts`
 
 ## Static assets and data

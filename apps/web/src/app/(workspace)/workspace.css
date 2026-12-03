@@ -120,6 +120,9 @@ body:has(.instrument-shell) {
   color: var(--color-signal);
 }
 @media (max-width: 540px) {
+  .instrument-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .instrument-header {
     gap: 0.45rem;
     padding-inline: 0.4rem;
@@ -133,5 +136,9 @@ body:has(.instrument-shell) {
   .instrument-title {
     padding-left: 0.45rem;
     font-size: 0.78rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

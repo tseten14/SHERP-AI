@@ -11,7 +11,7 @@ async function chooseWorkspace(page: Page, name: string) {
     .click();
 }
 
-test("Roadmate follows NDC in both directories and switches within the same workspace", async ({
+test("Roadmate follows 3D Emission Map in both directories and switches within the same workspace", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -22,15 +22,13 @@ test("Roadmate follows NDC in both directories and switches within the same work
     /Autonomy Roadmate/,
   );
   const directory = page.locator(".directory-links");
-  const ndc = await directory.getByRole("link", { name: /NDC/ }).boundingBox();
+  const emissions = directory.getByRole("link", { name: "3D Emission Map" });
+  const emissionsCard = await emissions.boundingBox();
   const roadmate = await directory.locator(adjacent).boundingBox();
-  expect(roadmate?.x).toBe(ndc?.x);
-  expect(roadmate!.y).toBeGreaterThan(ndc!.y);
+  expect(roadmate?.y).toBe(emissionsCard?.y);
+  expect(roadmate!.x).toBeGreaterThan(emissionsCard!.x);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page
-    .locator(".directory-links")
-    .getByRole("link", { name: /NDC/ })
-    .click();
+  await emissions.click();
   const menu = page.locator(".instrument-header summary");
   await menu.click();
   const nav = page.getByRole("navigation", { name: "Project workspace" });

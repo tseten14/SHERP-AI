@@ -6,6 +6,11 @@ on:
 jobs:
   web:
     runs-on: ubuntu-latest
+    env:
+      INQUIRY_MODE: test
+      MAP_ENABLE_CV: "0"
+      MAP_RECORD_RUNS: "0"
+      NEXT_PUBLIC_ANALYSIS_TOOLS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,7 +19,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Configure loopback test accounts
+        run: |
+          password="$(openssl rand -hex 24)"
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$password"
+          echo "::add-mask::$secret"
+          {
+            echo "SHERPAI_GATE_USER=ci_browser"
+            echo "SHERPAI_GATE_PASSWORD=$password"
+            echo "SHERPAI_GATE_SECRET=$secret"
+            echo "SHERPAI_ACCOUNTS_DB=$RUNNER_TEMP/accounts.sqlite"
+          } >> "$GITHUB_ENV"
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      - run: npm run test:e2e
+      - run: npm run test:e2e --workspace=@sherpai/web -- --workers=2 --retries=1

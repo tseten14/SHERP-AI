@@ -365,8 +365,7 @@ export function geometry(
     park = new Color("#586c42"),
     water = new Color("#285b6c");
   const pavement = new Color("#737578"),
-    sidewalk = new Color("#a6a49a"),
-    stripe = new Color("#dec16b");
+    sidewalk = new Color("#a6a49a");
   const get = (kind: Kind, [x, z]: XY) => {
     const key = [kind, Math.floor(x / 180), Math.floor(z / 180)].join("/");
     let entry = batches.get(key);
@@ -741,12 +740,14 @@ export function geometry(
             for (let lane = 1; lane < lanes; lane++) {
               // Lane counts are mapped; width, separator position and paint are schematic.
               const centerline = !oneway && lane === division;
+              // Reserve yellow lines in the Ann Arbor viewport for route guidance.
+              if (centerline && inAnnArbor) continue;
               const marking = offsetLine(points, width * (lane / lanes - 0.5));
               ribbon(
                 marking,
                 centerline ? 0.16 : 0.13,
                 (pt) => surface(pt) + 0.022,
-                centerline && inAnnArbor ? stripe : crossStripe,
+                crossStripe,
                 (at) => get("marking", at),
                 !centerline,
                 deck ? tri : lanePaint,

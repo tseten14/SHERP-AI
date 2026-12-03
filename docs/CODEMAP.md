@@ -39,10 +39,11 @@ SherpAI/
 | `/` | Homepage, project gallery | `apps/web/src/app/page.tsx`, `packages/content`, `project-plates.tsx` |
 | `/work`, `/work/[slug]` | Case studies | `app/work/`, `lib/case-studies.ts`, `packages/content` |
 | `/capabilities`, `/approach`, `/about` | Studio pages | Matching files under `app/*/page.tsx` |
-| `/insights`, `/insights/[slug]` | Articles | `app/insights/`, `lib/insights.ts` |
 | `/platform` | Synthetic footprint review demo | `app/platform/` (noindex) |
+| `/login`, `/signup`, `/settings` | Account entry and settings guides | `app/login/`, `app/signup/`, `app/settings/`, `components/account-layout.tsx` |
 | `/map` | Ann Arbor MapLibre experience | `app/map/page.tsx`, `components/navigation/*` |
-| `/maps/realworld-simulation` | 3D world | `app/maps/realworld-simulation/`, `features/realworld/*` |
+| `/maps/realworld-simulation` | Ann Arbor Driving Simulation | `app/maps/realworld-simulation/`, `features/realworld/*` |
+| `/maps/gaming-simulation` | Separate World Simulation | `app/(workspace)/maps/gaming-simulation/`, `public/gaming-simulation/` |
 | `/tools/[tool]` | Companion workspace (iframe) | `app/tools/[tool]/page.tsx`, `lib/companion-apps.ts` |
 
 ### Map API routes (`apps/web/src/app/api/map/`)
@@ -52,7 +53,7 @@ SherpAI/
 | `city/` | City inventory search and metadata |
 | `city/tiles/[z]/[x]/[y]` | Building MVT tiles |
 | `city/cv/`, `city/runs/` | CV and drive-run records when enabled |
-| `route/` | Valhalla routing proxy for Navigate mode |
+| `route/` | Valhalla routing proxy for Navigate and Driving Simulation, including truck costing |
 | `analysis/` | Lab analysis helpers |
 
 ### RealWorld API (`apps/web/src/app/api/realworld/`)

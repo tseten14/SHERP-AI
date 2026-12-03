@@ -1,5 +1,7 @@
 import type { Quality } from "./render";
 
+export const defaultProfile: Quality = "Low";
+
 const key = "sherpai.realworld.graphics";
 const profiles: Quality[] = [
   "Low",
@@ -11,14 +13,14 @@ const profiles: Quality[] = [
 ];
 
 export function initialProfile(recovering: boolean): Quality {
-  if (recovering) return "Balanced";
+  if (recovering) return defaultProfile;
   try {
     const stored = localStorage.getItem(key) as Quality;
     if (profiles.includes(stored)) return stored;
   } catch {
     /* Private browsing may disable preference storage. */
   }
-  return "Balanced";
+  return defaultProfile;
 }
 
 export function saveProfile(profile: Quality) {

@@ -23,41 +23,37 @@ export function SiteHeader() {
         <Wordmark />
         {home || login ? null : (
           <nav aria-label="Primary">
-            {[
-              ["/work", "Work"],
-              ["/insights", "Insights"],
-            ].map(([href, name]) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={
-                  path === href || path.startsWith(href + "/")
-                    ? "page"
-                    : undefined
-                }
-              >
-                {name}
-              </Link>
-            ))}
+            <Link
+              href="/work"
+              aria-current={
+                path === "/work" || path.startsWith("/work/")
+                  ? "page"
+                  : undefined
+              }
+            >
+              Work
+            </Link>
           </nav>
         )}
-        {login ? null : (
-          <div className="header-actions">
-            <Link
-              href="/settings"
-              className="header-settings"
-              aria-current={path === "/settings" ? "page" : undefined}
-            >
-              Settings
-            </Link>
-            <form action="/api/logout" method="post">
-              <button className="sign-out" type="submit">
-                Sign out
-              </button>
-            </form>
-            <ThemeToggle />
-          </div>
-        )}
+        <div className="header-actions">
+          {!login && (
+            <>
+              <Link
+                href="/settings"
+                className="header-settings"
+                aria-current={path === "/settings" ? "page" : undefined}
+              >
+                Settings
+              </Link>
+              <form action="/api/logout" method="post">
+                <button className="sign-out" type="submit">
+                  Sign out
+                </button>
+              </form>
+            </>
+          )}
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

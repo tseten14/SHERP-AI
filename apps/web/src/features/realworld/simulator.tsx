@@ -3,9 +3,9 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
-  type PointerEvent,
 } from "react";
 import {
   distance,
@@ -19,18 +19,18 @@ import {
   annArbor,
   campus,
   radii,
-  type Mode,
   type Radius,
   type Coord,
 } from "./geo";
-import { initialProfile, saveProfile } from "./render-preference";
+import { defaultProfile, initialProfile, saveProfile } from "./render-preference";
 import { RealityControls, CameraRigControls } from "./reality-controls";
 import { PlaceLabels } from "./place-labels";
-import type { ScenePlace, ScreenPlace } from "./places";
+import { defaultRoutePlaces, type ScenePlace, type ScreenPlace } from "./places";
 import { Minimap } from "./minimap";
 import { validationLayers, type ValidationLayer } from "./spatial-diagnostics";
 import { VehicleAudio } from "./vehicle-audio";
 import {
+  loadedSemitrailer,
   playerChoiceClass,
   playerVehicles,
   type PlayerChoice,
@@ -52,27 +52,9 @@ import { PopulationControls } from "./population-controls";
 import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
-const start: Place = {
-  // Thompson Street frontage, clear of the East Madison intersection.
-  at: [-83.743153, 42.27467],
-  name: "Munger Graduate Residences",
-};
-const destination: Place = {
-  at: [-83.73279, 42.27817],
-  name: "Hadley Family Recreation & Well-Being Center",
-};
-type ManualMode = "Drone" | "Drive";
-const movementRates = [0.5, 1, 1.5, 2];
-const guide: Record<Mode, string> = {
-  Overview: "Drag to orbit · scroll to zoom · shift-drag to pan",
-  Drone:
-    "WASD fly · drag to aim · Space climbs · Tab descends · C camera · Shift boost",
-  Walk: "WASD to walk · drag to look · Shift to run · Space to jump",
-  Drive:
-    "W/S to accelerate or reverse · A/D to steer · Space to brake · R to reset",
-  Navigate:
-    "Choose a vehicle, a start, and a destination. The route follows mapped roads.",
-};
+const [start, destination] = defaultRoutePlaces;
+const routeGuide =
+  "Choose a vehicle, a start, and a destination. The route follows mapped roads.";
 const none: Coord[] = [];
 const radiusLabel = (value: number) =>
   value < 1000 ? value + " m" : value / 1000 + " km";
@@ -200,16 +182,12 @@ function SimulationDesk({
   const [perception, setPerception] = useState(false);
   const [population, setPopulation] = useState(defaultPopulation);
   const [labelsOn, setLabelsOn] = useState(true);
-  const [waypoints, setWaypoints] = useState<Coord[]>([]);
-  const [editingPlan, setEditingPlan] = useState(false);
-  const [planStarted, setPlanStarted] = useState(false);
   const [object, setObject] = useState<SceneObject>();
   const [inspect, setInspect] = useState(false);
   const pointerStart = useRef<[number, number] | null>(null);
   const session = useSessionTrace();
   const capture = session.capture;
   const [leadStop, setLeadStop] = useState(false);
-  const [trajectory, setTrajectory] = useState(false);
   const shell = useRef<HTMLElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Explorer | null>(null),
@@ -239,8 +217,7 @@ function SimulationDesk({
   const [location, setLocation] = useState(initial.location),
     [activeName, setActiveName] = useState(initial.location.name);
   const [radius, setRadius] = useState<Radius>(initial.radius);
-  const [mode] = useState<Mode>("Navigate");
-  const [graphics, setGraphics] = useState<Quality>("Balanced"),
+  const [graphics, setGraphics] = useState<Quality>(defaultProfile),
     [details, setDetails] = useState(true);
   const [layers, setLayers] = useState(defaultLayers);
   const [experimentalGround, setExperimentalGround] = useState(false);
@@ -269,18 +246,17 @@ function SimulationDesk({
     [routeNote, setRouteNote] = useState("");
   const [playing, setPlaying] = useState(false),
     [rate, setRate] = useState(1);
-  const [movementSpeed, setMovementSpeed] = useState<
-    Record<ManualMode, number>
-  >({ Drone: 1, Drive: 1 });
+  const [graphicsPanelOpen, setGraphicsPanelOpen] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   useEffect(() => {
     const sync = () =>
       audio.current?.setActive(
-        audioOn && active && !paused && mode === "Drive" && !document.hidden,
+        audioOn && active && !paused && !document.hidden,
       );
     sync();
     document.addEventListener("visibilitychange", sync);
     return () => document.removeEventListener("visibilitychange", sync);
-  }, [active, audioOn, paused, mode]);
+  }, [active, audioOn, paused]);
   useEffect(() => {
     if (audioOn && hud?.vehicle)
       audio.current?.update(
@@ -290,9 +266,11 @@ function SimulationDesk({
         weather === "rain",
       );
   }, [audioOn, hud, vehicleId, weather]);
-  const motion = mode === "Drone" || mode === "Drive";
-  const movementRate = motion ? movementSpeed[mode] : 1;
   const trip = routes[choice];
+  const truckArrivalOffset =
+    vehicleId === "truck" && trip && to
+      ? Math.round(distance(trip.points.at(-1)!, to.at))
+      : 0;
   const sceneName = useRef(initial.location.name);
 
   useEffect(() => {
@@ -435,7 +413,7 @@ function SimulationDesk({
     engine.current?.setActive(active);
   }, [active]);
   useEffect(() => {
-    engine.current?.settings(graphics, details, false);
+    engine.current?.settings(graphics, details);
   }, [graphics, details]);
   useEffect(() => {
     engine.current?.setEnvironment(
@@ -450,7 +428,8 @@ function SimulationDesk({
   }, [vehicleId]);
   useEffect(() => {
     engine.current?.setSceneOverlays(overlays);
-  }, [overlays]);
+    engine.current?.setLabelsEnabled(labelsOn && overlays);
+  }, [labelsOn, overlays]);
   useEffect(() => {
     engine.current?.setCameraRig(rigHeight, rigAngle);
   }, [rigHeight, rigAngle]);
@@ -495,17 +474,11 @@ function SimulationDesk({
     engine.current?.setStreetDetail(detailedStreet);
   }, [detailedStreet, world]);
   useEffect(() => {
-    engine.current?.setMode(mode);
-  }, [mode]);
-  useEffect(() => {
     engine.current?.setJourney(trip, leadStop);
   }, [trip, leadStop]);
   useEffect(() => {
     engine.current?.setPlayback(playing, rate);
   }, [playing, rate]);
-  useEffect(() => {
-    engine.current?.setMovementRate(movementRate);
-  }, [movementRate]);
 
   function generate(p: Place, range = radius) {
     if (!worker.current) return;
@@ -513,9 +486,6 @@ function SimulationDesk({
     setStreamStatus("");
     session.finish();
     session.setReplay(false);
-    setWaypoints([]);
-    setEditingPlan(false);
-    setPlanStarted(false);
     setObject(undefined);
     setLocation(p);
     setSelected(undefined);
@@ -598,7 +568,7 @@ function SimulationDesk({
       setRoutes(options);
       setRouteNote(
         vehicleId === "truck"
-          ? "Truck route uses bridge clearance, length and weight limits from mapped roads."
+          ? "Truck route uses mapped access, clearance and weight limits."
           : "",
       );
     } catch (e) {
@@ -607,20 +577,106 @@ function SimulationDesk({
     }
   }
 
-  function touch(
-    event: PointerEvent<HTMLButtonElement>,
-    code: string,
-    enabled: boolean,
-  ) {
-    if (enabled) event.currentTarget.setPointerCapture(event.pointerId);
-    engine.current?.touch(code, enabled);
-  }
-
-  const flightRoute = planStarted
-    ? waypoints.slice(
-        Math.max(0, waypoints.length - (hud?.waypointsRemaining ?? 0)),
-      )
-    : waypoints;
+  const sceneReady = !!world;
+  const scenarioControls = useMemo(
+    () => sceneReady && (
+      <details className="rw-card rw-settings rw-scenario" open>
+        <summary>Scenario controls</summary>
+        <div>
+          <label className="rw-select-row">
+            Weather
+            <select
+              aria-label="Weather"
+              value={weather}
+              onChange={(e) => setWeather(e.target.value as typeof weather)}
+            >
+              {["clear", "overcast", "rain", "snow"].map((k) => (
+                <option key={k} value={k}>
+                  {k[0].toUpperCase() + k.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="rw-field">
+            <span className="rw-timeline-label">
+              <span>Local solar time</span>
+              <output>
+                {String(Math.floor(hour)).padStart(2, "0")}:
+                {String(Math.floor((hour % 1) * 60)).padStart(2, "0")}
+              </output>
+            </span>
+            <input
+              className="rw-timeline"
+              aria-label="Time of day"
+              type="range"
+              min="0"
+              max="23.99"
+              step="0.01"
+              value={hour}
+              onChange={(e) => setHour(e.target.valueAsNumber)}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={daylightCycle}
+              onChange={(e) => setDaylightCycle(e.target.checked)}
+            />{" "}
+            Advance daylight at 60×
+          </label>
+          <PopulationControls value={population} update={setPopulation} />
+          <label>
+            <input
+              type="checkbox"
+              checked={perception}
+              disabled={!overlays}
+              onChange={(e) => setPerception(e.target.checked)}
+            />{" "}
+            Simulated perception
+          </label>
+          {["Cinematic", "Chase"].includes(camera) && (
+            <CameraRigControls
+              height={rigHeight}
+              angle={rigAngle}
+              setHeight={setRigHeight}
+              setAngle={setRigAngle}
+            />
+          )}
+          {perception && overlays && (
+            <small>
+              Actor boxes show scenario positions. Lines project two seconds
+              of motion. Range returns sample mapped building walls within
+              40 m.
+            </small>
+          )}
+          <label className="rw-select-row">
+            Camera
+            <select
+              aria-label="Camera"
+              value={camera}
+              onChange={(e) => engine.current?.setCamera(e.target.value)}
+            >
+              {["Chase", "Overhead", "Driver view", "Cinematic", "Free orbit"].map(
+                (name) => <option key={name}>{name}</option>,
+              )}
+            </select>
+          </label>
+        </div>
+      </details>
+    ),
+    [
+      sceneReady,
+      weather,
+      hour,
+      daylightCycle,
+      population,
+      perception,
+      overlays,
+      camera,
+      rigHeight,
+      rigAngle,
+    ],
+  );
   const fraction = hud?.progress ?? 0;
   const timeline = hud?.timeline ?? 0;
   const duration = hud?.duration || trip?.seconds || 0;
@@ -732,16 +788,8 @@ function SimulationDesk({
         data-capture-points={
           realityProfile(graphics) ? hud?.capture?.points : undefined
         }
-        data-player-model={
-          mode === "Drive" || mode === "Navigate"
-            ? hud?.vehicle?.model
-            : undefined
-        }
-        data-player-asset={
-          mode === "Drive" || mode === "Navigate"
-            ? hud?.vehicle?.asset
-            : undefined
-        }
+        data-player-model={hud?.vehicle?.model}
+        data-player-asset={hud?.vehicle?.asset}
         data-ready={!!world}
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
@@ -783,9 +831,6 @@ function SimulationDesk({
             disabled={!world || fatal}
             onClick={() => {
               engine.current?.reset();
-              setWaypoints([]);
-              setEditingPlan(false);
-              setPlanStarted(false);
               setPlaying(false);
             }}
           >
@@ -952,171 +997,7 @@ function SimulationDesk({
           )}
         </section>
 
-        {world && (
-          <details className="rw-card rw-settings rw-scenario" open>
-            <summary>Scenario controls</summary>
-            <div>
-              <label className="rw-select-row">
-                Weather
-                <select
-                  aria-label="Weather"
-                  value={weather}
-                  onChange={(e) => setWeather(e.target.value as typeof weather)}
-                >
-                  {["clear", "overcast", "rain", "snow"].map((k) => (
-                    <option key={k} value={k}>
-                      {k[0].toUpperCase() + k.slice(1)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="rw-field">
-                <span className="rw-timeline-label">
-                  <span>Local solar time</span>
-                  <output>
-                    {String(Math.floor(hour)).padStart(2, "0")}:
-                    {String(Math.floor((hour % 1) * 60)).padStart(2, "0")}
-                  </output>
-                </span>
-                <input
-                  className="rw-timeline"
-                  aria-label="Time of day"
-                  type="range"
-                  min="0"
-                  max="23.99"
-                  step="0.01"
-                  value={hour}
-                  onChange={(e) => setHour(e.target.valueAsNumber)}
-                />
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={daylightCycle}
-                  onChange={(e) => setDaylightCycle(e.target.checked)}
-                />{" "}
-                Advance daylight at 60×
-              </label>
-              <PopulationControls value={population} update={setPopulation} />
-              <label>
-                <input
-                  type="checkbox"
-                  checked={perception}
-                  disabled={!overlays}
-                  onChange={(e) => setPerception(e.target.checked)}
-                />{" "}
-                Simulated perception
-              </label>
-              {(mode === "Drive" || mode === "Navigate") &&
-                ["Cinematic", "Chase"].includes(camera) && (
-                  <CameraRigControls
-                    height={rigHeight}
-                    angle={rigAngle}
-                    setHeight={setRigHeight}
-                    setAngle={setRigAngle}
-                  />
-                )}
-              {perception && overlays && (
-                <small>
-                  Actor boxes show scenario positions. Lines project two seconds
-                  of motion. Range returns sample mapped building walls within
-                  40 m.
-                </small>
-              )}
-              {mode !== "Walk" && mode !== "Overview" && (
-                <label className="rw-select-row">
-                  Camera
-                  <select
-                    aria-label="Camera"
-                    value={camera}
-                    onChange={(e) => engine.current?.setCamera(e.target.value)}
-                  >
-                    {(mode === "Drone"
-                      ? ["Follow", "Pilot view"]
-                      : [
-                          "Chase",
-                          "Overhead",
-                          "Driver view",
-                          "Cinematic",
-                          "Free orbit",
-                        ]
-                    ).map((name) => (
-                      <option key={name}>{name}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
-          </details>
-        )}
-        {world && mode === "Drone" && (
-          <section className="rw-card rw-flight" aria-label="Flight plan">
-            <h2>Flight plan</h2>
-            <div className="rw-playback">
-              <button onClick={() => engine.current?.takeoffDrone()}>
-                Take off
-              </button>
-              <button onClick={() => engine.current?.landDrone()}>Land</button>
-            </div>
-            <button
-              aria-pressed={editingPlan}
-              onClick={() => {
-                if (!editingPlan) {
-                  engine.current?.setFlightPlan([]);
-                  setPlanStarted(false);
-                  setWaypoints([]);
-                }
-                setEditingPlan(!editingPlan);
-              }}
-            >
-              {editingPlan ? "Finish waypoint entry" : "Plot waypoints"}
-            </button>
-            {editingPlan && (
-              <small>
-                Click the minimap to add stops, or enter a place or longitude,
-                latitude.
-              </small>
-            )}
-            {editingPlan && (
-              <LocationSearch
-                label="Add flight waypoint"
-                onPick={(p) => setWaypoints((points) => [...points, p.at])}
-              />
-            )}
-            {!!waypoints.length && (
-              <>
-                <small>
-                  {planStarted
-                    ? (hud?.waypointsRemaining ?? waypoints.length)
-                    : waypoints.length}{" "}
-                  waypoints {planStarted ? "remaining" : "planned"}
-                </small>
-                <div className="rw-playback">
-                  <button
-                    disabled={paused}
-                    onClick={() => {
-                      engine.current?.setFlightPlan(waypoints);
-                      setEditingPlan(false);
-                      setPlanStarted(true);
-                    }}
-                  >
-                    Fly plan
-                  </button>
-                  <button
-                    onClick={() => {
-                      engine.current?.setFlightPlan([]);
-                      setWaypoints([]);
-                      setEditingPlan(false);
-                      setPlanStarted(false);
-                    }}
-                  >
-                    Clear plan
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
-        )}
+        {scenarioControls}
         {world && (
           <section className="rw-card rw-navigation" aria-label="Route planner">
             <h2>Route planner</h2>
@@ -1142,6 +1023,13 @@ function SimulationDesk({
                 ))}
               </select>
             </label>
+            {vehicleId === "truck" && (
+              <small>
+                Loaded semitrailer · {loadedSemitrailer.length} m long ·{" "}
+                {loadedSemitrailer.height} m high ·{" "}
+                {loadedSemitrailer.grossTonnes.toFixed(1)} t
+              </small>
+            )}
             <label>
               <input
                 type="checkbox"
@@ -1171,6 +1059,12 @@ function SimulationDesk({
               Calculate route
             </button>
             {routeNote && <small role="status">{routeNote}</small>}
+            {truckArrivalOffset > 20 && (
+              <small>
+                Truck route ends {truckArrivalOffset} m from the destination on
+                a mapped road.
+              </small>
+            )}
             {trip && (
               <>
                 {routes.length > 1 && (
@@ -1312,135 +1206,126 @@ function SimulationDesk({
           </section>
         )}
 
-        <details className="rw-card rw-settings">
+        <details
+          className="rw-card rw-settings"
+          onToggle={(e) => setGraphicsPanelOpen(e.currentTarget.open)}
+        >
           <summary>Layers &amp; graphics</summary>
-          <div>
-            {mode === "Drive" && (
+          {graphicsPanelOpen && (
+            <div>
+              {Object.entries(layers).map(([key, enabled]) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    onChange={(e) =>
+                      setLayers({ ...layers, [key]: e.target.checked })
+                    }
+                  />{" "}
+                  {key === "imagery"
+                    ? "2022 aerial imagery · central Ann Arbor"
+                    : (streetLayers[key as StreetLayer] ?? key)}
+                  {world && Object.hasOwn(streetLayers, key) && (
+                    <small aria-hidden="true">
+                      ({world.streetCounts[key as StreetLayer]})
+                    </small>
+                  )}
+                </label>
+              ))}
               <label>
                 <input
                   type="checkbox"
-                  checked={trajectory}
-                  onChange={(e) => setTrajectory(e.target.checked)}
-                />
-                Project 3 s of motion on the minimap
+                  checked={experimentalGround}
+                  onChange={(e) => setExperimentalGround(e.target.checked)}
+                />{" "}
+                Experimental depth reconstruction
                 <small>
-                  Constant speed and steering. Excludes collisions and other
-                  vehicles.
+                  {experimentalStatus === "withheld"
+                    ? "Cached depth and SAM 3 classes stay in Reconstruction view. The relative sheet is not drawn on the mapped road."
+                    : experimentalStatus === "missing"
+                      ? "No cached Ann Arbor pilot mesh. The original simulation is unchanged."
+                      : "Off. The Main Street photograph has relative depth and no compass heading, so its mesh stays out of the road."}
                 </small>
               </label>
-            )}
-            {Object.entries(layers).map(([key, enabled]) => (
-              <label key={key}>
+              <label>
                 <input
                   type="checkbox"
-                  checked={enabled}
-                  onChange={(e) =>
-                    setLayers({ ...layers, [key]: e.target.checked })
-                  }
+                  checked={detailedStreet}
+                  onChange={(e) => setDetailedStreet(e.target.checked)}
                 />{" "}
-                {key === "imagery"
-                  ? "2022 aerial imagery · central Ann Arbor"
-                  : (streetLayers[key as StreetLayer] ?? key)}
-                {world && Object.hasOwn(streetLayers, key) && (
-                  <small aria-hidden="true">
-                    ({world.streetCounts[key as StreetLayer]})
-                  </small>
-                )}
-              </label>
-            ))}
-            <label>
-              <input
-                type="checkbox"
-                checked={experimentalGround}
-                onChange={(e) => setExperimentalGround(e.target.checked)}
-              />{" "}
-              Experimental depth reconstruction
-              <small>
-                {experimentalStatus === "withheld"
-                  ? "Cached depth and SAM 3 classes stay in Reconstruction view. The relative sheet is not drawn on the mapped road."
-                  : experimentalStatus === "missing"
-                    ? "No cached Ann Arbor pilot mesh. The original simulation is unchanged."
-                    : "Off. The Main Street photograph has relative depth and no compass heading, so its mesh stays out of the road."}
-              </small>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={detailedStreet}
-                onChange={(e) => setDetailedStreet(e.target.checked)}
-              />{" "}
-              Detailed asphalt
-              <small>
-                Shows the aggregate texture. Off restores the flatter reference
-                pavement. Mapped curbs and gutters stay in either view.
-              </small>
-            </label>
-            <label className="rw-select-row">
-              Reconstruction view
-              <select
-                value={reconstructionView}
-                onChange={(e) =>
-                  setReconstructionView(
-                    e.target.value as
-                      | "off"
-                      | "depth"
-                      | "points"
-                      | "confidence"
-                      | "semantic"
-                      | "florence",
-                  )
-                }
-              >
-                <option value="off">Hidden</option>
-                <option value="depth">Depth</option>
-                <option value="points">Point cloud</option>
-                <option value="confidence">Confidence</option>
-                <option value="semantic">Semantic classes</option>
-                <option value="florence">Florence-2 notes</option>
-              </select>
-            </label>
-            {reconstructionView === "florence" ? (
-              <FlorenceNotes />
-            ) : reconstructionView !== "off" ? (
-              <figure className="rw-diagnostic">
-                <img
-                  src={`/realworld/da3-pilot/${reconstructionView}.png`}
-                  alt={
-                    reconstructionView === "depth"
-                      ? "Relative depth of the Main Street photograph. Near pavement is darker."
-                      : reconstructionView === "points"
-                        ? "Point cloud from the same photograph, in the camera frame."
-                        : reconstructionView === "semantic"
-                          ? "SAM 3 classes for the same photograph. Cars and people are marked for removal from permanent geometry."
-                          : "Model confidence for the same photograph."
-                  }
-                />
+                Detailed asphalt
                 <small>
-                  DA3-BASE, one photograph at 42.27964, -83.74851. Relative
-                  depth 0.24 to 4.24, median 0.95. Not metres, and not placed
-                  on the street. Frame time stays in Data &amp; performance.
+                  Shows the aggregate texture. Off restores the flatter reference
+                  pavement. Mapped curbs and gutters stay in either view.
                 </small>
-              </figure>
-            ) : null}
-            <label>
-              <input
-                type="checkbox"
-                checked={details}
-                onChange={(e) => setDetails(e.target.checked)}
-              />{" "}
-              Facade textures and estimated markings
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={labelsOn}
-                onChange={(e) => setLabelsOn(e.target.checked)}
-              />{" "}
-              Scene labels
-            </label>
-          </div>
+              </label>
+              <label className="rw-select-row">
+                Reconstruction view
+                <select
+                  value={reconstructionView}
+                  onChange={(e) =>
+                    setReconstructionView(
+                      e.target.value as
+                        | "off"
+                        | "depth"
+                        | "points"
+                        | "confidence"
+                        | "semantic"
+                        | "florence",
+                    )
+                  }
+                >
+                  <option value="off">Hidden</option>
+                  <option value="depth">Depth</option>
+                  <option value="points">Point cloud</option>
+                  <option value="confidence">Confidence</option>
+                  <option value="semantic">Semantic classes</option>
+                  <option value="florence">Florence-2 notes</option>
+                </select>
+              </label>
+              {reconstructionView === "florence" ? (
+                <FlorenceNotes />
+              ) : reconstructionView !== "off" ? (
+                <figure className="rw-diagnostic">
+                  <img
+                    src={`/realworld/da3-pilot/${reconstructionView}.png`}
+                    alt={
+                      reconstructionView === "depth"
+                        ? "Relative depth of the Main Street photograph. Near pavement is darker."
+                        : reconstructionView === "points"
+                          ? "Point cloud from the same photograph, in the camera frame."
+                          : reconstructionView === "semantic"
+                            ? "SAM 3 classes for the same photograph. Cars and people are marked for removal from permanent geometry."
+                            : "Model confidence for the same photograph."
+                    }
+                  />
+                  <small>
+                    DA3-BASE, one photograph at 42.27964, -83.74851. Relative
+                    depth 0.24 to 4.24, median 0.95. Not metres, and not placed
+                    on the street. Frame time stays in Data &amp; performance.
+                  </small>
+                </figure>
+              ) : null}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={details}
+                  onChange={(e) => setDetails(e.target.checked)}
+                />{" "}
+                Facade textures and estimated markings
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={labelsOn}
+                  onChange={(e) => setLabelsOn(e.target.checked)}
+                />{" "}
+                Scene labels
+              </label>
+            </div>
+          )}
         </details>
-        {world && <SessionTrace session={session} mode={mode} />}
+        {world && <SessionTrace session={session} mode="Navigate" />}
       </aside>
 
       {(message || fault) && (
@@ -1484,24 +1369,12 @@ function SimulationDesk({
 
       {world && overlays && (
         <div className="rw-right">
-          {mode !== "Overview" && hud && (
+          {hud && (
             <div className="rw-card rw-meters">
               <div>
                 <strong>{Math.round(hud.kmh)}</strong>
                 <span>km/h</span>
               </div>
-              {mode === "Drive" && hud.vehicle && (
-                <div>
-                  <strong>{hud.vehicle.gear}</strong>
-                  <span>gear</span>
-                </div>
-              )}
-              {mode === "Drone" && (
-                <div>
-                  <strong>{Math.round(hud.agl)}</strong>
-                  <span>m above ground</span>
-                </div>
-              )}
               <div>
                 <strong>{Math.round(hud.heading) % 360}°</strong>
                 <span>heading</span>
@@ -1510,53 +1383,15 @@ function SimulationDesk({
                 <strong>{Math.round(hud.distanceM)}</strong>
                 <span>m travelled</span>
               </div>
-              {mode === "Drive" && hud.vehicle?.speedLimitKmh && (
-                <div>
-                  <strong>{Math.round(hud.vehicle.speedLimitKmh)}</strong>
-                  <span>km/h limit</span>
-                </div>
-              )}
-              {mode === "Drone" && (
-                <div>
-                  <strong>{hud.verticalSpeed.toFixed(1)}</strong>
-                  <span>m/s vertical</span>
-                </div>
-              )}
-              {motion && (
-                <label className="rw-movement-speed">
-                  Speed
-                  <select
-                    aria-label="Movement speed"
-                    value={movementRate}
-                    onChange={(event) => {
-                      const value = Number(event.target.value);
-                      setMovementSpeed((current) => ({
-                        ...current,
-                        [mode]: value,
-                      }));
-                    }}
-                  >
-                    {movementRates.map((value) => (
-                      <option key={value} value={value}>
-                        {value}×
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {(mode === "Drive" ||
-                mode === "Navigate" ||
-                mode === "Drone") && (
-                <button
-                  onClick={() => engine.current?.cycleCamera()}
-                  title="Change camera (C)"
-                >
-                  {camera}
-                </button>
-              )}
+              <button
+                onClick={() => engine.current?.cycleCamera()}
+                title="Change camera (C)"
+              >
+                {camera}
+              </button>
             </div>
           )}
-          {streamStatus && mode !== "Overview" && (
+          {streamStatus && (
             <div className="rw-card rw-edge" role="status">
               <small>{streamStatus}</small>
             </div>
@@ -1564,53 +1399,15 @@ function SimulationDesk({
           <Minimap
             world={world}
             position={hud}
-            trajectory={mode === "Drive" && trajectory}
-            route={mode === "Drone" ? flightRoute : (trip?.points ?? none)}
+            route={trip?.points ?? none}
             recording={session.track}
             replayIndex={session.index}
             onPlace={pickPlace}
             recenter={() => engine.current?.recenter()}
-            pick={
-              mode === "Navigate"
-                ? (at) =>
-                    changeEndpoint({ at, name: "Minimap destination" }, false)
-                : mode === "Drone" && editingPlan
-                  ? (at) => setWaypoints((points) => [...points, at])
-                  : undefined
+            pick={(at) =>
+              changeEndpoint({ at, name: "Minimap destination" }, false)
             }
           />
-        </div>
-      )}
-
-      {world && motion && (
-        <div className="rw-touch" aria-label="Touch movement controls">
-          {(mode === "Drone"
-            ? [
-                ["KeyW", "↑"],
-                ["KeyA", "←"],
-                ["KeyS", "↓"],
-                ["KeyD", "→"],
-                ["Space", "Climb"],
-                ["Tab", "Descend"],
-              ]
-            : [
-                ["KeyW", "↑"],
-                ["KeyA", "←"],
-                ["KeyS", "↓"],
-                ["KeyD", "→"],
-                ["Space", "Brake"],
-              ]
-          ).map(([code, text]) => (
-            <button
-              key={code}
-              onPointerDown={(e) => touch(e, code, true)}
-              onPointerUp={(e) => touch(e, code, false)}
-              onPointerCancel={(e) => touch(e, code, false)}
-              onLostPointerCapture={(e) => touch(e, code, false)}
-            >
-              {text}
-            </button>
-          ))}
         </div>
       )}
 
@@ -1639,196 +1436,201 @@ function SimulationDesk({
               : "Traffic off"}
           </span>
         )}
-        <p className="rw-guide">{guide[mode]}</p>
+        <p className="rw-guide">{routeGuide}</p>
       </div>
 
-      <details className="rw-card rw-credits">
+      <details
+        className="rw-card rw-credits"
+        onToggle={(e) => setDiagnosticsOpen(e.currentTarget.open)}
+      >
         <summary>Data &amp; performance</summary>
-        <div>
-          {world && (
-            <label className="rw-select-row">
-              Spatial validation
-              <select
-                aria-label="Spatial validation"
-                disabled={!overlays}
-                value={validation}
-                onChange={(e) =>
-                  setValidation(e.target.value as ValidationLayer)
-                }
-              >
-                {validationLayers.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          {world && validation === "Surveyed bridge profiles" && (
-            <p>
-              {world.roads.filter((r) => r.deckProfile).length} surveyed bridge
-              spans in this window. USGS Washtenaw 2016 lidar, with estimated
-              approaches.
-            </p>
-          )}
-          {world && hud && (
-            <p aria-label="Population data source">
-              {population.enabled
-                ? hud.population.observed
-                  ? "Mixed coverage · U-M Magic Bus and simulated traffic"
-                  : hud.population.historical
-                    ? "Historical traffic counts · synthetic positions"
-                    : "Synthetic traffic"
-                : "Ambient traffic off"}
-              {" · "}
-              {hud.population.vehicles} simulated vehicles (
-              {hud.population.parked} parked)
-              {" · "}
-              {hud.population.pedestrians} synthetic pedestrians ·{" "}
-              {hud.population.observed} observed buses.
-              {hud.population.feed === "unavailable" &&
-                " Bus feed unavailable."}
-              {hud.population.lastUpdate !== null &&
-                ` Last successful bus update ${new Date(hud.population.lastUpdate).toLocaleTimeString()} (${hud.population.age} s ago).`}
-              {hud.population.historical > 0 &&
-                " Road weights use MDOT 2025 annual daily counts, retrieved Nov 29, 2026."}{" "}
-              <a href="/realworld/mobility/SOURCES.md">
-                Actor models and licenses
-              </a>
-            </p>
-          )}
-          {world && (
-            <p>
-              {dataLabel[world.source]} ·{" "}
-              {world.elevationSource ??
-                (world.originElevation === null
-                  ? "Flat ground fallback"
-                  : "Terrain Tiles elevation")}
-              {world.truncated ? " · Inventory capped" : ""}
-              {world.missing ? " · Some map tiles unavailable" : ""}
-              {world.quality.rejected > 0 &&
-                ` · ${world.quality.rejected} invalid records excluded`}
-              {world.quality.duplicates > 0 &&
-                ` · ${world.quality.duplicates} duplicate records removed`}
-            </p>
-          )}
-          {world && (
-            <p>
-              {world.signs.length} mapped façade names ·{" "}
-              {world.counts.pavedJunctions} paved junctions ·{" "}
-              {world.counts.mappedHeights} tagged heights ·{" "}
-              {world.counts.lidarHeights} lidar-derived ·{" "}
-              {world.counts.estimatedHeights} estimated or unspecified
-            </p>
-          )}
-          {realityProfile(graphics) && hud?.capture && (
-            <div className="rw-capture-info">
-              <strong>Historical survey coverage</strong>
+        {diagnosticsOpen && (
+          <div>
+            {world && (
+              <label className="rw-select-row">
+                Spatial validation
+                <select
+                  aria-label="Spatial validation"
+                  disabled={!overlays}
+                  value={validation}
+                  onChange={(e) =>
+                    setValidation(e.target.value as ValidationLayer)
+                  }
+                >
+                  {validationLayers.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {world && validation === "Surveyed bridge profiles" && (
               <p>
-                <a href="/realworld/REALITY_ASSETS.md">
-                  Rendering assets and licenses
+                {world.roads.filter((r) => r.deckProfile).length} surveyed bridge
+                spans in this window. USGS Washtenaw 2016 lidar, with estimated
+                approaches.
+              </p>
+            )}
+            {world && hud && (
+              <p aria-label="Population data source">
+                {population.enabled
+                  ? hud.population.observed
+                    ? "Mixed coverage · U-M Magic Bus and simulated traffic"
+                    : hud.population.historical
+                      ? "Historical traffic counts · synthetic positions"
+                      : "Synthetic traffic"
+                  : "Ambient traffic off"}
+                {" · "}
+                {hud.population.vehicles} simulated vehicles (
+                {hud.population.parked} parked)
+                {" · "}
+                {hud.population.pedestrians} synthetic pedestrians ·{" "}
+                {hud.population.observed} observed buses.
+                {hud.population.feed === "unavailable" &&
+                  " Bus feed unavailable."}
+                {hud.population.lastUpdate !== null &&
+                  ` Last successful bus update ${new Date(hud.population.lastUpdate).toLocaleTimeString()} (${hud.population.age} s ago).`}
+                {hud.population.historical > 0 &&
+                  " Road weights use MDOT 2025 annual daily counts, retrieved Nov 29, 2026."}{" "}
+                <a href="/realworld/mobility/SOURCES.md">
+                  Actor models and licenses
                 </a>
               </p>
-              {hud.capture.coverage === "outside" ? (
+            )}
+            {world && (
+              <p>
+                {dataLabel[world.source]} ·{" "}
+                {world.elevationSource ??
+                  (world.originElevation === null
+                    ? "Flat ground fallback"
+                    : "Terrain Tiles elevation")}
+                {world.truncated ? " · Inventory capped" : ""}
+                {world.missing ? " · Some map tiles unavailable" : ""}
+                {world.quality.rejected > 0 &&
+                  ` · ${world.quality.rejected} invalid records excluded`}
+                {world.quality.duplicates > 0 &&
+                  ` · ${world.quality.duplicates} duplicate records removed`}
+              </p>
+            )}
+            {world && (
+              <p>
+                {world.signs.length} mapped façade names ·{" "}
+                {world.counts.pavedJunctions} paved junctions ·{" "}
+                {world.counts.mappedHeights} tagged heights ·{" "}
+                {world.counts.lidarHeights} lidar-derived ·{" "}
+                {world.counts.estimatedHeights} estimated or unspecified
+              </p>
+            )}
+            {realityProfile(graphics) && hud?.capture && (
+              <div className="rw-capture-info">
+                <strong>Historical survey coverage</strong>
                 <p>
-                  This scene is outside the Ann Arbor capture. Buildings and
-                  vegetation use mapped geometry and illustrative materials.
+                  <a href="/realworld/REALITY_ASSETS.md">
+                    Rendering assets and licenses
+                  </a>
                 </p>
-              ) : (
-                <>
+                {hud.capture.coverage === "outside" ? (
                   <p>
-                    {hud.capture.coverage === "partial"
-                      ? "Partial scene coverage"
-                      : "Within the capture footprint"}{" "}
-                    · USDA aerial imagery {hud.capture.imagery} · USGS roof
-                    slopes {hud.capture.slope}
+                    This scene is outside the Ann Arbor capture. Buildings and
+                    vegetation use mapped geometry and illustrative materials.
                   </p>
-                  <p>
-                    {hud.capture.points.toLocaleString()} canopy samples on{" "}
-                    {hud.capture.trees.toLocaleString()} matched trees. Other
-                    trees use illustrative crowns.
-                  </p>
-                  {hud.capture.imagery === "unavailable" && (
-                    <small>
-                      The aerial image could not load. Switch rendering profiles
-                      to retry.
-                    </small>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-          {hud && (
+                ) : (
+                  <>
+                    <p>
+                      {hud.capture.coverage === "partial"
+                        ? "Partial scene coverage"
+                        : "Within the capture footprint"}{" "}
+                      · USDA aerial imagery {hud.capture.imagery} · USGS roof
+                      slopes {hud.capture.slope}
+                    </p>
+                    <p>
+                      {hud.capture.points.toLocaleString()} canopy samples on{" "}
+                      {hud.capture.trees.toLocaleString()} matched trees. Other
+                      trees use illustrative crowns.
+                    </p>
+                    {hud.capture.imagery === "unavailable" && (
+                      <small>
+                        The aerial image could not load. Switch rendering profiles
+                        to retry.
+                      </small>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {hud && (
+              <p>
+                {Math.round(hud.fps)} fps · p95 {hud.p95.toFixed(1)} ms · median{" "}
+                {hud.medianMs.toFixed(1)} ms · p99 {hud.p99.toFixed(1)} ms · 1%
+                low {hud.lowFps.toFixed(1)} fps · {hud.stepMs.toFixed(2)} ms
+                dynamics per drawn frame · {hud.drawCalls} draws ·{" "}
+                {hud.triangles.toLocaleString()} triangles · {hud.objects} GPU
+                geometries · {hud.textures} GPU textures
+                {graphics === "Reality+" &&
+                  ` · ${hud.skyline.buildings} distant buildings in ${hud.skyline.loaded} chunks · ${hud.skyline.pending} requests · ${hud.skyline.cached} cached`}
+                {hud.vehicle &&
+                  ` · ${hud.vehicle.model} model ${hud.vehicle.asset} · ${hud.vehicle.surface} · grade ${hud.vehicle.gradePercent.toFixed(1)}%`}
+                {hud.vehicle?.trailerAngle != null &&
+                  ` · articulation ${Math.round(hud.vehicle.trailerAngle)}°`}
+              </p>
+            )}
+            {world && (
+              <p>
+                {world.places
+                  .filter((item) => item.kind !== "street")
+                  .length.toLocaleString()}{" "}
+                named places and buildings ·{" "}
+                {world.places.filter((item) => item.kind === "street").length}{" "}
+                street label anchors
+              </p>
+            )}
+            {world && (
+              <p>
+                {Math.round(elapsed)} ms scene ready ·{" "}
+                {Math.round(world.acquireMs)} ms data · {Math.round(world.meshMs)}{" "}
+                ms worker mesh
+              </p>
+            )}
             <p>
-              {Math.round(hud.fps)} fps · p95 {hud.p95.toFixed(1)} ms · median{" "}
-              {hud.medianMs.toFixed(1)} ms · p99 {hud.p99.toFixed(1)} ms · 1%
-              low {hud.lowFps.toFixed(1)} fps · {hud.stepMs.toFixed(2)} ms
-              dynamics per drawn frame · {hud.drawCalls} draws ·{" "}
-              {hud.triangles.toLocaleString()} triangles · {hud.objects} GPU
-              geometries · {hud.textures} GPU textures
-              {graphics === "Reality+" &&
-                ` · ${hud.skyline.buildings} distant buildings in ${hud.skyline.loaded} chunks · ${hud.skyline.pending} requests · ${hud.skyline.cached} cached`}
-              {hud.vehicle &&
-                ` · ${hud.vehicle.model} model ${hud.vehicle.asset} · ${hud.vehicle.surface} · grade ${hud.vehicle.gradePercent.toFixed(1)}%`}
-              {hud.vehicle?.trailerAngle != null &&
-                ` · articulation ${Math.round(hud.vehicle.trailerAngle)}°`}
-            </p>
-          )}
-          {world && (
-            <p>
-              {world.places
-                .filter((item) => item.kind !== "street")
-                .length.toLocaleString()}{" "}
-              named places and buildings ·{" "}
-              {world.places.filter((item) => item.kind === "street").length}{" "}
-              street label anchors
-            </p>
-          )}
-          {world && (
-            <p>
-              {Math.round(elapsed)} ms scene ready ·{" "}
-              {Math.round(world.acquireMs)} ms data · {Math.round(world.meshMs)}{" "}
-              ms worker mesh
-            </p>
-          )}
-          <p>
-            <a href="https://www.openstreetmap.org/copyright">
-              OpenStreetMap contributors
-            </a>{" "}
-            · <a href="https://openfreemap.org/">OpenFreeMap</a> ·{" "}
-            <a href="https://openmaptiles.org/">OpenMapTiles</a> ·{" "}
-            <a href="https://registry.opendata.aws/terrain-tiles/">
-              AWS Terrain Tiles
-            </a>
-          </p>
-          {world?.source !== "openfreemap" && (
-            <p>
-              <a href="https://data.a2gov.org/city-of-ann-arbor/street-trees">
-                Ann Arbor trees
+              <a href="https://www.openstreetmap.org/copyright">
+                OpenStreetMap contributors
               </a>{" "}
-              ·{" "}
-              <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>
+              · <a href="https://openfreemap.org/">OpenFreeMap</a> ·{" "}
+              <a href="https://openmaptiles.org/">OpenMapTiles</a> ·{" "}
+              <a href="https://registry.opendata.aws/terrain-tiles/">
+                AWS Terrain Tiles
+              </a>
             </p>
-          )}
-          <p>
-            <a href="/realworld/capture/campus-facades-license.txt">
-              Campus façade photography · w_lemay, CC BY-SA 2.0
-            </a>
-            . Weather, daylight, road users, signal timing and perception
-            overlays are simulated.{" "}
-            <a href="https://polyhaven.com/a/asphalt_04">Poly Haven asphalt</a>{" "}
-            (CC0). Central Ann Arbor imagery is a historical{" "}
-            <a href="https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer">
-              USDA NAIP 2022
-            </a>{" "}
-            aerial photograph.
-          </p>
-          <p>
-            Façades, sign designs and street markings are illustrative. Signs
-            use mapped names. Mapped objects use recorded locations.{" "}
-            <a href="/realworld/OPEN_GEO_WORLD_LICENSE.txt">
-              OpenGeoWorld license
-            </a>
-          </p>
-        </div>
+            {world?.source !== "openfreemap" && (
+              <p>
+                <a href="https://data.a2gov.org/city-of-ann-arbor/street-trees">
+                  Ann Arbor trees
+                </a>{" "}
+                ·{" "}
+                <a href="https://www.usgs.gov/3d-elevation-program">USGS 3DEP</a>
+              </p>
+            )}
+            <p>
+              <a href="/realworld/capture/campus-facades-license.txt">
+                Campus façade photography · w_lemay, CC BY-SA 2.0
+              </a>
+              . Weather, daylight, road users, signal timing and perception
+              overlays are simulated.{" "}
+              <a href="https://polyhaven.com/a/asphalt_04">Poly Haven asphalt</a>{" "}
+              (CC0). Central Ann Arbor imagery is a historical{" "}
+              <a href="https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer">
+                USDA NAIP 2022
+              </a>{" "}
+              aerial photograph.
+            </p>
+            <p>
+              Façades, sign designs and street markings are illustrative. Signs
+              use mapped names. Mapped objects use recorded locations.{" "}
+              <a href="/realworld/OPEN_GEO_WORLD_LICENSE.txt">
+                OpenGeoWorld license
+              </a>
+            </p>
+          </div>
+        )}
       </details>
       <div className="rw-attribution">
         <a href="https://www.openstreetmap.org/copyright">

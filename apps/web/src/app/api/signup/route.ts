@@ -12,17 +12,21 @@ import {
 const signupErrors = new Set(["invalid", "short", "mismatch", "taken"]);
 
 export async function POST(request: Request) {
-  const form = await request.formData();
-  const next = safeNextPath(String(form.get("next") ?? "/"));
+  let next = "/";
   const origin = requestOrigin(request);
   const secure = origin.startsWith("https:");
+  const headers = { "Cache-Control": "no-store" };
   const fail = (code: string) => {
     const signup = new URL("/signup", origin);
     signup.searchParams.set("error", code);
     if (next !== "/") signup.searchParams.set("next", next);
-    return NextResponse.redirect(signup, 303);
+    return NextResponse.redirect(signup, { status: 303, headers });
   };
   if (!browserPostAllowed(request)) return fail("rejected");
+  const form = await request.formData().catch(() => null);
+  if (!form) return fail("invalid");
+  next = safeNextPath(String(form.get("next") ?? "/"));
+  if (!process.env.SHERPAI_GATE_SECRET) return fail("unavailable");
 
   let created: Awaited<ReturnType<typeof createAccount>>;
   try {
@@ -40,10 +44,18 @@ export async function POST(request: Request) {
     return fail(signupErrors.has(code) ? code : "invalid");
   }
 
-  const response = NextResponse.redirect(new URL(next, origin), 303);
-  response.cookies.set(GATE_COOKIE, await issueGateToken(created.username), {
-    ...gateCookieAttributes(secure),
-    sameSite: "lax",
-  });
-  return response;
+  try {
+    const response = NextResponse.redirect(new URL(next, origin), {
+      status: 303,
+      headers,
+    });
+    response.cookies.set(
+      GATE_COOKIE,
+      await issueGateToken(created.username),
+      gateCookieAttributes(secure),
+    );
+    return response;
+  } catch {
+    return fail("unavailable");
+  }
 }

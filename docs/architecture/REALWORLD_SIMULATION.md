@@ -1,6 +1,6 @@
 # RealWorld Simulation
 
-Route: `/maps/realworld-simulation`. Code: `apps/web/src/features/realworld/`. Renderer: Three.js on WebGL2. Cesium is not linked.
+Driving Simulation runs at `/maps/realworld-simulation`. Its Three.js WebGL2 runtime lives in `apps/web/src/features/realworld/`.
 
 ## Frame
 
@@ -10,7 +10,9 @@ Elevation inside the bundled Ann Arbor box prefers USGS 3DEP. Outside it, Terrar
 
 ## What the loop owns
 
-Driving, the truck model, pedestrians, navigation playback, and collision use mapped geometry. Mode id `Drive` is labeled Car. Truck selects the existing tow-truck GLB. Drone climb is Space or E. Descent is Q, and Tab only while Drone mode has focus.
+The explorer advances vehicle and ambient traffic state in fixed 60 Hz steps and interpolates poses for rendering. Route playback can run at 1×, 2×, 4×, or 8×. The default origin is on Thompson Street by Munger Graduate Residences and the default destination is Hadley Family Recreation & Well-Being Center.
+
+Car uses the sedan profile. Truck uses an articulated tractor and semitrailer with truck-specific Valhalla costing, swept-body contact and lower turn speeds. The route API checks mapped truck restrictions and may end at a nearby accessible point. The lead-vehicle stop uses a scripted schedule. The [Testbed audit](../testbed/00-audit.md) describes the existing loop, scoring limits and headless boundaries.
 
 AI scripts are not imported by the client. The reconstruction menu can show cached depth, points, confidence, SAM classes, or Florence notes from `public/realworld/da3-pilot/`. That folder is gitignored. `setExperimentalGround` reports the DA3 sheet as withheld and does not add it to the scene.
 
@@ -35,6 +37,8 @@ TripoSR produced one chair from the official example image. It is not a vehicle 
 
 ## Graphics that are in the scene
 
-Mapped roads drape on the grid. A concrete gutter and curb face sit on drive roads. Reality View uses a Poly Haven asphalt set and a concrete sidewalk material. Shadow maps are 2048. These are conventional materials on mapped geometry. They are not a photogrammetry mesh and they are not GTA-level asphalt.
+Mapped roads drape on the grid. A concrete gutter and curb face sit along drive roads. The Driving worker skips yellow roadway centerlines. SceneView draws the independent yellow guide from the selected route.
+
+Performance is the default profile and uses the existing `Low` preference key. It reduces pixel and decorative work, limits the cost of visible traffic, and regularizes geometry and instance uploads. The worker transfers completed groups, and the renderer presents the incoming window after its nearby road and ground batches are prepared. Higher profiles can load additional assets. Reality View uses Poly Haven asphalt and concrete materials and can optionally display registered 2022 aerial imagery.
 
 Vehicle collision geometry stays on the authored GLBs and the mapped surface. A generated mesh must not become a collider.

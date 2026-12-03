@@ -43,6 +43,8 @@ Browser
 
 The workspace shell keeps visited tools mounted while you switch between them. The map and simulator use the workspace context for geographic view handoff. Each tool owns its data and persistence. The site gateway checks the signed `sherpai_gate` cookie on application requests. The login and signup paths are reachable before signing in. Unauthorized API requests return 401, while page requests redirect to sign-in. Settings reads the active session and uses a POST endpoint for sign-out. Registering an account depends on the configured account store.
 
+Login and signup share an account layout, preserve the intended local destination, and expose inline validation and error feedback. The account POST handlers enforce same-origin requests and send 303 redirects with `Cache-Control: no-store`. Logout expires the session cookie at its scoped path. Work is the site directory for case studies.
+
 `next.config.ts` owns response headers and content security policy. Workspace routes permit the map workers, data sources, and configured frame origins. Hosted companions also need to allow embedding by the host.
 
 ## Map and route APIs
@@ -51,7 +53,7 @@ The workspace shell keeps visited tools mounted while you switch between them. T
 | --- | --- |
 | `GET /api/map/city` | Returns city inventory metadata and matching records. |
 | `GET /api/map/city/tiles/{z}/{x}/{y}` | Serves vector tiles from PostGIS or the bundled archive. |
-| `GET /api/map/route?from=lon,lat&to=lon,lat&mode=auto&vehicle=car` | Validates Ann Arbor coordinates, sends costing options to Valhalla, and returns indexed route shapes, duration, and maneuvers. Invalid requests return 400. Upstream failures return 503. |
+| `GET /api/map/route?from=lon,lat&to=lon,lat&mode=auto&vehicle=car` | Validates Ann Arbor coordinates, sends vehicle-specific costing to Valhalla, and returns indexed shapes, duration, and maneuvers. The truck profile includes mapped access, dimensions, and load limits. Invalid requests return 400. Upstream failures return 503. |
 | `GET /api/realworld/world?center=lon,lat&radius=500` | Validates the scene window and returns inventory features with source metadata. Outside Ann Arbor it returns 404 and unavailable local inventory returns 503. |
 | `GET /api/realworld/tiles/{source}/{z}/{x}/{y}` | Proxies supported terrain and imagery sources. |
 | `GET /api/realworld/transit` | Returns reported U-M vehicle fixes when the transit adapter is configured. |
@@ -61,12 +63,14 @@ Explore Map uses MapLibre vector tiles and fill extrusions. The detailed city la
 ## Driving and World Simulation
 
 1. `simulator.tsx` owns route controls and submits a scene center and radius to `world.worker.ts`. The worker requests inventory, terrain and building evidence. In Ann Arbor the inventory endpoint prefers PostGIS and can fall back to the bundled archive. Broader scenes can use OpenFreeMap.
-2. The worker builds terrain, pavement, markings, buildings, colliders, and inspectable objects in a local east/up/south coordinate system. It transfers typed geometry buffers back to the browser.
-3. `explorer.ts` advances vehicle dynamics and route progress at fixed time steps and interpolates the rendered pose. The renderer mounts geometry in batches. Window prefetching loads ahead of the vehicle and rebases the scene when it crosses coverage.
-4. `ambient-traffic.ts` and `traffic-network.ts` run simulated vehicles and pedestrians on mapped connections. The transit adapter feeds separately labeled observations. Three.js rendering profiles control drawing-buffer resolution and visual detail.
+2. The worker builds terrain, pavement, buildings, colliders, and inspectable objects in a local east/up/south coordinate system. It transfers typed geometry buffers back to the browser. Driving Simulation omits yellow pavement centerlines. Its independent yellow navigation guide follows the selected route.
+3. `explorer.ts` advances the route at 60 Hz and interpolates the rendered pose. The default route runs from Munger Graduate Residences to Hadley Family Recreation & Well-Being Center. Window prefetching loads ahead of the vehicle, prioritizes nearby geometry uploads, and rebases the scene during handoff. Truck uses an articulated model and truck-specific playback bounds.
+4. `ambient-traffic.ts` and `traffic-network.ts` simulate vehicles and pedestrians on mapped connections. The transit adapter feeds separately labeled observations. Three.js rendering profiles control drawing-buffer resolution and visual detail. Performance is the default and is stored as `Low` for compatibility with existing preferences.
 5. Models such as Depth Anything 3 and Florence generate optional cached evidence offline. Terrain and mapped collision geometry govern routine driving. World Simulation runs from `public/gaming-simulation` with its own controls and geography.
 
 When changing the route path, check start alignment, pavement contact, progress at multiple playback speeds, scene handoffs, and arrival. Use Data & performance for frame timing and data provenance.
+
+The current lead-vehicle stop is scripted. Its actor and wall overlay is a debug view. The repository's `docs/testbed/00-audit.md` records the existing clock, export and data contracts, plus what a separate deterministic test mode would need.
 
 ## Companion services
 
@@ -101,6 +105,6 @@ npm run build
 npm run test:e2e
 ```
 
-Playwright runs the production build in headless Chromium and uses the test gate credentials configured in `apps/web/.env.local`. See `apps/web/tests` for map geometry, physics, routes, simulation graphics, and browser workflows. For a documentation change, start at Home, follow **Settings** to each guide, and test the contents links at desktop and phone widths.
+Playwright runs the production build in headless Chromium. Install the test browser with `npx playwright install chromium`. Use test gate credentials and an isolated SQLite account database in the local environment. Build with `NEXT_PUBLIC_ANALYSIS_TOOLS=1` for the companion directory checks. See `apps/web/tests` for map geometry, physics, routes, simulation graphics, and browser workflows. For a documentation change, start at Home, follow **Settings** to each guide, and test the contents links at desktop and phone widths.
 
 Use `docs/CODEMAP.md` for code entry points, `docs/REALWORLD_SIMULATION.md` for simulation internals, and each `products/<tool>/README.md` for its setup and dependencies. Edit `docs/USER_GUIDE.md` and `docs/SYSTEM_DESIGN.md` to update the in-app guides.

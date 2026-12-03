@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { foliageSlices, foliageMaterial } from "./foliage-slices";
+import { uploadInstances } from "./instance-upload";
 
 /** A shared crown with overlapping foliage masses. Placement comes from the inventory.
  * Silhouette, orientation, colour and leaf density are illustrative.
@@ -305,18 +306,7 @@ export class TreeLayer extends THREE.Group {
     this.trunks.count = trunks;
     this.farCanopies.count = distant;
     for (const mesh of [this.nearCanopies, this.farCanopies, this.trunks]) {
-      if (mesh.count) {
-        for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
-          if (!attribute) continue;
-          const packed = attribute as typeof attribute & {
-            clearUpdateRanges(): void;
-            addUpdateRange(start: number, count: number): void;
-          };
-          packed.clearUpdateRanges();
-          packed.addUpdateRange(0, packed.itemSize * mesh.count);
-          packed.needsUpdate = true;
-        }
-      }
+      uploadInstances(mesh);
       // Raycasting uses the current packed instance set.
       Object.assign(mesh, { boundingSphere: null });
     }

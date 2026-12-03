@@ -111,6 +111,16 @@ type Agent = {
 type Signal = ContextPoint;
 export type TrafficDensity = 0 | 1 | 2;
 
+export type TrafficLayout = {
+  edges: Edge[];
+  outgoing: Map<string, Edge[]>;
+  shuttlePath: Edge[];
+  sites: ParkingSite[];
+  goals: Map<string, string>;
+  junctions: Set<string>;
+  matchedRoads: number;
+};
+
 const key = (p: XY, drive: boolean, level: number) =>
   [Math.round(p[0] * 10), Math.round(p[1] * 10), drive, level].join("/");
 const bucket = (x: number, z: number) =>
@@ -152,9 +162,20 @@ export class TrafficNetwork {
     areas: ParkingArea[] = [],
     colliders: Collider[] = [],
     private readonly ground: (x: number, z: number) => number = () => 0,
+    layout?: TrafficLayout,
   ) {
     const physics = new Physics(colliders);
     this.structures = colliders.length ? physics : undefined;
+    if (layout) {
+      this.edges = layout.edges;
+      this.outgoing = layout.outgoing;
+      this.shuttlePath = layout.shuttlePath;
+      this.sites = layout.sites;
+      this.goals = layout.goals;
+      this.junctions = layout.junctions;
+      this.matchedRoads = layout.matchedRoads;
+      return;
+    }
     this.sites = parkingSites(areas, roads, physics);
     roads = [...roads, ...expandSidewalks(roads, physics)];
     const controls = new Map<string, Signal[]>();
@@ -385,6 +406,19 @@ export class TrafficNetwork {
     ).size;
     this.shuttlePath = this.planShuttle(signals);
   }
+
+  layout(): TrafficLayout {
+    return {
+      edges: this.edges,
+      outgoing: this.outgoing,
+      shuttlePath: this.shuttlePath,
+      sites: this.sites,
+      goals: this.goals,
+      junctions: this.junctions,
+      matchedRoads: this.matchedRoads,
+    };
+  }
+
   // A scenario shuttle connects two mapped bus stops via directed road edges.
   // The service pattern and dwell time are synthetic, independent of GTFS schedules.
   private planShuttle(objects: Signal[]) {
@@ -1023,7 +1057,7 @@ export class TrafficNetwork {
     }
     // Only seed newly admitted geometry. Repeatedly streaming the same street
     // must not spawn another set behind the actors that already moved along it.
-    const sharedEdges = new Set(old.edges.map(match));
+    const sharedEdges = this.signature ? undefined : new Set(old.edges.map(match));
     const limits = this.limits;
     let cars = this.actors.filter((a) => a.edge.drive).length;
     let walkers = this.actors.length - cars;
@@ -1036,7 +1070,7 @@ export class TrafficNetwork {
         this.actors.push(actor);
         continue;
       }
-      if (!this.signature && sharedEdges.has(actor.edge)) continue;
+      if (sharedEdges?.has(actor.edge)) continue;
       if (actor.edge.drive ? cars >= limits.cars : walkers >= limits.walkers)
         continue;
       if (actor.shuttle && this.actors.some((a) => a.shuttle)) continue;

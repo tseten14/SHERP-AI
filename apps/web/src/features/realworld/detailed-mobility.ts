@@ -1,8 +1,10 @@
 import { passengerWheelOffset } from "./player-vehicle";
+import { uploadInstances } from "./instance-upload";
 import {
   AnimationMixer,
   Box3,
   Color,
+  DynamicDrawUsage,
   Group,
   InstancedMesh,
   Matrix4,
@@ -262,6 +264,7 @@ class VehicleBatch {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.count = 0;
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       this.group.add(mesh);
       this.pieces.push({
         mesh,
@@ -346,8 +349,7 @@ class VehicleBatch {
     this.group.visible = this.ids.length > 0;
     for (const p of this.pieces) {
       p.mesh.count = this.ids.length;
-      p.mesh.instanceMatrix.needsUpdate = true;
-      if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
+      uploadInstances(p.mesh);
     }
   }
   pick(ray: Raycaster) {
@@ -414,6 +416,7 @@ class DistantFleet {
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.count = 0;
+      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       this.types.set(type, { mesh, fit, ids: [] });
       this.group.add(mesh);
     });
@@ -445,8 +448,7 @@ class DistantFleet {
     for (const b of this.types.values()) {
       b.mesh.count = b.ids.length;
       b.mesh.visible = !!b.ids.length;
-      b.mesh.instanceMatrix.needsUpdate = true;
-      if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
+      uploadInstances(b.mesh);
     }
   }
   pick(ray: Raycaster) {
@@ -476,7 +478,7 @@ class Walker {
   private readonly mixer: AnimationMixer;
   private readonly walk?: AnimationAction;
   private readonly idle?: AnimationAction;
-  private previousId?: number;
+  private lastPose = -Infinity;
   constructor(t: Template) {
     const rig = t.cloneSkeleton(t.scene),
       bounds = new Box3().setFromObject(rig),
@@ -509,10 +511,15 @@ class Walker {
     z: number,
     yaw: number,
     clock: number,
+    frameTime: number,
+    poseInterval: number,
   ) {
     this.group.position.set(x, y, z);
     this.group.rotation.y = -yaw;
+    const actorChanged = this.group.userData.actorId !== a.id;
     this.group.userData.actorId = a.id;
+    if (!actorChanged && frameTime - this.lastPose < poseInterval) return;
+    this.lastPose = frameTime;
     const blend = Math.min(1, a.speed / 0.65),
       phase = (Math.abs(a.id) * 0.337) % 1;
     // Both clips stay in the original armature. Distance drives gait; a halted foot cannot slide.
@@ -526,10 +533,7 @@ class Walker {
       this.idle.setEffectiveWeight(1 - blend);
     }
     this.mixer.update(0);
-    if (this.previousId !== a.id) {
-      this.group.scale.setScalar(0.96 + phase * 0.09);
-      this.previousId = a.id;
-    }
+    if (actorChanged) this.group.scale.setScalar(0.96 + phase * 0.09);
   }
   dispose() {
     const rig = this.mixer.getRoot() as Object3D;
@@ -553,6 +557,7 @@ class VehicleLamps {
   );
   constructor() {
     this.mesh.count = 0;
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.name = "Vehicle indicators and running lights";
   }
@@ -607,8 +612,7 @@ class VehicleLamps {
   }
   end() {
     this.mesh.visible = !!this.mesh.count;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    uploadInstances(this.mesh);
   }
   dispose() {
     this.mesh.dispose();
@@ -632,6 +636,9 @@ export class DetailedMobility {
   private distant?: DistantFleet;
   private readonly pending = new Map<Model, number>();
   private readonly selected = new Set<number>();
+  private frameTime = 0;
+  private viewX = 0;
+  private viewZ = 0;
   private closed = false;
   private people = 0;
   constructor(private readonly invalidate: () => void) {
@@ -677,6 +684,9 @@ export class DetailedMobility {
     heightAboveGround = 0,
   ) {
     const budget = budgets[quality];
+    this.frameTime = performance.now();
+    this.viewX = x;
+    this.viewZ = z;
     for (const b of this.cars.values()) b.begin();
     this.people = 0;
     this.lamps.mesh.count = 0;
@@ -738,7 +748,10 @@ export class DetailedMobility {
         t = this.templates.get(kind);
       if (!t) return false;
       const pool = this.walkers.get(kind) ?? [];
-      let w = pool.find((v) => !v.group.visible);
+      let w = pool.find((v) => v.group.userData.actorId === a.id);
+      w ??= pool.find(
+        (v) => !v.group.visible && !this.selected.has(v.group.userData.actorId),
+      );
       if (!w) {
         w = new Walker(t);
         pool.push(w);
@@ -746,7 +759,10 @@ export class DetailedMobility {
         this.group.add(w.group);
       }
       w.group.visible = true;
-      w.write(a, x, y, z, yaw, clock);
+      // Root motion stays interpolated at frame rate. Sample distant joints at 30 Hz.
+      const distanceSquared = (x - this.viewX) ** 2 + (z - this.viewZ) ** 2;
+      const interval = distanceSquared > 30 ** 2 ? 31 : 0;
+      w.write(a, x, y, z, yaw, clock, this.frameTime, interval);
       this.activeWalkers.push(w);
       this.people++;
       return true;

@@ -13,6 +13,33 @@ import {
   playbackCorridor,
 } from "../src/features/realworld/mobility-contact";
 
+test("worker-prepared traffic keeps graph references and the seeded simulation", () => {
+  const roads = [
+    {
+      id: "main",
+      drive: true,
+      width: 8,
+      points: [[-200, 0], [0, 0], [200, 0]],
+    },
+    {
+      id: "cross",
+      drive: true,
+      width: 8,
+      points: [[0, -200], [0, 0], [0, 200]],
+    },
+  ] satisfies ConstructorParameters<typeof TrafficNetwork>[0];
+  const local = new TrafficNetwork(roads, []);
+  const layout = structuredClone(local.layout());
+  const streamed = new TrafficNetwork(roads, [], [], [], undefined, layout);
+  for (const edge of streamed.edges)
+    expect(layout.outgoing.get(edge.from)?.includes(edge)).toBe(true);
+  for (const traffic of [local, streamed]) {
+    traffic.setPopulation(defaultPopulation, 14);
+    for (let i = 0; i < 120; i++) traffic.step(1 / 60);
+  }
+  expect(streamed.actors).toEqual(local.actors);
+});
+
 test("a lane change requires rear clearance and traverses the adjacent lane progressively", () => {
   const n = new TrafficNetwork(
     [

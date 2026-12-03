@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { places, type Place } from "@/components/navigation/routes";
 import { validCoord } from "./geo";
+import { defaultRoutePlaces } from "./places";
 
 const remembered = new Map<string, Place[]>();
+const commonPlaces = [...defaultRoutePlaces, ...places];
 
 async function find(query: string, signal: AbortSignal): Promise<Place[]> {
   const parts = query.split(",").map((part) => part.trim());
@@ -10,7 +12,7 @@ async function find(query: string, signal: AbortSignal): Promise<Place[]> {
   if (parts.every(Boolean) && validCoord(numeric))
     return [{ name: query, at: numeric }];
   const normalized = query.toLowerCase();
-  const known = places.filter((place) =>
+  const known = commonPlaces.filter((place) =>
     place.name.toLowerCase().includes(normalized),
   );
   if (known.length) return known;

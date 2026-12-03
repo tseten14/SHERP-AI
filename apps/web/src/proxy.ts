@@ -7,12 +7,21 @@ export async function proxy(request: NextRequest) {
     pathname === "/login" ||
     pathname === "/signup" ||
     pathname === "/api/login" ||
-    pathname === "/api/signup"
+    pathname === "/api/signup" ||
+    pathname === "/api/logout" ||
+    pathname === "/art/ann-arbor-inventory.webp"
   )
     return NextResponse.next();
 
-  const signedIn = await gateTokenValid(request.cookies.get(GATE_COOKIE)?.value);
-  if (signedIn) return NextResponse.next();
+  const signedIn = await gateTokenValid(
+    request.cookies.get(GATE_COOKIE)?.value,
+  );
+  if (signedIn) {
+    const response = NextResponse.next();
+    const acceptsHtml = request.headers.get("accept")?.includes("text/html");
+    if (acceptsHtml) response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
 
   if (
     pathname.startsWith("/api/") ||
@@ -25,7 +34,9 @@ export async function proxy(request: NextRequest) {
   login.search = "";
   const next = `${pathname}${request.nextUrl.search}`;
   if (next !== "/") login.searchParams.set("next", next);
-  return NextResponse.redirect(login);
+  return NextResponse.redirect(login, {
+    headers: { "Cache-Control": "no-store" },
+  });
 }
 
 export const config = {

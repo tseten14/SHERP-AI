@@ -33,6 +33,7 @@ import { streetLayers, type StreetLayer } from "./street-inventory";
 import { PlayerModel } from "./player-model";
 import type { PlayerProfile } from "./player-vehicle";
 import { clipRoute, uploadRank } from "./streaming";
+import { defaultProfile } from "./render-preference";
 import { surfaceAt } from "./terrain";
 import type { World } from "./world.worker";
 
@@ -300,19 +301,18 @@ export class SceneView {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(48, 1, 0.17, 3200);
+  private readonly trafficFrustum = new THREE.Frustum();
+  private readonly viewProjection = new THREE.Matrix4();
   readonly vehicle = new THREE.Group();
   private lead?: THREE.Group;
   readonly playerModel: PlayerModel;
   private readonly contact = contactShadow();
-  readonly drone = new THREE.Group();
   private readonly wheelSteering: THREE.Object3D[] = [];
   private readonly wheelSpin: THREE.Object3D[] = [];
-  private readonly rotors: THREE.Object3D[] = [];
-  private readonly droneProxy = new THREE.Group();
-  private droneDetail?: THREE.Group;
-  private droneRequested = false;
   private landmarkTexture?: THREE.Texture;
+  private landmarkBitmap?: ImageBitmap;
   private landmarkPhoto?: THREE.MeshStandardMaterial;
+  private landmarkRequest?: AbortController;
   private readonly walls = buildingSurface();
   private readonly roofs = buildingSurface();
   private readonly basic = new THREE.MeshLambertMaterial({
@@ -333,7 +333,6 @@ export class SceneView {
   private readonly precipitation = new Precipitation();
   private readonly perception = new PerceptionOverlay();
   private readonly scanner = new ScannerView();
-  private mode = "Overview";
   private traffic?: AmbientTraffic;
   private readonly observed = new ObservedTraffic();
   private population: Population = defaultPopulation;
@@ -386,12 +385,12 @@ export class SceneView {
   private readonly sky = new THREE.Color("#90a9ad");
   private landscape = new THREE.Group();
   private retiring?: THREE.Group;
-  /** Streaming handoff keeps the previous ground until the new terrain is on the GPU. */
-  private awaitTerrain = false;
+  /** Number of distant batches that may remain queued when the scene changes. */
+  private handoffRemaining = 0;
   private treeLayer?: TreeLayer;
   private course?: THREE.Mesh;
   private pendingMeshes: World["meshes"] = [];
-  private graphics: Quality = "Balanced";
+  private graphics: Quality = defaultProfile;
   private layers: Layers = defaultLayers;
   private details = true;
   private closed = false;
@@ -459,7 +458,6 @@ export class SceneView {
       this.landscape,
       this.vehicle,
       this.contact,
-      this.drone,
     );
     const model = createCarModel(true);
     model.rotation.x = -Math.PI / 2;
@@ -470,31 +468,6 @@ export class SceneView {
       if (part.name.startsWith("spin_")) this.wheelSpin.push(part);
     });
     this.vehicle.visible = false;
-    const shell = new THREE.MeshLambertMaterial({ color: "#b8c9b4" });
-    const dark = new THREE.MeshLambertMaterial({ color: "#263834" });
-    this.drone.add(this.droneProxy);
-    this.droneProxy.add(
-      new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.17, 0.57), shell),
-    );
-    const pod = new THREE.CylinderGeometry(0.09, 0.086, 0.1, 8);
-    const arm = new THREE.BoxGeometry(0.06, 0.055, 0.61);
-    const blade = new THREE.BoxGeometry(0.4, 0.018, 0.042);
-    for (const angle of [Math.PI / 4, -Math.PI / 4]) {
-      const boom = new THREE.Mesh(arm, shell);
-      boom.rotation.y = angle;
-      this.droneProxy.add(boom);
-    }
-    for (const x of [-0.23, 0.23])
-      for (const z of [-0.23, 0.23]) {
-        const motor = new THREE.Mesh(pod, dark),
-          propeller = new THREE.Mesh(blade, dark);
-        motor.position.set(x, 0.045, z);
-        propeller.position.set(x, 0.113, z);
-        this.droneProxy.add(motor);
-        this.drone.add(propeller);
-        this.rotors.push(propeller);
-      }
-    this.drone.visible = false;
     const loader = new THREE.TextureLoader();
     this.facade = loader.load("/realworld/brick-1.jpg", () => this.redrawWhenIdle());
     this.urbanFacade = loader.load("/realworld/modern-1.jpg", () =>
@@ -562,16 +535,15 @@ export class SceneView {
     return true;
   }
 
-  settings(
-    graphics: Quality,
-    details: boolean,
-    _dusk: boolean,
-    mode: string,
-    radius: number,
-  ) {
-    this.mode = mode;
+  get viewport() {
+    return { width: this.viewportWidth, height: this.viewportHeight };
+  }
+
+  settings(graphics: Quality, details: boolean) {
     this.details = details;
     if (this.graphics !== graphics) {
+      const landmarkResolutionChanged =
+        (this.graphics === "Low") !== (graphics === "Low");
       this.graphics = graphics;
       if (realityProfile(graphics) && !this.reality)
         this.reality = new RealityMaterials(
@@ -583,10 +555,11 @@ export class SceneView {
         this.reality.streetDetail.value = this.detailedStreet ? 1 : 0;
       this.refreshReality();
       this.size(true);
+      if (landmarkResolutionChanged && this.landmarkPhoto)
+        void this.loadLandmarkTexture(this.landmarkPhoto);
     }
     const q = quality[graphics];
-    const range =
-      mode === "Overview" ? Math.max(q.distance, radius * 1.8) : q.distance;
+    const range = q.distance;
     this.camera.far = Math.max(500, range * 1.65);
     this.camera.updateProjectionMatrix();
     this.range = range;
@@ -778,19 +751,20 @@ export class SceneView {
             },
       );
     });
-    const priorTraffic = shift ? this.traffic : undefined;
-    const previous = this.traffic;
     this.scanner.setWorld(world.colliders);
     this.ortho.setWindow(world.center, world.radius);
-    this.traffic = new AmbientTraffic(world);
     this.observed.setWindow(world.center, world.radius);
     this.focusX = 0;
     this.focusZ = 0;
     this.observedCount = 0;
-    this.updatePopulation();
-    if (priorTraffic) this.traffic.continueFrom(priorTraffic);
-    previous?.dispose();
-    this.scene.add(this.traffic.group);
+    if (shift && this.traffic) {
+      this.traffic.streamWorld(world, this.population, this.populationHour);
+    } else {
+      this.traffic?.dispose();
+      this.traffic = new AmbientTraffic(world);
+      this.updatePopulation();
+      this.scene.add(this.traffic.group);
+    }
     if (this.retiring) this.releaseLandscape(this.retiring);
     this.retiring = undefined;
     if (shift && this.landscape.children.length) {
@@ -799,16 +773,24 @@ export class SceneView {
       this.retiring.visible = true;
     } else this.releaseLandscape(this.landscape);
     this.landscape = new THREE.Group();
-    this.awaitTerrain = Boolean(
-      this.retiring && world.meshes.some((mesh) => mesh.kind === "terrain"),
-    );
     this.landscape.visible = !this.retiring;
     this.scene.add(this.landscape);
-    this.pendingMeshes = [...world.meshes].sort(
-      (a, b) =>
-        uploadRank(b.kind, b.positions[0] ?? 0, b.positions[2] ?? 0) -
-        uploadRank(a.kind, a.positions[0] ?? 0, a.positions[2] ?? 0),
-    );
+    const focus = shift ? this.camera.position : undefined;
+    const ranked = world.meshes.map((mesh) => ({
+      mesh,
+      rank: uploadRank(
+        mesh.kind,
+        mesh.bounds[0] - (focus?.x ?? 0),
+        mesh.bounds[2] - (focus?.z ?? 0),
+      ),
+    }));
+    ranked.sort((a, b) => b.rank - a.rank);
+    this.pendingMeshes = ranked.map(({ mesh }) => mesh);
+    // Keep the previous scene in view until the pavement and nearby streetscape
+    // have both been mounted. More distant detail can finish after the swap.
+    this.handoffRemaining = ranked.findIndex(({ rank }) => rank < 150);
+    if (this.handoffRemaining < 0)
+      this.handoffRemaining = this.pendingMeshes.length;
     this.treeLayer = new TreeLayer(
       world.trees,
       (x, z) => surfaceAt(world.grid, x, z),
@@ -817,7 +799,56 @@ export class SceneView {
     this.configureTrees();
     this.treeLayer.traverse((child) => child.layers.enable(reflectionLayer));
     this.landscape.add(this.treeLayer);
+    this.setEnvironment(this.environment);
     this.setLayers(this.layers);
+  }
+
+  private async loadLandmarkTexture(material: THREE.MeshStandardMaterial) {
+    this.landmarkRequest?.abort();
+    const request = new AbortController();
+    this.landmarkRequest = request;
+    const url = "/realworld/capture/campus-facades.webp";
+    const apply = (texture: THREE.Texture, bitmap?: ImageBitmap) => {
+      if (request.signal.aborted) {
+        texture.dispose();
+        bitmap?.close();
+        return;
+      }
+      this.landmarkTexture?.dispose();
+      this.landmarkBitmap?.close();
+      this.landmarkTexture = texture;
+      this.landmarkBitmap = bitmap;
+      Object.assign(texture, { colorSpace: "srgb" });
+      texture.needsUpdate = true;
+      material.map = texture;
+      material.color.set("#ffffff");
+      material.needsUpdate = true;
+      this.redrawWhenIdle();
+    };
+    if (this.graphics === "Low" && typeof createImageBitmap === "function") {
+      try {
+        const response = await fetch(url, { signal: request.signal });
+        if (!response.ok) throw Error("Landmark atlas unavailable");
+        // Decode the atlas ahead of its first draw and upload a quarter of
+        // the original pixels in the Performance profile.
+        const bitmap = await createImageBitmap(await response.blob(), {
+          imageOrientation: "flipY",
+          premultiplyAlpha: "none",
+          colorSpaceConversion: "none",
+          resizeWidth: 1024,
+          resizeHeight: 1024,
+          resizeQuality: "high",
+        });
+        const texture = new THREE.Texture();
+        texture.image = bitmap;
+        texture.flipY = false;
+        apply(texture, bitmap);
+        return;
+      } catch {
+        if (request.signal.aborted) return;
+      }
+    }
+    new THREE.TextureLoader().load(url, (texture) => apply(texture));
   }
 
   private surface(kind: string): THREE.Material {
@@ -834,17 +865,7 @@ export class SceneView {
           roughness: 0.92,
           alphaTest: 0.45,
         });
-        this.landmarkTexture = new THREE.TextureLoader().load(
-          "/realworld/capture/campus-facades.webp",
-          (texture) => {
-            if (this.closed || !this.landmarkPhoto) return;
-            Object.assign(texture, { colorSpace: "srgb" });
-            this.landmarkPhoto.map = texture;
-            this.landmarkPhoto.color.set("#ffffff");
-            this.landmarkPhoto.needsUpdate = true;
-            this.redrawWhenIdle();
-          },
-        );
+        void this.loadLandmarkTexture(this.landmarkPhoto);
       }
       return this.landmarkPhoto;
     }
@@ -943,15 +964,10 @@ export class SceneView {
     this.camera.updateProjectionMatrix();
   }
 
-  private groundQueued() {
-    return this.pendingMeshes.some((mesh) => uploadRank(mesh.kind, 0, 0) < 0);
-  }
-
   private finishHandoff() {
     if (!this.retiring) return;
     this.releaseLandscape(this.retiring);
     this.retiring = undefined;
-    this.awaitTerrain = false;
     this.landscape.visible = true;
   }
 
@@ -976,8 +992,17 @@ export class SceneView {
           "buildingDepth",
           new THREE.BufferAttribute(entry.depth, 1),
         );
-      geometry.computeVertexNormals();
-      geometry.computeBoundingSphere();
+      geometry.setAttribute(
+        "normal",
+        new THREE.BufferAttribute(entry.normals, 3),
+      );
+      if (entry.indices)
+        geometry.setIndex(new THREE.BufferAttribute(entry.indices, 1));
+      const [x, y, z, radius] = entry.bounds;
+      geometry.boundingSphere = new THREE.Sphere(
+        new THREE.Vector3(x, y, z),
+        radius,
+      );
       const material = this.surface(entry.kind);
       const mesh = new THREE.Mesh(geometry, material);
       if (
@@ -993,37 +1018,6 @@ export class SceneView {
       this.landscape.add(mesh);
       if (performance.now() - start > budgetMs) break;
     }
-  }
-
-  private updateDroneAsset() {
-    const detailed =
-      this.drone.visible && this.graphics !== "Low" && this.details;
-    if (detailed && !this.droneRequested) {
-      this.droneRequested = true;
-      // The small procedural airframe is immediately usable while the detailed
-      // synthetic asset is fetched. No GLB/parser is needed outside flight.
-      void import("three/examples/jsm/loaders/GLTFLoader.js")
-        .then(({ GLTFLoader }) =>
-          new GLTFLoader().loadAsync("/realworld/survey-drone.glb"),
-        )
-        .then(({ scene }) => {
-          if (this.closed) {
-            dispose(scene);
-            return;
-          }
-          this.droneDetail = scene;
-          scene.traverse((part) => {
-            if (part instanceof THREE.Mesh) part.castShadow = true;
-          });
-          this.drone.add(scene);
-          this.redrawWhenIdle();
-        })
-        .catch(() => {
-          /* Keep the local procedural model if the asset is unavailable. */
-        });
-    }
-    this.droneProxy.visible = !detailed || !this.droneDetail;
-    if (this.droneDetail) this.droneDetail.visible = detailed;
   }
 
   get solarHeight() {
@@ -1166,7 +1160,7 @@ export class SceneView {
       : null;
   }
 
-  setRoute(world: World, points: Coord[], reserveForPlayback: boolean) {
+  setRoute(world: World, points: Coord[]) {
     if (this.course) {
       this.course.removeFromParent();
       this.course.geometry.dispose();
@@ -1178,7 +1172,7 @@ export class SceneView {
     const decks = drivingSurfaces(world.roads, (x, z) =>
       surfaceAt(world.grid, x, z),
     );
-    if (this.traffic?.reservePlayback(reserveForPlayback ? chunks : []))
+    if (this.traffic?.reservePlayback(chunks))
       this.updatePopulation();
     if (points.length < 2) return;
     const verts: number[] = [];
@@ -1210,7 +1204,7 @@ export class SceneView {
         const dx = normals[0][0] + normals[1][0],
           dz = normals[0][1] + normals[1][1];
         const length = Math.hypot(dx, dz);
-        const factor = 0.55 / Math.max(0.45, length);
+        const factor = 0.21 / Math.max(0.45, length);
         return [-1, 1].map((side) => {
           const a = x + dx * factor * side,
             b = z + dz * factor * side;
@@ -1224,7 +1218,7 @@ export class SceneView {
                 Math.atan2(after[0] - before[0], before[1] - after[1]),
               ).height
             : floor;
-          return [a, y + 0.48, b];
+          return [a, y + 0.14, b];
         });
       });
       for (let i = 1; i < edges.length; i++) {
@@ -1238,7 +1232,13 @@ export class SceneView {
     geom.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
     this.course = new THREE.Mesh(
       geom,
-      new THREE.MeshBasicMaterial({ color: "#d6fa61", side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({
+        color: "#d6fa61",
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      }),
     );
     this.course.visible = this.sceneOverlays;
     this.scene.add(this.course);
@@ -1279,16 +1279,10 @@ export class SceneView {
     this.lead.visible = true;
   }
 
-  animateActors(steering: number, travel: number, now: number) {
-    if (this.vehicle.visible) {
-      for (const joint of this.wheelSteering) joint.rotation.z = -steering;
-      for (const wheel of this.wheelSpin)
-        wheel.rotation.x = -travel / wheelRadius;
-    }
-    if (this.drone.visible)
-      this.rotors.forEach((rotor, i) => {
-        rotor.rotation.y = now * (i % 2 ? 0.031 : -0.031);
-      });
+  animateWheels(steering: number, travel: number) {
+    if (!this.vehicle.visible || this.playerModel.status === "ready") return;
+    for (const joint of this.wheelSteering) joint.rotation.z = -steering;
+    for (const wheel of this.wheelSpin) wheel.rotation.x = -travel / wheelRadius;
   }
 
   setRenderingFrames(active: boolean) {
@@ -1305,10 +1299,9 @@ export class SceneView {
     if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 125)
       this.applyObserved();
     if (this.pendingMeshes.length) this.uploadMeshes();
-    else if (!(this.retiring && this.awaitTerrain)) this.skyline.advance();
-    if (this.retiring && this.awaitTerrain) {
-      if (!this.groundQueued()) this.finishHandoff();
-    } else if (this.retiring && !this.pendingMeshes.length) this.finishHandoff();
+    else this.skyline.advance();
+    if (this.retiring && this.pendingMeshes.length <= this.handoffRemaining)
+      this.finishHandoff();
     if (this.course) this.course.visible = this.sceneOverlays && !this.retiring;
     this.treeLayer?.animate(this.elapsed);
     const relief = this.frame.relief();
@@ -1318,44 +1311,46 @@ export class SceneView {
       this.fog.far,
       performance.now(),
     );
-    this.traffic?.refresh(
-      interpolation,
-      this.camera.position.x,
-      this.camera.position.z,
-      this.camera.position.y,
-      this.graphics === "Low" || relief < 0.95,
-    );
-    const scanActor = this.mode === "Drone" ? this.drone : this.vehicle;
-    // Ego objects retain their world pose in first-person modes.
+    this.fitClip();
+    if (this.traffic) {
+      this.camera.updateMatrixWorld();
+      this.trafficFrustum.setFromProjectionMatrix(
+        this.viewProjection.multiplyMatrices(
+          this.camera.projectionMatrix,
+          this.camera.matrixWorldInverse,
+        ),
+      );
+      this.traffic.refresh(
+        interpolation,
+        this.camera.position.x,
+        this.camera.position.z,
+        this.camera.position.y,
+        this.graphics === "Low" || relief < 0.95,
+        this.trafficFrustum,
+      );
+    }
     this.scanner.draw(
-      this.environment.perception && this.mode !== "Overview",
-      scanActor.position,
-      this.mode === "Drone" ? 0 : 1.4,
+      this.environment.perception,
+      this.vehicle.position,
+      1.4,
       performance.now(),
     );
-    this.updateDroneAsset();
     this.atmosphere.follow(this.camera, this.elapsed);
     this.precipitation.update(this.camera, this.elapsed);
     if (this.environment.perception) {
       this.perception.begin();
-      const add = (
-        kind: "vehicle" | "pedestrian" | "drone",
-        actor: THREE.Object3D | undefined,
-        offset = 0,
-      ) => {
-        if (actor?.visible)
+      for (const actor of [this.vehicle, this.lead]) {
+        if (actor?.visible) {
           this.perception.actor(
-            kind,
+            "vehicle",
             actor.position.x,
-            actor.position.y + offset,
+            actor.position.y,
             actor.position.z,
             actor.rotation.y,
             0,
           );
-      };
-      add("vehicle", this.vehicle);
-      add("vehicle", this.lead);
-      add("drone", this.drone, -0.16);
+        }
+      }
       this.traffic?.forEachActor(this.perception.actor);
       this.perception.end();
     }
@@ -1381,7 +1376,6 @@ export class SceneView {
           this.environment.weather === "rain" &&
           this.layers.roads,
       );
-    this.fitClip();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1400,7 +1394,9 @@ export class SceneView {
     this.reality?.dispose();
     this.capture.dispose();
     this.lighting.dispose();
+    this.landmarkRequest?.abort();
     this.landmarkTexture?.dispose();
+    this.landmarkBitmap?.close();
     this.landmarkPhoto?.dispose();
     this.asphaltColor.dispose();
     this.asphaltNormal.dispose();

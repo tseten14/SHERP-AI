@@ -1,5 +1,18 @@
+import type { Place } from "@/components/navigation/routes";
 import { featureAnchor } from "./feature-anchor";
 import { tagsOf, type Coord, type WorldFeature, type XY } from "./geo";
+
+export const defaultRoutePlaces = [
+  {
+    // Thompson Street frontage, clear of the East Madison intersection.
+    at: [-83.743153, 42.27467],
+    name: "Munger Graduate Residences",
+  },
+  {
+    at: [-83.73279, 42.27817],
+    name: "Hadley Family Recreation & Well-Being Center",
+  },
+] satisfies [Place, Place];
 
 export type PlaceKind =
   "building" | "landmark" | "food" | "cafe" | "shop" | "place" | "street";

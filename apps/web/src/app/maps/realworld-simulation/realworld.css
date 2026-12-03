@@ -448,26 +448,6 @@
   background: #12241fe0;
   font-size: 10px;
 }
-.rw-touch {
-  display: none;
-}
-@media (pointer: coarse) {
-  .rw-touch {
-    position: absolute;
-    bottom: 84px;
-    left: 14px;
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    gap: 4px;
-    touch-action: none;
-  }
-  .rw-touch button {
-    min-height: 43px;
-    min-width: 43px;
-    padding: 4px;
-    background: #132622f5;
-  }
-}
 @media (max-width: 720px) {
   .rw-top {
     padding: 9px 10px;
@@ -626,16 +606,6 @@
   font-size: 19px;
 }
 
-.rw-movement-speed {
-  display: grid;
-  gap: 2px;
-  font-size: 10px;
-  color: var(--rw-muted);
-}
-.rw-movement-speed select {
-  color: var(--rw-ink);
-  font-size: 12px;
-}
 @media (max-width: 720px) {
   .rw-meters {
     max-width: calc(100vw - 16px);
@@ -793,23 +763,6 @@
   cursor: pointer;
 }
 
-.rw-trajectory-key {
-  position: absolute;
-  left: var(--space-4);
-  bottom: 2.4rem;
-  padding: 2px 4px;
-  background: var(--rw-panel);
-  color: var(--rw-ink);
-}
-.rw-trajectory-key::before {
-  content: "";
-  display: inline-block;
-  width: 1em;
-  margin-right: var(--space-4);
-  border-top: 2px dashed #ffd48c;
-  vertical-align: middle;
-}
-
 /* Simulator desk. Canvas and projected labels share the same viewport. */
 .rw-console {
   --rail-width: clamp(250px, 21vw, 322px);
@@ -908,7 +861,6 @@
 }
 .rw-console .rw-location,
 .rw-console .rw-navigation,
-.rw-flight,
 .rw-object {
   padding: 16px;
   display: grid;
@@ -960,9 +912,6 @@
 }
 .rw-console .rw-meters strong {
   font: 500 18px var(--font-data);
-}
-.rw-console .rw-movement-speed select {
-  max-width: unset;
 }
 .rw-console .rw-guide {
   color: var(--rw-muted);
@@ -1025,7 +974,6 @@
   padding: 2px 5px;
   font: 500 11px var(--font-body);
 }
-.rw-console .rw-flight h2,
 .rw-console .rw-object h2 {
   font-size: 15px;
 }
@@ -1054,10 +1002,6 @@
 }
 .rw-hint {
   font-size: 12px;
-}
-.rw-console .rw-touch {
-  left: calc(var(--scene-left) + 10px);
-  bottom: calc(var(--status-height) + 10px);
 }
 .rw-console .rw-status {
   left: calc((100% + var(--scene-left)) / 2);
@@ -1149,10 +1093,6 @@
   }
   .rw-console .rw-meters strong {
     font-size: 15px;
-  }
-  .rw-console .rw-touch {
-    left: 4px;
-    grid-template-columns: repeat(2, auto);
   }
 }
 
@@ -1276,20 +1216,20 @@
 }
 @media (max-width: 900px) {
   .rw-console {
-    --command-height: 108px;
+    --command-height: 72px;
   }
   .rw-console .rw-top {
-    grid-template-rows: 36px 36px 36px;
+    grid-template-rows: 36px 36px;
+  }
+  .rw-console .rw-top-actions {
+    grid-area: 2/1/3/3;
   }
   .rw-console .rw-population-toggle {
-    grid-area: 2/1/3/3;
+    grid-area: 1/2;
     justify-self: start;
     align-self: center;
     min-height: 28px;
     margin-left: 3px;
-  }
-  .rw-console .rw-modes {
-    grid-area: 3/1/4/3;
   }
 }
 @media (max-width: 650px) {
