@@ -53,8 +53,13 @@ import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
 const start: Place = {
-  at: [-83.74852, 42.27952],
-  name: "Downtown Ann Arbor",
+  // Thompson Street frontage, clear of the East Madison intersection.
+  at: [-83.743153, 42.27467],
+  name: "Munger Graduate Residences",
+};
+const destination: Place = {
+  at: [-83.73279, 42.27817],
+  name: "Hadley Family Recreation & Well-Being Center",
 };
 type ManualMode = "Drone" | "Drive";
 const movementRates = [0.5, 1, 1.5, 2];
@@ -253,8 +258,12 @@ function SimulationDesk({
     [fault, setFault] = useState("");
   const [fatal, setFatal] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [from, setFrom] = useState<Place>(),
-    [to, setTo] = useState<Place>();
+  const [from, setFrom] = useState<Place | undefined>(
+      initial.location === start ? start : undefined,
+    ),
+    [to, setTo] = useState<Place | undefined>(
+      initial.location === start ? destination : undefined,
+    );
   const [routes, setRoutes] = useState<Journey[]>([]),
     [choice, setChoice] = useState(0),
     [routeNote, setRouteNote] = useState("");
@@ -343,7 +352,7 @@ function SimulationDesk({
     }
     element.addEventListener("webglcontextlost", lost);
     engine.current = instance;
-    const preferred = initialProfile(element, Boolean(initial.attempt));
+    const preferred = initialProfile(Boolean(initial.attempt));
     queueMicrotask(() => {
       if (engine.current === instance) setGraphics(preferred);
     });
@@ -438,9 +447,6 @@ function SimulationDesk({
   }, [weather, hour, perception, overlays, seasonDay]);
   useEffect(() => {
     engine.current?.setPlayerVehicle(vehicleId);
-    setRoutes([]);
-    setChoice(0);
-    setRouteNote("");
   }, [vehicleId]);
   useEffect(() => {
     engine.current?.setSceneOverlays(overlays);
@@ -522,8 +528,8 @@ function SimulationDesk({
     setRoutes([]);
     setChoice(0);
     setRouteNote("");
-    setFrom(undefined);
-    setTo(undefined);
+    setFrom(p === start ? start : undefined);
+    setTo(p === start ? destination : undefined);
     loadStart.current = performance.now();
     worker.current.postMessage({
       center: p.at,
@@ -1120,9 +1126,14 @@ function SimulationDesk({
                 aria-label="Player vehicle"
                 value={vehicleId}
                 disabled={!world || fatal}
-                onChange={(e) =>
-                  setVehicleId(e.target.value as typeof vehicleId)
-                }
+                onChange={(e) => {
+                  query.current?.abort();
+                  setVehicleId(e.target.value as PlayerChoice);
+                  setPlaying(false);
+                  setRoutes([]);
+                  setChoice(0);
+                  setRouteNote("");
+                }}
               >
                 {playerVehicles.map((v) => (
                   <option key={v.id} value={v.id}>

@@ -58,7 +58,7 @@ test("road markings respect lane count, one-way flow and unknown bridge clearanc
     type: "Feature",
     geometry: {
       type: "LineString",
-      coordinates: [project.toGeo(0, -32), project.toGeo(0, 32)],
+      coordinates: [-32, -25, -18.5, 9, 32].map((z) => project.toGeo(0, z)),
     },
     properties: {
       class: "ground",
@@ -81,7 +81,9 @@ test("road markings respect lane count, one-way flow and unknown bridge clearanc
   for (const { positions } of paint)
     for (let i = 0; i < positions.length; i += 3) {
       expect(Math.abs(positions[i])).toBeCloseTo(1.5, 0);
-      expect(positions[i + 1]).toBeCloseTo(8.16);
+      expect(positions[i + 1]).toBeCloseTo(8.097);
+      const phase = ((positions[i + 2] + 32) % 9 + 9) % 9;
+      expect(phase <= 3.001 || phase >= 8.999).toBe(true);
     }
   road.properties.tags = {
     ...(road.properties.tags as Record<string, string>),

@@ -1,145 +1,106 @@
-# SherpAI system design
+# SherpAI developer guide
 
-This is the developer description of the system as it runs today. The product explanation for everyone else is `docs/USER_GUIDE.md`. Where an older note disagrees with the code, the code wins.
+SherpAI is an npm monorepo with a Next.js host, native map and simulation workspaces, and six companion apps. This guide covers local setup, ownership, request flow, and release checks. Start with the [user guide](/settings/user-guide) for the workspace workflows.
 
-## Role of each tree
+## Local setup
 
-| Path | Owns |
-| --- | --- |
-| `apps/web` | Next.js studio: marketing pages, `/map`, `/maps/realworld-simulation`, `/maps/gaming-simulation`, Settings, and `/tools/<id>` iframe shells |
-| `products/*` | Six companion apps. Their UI is not compiled into the Next.js bundle |
-| `data-pipeline/` | Offline PostGIS, inventory staging, and Python jobs. Never imported by the browser or the animation loop |
-| `packages/` | Shared tokens, content registry, and small contracts |
-| `scripts/dev-server.mjs` | One local HTTP server that starts Next.js and the companions |
-
-`apps/app` is a placeholder. There is no Cesium, Babylon, or second simulation route. RealWorld stays Three.js WebGL2. Map roads, footprints, and the terrain grid are the geometry used for driving and collision.
-
-## Runtime
-
-`npm run dev` from the repository root sets `SHERPAI_DEV_ORIGIN` and serves the site plus companions. Companion UIs are mounted at `/local-tools/<id>/`. Their APIs are proxied over private Unix sockets. The workspace shell (`apps/web/src/components/workspace/shell.tsx`) keeps visited tools mounted and asks `/api/workspace/[tool]` whether a companion is ready.
-
-Production hosts the studio on Vercel. Companion embeds use `apps/web/src/lib/companion-apps.ts`. The emissions map’s public URL is `https://ndc-data-explorer.vercel.app/emissions-map`. The other analysis apps do not have a public embed URL in this repo; they appear when local dev is running (`NODE_ENV=development` and not `VERCEL=1`, or `NEXT_PUBLIC_ANALYSIS_TOOLS=1`).
-
-```mermaid
-flowchart LR
-  subgraph browser [Browser]
-    Site[Studio pages]
-    Map[Explore Map]
-    Sim[RealWorld Three.js]
-    Frames[Companion iframes]
-  end
-  subgraph next [apps/web]
-    Routes[App Router]
-    MapAPI["/api/map"]
-    WorldAPI["/api/realworld"]
-  end
-  subgraph data [Local data]
-    MBTiles[Ann Arbor MBTiles]
-    PostGIS[Laptop PostGIS]
-    Public[public/realworld assets]
-  end
-  subgraph products [products]
-    Tools[A2 CV Thermal Traffic NDC Roadmate]
-  end
-  Site --> Routes
-  Map --> MapAPI
-  Sim --> WorldAPI
-  MapAPI --> PostGIS
-  MapAPI --> MBTiles
-  WorldAPI --> Public
-  Frames --> Tools
-```
-
-## Explore Map
-
-MapLibre draws `/map`. Base roads and buildings come from the city vector tiles. The Ann Arbor inventory is a separate vector source (`ann-arbor-objects`) served from PostGIS (`city_objects_mvt`) or the MBTiles fallback.
-
-3D buildings are `fill-extrusion` on `city-buildings`. Rules that keep that view solid:
-
-- Extrusion opacity is 1 in pitched 3D and while driving. The opacity slider applies to the flat map.
-- Explore 3D shows the local inventory only. The global OSM extrusion layer is for driving outside that inventory.
-- Ground-level OSM `building:part` polygons are omitted from the MVT function and from the client filter so they do not z-fight with the outer shell. Parts with `base_m > 0` stay.
-- In Explore 3D, flat fills `city-land`, `city-wood`, and `city-parking` are hidden so translucent ground does not paint through facades.
-- `fill-extrusion-vertical-gradient` stays off.
-
-`outline_only` shells are excluded from extrusion. Overlapping parts are resolved in `apps/web/scripts/ingest-city.py` (`resolve_buildings`) before they are stored.
-
-Optional terrain is a Terrarium raster DEM, Explore mode only. It is off by default because it changes how extrusions meet the ground.
-
-## RealWorld Simulation
-
-`apps/web/src/features/realworld/` owns the drive loop. The local frame is east / up / south in `geo.ts`. Roads and vehicles share `surfaceAt`. Car is the label for mode Drive. Truck uses the existing truck GLB.
-
-The live loop does not call SAM, DA3, Florence, or TripoSR. Those jobs write files. Diagnostic images stay in the Layers menu. Collision stays on mapped surfaces and the authored vehicle meshes. Generated detail is illustrative.
-
-## Companion tools
-
-| Tool | Folder | What it is responsible for |
-| --- | --- | --- |
-| A2 Building Footprints | `products/a2-footprints` | SAM 3 scan of a square on imagery, including squares outside the city polygon. Review stays in that app |
-| CV Scan Satellite | `products/cv-scan-satellite` | Detections plus a screenshot dock for facade alignment |
-| ThermalPredict AI | `products/thermalpredict-ai` | RGB-to-thermal demo. Outputs are model estimates |
-| Traffic GeoAI | `products/traffic-geoai` | Traffic UI and optional MongoDB contacts |
-| NDC emissions map | `products/ndc-data-explorer` | Climate TRACE map and the rest of the NDC API |
-| Autonomy Roadmate | `products/autonomy-roadmate` | Route comparison against roadway data |
-
-Each product keeps its own README for ports, env, and model checkpoints. The studio only embeds them.
-
-### Emissions map contract
-
-The map UI calls `GET /api/v1/emissions/map?gadm_id=&year=`. `resolveGeography` in `products/ndc-data-explorer/backend/routes/emissions.js` must accept `USA`, `CAN`, `MEX`, `UGA`, and `NPL` before Uganda district lookup. Unknown district names stay 404.
-
-National maps sample Climate TRACE sources per sector (`getEmissionSourcesForMap`) so a country the size of the United States can return. The response includes `truncated` when a sector hit the sample cap. The UI must show an error state on failure and must not invent totals.
-
-The NDC Vercel project builds from `products/ndc-data-explorer` only. `npm run build` vendors `packages/tokens` into `frontend/src/vendor/tokens` when the monorepo is present. `vercel.json` sets `outputDirectory` to `public` after `scripts/prepare-vercel-public.mjs`.
-
-## Accounts
-
-Local accounts use a signed httpOnly cookie (`sherpai_gate`). Mutating `/api` routes and the workspace tools require that session. Registration is `/signup` when it is enabled. Settings reads the cookie with `parseGateSession` and does not expose the signing secret.
-
-## Data and models
-
-OSM, the city archive, 3DEP or Terrarium, and tagged heights are the map. Offline Python writes caches. A later job may attach provenance and a validation status; until a reviewer accepts a product, it stays out of the road mesh. There is no second database for model output and no shared model orchestrator.
-
-| Component | State |
-| --- | --- |
-| Explore Map, route proxy, RealWorld drive | Implemented |
-| PostGIS inventory and MBTiles fallback | Implemented. Local DB is optional |
-| SAM 3 in A2 | Implemented for the scan workflow |
-| DA3 and Florence notes | Offline or cached files. Not in the frame loop |
-| TripoSR | Local script, not an asset library |
-| DINOv3 Satellite, Cesium, TRELLIS, VGGT | Not in the repo. Do not add them without a new decision |
-| Citywide photographic reconstruction | Blocked. No overlapping licensed street sequence is in the repo |
-
-## Run and check
-
-From the repository root, with Node.js 22 or newer:
+Use Node.js 22.13 or newer for the packaged SQLite inventory. Run the following from the repository root. Set the three gate variables in `apps/web/.env.local` using values for your local environment before signing in.
 
 ```sh
 npm ci
+cp -n apps/web/.env.example apps/web/.env.local
 npm run dev
+```
+
+Open the URL printed by the launcher. `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD`, and `SHERPAI_GATE_SECRET` configure the development sign-in. Keep real values out of version control. Use `npm run dev -- --port 3001` to choose a port and `npm run dev --workspace=@sherpai/web` for the standalone web workspace. Companion-specific dependencies, database credentials, and model weights live in each tool’s setup instructions.
+
+## Component ownership
+
+| Path | Responsibility |
+| --- | --- |
+| `apps/web/src/app` | Next.js App Router pages, metadata, authorization entry points, API handlers, and workspace layout. |
+| `apps/web/src/components/navigation` | MapLibre map, styles, controls, feature inspection, and Navigate playback. Start at `app.tsx`. |
+| `apps/web/src/features/realworld` | World worker, terrain and mesh generation, driving dynamics, Three.js scene, traffic, and streaming. |
+| `apps/web/public/gaming-simulation` | World Simulation runtime and assets, loaded inside its dedicated workspace. |
+| `apps/web/src/lib/map` and `apps/web/map-data` | PostGIS and archive adapters, schema, and packaged Ann Arbor MBTiles. |
+| `packages/` | Shared content, design tokens, map contracts, and UI code. |
+| `products/` | Companion frontends and their own backends, data stores, and models. |
+| `data-pipeline/` | Inventory preparation, staging, local database commands, and offline model and terrain processing. |
+| `scripts/` | Development gateway, companion launchers, and repository utilities. |
+
+## Runtime and trust boundaries
+
+```text
+Browser
+  ├─ Studio pages and Settings ── Next.js App Router
+  ├─ Explore Map ─────────────── /api/map ── PostGIS or Ann Arbor archive
+  │                                         Valhalla for route calculation
+  ├─ Driving Simulation ──────── Web Worker ── /api/realworld, map assets
+  │                              Main thread ── Physics, Three.js, HUD
+  ├─ World Simulation ────────── Dedicated iframe and static runtime
+  └─ Analysis tools ──────────── Companion iframe ── Its service and data store
+```
+
+The workspace shell keeps visited tools mounted while you switch between them. The map and simulator use the workspace context for geographic view handoff. Each tool owns its data and persistence. The site gateway checks the signed `sherpai_gate` cookie on application requests. The login and signup paths are reachable before signing in. Unauthorized API requests return 401, while page requests redirect to sign-in. Settings reads the active session and uses a POST endpoint for sign-out. Registering an account depends on the configured account store.
+
+`next.config.ts` owns response headers and content security policy. Workspace routes permit the map workers, data sources, and configured frame origins. Hosted companions also need to allow embedding by the host.
+
+## Map and route APIs
+
+| API | Request and response boundary |
+| --- | --- |
+| `GET /api/map/city` | Returns city inventory metadata and matching records. |
+| `GET /api/map/city/tiles/{z}/{x}/{y}` | Serves vector tiles from PostGIS or the bundled archive. |
+| `GET /api/map/route?from=lon,lat&to=lon,lat&mode=auto&vehicle=car` | Validates Ann Arbor coordinates, sends costing options to Valhalla, and returns indexed route shapes, duration, and maneuvers. Invalid requests return 400. Upstream failures return 503. |
+| `GET /api/realworld/world?center=lon,lat&radius=500` | Validates the scene window and returns inventory features with source metadata. Outside Ann Arbor it returns 404 and unavailable local inventory returns 503. |
+| `GET /api/realworld/tiles/{source}/{z}/{x}/{y}` | Proxies supported terrain and imagery sources. |
+| `GET /api/realworld/transit` | Returns reported U-M vehicle fixes when the transit adapter is configured. |
+
+Explore Map uses MapLibre vector tiles and fill extrusions. The detailed city layer comes from the inventory. Search results and map features carry source information. In pitched 3D, buildings are opaque and ground-level parts that overlap their outer shells are filtered to reduce rendering artifacts. Optional elevation uses a raster terrain source.
+
+## Driving and World Simulation
+
+1. `simulator.tsx` owns route controls and submits a scene center and radius to `world.worker.ts`. The worker requests inventory, terrain and building evidence. In Ann Arbor the inventory endpoint prefers PostGIS and can fall back to the bundled archive. Broader scenes can use OpenFreeMap.
+2. The worker builds terrain, pavement, markings, buildings, colliders, and inspectable objects in a local east/up/south coordinate system. It transfers typed geometry buffers back to the browser.
+3. `explorer.ts` advances vehicle dynamics and route progress at fixed time steps and interpolates the rendered pose. The renderer mounts geometry in batches. Window prefetching loads ahead of the vehicle and rebases the scene when it crosses coverage.
+4. `ambient-traffic.ts` and `traffic-network.ts` run simulated vehicles and pedestrians on mapped connections. The transit adapter feeds separately labeled observations. Three.js rendering profiles control drawing-buffer resolution and visual detail.
+5. Models such as Depth Anything 3 and Florence generate optional cached evidence offline. Terrain and mapped collision geometry govern routine driving. World Simulation runs from `public/gaming-simulation` with its own controls and geography.
+
+When changing the route path, check start alignment, pavement contact, progress at multiple playback speeds, scene handoffs, and arrival. Use Data & performance for frame timing and data provenance.
+
+## Companion services
+
+The full local launcher mounts companion UIs at `/local-tools/<id>/` and proxies APIs over private Unix sockets. The workspace checks `/api/workspace/[tool]` before showing the iframe. The standalone ports are available through `npm run dev:companions -- <launcher>`.
+
+| Tool | Source | Standalone port | Inputs and services |
+| --- | --- | --- | --- |
+| A2 Building Footprints | `products/a2-footprints` | 8181 | Review API, PostGIS, imagery and SAM 3. |
+| CV Scan Satellite | `products/cv-scan-satellite` | 8182 | Detection API, satellite imagery, and optional Street View credentials. |
+| ThermalPredict AI | `products/thermalpredict-ai` | 8183 | Inference API and model checkpoint. |
+| Traffic GeoAI | `products/traffic-geoai` | 8184 | Traffic and contacts APIs with optional local MongoDB. |
+| 3D Emission Map | `products/ndc-data-explorer` | 8086 | Climate TRACE emissions API. Hosted separately on Vercel. |
+| Autonomy Roadmate | `products/autonomy-roadmate` | 8185 | Route comparison frontend and its roadway service configuration. |
+
+The registry in `apps/web/src/lib/companion-apps.ts` determines visibility, paths, and hosted overrides. Local development exposes the tools. Production visibility depends on the analysis flags, and each hosted iframe needs a reachable URL. The NDC explorer has a published default for enabled hosted workspaces.
+
+The NDC map calls `/api/v1/emissions/map?gadm_id=USA&year=2024` on its own backend. Its response identifies geography and whether a national source sample was truncated. The UI should carry those caveats through to totals and show an error when a request fails. The NDC deployment builds from its product directory and uses `vercel.json` there.
+
+## Data preparation and deployment
+
+- `npm run dev:local` starts local PostgreSQL/PostGIS and seeds it from the Ann Arbor archive. Use `npm run db:status` and `npm run db:stop` to manage it. The database lives under the ignored `.local-db/` directory and `MAP_DATABASE_URL` selects the inventory connection.
+- `data-pipeline/README.md` covers staging a data release and previewing the tiles. The archive, terrain packages, asset licenses, and source dates belong with the release evidence. Keep databases, private contacts, signing secrets, and model checkpoints out of git.
+- The Vercel studio build packages the Ann Arbor archive for the relevant server routes and prerenders both Settings guides from the files in `docs/`. Review the required env variables from `apps/web/.env.example`. Keep browser-visible configuration in `NEXT_PUBLIC_*` and credentials in server variables.
+- If PostGIS is absent, verify archive-backed search and scene loading. If a companion is hosted separately, verify its iframe, API calls, and failure state from the studio origin.
+
+## Verification and maintenance
+
+```sh
 npm run lint
 npm run typecheck
 npm run build
+npm run test:e2e
 ```
 
-Map database on this laptop: `npm run dev:local`, then `/map`. Status and stop: `npm run db:status`, `npm run db:stop`. Files stay in `.local-db/`. After changing `apps/web/map-data/schema.sql`, apply it to that database so tile SQL matches the client.
+Playwright runs the production build in headless Chromium and uses the test gate credentials configured in `apps/web/.env.local`. See `apps/web/tests` for map geometry, physics, routes, simulation graphics, and browser workflows. For a documentation change, start at Home, follow **Settings** to each guide, and test the contents links at desktop and phone widths.
 
-NDC tests, from `products/ndc-data-explorer`:
-
-```sh
-npm test -- --run backend/routes/emissionsMapGeography.test.js
-```
-
-Public emissions check: `GET https://ndc-data-explorer.vercel.app/api/v1/emissions/map?gadm_id=USA&year=2024` returns 200 and `geography: national`.
-
-## Change rules
-
-- Prefer a small edit in the module that already owns the behavior.
-- Do not import `data-pipeline` Python into client code or the animation loop.
-- Do not add a second globe engine or a second simulation route.
-- Companion features stay in `products/` and load as iframes.
-- Do not present model output as a measurement. Name the source and the gap.
-- Secrets, checkpoints, and household contact rows stay out of git.
-
-Older working notes remain under `docs/` (map write-ups, reality-plus reports, plans). They are not a second system design. Update this file when the structure above changes.
+Use `docs/CODEMAP.md` for code entry points, `docs/REALWORLD_SIMULATION.md` for simulation internals, and each `products/<tool>/README.md` for its setup and dependencies. Edit `docs/USER_GUIDE.md` and `docs/SYSTEM_DESIGN.md` to update the in-app guides.

@@ -99,3 +99,11 @@ export function gearLabel(p: PlayerProfile, v: number) {
         ? "D"
         : "D" + gearNumber(p, v);
 }
+
+
+// Keep the outer sidewalls readable under broad fenders on the passenger assets.
+export function passengerWheelOffset(model: string, hub: number, center: number) {
+  return /^(sedan|suv|hatchback|sports|electric|taxi|pickup)$/.test(model)
+    ? Math.sign(hub - center) * 0.09
+    : 0;
+}

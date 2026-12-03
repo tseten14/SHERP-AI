@@ -2,7 +2,11 @@ import type { Road } from "./geometry";
 import type { XY } from "./geo";
 
 type Approach = { ux: number; uz: number; half: number };
-type Junction = { at: XY; approaches: Approach[] };
+type Junction = {
+  at: XY;
+  approaches: Approach[];
+  roads: { road: Road; point: number }[];
+};
 const cross = (a: XY, b: XY, c: XY) =>
   (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 
@@ -25,7 +29,10 @@ function convexHull(points: XY[]): XY[] {
 }
 
 /** Fill corner gaps only where paved approaches share a mapped node and vertical layer. */
-export function pavedJunctions(roads: Road[]) {
+export function pavedJunctions(
+  roads: Road[],
+  openings?: Map<Road, Map<number, number>>,
+) {
   const nodes = new Map<string, Junction>();
   for (const road of roads) {
     if (
@@ -41,7 +48,8 @@ export function pavedJunctions(roads: Road[]) {
         Math.round(at[1] * 100),
         road.layer ?? 0,
       ].join("/");
-      const node = nodes.get(key) ?? { at, approaches: [] };
+      const node = nodes.get(key) ?? { at, approaches: [], roads: [] };
+      node.roads.push({ road, point: i });
       for (const other of [road.points[i - 1], road.points[i + 1]]) {
         if (!other) continue;
         const dx = other[0] - at[0],
@@ -58,8 +66,16 @@ export function pavedJunctions(roads: Road[]) {
     }
   }
   const polygons: XY[][] = [];
-  for (const { at, approaches } of nodes.values()) {
+  for (const { at, approaches, roads } of nodes.values()) {
     if (approaches.length < 3) continue;
+    if (openings) {
+      const radius = Math.max(...approaches.map(({ half }) => half)) + 0.45;
+      for (const { road, point } of roads) {
+        const cut = openings.get(road) ?? new Map<number, number>();
+        cut.set(point, radius);
+        openings.set(road, cut);
+      }
+    }
     const corners: XY[] = [];
     for (const { ux, uz, half } of approaches)
       for (const side of [-1, 1])
@@ -68,4 +84,55 @@ export function pavedJunctions(roads: Road[]) {
     if (hull.length >= 3) polygons.push(hull);
   }
   return polygons;
+}
+
+/** Leave space for crossing traffic on the approaches to a mapped junction. */
+export function curbSections(
+  points: XY[],
+  openings?: ReadonlyMap<number, number>,
+) {
+  if (!openings?.size) return [points];
+  const distances = [0];
+  for (let i = 1; i < points.length; i++)
+    distances.push(
+      distances[i - 1] +
+        Math.hypot(
+          points[i][0] - points[i - 1][0],
+          points[i][1] - points[i - 1][1],
+        ),
+    );
+  const cuts = [...openings]
+    .map(([index, radius]) => [
+      distances[index] - radius,
+      distances[index] + radius,
+    ])
+    .sort((a, b) => a[0] - b[0]);
+  cuts.push([distances.at(-1)!, Infinity]);
+  const chunks: XY[][] = [];
+  let from = 0;
+  let segment = 1;
+  for (const [start, end] of cuts) {
+    const chunk: XY[] = [];
+    const to = Math.min(start, distances.at(-1)!);
+    for (; from < to && segment < points.length; segment++) {
+      const a = distances[segment - 1],
+        b = distances[segment];
+      if (b <= from || a >= to || b <= a) {
+        if (a >= to) break;
+        continue;
+      }
+      const point = (distance: number): XY => {
+        const t = (distance - a) / (b - a);
+        const p = points[segment - 1],
+          q = points[segment];
+        return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      };
+      if (!chunk.length) chunk.push(point(Math.max(a, from)));
+      chunk.push(point(Math.min(b, to)));
+      if (b >= to) break;
+    }
+    if (chunk.length > 1) chunks.push(chunk);
+    from = Math.max(from, end);
+  }
+  return chunks;
 }

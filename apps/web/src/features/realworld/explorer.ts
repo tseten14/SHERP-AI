@@ -300,6 +300,7 @@ export class Explorer {
   setActive(active: boolean) {
     if (this.active === active || this.input.closed) return;
     this.active = active;
+    this.view.setRenderingFrames(active);
     this.input.clear();
     this.last = 0;
     if (active) this.loop = requestAnimationFrame(this.animate);
@@ -754,8 +755,8 @@ export class Explorer {
       this.seekRoute(0);
       return;
     }
-    const spawn =
-      this.mode === "Drive" ? this.safeSpawn(start) : { at: start, yaw: 0.45 };
+    const driving = this.mode === "Drive" || this.mode === "Navigate";
+    const spawn = driving ? this.safeSpawn(start) : { at: start, yaw: 0.45 };
     const [x, z] = spawn.at;
     this.waitingStart = undefined;
     const ground = this.floor(x, z);
@@ -766,7 +767,7 @@ export class Explorer {
     this.pose = {
       x,
       y:
-        this.mode === "Drive"
+        driving
           ? rideSurface(
               x,
               z,

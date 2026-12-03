@@ -1,3 +1,4 @@
+import { passengerWheelOffset } from "./player-vehicle";
 import {
   AnimationMixer,
   Box3,
@@ -173,6 +174,7 @@ class VehicleBatch {
     matrix: Matrix4;
     hub?: Vector3;
     radius: number;
+    trackOffset: number;
     front: boolean;
     paint: boolean;
     lamp: "head" | "tail" | null;
@@ -265,6 +267,7 @@ class VehicleBatch {
         mesh,
         matrix: obj.matrixWorld.clone(),
         hub,
+        trackOffset: hub ? passengerWheelOffset(model, hub.x, (bounds.min.x + bounds.max.x) / 2) : 0,
         radius: Math.max(
           0.13,
           hub ? ((hub.y - bounds.min.y) * height) / size.y : 0.33,
@@ -309,7 +312,7 @@ class VehicleBatch {
                 Math.max(1.1, a.speed),
               )
             : 0;
-        wheel.position.copy(h);
+        wheel.position.set(h.x + p.trackOffset, h.y, h.z);
         wheel.rotation.set(a.distance / p.radius, steer, 0, "YXZ");
         wheel.updateMatrix();
         temp

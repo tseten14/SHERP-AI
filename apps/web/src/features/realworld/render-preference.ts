@@ -10,10 +10,7 @@ const profiles: Quality[] = [
   "Reality+",
 ];
 
-export function initialProfile(
-  canvas: HTMLCanvasElement,
-  recovering: boolean,
-): Quality {
+export function initialProfile(recovering: boolean): Quality {
   if (recovering) return "Balanced";
   try {
     const stored = localStorage.getItem(key) as Quality;
@@ -21,23 +18,7 @@ export function initialProfile(
   } catch {
     /* Private browsing may disable preference storage. */
   }
-  if (!matchMedia("(min-width: 901px) and (pointer: fine)").matches)
-    return "Balanced";
-  const gl = canvas.getContext("webgl2");
-  if (!gl) return "Balanced";
-  const ext = gl.getExtension("WEBGL_debug_renderer_info");
-  const renderer = ext
-    ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
-    : "";
-  if (
-    gl.getParameter(gl.MAX_TEXTURE_SIZE) < 8192 ||
-    !renderer ||
-    /swiftshader|software|llvmpipe|basic render|microsoft basic/i.test(renderer)
-  )
-    return "Balanced";
-  return /Apple M[0-9]|NVIDIA|Radeon RX|Intel.*Arc/i.test(renderer)
-    ? "Reality View"
-    : "Balanced";
+  return "Balanced";
 }
 
 export function saveProfile(profile: Quality) {

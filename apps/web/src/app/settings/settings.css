@@ -154,3 +154,59 @@
   margin-top: 2rem;
   font-size: 0.9rem;
 }
+.settings-guide-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.settings-guide-nav [aria-current="page"] {
+  font-weight: 700;
+}
+
+.settings-guide-layout {
+  display: grid;
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 3rem);
+}
+
+.settings-contents ul {
+  display: grid;
+  gap: 0.55rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.settings-contents a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.settings-guide-body {
+  min-width: 0;
+  max-width: 52rem;
+  overflow-wrap: anywhere;
+}
+
+.settings-guide-body h1 {
+  margin-top: 0;
+}
+
+.settings-guide-body h2 {
+  margin-top: 2rem;
+  scroll-margin-top: 5.5rem;
+}
+
+@media (min-width: 860px) {
+  .settings-guide-layout {
+    grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  }
+
+  .settings-contents {
+    position: sticky;
+    top: 5rem;
+  }
+}

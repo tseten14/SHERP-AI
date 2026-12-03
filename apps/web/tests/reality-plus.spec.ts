@@ -5,7 +5,7 @@ import bridgeSurvey from "../src/features/realworld/bridge-surveys.json";
 import { bridgeDeck } from "../src/features/realworld/bridge-decks";
 import { daylight } from "../src/features/realworld/environment";
 import { skylineGeometry } from "../src/features/realworld/skyline";
-import { pavedJunctions } from "../src/features/realworld/street-junctions";
+import { curbSections, pavedJunctions } from "../src/features/realworld/street-junctions";
 import { placeSigns } from "../src/features/realworld/place-signs";
 import type { Collider, Road } from "../src/features/realworld/geometry";
 import type { ScenePlace } from "../src/features/realworld/places";
@@ -73,7 +73,11 @@ test("only same-level connected paved junctions receive a surface patch", () => 
     [0, 0],
     [3, 10],
   ]);
-  expect(pavedJunctions([a, branch])).toHaveLength(1);
+  const openings = new Map();
+  expect(pavedJunctions([a, branch], openings)).toHaveLength(1);
+  const [west, east] = curbSections(a.points, openings.get(a));
+  expect(west.at(-1)![0]).toBeLessThan(-3);
+  expect(east[0][0]).toBeGreaterThan(3);
   expect(pavedJunctions([a, { ...branch, layer: 1 }])).toHaveLength(0);
   expect(pavedJunctions([a, { ...branch, bridge: true }])).toHaveLength(0);
   expect(pavedJunctions([a, { ...branch, surface: "unpaved" }])).toHaveLength(

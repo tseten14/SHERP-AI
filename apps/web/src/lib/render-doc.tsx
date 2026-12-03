@@ -2,7 +2,8 @@ import { createElement, type ReactNode } from "react";
 
 function inline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  const pattern =
+    /(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\((\/(?![/\\])[^\s)]*|https:\/\/[^\s)]+)\))/g;
   let last = 0;
   let match: RegExpExecArray | null;
   let index = 0;
@@ -13,11 +14,31 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
     const token = match[0];
     if (token.startsWith("**")) {
       nodes.push(
-        createElement("strong", { key: `${keyPrefix}-b${index}` }, token.slice(2, -2)),
+        createElement(
+          "strong",
+          { key: `${keyPrefix}-b${index}` },
+          token.slice(2, -2),
+        ),
+      );
+    } else if (match[2] && match[3]) {
+      nodes.push(
+        createElement(
+          "a",
+          {
+            key: `${keyPrefix}-a${index}`,
+            href: match[3],
+            className: "text-link",
+          },
+          match[2],
+        ),
       );
     } else {
       nodes.push(
-        createElement("code", { key: `${keyPrefix}-c${index}` }, token.slice(1, -1)),
+        createElement(
+          "code",
+          { key: `${keyPrefix}-c${index}` },
+          token.slice(1, -1),
+        ),
       );
     }
     last = match.index + token.length;
@@ -42,7 +63,11 @@ function table(rows: string[][], key: string) {
           "tr",
           null,
           head.map((cell, index) =>
-            createElement("th", { key: index }, inline(cell, `${key}-h${index}`)),
+            createElement(
+              "th",
+              { key: index },
+              inline(cell, `${key}-h${index}`),
+            ),
           ),
         ),
       ),
@@ -65,6 +90,19 @@ function table(rows: string[][], key: string) {
       ),
     ),
   );
+}
+
+const headingId = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+export function docSections(markdown: string) {
+  return Array.from(markdown.matchAll(/^## (.+)$/gm), ([, label]) => ({
+    label,
+    id: headingId(label),
+  }));
 }
 
 /** Render the two SherpAI guides. Supports the markdown those files use. */
@@ -92,7 +130,11 @@ export function renderDoc(markdown: string): ReactNode[] {
         i += 1;
       }
       blocks.push(
-        createElement("pre", { key: `pre${index}` }, createElement("code", null, code.join("\n"))),
+        createElement(
+          "pre",
+          { key: `pre${index}` },
+          createElement("code", null, code.join("\n")),
+        ),
       );
       index += 1;
       continue;
@@ -120,9 +162,13 @@ export function renderDoc(markdown: string): ReactNode[] {
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     if (heading) {
       const level = heading[1].length;
-      const tag = level === 1 ? "h2" : level === 2 ? "h3" : "h4";
+      const tag = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
       blocks.push(
-        createElement(tag, { key: `h${index}` }, inline(heading[2], `h${index}`)),
+        createElement(
+          tag,
+          { key: `h${index}`, id: headingId(heading[2]) },
+          inline(heading[2], `h${index}`),
+        ),
       );
       index += 1;
       continue;
@@ -140,7 +186,11 @@ export function renderDoc(markdown: string): ReactNode[] {
           "ul",
           { key: `ul${index}` },
           items.map((item, itemIndex) =>
-            createElement("li", { key: itemIndex }, inline(item, `ul${index}-${itemIndex}`)),
+            createElement(
+              "li",
+              { key: itemIndex },
+              inline(item, `ul${index}-${itemIndex}`),
+            ),
           ),
         ),
       );
@@ -161,7 +211,11 @@ export function renderDoc(markdown: string): ReactNode[] {
           "ol",
           { key: `ol${index}` },
           items.map((item, itemIndex) =>
-            createElement("li", { key: itemIndex }, inline(item, `ol${index}-${itemIndex}`)),
+            createElement(
+              "li",
+              { key: itemIndex },
+              inline(item, `ol${index}-${itemIndex}`),
+            ),
           ),
         ),
       );

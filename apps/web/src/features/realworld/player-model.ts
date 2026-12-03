@@ -12,7 +12,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { playerProfile, type PlayerProfile } from "./player-vehicle";
+import { passengerWheelOffset, playerProfile, type PlayerProfile } from "./player-vehicle";
 import type { PlayerClass } from "./player-vehicle";
 
 function release(root: Object3D) {
@@ -171,6 +171,7 @@ export class PlayerModel {
     }
     detail.traverse((node) => {
       if (/^(trailer_)?wheel_(?:[FMR]|[0-9]+)[LR]?$/.test(node.name)) {
+        node.position.x += passengerWheelOffset(p.id, node.position.x, center.x);
         node.rotation.order = "YXZ";
         this.wheels.push({
           part: node,

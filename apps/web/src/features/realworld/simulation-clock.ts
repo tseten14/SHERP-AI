@@ -8,9 +8,9 @@ export class SimulationClock {
   }
 
   advance(elapsed: number, tick: (step: number) => void) {
-    // Cap catch-up after a debugger stop or a multi-second GPU stall.
+    // Keep catch-up work bounded so a slow frame cannot trigger a second stall.
     if (Number.isFinite(elapsed))
-      this.remainder += Math.min(0.5, Math.max(0, elapsed));
+      this.remainder += Math.min(12 * this.step, Math.max(0, elapsed));
     const count = Math.floor((this.remainder + 1e-10) / this.step);
     for (let i = 0; i < count; i++) tick(this.step);
     this.remainder = Math.max(0, this.remainder - count * this.step);

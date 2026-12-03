@@ -242,10 +242,11 @@ class FrameQuality {
   fit(width: number, height: number, ceiling: number, reset: boolean) {
     const pixels = Math.max(1, width * height);
     this.maxRatio = Math.min(ceiling, globalThis.devicePixelRatio || 1);
-    this.minRatio = Math.min(1, this.maxRatio);
+    this.minRatio = Math.min(0.72, this.maxRatio);
     const start = Math.max(
       this.minRatio,
       Math.min(this.maxRatio, 1.5, Math.sqrt(2_400_000 / pixels)),
+      Math.min(1, this.maxRatio),
     );
     if (!this.ready || reset) {
       this.ratio = start;
@@ -259,7 +260,7 @@ class FrameQuality {
   }
 
   relief() {
-    return this.maxRatio > 0 ? this.ratio / this.maxRatio : 1;
+    return Math.min(1, this.ratio / Math.min(1, this.maxRatio));
   }
 
   /** Returns true when the drawing buffer should be resized. */
@@ -352,12 +353,13 @@ export class SceneView {
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
   private lastDraw = 0;
+  private renderingFrames = true;
   private readonly frame = new FrameQuality();
   private readonly path = groundSurface(11, 0.14);
   private readonly grass = groundSurface(9, 0.12);
   private readonly lighting = new MappedLighting();
   private readonly capture = new RealityCapture(
-    () => this.draw(),
+    () => this.redrawWhenIdle(),
     () => this.configureTrees(),
   );
   private readonly lawn = groundSurface(9, 0.12);
@@ -373,7 +375,7 @@ export class SceneView {
   private center?: Coord;
   private grid?: World["grid"];
   private readonly ortho = new Orthophoto(
-    () => this.draw(),
+    () => this.redrawWhenIdle(),
     () => this.renderer.capabilities.getMaxAnisotropy(),
   );
   private readonly facade: THREE.Texture;
@@ -416,7 +418,7 @@ export class SceneView {
       powerPreference: "high-performance",
     });
     this.groundFinish = new GroundFinish(
-      () => this.draw(),
+      () => this.redrawWhenIdle(),
       this.renderer.capabilities.getMaxAnisotropy(),
     );
     for (const [surface, kind] of [
@@ -432,7 +434,7 @@ export class SceneView {
       this.groundFinish.attach(surface, kind);
       this.paving.set(kind, surface);
     }
-    this.terrainContext = new TerrainContext(this.grass, () => this.draw());
+    this.terrainContext = new TerrainContext(this.grass, () => this.redrawWhenIdle());
     this.scene.add(this.terrainContext.mesh, this.skyline.group);
     this.capture.attachRoof(this.roofs);
     this.scene.add(this.capture.canopy, this.lighting.group);
@@ -494,11 +496,11 @@ export class SceneView {
       }
     this.drone.visible = false;
     const loader = new THREE.TextureLoader();
-    this.facade = loader.load("/realworld/brick-1.jpg", () => this.draw());
+    this.facade = loader.load("/realworld/brick-1.jpg", () => this.redrawWhenIdle());
     this.urbanFacade = loader.load("/realworld/modern-1.jpg", () =>
-      this.draw(),
+      this.redrawWhenIdle(),
     );
-    this.stoneFacade = loader.load("/realworld/stone-1.jpg", () => this.draw());
+    this.stoneFacade = loader.load("/realworld/stone-1.jpg", () => this.redrawWhenIdle());
     for (const texture of [this.facade, this.urbanFacade, this.stoneFacade]) {
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       // The texturing is illustrative. Keep it visible against the mesh's vertex colours.
@@ -509,10 +511,10 @@ export class SceneView {
       Object.assign(texture, { colorSpace: "srgb" });
     }
     this.asphaltColor = loader.load("/realworld/asphalt-color.webp", () =>
-      this.draw(),
+      this.redrawWhenIdle(),
     );
     this.asphaltNormal = loader.load("/realworld/asphalt-normal.webp", () =>
-      this.draw(),
+      this.redrawWhenIdle(),
     );
     for (const texture of [this.asphaltColor, this.asphaltNormal]) {
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -658,7 +660,7 @@ export class SceneView {
   setStreetDetail(enabled: boolean) {
     this.detailedStreet = enabled;
     if (this.reality) this.reality.streetDetail.value = enabled ? 1 : 0;
-    this.draw();
+    this.redrawWhenIdle();
   }
 
   setExperimentalGround(
@@ -723,7 +725,7 @@ export class SceneView {
         mesh.visible = layers.roads;
         break;
       case "marking":
-        mesh.visible = layers.roads && this.details;
+        mesh.visible = layers.roads;
         break;
       case "park":
       case "lawn":
@@ -840,7 +842,7 @@ export class SceneView {
             this.landmarkPhoto.map = texture;
             this.landmarkPhoto.color.set("#ffffff");
             this.landmarkPhoto.needsUpdate = true;
-            this.draw();
+            this.redrawWhenIdle();
           },
         );
       }
@@ -903,7 +905,7 @@ export class SceneView {
     if (this.center) this.reality?.anchor(...this.center);
     this.configureTrees();
     this.setEnvironment(this.environment);
-    this.draw();
+    this.redrawWhenIdle();
   }
 
   showValidation(world: World | undefined, layer: ValidationLayer) {
@@ -1014,7 +1016,7 @@ export class SceneView {
             if (part instanceof THREE.Mesh) part.castShadow = true;
           });
           this.drone.add(scene);
-          this.draw();
+          this.redrawWhenIdle();
         })
         .catch(() => {
           /* Keep the local procedural model if the asset is unavailable. */
@@ -1138,7 +1140,6 @@ export class SceneView {
 
   stepTraffic(dt: number, ego?: MobileObstacle) {
     this.elapsed += dt;
-    if (this.population.enabled && this.observed.hasFixes) this.applyObserved();
     this.traffic?.step(dt, ego);
   }
 
@@ -1290,9 +1291,18 @@ export class SceneView {
       });
   }
 
+  setRenderingFrames(active: boolean) {
+    this.renderingFrames = active;
+    this.lastDraw = 0;
+  }
+
+  private redrawWhenIdle() {
+    if (!this.renderingFrames && !document.hidden) this.draw();
+  }
+
   draw(interpolation = 1) {
     if (this.closed) return;
-    if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 1000)
+    if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 125)
       this.applyObserved();
     if (this.pendingMeshes.length) this.uploadMeshes();
     else if (!(this.retiring && this.awaitTerrain)) this.skyline.advance();
@@ -1313,7 +1323,7 @@ export class SceneView {
       this.camera.position.x,
       this.camera.position.z,
       this.camera.position.y,
-      this.graphics === "Low" || relief <= 0.77,
+      this.graphics === "Low" || relief < 0.95,
     );
     const scanActor = this.mode === "Drone" ? this.drone : this.vehicle;
     // Ego objects retain their world pose in first-person modes.

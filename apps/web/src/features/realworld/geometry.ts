@@ -9,7 +9,7 @@ import { drapeTriangle, walkFinish, type Paving } from "./ground-mesh";
 import { streetModel } from "./street-models";
 import { placeSigns } from "./place-signs";
 import { bridgeDeck, supportedDeckWidth } from "./bridge-decks";
-import { pavedJunctions } from "./street-junctions";
+import { curbSections, pavedJunctions } from "./street-junctions";
 import { clipRoute } from "./streaming";
 import { scenePlaces } from "./places";
 import {
@@ -284,14 +284,37 @@ function ribbon(
       [a[0], height(a), a[1]],
       [b[0], height(b), b[1]],
     ];
-    if (previous && (!dashed || Math.floor(distance / 4) % 2 === 0)) {
+    if (previous) {
       const builder = batch([x, z]);
       const start = builder.position.length;
-      draw(builder, previous[0], cross[0], previous[1], paint);
-      draw(builder, previous[1], cross[0], cross[1], paint);
+      const length = Math.hypot(x - from[0], z - from[1]);
+      const section = (t: number) =>
+        previous!.map((point, side): Point => {
+          const end = cross[side];
+          return [
+            point[0] + (end[0] - point[0]) * t,
+            point[1] + (end[1] - point[1]) * t,
+            point[2] + (end[2] - point[2]) * t,
+          ];
+        });
+      const strip = (a: Point[], b: Point[]) => {
+        draw(builder, a[0], b[0], a[1], paint);
+        draw(builder, a[1], b[0], b[1], paint);
+      };
+      if (dashed && length > 1e-5) {
+        // Phase is based on distance, independent of the spacing of mapped vertices.
+        const period = 9;
+        for (let dash = Math.floor(distance / period) * period;
+          dash < distance + length;
+          dash += period) {
+          const first = Math.max(0, dash - distance);
+          const last = Math.min(length, dash + 3 - distance);
+          if (last > first) strip(section(first / length), section(last / length));
+        }
+      } else if (!dashed) strip(previous, cross);
+      distance += length;
       if (lanes && builder.roadUV) {
-        // Project draped vertices onto this segment's cross section. Untagged roads and
-        // parking surfaces keep their zero UV flag and receive no inferred wheel tracks.
+        // A draped vertex's cross-section coordinate controls the road wear texture.
         const sx = (b[0] - a[0]) / width,
           sz = (b[1] - a[1]) / width;
         for (let j = start; j < builder.position.length; j += 3) {
@@ -306,7 +329,6 @@ function ribbon(
         }
       }
     }
-    if (i) distance += Math.hypot(x - from[0], z - from[1]);
     previous = cross;
   }
 }
@@ -332,6 +354,7 @@ export function geometry(
   const batches = new Map<string, { kind: Kind; data: Builder }>();
   const colliders: Collider[] = [],
     roads: Road[] = [],
+    curbed: Road[] = [],
     parkingAreas: ParkingArea[] = [],
     trees: Point[] = [];
   let buildings = 0,
@@ -343,7 +366,7 @@ export function geometry(
     water = new Color("#285b6c");
   const pavement = new Color("#737578"),
     sidewalk = new Color("#a6a49a"),
-    stripe = new Color("#aa9b68");
+    stripe = new Color("#dec16b");
   const get = (kind: Kind, [x, z]: XY) => {
     const key = [kind, Math.floor(x / 180), Math.floor(z / 180)].join("/");
     let entry = batches.get(key);
@@ -377,6 +400,7 @@ export function geometry(
         tri(builder, pa, pb, pc, color),
       );
   const roadSurface = drape(0.075),
+    lanePaint = drape(0.097),
     walkSurface = drape(0.15),
     plazaSurface = drape(0.135);
   // Paint sits just above the asphalt. The previous 8.5 cm gap read as a floating stripe.
@@ -625,8 +649,6 @@ export function geometry(
               deck ? tri : drive ? roadSurface : walkSurface,
               drive && finish === "road" ? lanes : 0,
             );
-          if (drive && !crossing && !deck && finish === "road")
-            curbAndGutter(points, width, yAt, (at) => get("concrete", at));
           if (deck) {
             // Exposed edge and underside are illustrative structural thickness.
             const girder = new Color("#828784");
@@ -722,12 +744,12 @@ export function geometry(
               const marking = offsetLine(points, width * (lane / lanes - 0.5));
               ribbon(
                 marking,
-                centerline ? 0.13 : 0.1,
-                (pt) => surface(pt) + 0.045,
+                centerline ? 0.16 : 0.13,
+                (pt) => surface(pt) + 0.022,
                 centerline && inAnnArbor ? stripe : crossStripe,
                 (at) => get("marking", at),
                 !centerline,
-                deck ? tri : markings,
+                deck ? tri : lanePaint,
               );
             }
           }
@@ -754,10 +776,10 @@ export function geometry(
                 flatPolygon(
                   get("marking", polygon[0]),
                   [polygon],
-                  (at) => surface(at) + 0.045,
+                  (at) => surface(at) + 0.022,
                   crossStripe,
                   undefined,
-                  deck ? tri : markings,
+                  deck ? tri : lanePaint,
                 );
             }
           }
@@ -765,7 +787,7 @@ export function geometry(
           const access = drive
             ? (tags.motor_vehicle ?? tags.vehicle ?? tags.access)
             : (tags.foot ?? tags.access);
-          roads.push({
+          const road: Road = {
             closure: drive ? closures.get(p.name ?? "") : undefined,
             rules: turnRelations[p.id ?? ""]?.map(
               ([lon, lat, to, movement, except]) => ({
@@ -816,7 +838,9 @@ export function geometry(
             deck: 0,
             layer: Number(tags.layer) || 0,
             bridge,
-          });
+          };
+          roads.push(road);
+          if (drive && !crossing && !deck && finish === "road") curbed.push(road);
         }
       }
       continue;
@@ -1253,7 +1277,11 @@ export function geometry(
     tri(batch, a, b, c, paint);
     tri(batch, a, c, d, paint);
   });
-  const junctions = pavedJunctions(roads);
+  const openings = new Map<Road, Map<number, number>>();
+  const junctions = pavedJunctions(roads, openings);
+  for (const road of curbed)
+    for (const chunk of curbSections(road.points, openings.get(road)))
+      curbAndGutter(densify(chunk), road.width!, yAt, (at) => get("concrete", at));
   const junctionSurface = drape(0.056);
   for (const ring of junctions)
     flatPolygon(
