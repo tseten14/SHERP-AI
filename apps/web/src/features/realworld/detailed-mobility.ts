@@ -1,5 +1,6 @@
 import { passengerWheelOffset } from "./player-vehicle";
 import { uploadInstances } from "./instance-upload";
+import { loadTripo, tripoAsset } from "./tripo-assets";
 import {
   AnimationMixer,
   Box3,
@@ -119,10 +120,15 @@ function load(model: Model) {
   const entry = (async (): Promise<Template> => {
     const { GLTFLoader } =
       await import("three/examples/jsm/loaders/GLTFLoader.js");
-    const gltf = await new GLTFLoader().loadAsync(
+    const fallback = () => new GLTFLoader().loadAsync(
       model === "distance"
         ? "/realworld/mobility/distance.gltf"
         : "/realworld/mobility/" + model + "/model.gltf",
+    );
+    const gltf = await (
+      (model === "sedan" || model === "pedestrian") && tripoAsset(model)
+        ? loadTripo(model).catch(fallback)
+        : fallback()
     );
     const skeleton = isPerson(model)
       ? await import("three/examples/jsm/utils/SkeletonUtils.js")

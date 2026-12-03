@@ -14,6 +14,7 @@ import {
 } from "three";
 import { passengerWheelOffset, playerProfile, type PlayerProfile } from "./player-vehicle";
 import type { PlayerClass } from "./player-vehicle";
+import { loadTripo, tripoAsset } from "./tripo-assets";
 
 function release(root: Object3D) {
   const materials = new Set<Material>(),
@@ -77,8 +78,11 @@ export class PlayerModel {
       const { GLTFLoader } =
         await import("three/examples/jsm/loaders/GLTFLoader.js");
       if (this.generation !== token) return;
-      const { scene } = await new GLTFLoader().loadAsync(
+      const fallback = () => new GLTFLoader().loadAsync(
         "/realworld/mobility/" + id + "/model.gltf",
+      );
+      const { scene } = await (
+        id === "sedan" && tripoAsset(id) ? loadTripo(id).catch(fallback) : fallback()
       );
       if (this.generation !== token) {
         release(scene);

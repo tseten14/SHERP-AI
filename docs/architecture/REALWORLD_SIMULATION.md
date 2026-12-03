@@ -42,3 +42,5 @@ Mapped roads drape on the grid. A concrete gutter and curb face sit along drive 
 Performance is the default profile and uses the existing `Low` preference key. It reduces pixel and decorative work, limits the cost of visible traffic, and regularizes geometry and instance uploads. The worker transfers completed groups, and the renderer presents the incoming window after its nearby road and ground batches are prepared. Higher profiles can load additional assets. Reality View uses Poly Haven asphalt and concrete materials and can optionally display registered 2022 aerial imagery.
 
 Vehicle collision geometry stays on the authored GLBs and the mapped surface. A generated mesh must not become a collider.
+
+[Tripo asset pipeline](TRIPO_ASSETS.md) covers offline GLB import, size and geometry ceilings, allocation of the Studio free credit allowance, and how generated visual models fit the existing scene.

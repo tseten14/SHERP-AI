@@ -7,6 +7,7 @@ import volumes from "./traffic-volumes.json";
 import { parseSpeedLimit } from "./population";
 import { drapeTriangle, walkFinish, type Paving } from "./ground-mesh";
 import { streetModel } from "./street-models";
+import { staticTripoSlot, tripoAsset, tripoRecipes, type TripoPlacement } from "./tripo-assets";
 import { placeSigns } from "./place-signs";
 import { bridgeDeck, supportedDeckWidth } from "./bridge-decks";
 import { curbSections, pavedJunctions } from "./street-junctions";
@@ -81,6 +82,7 @@ type Kind =
   | StreetLayer;
 export type MeshData = {
   kind: Kind;
+  detailKey?: string;
   positions: Float32Array;
   colors: Float32Array;
   uvs: Float32Array;
@@ -351,7 +353,9 @@ export function geometry(
     steps,
     heights: new Float32Array((steps + 1) ** 2),
   };
-  const batches = new Map<string, { kind: Kind; data: Builder }>();
+  const batches = new Map<string, { kind: Kind; detailKey?: string; data: Builder }>();
+  const tripo: Record<string, TripoPlacement[]> = {};
+  const buildingAsset = tripoAsset("building");
   const colliders: Collider[] = [],
     roads: Road[] = [],
     curbed: Road[] = [],
@@ -366,12 +370,15 @@ export function geometry(
     water = new Color("#285b6c");
   const pavement = new Color("#737578"),
     sidewalk = new Color("#a6a49a");
-  const get = (kind: Kind, [x, z]: XY) => {
-    const key = [kind, Math.floor(x / 180), Math.floor(z / 180)].join("/");
+  const get = (kind: Kind, [x, z]: XY, detailKey?: string) => {
+    const key = detailKey
+      ? kind + "/" + detailKey
+      : [kind, Math.floor(x / 180), Math.floor(z / 180)].join("/");
     let entry = batches.get(key);
     if (!entry) {
       entry = {
         kind,
+        detailKey,
         data: {
           position: [],
           color: [],
@@ -465,13 +472,15 @@ export function geometry(
   };
   const streetSeen = new Set<string>();
   const modelPaint = new Map<string, Color>();
-  const addModel = (kind: string, layer: StreetLayer, at: number[]) => {
+  const addModel = (kind: string, layer: StreetLayer, at: number[], direction?: string) => {
     const point = pos(at);
     if (!near(point)) return;
     const key = [kind, at[0].toFixed(5), at[1].toFixed(5)].join("/");
     if (streetSeen.has(key)) return;
     const [x, z] = point;
-    const batch = get(layer, point);
+    const slot = staticTripoSlot(kind);
+    const detailKey = slot && [slot, Math.floor(x / 48), Math.floor(z / 48)].join("/");
+    const batch = get(layer, point, detailKey);
     const rendered = streetModel(kind, [x, yAt(x, z), z], (a, b, c, hex) => {
       let color = modelPaint.get(hex);
       if (!color) {
@@ -481,6 +490,17 @@ export function geometry(
       tri(batch, a, b, c, color);
     });
     if (rendered) {
+      if (slot && detailKey) {
+        const [width, height, depth] = tripoRecipes[slot].dimensions_m;
+        const bearing = direction?.trim() ? Number(direction) : NaN;
+        const yaw = slot === "stop"
+          ? Math.PI - (Number.isFinite(bearing) ? (bearing * Math.PI) / 180 : 0)
+          : 0;
+        (tripo[detailKey] ??= []).push({
+          slot, x, z, y: yAt(x, z),
+          dimensions: [width, height, depth], yaw,
+        });
+      }
       streetSeen.add(key);
       streetCounts[layer]++;
     }
@@ -509,7 +529,7 @@ export function geometry(
         detailLayer !== "barriers" &&
         detailLayer !== "parking"
       )
-        addModel(cls, detailLayer, shape.coordinates);
+        addModel(cls, detailLayer, shape.coordinates, tags.direction);
       continue;
     }
     if (shape.type === "LineString" || shape.type === "MultiLineString") {
@@ -1044,8 +1064,31 @@ export function geometry(
         !tags.amenity &&
         (/^(commercial|retail|supermarket|mixed_use)$/.test(cls) ||
           Boolean(tags.shop && tags.shop !== "no"));
-      const walls = get(face, centerLocal),
-        tops = get("roofs", centerLocal);
+      let detailKey: string | undefined;
+      if (
+        buildingAsset &&
+        buildingAsset.feature_id === p.id &&
+        shape.type === "Polygon" &&
+        rings.length === 1 &&
+        !base &&
+        !p.landmark
+      ) {
+        const xs = outer.map(([x]) => x);
+        const zs = outer.map(([, z]) => z);
+        const west = Math.min(...xs), east = Math.max(...xs);
+        const north = Math.min(...zs), south = Math.max(...zs);
+        const width = east - west, depth = south - north;
+        if (width > 0 && depth > 0 && footprint / (width * depth) >= 0.9) {
+          detailKey = "building";
+          tripo[detailKey] = [{
+            slot: "building",
+            x: (west + east) / 2, y: bottom, z: (north + south) / 2,
+            dimensions: [width, height, depth], yaw: 0,
+          }];
+        }
+      }
+      const walls = get(face, centerLocal, detailKey),
+        tops = get("roofs", centerLocal, detailKey);
       const mapColor = tags["building:colour"];
       const color = new Color(
         /^#[0-9a-fA-F]{6}$/.test(mapColor ?? "")
@@ -1122,7 +1165,7 @@ export function geometry(
             if (length > 2) {
               const ox = (-dz / length) * 0.17,
                 oz = (dx / length) * 0.17,
-                trim = get("facade-trim", centerLocal);
+                trim = get("facade-trim", centerLocal, detailKey);
               const qa: Point = [a[0], eaves - 0.1, a[1]],
                 qb: Point = [b[0], eaves - 0.1, b[1]];
               const ta: Point = [qa[0] + ox, eaves - 0.1, qa[2] + oz],
@@ -1139,9 +1182,9 @@ export function geometry(
             retailFront &&
             ringIndex === 0 &&
             frontages.fronts(a, b, tags["addr:street"]);
-          const wallBatch = fronting ? get("walls-retail", centerLocal) : walls;
+          const wallBatch = fronting ? get("walls-retail", centerLocal, detailKey) : walls;
           if (fronting) {
-            const trim = get("facade-trim", centerLocal);
+            const trim = get("facade-trim", centerLocal, detailKey);
             shopfront(a, b, bottom, eaves, (p, q, r, hex) => {
               let c = modelPaint.get(hex);
               if (!c) {
@@ -1295,10 +1338,11 @@ export function geometry(
     );
   const places = scenePlaces(features, project.toLocal, yAt, radius);
   const meshes: MeshData[] = [];
-  for (const { kind, data } of batches.values()) {
+  for (const { kind, data, detailKey } of batches.values()) {
     if (!data.position.length) continue;
     meshes.push({
       kind,
+      ...(detailKey ? { detailKey } : {}),
       positions: new Float32Array(data.position),
       colors: new Float32Array(data.color),
       uvs: new Float32Array(data.uv),
@@ -1313,6 +1357,7 @@ export function geometry(
     roads,
     parkingAreas,
     colliders,
+    tripo,
     trees,
     streetCounts,
     counts: {

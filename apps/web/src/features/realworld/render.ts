@@ -35,6 +35,7 @@ import type { PlayerProfile } from "./player-vehicle";
 import { clipRoute, uploadRank } from "./streaming";
 import { defaultProfile } from "./render-preference";
 import { surfaceAt } from "./terrain";
+import { TripoStreet } from "./tripo-street";
 import type { World } from "./world.worker";
 
 export const quality = {
@@ -596,8 +597,11 @@ export class SceneView {
     this.setLayers(this.layers);
   }
 
+  private readonly tripoStreet = new TripoStreet();
+
   setLayers(layers: Layers) {
     this.layers = layers;
+    this.tripoStreet.invalidate();
     if (
       this.graphics === "Reality+" &&
       layers.buildings &&
@@ -720,6 +724,7 @@ export class SceneView {
   }
 
   setWorld(world: World, shift?: THREE.Vector3) {
+    this.tripoStreet.clearWindow();
     this.signage?.dispose();
     this.signage = undefined;
     this.signs = world.signs;
@@ -775,6 +780,7 @@ export class SceneView {
     this.landscape = new THREE.Group();
     this.landscape.visible = !this.retiring;
     this.scene.add(this.landscape);
+    this.tripoStreet.setWindow(this.landscape, world.tripo);
     const focus = shift ? this.camera.position : undefined;
     const ranked = world.meshes.map((mesh) => ({
       mesh,
@@ -1015,6 +1021,7 @@ export class SceneView {
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       this.setVisible(mesh);
+      if (entry.detailKey) this.tripoStreet.registerFallback(entry.detailKey, mesh);
       this.landscape.add(mesh);
       if (performance.now() - start > budgetMs) break;
     }
@@ -1022,6 +1029,10 @@ export class SceneView {
 
   get solarHeight() {
     return this.atmosphere.solarHeight;
+  }
+
+  get generatedStreetInstances() {
+    return this.tripoStreet.visibleInstances;
   }
 
   setEnvironment(options: SceneEnvironment) {
@@ -1305,6 +1316,12 @@ export class SceneView {
     if (this.course) this.course.visible = this.sceneOverlays && !this.retiring;
     this.treeLayer?.animate(this.elapsed);
     const relief = this.frame.relief();
+    this.tripoStreet.update(
+      this.camera.position.x,
+      this.camera.position.z,
+      this.graphics === "Low" || relief < 0.9,
+      this.layers,
+    );
     this.treeLayer?.update(
       this.camera,
       quality[this.graphics].treeDetail * relief * relief,
@@ -1406,6 +1423,7 @@ export class SceneView {
     this.releaseLandscape(this.landscape);
     if (this.retiring) this.releaseLandscape(this.retiring);
     if (this.experimental) dispose(this.experimental);
+    this.tripoStreet.close();
     this.playerModel.dispose();
     dispose(this.scene);
     this.walls.dispose();

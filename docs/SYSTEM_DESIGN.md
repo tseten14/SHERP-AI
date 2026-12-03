@@ -70,6 +70,8 @@ Explore Map uses MapLibre vector tiles and fill extrusions. The detailed city la
 
 When changing the route path, check start alignment, pavement contact, progress at multiple playback speeds, scene handoffs, and arrival. Use Data & performance for frame timing and data provenance.
 
+Tripo Studio exports can be imported offline as optional visual assets. A versioned catalog, content-addressed GLBs and distance-based instancing keep generated assets out of routing and simulation state. See `docs/architecture/TRIPO_ASSETS.md` for the asset preparation and free-credit workflow.
+
 The current lead-vehicle stop is scripted. Its actor and wall overlay is a debug view. The repository's `docs/testbed/00-audit.md` records the existing clock, export and data contracts, plus what a separate deterministic test mode would need.
 
 ## Companion services

@@ -76,6 +76,7 @@ export type Snapshot = {
   triangles: number;
   drawCalls: number;
   objects: number;
+  generatedStreetInstances: number;
 };
 const up = new Vector3(0, 1, 0);
 const rad = Math.PI / 180;
@@ -981,6 +982,7 @@ export class Explorer {
       triangles: meter.triangles,
       drawCalls: meter.calls,
       objects: this.view.renderer.info.memory.geometries,
+      generatedStreetInstances: this.view.generatedStreetInstances,
       progress,
       duration: this.duration,
       timeline: this.duration ? this.routeClock / this.duration : 0,

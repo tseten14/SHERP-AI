@@ -790,6 +790,7 @@ function SimulationDesk({
         }
         data-player-model={hud?.vehicle?.model}
         data-player-asset={hud?.vehicle?.asset}
+        data-tripo-static={hud?.generatedStreetInstances ?? 0}
         data-ready={!!world}
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
@@ -1565,6 +1566,8 @@ function SimulationDesk({
                 dynamics per drawn frame · {hud.drawCalls} draws ·{" "}
                 {hud.triangles.toLocaleString()} triangles · {hud.objects} GPU
                 geometries · {hud.textures} GPU textures
+                {hud.generatedStreetInstances > 0 &&
+                  ` · ${hud.generatedStreetInstances} Tripo model instances`}
                 {graphics === "Reality+" &&
                   ` · ${hud.skyline.buildings} distant buildings in ${hud.skyline.loaded} chunks · ${hud.skyline.pending} requests · ${hud.skyline.cached} cached`}
                 {hud.vehicle &&

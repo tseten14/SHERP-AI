@@ -1,0 +1,67 @@
+import catalog from "../../../public/realworld/tripo/catalog.json";
+import recipes from "../../../public/realworld/tripo/recipes.json";
+import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+export type TripoSlot = keyof typeof recipes.assets;
+type Entry = {
+  file: string;
+  bytes: number;
+  triangles: number;
+  primitives: number;
+  feature_id?: string;
+};
+
+export const tripoRecipes = recipes.assets;
+const approved = new Map<string, Entry>();
+if (catalog.schema_version === 1) {
+  for (const [id, budget] of Object.entries(tripoRecipes)) {
+    const asset = (catalog.assets as Record<string, Entry | undefined>)[id];
+    if (
+      asset &&
+      new RegExp("^" + id + "-[a-f0-9]{20}\\.glb$").test(asset.file) &&
+      asset.bytes > 0 &&
+      asset.bytes <= budget.max_bytes &&
+      asset.triangles > 0 &&
+      asset.triangles <= budget.max_triangles &&
+      asset.primitives > 0 &&
+      asset.primitives <= budget.max_primitives
+    )
+      approved.set(id, asset);
+  }
+}
+
+export function tripoAsset(id: string) {
+  return approved.get(id);
+}
+
+export function staticTripoSlot(kind: string) {
+  if (kind === "stop" || kind === "street_lamp" || kind === "fire_hydrant")
+    return tripoAsset(kind) ? kind : undefined;
+}
+
+export type TripoPlacement = {
+  slot: TripoSlot;
+  x: number;
+  y: number;
+  z: number;
+  dimensions: [number, number, number];
+  yaw: number;
+};
+
+export async function loadTripo(slot: TripoSlot): Promise<GLTF> {
+  const asset = tripoAsset(slot);
+  if (!asset) throw Error("Tripo asset is unavailable");
+  const [response, { GLTFLoader }] = await Promise.all([
+    fetch("/realworld/tripo/" + asset.file, {
+      cache: "force-cache",
+      signal: AbortSignal.timeout(12000),
+    }),
+    import("three/examples/jsm/loaders/GLTFLoader.js"),
+  ]);
+  if (!response.ok) throw Error("Tripo GLB could not load");
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength !== asset.bytes) throw Error("Tripo GLB size changed");
+  return new Promise((resolve, reject) => {
+    new GLTFLoader().parse(bytes, "", resolve, reject);
+  });
+}

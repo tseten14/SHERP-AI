@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "studio_plan_credits": 200,
+  "estimated_credits_per_export": 15,
+  "assets": {
+    "sedan": {
+      "prompt": "One unbranded modern four-door midsize sedan for an Ann Arbor street simulator. Realistic proportions, navy paint, clear windows, distinct wheels, clean PBR materials, neutral studio lighting, no base or roadway, no text, facing positive Z.",
+      "max_triangles": 6000,
+      "max_primitives": 10,
+      "max_bytes": 1000000
+    },
+    "pedestrian": {
+      "prompt": "One fictional adult walking commuter in a neutral A pose, realistic proportions and anatomy, jacket and trousers, practical shoes, no logo, no ground plane, facing positive Z. Game asset suitable for rigging.",
+      "max_triangles": 3500,
+      "max_primitives": 3,
+      "max_bytes": 650000
+    },
+    "building": {
+      "prompt": "One rectilinear low-rise Midwestern brick commercial building, legible window frames, continuous rectangular footprint, no sidewalk or surrounding objects, ground-level entry, neutral daylight textures, no text or brands.",
+      "max_triangles": 4500,
+      "max_primitives": 3,
+      "max_bytes": 750000
+    },
+    "stop": {
+      "prompt": "One American red octagonal STOP sign with white border and white STOP lettering, gray galvanized pole, realistic PBR surface, single object without base plate or ground, sign face toward positive Z.",
+      "dimensions_m": [0.76, 2.5, 0.15],
+      "max_triangles": 180,
+      "max_primitives": 2,
+      "max_bytes": 100000
+    },
+    "street_lamp": {
+      "prompt": "One Michigan city streetlight with a slim galvanized steel pole, a single curved arm and LED lamp head, realistic material, no ground or other objects.",
+      "dimensions_m": [1.8, 7.5, 0.5],
+      "max_triangles": 420,
+      "max_primitives": 2,
+      "max_bytes": 145000
+    },
+    "fire_hydrant": {
+      "prompt": "One unbranded American cast-iron fire hydrant, red barrel and silver cap, two side outlets and front outlet, realistic materials, no ground or base plate.",
+      "dimensions_m": [0.6, 0.86, 0.5],
+      "max_triangles": 320,
+      "max_primitives": 2,
+      "max_bytes": 100000
+    }
+  }
+}
