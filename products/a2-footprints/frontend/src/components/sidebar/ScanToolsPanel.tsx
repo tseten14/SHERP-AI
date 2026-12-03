@@ -195,7 +195,7 @@ export default function ScanToolsPanel({
       {completedGridCells !== null && (
         <p className="hint" style={{ marginTop: 6 }}>
           All {completedGridCells} cells are scanned. To run SAM 3 again, choose <strong>Square</strong>,
-          place a square anywhere on the map, then select <strong>Scan square</strong>.
+          place a square that overlaps the Ann Arbor city boundary, then select <strong>Scan square</strong>.
         </p>
       )}
       <p className="hint hint-callout">
@@ -323,6 +323,7 @@ export default function ScanToolsPanel({
                     type="button"
                     className="mini-btn no"
                     disabled={painting}
+                    aria-label={`Remove point ${i + 1}`}
                     title="Remove"
                     onClick={() => setMultiPoints((prev) => prev.filter((x) => x.id !== p.id))}
                   >
@@ -376,6 +377,7 @@ export default function ScanToolsPanel({
                     type="button"
                     className="mini-btn no"
                     disabled={painting}
+                    aria-label={`Remove queued paint point ${i + 1}`}
                     title="Remove"
                     onClick={() => removePaintLaterPin(point.id)}
                   >

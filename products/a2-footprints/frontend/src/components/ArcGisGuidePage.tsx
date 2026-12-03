@@ -252,7 +252,7 @@ export default function ArcGisGuidePage({
         </button>
         {onDownloadAgain && (
           <button type="button" className="docs-back-btn" onClick={onDownloadAgain}>
-            Download again
+            Download File Geodatabase
           </button>
         )}
       </header>
@@ -266,7 +266,7 @@ export default function ArcGisGuidePage({
               </div>
               <div className="arc-hero-text">
                 <p>
-                  You downloaded a zipped <strong>File Geodatabase</strong> of confirmed
+                  Use the zipped <strong>File Geodatabase</strong> of confirmed
                   building footprints for <strong>{areaLabel}</strong>. Follow these steps
                   in <strong>ArcGIS Pro</strong> to open and map the layer.
                 </p>

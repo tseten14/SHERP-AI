@@ -35,18 +35,22 @@ const Index = () => {
   const [buildingMapBounds, setBuildingMapBounds] = useState<MapScanBounds | null>(null);
   const [comparisonActive, setComparisonActive] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [preparation, setPreparation] = useState("");
+  const controlsLocked = isProcessing || Boolean(preparation) || comparisonActive;
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [detectionResult, setDetectionResult] = useState<DetectionResult | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [detectionMode, setDetectionMode] = useState<DetectionMode>("streetview");
   const [detectionEngine, setDetectionEngine] = useState<DetectionEngineId>("sam3");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastInput = useRef<{ file: File; mode: DetectionMode; bounds?: MapScanBounds | null }>();
   const mapPanelRef = useRef<MapPanelHandle>(null);
   const [screenshotDrag, setScreenshotDrag] = useState(false);
 
   const runDetectionOnFile = useCallback(
     async (file: File, mode?: DetectionMode, scanMapBounds?: MapScanBounds | null) => {
     const activeMode = mode ?? detectionMode;
+    lastInput.current = { file, mode: activeMode, bounds: scanMapBounds };
     setDetectionMode(activeMode);
     // Clear previous building dots; satellite map scans will repopulate after inference.
     setBuildingMapMarkers([]);
@@ -92,13 +96,8 @@ const Index = () => {
   [detectionMode, detectionEngine],
   );
 
-  const inferDetectionModeFromMap = useCallback((): DetectionMode => {
-    if (mapPanelRef.current?.isStreetView()) return "streetview";
-    if (mapPanelRef.current?.isSatelliteView()) return "satellite";
-    return detectionMode;
-  }, [detectionMode]);
-
   const handleReset = useCallback(() => {
+    lastInput.current = undefined;
     setImageUrl((prev) => {
       if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
       return null;
@@ -164,11 +163,11 @@ const Index = () => {
 
     const data = buildBuildingsFootprintsGeoJSONPixels(merged, meta);
     downloadJsonFile(`building-footprints-pixels-${stamp}.geojson`, data, "application/geo+json");
-  }, [detectionResult, detectionMode, buildingMapBounds, buildingMapMarkers]);
+  }, [detectionResult, detectionMode, buildingMapBounds]);
 
   const handlePaste = useCallback(
     (e: ClipboardEvent) => {
-      if (isProcessing) return;
+      if (controlsLocked) return;
       const item = Array.from(e.clipboardData?.items ?? []).find((i) =>
         i.type.startsWith("image/")
       );
@@ -176,9 +175,9 @@ const Index = () => {
       e.preventDefault();
       const file = item.getAsFile();
       if (!file) return;
-      runDetectionOnFile(file, inferDetectionModeFromMap());
+      void runDetectionOnFile(file);
     },
-    [runDetectionOnFile, isProcessing, inferDetectionModeFromMap]
+    [runDetectionOnFile, controlsLocked]
   );
 
   useEffect(() => {
@@ -194,7 +193,7 @@ const Index = () => {
       );
 
     const onEnter = (event: DragEvent) => {
-      if (!hasImage(event)) return;
+      if (controlsLocked || !hasImage(event)) return;
       depth += 1;
       setScreenshotDrag(true);
     };
@@ -204,19 +203,17 @@ const Index = () => {
       if (depth === 0) setScreenshotDrag(false);
     };
     const onOver = (event: DragEvent) => {
-      if (!hasImage(event)) return;
-      event.preventDefault();
+      if (hasImage(event)) event.preventDefault();
     };
     const onDrop = (event: DragEvent) => {
       depth = 0;
       setScreenshotDrag(false);
-      if (isProcessing) return;
       const file = [...(event.dataTransfer?.files ?? [])].find((f) =>
         f.type.startsWith("image/"),
       );
       if (!file) return;
       event.preventDefault();
-      runDetectionOnFile(file, inferDetectionModeFromMap());
+      if (!controlsLocked) void runDetectionOnFile(file);
     };
 
     window.addEventListener("dragenter", onEnter);
@@ -229,22 +226,31 @@ const Index = () => {
       window.removeEventListener("dragover", onOver);
       window.removeEventListener("drop", onDrop);
     };
-  }, [isProcessing, runDetectionOnFile, inferDetectionModeFromMap]);
+  }, [controlsLocked, runDetectionOnFile]);
+
+  const handleModeChange = (mode: DetectionMode) => {
+    if (detectionMode !== mode) handleReset();
+    setDetectionMode(mode);
+    if (mode === "streetview" && detectionEngine === "smp") setDetectionEngine("sam3");
+  };
 
   const API_BASE = import.meta.env.VITE_API_URL ?? `${import.meta.env.BASE_URL}api`;
 
   const handleScanMap = useCallback(async () => {
-    if (isProcessing || mapPanelRef.current?.isComparison()) return;
+    if (controlsLocked || mapPanelRef.current?.isComparison()) return;
 
     if (mapPanelRef.current?.isStreetView()) {
+      if (detectionEngine === "smp") {
+        setStatusMessage("Choose SAM 3 or YOLO for Street View. SMP U-Net supports Buildings only.");
+        return;
+      }
       const pin = mapPanelRef.current.getPin();
       if (!pin) {
         setStatusMessage("Drop a pin on the map first");
         setTimeout(() => setStatusMessage(""), 3000);
         return;
       }
-      setIsProcessing(true);
-      setStatusMessage("Fetching street view image...");
+      setPreparation("Fetching Street View imagery…");
       try {
         const heading = mapPanelRef.current.getHeading();
         const res = await fetch(
@@ -258,13 +264,13 @@ const Index = () => {
         }
         const blob = await res.blob();
         const file = new File([blob], "streetview.jpg", { type: blob.type || "image/jpeg" });
-        setIsProcessing(false);
-        runDetectionOnFile(file, "streetview");
+        void runDetectionOnFile(file, "streetview");
       } catch (err) {
         console.error("Street view fetch failed:", err);
         const message = err instanceof Error ? err.message : "Could not load Street View imagery";
         setStatusMessage(`${message}. You can upload or paste an image instead.`);
-        setIsProcessing(false);
+      } finally {
+        setPreparation("");
       }
       return;
     }
@@ -277,8 +283,8 @@ const Index = () => {
       ? "satellite"
       : detectionMode;
 
-    setIsProcessing(true);
-    setStatusMessage("Capturing map view...");
+    // Keep the current map size until the screenshot and its bounds are captured.
+    setPreparation("Capturing map view…");
     try {
       const scanBounds: MapScanBounds | null =
         scanMode === "satellite" ? mapPanelRef.current?.getVisibleMapBounds() ?? null : null;
@@ -299,14 +305,14 @@ const Index = () => {
         canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Canvas capture failed"))), "image/png")
       );
       const file = new File([blob], "map-capture.png", { type: "image/png" });
-      setIsProcessing(false);
-      runDetectionOnFile(file, scanMode, scanBounds);
+      void runDetectionOnFile(file, scanMode, scanBounds);
     } catch (err) {
       console.error("Map capture failed:", err);
       setStatusMessage(err instanceof Error ? err.message : "Map capture failed");
-      setIsProcessing(false);
+    } finally {
+      setPreparation("");
     }
-  }, [isProcessing, runDetectionOnFile, API_BASE, detectionMode, detectionEngine]);
+  }, [controlsLocked, runDetectionOnFile, API_BASE, detectionMode, detectionEngine]);
 
   const showAnalysisPanel = comparisonActive
     ? false
@@ -323,12 +329,10 @@ const Index = () => {
         >
           <MapToolbar
             detectionMode={detectionMode}
-            setDetectionMode={setDetectionMode}
+            setDetectionMode={handleModeChange}
             detectionEngine={detectionEngine}
             setDetectionEngine={setDetectionEngine}
-            isProcessing={isProcessing}
-            comparisonActive={comparisonActive}
-            handleReset={handleReset}
+            isProcessing={controlsLocked}
             handleScanMap={handleScanMap}
             runDetectionOnFile={runDetectionOnFile}
             fileInputRef={fileInputRef}
@@ -339,7 +343,12 @@ const Index = () => {
             </p>
           )}
           <div className="relative min-h-0 flex-1">
-            {screenshotDrag && !isProcessing && (
+            {preparation && (
+              <p role="status" className="pointer-events-none absolute left-3 top-3 z-[600] rounded border border-border bg-card px-3 py-2 text-sm">
+                {preparation}
+              </p>
+            )}
+            {screenshotDrag && !controlsLocked && (
               <div
                 className="pointer-events-none absolute inset-0 z-[400] flex items-center justify-center rounded-[var(--radius)] border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[1px]"
                 role="status"
@@ -350,8 +359,8 @@ const Index = () => {
               </div>
             )}
             <ScreenshotDock
-              onImage={(file) => runDetectionOnFile(file, inferDetectionModeFromMap())}
-              isProcessing={isProcessing}
+              onImage={(file) => void runDetectionOnFile(file)}
+              isProcessing={controlsLocked}
               previewUrl={imageUrl}
               fileInputRef={fileInputRef}
             />
@@ -403,14 +412,17 @@ const Index = () => {
                 <div className="flex gap-3">
                   <button
                     type="button"
-                    onClick={() => document.getElementById("facade-file-input")?.click()}
+                    onClick={() => {
+                      const input = lastInput.current;
+                      if (input) void runDetectionOnFile(input.file, input.mode, input.bounds);
+                    }}
                     className="rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-3 py-1.5 font-mono text-xs text-primary transition-all hover:bg-primary/15 hover:border-primary/55"
                   >
                     Try again
                   </button>
                   <button
                     type="button"
-                    onClick={handleReset}
+                    onClick={() => fileInputRef.current?.click()}
                     className="rounded-[var(--radius)] border border-border/70 bg-background/10 px-3 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/40"
                   >
                     Upload different
@@ -434,8 +446,6 @@ function MapToolbar({
   detectionEngine,
   setDetectionEngine,
   isProcessing,
-  comparisonActive,
-  handleReset,
   handleScanMap,
   runDetectionOnFile,
   fileInputRef,
@@ -445,8 +455,6 @@ function MapToolbar({
   detectionEngine: DetectionEngineId;
   setDetectionEngine: (id: DetectionEngineId) => void;
   isProcessing: boolean;
-  comparisonActive: boolean;
-  handleReset: () => void;
   handleScanMap: () => void;
   runDetectionOnFile: (file: File) => void;
   fileInputRef: RefObject<HTMLInputElement | null>;
@@ -456,10 +464,7 @@ function MapToolbar({
       <div className="flex shrink-0 overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
         <button
           type="button"
-          onClick={() => {
-            if (detectionMode !== "streetview") handleReset();
-            setDetectionMode("streetview");
-          }}
+          onClick={() => setDetectionMode("streetview")}
           aria-pressed={detectionMode === "streetview"}
           disabled={isProcessing}
           className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2 py-1 text-xs font-medium transition-colors ${
@@ -473,10 +478,7 @@ function MapToolbar({
         </button>
         <button
           type="button"
-          onClick={() => {
-            if (detectionMode !== "satellite") handleReset();
-            setDetectionMode("satellite");
-          }}
+          onClick={() => setDetectionMode("satellite")}
           aria-pressed={detectionMode === "satellite"}
           disabled={isProcessing}
           className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border-l border-border/70 px-2 py-1 text-xs font-medium transition-colors ${
@@ -503,8 +505,9 @@ function MapToolbar({
             type="button"
             onClick={() => setDetectionEngine(id)}
             aria-pressed={detectionEngine === id}
-            disabled={isProcessing}
-            className={`flex shrink-0 items-center gap-1 whitespace-nowrap px-2 py-1 text-[11px] font-medium transition-colors ${
+            disabled={isProcessing || (id === "smp" && detectionMode === "streetview")}
+            title={id === "smp" ? "Satellite building detection only" : undefined}
+            className={`flex shrink-0 items-center gap-1 whitespace-nowrap disabled:opacity-50 px-2 py-1 text-[11px] font-medium transition-colors ${
               index > 0 ? "border-l border-border/70" : ""
             } ${
               detectionEngine === id
@@ -517,13 +520,18 @@ function MapToolbar({
           </button>
         ))}
       </div>
-      <label
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={isProcessing}
         className={`group ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2 py-1 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 ${
           isProcessing ? "pointer-events-none opacity-50" : ""
         }`}
       >
         <Upload className="h-3.5 w-3.5 shrink-0" />
-        <input
+        Upload
+      </button>
+      <input
           id="facade-file-input"
           ref={fileInputRef}
           type="file"
@@ -535,13 +543,11 @@ function MapToolbar({
             e.target.value = "";
           }}
           className="hidden"
-        />
-        Upload
-      </label>
+      />
       <button
         type="button"
         onClick={handleScanMap}
-        disabled={isProcessing || comparisonActive}
+        disabled={isProcessing}
         className={`group flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2 py-1 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 ${
           isProcessing ? "pointer-events-none opacity-50" : ""
         }`}

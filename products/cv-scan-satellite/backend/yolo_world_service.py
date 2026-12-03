@@ -6,6 +6,7 @@ import os
 import time
 from pathlib import Path
 from typing import Any, Callable
+from urllib.error import URLError
 
 from PIL import Image
 
@@ -156,6 +157,9 @@ def run_yolo_world_detection(image_bytes: bytes, mode: str = "streetview") -> di
 
     try:
         _model.set_classes(classes)
+    except URLError as exc:
+        logger.warning("YOLO v8-world CLIP weights could not be downloaded: %s", exc)
+        raise FileNotFoundError("YOLO v8-world needs the CLIP text encoder weights.") from exc
     except Exception as e:
         logger.exception("YOLO v8-world set_classes failed: %s", e)
         raise RuntimeError(

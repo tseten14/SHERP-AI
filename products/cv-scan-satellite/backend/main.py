@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import httpx
+from PIL import UnidentifiedImageError
 
 from fastapi import FastAPI, File, UploadFile, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -195,8 +196,8 @@ def cta_entrances(
 async def detect(
     file: UploadFile = File(...),
     mode: str = Query("streetview", pattern="^(streetview|satellite)$"),
-    engine: str = Query(
-        "smp",
+    engine: str | None = Query(
+        None,
         pattern="^(smp|unet|sam3|yolo|yolov9|yolo26|yolo_world|yoloworld)$",
     ),
 ):
@@ -211,6 +212,9 @@ async def detect(
     if len(image_bytes) == 0:
         raise HTTPException(400, "Empty file")
 
+    # Keep implicit satellite requests on U-Net and use an entrance-capable
+    # model for implicit street-level requests.
+    engine = engine or ("smp" if mode == "satellite" else "sam3")
     # Normalize legacy query values to canonical engine ids.
     yolo_aliases = ("yolo", "yolov9", "yolo26")
     yolo_world_aliases = ("yolo_world", "yoloworld")
@@ -234,8 +238,15 @@ async def detect(
         if engine_effective == "yolo_world":
             return run_yolo_world_detection(image_bytes, mode=mode)
         return run_detection(image_bytes, mode=mode)
+    except UnidentifiedImageError as exc:
+        raise HTTPException(400, "Choose a valid image file.") from exc
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from e
+    except FileNotFoundError as exc:
+        logger.warning("Detection model asset missing: %s", exc)
+        raise HTTPException(
+            503, "This model’s weights are unavailable on the server. Choose another model."
+        ) from exc
     except Exception as e:
         logger.exception("Detection failed")
         raise HTTPException(500, f"Detection failed: {str(e)}")
