@@ -1,5 +1,5 @@
 import { DrivingSurface, drivingSurfaces, edgeDeck } from "./driving-surface";
-import { playerProfile } from "./player-vehicle";
+import { playerProfile, type PlayerProfile } from "./player-vehicle";
 import {
   BoxGeometry,
   Color,
@@ -307,9 +307,9 @@ export class AmbientTraffic {
       this.cameraZ,
     );
   }
-  reservePlayback(paths: XY[][]) {
+  reservePlayback(paths: XY[][], vehicle: PlayerProfile) {
     if (!this.playbackSpace && !paths.length) return false;
-    this.playbackSpace = playbackCorridor(paths);
+    this.playbackSpace = playbackCorridor(paths, vehicle);
     this.network?.reservePlayback(this.playbackSpace);
     this.dirty = true;
     return true;

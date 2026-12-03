@@ -6,8 +6,9 @@ import {
   crossesClosure,
   localAdvisories,
 } from "../src/features/realworld/traffic-advisories";
-import { frame, type Coord } from "../src/features/realworld/geo";
+import { frame, type Coord, type XY } from "../src/features/realworld/geo";
 import { ObservedTraffic } from "../src/features/realworld/observed-traffic";
+import { loadedSemitrailer } from "../src/features/realworld/player-vehicle";
 import {
   intersectsTraffic,
   playbackCorridor,
@@ -356,4 +357,15 @@ test("fixed playback reserves its body width for synthetic traffic and releases 
   network.setPopulation({ ...defaultPopulation, enabled: false }, 14);
   populate();
   expect(streets().has("route")).toBe(true);
+});
+
+test("semitrailer playback reserves extra width without blocking another deck", () => {
+  const route: XY[][] = [[[-20, 0], [20, 0]]];
+  const car = playbackCorridor(route)!;
+  const truck = playbackCorridor(route, loadedSemitrailer)!;
+
+  expect(car.blocked(0, 2, 0, 1, 0.3)).toBe(false);
+  expect(truck.blocked(0, 2, 0, 1, 0.3)).toBe(true);
+  expect(truck.blocked(0, 3, 0, 1, 0.3)).toBe(false);
+  expect(truck.blocked(0, 2, 8, 9, 0.3)).toBe(false);
 });

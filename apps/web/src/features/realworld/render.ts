@@ -1160,7 +1160,7 @@ export class SceneView {
       : null;
   }
 
-  setRoute(world: World, points: Coord[]) {
+  setRoute(world: World, points: Coord[], vehicle: PlayerProfile) {
     if (this.course) {
       this.course.removeFromParent();
       this.course.geometry.dispose();
@@ -1172,7 +1172,7 @@ export class SceneView {
     const decks = drivingSurfaces(world.roads, (x, z) =>
       surfaceAt(world.grid, x, z),
     );
-    if (this.traffic?.reservePlayback(chunks))
+    if (this.traffic?.reservePlayback(chunks, vehicle))
       this.updatePopulation();
     if (points.length < 2) return;
     const verts: number[] = [];

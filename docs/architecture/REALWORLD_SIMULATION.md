@@ -12,7 +12,7 @@ Elevation inside the bundled Ann Arbor box prefers USGS 3DEP. Outside it, Terrar
 
 The explorer advances vehicle and ambient traffic state in fixed 60 Hz steps and interpolates poses for rendering. Route playback can run at 1×, 2×, 4×, or 8×. The default origin is on Thompson Street by Munger Graduate Residences and the default destination is Hadley Family Recreation & Well-Being Center.
 
-Car uses the sedan profile. Truck uses an articulated tractor and semitrailer with truck-specific Valhalla costing, swept-body contact and lower turn speeds. The route API checks mapped truck restrictions and may end at a nearby accessible point. The lead-vehicle stop uses a scripted schedule. The [Testbed audit](../testbed/00-audit.md) describes the existing loop, scoring limits and headless boundaries.
+Car uses the sedan profile. Truck uses an articulated tractor and semitrailer with truck-specific Valhalla costing, swept-body contact and lower turn speeds. During playback the truck reserves extra lateral space with synthetic traffic so the trailer can track inside turns. The route API checks mapped truck restrictions and may end at a nearby accessible point. The lead-vehicle stop uses a scripted schedule. The [Testbed audit](../testbed/00-audit.md) describes the existing loop, scoring limits and headless boundaries.
 
 AI scripts are not imported by the client. The reconstruction menu can show cached depth, points, confidence, SAM classes, or Florence notes from `public/realworld/da3-pilot/`. That folder is gitignored. `setExperimentalGround` reports the DA3 sheet as withheld and does not add it to the scene.
 

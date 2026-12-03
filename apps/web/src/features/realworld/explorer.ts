@@ -465,7 +465,7 @@ export class Explorer {
   private drawJourney() {
     if (!this.world) return;
     const points = this.journey?.points ?? [];
-    this.view.setRoute(this.world, points);
+    this.view.setRoute(this.world, points, this.player);
     this.routeLabels = clipRoute(
       points.map(this.local.toLocal),
       this.world.radius,

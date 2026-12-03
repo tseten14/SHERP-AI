@@ -3,8 +3,11 @@ import { fleet, type FleetClass } from "./population";
 import type { Collider } from "./geometry";
 import type { XY } from "./geo";
 import { Physics } from "./physics";
+import { sedan, type PlayerProfile } from "./player-vehicle";
 
-export function playbackCorridor(paths: XY[][]) {
+export function playbackCorridor(paths: XY[][], vehicle: PlayerProfile = sedan) {
+  // Allow lateral trailer off-tracking when placing synthetic traffic.
+  const halfWidth = vehicle.trailer ? vehicle.width / 2 + 1 : 1.1;
   const shapes: Collider[] = [];
   for (const path of paths) {
     for (let i = 1; i < path.length; i++) {
@@ -19,8 +22,8 @@ export function playbackCorridor(paths: XY[][]) {
         z0 = az - dz * 1.3;
       const x1 = bx + dx * 1.3,
         z1 = bz + dz * 1.3;
-      const nx = -dz * 1.1,
-        nz = dx * 1.1;
+      const nx = -dz * halfWidth,
+        nz = dx * halfWidth;
       shapes.push({
         rings: [
           [
