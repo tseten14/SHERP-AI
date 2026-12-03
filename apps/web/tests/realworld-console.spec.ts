@@ -194,6 +194,7 @@ test("a graphics context loss can rebuild the simulation in the same workspace",
     extension.loseContext();
   });
   await page.getByRole("button", { name: "Rebuild scene" }).click();
+  await expect(page.getByRole("combobox", { name: "Rendering profile" })).toHaveValue("Low");
   await expect(ready).toHaveAttribute("data-scene-center", previous!, {
     timeout: 30000,
   });

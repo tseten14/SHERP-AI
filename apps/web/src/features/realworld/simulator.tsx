@@ -217,8 +217,9 @@ function SimulationDesk({
   const [location, setLocation] = useState(initial.location),
     [activeName, setActiveName] = useState(initial.location.name);
   const [radius, setRadius] = useState<Radius>(initial.radius);
-  const [graphics, setGraphics] = useState<Quality>(defaultProfile),
-    [details, setDetails] = useState(true);
+  const [selectedProfile, setGraphics] = useState<Quality | null>(null);
+  const graphics = selectedProfile ?? defaultProfile;
+  const [details, setDetails] = useState(true);
   const [layers, setLayers] = useState(defaultLayers);
   const [experimentalGround, setExperimentalGround] = useState(false);
   const [detailedStreet, setDetailedStreet] = useState(true);
@@ -413,8 +414,8 @@ function SimulationDesk({
     engine.current?.setActive(active);
   }, [active]);
   useEffect(() => {
-    engine.current?.settings(graphics, details);
-  }, [graphics, details]);
+    if (selectedProfile) engine.current?.settings(selectedProfile, details);
+  }, [selectedProfile, details]);
   useEffect(() => {
     engine.current?.setEnvironment(
       weather,

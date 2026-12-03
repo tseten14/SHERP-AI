@@ -37,7 +37,7 @@ Building heights can come from surveys, mapped tags, or estimates. Read the sour
 1. Leave those endpoints in place for a first drive, or use the route planner to search for different places.
 2. Choose a **Car** or **Truck**, select **Calculate route**, then **Start route**.
 3. Switch cameras with the control next to the speed readout. Pause, move the progress slider, or select **Restart** to revisit part of the route.
-4. Open **Traffic & Pedestrians** to change how busy the scene is. **Performance** is the default rendering profile. The simulator remembers your selection when you choose another profile.
+4. Open **Traffic & Pedestrians** to change how busy the scene is. **Reality+** is the default rendering profile. The simulator remembers your selection when you choose another profile.
 
 The minimap shows your selected route, and the route planner shows upcoming turns. Pavement details such as stop bars and crossing markings appear where supported by the mapped features. In **Truck**, the planner uses a loaded semitrailer and mapped access, clearance and weight limits. It may end on a nearby road if the destination cannot be reached by the truck. Check the route note for the remaining distance.
 

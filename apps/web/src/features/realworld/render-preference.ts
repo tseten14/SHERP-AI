@@ -1,6 +1,6 @@
 import type { Quality } from "./render";
 
-export const defaultProfile: Quality = "Low";
+export const defaultProfile: Quality = "Reality+";
 
 const key = "sherpai.realworld.graphics";
 const profiles: Quality[] = [
@@ -13,7 +13,7 @@ const profiles: Quality[] = [
 ];
 
 export function initialProfile(recovering: boolean): Quality {
-  if (recovering) return defaultProfile;
+  if (recovering) return "Low";
   try {
     const stored = localStorage.getItem(key) as Quality;
     if (profiles.includes(stored)) return stored;

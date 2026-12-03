@@ -32,7 +32,6 @@ import { streetLayers, type StreetLayer } from "./street-inventory";
 import { PlayerModel } from "./player-model";
 import type { PlayerProfile } from "./player-vehicle";
 import { uploadRank } from "./streaming";
-import { defaultProfile } from "./render-preference";
 import { surfaceAt } from "./terrain";
 import { TripoStreet } from "./tripo-street";
 import type { World } from "./world.worker";
@@ -391,7 +390,8 @@ export class SceneView {
   private handoffRemaining = 0;
   private treeLayer?: TreeLayer;
   private pendingMeshes: World["meshes"] = [];
-  private graphics: Quality = defaultProfile;
+  // Start with basic materials until the session applies its rendering profile.
+  private graphics: Quality = "Low";
   private layers: Layers = defaultLayers;
   private details = true;
   private closed = false;

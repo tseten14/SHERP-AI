@@ -41,7 +41,7 @@ TripoSR produced one chair from the official example image. It is not a vehicle 
 
 Mapped roads drape on the grid. A concrete gutter and curb face sit along drive roads. The Driving worker skips yellow roadway centerlines. Route guidance appears on the minimap and in the route planner. The 3D scene still reserves the route corridor for ambient traffic placement.
 
-Performance is the default profile and uses the existing `Low` preference key. It reduces pixel and decorative work, limits the cost of visible traffic, and regularizes geometry and instance uploads. The worker transfers completed groups, and the renderer presents the incoming window after its nearby road and ground batches are prepared. Higher profiles can load additional assets. Reality View uses Poly Haven asphalt and concrete materials and can optionally display registered 2022 aerial imagery.
+Driving Simulation opens in Reality+ unless the user has saved a profile. Performance uses the existing `Low` preference value. It reduces pixel and decorative work, limits the cost of visible traffic, and regularizes geometry and instance uploads. The worker transfers completed groups, and the renderer presents the incoming window after its nearby road and ground batches are prepared. Higher profiles can load additional assets. Reality View uses Poly Haven asphalt and concrete materials and can optionally display registered 2022 aerial imagery.
 
 Vehicle collision geometry stays on the authored GLBs and the mapped surface. A generated mesh must not become a collider.
 
