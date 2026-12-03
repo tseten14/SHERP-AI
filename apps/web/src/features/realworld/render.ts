@@ -1,4 +1,3 @@
-import { drivingSurfaces } from "./driving-surface";
 import * as THREE from "three";
 import {
   createCarModel,
@@ -32,7 +31,7 @@ import type { MobileObstacle } from "./mobility-contact";
 import { streetLayers, type StreetLayer } from "./street-inventory";
 import { PlayerModel } from "./player-model";
 import type { PlayerProfile } from "./player-vehicle";
-import { clipRoute, uploadRank } from "./streaming";
+import { uploadRank } from "./streaming";
 import { defaultProfile } from "./render-preference";
 import { surfaceAt } from "./terrain";
 import { TripoStreet } from "./tripo-street";
@@ -389,7 +388,6 @@ export class SceneView {
   /** Number of distant batches that may remain queued when the scene changes. */
   private handoffRemaining = 0;
   private treeLayer?: TreeLayer;
-  private course?: THREE.Mesh;
   private pendingMeshes: World["meshes"] = [];
   private graphics: Quality = defaultProfile;
   private layers: Layers = defaultLayers;
@@ -948,7 +946,6 @@ export class SceneView {
         this.graphics === "Reality+" &&
         this.layers.buildings &&
         this.details;
-    if (this.course) this.course.visible = visible && !this.retiring;
   }
 
   /** Tighten the near plane with altitude so roads and ground do not fight in the depth buffer. */
@@ -1171,88 +1168,8 @@ export class SceneView {
       : null;
   }
 
-  setRoute(world: World, points: Coord[], vehicle: PlayerProfile) {
-    if (this.course) {
-      this.course.removeFromParent();
-      this.course.geometry.dispose();
-      (this.course.material as THREE.Material).dispose();
-      this.course = undefined;
-    }
-    const proj = frame(world.center);
-    const chunks = clipRoute(points.map(proj.toLocal), world.radius);
-    const decks = drivingSurfaces(world.roads, (x, z) =>
-      surfaceAt(world.grid, x, z),
-    );
-    if (this.traffic?.reservePlayback(chunks, vehicle))
-      this.updatePopulation();
-    if (points.length < 2) return;
-    const verts: number[] = [];
-    for (const chunk of chunks) {
-      const samples: XY[] = [chunk[0]];
-      for (let i = 1; i < chunk.length; i++) {
-        const [x, z] = samples.at(-1)!,
-          [nx, nz] = chunk[i];
-        const distance = Math.hypot(nx - x, nz - z);
-        if (distance < 0.01) continue;
-        const steps = Math.ceil(distance / 2);
-        for (let j = 1; j <= steps; j++)
-          samples.push([
-            x + ((nx - x) * j) / steps,
-            z + ((nz - z) * j) / steps,
-          ]);
-      }
-      const edges = samples.map(([x, z], i) => {
-        const before = samples[Math.max(0, i - 1)],
-          after = samples[Math.min(samples.length - 1, i + 1)];
-        const directions = [
-          [x - before[0], z - before[1]],
-          [after[0] - x, after[1] - z],
-        ];
-        const normals = directions.map(([a, b]) => {
-          const length = Math.hypot(a, b) || 1;
-          return [b / length, -a / length];
-        });
-        const dx = normals[0][0] + normals[1][0],
-          dz = normals[0][1] + normals[1][1];
-        const length = Math.hypot(dx, dz);
-        const factor = 0.21 / Math.max(0.45, length);
-        return [-1, 1].map((side) => {
-          const a = x + dx * factor * side,
-            b = z + dz * factor * side;
-          const floor = surfaceAt(world.grid, a, b);
-          const y = decks.hasDecks
-            ? decks.sample(
-                a,
-                b,
-                floor,
-                undefined,
-                Math.atan2(after[0] - before[0], before[1] - after[1]),
-              ).height
-            : floor;
-          return [a, y + 0.14, b];
-        });
-      });
-      for (let i = 1; i < edges.length; i++) {
-        const [a, b] = edges[i - 1],
-          [c, d] = edges[i];
-        verts.push(...a, ...c, ...b, ...b, ...c, ...d);
-      }
-    }
-    if (!verts.length) return;
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-    this.course = new THREE.Mesh(
-      geom,
-      new THREE.MeshBasicMaterial({
-        color: "#d6fa61",
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-      }),
-    );
-    this.course.visible = this.sceneOverlays;
-    this.scene.add(this.course);
+  reserveRoute(chunks: XY[][], vehicle: PlayerProfile) {
+    if (this.traffic?.reservePlayback(chunks, vehicle)) this.updatePopulation();
   }
 
   positionVehicleContact(ground: number, p: PlayerProfile) {
@@ -1313,7 +1230,6 @@ export class SceneView {
     else this.skyline.advance();
     if (this.retiring && this.pendingMeshes.length <= this.handoffRemaining)
       this.finishHandoff();
-    if (this.course) this.course.visible = this.sceneOverlays && !this.retiring;
     this.treeLayer?.animate(this.elapsed);
     const relief = this.frame.relief();
     this.tripoStreet.update(

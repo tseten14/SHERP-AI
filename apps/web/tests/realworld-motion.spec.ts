@@ -17,6 +17,8 @@ import { SimulationClock } from "../src/features/realworld/simulation-clock";
 import { TrafficNetwork } from "../src/features/realworld/traffic-network";
 import { intersectsTraffic } from "../src/features/realworld/mobility-contact";
 import { routeProfile } from "../src/features/realworld/route-profile";
+import { routeTrafficAdvance, routeTrafficBlocker } from "../src/features/realworld/route-traffic";
+import { sedan } from "../src/features/realworld/player-vehicle";
 
 const start: FlightPose = { x: 0, y: 8, z: 0, yaw: 0 };
 const empty: FlightSpace = {
@@ -278,4 +280,73 @@ test("ambient traffic brakes before the user vehicle and resumes after it moves"
   expect(
     intersectsTraffic(traffic.actors, car.x, car.z, 8, 9, 0.6, () => 0),
   ).toBe(false);
+});
+
+test("route playback brakes before stopped traffic, holds a gap, and resumes", () => {
+  const local = frame([-83.73, 42.27]);
+  const route = {
+    points: [local.toGeo(0, 0), local.toGeo(0, -120)],
+    offsets: [0, 120],
+    seconds: 10,
+    km: 0.12,
+    turns: [],
+  };
+  const actor = { x: 0, z: -48, yaw: 0, kind: "car" as const, edge: { deck: 0 } };
+  const probe = {
+    route, distance: 0, lookAhead: 58, pose: { ...start, y: 0 },
+    trailerYaw: 0, vehicle: sedan, toLocal: local.toLocal,
+    space: empty, terrain: empty.ground,
+  };
+  const blocker = routeTrafficBlocker({ ...probe, actors: [actor] });
+  expect(blocker).toBeGreaterThan(40);
+  expect(blocker).toBeLessThan(48);
+  expect(routeTrafficBlocker({ ...probe, actors: [{ ...actor, x: 4 }] })).toBe(Infinity);
+  expect(routeTrafficBlocker({ ...probe, actors: [{ ...actor, edge: { deck: 7 } }] })).toBe(Infinity);
+
+  const at = (clock: number) => ({ progress: clock / 10, speed: 12 });
+  const dt = 1 / 60;
+  let step = { clock: 0, speed: 12, yielding: false, recovering: false };
+  for (let tick = 0; tick < 420; tick++) {
+    step = routeTrafficAdvance({
+      ...step, at, length: 120, deadline: step.clock + dt, blocker, dt, vehicle: sedan,
+    });
+  }
+  expect(step.speed).toBe(0);
+  expect(step.yielding).toBe(true);
+  expect(step.clock * 12).toBeLessThanOrEqual(blocker - 2);
+  expect(step.clock * 12).toBeGreaterThan(blocker - 3);
+  const stopped = step.clock;
+  for (let tick = 0; tick < 120; tick++) {
+    const next = routeTrafficAdvance({
+      ...step, at, length: 120, deadline: step.clock + dt, blocker: Infinity, dt, vehicle: sedan,
+    });
+    expect(next.speed - step.speed).toBeLessThanOrEqual(2.2 * dt + 0.0001);
+    step = next;
+  }
+  expect(step.yielding).toBe(false);
+  expect(step.clock).toBeGreaterThan(stopped);
+  expect(step.speed).toBeGreaterThan(3);
+});
+
+test("a fast ambient follower stops short of a stopped car and can drive on", () => {
+  const traffic = new TrafficNetwork([{
+    points: [[0, 0], [0, -180]], drive: true, oneway: 1,
+  }], []);
+  traffic.setDensity(2);
+  const [follower] = traffic.actors;
+  const lead = { ...follower, id: follower.id + 1 };
+  traffic.actors.splice(1, traffic.actors.length - 1, lead);
+  Object.assign(follower, { x: 0, z: -42, along: 42, yaw: 0, speed: 14, model: "sedan" });
+  Object.assign(lead, { edge: follower.edge, x: 0, z: -49, along: 49, yaw: 0, speed: 0, parked: true, model: "sedan" });
+  let minimumGap = Infinity;
+  for (let i = 0; i < 180; i++) {
+    traffic.step(1 / 60);
+    minimumGap = Math.min(minimumGap, follower.z - lead.z);
+  }
+  expect(minimumGap).toBeGreaterThan(sedan.length);
+  expect(follower.speed).toBeLessThan(0.1);
+  const stopped = follower.z;
+  Object.assign(lead, { along: 90, z: -90 });
+  for (let i = 0; i < 180; i++) traffic.step(1 / 60);
+  expect(follower.z).toBeLessThan(stopped - 3);
 });

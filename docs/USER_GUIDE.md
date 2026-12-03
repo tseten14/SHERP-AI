@@ -39,9 +39,11 @@ Building heights can come from surveys, mapped tags, or estimates. Read the sour
 3. Switch cameras with the control next to the speed readout. Pause, move the progress slider, or select **Restart** to revisit part of the route.
 4. Open **Traffic & Pedestrians** to change how busy the scene is. **Performance** is the default rendering profile. The simulator remembers your selection when you choose another profile.
 
-The yellow guide is your selected route. Pavement details such as stop bars and crossing markings appear where supported by the mapped features. In **Truck**, the planner uses a loaded semitrailer and mapped access, clearance and weight limits. It may end on a nearby road if the destination cannot be reached by the truck. Check the route note for the remaining distance.
+The minimap shows your selected route, and the route planner shows upcoming turns. Pavement details such as stop bars and crossing markings appear where supported by the mapped features. In **Truck**, the planner uses a loaded semitrailer and mapped access, clearance and weight limits. It may end on a nearby road if the destination cannot be reached by the truck. Check the route note for the remaining distance.
 
 After calculating a route, choose **Lead vehicle stop** to see a scripted braking and restart sequence. **Simulated perception** is a debug view of actor positions and mapped walls. Use **Session recorder** to capture your own drive and export a GeoJSON track.
+
+During playback, the vehicle slows and yields when traffic blocks its path. It resumes automatically when there is room to proceed. A mapped structure that blocks the route appears as a route obstruction.
 
 Roads and terrain come from mapped data. The app reconstructs the street scene with illustrative vehicles, building finishes, and simulated traffic and pedestrians. In some deployments, reported U-M bus positions also appear with a source label. The reconstruction and truck routing depend on available map data. Use current restrictions and posted signs for real travel.
 

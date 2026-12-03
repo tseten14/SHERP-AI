@@ -1131,10 +1131,13 @@ function SimulationDesk({
                     another route.
                   </p>
                 )}
+                {hud?.yieldingToTraffic && (
+                  <p role="status" className="rw-selection">Yielding to traffic.</p>
+                )}
                 <p className="rw-maneuver">
                   {fraction >= 1
                     ? "Arrived"
-                    : hud?.maneuver || "Follow the highlighted route"}
+                    : hud?.maneuver || "See the route on the minimap"}
                 </p>
                 <div className="rw-timeline-label">
                   <span>Route time</span>{" "}

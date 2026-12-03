@@ -418,6 +418,42 @@ test("driving workspace loads independently and supports route playback", async 
   expect(failures).toEqual([]);
 });
 
+test("the route waits behind a stopped bus and resumes when the road clears", async ({ page }) => {
+  test.setTimeout(65000);
+  const points: Journey["points"] = [
+    [-83.7407296, 42.2765008],
+    [-83.7406967, 42.2751201],
+  ];
+  const length = distance(points[0], points[1]);
+  await page.route("**/api/map/route?*", (request) =>
+    request.fulfill({ json: { routes: [{
+      points, offsets: [0, length], seconds: 22, km: length / 1000,
+      turns: [{ begin_shape_index: 0, instruction: "Head south on South State Street.", time: 22 }],
+    }] } }),
+  );
+  await page.route("**/api/realworld/transit", (request) => {
+    const now = Date.now();
+    return request.fulfill({ json: {
+      source: "U-M Magic Bus", status: "available", fetchedAt: now, staleCount: 0,
+      vehicles: [{
+        id: "stopped-bus", route: "test", position: [-83.740711505, 42.275741415],
+        heading: 179, speedMps: 0, observedAt: now,
+      }],
+    } });
+  });
+
+  await page.goto("/maps/realworld-simulation");
+  const population = page.getByLabel("Ambient population");
+  await expect(population).toHaveAttribute("data-observed", "1", { timeout: 35000 });
+  await page.getByRole("button", { name: "Calculate route" }).click();
+  await page.getByLabel("Playback speed").selectOption("4");
+  await page.getByRole("button", { name: "Start route" }).click();
+  await expect(page.getByText("Yielding to traffic.", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/Route obstructed/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Traffic & Pedestrians", exact: true }).click();
+  await expect(page.getByText("Arrived", { exact: true })).toBeVisible({ timeout: 15000 });
+});
+
 test("coincident building parts render with consistent outward faces and depth", () => {
   const frameAt = frame(campus);
   const ring = [

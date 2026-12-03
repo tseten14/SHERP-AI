@@ -11,7 +11,7 @@ import {
   type Lane,
   type TurnRule,
 } from "./ambient-lanes";
-import { bodyDistanceSq, type MobileObstacle } from "./mobility-contact";
+import { bodyDistanceSq, bodySeparation, type MobileObstacle } from "./mobility-contact";
 import type { XY } from "./geo";
 import type { Collider, ParkingArea, Road } from "./geometry";
 import { Physics } from "./physics";
@@ -1202,6 +1202,40 @@ export class TrafficNetwork {
         ? 2.25
         : 0.3;
   }
+  private vehicleBody(actor: Agent, x = actor.x, z = actor.z): MobileObstacle {
+    const radius = fleet[actor.model ?? "sedan"][1] / 2;
+    return {
+      x, z, radius, yaw: actor.yaw,
+      halfSegment: Math.max(0, this.halfLength(actor) - radius),
+      deck: edgeDeck(actor.edge, x, z, this.ground),
+    };
+  }
+
+  private vehicleConflict(
+    actor: Agent, priorX: number, priorZ: number, yaw: number,
+    nearby: readonly Agent[],
+  ) {
+    const reach = this.halfLength(actor) + 7.7;
+    let current: MobileObstacle | undefined;
+    let previous: MobileObstacle | undefined;
+    for (const other of nearby) {
+      if (
+        other === actor || !other.edge.drive ||
+        Math.abs(actor.x - other.x) > reach || Math.abs(actor.z - other.z) > reach
+      ) continue;
+      current ??= this.vehicleBody(actor);
+      const body = this.vehicleBody(other);
+      if (Math.abs(current.deck - body.deck) > 2) continue;
+      const separation = bodySeparation({ ...current, yaw }, body, 0.35);
+      if (separation >= 0) continue;
+      previous ??= { ...current, x: priorX, z: priorZ };
+      // An actor can appear already overlapping after a scene handoff. Allow
+      // motions that increase separation so the vehicles can move apart.
+      if (separation < bodySeparation(previous, body, 0.35) - 1e-6)
+        return true;
+    }
+    return false;
+  }
   private position(actor: Agent) {
     const e = actor.edge;
     if (e.drive) {
@@ -1298,7 +1332,16 @@ export class TrafficNetwork {
         if (group) group.push(a);
         else grid.set(k, [a]);
       }
-    const targets = this.actors.map((actor) => {
+    const localActors = grid && this.actors.map((actor) => {
+      const nearby: Agent[] = [];
+      for (const dx of [-40, 0, 40])
+        for (const dz of [-40, 0, 40]) {
+          const group = grid.get(gridId(actor.x + dx, actor.z + dz));
+          if (group) nearby.push(...group);
+        }
+      return nearby;
+    });
+    const targets = this.actors.map((actor, i) => {
       const e = actor.edge;
       if (actor.parked) return 0;
       if (actor.walk && actor.walk.dwell > 0) {
@@ -1324,15 +1367,15 @@ export class TrafficNetwork {
       if (e.drive) {
         const red =
           e.signal && signalAspect(this.elapsed, e.dx, e.dz) !== "green";
-        const hold =
-          (e.stop && actor.stopServed !== e) ||
-          (red && remaining > half + 0.25) ||
-          (this.junctions.has(e.to) &&
-            remaining <=
-              Math.max(17, (actor.speed * actor.speed) / 7 + half + 1) &&
-            this.reservations.get(e.to)?.id !== actor.id &&
-            remaining > half + 0.25);
-        if (hold) clearance = Math.min(clearance, remaining - half - 1);
+        const stop = e.stop && actor.stopServed !== e;
+        const yielding = this.junctions.has(e.to) &&
+          remaining <= Math.max(17, (actor.speed * actor.speed) / 7 + half + 4) &&
+          this.reservations.get(e.to)?.id !== actor.id;
+        if (stop || remaining > half + 0.25 && (red || yielding)) {
+          // Leave room for the tail of a vehicle turning across this approach.
+          const setback = yielding && !stop ? 4 : 1;
+          clearance = Math.min(clearance, remaining - half - setback);
+        }
       }
       if (
         e.crossing &&
@@ -1341,13 +1384,7 @@ export class TrafficNetwork {
         signalAspect(this.elapsed, e.dx, e.dz) !== "green"
       )
         clearance = 0;
-      const nearby: Agent[] = grid ? [] : this.actors;
-      if (grid)
-        for (const dx of [-40, 0, 40])
-          for (const dz of [-40, 0, 40]) {
-            const group = grid.get(gridId(actor.x + dx, actor.z + dz));
-            if (group) nearby.push(...group);
-          }
+      const nearby = localActors?.[i] ?? this.actors;
       if (e.drive) chooseLane(actor, nearby, this.elapsed);
       for (const other of nearby) {
         if (
@@ -1405,6 +1442,7 @@ export class TrafficNetwork {
                   (gap / Math.max(0.1, net)) ** 2);
               following = Math.min(
                 following,
+                Math.sqrt(other.speed ** 2 + 7 * Math.max(0, net - 1.15)),
                 Math.max(0, actor.speed + Math.max(-5, command) * dt),
               );
               continue;
@@ -1508,6 +1546,13 @@ export class TrafficNetwork {
         priorAlong = actor.along,
         priorX = actor.x,
         priorZ = actor.z;
+      const priorRoad = priorEdge.drive ? {
+        laneGoal: actor.laneGoal, laneIndex: actor.laneIndex,
+        laneOffset: actor.laneOffset, indicator: actor.indicator,
+        planned: actor.planned, stopServed: actor.stopServed,
+        stopSeconds: actor.stopSeconds, crossingCommitted: actor.crossingCommitted,
+        endedAt: actor.endedAt,
+      } : undefined;
       actor.along += actor.speed * dt;
       if (actor.edge.crossing && actor.along > 0.5)
         actor.crossingCommitted = true;
@@ -1617,7 +1662,7 @@ export class TrafficNetwork {
           break;
         }
       }
-      const moved = Math.hypot(actor.x - priorX, actor.z - priorZ);
+      let moved = Math.hypot(actor.x - priorX, actor.z - priorZ);
       const goal =
         moved > 0.001
           ? Math.atan2(actor.x - priorX, priorZ - actor.z)
@@ -1626,7 +1671,21 @@ export class TrafficNetwork {
         Math.sin(goal - actor.yaw),
         Math.cos(goal - actor.yaw),
       );
-      const turn = delta * (1 - Math.exp(-7 * dt));
+      let turn = delta * (1 - Math.exp(-7 * dt));
+      if (priorRoad && moved > 0.0001 &&
+          this.vehicleConflict(actor, priorX, priorZ, actor.yaw + turn,
+            localActors?.[i] ?? this.actors)) {
+        Object.assign(actor, priorRoad);
+        if (actor.shuttle && priorShuttleIndex !== undefined)
+          actor.shuttle.index = priorShuttleIndex;
+        actor.edge = priorEdge;
+        actor.along = priorAlong;
+        actor.x = priorX;
+        actor.z = priorZ;
+        actor.speed = 0;
+        actor.parked = false;
+        moved = turn = 0;
+      }
       actor.turnRate = turn / dt;
       actor.acceleration = (actor.speed - priorSpeed) / dt;
       actor.distance += Math.hypot(actor.x - priorX, actor.z - priorZ);

@@ -35,6 +35,7 @@ import { SceneView, type Layers, type Quality } from "./render";
 import { clipRoute, nextWindow } from "./streaming";
 import { leadStopScenario } from "./traffic-scenario";
 import { routeProfile } from "./route-profile";
+import { routeTrafficAdvance, routeTrafficBlocker, trafficBraking } from "./route-traffic";
 import { surfaceAt } from "./terrain";
 import type { TransitSnapshot } from "./transit-observations";
 import type { Population } from "./population";
@@ -60,6 +61,7 @@ export type Snapshot = {
   agl: number;
   distanceM: number;
   contact: boolean;
+  yieldingToTraffic: boolean;
   progress: number;
   timeline: number;
   duration: number;
@@ -107,13 +109,19 @@ export class Explorer {
   private trailerYaw = 0;
   private previousTrailerYaw = 0;
   private roads = new DrivingSurface([]);
-  private readonly driveSpace: FlightSpace = {
+  private readonly mappedDriveSpace: FlightSpace = {
     contains: (x, z) => this.inWorld(x, z),
     blocked: (x, z, b, t, r) =>
-      this.bodyBlocked(x, z, b, t, r) ||
+      this.physics.blocked(x, z, b, t, r) ||
       this.roads.intersectsDeck(x, z, this.floor(x, z), b + 0.35, t, r),
     ground: (x, z) =>
       this.roads.hasDecks ? this.roadAt(x, z).height : this.floor(x, z),
+  };
+  private readonly driveSpace: FlightSpace = {
+    ...this.mappedDriveSpace,
+    blocked: (x, z, b, t, r) =>
+      this.mappedDriveSpace.blocked(x, z, b, t, r) ||
+      intersectsTraffic(this.view.trafficActors, x, z, b, t, r, this.floor),
   };
   private spawnGround(x: number, z: number, yaw: number) {
     const floor = this.floor(x, z);
@@ -135,21 +143,11 @@ export class Explorer {
     "Chase" | "Overhead" | "Driver view" | "Cinematic" | "Free orbit" = "Chase";
   private paused = false;
   private contact = false;
+  private yieldingToTraffic = false;
+  private recoveringFromTraffic = false;
+  private trafficBlocker = Infinity;
+  private trafficProbeAt = 0;
   private distanceM = 0;
-  private bodyBlocked(x: number, z: number, b: number, t: number, r: number) {
-    return (
-      this.physics.blocked(x, z, b, t, r) ||
-      intersectsTraffic(
-        this.view.trafficActors,
-        x,
-        z,
-        b,
-        t,
-        r,
-        this.floor,
-      )
-    );
-  }
   private speed = 0;
   private journey?: Journey;
   private profile: ReturnType<typeof routeProfile> = null;
@@ -163,12 +161,12 @@ export class Explorer {
       0
     );
   }
+  private readonly fallbackMotion = (time: number) => ({
+    progress: this.duration ? clamp(time / this.duration, 0, 1) : 0,
+    speed: this.duration ? (this.journey?.offsets.at(-1) ?? 0) / this.duration : 0,
+  });
   private progressAt(time: number) {
-    return (
-      this.traffic?.at(time).progress ??
-      this.profile?.at(time).progress ??
-      (this.duration ? clamp(time / this.duration, 0, 1) : 0)
-    );
+    return (this.traffic?.at ?? this.profile?.at ?? this.fallbackMotion)(time).progress;
   }
   private rate = 1;
   private playing = false;
@@ -342,7 +340,7 @@ export class Explorer {
       this.cameraTrunks = new CameraTrunks(world.trees, this.floor);
       this.view.setWorld(world, shift);
     }
-    this.drawJourney();
+    this.updateRouteContext();
     return true;
   }
 
@@ -459,18 +457,17 @@ export class Explorer {
     this.routeClock = 0;
     this.playing = false;
     this.waitingStart = undefined;
-    this.drawJourney();
+    this.updateRouteContext();
     this.reset();
   }
 
-  private drawJourney() {
+  private updateRouteContext() {
     if (!this.world) return;
+    this.trafficProbeAt = 0;
     const points = this.journey?.points ?? [];
-    this.view.setRoute(this.world, points, this.player);
-    this.routeLabels = clipRoute(
-      points.map(this.local.toLocal),
-      this.world.radius,
-    ).flatMap((chunk, index) => [
+    const chunks = clipRoute(points.map(this.local.toLocal), this.world.radius);
+    this.view.reserveRoute(chunks, this.player);
+    this.routeLabels = chunks.flatMap((chunk, index) => [
       ...(index ? [null] : []),
       ...chunk.map(([x, z], i): [number, number, number] => {
         const a = chunk[Math.max(0, i - 1)],
@@ -489,6 +486,9 @@ export class Explorer {
     this.routeClock = clamp(fraction, 0, 1) * this.duration;
     const progress = this.progressAt(this.routeClock);
     this.speed = 0;
+    this.trafficBlocker = Infinity;
+    this.trafficProbeAt = 0;
+    this.yieldingToTraffic = this.recoveringFromTraffic = false;
     this.tracking = false;
     const point = sample(this.journey, progress);
     const [x, z] = this.local.toLocal(point.at);
@@ -570,6 +570,7 @@ export class Explorer {
     this.clock.reset();
     this.distanceM = 0;
     this.contact = false;
+    this.yieldingToTraffic = this.recoveringFromTraffic = false;
     this.speed = 0;
     this.routedSteer = this.routedAcceleration = this.routeSignal = 0;
     this.routeClock = 0;
@@ -665,6 +666,7 @@ export class Explorer {
     this.previous = { ...this.pose };
     this.previousTrailerYaw = this.trailerYaw;
     this.contact = false;
+    this.yieldingToTraffic = false;
     const route = this.journey;
     if (
       !route ||
@@ -675,9 +677,40 @@ export class Explorer {
       this.speed = 0;
       return;
     }
-    const nextClock = Math.min(this.duration, this.routeClock + dt * this.rate);
-    const step = this.traffic?.at(nextClock) ?? this.profile?.at(nextClock);
-    const r = sample(route, step?.progress ?? nextClock / route.seconds);
+    const routeDt = dt * this.rate;
+    const deadline = Math.min(this.duration, this.routeClock + routeDt);
+    const at = this.traffic?.at ?? this.profile?.at ?? this.fallbackMotion;
+    const length = route.offsets.at(-1)!;
+    if (this.elapsed >= this.trafficProbeAt) {
+      this.trafficProbeAt = this.elapsed + 0.066;
+      const speed = Math.max(this.speed, at(deadline).speed);
+      this.trafficBlocker = routeTrafficBlocker({
+        route,
+        distance: at(this.routeClock).progress * length,
+        lookAhead: 10 + speed * (0.2 + 0.066 * this.rate) +
+          (speed * speed) / (2 * trafficBraking(this.player)),
+        pose: this.pose,
+        trailerYaw: this.trailerYaw,
+        vehicle: this.player,
+        toLocal: this.local.toLocal,
+        actors: this.view.trafficActors,
+        space: this.driveSpace,
+        terrain: this.floor,
+      });
+    }
+    const step = routeTrafficAdvance({
+      at, length, clock: this.routeClock, deadline, blocker: this.trafficBlocker,
+      speed: this.speed, dt: routeDt, recovering: this.recoveringFromTraffic,
+      vehicle: this.player,
+    });
+    this.yieldingToTraffic = step.yielding;
+    this.recoveringFromTraffic = step.recovering;
+    if (step.clock === this.routeClock) {
+      this.routedAcceleration = clamp(-this.speed / routeDt, -8, 0);
+      this.speed = 0;
+      return;
+    }
+    const r = sample(route, at(step.clock).progress);
     const [x, z] = this.local.toLocal(r.at);
     if (!this.inWorld(x, z)) {
       this.speed = 0;
@@ -703,17 +736,30 @@ export class Explorer {
         trailer,
       )
     ) {
-      this.contact = true;
+      this.contact = !vehiclePathClear(
+        this.mappedDriveSpace,
+        this.pose,
+        x,
+        z,
+        r.bearing * rad,
+        this.player,
+        this.trailerYaw,
+        trailer,
+      );
+      this.yieldingToTraffic = !this.contact;
+      this.recoveringFromTraffic = this.yieldingToTraffic;
+      this.trafficProbeAt = 0;
+      this.routedAcceleration = clamp(-this.speed / routeDt, -8, 0);
       this.speed = 0;
       return;
     }
     this.trailerYaw = trailer;
     this.distanceM += Math.hypot(x - this.pose.x, z - this.pose.z);
-    this.routeClock = nextClock;
+    this.routeClock = step.clock;
     const priorSpeed = this.speed;
-    this.speed = step?.speed ?? route.offsets.at(-1)! / route.seconds;
+    this.speed = step.speed;
     this.routedAcceleration = clamp(
-      (this.speed - priorSpeed) / (dt * this.rate),
+      (this.speed - priorSpeed) / routeDt,
       -8,
       5,
     );
@@ -798,6 +844,7 @@ export class Explorer {
       ? this.progressAt(this.routeClock) * this.journey.offsets.at(-1)!
       : 0;
     const steer = this.routedSteer;
+    const braking = this.speed < 0.1 || this.routedAcceleration < -0.6;
     this.vehicleRig.update(
       true,
       x,
@@ -809,7 +856,7 @@ export class Explorer {
       this.speed,
       this.routedAcceleration,
       steer,
-      this.speed < 0.1,
+      braking,
       this.routeSignal,
       this.elapsed,
       this.player,
@@ -826,7 +873,7 @@ export class Explorer {
       this.speed,
       this.player,
       this.paused ? 0 : dt,
-      this.speed < 0.1,
+      braking,
       this.player.trailer
         ? trailerSurface(
             this.player,
@@ -963,6 +1010,7 @@ export class Explorer {
       agl: Math.max(0, y - this.floor(x, z)),
       distanceM: this.distanceM,
       contact: this.contact,
+      yieldingToTraffic: this.yieldingToTraffic,
       fps:
         1000 /
         (frames.reduce((a, b) => a + b, 0) / (frames.length || 1) || 16.7),

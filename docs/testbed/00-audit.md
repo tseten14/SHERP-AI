@@ -74,7 +74,7 @@ The explorer labels this toggle **Simulated perception**. [Perception](../../app
 
 It consumes interpolated ego pose, rendered scenario actor position, ambient/observed actor samples and the wall index. Boxes are approximate and can include occluded actors. This is a debug view of simulated ground truth and mapped geometry. A future planner visibility filter belongs in the observation layer and should have its own tests.
 
-[Explorer screenshot](screens/explorer-lead-stop.jpg) shows the existing lead-stop phase at a scrubbed point on Munger-to-Hadley in Performance mode.
+[Explorer screenshot](screens/explorer-lead-stop.jpg) records the Milestone 0 lead-stop phase at a scrubbed point on Munger-to-Hadley in Performance mode.
 
 ## 7. Browser and headless sharing
 

@@ -64,7 +64,26 @@ export function bodyDistanceSq(x: number, z: number, body: MobileObstacle) {
   return (dx - along * sin) ** 2 + (dz + along * cos) ** 2;
 }
 
-type MobileActor = {
+/** Squared centre-segment distance relative to the two inflated radii. */
+export function bodySeparation(a: MobileObstacle, b: MobileObstacle, margin = 0) {
+  const ax = Math.sin(a.yaw), az = -Math.cos(a.yaw);
+  const bx = Math.sin(b.yaw), bz = -Math.cos(b.yaw);
+  const cross = ax * bz - az * bx;
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const radiiSq = (a.radius + b.radius + margin) ** 2;
+  if (Math.abs(cross) > 1e-6 &&
+      Math.abs((dx * bz - dz * bx) / cross) <= a.halfSegment &&
+      Math.abs((dx * az - dz * ax) / cross) <= b.halfSegment)
+    return -radiiSq;
+  return Math.min(
+    bodyDistanceSq(a.x + ax * a.halfSegment, a.z + az * a.halfSegment, b),
+    bodyDistanceSq(a.x - ax * a.halfSegment, a.z - az * a.halfSegment, b),
+    bodyDistanceSq(b.x + bx * b.halfSegment, b.z + bz * b.halfSegment, a),
+    bodyDistanceSq(b.x - bx * b.halfSegment, b.z - bz * b.halfSegment, a),
+  ) - radiiSq;
+}
+
+export type MobileActor = {
   x: number;
   z: number;
   yaw: number;
