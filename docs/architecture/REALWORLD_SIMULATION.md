@@ -46,3 +46,19 @@ Performance is the default profile and uses the existing `Low` preference key. I
 Vehicle collision geometry stays on the authored GLBs and the mapped surface. A generated mesh must not become a collider.
 
 [Tripo asset pipeline](TRIPO_ASSETS.md) covers offline GLB import, size and geometry ceilings, allocation of the Studio free credit allowance, and how generated visual models fit the existing scene.
+
+## World Simulation rendering reference
+
+World Simulation runs its own Three.js scene in an iframe. Its renderer varies drawing-buffer resolution, builds near and distant tile detail in budgeted chunks, and batches cars, trees, and props. The tree batches update on a timer with distance hysteresis. Foreground pedestrians use a small pool with off-screen animation culling. [Render quality](../../apps/web/public/gaming-simulation/js/rendering.js) · [Chunk scheduling](../../apps/web/public/gaming-simulation/js/chunks.js) · [Tree detail](../../apps/web/public/gaming-simulation/js/trees.js) · [Traffic](../../apps/web/public/gaming-simulation/js/traffic.js) · [Pedestrians](../../apps/web/public/gaming-simulation/js/pedestrians.js)
+
+Driving Simulation now uses textured foliage close to the camera and applies a timed, hysteretic instance update even when the chase camera changes FOV. Distant vehicles use sampled center elevation. Close vehicles still sample the surface at each wheel. Distant actor rendering is capped by profile, and near models load in smaller bursts. Traffic shares neighborhood queries within each spatial cell. The route prefetcher checks whether the remaining polyline and vehicle clearance fit a loaded window before requesting another.
+
+The table records one 22-second headless Chromium sample before and after on the same cached Munger-to-Hadley route, using Performance mode, 4× playback, a 1440 × 900 viewport at DPR 2, and 4× CPU throttling. Both drives reached Hadley. The World Simulation reference used the same city and browser settings for a separate walk, with its own scene and traffic.
+
+| Sample | Avg. FPS | P95 / P99 frame time | Long tasks | Avg. triangles | Avg. dynamics time per draw |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Driving baseline | 56.5 | 16.8 / 33.4 ms | 5 | 166,595 | 0.57 ms |
+| Driving after | 57.0 | 16.8 / 33.4 ms | 5 | 161,665 | 0.46 ms |
+| World reference walk | 60.0 | 16.7 / 16.8 ms | 0 | 853,220 | — |
+
+The changes reduce work while keeping the recorded route and simulation features available. The Driving sample still has visible frame-time spikes, and the results apply to this browser and device configuration.

@@ -1332,13 +1332,18 @@ export class TrafficNetwork {
         if (group) group.push(a);
         else grid.set(k, [a]);
       }
+    const neighborhoods = new Map<number, Agent[]>();
     const localActors = grid && this.actors.map((actor) => {
+      const cell = gridId(actor.x, actor.z);
+      const cached = neighborhoods.get(cell);
+      if (cached) return cached;
       const nearby: Agent[] = [];
       for (const dx of [-40, 0, 40])
         for (const dz of [-40, 0, 40]) {
           const group = grid.get(gridId(actor.x + dx, actor.z + dz));
           if (group) nearby.push(...group);
         }
+      neighborhoods.set(cell, nearby);
       return nearby;
     });
     const targets = this.actors.map((actor, i) => {
@@ -1387,21 +1392,20 @@ export class TrafficNetwork {
       const nearby = localActors?.[i] ?? this.actors;
       if (e.drive) chooseLane(actor, nearby, this.elapsed);
       for (const other of nearby) {
-        if (
-          other === actor ||
-          e.level !== other.edge.level ||
-          (e.source !== other.edge.source &&
-            Math.abs(
-              edgeDeck(e, actor.x, actor.z, this.ground) -
-                edgeDeck(other.edge, other.x, other.z, this.ground),
-            ) > 2)
-        )
-          continue;
+        if (other === actor || e.level !== other.edge.level) continue;
         const x = other.x - actor.x,
           z = other.z - actor.z,
           ahead = x * e.dx + z * e.dz;
         if (ahead < -2 || ahead > 39) continue;
         const side = Math.abs(x * e.dz - z * e.dx);
+        if (side > 3.5) continue;
+        if (
+          e.source !== other.edge.source &&
+          Math.abs(
+            edgeDeck(e, actor.x, actor.z, this.ground) -
+              edgeDeck(other.edge, other.x, other.z, this.ground),
+          ) > 2
+        ) continue;
         if (e.drive) {
           const crossing =
             other.edge.crossing && (other.crossingCommitted || other.along > 1);

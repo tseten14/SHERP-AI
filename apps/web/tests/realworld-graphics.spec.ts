@@ -1,5 +1,5 @@
 import { TreeLayer } from "../src/features/realworld/vegetation";
-import { Matrix4, PerspectiveCamera, Vector3 } from "three";
+import { Matrix4, PerspectiveCamera, Texture, Vector3 } from "three";
 import { elevationPixel } from "../src/features/realworld/terrain";
 import { turnArrows } from "../src/features/realworld/lane-guidance";
 import { expect, test } from "@playwright/test";
@@ -206,6 +206,12 @@ test("vegetation culls hidden cells and packs differently detailed trees at mapp
     trees.update(camera, 0, 150, 1100);
     expect(trees.farCanopies.count).toBe(2);
     expect(trees.trunks.count).toBe(0);
+    const upload = trees.farCanopies.instanceMatrix.version;
+    camera.fov += 0.5;
+    camera.updateProjectionMatrix();
+    trees.update(camera, 30, 150, 1120);
+    expect(trees.farCanopies.instanceMatrix.version).toBe(upload);
+    expect(trees.nearCanopies.count).toBe(0);
     camera.far = 300;
     camera.updateProjectionMatrix();
     camera.lookAt(205, 3, -12);
@@ -215,5 +221,25 @@ test("vegetation culls hidden cells and packs differently detailed trees at mapp
     expect(position.setFromMatrixPosition(matrix).x).toBe(205);
   } finally {
     trees.dispose();
+  }
+});
+
+test("street-level foliage can use textured crowns beside lightweight distant trees", () => {
+  const trees = new TreeLayer([[0, -15, 8], [0, -85, 11]], () => 0);
+  const atlas = new Texture();
+  try {
+    const camera = new PerspectiveCamera(60, 1, 0.1, 180);
+    camera.position.set(0, 3, 0);
+    camera.lookAt(0, 3, -1);
+    trees.configure(atlas, undefined, false);
+    trees.update(camera, 30, 150, 0);
+    expect(trees.nearCanopies.count).toBe(1);
+    expect(trees.nearCanopies.geometry.getAttribute("sliceAxis")).toBeDefined();
+    expect(trees.farCanopies.count).toBe(1);
+    expect(trees.farCanopies.geometry.getAttribute("sliceAxis")).toBeUndefined();
+    expect(trees.trunks.count).toBe(0);
+  } finally {
+    trees.dispose();
+    atlas.dispose();
   }
 });

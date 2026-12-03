@@ -426,13 +426,18 @@ export class AmbientTraffic {
     const heights = this.actorHeights;
     actors.length = 0;
     heights.length = 0;
+    const pedestrianRangeSq = (this.economy ? 145 : 280) ** 2;
+    const vehicleRangeSq = (this.economy ? 260 : 540) ** 2;
     for (const actor of this.actors) {
       const x = actor.priorX + (actor.x - actor.priorX) * this.alpha;
       const z = actor.priorZ + (actor.z - actor.priorZ) * this.alpha;
+      const pedestrian = actor.kind === "pedestrian";
+      const rangeSq = pedestrian ? pedestrianRangeSq : vehicleRangeSq;
+      if ((x - this.cameraX) ** 2 + (z - this.cameraZ) ** 2 > rangeSq)
+        continue;
       const height =
         this.sampleGround(x, z) + edgeDeck(actor.edge, x, z, this.sampleGround);
       if (frustum) {
-        const pedestrian = actor.kind === "pedestrian";
         this.actorBounds.center.set(x, height + (pedestrian ? 0.9 : 1.5), z);
         // Include nearby off-screen casters and the whole vehicle through turns.
         this.actorBounds.radius = pedestrian ? 4 : 7;
@@ -457,6 +462,7 @@ export class AmbientTraffic {
             this.cameraY - this.sampleGround(this.cameraX, this.cameraZ),
           ),
     );
+    const slopeRangeSq = (this.economy ? 65 : 110) ** 2;
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i];
       const x = a.priorX + (a.x - a.priorX) * this.alpha,
@@ -467,28 +473,26 @@ export class AmbientTraffic {
       );
       const yaw = a.priorYaw + dyaw * this.alpha;
       const pedestrian = a.kind === "pedestrian";
-      const deck = edgeDeck(a.edge, x, z, this.sampleGround);
-      const hasProfile =
-        "surfaceA" in a.edge || "deckEnd" in a.edge || deck !== 0;
-      const ground = hasProfile
-        ? (wx: number, wz: number) => {
-            const base = this.sampleGround(wx, wz);
-            const hint = base + edgeDeck(a.edge, wx, wz, this.sampleGround),
-              candidate = this.roads.sample(wx, wz, base, hint);
-            return Math.abs(candidate.height - hint) < 1.65
-              ? candidate.height
-              : hint;
-          }
-        : this.sampleGround;
-      const surface = pedestrian
-        ? null
-        : rideSurface(
-            x,
-            z,
-            yaw,
-            ground,
-            a.model ? playerProfile(a.model) : undefined,
-          );
+      const near =
+        (x - this.cameraX) ** 2 + (z - this.cameraZ) ** 2 < slopeRangeSq;
+      let surface: ReturnType<typeof rideSurface> | undefined;
+      if (!pedestrian && near) {
+        const hasProfile =
+          "surfaceA" in a.edge || "deckEnd" in a.edge || a.edge.deck !== 0;
+        const ground = hasProfile
+          ? (wx: number, wz: number) => {
+              const base = this.sampleGround(wx, wz);
+              const hint = base + edgeDeck(a.edge, wx, wz, this.sampleGround),
+                candidate = this.roads.sample(wx, wz, base, hint);
+              return Math.abs(candidate.height - hint) < 1.65
+                ? candidate.height
+                : hint;
+            }
+          : this.sampleGround;
+        surface = rideSurface(
+          x, z, yaw, ground, a.model ? playerProfile(a.model) : undefined,
+        );
+      }
       const y = (surface?.height ?? heights[i]) + (pedestrian ? 0.044 : 0.075);
       const sin = Math.sin(yaw),
         cos = Math.cos(yaw);

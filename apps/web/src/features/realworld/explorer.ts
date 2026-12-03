@@ -355,11 +355,17 @@ export class Explorer {
       radius = this.world.radius;
     if (!this.journey || !this.playing || this.routeClock >= this.duration)
       return;
-    const remaining =
-      (1 - this.progressAt(this.routeClock)) * this.journey.offsets.at(-1)!;
-    // The complete remainder fits when its length is shorter than any route
-    // out of the current window, including turns between the sampled points.
-    if (remaining + 4 < radius - Math.max(Math.abs(x), Math.abs(z))) return;
+    const { points, offsets } = this.journey;
+    const distance = this.progressAt(this.routeClock) * offsets.at(-1)!;
+    // Curves can stay inside one loaded window even when the remainder is
+    // longer than the straight-line distance to its edge.
+    const edge = radius - this.player.length - 4;
+    let fits = Math.max(Math.abs(x), Math.abs(z)) < edge;
+    for (let i = points.length - 1; fits && offsets[i] > distance; i--) {
+      const [rx, rz] = this.local.toLocal(points[i]);
+      fits = Math.max(Math.abs(rx), Math.abs(rz)) < edge;
+    }
+    if (fits) return;
     const lookahead = Math.min(
       12,
       (radius / Math.max(1, this.speed * this.rate)) * 0.5,

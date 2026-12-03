@@ -41,6 +41,7 @@ type Tree = {
   size: number;
   yaw: number;
   tint: THREE.Color;
+  near: boolean;
 };
 type Cell = { bounds: THREE.Box3; trees: Tree[] };
 
@@ -90,6 +91,7 @@ export class TreeLayer extends THREE.Group {
     THREE.Material,
   ];
   private reality = false;
+  private texturedDistance = false;
   private surveyShape?: (
     x: number,
     z: number,
@@ -173,6 +175,7 @@ export class TreeLayer extends THREE.Group {
         z,
         size,
         yaw: (seed / 4294967296) * Math.PI * 2,
+        near: false,
         tint: new THREE.Color().setHSL(
           0.26 + (seed % 5) * 0.014,
           0.34,
@@ -187,6 +190,7 @@ export class TreeLayer extends THREE.Group {
       x: number,
       z: number,
     ) => { height: number; diameter: number } | undefined,
+    texturedDistance = true,
   ) {
     if (texture && !this.detailedLeaves)
       this.detailedLeaves = [
@@ -196,12 +200,14 @@ export class TreeLayer extends THREE.Group {
         foliageMaterial(texture, this.wind, true),
       ];
     this.reality = !!texture;
+    this.texturedDistance = this.reality && texturedDistance;
     this.surveyShape = surveyShape;
     const assets =
       this.reality && this.detailedLeaves ? this.detailedLeaves : this.original;
     this.nearCanopies.geometry = assets[0];
-    this.farCanopies.geometry = assets[1];
-    this.nearCanopies.material = this.farCanopies.material = assets[2];
+    this.nearCanopies.material = assets[2];
+    this.farCanopies.geometry = this.texturedDistance ? assets[1] : this.original[1];
+    this.farCanopies.material = this.texturedDistance ? assets[2] : this.original[2];
     Object.assign(this.nearCanopies, {
       customDepthMaterial: this.reality ? this.detailedLeaves?.[3] : undefined,
     });
@@ -217,7 +223,9 @@ export class TreeLayer extends THREE.Group {
     far: number,
     now: number,
   ) {
-    if (!this.visible) return;
+    // Chase-camera FOV changes continuously. It must not bypass the upload
+    // budget and repack every visible tree on every drawn frame.
+    if (!this.visible || now - this.lastUpdate < 90) return;
     const projectionKey = [
       camera.aspect,
       camera.fov,
@@ -228,9 +236,8 @@ export class TreeLayer extends THREE.Group {
     const settingsChanged = projectionKey !== this.lastProjection;
     if (
       !settingsChanged &&
-      (now - this.lastUpdate < 90 ||
-        (this.lastPosition.distanceToSquared(camera.position) < 1 &&
-          Math.abs(this.lastRotation.dot(camera.quaternion)) > 0.99996))
+      this.lastPosition.distanceToSquared(camera.position) < 1 &&
+      Math.abs(this.lastRotation.dot(camera.quaternion)) > 0.99996
     )
       return;
     this.lastPosition.copy(camera.position);
@@ -238,16 +245,18 @@ export class TreeLayer extends THREE.Group {
     this.lastProjection = projectionKey;
     this.lastUpdate = now;
     camera.updateMatrixWorld();
-    this.projection.multiplyMatrices(
-      camera.projectionMatrix,
-      camera.matrixWorldInverse,
-    );
+    this.projection.copy(camera.projectionMatrix);
+    // Keep cells just outside the viewport ready during a camera pan.
+    this.projection.elements[0] *= 0.9;
+    this.projection.elements[5] *= 0.9;
+    this.projection.multiply(camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projection);
     let trunks = 0,
       close = 0,
       distant = 0;
     const limit = far * far,
-      detail = near * near;
+      detail = near * near,
+      retainedDetail = (near + 5) ** 2;
     for (const cell of this.cells.values()) {
       if (
         !this.frustum.intersectsBox(cell.bounds) ||
@@ -256,7 +265,6 @@ export class TreeLayer extends THREE.Group {
         continue;
       for (const tree of cell.trees) {
         const { x, y, z, size, yaw, tint } = tree;
-        const surveyed = this.surveyShape?.(x, z);
         const d =
           (x - camera.position.x) ** 2 +
           (z - camera.position.z) ** 2 +
@@ -264,8 +272,10 @@ export class TreeLayer extends THREE.Group {
         if (d > limit) continue;
         const t = this.transform;
         t.rotation.y = yaw;
-        const detailed = d < detail;
-        if (detailed && !this.reality) {
+        const detailed = d < (tree.near && near > 0 ? retainedDetail : detail);
+        tree.near = detailed;
+        const textured = this.reality && (detailed || this.texturedDistance);
+        if (detailed && !textured) {
           t.position.set(x, y + size * 0.27, z);
           t.scale.set(size * 0.2, size * 0.58, size * 0.2);
           t.updateMatrix();
@@ -274,7 +284,8 @@ export class TreeLayer extends THREE.Group {
 
         t.position.set(x, y + size * 0.69, z);
         t.scale.set(size * 0.24, size * 0.37, size * 0.25);
-        if (this.reality) {
+        if (textured) {
+          const surveyed = this.surveyShape?.(x, z);
           const height = surveyed?.height ?? size;
           const width = surveyed?.diameter
             ? surveyed.diameter / 0.6
@@ -290,7 +301,7 @@ export class TreeLayer extends THREE.Group {
         const mesh = detailed ? this.nearCanopies : this.farCanopies;
         const ix = detailed ? close++ : distant++;
         mesh.setMatrixAt(ix, t.matrix);
-        if (this.reality) {
+        if (textured) {
           // Photographed albedo is already dark foliage. A small per-tree tint
           // preserves the variation without multiplying by the proxy's leaf colour.
           this.leafTint.setRGB(

@@ -641,6 +641,7 @@ export class DetailedMobility {
   private readonly templates = new Map<PersonModel, Template>();
   private distant?: DistantFleet;
   private readonly pending = new Map<Model, number>();
+  private loading = false;
   private readonly selected = new Set<number>();
   private frameTime = 0;
   private viewX = 0;
@@ -663,6 +664,10 @@ export class DetailedMobility {
           : this.cars.has(model))
     )
       return;
+    // Let the distance silhouettes warm up alongside one near asset. Avoid
+    // parsing an entire cluster of visible classes on the same drive frame.
+    if (model !== "distance" && this.loading) return;
+    if (model !== "distance") this.loading = true;
     this.pending.set(model, Infinity);
     void load(model)
       .then((t) => {
@@ -680,6 +685,9 @@ export class DetailedMobility {
       })
       .catch(() => {
         this.pending.set(model, Date.now() + 30_000);
+      })
+      .finally(() => {
+        if (model !== "distance") this.loading = false;
       });
   }
   begin(

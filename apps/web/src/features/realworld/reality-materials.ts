@@ -132,7 +132,6 @@ export class RealityMaterials {
   /** 0 keeps the flat reference asphalt. 1 shows the finer aggregate. */
   readonly streetDetail = { value: 1 };
   readonly textures: THREE.Texture[] = [];
-  foliage?: THREE.Texture;
   sky?: THREE.Texture;
   closed = false;
   constructor(
@@ -263,14 +262,6 @@ export class RealityMaterials {
           );
     };
     this.byKind.set("concrete", sidewalk);
-    const foliage = loader.load("/realworld/deciduous-slices.webp", () => {
-      if (this.closed) return;
-      this.foliage = foliage;
-      onReady();
-    });
-    Object.assign(foliage, { colorSpace: "srgb" });
-    foliage.anisotropy = 4;
-    this.textures.push(foliage);
     void import("three/examples/jsm/loaders/HDRLoader.js")
       .then(({ HDRLoader }) =>
         new HDRLoader().loadAsync("/realworld/daylight.hdr"),

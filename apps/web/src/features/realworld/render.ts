@@ -38,7 +38,7 @@ import { TripoStreet } from "./tripo-street";
 import type { World } from "./world.worker";
 
 export const quality = {
-  Low: { scale: 0.75, treeDetail: 20, distance: 360 },
+  Low: { scale: 0.75, treeDetail: 34, distance: 360 },
   Balanced: { scale: 1.45, treeDetail: 80, distance: 700 },
   Sharp: { scale: 2, treeDetail: 250, distance: 1300 },
   Ultra: { scale: 2, treeDetail: 450, distance: 2500 },
@@ -322,6 +322,8 @@ export class SceneView {
   private readonly road = asphaltSurface();
   private readonly asphaltColor: THREE.Texture;
   private readonly asphaltNormal: THREE.Texture;
+  private readonly foliageAtlas: THREE.Texture;
+  private foliageReady = false;
   private readonly industrial = buildingSurface("industrial");
   private readonly retail = buildingSurface("retail");
   private readonly water = new THREE.MeshStandardMaterial({
@@ -415,6 +417,16 @@ export class SceneView {
       antialias: true,
       powerPreference: "high-performance",
     });
+    this.foliageAtlas = new THREE.TextureLoader().load(
+      "/realworld/deciduous-slices.webp", () => {
+        if (this.closed) return;
+        this.foliageReady = true;
+        this.configureTrees();
+        this.redrawWhenIdle();
+      },
+    );
+    Object.assign(this.foliageAtlas, { colorSpace: "srgb" });
+    this.foliageAtlas.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     this.groundFinish = new GroundFinish(
       () => this.redrawWhenIdle(),
       this.renderer.capabilities.getMaxAnisotropy(),
@@ -908,12 +920,13 @@ export class SceneView {
   }
 
   private configureTrees() {
-    const atlas = realityProfile(this.graphics) ? this.reality?.foliage : null;
+    const reality = realityProfile(this.graphics);
     this.treeLayer?.configure(
-      atlas ?? null,
-      realityProfile(this.graphics)
+      this.foliageReady ? this.foliageAtlas : null,
+      reality
         ? (x, z) => this.capture.surveyShape(x, z)
         : undefined,
+      reality,
     );
   }
 
@@ -1333,6 +1346,7 @@ export class SceneView {
     this.landmarkPhoto?.dispose();
     this.asphaltColor.dispose();
     this.asphaltNormal.dispose();
+    this.foliageAtlas.dispose();
     this.industrial.dispose();
     this.retail.dispose();
     this.water.dispose();
