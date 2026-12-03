@@ -677,6 +677,8 @@ def _run_model(name: str, tile: models.Tile, body: ScanIn) -> dict:
         fc = models.get_model(name).scan(tile)
     except ValueError as e:  # unknown model name
         raise HTTPException(400, str(e)) from e
+    except requests.Timeout as e:
+        raise HTTPException(504, "Segmentation timed out. Try a smaller scan square or retry when the worker is idle.") from e
     except requests.RequestException as e:
         raise HTTPException(
             502,

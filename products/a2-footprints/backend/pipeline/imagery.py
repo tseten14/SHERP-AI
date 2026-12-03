@@ -21,9 +21,11 @@ def fetch_esri_export(bbox, size):
             "format": "jpg",
             "f": "image",
         },
-        timeout=120,
+        timeout=(5, 30),
     )
     response.raise_for_status()
+    if not response.headers.get("Content-Type", "").startswith("image/"):
+        raise requests.HTTPError("Esri did not return a scan image.")
     return response.content
 
 

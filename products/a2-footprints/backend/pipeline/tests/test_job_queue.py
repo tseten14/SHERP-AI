@@ -233,6 +233,27 @@ def test_polling_an_unknown_job_is_a_404(client):
     assert client.get("/api/jobs/does-not-exist").status_code == 404
 
 
+def test_model_timeout_ends_scan_job_with_retryable_error(client, monkeypatch):
+    import requests
+    import review_api
+
+    class SlowModel:
+        def scan(self, tile):
+            raise requests.Timeout("worker did not respond")
+
+    monkeypatch.setattr(review_api, "fetch_esri_export", lambda bbox, size: b"image")
+    monkeypatch.setattr(review_api.models, "get_model", lambda name: SlowModel())
+    submitted = client.post(
+        "/api/jobs/scan", json={"bbox": [-83.75, 42.24, -83.745, 42.245]}
+    )
+    assert submitted.status_code == 200
+    job_id = submitted.json()["job_id"]
+    wait_for(job_id)
+    result = client.get(f"/api/jobs/{job_id}")
+    assert result.status_code == 504
+    assert "Segmentation timed out" in result.json()["detail"]
+
+
 def test_the_job_list_reports_the_queue_limits(client):
     body = client.get("/api/jobs").json()
     assert body["max_concurrent"] == job_queue.MAX_CONCURRENT_JOBS

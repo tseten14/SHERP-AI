@@ -4,6 +4,7 @@ import os
 import threading
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from PIL import UnidentifiedImageError
 
 app = FastAPI(title="Ann Arbor Segmentation")
 MAX_IMAGE_BYTES = 25_000_000
@@ -52,5 +53,7 @@ def detect(file: UploadFile = File(...), mode: str = Query("satellite", pattern=
             return {**run_detection(image, mode=mode), "engine": engine}
     except ImportError as exc:
         raise HTTPException(503, "Install the optional SAM 3 worker dependencies.") from exc
+    except UnidentifiedImageError as exc:
+        raise HTTPException(400, "Choose a valid image file.") from exc
     except RuntimeError as exc:
         raise HTTPException(503, "SAM 3 could not load or run. Check model files and GPU/MPS memory.") from exc

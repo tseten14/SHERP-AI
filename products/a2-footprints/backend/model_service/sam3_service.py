@@ -1115,6 +1115,14 @@ def _run_inference_pass(
 
     dets: list[dict] = []
     bs = batch_size if batch_size is not None else _BATCH_SIZE
+    vision = None
+    if _device == "mps" and len(prompts) > 1:
+        # Every prompt uses the same crop. Encode it once, then run the
+        # prompt-specific decoder separately with the shared image features.
+        pixels = _processor(images=infer_image, return_tensors="pt").pixel_values
+        with torch.inference_mode():
+            vision = _model.get_vision_features(pixel_values=pixels.to(_device))
+        bs = 1
 
     for batch_start in range(0, len(prompts), bs):
         batch_prompts = prompts[batch_start : batch_start + bs]
@@ -1122,7 +1130,7 @@ def _run_inference_pass(
 
         try:
             inputs = _processor(
-                images=batch_images,
+                images=batch_images if vision is None else None,
                 text=batch_prompts,
                 return_tensors="pt",
             ).to(_device)
@@ -1134,7 +1142,15 @@ def _run_inference_pass(
                 target_sizes = [[infer_h, infer_w]] * len(batch_prompts)
 
             with torch.inference_mode():
-                outputs = _model(**inputs)
+                outputs = _model(**inputs, vision_embeds=vision)
+                if _device == "mps":
+                    # Bounding box and mask post-processing uses data-dependent
+                    # indexing. Transfer once per batch to avoid Metal syncs
+                    # for every selected instance and its mask.
+                    for name in ("pred_boxes", "pred_logits", "pred_masks", "presence_logits"):
+                        tensor = getattr(outputs, name, None)
+                        if tensor is not None:
+                            setattr(outputs, name, tensor.cpu())
 
             try:
                 cool_ms = int((os.environ.get("SAM3_BATCH_COOLDOWN_MS") or "0").strip())
@@ -1222,8 +1238,8 @@ def _run_inference_pass(
                         "polygon": polygon,
                     })
         except Exception as e:
-            logger.warning("SAM3 batch failed prompts=%s: %s", batch_prompts, e, exc_info=True)
-            continue
+            logger.exception("SAM 3 inference failed for prompts %s", batch_prompts)
+            raise RuntimeError("SAM 3 could not process the image batch.") from e
 
     return dets
 

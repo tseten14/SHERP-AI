@@ -67,10 +67,12 @@ class RemoteCVScanModel(SegmentationModel):
         if config.CVSCAN_SOCKET and self.url == config.CVSCAN_API_URL:
             transport = httpx.HTTPTransport(uds=config.CVSCAN_SOCKET)
             try:
-                with httpx.Client(transport=transport, timeout=self.timeout) as client:
+                with httpx.Client(transport=transport, timeout=httpx.Timeout(min(90, self.timeout), connect=3)) as client:
                     response = client.post("http://localhost/detect", params=params, files=files)
                     response.raise_for_status()
                     return response.json()
+            except httpx.TimeoutException as error:
+                raise requests.Timeout("The local model worker took too long to answer.") from error
             except httpx.HTTPError as error:
                 raise requests.RequestException(str(error)) from error
         resp = requests.post(

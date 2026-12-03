@@ -207,6 +207,7 @@ const ndc = companionMount("ndc-data-explorer");
 const roadmate = companionMount("autonomy-roadmate");
 const sockets = {
   a2: join(runtime, "a2"),
+  sam: join(runtime, "sam"),
   satellite: join(runtime, "sat"),
   thermal: join(runtime, "heat"),
   traffic: join(runtime, "traffic"),
@@ -506,19 +507,19 @@ try {
     ["scripts/dev/dev.sh"],
     {
       REVIEW_API_SOCKET: sockets.a2,
-      SAM3_SOCKET: join(runtime, "sam"),
+      SAM3_SOCKET: sockets.sam,
       CORS_ORIGINS: [...origins, process.env.CORS_ORIGINS]
         .filter(Boolean)
         .join(","),
     },
   );
-  worker("CV Scan Satellite", "cv-scan-satellite/backend", "venv/bin/python", [
-    "-m",
-    "uvicorn",
-    "main:app",
-    "--uds",
-    sockets.satellite,
-  ]);
+  worker(
+    "CV Scan Satellite",
+    "cv-scan-satellite/backend",
+    "venv/bin/python",
+    ["-m", "uvicorn", "main:app", "--uds", sockets.satellite],
+    { SAM3_SHARED_SOCKET: sockets.sam, SAM3_DEVICE: workerEnv.SAM3_DEVICE || "auto" },
+  );
   worker("ThermalPredict", "thermalpredict-ai/backend", "../.venv/bin/python", [
     "-m",
     "uvicorn",

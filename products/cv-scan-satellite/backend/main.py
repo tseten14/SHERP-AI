@@ -11,6 +11,7 @@ import httpx
 from PIL import UnidentifiedImageError
 
 from fastapi import FastAPI, File, UploadFile, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
@@ -24,6 +25,7 @@ from yolo_service import run_yolo_detection
 from yolo_world_service import run_yolo_world_detection
 
 logger = logging.getLogger("uvicorn.error")
+SAM3_SHARED_SOCKET = os.getenv("SAM3_SHARED_SOCKET")
 
 
 app = FastAPI(
@@ -44,6 +46,8 @@ async def startup():
 
     # If SAM 3 cannot be loaded (missing Hugging Face access, missing token, etc.),
     # we do *not* crash the server; endpoints will fail later with a clear error.
+    if SAM3_SHARED_SOCKET:
+        return
     try:
         load_sam3()
     except Exception as e:
@@ -237,7 +241,11 @@ async def detect(
             return run_yolo_detection(image_bytes, mode=mode)
         if engine_effective == "yolo_world":
             return run_yolo_world_detection(image_bytes, mode=mode)
-        return run_detection(image_bytes, mode=mode)
+        if SAM3_SHARED_SOCKET and Path(SAM3_SHARED_SOCKET).is_socket():
+            return await detect_with_shared_sam3(image_bytes, file.content_type, mode)
+        return await run_in_threadpool(run_detection, image_bytes, mode)
+    except HTTPException:
+        raise
     except UnidentifiedImageError as exc:
         raise HTTPException(400, "Choose a valid image file.") from exc
     except ValueError as e:
@@ -250,6 +258,25 @@ async def detect(
     except Exception as e:
         logger.exception("Detection failed")
         raise HTTPException(500, f"Detection failed: {str(e)}")
+
+
+async def detect_with_shared_sam3(image: bytes, content_type: str, mode: str) -> dict:
+    transport = httpx.AsyncHTTPTransport(uds=SAM3_SHARED_SOCKET)
+    try:
+        async with httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(90, connect=3)) as client:
+            response = await client.post(
+                "http://localhost/detect",
+                params={"engine": "sam3", "mode": mode},
+                files={"file": ("capture", image, content_type)},
+            )
+            if response.status_code in (400, 413, 415, 429, 503):
+                raise HTTPException(response.status_code, response.json()["detail"])
+            response.raise_for_status()
+            return response.json()
+    except httpx.TimeoutException as exc:
+        raise HTTPException(504, "SAM 3 timed out. Try a smaller image and run the scan again.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(503, "The local SAM 3 worker is unavailable.") from exc
 
 
 @app.post("/export/gis")

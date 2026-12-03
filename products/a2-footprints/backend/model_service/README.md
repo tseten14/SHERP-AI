@@ -19,7 +19,9 @@ npm run dev:model
 bash scripts/dev/dev-model.sh
 ```
 
-Requires `.venv-model` with `backend/model_service/requirements.txt` and local SAM 3 weights (`SAM3_MODEL_DIR` or Hugging Face cache). Set `SAM3_DEVICE=mps` on Apple Silicon.
+Requires `.venv-model` with `backend/model_service/requirements.txt`. Set `SAM3_MODEL_DIR` to the downloaded SAM 3 snapshot directory and `SAM3_DEVICE=mps` on Apple Silicon. Once the snapshot is on disk, the worker runs offline.
+
+The integrated SherpAI development server shares this worker between A2 Building Footprints and SAM 3 requests from CV Scan Satellite. Both can use the same Apple GPU model instance.
 
 ## Files
 

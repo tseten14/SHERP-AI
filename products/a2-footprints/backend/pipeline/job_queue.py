@@ -193,12 +193,7 @@ class _Registry:
             if isinstance(code, int):
                 error_status = code
             if isinstance(detail, str) and detail:
-                try:
-                    from db import friendly_db_error
-
-                    error = friendly_db_error(RuntimeError(detail))
-                except Exception:  # noqa: BLE001
-                    error = detail
+                error = detail
             else:
                 try:
                     from db import friendly_db_error
