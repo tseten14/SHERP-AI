@@ -240,11 +240,8 @@ test("driving workspace loads independently and supports route playback", async 
   const pathname = "/maps/realworld-simulation";
   let worldRequests = 0;
   let reconstructionRequests = 0;
-  let realityFacadeRequested = false;
   page.on("request", (req) => {
     if (req.url().includes("/api/realworld/world")) worldRequests++;
-    if (req.url().endsWith("/realworld/reality-brick.webp"))
-      realityFacadeRequested = true;
     if (req.url().includes("/realworld/da3-pilot/semantic.png"))
       reconstructionRequests++;
   });
@@ -263,8 +260,7 @@ test("driving workspace loads independently and supports route playback", async 
     .or(page.locator("canvas.rw-world"));
   await expect(world).toHaveAttribute("data-ready", "true", { timeout: 30000 });
   await expect(page.getByRole("combobox", { name: "Rendering profile" }))
-    .toHaveValue("Reality+");
-  expect(realityFacadeRequested).toBe(true);
+    .toHaveValue("Balanced");
   expect(worldRequests).toBeGreaterThan(0);
   expect(reconstructionRequests).toBe(0);
   await expect(page.getByRole("combobox", { name: "Reconstruction view" }))

@@ -55,7 +55,7 @@ for (const [name, engine, viewport] of [
     if (!(await profile.isVisible()))
       await page.getByText("Layers & graphics", { exact: true }).click();
     const defaultProfile = await profile.inputValue();
-    assert.equal(defaultProfile, "Reality+");
+    assert.equal(defaultProfile, "Balanced");
     for (const [quality, mode] of [
       ["Reality+", "Drive"],
       ["Low", "Drone"],

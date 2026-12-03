@@ -1,6 +1,6 @@
 import type { Quality } from "./render";
 
-export const defaultProfile: Quality = "Reality+";
+export const defaultProfile: Quality = "Balanced";
 
 const key = "sherpai.realworld.graphics";
 const profiles: Quality[] = [
