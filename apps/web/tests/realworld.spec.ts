@@ -425,6 +425,22 @@ test("the route waits behind a stopped bus and resumes when the road clears", as
     [-83.7406967, 42.2751201],
   ];
   const length = distance(points[0], points[1]);
+  await page.route("**/api/realworld/world?*", (request) =>
+    request.fulfill({ json: {
+      source: "ann-arbor-archive",
+      truncated: false,
+      features: [{
+        type: "Feature",
+        properties: {
+          id: "fixture-state-street", source: "fixture", class: "ground",
+          subclass: "primary", drive: true, tags: { oneway: "yes" },
+        },
+        geometry: { type: "LineString", coordinates: points },
+      }],
+    } }),
+  );
+  await page.route("**/realworld/elevation-v1/**", (request) => request.abort());
+  await page.route("**/api/realworld/tiles/dem/**", (request) => request.abort());
   await page.route("**/api/map/route?*", (request) =>
     request.fulfill({ json: { routes: [{
       points, offsets: [0, length], seconds: 22, km: length / 1000,
