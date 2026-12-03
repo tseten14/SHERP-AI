@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef, type RefObject } from "react";
 import { Upload, Building2, DoorOpen, ScanSearch, Boxes } from "lucide-react";
-import html2canvas from "html2canvas";
+import { captureMapTiles } from "@/lib/captureMapTiles";
 import MapPanel from "@/components/MapPanel";
 import ScreenshotDock from "@/components/ScreenshotDock";
 import type { MapPanelHandle } from "@/components/MapPanel";
@@ -288,19 +288,9 @@ const Index = () => {
     try {
       const scanBounds: MapScanBounds | null =
         scanMode === "satellite" ? mapPanelRef.current?.getVisibleMapBounds() ?? null : null;
-      const canvas = await html2canvas(el, {
-        useCORS: true,
-        allowTaint: false,
-        ignoreElements: (element) => ["leaflet-control-container", "leaflet-overlay-pane",
-          "leaflet-marker-pane", "leaflet-shadow-pane", "leaflet-tooltip-pane",
-          "leaflet-popup-pane"].some((name) => element.classList.contains(name)),
-        backgroundColor: null,
-        // scale 1 produced ~200–300px wide captures; YOLO v9 / v8-world / SAM need more pixels.
-        scale: Math.min(3, Math.max(2, typeof window !== "undefined" ? window.devicePixelRatio || 2 : 2)),
-      });
-      if (scanBounds && JSON.stringify(scanBounds) !== JSON.stringify(mapPanelRef.current?.getVisibleMapBounds())) {
-        throw new Error("The map moved during capture. Scan the stationary view again.");
-      }
+      const tiles = mapPanelRef.current?.getTileContainer();
+      if (!tiles) throw new Error("Map imagery is still loading. Try again when the map is filled.");
+      const canvas = captureMapTiles(el, tiles);
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Canvas capture failed"))), "image/png")
       );

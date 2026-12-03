@@ -19,6 +19,7 @@ interface MapPanelProps {
 
 export interface MapPanelHandle {
   getContainerEl: () => HTMLDivElement | null;
+  getTileContainer: () => HTMLElement | null;
   isComparison: () => boolean;
   isStreetView: () => boolean;
   isSatelliteView: () => boolean;
@@ -46,6 +47,10 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
   useImperativeHandle(ref, () => ({
     isComparison: () => activeView === "compare",
     getContainerEl: () => mapRef.current,
+    getTileContainer: () => {
+      const layer = activeView === "satellite" ? satLayerRef.current : osmLayerRef.current;
+      return layer?.isLoading() ? null : layer?.getContainer() ?? null;
+    },
     isStreetView: () => activeView === "streetview",
     isSatelliteView: () => activeView === "satellite",
     getPin: () => selectedPin ? { lat: selectedPin.lat, lng: selectedPin.lng } : null,
@@ -179,6 +184,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
     const osmLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
       maxZoom: 19,
+      crossOrigin: "anonymous",
     });
 
     const satLayer = L.tileLayer(
@@ -186,6 +192,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
       {
         attribution: '&copy; Google',
         maxZoom: 21,
+        crossOrigin: "anonymous",
       }
     );
 
@@ -250,7 +257,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
       mapInstanceRef.current = null;
       bumpMapVersion();
     };
-  }, [onPinDrop]);
+  }, [loadAnnArborBoundary, onPinDrop]);
 
   // Satellite scan: one marker per detected building (distinct styling from user pin).
   useEffect(() => {

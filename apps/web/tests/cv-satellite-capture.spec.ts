@@ -5,6 +5,30 @@ test("CV Scan Satellite captures a stationary map and preserves georeferencing o
   page,
 }) => {
   await page.setViewportSize({ width: 1360, height: 900 });
+  await page.addInitScript(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...options) {
+      const sample = document.createElement("canvas");
+      sample.width = sample.height = 24;
+      const context = sample.getContext("2d")!;
+      context.drawImage(this, 0, 0, 24, 24);
+      const rgba = context.getImageData(0, 0, 24, 24).data;
+      const colors = new Set<string>();
+      for (let i = 0; i < rgba.length; i += 4)
+        colors.add([rgba[i], rgba[i + 1], rgba[i + 2]].join(","));
+      document.documentElement.dataset.captureColors = String(colors.size);
+      return encode.call(this, callback, ...options);
+    };
+  });
+  const raster =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#626f43"/><rect x="24" y="24" width="66" height="90" fill="#d1c7a9"/></svg>';
+  await page.route("https://mt1.google.com/vt/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: raster,
+    }),
+  );
   await page.goto("/tools/cv-scan-satellite");
   const iframe = page.locator('iframe[title="CV Scan Satellite"]');
   const source = await iframe
@@ -29,6 +53,14 @@ test("CV Scan Satellite captures a stationary map and preserves georeferencing o
     scanner.getByRole("button", { name: "SMP U-Net" }),
   ).toBeDisabled();
   await scanner.getByRole("button", { name: "Satellite", exact: true }).click();
+  await expect(
+    scanner.locator(
+      'img.leaflet-tile[src*="mt1.google.com"]:not(.leaflet-tile-loaded)',
+    ),
+  ).toHaveCount(0);
+  await expect(
+    scanner.locator('img.leaflet-tile-loaded[src*="mt1.google.com"]').first(),
+  ).toBeVisible();
 
   let attempts = 0;
   await page.route(
@@ -74,6 +106,10 @@ test("CV Scan Satellite captures a stationary map and preserves georeferencing o
   await expect(scanner.getByText("Model temporarily unavailable.")).toBeVisible(
     { timeout: 20_000 },
   );
+  const colors = await scanner
+    .locator("html")
+    .getAttribute("data-capture-colors");
+  expect(Number(colors)).toBeGreaterThan(1);
   await scanner.getByRole("button", { name: "Try again", exact: true }).click();
   const points = scanner.getByRole("button", { name: "WGS84 points" });
   await expect(points).toBeVisible();

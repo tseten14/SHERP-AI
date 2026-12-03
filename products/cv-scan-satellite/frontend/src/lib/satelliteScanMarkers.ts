@@ -1,7 +1,7 @@
 import type { DetectionResult } from "@/types/detection";
 import type { MergedSatelliteBuilding } from "@/lib/satelliteBuildingDedupe";
 
-/** Geographic bounds of the map viewport at the moment of html2canvas capture. */
+/** Geographic bounds of the map viewport at the moment of raster capture. */
 export interface MapScanBounds {
   west: number;
   east: number;
