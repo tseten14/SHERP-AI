@@ -16,6 +16,15 @@ test("CV Scan Satellite captures a stationary map and preserves georeferencing o
   );
 
   const scanner = iframe.contentFrame();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const zoom = scanner.locator(".leaflet-control-zoom");
+  await expect(zoom).toBeVisible();
+  const dock = await scanner
+    .locator('[aria-label="Screenshot input"]')
+    .boundingBox();
+  const controls = await zoom.boundingBox();
+  expect(dock!.x).toBeGreaterThan(controls!.x + controls!.width);
+  await page.setViewportSize({ width: 1360, height: 900 });
   await expect(
     scanner.getByRole("button", { name: "SMP U-Net" }),
   ).toBeDisabled();

@@ -27,7 +27,7 @@ export default function ScreenshotDock({
 
   return (
     <div
-      className="pointer-events-none absolute bottom-3 left-3 z-[500] flex max-w-[11rem] flex-col gap-1"
+      className="pointer-events-none absolute bottom-3 left-14 z-[500] flex max-w-[11rem] flex-col gap-1"
       aria-label="Screenshot input"
     >
       <label
