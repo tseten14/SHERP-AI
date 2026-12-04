@@ -2,7 +2,7 @@
   "name": "sherp-ai",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@10.12.1",
+  "packageManager": "pnpm@10.34.5",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
     "dev:all": "node scripts/dev-server.mjs",
@@ -24,10 +24,13 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.65.1",
-    "pnpm": "^10.12.1",
+    "pnpm": "10.34.5",
     "prettier": "^3.5.3",
     "turbo": "^2.5.4",
     "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.0"
   },
   "workspaces": [
     "apps/*",
