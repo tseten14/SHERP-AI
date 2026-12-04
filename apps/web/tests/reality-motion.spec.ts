@@ -12,13 +12,24 @@ import { VehiclePresentation } from "../src/features/realworld/vehicle-presentat
 import { createCarModel } from "../src/components/navigation/vehicle/model";
 import type { Road } from "../src/features/realworld/geometry";
 
-test("stabilized camera accepts mount geometry, predicts at speed and unwraps heading through north", () => {
-  function profile(hz: number) {
+test("chase and cinematic cameras predict at speed and unwrap heading through north", () => {
+  function profile(hz: number, cinematic: boolean) {
     const mount = new FollowCamera(),
       eye = new Vector3(),
       look = new Vector3();
     mount.configure(4, 18);
-    mount.target(0, 0, 0, (179 * Math.PI) / 180, 0, 0, false, false, eye, look);
+    mount.target(
+      0,
+      0,
+      0,
+      (179 * Math.PI) / 180,
+      0,
+      0,
+      false,
+      cinematic,
+      eye,
+      look,
+    );
     const parked = eye.length();
     let fov = 0;
     for (let i = 0; i < hz * 2; i++)
@@ -30,14 +41,13 @@ test("stabilized camera accepts mount geometry, predicts at speed and unwraps he
         18,
         1 / hz,
         true,
-        false,
+        cinematic,
         eye,
         look,
       );
-    expect(eye.length()).toBeGreaterThan(parked + 3);
+    const extension = eye.length() - parked;
     expect(eye.z).toBeLessThan(0);
     expect(look.z).toBeGreaterThan(6);
-    expect(fov).toBeGreaterThan(50);
     mount.configure(9, 26);
     mount.target(
       0,
@@ -47,16 +57,24 @@ test("stabilized camera accepts mount geometry, predicts at speed and unwraps he
       18,
       1 / 60,
       true,
-      false,
+      cinematic,
       eye,
       look,
     );
     expect(eye.y).toBeGreaterThan(9);
-    return [eye.x, eye.y, eye.z];
+    return { camera: [eye.x, eye.y, eye.z], extension, fov };
   }
-  const a = profile(24),
-    b = profile(144);
-  a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 4));
+  for (const cinematic of [false, true]) {
+    const at24 = profile(24, cinematic);
+    const at144 = profile(144, cinematic);
+    expect(at24.extension).toBeCloseTo(cinematic ? 8.12 : 2.75, 2);
+    expect(at24.fov).toBeCloseTo(cinematic ? 52.84 : 48.16, 2);
+    at24.camera.forEach((value, index) => {
+      expect(value).toBeCloseTo(at144.camera[index], 4);
+    });
+    expect(at24.extension).toBeCloseTo(at144.extension, 4);
+    expect(at24.fov).toBeCloseTo(at144.fov, 4);
+  }
 });
 
 test("mouse look follows a moving camera anchor and keeps the driver seat fixed", () => {

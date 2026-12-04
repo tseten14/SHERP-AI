@@ -4,6 +4,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  Quaternion,
   Vector3,
   Texture,
   type Material,
@@ -23,7 +24,7 @@ type Cell = {
   detail?: Group;
   visible: boolean;
 };
-type Layers = { buildings: boolean; traffic: boolean; furniture: boolean };
+type Layers = Record<TripoPlacement["layer"], boolean>;
 type Template = { scene: Group; size: Vector3; anchor: Matrix4 };
 
 function prepareAsset(scene: Group, slot: TripoSlot): Template | undefined {
@@ -145,14 +146,9 @@ export class TripoStreet {
     let built = false;
     this.visibleInstances = 0;
     for (const cell of this.ordered) {
-      const slot = cell.placements[0].slot;
+      const { slot, layer } = cell.placements[0];
       const asset = tripoAsset(slot)!;
-      const inLayer =
-        slot === "building"
-          ? layers.buildings
-          : slot === "stop"
-            ? layers.traffic
-            : layers.furniture;
+      const inLayer = layers[layer];
       const radius = economical ? 56 : 105;
       const cost = asset.triangles * cell.placements.length;
       const eligible =
@@ -207,8 +203,12 @@ export class TripoStreet {
   ) {
     const group = new Group();
     const transform = new Matrix4();
+    const tiltMatrix = new Matrix4();
+    const tilt = new Quaternion();
+    const up = new Vector3(0, 1, 0);
+    const surface = new Vector3();
     const scale = new Vector3();
-    const slot = placements[0].slot;
+    const layer = placements[0].layer;
     scene.traverse((node) => {
       if (!(node instanceof Mesh) || Array.isArray(node.material)) return;
       const mesh = new InstancedMesh(
@@ -216,19 +216,16 @@ export class TripoStreet {
         node.material,
         placements.length,
       );
-      mesh.name =
-        slot === "building"
-          ? "walls"
-          : slot === "stop"
-            ? "traffic"
-            : "furniture";
+      mesh.name = layer === "buildings" ? "walls" : layer;
       for (const [index, place] of placements.entries()) {
         const [width, height, depth] = place.dimensions;
         scale.set(width / size.x, height / size.y, depth / size.z);
-        transform
-          .makeRotationY(place.yaw)
-          .scale(scale)
-          .setPosition(place.x, place.y, place.z);
+        transform.makeRotationY(place.yaw).scale(scale);
+        if (place.up) {
+          tilt.setFromUnitVectors(up, surface.fromArray(place.up).normalize());
+          transform.premultiply(tiltMatrix.makeRotationFromQuaternion(tilt));
+        }
+        transform.setPosition(place.x, place.y, place.z);
         mesh.setMatrixAt(
           index,
           transform.multiply(anchor).multiply(node.matrixWorld),

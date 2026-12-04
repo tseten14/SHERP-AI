@@ -2,6 +2,8 @@
 
 The building, foliage, pavement and lighting assets in this directory illustrate mapped features. Ann Arbor survey assets have their own source records in the capture directory. The HDR panorama supplies sky radiance and material reflections. Its lower landscape is excluded from the visible sky.
 
+The Thompson Street materials are original 384 × 384 masonry albedo tiles baked in [SherpAI's Higgsfield 3D Jutsu project](https://higgsfield.ai/3d-jutsu/e0975d2e-b241-4f14-9a1f-ed2cacc1e8e2) and extracted offline with `apps/web/scripts/thompson-materials.mjs`. The light stone courses for Munger are a visual interpretation informed by the [University of Michigan building references](https://umaec.umich.edu/projects/completed-projects/munger-graduate-residencies/design/). The materials contain no copied facade photography. The affected building uses the existing OSM footprint and height. The textures carry no coordinates or surveyed dimensions.
+
 | Local asset | Published source | Preparation |
 | --- | --- | --- |
 | deciduous-slices.webp | [Tree Small 02, Rico Cilliers](https://polyhaven.com/a/tree_small_02) | Six parallel orthographic depth slices and a distant view for each principal axis. The 95,102,324-byte original vertex buffer is only used at bake time. The shipped atlas is 280,792 bytes. |

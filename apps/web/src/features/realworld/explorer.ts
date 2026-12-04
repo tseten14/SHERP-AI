@@ -150,6 +150,7 @@ export class Explorer {
   private journey?: Journey;
   private profile: ReturnType<typeof routeProfile> = null;
   private routeClock = 0;
+  private previousRouteClock = 0;
   private traffic: ReturnType<typeof leadStopScenario> = null;
   private get duration() {
     return (
@@ -177,10 +178,15 @@ export class Explorer {
   private readonly followCamera = new FollowCamera();
   private readonly mouseLook = new MouseLook();
   private readonly cameraAnchor = new Vector3();
-  private readonly cameraClear = (x: number, y: number, z: number) =>
-    y > this.floor(x, z) + 0.18 &&
-    !this.physics.blocked(x, z, y - 0.16, y + 0.16, 0.22) &&
-    !this.roads.intersectsDeck(x, z, this.floor(x, z), y - 0.12, y + 0.12, 0.2);
+  private readonly cameraClear = (x: number, y: number, z: number) => {
+    const ground = this.floor(x, z);
+    return (
+      y > ground + 0.18 &&
+      !this.physics.blocked(x, z, y - 0.16, y + 0.16, 0.22) &&
+      (!this.roads.hasDecks ||
+        !this.roads.intersectsDeck(x, z, ground, y - 0.12, y + 0.12, 0.2))
+    );
+  };
   private cameraBlend = 0;
   private goal = new Vector3();
   private eye = new Vector3();
@@ -461,7 +467,7 @@ export class Explorer {
         : null;
     this.profile =
       journey && !this.traffic ? routeProfile(journey, this.player) : null;
-    this.routeClock = 0;
+    this.previousRouteClock = this.routeClock = 0;
     this.playing = false;
     this.waitingStart = undefined;
     this.updateRouteContext();
@@ -490,7 +496,7 @@ export class Explorer {
 
   seekRoute(fraction: number) {
     if (!this.journey) return;
-    this.routeClock = clamp(fraction, 0, 1) * this.duration;
+    this.previousRouteClock = this.routeClock = clamp(fraction, 0, 1) * this.duration;
     const progress = this.progressAt(this.routeClock);
     this.speed = 0;
     this.trafficBlocker = Infinity;
@@ -588,7 +594,7 @@ export class Explorer {
     this.yieldingToTraffic = this.recoveringFromTraffic = false;
     this.speed = 0;
     this.routedSteer = this.routedAcceleration = this.routeSignal = 0;
-    this.routeClock = 0;
+    this.previousRouteClock = this.routeClock = 0;
     this.tracking = false;
     if (this.journey) {
       this.seekRoute(0);
@@ -683,6 +689,7 @@ export class Explorer {
     });
     this.previous = { ...this.pose };
     this.previousTrailerYaw = this.trailerYaw;
+    this.previousRouteClock = this.routeClock;
     this.contact = false;
     this.yieldingToTraffic = false;
     const route = this.journey;
@@ -839,10 +846,18 @@ export class Explorer {
     vehicle.visible = this.perspective !== "Driver view";
     vehicle.position.set(x, y + 0.075, z);
     const surface = rideSurface(x, z, yaw, this.driveSpace.ground, this.player);
-    vehicle.rotation.set(surface.pitch, -yaw, surface.roll, "YXZ");
+    // Blend visible suspension over terrain cell edges without changing wheel contact.
+    const tiltBlend = this.tracking ? -Math.expm1(-12 * dt) : 1;
+    vehicle.rotation.set(
+      blend(vehicle.rotation.x, surface.pitch, tiltBlend),
+      -yaw,
+      blend(vehicle.rotation.z, surface.roll, tiltBlend),
+      "YXZ",
+    );
+    const shownClock = blend(this.previousRouteClock, this.routeClock, t);
     const traffic = this.waitingStart
       ? undefined
-      : this.traffic?.at(this.routeClock);
+      : this.traffic?.at(shownClock);
     let leadPosition: [number, number, number, number] | null = null;
     if (this.journey && traffic?.leadProgress != null) {
       const lead = sample(this.journey, traffic.leadProgress);
@@ -857,7 +872,7 @@ export class Explorer {
     }
     this.view.setLeadVehicle(leadPosition);
     const travel = this.journey
-      ? this.progressAt(this.routeClock) * this.journey.offsets.at(-1)!
+      ? this.progressAt(shownClock) * this.journey.offsets.at(-1)!
       : 0;
     const steer = this.routedSteer;
     const braking = this.speed < 0.1 || this.routedAcceleration < -0.6;

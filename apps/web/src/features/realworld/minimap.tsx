@@ -82,10 +82,16 @@ export function Minimap({
   const bearing = ((position?.heading ?? 0) * Math.PI) / 180;
   const theta = headingUp ? -bearing : 0;
   const scale = (pixels * zoom) / (world.radius * 2);
+  const backingPixels = Math.max(
+    1,
+    Math.min(pixels, Math.ceil(width * (globalThis.devicePixelRatio || 1))),
+  );
 
   useEffect(() => {
     const c = canvas.current?.getContext("2d");
     if (!c) return;
+    const ratio = backingPixels / pixels;
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.save();
     c.fillStyle = "#152926";
     c.fillRect(0, 0, pixels, pixels);
@@ -154,6 +160,7 @@ export function Minimap({
     c.restore();
   }, [
     base,
+    backingPixels,
     bearing,
     scale,
     theta,
@@ -187,6 +194,7 @@ export function Minimap({
           distance: Math.hypot(item.x - x, item.z - z),
         };
       })
+      .filter(({ x, y }) => x >= 0 && y >= 0 && x <= width && y <= width)
       .sort(
         (a, b) =>
           b.item.rank - b.distance / 10 - (a.item.rank - a.distance / 10),
@@ -229,8 +237,8 @@ export function Minimap({
         </button>
       </div>
       <canvas
-        width={pixels}
-        height={pixels}
+        width={backingPixels}
+        height={backingPixels}
         ref={canvas}
         aria-label={
           geodataOverlay

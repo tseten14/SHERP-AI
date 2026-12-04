@@ -12,6 +12,47 @@ import { geometry, type Collider } from "../src/features/realworld/geometry";
 import { daylight } from "../src/features/realworld/environment";
 import { beamCount, RangeScanner } from "../src/features/realworld/range-scan";
 import { orthoBounds, orthoWindow } from "../src/features/realworld/orthophoto";
+import { FollowCamera } from "../src/features/realworld/follow-camera";
+
+test("Chase settles consistently across display rates and keeps its framing during acceleration", () => {
+  function settled(hz: number, cinematic: boolean) {
+    const camera = new FollowCamera();
+    const eye = new Vector3(), look = new Vector3();
+    camera.target(0, 0, 0, 0, 0, 1 / hz, false, cinematic, eye, look);
+    let fov = 46;
+    for (let i = 0; i < hz * 2; i++)
+      fov = camera.target(0, 0, 0, Math.PI / 2, 24, 1 / hz, true, cinematic, eye, look);
+    return { fov, eye, look };
+  }
+  const baseline = settled(60, false);
+  for (const hz of [30, 120]) {
+    expect(settled(hz, false).eye.distanceTo(baseline.eye)).toBeLessThan(1e-6);
+    expect(settled(hz, false).look.distanceTo(baseline.look)).toBeLessThan(1e-6);
+  }
+  expect(baseline.fov).toBeLessThanOrEqual(48.5);
+  expect(settled(60, true).fov).toBeGreaterThan(baseline.fov);
+});
+
+test("Munger's material variant uses the same footprint, height and collision as the mapped building", () => {
+  const local = frame(campus);
+  const points: [number, number][] = [[0, 0], [24, 0], [24, 12], [0, 12], [0, 0]];
+  const feature: WorldFeature = {
+    type: "Feature",
+    geometry: {
+      type: "Polygon",
+      coordinates: [points.map(([x, z]) => local.toGeo(x, z))],
+    },
+    properties: { id: "osm/way/382245086", class: "buildings", subclass: "residential", height_m: 22.4 },
+  };
+  const upgraded = geometry(campus, 100, [feature], () => 10);
+  const generic = geometry(campus, 100, [{
+    ...feature,
+    properties: { ...feature.properties, id: "unrelated-building" },
+  }], () => 10);
+  expect(upgraded.meshes.some((mesh) => mesh.kind === "walls-munger")).toBe(true);
+  expect(upgraded.colliders[0].rings).toEqual(generic.colliders[0].rings);
+  expect(upgraded.colliders[0].top).toBeCloseTo(generic.colliders[0].top);
+});
 
 test("ideal range scan returns nearest mapped wall at sensor height, including courtyards", () => {
   const slab = (a: number, b: number, top = 8): Collider => ({

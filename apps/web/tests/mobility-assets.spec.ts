@@ -65,12 +65,17 @@ test("every fleet class has a local articulated model and a bounded distance mes
 });
 
 test("Higgsfield street GLBs keep their byte budget and use mapped terrain contact", async () => {
-  const slots = ["fire_hydrant", "street_lamp"] as const;
+  const slots = ["fire_hydrant", "street_lamp", "bench", "bus_stop"] as const;
   const local = frame(campus);
   const features = slots.map((slot, index): WorldFeature => ({
     type: "Feature",
     geometry: { type: "Point", coordinates: local.toGeo(index * 12, 8) },
-    properties: { id: slot, class: "furniture", subclass: slot },
+    properties: {
+      id: slot,
+      class: slot === "bus_stop" ? "transit" : "furniture",
+      subclass: slot,
+      tags: { direction: "90" },
+    },
   }));
   const placed = geometry(campus, 50, features, () => 10);
   for (const [index, slot] of slots.entries()) {
@@ -86,9 +91,13 @@ test("Higgsfield street GLBs keep their byte budget and use mapped terrain conta
       expect(point?.x).toBeCloseTo(index * 12);
       expect(point?.z).toBeCloseTo(8);
       expect(point?.y).toBe(10);
+      expect(point?.layer).toBe(slot === "bus_stop" ? "transit" : "furniture");
+      if (slot === "bench" || slot === "bus_stop")
+        expect(point?.yaw).toBeCloseTo(Math.PI / 2);
     }
   }
-  expect(placed.streetCounts.furniture).toBe(2);
+  expect(placed.streetCounts.furniture).toBe(3);
+  expect(placed.streetCounts.transit).toBe(1);
 });
 test("scenario signal lamps keep their phase when population is disabled, enabled, and streamed", () => {
   const world = {

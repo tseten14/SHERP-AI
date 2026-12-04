@@ -3,6 +3,51 @@ import type { XY } from "./geo";
 
 export type Point3 = [number, number, number];
 
+export function pavedContact(
+  point: XY,
+  terrainHeight: number,
+  meshes: Iterable<number[]>,
+) {
+  const [x, z] = point;
+  let height = terrainHeight;
+  let up: Point3 = [0, 1, 0];
+  for (const positions of meshes) {
+    for (let i = 0; i < positions.length; i += 9) {
+      const ax = positions[i],
+        ay = positions[i + 1],
+        az = positions[i + 2];
+      const bx = positions[i + 3],
+        bz = positions[i + 5];
+      const cx = positions[i + 6],
+        cz = positions[i + 8];
+      if (
+        x < Math.min(ax, bx, cx) ||
+        x > Math.max(ax, bx, cx) ||
+        z < Math.min(az, bz, cz) ||
+        z > Math.max(az, bz, cz)
+      )
+        continue;
+      const det = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+      if (Math.abs(det) < 1e-7) continue;
+      const u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / det;
+      const v = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / det;
+      if (u < -1e-7 || v < -1e-7 || u + v > 1 + 1e-7) continue;
+      const by = positions[i + 4] - ay,
+        cy = positions[i + 7] - ay;
+      const y = ay + u * by + v * cy;
+      // A terrain-level point below a bridge belongs to the ground, not the deck.
+      if (y <= height || y > terrainHeight + 0.2) continue;
+      height = y;
+      up = [
+        (cy * (bz - az) - by * (cz - az)) / det,
+        1,
+        (by * (cx - ax) - cy * (bx - ax)) / det,
+      ];
+    }
+  }
+  return { height, up };
+}
+
 function clip(points: XY[], signedDistance: (p: XY) => number) {
   const result: XY[] = [];
   for (let i = 0; i < points.length; i++) {

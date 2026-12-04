@@ -1,6 +1,6 @@
 # Street assets in Driving Simulation
 
-SherpAI reads reviewed, self-contained GLBs from `apps/web/public/realworld/tripo/`. The catalog includes a hydrant and a post-top street lamp modeled in Higgsfield's hosted 3D Jutsu workspace, with the source project recorded for each. Their position comes from the mapped street inventory. Their appearance is illustrative. Driving, builds, and the importer make zero generation requests and spend zero provider credits.
+SherpAI reads reviewed, self-contained GLBs from `apps/web/public/realworld/tripo/`. The catalog includes a hydrant, post-top street lamp, cedar bench, and bus stop marker modeled in Higgsfield's hosted 3D Jutsu workspace. Each entry records its source project. The cedar grain and generic transit pictogram are baked into the exported GLBs. The positions come from the mapped street inventory, with numeric bearings used for benches and bus stop markers when supplied. Their appearance is illustrative. Driving, builds, and the importer make zero generation requests and spend zero provider credits.
 
 Download a GLB from a Higgsfield project and import it locally. Use the stable project page as provenance and keep the temporary download URL out of the catalog.
 
@@ -14,7 +14,7 @@ The player sedan uses a tuned version of the existing CC0 Family Sedan source, w
 
 ## Studio free-credit workflow
 
-On December 3, 2026 Tripo listed 200 free Studio credits per month and 15 credits for a standard HD generation. The six prompts estimate 90 credits for one generation each. Confirm the credit price and export availability shown on your account before each generation. Choose the H2.5 export available on the Studio free plan. The Developer API has separate billing. [Studio pricing and credits](https://www.tripo3d.ai/product-doc/getting-started/pricing-credits) · [Developer API pricing](https://developers.tripo3d.ai/en/pricing)
+The plan command lists the reviewed slots and their prompts. Confirm the credit price and export availability shown on your account before each generation. The Developer API has separate billing. [Studio pricing and credits](https://www.tripo3d.ai/product-doc/getting-started/pricing-credits) · [Developer API pricing](https://developers.tripo3d.ai/en/pricing)
 
 Use original, generic prompts and record the public source link for each exported model. Review the actual asset and any third-party rights before adding it to the repository. Tripo's November 2026 terms describe Free Outputs as public by default and cover their reuse in §5.2.1. Review the terms for the export you use. [Tripo terms](https://www.tripo3d.ai/terms)
 
@@ -37,6 +37,8 @@ Replace the source placeholder with the exported model's public page. The same c
 | `stop` | Check the octagon, STOP lettering, and face orientation. A mapped numeric bearing is used when available. | 180 / 2 / 100,000 B |
 | `street_lamp` | Check the pole base, clear silhouette, and arm orientation. The light fixture is illustrative. | 420 / 2 / 145,000 B |
 | `fire_hydrant` | Check the base and silhouette. The model is fitted to the slot's metre dimensions. | 320 / 2 / 100,000 B |
+| `bench` | Check wood grain, terrain contact, and the front of the bench. | 800 / 2 / 65,000 B |
+| `bus_stop` | Check the two-sided pictogram, terrain contact, and the transit layer toggle. | 180 / 2 / 35,000 B |
 
 Tripo's raw character and vehicle meshes require rig preparation in a local editor before import. The existing vehicle rigs and walking animation are the fallback. The sheet in `recipes.json` sets maximum counts, dimensions, and prompts. Reject geometry that intersects the road or diverges materially from its reviewed footprint. Use manually retained lettering or a texture atlas for a sign when the generated lettering is wrong.
 
@@ -47,4 +49,4 @@ Tripo's raw character and vehicle meshes require rig preparation in a local edit
 - Existing footprints, terrain, vehicle profiles, collision, routing, actor policy, and replay supply all simulation inputs. A missing or unloadable GLB leaves the local authored model or procedural mesh visible. Unloading a window disposes its instance buffers. GPU assets are released when the simulator closes.
 - Use **Data & performance** to see how many imported static instances are active. Recheck Munger-to-Hadley in Performance and a higher profile with your final models. Use an identical camera, viewport, and route for frame-time and draw-call comparisons.
 
-Publish the optimized asset and its catalog entry together, then rebuild. Remove the relevant catalog entry and rebuild to restore the original model everywhere. The six-slot pilot reserves unused Studio credit for future work.
+Publish the optimized asset and its catalog entry together, then rebuild. Remove the relevant catalog entry and rebuild to restore the original model everywhere.

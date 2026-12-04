@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -304,7 +305,7 @@ function SimulationDesk({
       instance = new Explorer(
         element,
         (snapshot) => {
-          setHud(snapshot);
+          startTransition(() => setHud(snapshot));
           capture(snapshot);
           if (snapshot.progress === 1) setPlaying(false);
         },

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { frame, campus, type Coord } from "./geo";
 import { orthoWindow } from "./orthophoto";
 import type { Paving } from "./ground-mesh";
+import { loadStudioSurface } from "./studio-surface";
 
 // U counts mapped lanes across the carriageway. V enables wear only on strips with mapped lane counts.
 export const roadWear = `
@@ -54,8 +55,9 @@ export class GroundFinish {
     private redraw: () => void,
     anisotropy: number,
   ) {
-    this.atlas = new THREE.TextureLoader().load(
-      "/realworld/ground-detail.webp",
+    this.atlas = loadStudioSurface(
+      new THREE.TextureLoader(),
+      "ground-detail.webp",
       (texture) => {
         if (this.closed) return;
         this.detail.value = texture;
@@ -201,7 +203,10 @@ export class GroundFinish {
           // Airborne colors include car roofs, crowns and cast shadows. Use their low-frequency
           // brightness gently at eye level, then restore the actual orthophoto as the view rises.
           float blade=grain.r-.5;
-          vec3 sod=mix(vec3(.050,.069,.026),vec3(.107,.131,.049),grain.r)*(1.+blade*.38);
+          float patches=detailReady>.5?texture2D(groundDetail,p*.023+vec2(.35,.14)).g-.5:0.;
+          vec3 sod=mix(vec3(.043,.058,.028),vec3(.115,.137,.067),grain.r);
+          sod*=1.+blade*.62+patches*.94;
+          sod+=vec3(.021,.013,.003)*smoothstep(.018,.079,patches);
           vec3 mineral=vec3(.184,.169,.147)*(.74+.54*grain.g);
           vec3 local=mix(mineral,sod,smoothstep(.12,.88,plant));
           float tone=.81+.33*smoothstep(.025,.43,brightness);
@@ -234,7 +239,7 @@ export class GroundFinish {
       vec2 index=floor(cell);
       float variation=fract(sin(dot(mod(index,256.),vec2(12.7,37.1)))*4375.1);
       variation=mix(variation,.5,smoothstep(.22,1.1,max(fwidth(cell.x),fwidth(cell.y))));
-      vec3 face=${kind === "pavers" ? "mix(vec3(.145,.126,.101),vec3(.232,.209,.177),variation)" : "vec3(.255,.243,.220)*(.91+.15*variation)"};
+      vec3 face=${kind === "pavers" ? "mix(vec3(.145,.126,.101),vec3(.232,.209,.177),variation)" : "vec3(.265,.253,.233)*(.97+.06*variation)"};
       face*=.72+.57*grain.g;
       diffuseColor.rgb=mix(face,vec3(.104,.096,.081),seam*.78);
     `;

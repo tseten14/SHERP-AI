@@ -1,0 +1,703 @@
+{
+  "qa": {
+    "before": {
+      "phase": "before",
+      "sceneReadyMs": 2002,
+      "results": [
+        {
+          "name": "thompson-chase",
+          "camera": "Chase",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.01288867378951,
+          "minimumOneFrameFps": 57.47126424969353,
+          "p95Ms": 17.299999952316284,
+          "p99Ms": 17.30000001192093,
+          "drawMedian": 124,
+          "triangleMedian": 137217,
+          "renderCpuMedianMs": 1.399999976158142,
+          "gpuMedianMs": 1.609541,
+          "geometries": 150,
+          "textures": 26,
+          "heap": 99041836,
+          "resources": [
+            {
+              "url": "/realworld/ground-detail.webp",
+              "ms": 20.19999998807907,
+              "encoded": 422650
+            },
+            {
+              "url": "/realworld/asphalt-normal.webp",
+              "ms": 20.69999998807907,
+              "encoded": 23338
+            },
+            {
+              "url": "/realworld/asphalt-color.webp",
+              "ms": 20.799999952316284,
+              "encoded": 49544
+            },
+            {
+              "url": "/realworld/asphalt-rough.webp",
+              "ms": 18.399999976158142,
+              "encoded": 12668
+            }
+          ]
+        },
+        {
+          "name": "thompson-driver",
+          "camera": "Driver view",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.00805477245268,
+          "minimumOneFrameFps": 57.47126424969353,
+          "p95Ms": 17.100000023841858,
+          "p99Ms": 17.30000001192093,
+          "drawMedian": 112,
+          "triangleMedian": 113505,
+          "renderCpuMedianMs": 0.5,
+          "gpuMedianMs": 1.9785,
+          "geometries": 152,
+          "textures": 26,
+          "heap": 86843978,
+          "resources": [
+            {
+              "url": "/realworld/ground-detail.webp",
+              "ms": 20.19999998807907,
+              "encoded": 422650
+            },
+            {
+              "url": "/realworld/asphalt-normal.webp",
+              "ms": 20.69999998807907,
+              "encoded": 23338
+            },
+            {
+              "url": "/realworld/asphalt-color.webp",
+              "ms": 20.799999952316284,
+              "encoded": 49544
+            },
+            {
+              "url": "/realworld/asphalt-rough.webp",
+              "ms": 18.399999976158142,
+              "encoded": 12668
+            }
+          ]
+        },
+        {
+          "name": "thompson-surface",
+          "camera": "Driver view",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.00322164977259,
+          "minimumOneFrameFps": 56.49717517929372,
+          "p95Ms": 17.30000001192093,
+          "p99Ms": 17.5,
+          "drawMedian": 110,
+          "triangleMedian": 113177,
+          "renderCpuMedianMs": 1.399999976158142,
+          "gpuMedianMs": 2.189249,
+          "geometries": 152,
+          "textures": 26,
+          "heap": 103801668,
+          "resources": [
+            {
+              "url": "/realworld/ground-detail.webp",
+              "ms": 20.19999998807907,
+              "encoded": 422650
+            },
+            {
+              "url": "/realworld/asphalt-normal.webp",
+              "ms": 20.69999998807907,
+              "encoded": 23338
+            },
+            {
+              "url": "/realworld/asphalt-color.webp",
+              "ms": 20.799999952316284,
+              "encoded": 49544
+            },
+            {
+              "url": "/realworld/asphalt-rough.webp",
+              "ms": 18.399999976158142,
+              "encoded": 12668
+            }
+          ]
+        },
+        {
+          "name": "thompson-aerial",
+          "camera": "Overhead",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.000805379649954,
+          "minimumOneFrameFps": 56.81818193363503,
+          "p95Ms": 17,
+          "p99Ms": 17.30000001192093,
+          "drawMedian": 48,
+          "triangleMedian": 66721,
+          "renderCpuMedianMs": 1.0999999642372131,
+          "gpuMedianMs": 1.356833,
+          "geometries": 164,
+          "textures": 27,
+          "heap": 96487183,
+          "resources": [
+            {
+              "url": "/realworld/ground-detail.webp",
+              "ms": 20.19999998807907,
+              "encoded": 422650
+            },
+            {
+              "url": "/realworld/asphalt-normal.webp",
+              "ms": 20.69999998807907,
+              "encoded": 23338
+            },
+            {
+              "url": "/realworld/asphalt-color.webp",
+              "ms": 20.799999952316284,
+              "encoded": 49544
+            },
+            {
+              "url": "/realworld/asphalt-rough.webp",
+              "ms": 18.399999976158142,
+              "encoded": 12668
+            }
+          ]
+        },
+        {
+          "name": "thompson-vehicle",
+          "camera": "Cinematic",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 59.99838930556111,
+          "minimumOneFrameFps": 57.47126444656447,
+          "p95Ms": 16.80000001192093,
+          "p99Ms": 16.900000035762787,
+          "drawMedian": 141,
+          "triangleMedian": 151869,
+          "renderCpuMedianMs": 1.600000023841858,
+          "gpuMedianMs": 2.300666,
+          "geometries": 203,
+          "textures": 27,
+          "heap": 105496633,
+          "resources": [
+            {
+              "url": "/realworld/ground-detail.webp",
+              "ms": 20.19999998807907,
+              "encoded": 422650
+            },
+            {
+              "url": "/realworld/asphalt-normal.webp",
+              "ms": 20.69999998807907,
+              "encoded": 23338
+            },
+            {
+              "url": "/realworld/asphalt-color.webp",
+              "ms": 20.799999952316284,
+              "encoded": 49544
+            },
+            {
+              "url": "/realworld/asphalt-rough.webp",
+              "ms": 18.399999976158142,
+              "encoded": 12668
+            }
+          ]
+        },
+        {
+          "name": "residential",
+          "camera": "Chase",
+          "center": "-83.7328,42.2677",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.01772335541223,
+          "minimumOneFrameFps": 56.81818174121301,
+          "p95Ms": 17.299999952316284,
+          "p99Ms": 17.5,
+          "drawMedian": 107,
+          "triangleMedian": 98280,
+          "renderCpuMedianMs": 0.6000000238418579,
+          "gpuMedianMs": 1.896374,
+          "geometries": 150,
+          "textures": 26,
+          "heap": 119990501,
+          "resources": [
+            {
+              "url": "/realworld/ground-detail.webp",
+              "ms": 20.19999998807907,
+              "encoded": 422650
+            },
+            {
+              "url": "/realworld/asphalt-normal.webp",
+              "ms": 20.69999998807907,
+              "encoded": 23338
+            },
+            {
+              "url": "/realworld/asphalt-color.webp",
+              "ms": 20.799999952316284,
+              "encoded": 49544
+            },
+            {
+              "url": "/realworld/asphalt-rough.webp",
+              "ms": 18.399999976158142,
+              "encoded": 12668
+            }
+          ]
+        }
+      ],
+      "errors": []
+    },
+    "after": {
+      "phase": "after",
+      "sceneReadyMs": 1651,
+      "results": [
+        {
+          "name": "thompson-chase",
+          "camera": "Chase",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.02014098690836,
+          "minimumOneFrameFps": 55.86592186211996,
+          "p95Ms": 17.30000001192093,
+          "p99Ms": 17.400000035762787,
+          "drawMedian": 124,
+          "triangleMedian": 137629,
+          "renderCpuMedianMs": 1.300000011920929,
+          "gpuMedianMs": 2.438249,
+          "geometries": 153,
+          "textures": 26,
+          "heap": 91395309,
+          "resources": [
+            {
+              "url": "/realworld/studio/ground-detail.webp",
+              "ms": 20.30000001192093,
+              "encoded": 85112
+            },
+            {
+              "url": "/realworld/studio/asphalt-color.webp",
+              "ms": 29.30000001192093,
+              "encoded": 32868
+            },
+            {
+              "url": "/realworld/studio/asphalt-normal.webp",
+              "ms": 30.799999952316284,
+              "encoded": 235980
+            },
+            {
+              "url": "/realworld/studio/asphalt-rough.webp",
+              "ms": 25,
+              "encoded": 73806
+            },
+            {
+              "url": "/realworld/studio/waste_basket-c478b8c56dc3f4d199b1.glb",
+              "ms": 164.60000002384186,
+              "encoded": 3669
+            },
+            {
+              "url": "/realworld/studio/bench-083a7b3608ef77e74bf6.glb",
+              "ms": 165,
+              "encoded": 7204
+            },
+            {
+              "url": "/realworld/studio/fire_hydrant-e84fc87d5c342797771f.glb",
+              "ms": 165.30000001192093,
+              "encoded": 7169
+            }
+          ]
+        },
+        {
+          "name": "thompson-driver",
+          "camera": "Driver view",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.00322164833232,
+          "minimumOneFrameFps": 56.179775243274435,
+          "p95Ms": 17.69999998807907,
+          "p99Ms": 17.799999952316284,
+          "drawMedian": 112,
+          "triangleMedian": 113917,
+          "renderCpuMedianMs": 1.5,
+          "gpuMedianMs": 2.013,
+          "geometries": 155,
+          "textures": 26,
+          "heap": 111699202,
+          "resources": [
+            {
+              "url": "/realworld/studio/ground-detail.webp",
+              "ms": 20.30000001192093,
+              "encoded": 85112
+            },
+            {
+              "url": "/realworld/studio/asphalt-color.webp",
+              "ms": 29.30000001192093,
+              "encoded": 32868
+            },
+            {
+              "url": "/realworld/studio/asphalt-normal.webp",
+              "ms": 30.799999952316284,
+              "encoded": 235980
+            },
+            {
+              "url": "/realworld/studio/asphalt-rough.webp",
+              "ms": 25,
+              "encoded": 73806
+            },
+            {
+              "url": "/realworld/studio/waste_basket-c478b8c56dc3f4d199b1.glb",
+              "ms": 164.60000002384186,
+              "encoded": 3669
+            },
+            {
+              "url": "/realworld/studio/bench-083a7b3608ef77e74bf6.glb",
+              "ms": 165,
+              "encoded": 7204
+            },
+            {
+              "url": "/realworld/studio/fire_hydrant-e84fc87d5c342797771f.glb",
+              "ms": 165.30000001192093,
+              "encoded": 7169
+            }
+          ]
+        },
+        {
+          "name": "thompson-surface",
+          "camera": "Driver view",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.02497683571061,
+          "minimumOneFrameFps": 56.179775243274435,
+          "p95Ms": 17.5,
+          "p99Ms": 17.69999998807907,
+          "drawMedian": 110,
+          "triangleMedian": 113589,
+          "renderCpuMedianMs": 0.5,
+          "gpuMedianMs": 2.047333,
+          "geometries": 155,
+          "textures": 26,
+          "heap": 97216663,
+          "resources": [
+            {
+              "url": "/realworld/studio/ground-detail.webp",
+              "ms": 20.30000001192093,
+              "encoded": 85112
+            },
+            {
+              "url": "/realworld/studio/asphalt-color.webp",
+              "ms": 29.30000001192093,
+              "encoded": 32868
+            },
+            {
+              "url": "/realworld/studio/asphalt-normal.webp",
+              "ms": 30.799999952316284,
+              "encoded": 235980
+            },
+            {
+              "url": "/realworld/studio/asphalt-rough.webp",
+              "ms": 25,
+              "encoded": 73806
+            },
+            {
+              "url": "/realworld/studio/waste_basket-c478b8c56dc3f4d199b1.glb",
+              "ms": 164.60000002384186,
+              "encoded": 3669
+            },
+            {
+              "url": "/realworld/studio/bench-083a7b3608ef77e74bf6.glb",
+              "ms": 165,
+              "encoded": 7204
+            },
+            {
+              "url": "/realworld/studio/fire_hydrant-e84fc87d5c342797771f.glb",
+              "ms": 165.30000001192093,
+              "encoded": 7169
+            }
+          ]
+        },
+        {
+          "name": "thompson-aerial",
+          "camera": "Overhead",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 151,
+          "fps": 60.007200864389866,
+          "minimumOneFrameFps": 56.49717517929372,
+          "p95Ms": 17.400000035762787,
+          "p99Ms": 17.600000023841858,
+          "drawMedian": 50,
+          "triangleMedian": 67269,
+          "renderCpuMedianMs": 0.6000000238418579,
+          "gpuMedianMs": 1.330583,
+          "geometries": 166,
+          "textures": 26,
+          "heap": 90319226,
+          "resources": [
+            {
+              "url": "/realworld/studio/ground-detail.webp",
+              "ms": 20.30000001192093,
+              "encoded": 85112
+            },
+            {
+              "url": "/realworld/studio/asphalt-color.webp",
+              "ms": 29.30000001192093,
+              "encoded": 32868
+            },
+            {
+              "url": "/realworld/studio/asphalt-normal.webp",
+              "ms": 30.799999952316284,
+              "encoded": 235980
+            },
+            {
+              "url": "/realworld/studio/asphalt-rough.webp",
+              "ms": 25,
+              "encoded": 73806
+            },
+            {
+              "url": "/realworld/studio/waste_basket-c478b8c56dc3f4d199b1.glb",
+              "ms": 164.60000002384186,
+              "encoded": 3669
+            },
+            {
+              "url": "/realworld/studio/bench-083a7b3608ef77e74bf6.glb",
+              "ms": 165,
+              "encoded": 7204
+            },
+            {
+              "url": "/realworld/studio/fire_hydrant-e84fc87d5c342797771f.glb",
+              "ms": 165.30000001192093,
+              "encoded": 7169
+            }
+          ]
+        },
+        {
+          "name": "thompson-vehicle",
+          "camera": "Cinematic",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 60.01772335541223,
+          "minimumOneFrameFps": 56.81818193363503,
+          "p95Ms": 17.30000001192093,
+          "p99Ms": 17.5,
+          "drawMedian": 144,
+          "triangleMedian": 152281,
+          "renderCpuMedianMs": 0.8999999761581421,
+          "gpuMedianMs": 2.278708,
+          "geometries": 207,
+          "textures": 26,
+          "heap": 99680408,
+          "resources": [
+            {
+              "url": "/realworld/studio/ground-detail.webp",
+              "ms": 20.30000001192093,
+              "encoded": 85112
+            },
+            {
+              "url": "/realworld/studio/asphalt-color.webp",
+              "ms": 29.30000001192093,
+              "encoded": 32868
+            },
+            {
+              "url": "/realworld/studio/asphalt-normal.webp",
+              "ms": 30.799999952316284,
+              "encoded": 235980
+            },
+            {
+              "url": "/realworld/studio/asphalt-rough.webp",
+              "ms": 25,
+              "encoded": 73806
+            },
+            {
+              "url": "/realworld/studio/waste_basket-c478b8c56dc3f4d199b1.glb",
+              "ms": 164.60000002384186,
+              "encoded": 3669
+            },
+            {
+              "url": "/realworld/studio/bench-083a7b3608ef77e74bf6.glb",
+              "ms": 165,
+              "encoded": 7204
+            },
+            {
+              "url": "/realworld/studio/fire_hydrant-e84fc87d5c342797771f.glb",
+              "ms": 165.30000001192093,
+              "encoded": 7169
+            }
+          ]
+        },
+        {
+          "name": "residential",
+          "camera": "Chase",
+          "center": "-83.7328,42.2677",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 150,
+          "fps": 59.995973424602376,
+          "minimumOneFrameFps": 56.49717498903982,
+          "p95Ms": 17.600000023841858,
+          "p99Ms": 17.69999998807907,
+          "drawMedian": 112,
+          "triangleMedian": 98280,
+          "renderCpuMedianMs": 0.5999999642372131,
+          "gpuMedianMs": 1.884166,
+          "geometries": 160,
+          "textures": 25,
+          "heap": 120743500,
+          "resources": [
+            {
+              "url": "/realworld/studio/ground-detail.webp",
+              "ms": 20.30000001192093,
+              "encoded": 85112
+            },
+            {
+              "url": "/realworld/studio/asphalt-color.webp",
+              "ms": 29.30000001192093,
+              "encoded": 32868
+            },
+            {
+              "url": "/realworld/studio/asphalt-normal.webp",
+              "ms": 30.799999952316284,
+              "encoded": 235980
+            },
+            {
+              "url": "/realworld/studio/asphalt-rough.webp",
+              "ms": 25,
+              "encoded": 73806
+            },
+            {
+              "url": "/realworld/studio/waste_basket-c478b8c56dc3f4d199b1.glb",
+              "ms": 164.60000002384186,
+              "encoded": 3669
+            },
+            {
+              "url": "/realworld/studio/bench-083a7b3608ef77e74bf6.glb",
+              "ms": 165,
+              "encoded": 7204
+            },
+            {
+              "url": "/realworld/studio/fire_hydrant-e84fc87d5c342797771f.glb",
+              "ms": 165.30000001192093,
+              "encoded": 7169
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  },
+  "motion": {
+    "before": {
+      "phase": "before",
+      "sceneReadyMs": 1465,
+      "results": [
+        {
+          "name": "thompson-drive",
+          "camera": "Chase",
+          "start": "-83.74073, 42.27650",
+          "end": "-83.74072, 42.27596",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 406,
+          "fps": 60.00266678529643,
+          "minimumOneFrameFps": 53.191489327973834,
+          "p95Ms": 18,
+          "p99Ms": 18.400000035762787,
+          "drawMedian": 199,
+          "triangleMedian": 198280,
+          "renderCpuMedianMs": 0.699999988079071,
+          "gpuMedianMs": 2.670124,
+          "geometries": 253,
+          "textures": 26,
+          "heap": 92846311,
+          "resources": [
+            {
+              "url": "/realworld/ground-detail.webp",
+              "ms": 16.100000023841858,
+              "encoded": 422650
+            },
+            {
+              "url": "/realworld/asphalt-color.webp",
+              "ms": 16.5,
+              "encoded": 49544
+            },
+            {
+              "url": "/realworld/asphalt-normal.webp",
+              "ms": 16.899999976158142,
+              "encoded": 23338
+            },
+            {
+              "url": "/realworld/asphalt-rough.webp",
+              "ms": 15.900000035762787,
+              "encoded": 12668
+            }
+          ]
+        }
+      ],
+      "errors": []
+    },
+    "after": {
+      "phase": "after",
+      "sceneReadyMs": 1388,
+      "results": [
+        {
+          "name": "thompson-drive",
+          "camera": "Chase",
+          "start": "-83.74073, 42.27650",
+          "end": "-83.74072, 42.27597",
+          "center": "-83.743153,42.27467",
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+          "frames": 408,
+          "fps": 60.00560248878991,
+          "minimumOneFrameFps": 43.8596492145347,
+          "p95Ms": 17.5,
+          "p99Ms": 17.899999976158142,
+          "drawMedian": 205,
+          "triangleMedian": 198432,
+          "renderCpuMedianMs": 1,
+          "gpuMedianMs": 2.652583,
+          "geometries": 272,
+          "textures": 35,
+          "heap": 104360253,
+          "resources": [
+            {
+              "url": "/realworld/studio/ground-detail.webp",
+              "ms": 7.899999976158142,
+              "encoded": 85112
+            },
+            {
+              "url": "/realworld/studio/asphalt-color.webp",
+              "ms": 13.600000023841858,
+              "encoded": 32868
+            },
+            {
+              "url": "/realworld/studio/asphalt-normal.webp",
+              "ms": 15.800000011920929,
+              "encoded": 235980
+            },
+            {
+              "url": "/realworld/studio/asphalt-rough.webp",
+              "ms": 14.199999988079071,
+              "encoded": 73806
+            },
+            {
+              "url": "/realworld/studio/bench-083a7b3608ef77e74bf6.glb",
+              "ms": 137.5999999642372,
+              "encoded": 7204
+            },
+            {
+              "url": "/realworld/studio/waste_basket-c478b8c56dc3f4d199b1.glb",
+              "ms": 137.4000000357628,
+              "encoded": 3669
+            },
+            {
+              "url": "/realworld/studio/fire_hydrant-e84fc87d5c342797771f.glb",
+              "ms": 137.9000000357628,
+              "encoded": 7169
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  }
+}
