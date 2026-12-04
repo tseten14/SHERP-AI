@@ -39,7 +39,7 @@ import type { World } from "./world.worker";
 
 export const quality = {
   Low: { scale: 0.75, treeDetail: 34, distance: 360 },
-  Balanced: { scale: 1.45, treeDetail: 80, distance: 700 },
+  Balanced: { scale: 1.25, treeDetail: 80, distance: 700 },
   Sharp: { scale: 2, treeDetail: 250, distance: 1300 },
   Ultra: { scale: 2, treeDetail: 450, distance: 2500 },
   "Reality+": { scale: 1.6, treeDetail: 160, distance: 2100 },
@@ -276,11 +276,12 @@ class FrameQuality {
     const time = this.samples.reduce((sum, sample) => sum + sample, 0);
     if (time < 1) return false;
     const fps = this.samples.length / time;
+    const hitches = this.samples.filter((sample) => sample > 0.034).length;
     this.samples = [];
     const ratio = this.ratio;
-    this.slow = fps < 43 ? this.slow + 1 : 0;
+    this.slow = fps < 48 || hitches > 2 ? this.slow + 1 : 0;
     const next = Math.min(this.maxRatio, ratio + 0.125);
-    this.fast = fps * (ratio / next) ** 2 > 45 ? this.fast + 1 : 0;
+    this.fast = hitches === 0 && fps * (ratio / next) ** 2 > 52 ? this.fast + 1 : 0;
     if (this.slow >= 2 && ratio > this.minRatio + 0.01) {
       this.ratio = Math.max(this.minRatio, ratio - 0.125);
       this.cooldown = 2;
@@ -354,6 +355,9 @@ export class SceneView {
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
   private lastDraw = 0;
+  private lastShadowDraw = -Infinity;
+  private readonly shadowEye = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private readonly hardwareShadows: boolean;
   private renderingFrames = true;
   private readonly frame = new FrameQuality();
   private readonly path = groundSurface(11, 0.14);
@@ -412,6 +416,13 @@ export class SceneView {
     });
     if (!context)
       throw Error("This browser needs WebGL 2 to render the simulation.");
+    const rendererInfo = context.getExtension("WEBGL_debug_renderer_info");
+    const device = context.getParameter(
+      rendererInfo?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER,
+    );
+    this.hardwareShadows = !/swiftshader|llvmpipe|software rasterizer/i.test(
+      String(device),
+    );
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       context,
@@ -459,6 +470,7 @@ export class SceneView {
     this.fog = new THREE.Fog(this.sky, 240, 900);
     this.scene.fog = this.fog;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.scene.add(
       this.atmosphere.hemisphere,
       this.atmosphere.sun,
@@ -557,11 +569,12 @@ export class SceneView {
       const landmarkResolutionChanged =
         (this.graphics === "Low") !== (graphics === "Low");
       this.graphics = graphics;
-      if (realityProfile(graphics) && !this.reality)
+      if (this.usesStreetMaterials() && !this.reality)
         this.reality = new RealityMaterials(
           this.asphaltColor,
           this.asphaltNormal,
           () => this.refreshReality(),
+          enhancedAssetsEnabled,
         );
       if (this.reality)
         this.reality.streetDetail.value = this.detailedStreet ? 1 : 0;
@@ -577,8 +590,10 @@ export class SceneView {
     this.range = range;
     this.setEnvironment(this.environment);
     this.renderer.shadowMap.enabled =
-      graphics === "Sharp" || graphics === "Ultra" || realityProfile(graphics);
+      this.hardwareShadows &&
+      (this.usesStreetMaterials() || graphics === "Sharp" || graphics === "Ultra");
     this.atmosphere.sun.castShadow = this.renderer.shadowMap.enabled;
+    this.renderer.shadowMap.needsUpdate = true;
     const normalMap =
       graphics === "Low" || !details ? null : this.asphaltNormal;
     if (this.road.normalMap !== normalMap) {
@@ -639,6 +654,7 @@ export class SceneView {
     );
     for (const group of [this.landscape, this.retiring])
       for (const mesh of group?.children ?? []) this.setVisible(mesh);
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   /**
@@ -697,6 +713,7 @@ export class SceneView {
       case "walls":
       case "walls-house":
       case "walls-civic":
+      case "walls-munger":
       case "walls-urban":
       case "walls-stone":
       case "walls-industrial":
@@ -870,7 +887,7 @@ export class SceneView {
 
   private surface(kind: string): THREE.Material {
     const finish =
-      realityProfile(this.graphics) && this.details
+      this.usesStreetMaterials() && this.details
         ? this.reality?.byKind.get(kind)
         : undefined;
     if (finish) return finish;
@@ -892,6 +909,7 @@ export class SceneView {
     switch (kind) {
       case "walls-house":
       case "walls-civic":
+      case "walls-munger":
       case "walls":
         return this.walls;
       case "walls-urban":
@@ -933,16 +951,21 @@ export class SceneView {
     );
   }
 
+  private usesStreetMaterials() {
+    return realityProfile(this.graphics) ||
+      (enhancedAssetsEnabled && this.graphics !== "Low");
+  }
+
   private refreshReality() {
     if (this.closed) return;
-    const enabled = realityProfile(this.graphics);
+    const enabled = this.usesStreetMaterials();
     const sky = enabled ? (this.reality?.sky ?? null) : null;
     this.scene.environment = sky;
     this.atmosphere.setRealitySky(sky);
     this.renderer.toneMapping = enabled
       ? THREE.ACESFilmicToneMapping
       : THREE.NoToneMapping;
-    this.renderer.toneMappingExposure = enabled ? 1.04 : 1;
+    this.renderer.toneMappingExposure = enabled ? 1.02 : 1;
     if (this.center) this.reality?.anchor(...this.center);
     this.configureTrees();
     this.setEnvironment(this.environment);
@@ -988,6 +1011,7 @@ export class SceneView {
     this.releaseLandscape(this.retiring);
     this.retiring = undefined;
     this.landscape.visible = true;
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private uploadMeshes(budgetMs = 3, limit = 24) {
@@ -1031,13 +1055,16 @@ export class SceneView {
       )
         mesh.layers.enable(reflectionLayer);
       mesh.name = entry.kind;
-      mesh.castShadow = false;
+      mesh.castShadow =
+        enhancedAssetsEnabled &&
+        (entry.kind.startsWith("walls") || entry.kind === "roofs");
       mesh.receiveShadow = true;
       this.setVisible(mesh);
       if (entry.detailKey) this.tripoStreet.registerFallback(entry.detailKey, mesh);
       this.landscape.add(mesh);
       if (performance.now() - start > budgetMs) break;
     }
+    if (!this.pendingMeshes.length) this.renderer.shadowMap.needsUpdate = true;
   }
 
   get solarHeight() {
@@ -1059,13 +1086,14 @@ export class SceneView {
     this.reality?.weather(options);
     this.capture.setLighting(1.04 - (this.reality?.night.value ?? 0) * 0.95);
     Object.assign(this.scene, {
-      environmentIntensity: realityProfile(this.graphics)
+      environmentIntensity: this.usesStreetMaterials()
         ? 0.035 +
           (1 - (this.reality?.night.value ?? 0)) *
             (options.weather === "clear" ? 0.55 : 0.36)
         : 1,
     });
     this.atmosphere.set(options, this.fog, this.range);
+    this.renderer.shadowMap.needsUpdate = true;
     this.precipitation.set(options.weather, this.graphics === "Low");
     this.road.roughness = options.weather === "rain" ? 0.32 : 0.92;
     this.road.color.set(options.weather === "rain" ? "#aab1b3" : "#ffffff");
@@ -1325,6 +1353,20 @@ export class SceneView {
           this.environment.weather === "rain" &&
           this.layers.roads,
       );
+    const balanced = this.graphics === "Balanced";
+    const shadowInterval = balanced ? 88 : 32;
+    const shadowMoved =
+      !balanced ||
+      this.shadowEye.distanceToSquared(this.camera.position) > 0.85 ** 2;
+    if (
+      this.renderer.shadowMap.enabled &&
+      (this.renderer.shadowMap.needsUpdate ||
+        (shadowMoved && now - this.lastShadowDraw >= shadowInterval))
+    ) {
+      this.lastShadowDraw = now;
+      this.shadowEye.copy(this.camera.position);
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -48,7 +48,8 @@ export class PavementReflection {
         stencilBuffer: false,
       });
     const previous = renderer.getRenderTarget(),
-      autoShadow = renderer.shadowMap.autoUpdate;
+      autoShadow = renderer.shadowMap.autoUpdate,
+      needsShadow = renderer.shadowMap.needsUpdate;
     const m = this.mirror;
     m.copy(camera, false);
     m.layers.set(reflectionLayer);
@@ -65,6 +66,7 @@ export class PavementReflection {
     this.level.value = ground;
     try {
       renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = false;
       renderer.setRenderTarget(this.target);
       renderer.render(scene, m);
       this.image.value = this.target.texture;
@@ -72,6 +74,7 @@ export class PavementReflection {
     } finally {
       renderer.setRenderTarget(previous);
       renderer.shadowMap.autoUpdate = autoShadow;
+      renderer.shadowMap.needsUpdate = needsShadow;
     }
   }
   release() {

@@ -34,10 +34,13 @@ export class FollowCamera {
     this.heading += deltaAngle(this.heading, yaw) * gain;
     this.speed += (speed - this.speed) * gain;
     const magnitude = Math.abs(this.speed);
-    const height = this.height + Math.min(magnitude * 0.06, 1.6);
+    const height = this.height + Math.min(
+      magnitude * (cinematic ? 0.06 : 0.025),
+      cinematic ? 1.6 : 0.6,
+    );
     const trail =
       (height - 1.0) / Math.tan(this.angle * radians) +
-      Math.min(4.5, magnitude * 0.21);
+      Math.min(cinematic ? 4.5 : 1.4, magnitude * (cinematic ? 0.21 : 0.08));
     const shoulder = cinematic ? 0.57 * trail : 0;
     const sx = Math.sin(this.heading),
       cz = Math.cos(this.heading);
@@ -47,8 +50,8 @@ export class FollowCamera {
       z + cz * trail + shoulder * sx,
     );
     const lead = 1.7 + clamp(this.speed * 0.34, -2.5, 6.5);
-    look.set(x + Math.sin(yaw) * lead, y + 1.15, z - Math.cos(yaw) * lead);
-    return 46 + Math.min(9, magnitude * 0.38);
+    look.set(x + sx * lead, y + 1.15, z - cz * lead);
+    return 46 + Math.min(cinematic ? 9 : 2.5, magnitude * (cinematic ? 0.38 : 0.12));
   }
 }
 

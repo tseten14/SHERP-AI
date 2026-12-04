@@ -41,6 +41,20 @@
       "max_triangles": 320,
       "max_primitives": 2,
       "max_bytes": 100000
+    },
+    "bench": {
+      "prompt": "A 1.72 m slatted cedar park bench with a cast metal frame, realistic wood grain, front toward positive Z, no surrounding ground or other objects.",
+      "dimensions_m": [1.72, 0.94, 0.6],
+      "max_triangles": 800,
+      "max_primitives": 2,
+      "max_bytes": 65000
+    },
+    "bus_stop": {
+      "prompt": "A two-sided blue bus stop marker on a galvanized pole, with a generic readable bus pictogram and no agency logo or lettering.",
+      "dimensions_m": [0.365, 2.465, 0.09],
+      "max_triangles": 180,
+      "max_primitives": 2,
+      "max_bytes": 35000
     }
   }
 }

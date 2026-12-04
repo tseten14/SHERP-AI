@@ -18,6 +18,24 @@
       "primitives": 2,
       "source": "https://higgsfield.ai/3d-jutsu/3bb4cb3b-180c-46f3-8b59-38e6fbf0f4cc",
       "source_provider": "higgsfield"
+    },
+    "bench": {
+      "file": "bench-14546c632c14d36b8b25.glb",
+      "sha256": "14546c632c14d36b8b25fafff53196bcdeb53c933d34356dd44290d1bf0fede2",
+      "bytes": 39484,
+      "triangles": 536,
+      "primitives": 2,
+      "source": "https://higgsfield.ai/3d-jutsu/54694ec1-4baa-401e-82aa-e2b4c23eb072",
+      "source_provider": "higgsfield"
+    },
+    "bus_stop": {
+      "file": "bus_stop-a79a6fe63bcf219aa621.glb",
+      "sha256": "a79a6fe63bcf219aa621322dae9ceb1810e50d706602fe123cfc8bef52cb85b9",
+      "bytes": 8592,
+      "triangles": 92,
+      "primitives": 2,
+      "source": "https://higgsfield.ai/3d-jutsu/04c54cd0-f6ef-43f7-8064-64a41770837d",
+      "source_provider": "higgsfield"
     }
   }
 }

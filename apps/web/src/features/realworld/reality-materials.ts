@@ -7,6 +7,7 @@ type Facade =
   | "walls"
   | "walls-house"
   | "walls-civic"
+  | "walls-munger"
   | "walls-stone"
   | "walls-urban"
   | "walls-industrial"
@@ -15,6 +16,7 @@ const facades: Facade[] = [
   "walls",
   "walls-house",
   "walls-civic",
+  "walls-munger",
   "walls-stone",
   "walls-urban",
   "walls-industrial",
@@ -27,13 +29,15 @@ function facadeMaterial(
   type: Facade,
   surface: THREE.Texture,
   night: { value: number },
+  stoneBands?: THREE.Texture,
 ) {
   const material = new THREE.MeshStandardMaterial({
     map: surface,
     vertexColors: true,
     roughness: 0.87,
   });
-  const industrial = type === "walls-industrial",
+  const munger = type === "walls-munger",
+    industrial = type === "walls-industrial",
     house = type === "walls-house",
     civic = type === "walls-civic",
     glass = type === "walls-urban",
@@ -42,6 +46,7 @@ function facadeMaterial(
   material.customProgramCacheKey = () => "reality-facade-" + type;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.night = night;
+    if (stoneBands) shader.uniforms.stoneBands = { value: stoneBands };
     shader.vertexShader =
       "attribute float buildingDepth; varying vec2 frontage; varying float identity;\n" +
       shader.vertexShader
@@ -56,6 +61,7 @@ function facadeMaterial(
     shader.fragmentShader =
       `
       varying vec2 frontage; varying float identity; uniform float night;
+      ${stoneBands ? "uniform sampler2D stoneBands;" : ""}
       float roomHash(vec2 p) {return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453);}
       float rectangle(vec2 p,vec2 bounds,vec2 aa){ vec2 edge=1.-smoothstep(bounds-aa,bounds+aa,abs(p));return edge.x*edge.y; }
     ` +
@@ -68,7 +74,7 @@ function facadeMaterial(
       grid.x *= mix(.88,1.10,identity);
       vec2 p=fract(grid)-.5, aa=clamp(fwidth(grid),vec2(.002),vec2(.13));
       float bayId=roomHash(floor(grid)+identity*9.);
-      vec2 opening=vec2(${glass ? 0.46 : retail ? 0.44 : industrial ? 0.29 : stone ? 0.23 : 0.26},${glass ? 0.42 : retail ? 0.36 : industrial ? 0.13 : 0.28});
+      vec2 opening=vec2(${munger ? 0.33 : glass ? 0.46 : retail ? 0.44 : industrial ? 0.29 : stone ? 0.23 : 0.26},${glass || munger ? 0.38 : retail ? 0.36 : industrial ? 0.13 : 0.28});
       ${retail ? `opening=mix(vec2(.445,.39),vec2(.27,.28),smoothstep(.96,1.04,frontage.y));` : ""}
       p.y-=${industrial ? 0.18 : 0.045};
       float groundMask=smoothstep(-.02,.06,frontage.y);
@@ -77,6 +83,9 @@ function facadeMaterial(
       vec2 UV=frontage*vec2(1.35,1.18);
       vec3 surfaceColor=texture2D(map,UV).rgb;
       vec3 masonry=surfaceColor*mix(vec3(.97),vColor.rgb,.27);
+      ${munger && stoneBands ? `float baseCourse=1.-smoothstep(.79,.82,frontage.y); float upperCourse=smoothstep(5.92,5.97,frontage.y); float thinCourse=rectangle(vec2(0.,frontage.y-1.02),vec2(1.,.042),vec2(.01,aa.y)); masonry=mix(masonry,texture2D(stoneBands,frontage*vec2(0.88,.88)).rgb,max(max(baseCourse,upperCourse),thinCourse));` : ""}
+      float floorShade=mix(.59,1.,smoothstep(-.05,.78,frontage.y));
+      masonry*=floorShade*mix(.90,1.06,identity);
       ${industrial ? `masonry=mix(vec3(.27,.29,.28),vColor.rgb,.29)*(1.-.16*(1.-smoothstep(.04,.16,abs(fract(UV.x*12.)-.5)))*(1.-smoothstep(.02,.12,fwidth(UV.x))));` : ""}
       ${glass ? `masonry=mix(vec3(.20,.23,.25),vColor.rgb,.15);` : ""}
       ${house ? `float siding=1.-smoothstep(.019,.07,abs(fract(frontage.y*18.)-.5));masonry=mix(vec3(.45,.43,.36),vColor.rgb,.37)*(1.-.17*siding*(1.-smoothstep(.003,.05,fwidth(frontage.y))));` : ""}
@@ -138,6 +147,7 @@ export class RealityMaterials {
     asphaltColor: THREE.Texture,
     asphaltNormal: THREE.Texture,
     onReady: () => void,
+    studioMasonry = false,
   ) {
     const loader = new THREE.TextureLoader();
     const texture = (file: string, color = true) => {
@@ -148,8 +158,9 @@ export class RealityMaterials {
       this.textures.push(result);
       return result;
     };
-    const brick = texture("reality-brick.webp"),
-      stone = texture("reality-stone.webp");
+    const brick = texture(studioMasonry ? "thompson-brick.webp" : "reality-brick.webp"),
+      stone = texture("reality-stone.webp"),
+      bands = studioMasonry ? texture("thompson-limestone.webp") : undefined;
     for (const type of facades)
       this.byKind.set(
         type,
@@ -157,6 +168,7 @@ export class RealityMaterials {
           type,
           type === "walls-stone" ? stone : brick,
           this.night,
+          type === "walls-munger" ? bands : undefined,
         ),
       );
     const pavement = new THREE.MeshStandardMaterial({
@@ -196,14 +208,14 @@ export class RealityMaterials {
         float damp=(.62+.38*smoothstep(.18,.7,wearZone))*wetRoad;
         float seamDistance=abs(sin(street.x*.19+sin(street.y*.27)*.23+sin(street.y*1.7)*.026));
         float tar=(1.-smoothstep(.001,.008+fwidth(seamDistance),seamDistance))*smoothstep(.55,.8,wearZone);
-        vec3 asphalt=clamp(aggregate,vec3(.026),vec3(.25))*mix(.44,.11,damp);
+        vec3 asphalt=clamp(aggregate,vec3(.026),vec3(.25))*mix(.22,.09,damp);
         // Uniform across the entire draw. Skip both detail samples in the cheaper path.
         if(streetDetail>.5){
           vec3 second=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.71+.31).rgb;
           float detailFade=1.-smoothstep(.12,.7,length(fwidth(vMapUv)));
           vec3 fine=texture2D(map,vMapUv*2.4+vec2(.17,.41)).rgb;
           vec3 albedo=mix(aggregate,mix(second,fine,detailFade),smoothstep(.23,.76,wearZone));
-          asphalt=clamp(albedo,vec3(.04),vec3(.38))*mix(.62,.2,damp);
+          asphalt=clamp(albedo,vec3(.035),vec3(.30))*mix(.29,.12,damp);
         }
         diffuseColor.rgb=asphalt*(1.-.39*tar);
         ${roadWear}
@@ -256,7 +268,7 @@ export class RealityMaterials {
         float seam=1.-smoothstep(.015,.015+width,min(edge.x,edge.y));
         float grain=fract(sin(dot(floor(walkPos.xz*5.5),vec2(12.9,78.2)))*43758.5);
         float near=1.-smoothstep(.4,1.6,length(fwidth(walkPos.xz)));
-        diffuseColor.rgb=mix(vec3(.55,.53,.48),vec3(.42,.40,.36),grain*near);
+        diffuseColor.rgb=mix(vec3(.33,.31,.27),vec3(.25,.235,.20),grain*near);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.23,.21),seam*.7*near);`,
           )
           .replace(

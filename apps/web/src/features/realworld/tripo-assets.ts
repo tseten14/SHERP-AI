@@ -1,6 +1,7 @@
 import catalog from "../../../public/realworld/tripo/catalog.json";
 import recipes from "../../../public/realworld/tripo/recipes.json";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { StreetLayer } from "./street-inventory";
 
 export type TripoSlot = keyof typeof recipes.assets;
 type Entry = {
@@ -37,12 +38,19 @@ export function tripoAsset(id: string) {
 }
 
 export function staticTripoSlot(kind: string) {
-  if (kind === "stop" || kind === "street_lamp" || kind === "fire_hydrant")
+  if (
+    kind === "stop" ||
+    kind === "street_lamp" ||
+    kind === "fire_hydrant" ||
+    kind === "bench" ||
+    kind === "bus_stop"
+  )
     return tripoAsset(kind) ? kind : undefined;
 }
 
 export type TripoPlacement = {
   slot: TripoSlot;
+  layer: StreetLayer | "buildings";
   x: number;
   y: number;
   z: number;

@@ -643,6 +643,10 @@ export class DetailedMobility {
   private readonly pending = new Map<Model, number>();
   private loading = false;
   private readonly selected = new Set<number>();
+  private lastSelection = -Infinity;
+  private selectionQuality?: Population["animation"];
+  private selectionX = 0;
+  private selectionZ = 0;
   private frameTime = 0;
   private viewX = 0;
   private viewZ = 0;
@@ -708,6 +712,18 @@ export class DetailedMobility {
     this.activeWalkers.length = 0;
     this.distant?.begin();
     if (actors.some((a) => a.kind !== "pedestrian")) this.request("distance");
+    // Membership changes much less often than rendered positions. Keep interpolating
+    // every actor below, and only rescore the nearby model budget periodically.
+    if (
+      this.frameTime - this.lastSelection < 80 &&
+      quality === this.selectionQuality &&
+      (x - this.selectionX) ** 2 + (z - this.selectionZ) ** 2 < 3 ** 2
+    )
+      return;
+    this.lastSelection = this.frameTime;
+    this.selectionQuality = quality;
+    this.selectionX = x;
+    this.selectionZ = z;
     const prior = this.selected,
       nearby = actors
         .map((a) => ({

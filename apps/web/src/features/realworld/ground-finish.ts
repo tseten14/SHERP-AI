@@ -201,7 +201,9 @@ export class GroundFinish {
           // Airborne colors include car roofs, crowns and cast shadows. Use their low-frequency
           // brightness gently at eye level, then restore the actual orthophoto as the view rises.
           float blade=grain.r-.5;
-          vec3 sod=mix(vec3(.050,.069,.026),vec3(.107,.131,.049),grain.r)*(1.+blade*.38);
+          float patches=sin(p.x*.43+p.y*.27)*sin(p.y*.63-p.x*.19);
+          vec3 sod=mix(vec3(.041,.060,.027),vec3(.109,.148,.061),grain.r);
+          sod*=1.+blade*.44+patches*.14;
           vec3 mineral=vec3(.184,.169,.147)*(.74+.54*grain.g);
           vec3 local=mix(mineral,sod,smoothstep(.12,.88,plant));
           float tone=.81+.33*smoothstep(.025,.43,brightness);

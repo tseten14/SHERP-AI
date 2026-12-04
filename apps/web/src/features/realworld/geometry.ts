@@ -63,6 +63,7 @@ type Kind =
   | "walls"
   | "walls-house"
   | "walls-civic"
+  | "walls-munger"
   | "landmark-architecture"
   | "landmark-photo"
   | "facade-trim"
@@ -479,7 +480,8 @@ export function geometry(
     if (streetSeen.has(key)) return;
     const [x, z] = point;
     const slot = staticTripoSlot(kind);
-    const detailKey = slot && [slot, Math.floor(x / 48), Math.floor(z / 48)].join("/");
+    const detailKey =
+      slot && [layer, slot, Math.floor(x / 48), Math.floor(z / 48)].join("/");
     const batch = get(layer, point, detailKey);
     const rendered = streetModel(kind, [x, yAt(x, z), z], (a, b, c, hex) => {
       let color = modelPaint.get(hex);
@@ -493,11 +495,13 @@ export function geometry(
       if (slot && detailKey) {
         const [width, height, depth] = tripoRecipes[slot].dimensions_m;
         const bearing = direction?.trim() ? Number(direction) : NaN;
-        const yaw = slot === "stop"
-          ? Math.PI - (Number.isFinite(bearing) ? (bearing * Math.PI) / 180 : 0)
-          : 0;
+        const orient = slot === "stop" || slot === "bench" || slot === "bus_stop";
+        const yaw =
+          orient && Number.isFinite(bearing)
+            ? Math.PI - (bearing * Math.PI) / 180
+            : slot === "stop" ? Math.PI : 0;
         (tripo[detailKey] ??= []).push({
-          slot, x, z, y: yAt(x, z),
+          slot, layer, x, z, y: yAt(x, z),
           dimensions: [width, height, depth], yaw,
         });
       }
@@ -1040,7 +1044,9 @@ export function geometry(
         tags["building:material"] ??
         (p.landmark === "Angell Hall" ? "limestone" : "");
       const face =
-        /^(industrial|warehouse|hangar|manufacture|factory)$/.test(cls) ||
+        p.id === "osm/way/382245086"
+          ? "walls-munger"
+          : /^(industrial|warehouse|hangar|manufacture|factory)$/.test(cls) ||
         /^(metal|metal_sheet|steel)$/.test(material)
           ? "walls-industrial"
           : /^(retail|supermarket|kiosk)$/.test(cls) && !material
@@ -1081,7 +1087,7 @@ export function geometry(
         if (width > 0 && depth > 0 && footprint / (width * depth) >= 0.9) {
           detailKey = "building";
           tripo[detailKey] = [{
-            slot: "building",
+            slot: "building", layer: "buildings",
             x: (west + east) / 2, y: bottom, z: (north + south) / 2,
             dimensions: [width, height, depth], yaw: 0,
           }];
