@@ -1,14 +1,11 @@
 /**
- * Operator authorization for marketplace writes, and origin checks for ingestion.
- *
- * Ingestion is available without a passphrase. Marketplace writes still require
- * an operator session or machine API key.
+ * Operator authorization for ingestion and marketplace writes.
  *
  * Two ways of proving it are accepted, because there are two kinds of caller:
  *
  *   A person using the import screen sends a session cookie, obtained by typing
- *   the operator passphrase into the unlock box. The passphrase itself never
- *   reaches the browser, so it cannot be read out of the page.
+ *   the operator passphrase into the unlock box. The frontend keeps the
+ *   passphrase only for that request.
  *
  *   A script or scheduled job sends the passphrase directly in an x-api-key
  *   header. There is no browser involved, so there is nothing to leak.
@@ -44,14 +41,6 @@ function isSameSiteRequest(req) {
     }
   }
   return true;
-}
-
-/** Ingestion needs no operator passphrase; still reject writes from other sites. */
-export function requireSameSiteRequest(req, res, next) {
-  if (!isSameSiteRequest(req)) {
-    return res.status(403).json({ error: "cross_site_request_blocked" });
-  }
-  return next();
 }
 
 /**

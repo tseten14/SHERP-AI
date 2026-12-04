@@ -1,6 +1,8 @@
+// @vitest-environment node
+
 /**
  * Ingest confirm integration test (HTTP).
- * Stages parsed rows in memory, then POST /ingest/confirm.
+ * Uploads a CSV as an operator, then POST /ingest/confirm.
  * Full persistence requires DATABASE_URL; otherwise validates mapping and response shape.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -14,9 +16,6 @@ import { createApp } from "../server/createApp.js";
 import { bootstrapDatabase } from "../../database/bootstrap.ts";
 import { mapRowsToObservations } from "../lib/ingest/confirmRows.ts";
 import { resolveTargetId } from "../../database/id.ts";
-import { parseCsvText } from "../lib/ingest/parsers/csv.ts";
-import { suggestColumnMapping } from "../lib/ingest/mapper.ts";
-import { createUploadJob } from "../services/ingestUploadStore.js";
 
 const API_KEY = "test-ingest-integration-key";
 const CSV = `year,value,source,target_id
@@ -71,23 +70,22 @@ describe("ingest confirm flow", () => {
     expect(observations[0].targetId).toBe(resolveTargetId("t2"));
   });
 
-  it("staged upload → confirm works without an operator key and returns target keys", async () => {
-    const parsed = parseCsvText(CSV);
-    const columnMapping = suggestColumnMapping(parsed.headers);
-    const jobId = randomUUID();
-    createUploadJob({
-      jobId,
-      filename: "indicator-import.csv",
-      fileType: "csv",
-      parseResult: parsed,
-      columnMapping,
-      warnings: [],
+  it("operator upload and confirm save observations and return target keys", async () => {
+    const form = new FormData();
+    form.append("file", new Blob([CSV], { type: "text/csv" }), "indicator-import.csv");
+    const uploaded = await fetch(`${baseUrl}/ingest/upload`, {
+      method: "POST",
+      headers: { "x-api-key": API_KEY },
+      body: form,
     });
+    expect(uploaded.status).toBe(200);
+    const { jobId, columnMapping } = await uploaded.json();
 
     const confirmRes = await fetch(`${baseUrl}/ingest/confirm`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
+        "x-api-key": API_KEY,
       },
       body: JSON.stringify({
         jobId,

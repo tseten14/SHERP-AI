@@ -48,9 +48,10 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-import { ingestApi, resolveApiHost } from "@/lib/api";
+import { resolveApiHost } from "@/lib/api";
 import { safeParseOrLog, ingestScanReportSchema } from "@/lib/schemas";
 import { recordUpload } from "@/lib/uploaded-files-store";
+import { useOperatorSession } from "@/hooks/use-operator-session";
 
 const BASE = resolveApiHost();
 const ACCEPTED = ".csv,.json,.txt,.pdf";
@@ -247,6 +248,7 @@ interface ScanReport {
 type Phase = "idle" | "uploading" | "scanning" | "done" | "error";
 
 export function ScanReportIngest() {
+  const { refresh } = useOperatorSession();
   const [files, setFiles] = useState<File[]>([]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState(0);
@@ -373,6 +375,7 @@ export function ScanReportIngest() {
     };
 
     xhr.onload = () => {
+      if (xhr.status === 401 || xhr.status === 503) void refresh();
       try {
         const body = JSON.parse(xhr.responseText) as ScanReport | { error: string };
         if (xhr.status >= 200 && xhr.status < 300 && "files" in body) {

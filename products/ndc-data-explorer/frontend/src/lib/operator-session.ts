@@ -19,16 +19,26 @@ export interface OperatorSessionState {
   authenticated: boolean;
   /** Whether the server has a passphrase configured at all. */
   configured: boolean;
+  /** Whether the server answered the session check. */
+  available: boolean;
 }
 
 /** Ask the server whether this browser is still unlocked. */
 export async function getOperatorSession(): Promise<OperatorSessionState> {
+  const unavailable = { authenticated: false, configured: false, available: false };
   try {
-    const res = await fetch(`${BASE}/api/v1/auth/session`, { credentials: "include" });
-    if (!res.ok) return { authenticated: false, configured: false };
-    return (await res.json()) as OperatorSessionState;
+    const res = await fetch(`${BASE}/api/v1/auth/session`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) return unavailable;
+    const state = await res.json();
+    if (typeof state?.authenticated !== "boolean" || typeof state?.configured !== "boolean") {
+      return unavailable;
+    }
+    return { authenticated: state.authenticated, configured: state.configured, available: true };
   } catch {
-    return { authenticated: false, configured: false };
+    return unavailable;
   }
 }
 
@@ -65,8 +75,9 @@ export async function unlockOperatorSession(passphrase: string): Promise<void> {
 }
 
 export async function lockOperatorSession(): Promise<void> {
-  await fetch(`${BASE}/api/v1/auth/session`, {
+  const res = await fetch(`${BASE}/api/v1/auth/session`, {
     method: "DELETE",
     credentials: "include",
-  }).catch(() => undefined);
+  });
+  if (!res.ok) throw new Error("Could not lock the operator session.");
 }

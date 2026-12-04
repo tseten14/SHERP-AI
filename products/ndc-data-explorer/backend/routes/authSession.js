@@ -31,6 +31,11 @@ import { authAttemptRateLimiter } from "../server/middleware/rateLimit.js";
 
 const router = express.Router();
 
+router.use("/auth/session", (_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+});
+
 router.get("/auth/session", (req, res) => {
   return res.json({
     authenticated: hasOperatorSession(req),

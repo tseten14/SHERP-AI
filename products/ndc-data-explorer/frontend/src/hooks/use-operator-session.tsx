@@ -12,11 +12,13 @@
  * server does that on every request, and would refuse one from a browser that
  * had rewritten this state to say "unlocked".
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   getOperatorSession,
   lockOperatorSession,
+  OperatorUnlockError,
   unlockOperatorSession,
+  type OperatorSessionState,
 } from "@/lib/operator-session";
 
 interface OperatorSessionContextValue {
@@ -24,6 +26,7 @@ interface OperatorSessionContextValue {
   authenticated: boolean | undefined;
   /** False when no passphrase is configured server-side — importing is unavailable, not locked. */
   configured: boolean;
+  available: boolean;
   unlock: (passphrase: string) => Promise<void>;
   lock: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -32,14 +35,19 @@ interface OperatorSessionContextValue {
 const OperatorSessionContext = createContext<OperatorSessionContextValue | null>(null);
 
 export function OperatorSessionProvider({ children }: { children: ReactNode }) {
-  const [authenticated, setAuthenticated] = useState<boolean | undefined>(undefined);
-  const [configured, setConfigured] = useState(true);
+  const [session, setSession] = useState<OperatorSessionState | null>(null);
+  const latestCheck = useRef(0);
+
+  const checkSession = useCallback(async () => {
+    const request = ++latestCheck.current;
+    const state = await getOperatorSession();
+    if (request === latestCheck.current) setSession(state);
+    return state;
+  }, []);
 
   const refresh = useCallback(async () => {
-    const state = await getOperatorSession();
-    setAuthenticated(state.authenticated);
-    setConfigured(state.configured);
-  }, []);
+    await checkSession();
+  }, [checkSession]);
 
   useEffect(() => {
     void refresh();
@@ -52,19 +60,30 @@ export function OperatorSessionProvider({ children }: { children: ReactNode }) {
       // if a browser is blocking third-party cookies the unlock silently would
       // not stick, and showing "unlocked" then failing every import is worse
       // than showing that it did not work.
-      await refresh();
+      const session = await checkSession();
+      if (!session.authenticated) {
+        throw new OperatorUnlockError(
+          "The operator session was not saved. Check your connection and browser cookie settings, then try again.",
+        );
+      }
     },
-    [refresh],
+    [checkSession],
   );
 
   const lock = useCallback(async () => {
     await lockOperatorSession();
-    setAuthenticated(false);
+    latestCheck.current++;
+    setSession({ authenticated: false, configured: true, available: true });
   }, []);
 
   const value = useMemo(
-    () => ({ authenticated, configured, unlock, lock, refresh }),
-    [authenticated, configured, unlock, lock, refresh],
+    () => ({
+      authenticated: session?.authenticated,
+      configured: session?.configured ?? false,
+      available: session?.available ?? false,
+      unlock, lock, refresh,
+    }),
+    [session, unlock, lock, refresh],
   );
 
   return <OperatorSessionContext.Provider value={value}>{children}</OperatorSessionContext.Provider>;

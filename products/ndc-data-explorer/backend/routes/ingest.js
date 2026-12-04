@@ -35,7 +35,7 @@ import { mapRowsToObservations } from "../lib/ingest/confirmRows.ts";
 import { resolveTargetId } from "../../database/id.ts";
 import { safeParseOrLog } from "../../shared/validate.js";
 import { ingestScanReportSchema } from "../../shared/schemas/ingestScan.schema.js";
-import { requireSameSiteRequest } from "../server/middleware/apiKeyAuth.js";
+import { requireWriteApiKey } from "../server/middleware/apiKeyAuth.js";
 import { validateUploadMime, validateScanContent } from "../server/middleware/uploadValidation.js";
 import { logIngestEvent } from "../server/logger.js";
 import { sendServerError } from "../server/errors.js";
@@ -176,7 +176,7 @@ const MAX_FILES = ON_VERCEL ? 4 : 10;
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_BYTES, files: MAX_FILES },
+  limits: { fileSize: MAX_BYTES, files: MAX_FILES, fields: 0 },
 });
 
 const ALLOWED_EXT = new Set(["csv", "json", "txt", "pdf"]);
@@ -865,7 +865,7 @@ function uploadMiddleware(req, res, next) {
   });
 }
 
-router.post("/ingest/scan", requireSameSiteRequest, uploadMiddleware, async (req, res) => {
+router.post("/ingest/scan", requireWriteApiKey, uploadMiddleware, async (req, res) => {
   try {
     const files = req.files ?? [];
     if (!files.length) {
@@ -954,7 +954,7 @@ router.post("/ingest/scan", requireSameSiteRequest, uploadMiddleware, async (req
   }
 });
 
-router.post("/ingest/files/import", requireSameSiteRequest, async (req, res) => {
+router.post("/ingest/files/import", requireWriteApiKey, async (req, res) => {
   try {
     const validation = validateImportPayload(req.body ?? {});
     if (!validation.ok) {
@@ -1034,19 +1034,8 @@ router.post("/ingest/files/import", requireSameSiteRequest, async (req, res) => 
 
 const uploadSingle = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: UPLOAD_MAX_BYTES, files: 1 },
+  limits: { fileSize: UPLOAD_MAX_BYTES, files: 1, fields: 0 },
 });
-
-function detectUploadFileType(file) {
-  const ext = extOf(file.originalname);
-  const mime = (file.mimetype || "").toLowerCase();
-  if (ext === "pdf" || mime === "application/pdf") return "pdf";
-  if (ext === "json" || mime === "application/json" || mime.endsWith("+json")) return "json";
-  if (ext === "csv" || mime === "text/csv" || mime === "text/plain" || mime === "application/vnd.ms-excel") {
-    return "csv";
-  }
-  throw new Error(`Unsupported file type "${ext || mime}". Upload PDF, CSV, or JSON only.`);
-}
 
 async function parseUploadBuffer(buffer, fileType, filename) {
   if (fileType === "csv") return parseCsvText(buffer.toString("utf-8"));
@@ -1060,7 +1049,7 @@ function formatParseWarnings(warnings) {
   );
 }
 
-router.post("/ingest/upload", requireSameSiteRequest, uploadSingle.single("file"), async (req, res) => {
+router.post("/ingest/upload", requireWriteApiKey, uploadSingle.single("file"), async (req, res) => {
   try {
     const file = req.file;
     if (!file) {
@@ -1083,7 +1072,8 @@ router.post("/ingest/upload", requireSameSiteRequest, uploadSingle.single("file"
       return res.status(415).json({ error: mimeCheck.reason });
     }
 
-    const fileType = detectUploadFileType({ originalname: filename, mimetype: file.mimetype });
+    const fileType = mimeCheck.mime === "application/pdf" ? "pdf"
+      : mimeCheck.mime === "application/json" ? "json" : "csv";
     const parsed = await parseUploadBuffer(file.buffer, fileType, filename);
     const suggested = suggestColumnMapping(parsed.headers, parsed.inferredTypes);
     const { mapping: columnMapping, filters: pipelineDefaults, fileKind } = applyPipelineDefaults(
@@ -1239,10 +1229,10 @@ async function handlePipelineClean(req, res) {
   }
 }
 
-router.post("/ingest/pipeline/scan", requireSameSiteRequest, handlePipelineClean);
-router.post("/ingest/clean", requireSameSiteRequest, handlePipelineClean);
+router.post("/ingest/pipeline/scan", requireWriteApiKey, handlePipelineClean);
+router.post("/ingest/clean", requireWriteApiKey, handlePipelineClean);
 
-router.post("/ingest/confirm", requireSameSiteRequest, async (req, res) => {
+router.post("/ingest/confirm", requireWriteApiKey, async (req, res) => {
   try {
     const { jobId, finalColumnMapping, pipelineFilters, executionMode } = req.body ?? {};
     if (!jobId || typeof jobId !== "string") {
@@ -1447,7 +1437,8 @@ router.post("/ingest/confirm", requireSameSiteRequest, async (req, res) => {
  * so it needs the same operator authority as the imports themselves, even
  * though it only reads.
  */
-router.get("/ingest/jobs", requireSameSiteRequest, async (req, res) => {
+router.get("/ingest/jobs", requireWriteApiKey, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit ?? "20", 10) || 20, 1), 100);
     const jobs = await getRecentIngestJobs(limit);

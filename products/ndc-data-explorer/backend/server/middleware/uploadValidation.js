@@ -9,6 +9,7 @@
 import { fileTypeFromBuffer } from "file-type";
 
 const ALLOWED_MIMES = new Set(["application/pdf", "text/csv", "application/json"]);
+const MIME_BY_EXTENSION = { csv: "text/csv", json: "application/json", pdf: "application/pdf" };
 
 function extOf(name) {
   const i = name.lastIndexOf(".");
@@ -21,15 +22,18 @@ function extOf(name) {
  */
 export async function validateUploadMime(buffer, filename) {
   const detected = await fileTypeFromBuffer(buffer);
+  const ext = extOf(filename);
 
   if (detected) {
     if (!ALLOWED_MIMES.has(detected.mime)) {
       return { ok: false, reason: `Unsupported file content type: ${detected.mime}` };
     }
+    if (MIME_BY_EXTENSION[ext] && MIME_BY_EXTENSION[ext] !== detected.mime) {
+      return { ok: false, reason: "The file extension does not match its contents." };
+    }
     return { ok: true, mime: detected.mime };
   }
 
-  const ext = extOf(filename);
   if (ext === "csv") return { ok: true, mime: "text/csv" };
   if (ext === "json") return { ok: true, mime: "application/json" };
   if (ext === "pdf") {
@@ -60,8 +64,7 @@ export async function validateScanContent(buffer, extension) {
     return { ok: true };
   }
 
-  if (!detected) return { ok: true };
-  if (ALLOWED_MIMES.has(detected.mime)) return { ok: true };
+  if (!detected || detected.mime === MIME_BY_EXTENSION[extension]) return { ok: true };
   return {
     ok: false,
     reason: `File contents are ${detected.mime}, which this scanner does not accept.`,

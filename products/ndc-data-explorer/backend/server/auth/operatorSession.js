@@ -56,11 +56,10 @@ export function configuredWriteKey() {
  * that could be replayed as the passphrase itself.
  */
 function signingKey() {
+  const passphrase = configuredWriteKey();
+  if (!passphrase) return null;
   const explicit = process.env.SESSION_SECRET?.trim();
-  if (explicit) return explicit;
-  const fallback = configuredWriteKey();
-  if (!fallback) return null;
-  return createHmac("sha256", "ndc-explorer/session-derivation").update(fallback).digest("hex");
+  return createHmac("sha256", explicit || "ndc-explorer/session-derivation").update(passphrase).digest("hex");
 }
 
 function sign(payload, key) {

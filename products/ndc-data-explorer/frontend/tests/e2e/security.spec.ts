@@ -60,30 +60,39 @@ test.describe("security hardening does not break the app", () => {
     }
   });
 
-  test("both import screens open without an operator passphrase", async ({
+  test("an import-capable role must unlock the upload screens and can lock them again", async ({
     page,
   }) => {
     await seedUgandaSession(page, "Admin");
     await page.goto("/ingest");
-    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("heading", { name: /unlock importing/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Data Pipeline/i })).toHaveCount(0);
+    await expect(page.locator('input[type="file"]')).toHaveCount(0);
 
+    await page.getByLabel("Operator passphrase").fill("dev-ingest-key-change-me");
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
     await expect(page.getByText(/Drop .csv, .json, .txt or .pdf here/i)).toBeVisible();
-    await expect(page.getByRole("heading", { name: /unlock importing/i })).toHaveCount(0);
-    await expect(page.getByLabel(/operator passphrase/i)).toHaveCount(0);
     await page.getByRole("button", { name: /Data Pipeline/i }).click();
     await expect(page.locator("#pipeline-file-input")).toBeAttached();
-    await expect(page.getByLabel(/operator passphrase/i)).toHaveCount(0);
+    await page.getByRole("button", { name: "Lock importing" }).click();
+    await expect(page.getByLabel("Operator passphrase")).toBeVisible();
+    await expect(page.locator("#pipeline-file-input")).toHaveCount(0);
+    expect((await page.context().cookies()).some(cookie => cookie.name === "ndc_ops_session")).toBe(false);
   });
 
-  test("quick scan uploads a CSV after reload without a session or key", async ({
+  test("quick scan uploads after reload using the HttpOnly operator session", async ({
     page,
   }) => {
     await seedUgandaSession(page, "Admin");
     await page.goto("/ingest");
+    const passphrase = "dev-ingest-key-change-me";
+    await page.getByLabel("Operator passphrase").fill(passphrase);
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Lock importing" })).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel(/operator passphrase/i)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Lock importing" })).toBeVisible();
     await page.locator('input[type="file"]').setInputFiles({
-      name: "passphrase-free-scan.csv",
+      name: "operator-scan.csv",
       mimeType: "text/csv",
       buffer: Buffer.from("year,value,sector\n2024,2.5,energy\n"),
     });
@@ -92,17 +101,34 @@ test.describe("security hardening does not break the app", () => {
     const response = await scanned;
     expect(response.status()).toBe(200);
     const report = await response.json();
-    expect(report.files[0].filename).toBe("passphrase-free-scan.csv");
+    expect(report.files[0].filename).toBe("operator-scan.csv");
     expect(response.request().headers()["x-api-key"]).toBeUndefined();
-    expect((await page.context().cookies()).some((cookie) => cookie.name === "ndc_ops_session")).toBe(false);
+    const cookie = (await page.context().cookies()).find((item) => item.name === "ndc_ops_session");
+    expect(cookie?.httpOnly).toBe(true);
 
     const exposure = await page.evaluate(() => ({
       cookie: document.cookie,
       storage: JSON.stringify(window.localStorage) + JSON.stringify(window.sessionStorage),
     }));
     expect(exposure.cookie).not.toContain("ndc_ops_session");
-    expect(exposure.cookie).not.toContain("dev-ingest-key-change-me");
-    expect(exposure.storage).not.toContain("dev-ingest-key-change-me");
+    expect(exposure.cookie).not.toContain(passphrase);
+    expect(exposure.storage).not.toContain(passphrase);
+
+    await page.context().clearCookies({ name: "ndc_ops_session" });
+    await page.getByRole("button", { name: /Data Pipeline/i }).click();
+    await expect(page.getByLabel("Operator passphrase")).toBeVisible();
+    await expect(page.locator("#pipeline-file-input")).toHaveCount(0);
+  });
+
+  test("the import screen explains when operator access is unconfigured", async ({ page }) => {
+    await seedUgandaSession(page, "Admin");
+    await page.route("**/api/v1/auth/session", (route) =>
+      route.fulfill({ json: { authenticated: false, configured: false } }),
+    );
+    await page.goto("/ingest");
+    await expect(page.getByText(/Importing is not configured/)).toBeVisible();
+    await expect(page.getByLabel("Operator passphrase")).toHaveCount(0);
+    await expect(page.locator('input[type="file"]')).toHaveCount(0);
   });
 
   test("main screens each load without errors", async ({ page }) => {

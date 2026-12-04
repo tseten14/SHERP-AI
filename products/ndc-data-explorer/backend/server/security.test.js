@@ -94,7 +94,7 @@ describe("write authorisation", () => {
   });
 });
 
-describe("ingestion without an operator passphrase", () => {
+describe("ingestion operator authorization", () => {
   const endpoints = [
     ["POST", "/api/v1/ingest/files/import", 400],
     ["POST", "/api/v1/ingest/clean", 400],
@@ -105,31 +105,44 @@ describe("ingestion without an operator passphrase", () => {
     ["GET", "/api/v1/ingest/jobs", 200],
   ];
 
-  it.each(endpoints)("%s %s reaches validation without credentials", async (method, path, expected) => {
+  it.each(endpoints)("%s %s requires operator credentials", async (method, path) => {
+    const res = await fetch(`${baseUrl}${path}`, { method });
+    expect(res.status).toBe(401);
+  });
+
+  it.each(endpoints)("%s %s accepts the operator machine key", async (method, path, expected) => {
     const res = await fetch(`${baseUrl}${path}`, {
       method,
-      headers: { "Content-Type": "application/json", Origin: ALLOWED_ORIGIN },
+      headers: { "Content-Type": "application/json", "x-api-key": PASSPHRASE },
       body: method === "POST" ? "{}" : undefined,
     });
     expect(res.status).toBe(expected);
   });
 
-  it("does not need a configured import key", async () => {
+  it("fails closed when no operator key is configured", async () => {
     const key = process.env.INGEST_API_KEY;
     delete process.env.INGEST_API_KEY;
     try {
       const res = await fetch(`${baseUrl}/api/v1/ingest/jobs`);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(503);
     } finally {
       process.env.INGEST_API_KEY = key;
     }
   });
 
-  it("rejects a foreign Referer even without the CORS middleware", async () => {
-    const { requireSameSiteRequest } = await import("./middleware/apiKeyAuth.js");
-    const next = () => { throw new Error("foreign request reached the handler"); };
-    const response = { status(code) { expect(code).toBe(403); return this; }, json(body) { expect(body.error).toBe("cross_site_request_blocked"); } };
-    requireSameSiteRequest({ headers: { referer: "https://evil.example.com/" } }, response, next);
+  it("accepts an unlocked browser session for the private job list", async () => {
+    const login = await fetch(`${baseUrl}/api/v1/auth/session`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: ALLOWED_ORIGIN },
+      body: JSON.stringify({ passphrase: PASSPHRASE }),
+    });
+    expect(login.status).toBe(200);
+    const cookie = (login.headers.get("set-cookie") ?? "").split(";", 1)[0];
+    const response = await fetch(`${baseUrl}/api/v1/ingest/jobs`, {
+      headers: { Cookie: cookie, Origin: ALLOWED_ORIGIN },
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
   });
 });
 
@@ -164,6 +177,19 @@ describe("Qlik public exports", () => {
 });
 
 describe("operator session", () => {
+  it("rotates the session signing key with the operator passphrase", async () => {
+    const { issueSessionToken, verifySessionToken } = await import("./auth/operatorSession.js");
+    const session = issueSessionToken();
+    expect(verifySessionToken(session)).toBe(true);
+    process.env.INGEST_API_KEY = "rotated-operator-key-for-this-test";
+    try {
+      expect(verifySessionToken(session)).toBe(false);
+      expect(verifySessionToken(issueSessionToken())).toBe(true);
+    } finally {
+      process.env.INGEST_API_KEY = PASSPHRASE;
+    }
+  });
+
   it("rejects a wrong passphrase without revealing anything about the real one", async () => {
     const res = await fetch(`${baseUrl}/api/v1/auth/session`, {
       method: "POST",

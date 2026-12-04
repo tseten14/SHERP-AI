@@ -39,6 +39,7 @@ import { recordUpload } from "@/lib/uploaded-files-store";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useOperatorSession } from "@/hooks/use-operator-session";
 import {
   ingestApi,
   IngestConflictError,
@@ -126,6 +127,7 @@ function amountModeLabel(
 }
 
 export function FilesIngest() {
+  const { refresh } = useOperatorSession();
   const [uploading, setUploading] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -159,8 +161,9 @@ export function FilesIngest() {
       setJobs(res.jobs);
     } catch {
       setJobs([]);
+      void refresh();
     }
-  }, []);
+  }, [refresh]);
 
   useEffect(() => {
     void loadJobs();
@@ -222,6 +225,7 @@ export function FilesIngest() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
       setSelectedFile(null);
+      void refresh();
     } finally {
       setUploading(false);
     }
@@ -239,6 +243,7 @@ export function FilesIngest() {
       applyCleanResult(res, true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Clean failed");
+      void refresh();
     } finally {
       setScanning(false);
     }
@@ -287,6 +292,7 @@ export function FilesIngest() {
         return;
       }
       toast.error(err instanceof Error ? err.message : "Save failed");
+      void refresh();
     } finally {
       setConfirming(false);
     }
