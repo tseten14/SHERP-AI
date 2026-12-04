@@ -1,3 +1,4 @@
+import { chooseSceneRadius } from "./fixtures/scene-radius";
 import { expect, test } from "@playwright/test";
 import {
   campus,
@@ -263,6 +264,8 @@ test("driving workspace loads independently and supports route playback", async 
     .toHaveValue("Balanced");
   expect(worldRequests).toBeGreaterThan(0);
   expect(reconstructionRequests).toBe(0);
+  await expect(world).toHaveAttribute("data-scene-radius", "2000");
+  await chooseSceneRadius(page, 500);
   await expect(page.getByRole("combobox", { name: "Reconstruction view" }))
     .toHaveCount(0);
   const settings = page.getByText("Layers & graphics", { exact: true });
@@ -333,7 +336,7 @@ test("driving workspace loads independently and supports route playback", async 
     .getByRole("button", { name: "Michigan Union", exact: true })
     .click();
   await page.getByRole("button", { name: "Calculate route" }).click();
-  await page.getByLabel("Playback speed").selectOption("8");
+  await page.getByLabel("Playback speed").selectOption("1");
   await page.getByRole("button", { name: "Start route" }).click();
   await expect
     .poll(() =>
@@ -385,6 +388,7 @@ test("driving workspace loads independently and supports route playback", async 
   await page.getByRole("button", { name: "Restart", exact: true }).click();
   await expect(traffic).toContainText("30.0 m center-to-center");
 
+  const requestsBeforeSwitching = worldRequests;
   await page.getByRole("link", { name: "Original map" }).click();
   await expect(page).toHaveURL("/map");
   await expect(
@@ -417,10 +421,11 @@ test("driving workspace loads independently and supports route playback", async 
   await expect(drivingLink).not.toHaveAttribute("target", "_blank");
   await drivingLink.click();
   await expect(world).toHaveAttribute("data-ready", "true");
+  await expect(world).toHaveAttribute("data-scene-radius", "500");
   await expect(
     page.getByRole("button", { name: "Use Explore location" }),
   ).toBeVisible();
-  expect(worldRequests).toBe(1);
+  expect(worldRequests).toBe(requestsBeforeSwitching);
   expect(failures).toEqual([]);
 });
 
@@ -585,8 +590,7 @@ for (const scenario of ["solo", "lead-stop"] as const)
       );
       await page.goto("/maps/realworld-simulation");
       const canvas = page.locator(".rw-world");
-      await expect(canvas).toHaveAttribute("data-ready", "true");
-      await page.getByLabel("Scene radius").selectOption("250");
+      await chooseSceneRadius(page, 250);
       await expect(
         page.getByText("Loading geographic layers…", { exact: true }),
       ).toBeHidden();

@@ -9,7 +9,7 @@ From the **repository root**:
 ```sh
 npm ci
 npm run dev                    # site + all companions (see root README)
-npm run dev --workspace=@sherpai/web   # this app only
+npm run dev:site --workspace=@sherpai/web   # Next.js only
 npm run build
 npm run test:e2e
 ```
@@ -24,6 +24,9 @@ Environment template: [.env.example](./.env.example). Copy values into ignored `
 | `/work`, `/work/[slug]`      | `src/app/work/`                                                  |
 | `/map`                       | `src/app/map/page.tsx` → `src/components/navigation/app.tsx`     |
 | `/maps/realworld-simulation` | `src/app/maps/realworld-simulation/` + `src/features/realworld/` |
+| `/maps/gaming-simulation` | `src/app/(workspace)/maps/gaming-simulation/` + `public/gaming-simulation/` |
+| `/maps/real-estate` | `src/features/real-estate/` + `src/app/api/real-estate/` |
+| `/tools/geodata-engine`, `/tools/mapdiff-ai` | `src/features/mapping/` + `src/lib/mapping-gateway.ts` |
 | `/tools/[tool]`              | `src/app/tools/[tool]/page.tsx`                                  |
 
 Full route table: [docs/CODEMAP.md](../../docs/CODEMAP.md).
@@ -78,7 +81,7 @@ Local PostGIS workflow: [data-pipeline/README.md](../../data-pipeline/README.md)
 
 ## Tests
 
-Playwright specs live in `tests/`. Config: `playwright.config.ts`. Tests build the app and serve on loopback port **3001** unless configured otherwise.
+Playwright specs live in `tests/`. Run `npm run build` at the repository root first. The Playwright configuration serves that build on loopback port **3001**. Some integration cases need the local service and fixture setup in the [developer guide](../../docs/DEVELOPER_GUIDE.md#run-and-verify).
 
 ## Shared styling
 

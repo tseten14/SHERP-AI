@@ -1,3 +1,4 @@
+import { chooseSceneRadius } from "./fixtures/scene-radius";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -279,6 +280,7 @@ test("the default drive mounts each player model and recovers a failed optional 
       : route.continue(),
   );
   await page.goto("/maps/realworld-simulation");
+  await chooseSceneRadius(page, 500);
   const canvas = page.locator(".rw-world[data-ready=true]");
   await canvas.waitFor({ timeout: 45_000 });
   const handle = await canvas.elementHandle();

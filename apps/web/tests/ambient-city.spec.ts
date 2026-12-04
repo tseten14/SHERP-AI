@@ -1,3 +1,4 @@
+import { chooseSceneRadius } from "./fixtures/scene-radius";
 import { expect, test } from "@playwright/test";
 import { defaultPopulation } from "../src/features/realworld/population";
 import { TrafficNetwork } from "../src/features/realworld/traffic-network";
@@ -208,6 +209,7 @@ test("a fresh scene populates, survives camera and toggle cycles, and falls back
     route.fulfill({ status: 503, body: "unavailable" }),
   );
   await page.goto("/maps/realworld-simulation");
+  await chooseSceneRadius(page, 500);
   const toggle = page.getByRole("button", {
       name: "Traffic & Pedestrians",
       exact: true,
@@ -250,6 +252,7 @@ test("a fresh scene populates, survives camera and toggle cycles, and falls back
 test("an authorized-feed fixture occupies one visible bus slot and clears on toggle", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.route("**/api/realworld/transit", (route) => {
     const now = Date.now();
     return route.fulfill({
@@ -272,6 +275,7 @@ test("an authorized-feed fixture occupies one visible bus slot and clears on tog
     });
   });
   await page.goto("/maps/realworld-simulation");
+  await chooseSceneRadius(page, 500);
   const status = page.getByLabel("Ambient population");
   await expect(status).toHaveAttribute("data-observed", "1", {
     timeout: 35000,

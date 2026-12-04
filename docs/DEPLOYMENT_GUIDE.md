@@ -1,6 +1,6 @@
 # Run GeoData Engine and MapDiff AI with SherpAI
 
-Use the existing SherpAI Next.js workspace and PostgreSQL database. GeoData runs its ingest transforms in PySpark and requires JDK 17 or 21. Both Python services run only on local loopback for this setup. Open the app at [localhost:3000](http://127.0.0.1:3000) and choose GeoData Engine or MapDiff AI in Workspaces.
+Use the existing SherpAI Next.js workspace and PostgreSQL database. GeoData runs its ingest transforms in PySpark and requires JDK 17 or 21. Both Python services run only on local loopback for this setup. Open the app at [localhost:3000](http://127.0.0.1:3000) and find GeoData Engine or MapDiff AI under **Mapping (BETA)** in Workspaces.
 
 ## Use the integrated local launcher
 
@@ -61,7 +61,7 @@ npm run dev
 
 For a production-mode local check, run `npm run build` and `npm run start --workspace=@sherpai/web -- --hostname 127.0.0.1 --port 3000`. The two private services must be running for the mapping tools. The existing companion tools continue to use their usual launch commands.
 
-1. Import both [historical GeoData samples](GEODATA_ENGINE.md#ingest-both-historical-samples). View their counts, sources and quality in GeoData.
+1. Import both [historical GeoData samples](GEODATA_ENGINE.md#ingest-both-historical-samples). View their sources in **Dataset catalog** and validation results in **Runs & quality**. Open **Advanced options** when the source has a specific license, CRS, or declared coverage.
 2. Generate [an annotated crosswalk example](ML_TRAINING_GUIDE.md#inspect-and-replay-an-annotated-crosswalk) and import its map and observation JSON requests into GeoData using the documented API. Those request files wrap their source geometries with coverage and provenance.
 3. Open MapDiff AI, select the corresponding map and observation, and run a comparison. Toggle Original map, Observation, Detected changes and Combined. Select a proposal to inspect the evidence.
 4. Accept or reject the proposal. Acceptance returns a new map version. Open the published version in Driving Simulation to view the overlay. If a simulator scene is open at another location, click **Center on overlay**.

@@ -2,18 +2,18 @@
 
 SherpAI is a founder-led geospatial and energy-data studio. **This repository is the entire product**: the public website, map and simulation shell, and six companion tools under `products/`. Nothing else must be cloned, linked, or checked out beside this repo for local development or deployment.
 
-The public site presents project methods and sources and a synthetic footprint review workflow. The authenticated product is a separate milestone.
+The site presents project methods and sources and a synthetic footprint review example. Sign in to open the maps, simulations, property explorer, and analysis workspaces included in this repository.
 
 ## Documentation
 
 - [User guide](docs/USER_GUIDE.md) explains the whole app for people using it.
-- [System design](docs/SYSTEM_DESIGN.md) explains the repository for people changing it.
+- [System design](docs/SYSTEM_DESIGN.md) explains the architecture. The [developer guide](docs/DEVELOPER_GUIDE.md) covers local checks, configuration, and release setup.
 
 Folder entry points: [apps/](apps/README.md), [apps/web](apps/web/README.md), [packages/](packages/README.md), [products/](products/README.md).
 
 ## Start the website
 
-Requirements: Node.js 22 or newer and npm. This checkout uses npm workspaces for its verified build; the repository also retains the requested pnpm workspace and Turborepo configuration, but a `pnpm-lock.yaml` could not be generated because package-registry access was unavailable during setup.
+Requirements are Node.js 22.13 or newer and npm. The checked-in npm lockfile is the one used by CI and the verified build.
 
 ```sh
 npm ci
@@ -22,7 +22,7 @@ npm run dev
 
 Run these commands from the repository root. Open [http://localhost:3000](http://localhost:3000) for SherpAI and all six companion tools. The development command opens one HTTP port. It serves the tool pages on the same address and connects to their APIs through private Unix sockets. Use `npm run dev -- --port 3001` to choose a different port. Build with `npm run build`.
 
-The Workspaces menu also includes [GeoData Engine](docs/GEODATA_ENGINE.md), [MapDiff AI](docs/MAPDIFF_AI.md), and [Real Estate](docs/real-estate/README_REAL_ESTATE.md). Follow the [one-time local setup](docs/DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to enable the PySpark pipeline and trained MapDiff model through the same `npm run dev` command.
+The Workspaces menu includes [Real Estate](docs/real-estate/README_REAL_ESTATE.md) under **Geography**, and [GeoData Engine](docs/GEODATA_ENGINE.md) and [MapDiff AI](docs/MAPDIFF_AI.md) under **Mapping (BETA)**. Follow the [one-time local setup](docs/DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to enable the PySpark pipeline and trained MapDiff model through the same `npm run dev` command.
 
 ## Run the map database on this laptop
 
@@ -45,7 +45,7 @@ The companion apps live under `products/`. Their links open at `/tools/<project>
 | NDC                    | [ndc-data-explorer](products/ndc-data-explorer) | `http://127.0.0.1:8086/emissions-map` | `ndc`    |
 | Autonomy Roadmate      | [autonomy-roadmate](products/autonomy-roadmate) | `http://127.0.0.1:8185/`         | `roadmate`    |
 
-Complete the companion setup guides to install each tool’s frontend and backend dependencies. Use `npm run dev --workspace=@sherpai/web` to run the main site alone, or use the companion launcher for standalone development.
+Complete the companion setup guides to install each tool’s frontend and backend dependencies. Use `npm run dev:site --workspace=@sherpai/web` to run Next.js alone, or use the companion launcher for standalone development.
 
 ```sh
 npm run dev:companions -- a2 satellite thermal traffic
@@ -55,7 +55,7 @@ npm run dev:ndc
 
 Traffic’s Geocoded Database uses `MONGO_URL`, a running local MongoDB instance, or an existing Homebrew MongoDB data directory. The dev launcher starts the Homebrew database on a private socket when needed. Set `TRAFFIC_MONGO_DB_PATH` to use a different existing data directory. A2 uses its own private PostGIS socket.
 
-Additional model checkpoints, datasets outside the source trees, local database files, and credentials are runtime inputs. For CV Scan Street View, supply `GOOGLE_STREET_VIEW_API_KEY` in the launch environment. For A2 SAM 3 and ThermalPredict, configure model checkpoints as described in the respective setup guides. A workspace shows a recovery message if its local service is unavailable. Hosted overrides must permit embedding by the SherpAI origin for the workspace view. See [the web environment example](apps/web/.env.example) for those URLs and [the local verification notes](docs/PROGRESS.md) for coverage.
+Additional model checkpoints, datasets outside the source trees, local database files, and credentials are runtime inputs. For live CV Scan Street View imagery, supply `GOOGLE_STREET_VIEW_API_KEY` in the launch environment. The root launcher preloads one shared SAM 3 worker for A2 and CV Scan from the snapshot configured in the [A2 setup guide](products/a2-footprints/README.md#model-service). The [ThermalPredict setup guide](products/thermalpredict-ai/README.md) covers its separate model. Hosted overrides must permit embedding by the SherpAI origin. See [the web environment example](apps/web/.env.example) for those URLs.
 
 ## Repository map
 

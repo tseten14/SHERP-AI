@@ -143,6 +143,10 @@ npm run dev
 
 Open **http://localhost:8080**.
 
+### Running SAM 3 inside SherpAI
+
+Start `npm run dev` at the SherpAI repository root. The launcher preloads the [local SAM 3 snapshot](../a2-footprints/README.md#model-service) once for both this workspace and A2. Check `/local-tools/cv-scan-satellite/api/health` from a signed-in session for the model's loaded state. Street-level screenshots can be uploaded directly in **Facade Mapper**. A Google key is used for live Street View imagery.
+
 ### Root npm scripts
 
 | Script | Effect |

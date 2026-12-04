@@ -16,6 +16,8 @@ Six first-party companion applications in `products/`. Each has its own frontend
 | `ndc-data-explorer` | [ndc-data-explorer](./ndc-data-explorer/) | Uganda NDC emissions / policy explorer | [ndc-data-explorer/README.md](./ndc-data-explorer/README.md) |
 | `autonomy-roadmate` | [autonomy-roadmate](./autonomy-roadmate/) | Route comparison and roadway data quality | [autonomy-roadmate/README.md](./autonomy-roadmate/README.md) |
 
+The [GeoData Engine](../docs/GEODATA_ENGINE.md) and [MapDiff AI](../docs/MAPDIFF_AI.md) Python services also live here. SherpAI renders their workspaces directly, and the [Mapping deployment guide](../docs/DEPLOYMENT_GUIDE.md) covers their shared gateway and local runtime.
+
 ## Typical layout inside a product
 
 Most companions follow a similar shape (names vary):

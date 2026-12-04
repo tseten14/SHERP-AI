@@ -799,6 +799,7 @@ function SimulationDesk({
         data-ready={!!world}
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
+        data-scene-radius={world?.radius}
       />
       <PlaceLabels
         labels={overlays && labelsOn ? labels : []}

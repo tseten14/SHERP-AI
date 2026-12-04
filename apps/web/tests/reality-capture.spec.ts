@@ -1,3 +1,4 @@
+import { chooseSceneRadius } from "./fixtures/scene-radius";
 import roofRecords from "../src/features/realworld/landmark-survey.json";
 import { Physics } from "../src/features/realworld/physics";
 import { area } from "../src/features/realworld/roof";
@@ -193,9 +194,10 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
   await page.addInitScript(() =>
     localStorage.setItem("sherpai.realworld.graphics", "Balanced"),
   );
-  const asset = "**/realworld/capture/naip.webp";
+  const asset = /\/realworld\/capture\/naip\.webp(?:\?|$)/;
   await page.route(asset, (r) => r.abort());
   await page.goto("/maps/realworld-simulation");
+  await chooseSceneRadius(page, 500);
   const world = page.locator(".rw-world[data-ready=true]");
   await expect(world).toBeVisible({ timeout: 30000 });
   const quality = page.getByLabel("Rendering profile");
@@ -206,7 +208,7 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
   for (let attempt = 0; attempt < 3; attempt++) {
     await Promise.all([
       page.waitForEvent("requestfailed", (request) =>
-        request.url().endsWith("/realworld/capture/naip.webp"),
+        asset.test(request.url()),
       ),
       quality.selectOption("Reality View"),
     ]);

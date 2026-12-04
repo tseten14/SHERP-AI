@@ -2,11 +2,11 @@
 
 The website lives in `apps/web` and builds with npm workspaces and the Next.js App Router. It serves the account screens, signed-in workspaces, project gallery, and browser simulations.
 
-**Navigate the tree:** [CODEMAP.md](CODEMAP.md) (routes → files), [apps/web/README.md](../apps/web/README.md) (web layout), [products/README.md](../products/README.md) (companions).
+Start with the [in-app system guide](SYSTEM_DESIGN.md) for service and data ownership, the [code map](CODEMAP.md) for entry points, and the [product guides](../products/README.md) for optional runtimes.
 
 ## Run and verify
 
-Use Node.js 22 or newer. From the repository root:
+Use Node.js 22.13 or newer. From the repository root:
 
 ```sh
 npm ci
@@ -18,6 +18,10 @@ npm run test:e2e
 ```
 
 Run the check commands independently of the dev server. Playwright starts the production build on loopback port 3001 and runs headless Chromium. Install it with `npx playwright install chromium`. For local checks, set `INQUIRY_MODE=test`, `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD`, `SHERPAI_GATE_SECRET`, and a scratch `SHERPAI_ACCOUNTS_DB` before building and running the tests. Build with `NEXT_PUBLIC_ANALYSIS_TOOLS=1` to include the companion directory checks. CI generates temporary gate credentials and uses a scratch account database.
+
+Follow the [Mapping setup](DEPLOYMENT_GUIDE.md) to start PySpark, PostGIS, and the trained MapDiff model. Set the two mapping fixture directories described in [System design](SYSTEM_DESIGN.md#verification-and-maintenance) to exercise publication and the Driving Simulation handoff. Run the mounted CV capture test separately against the integrated launcher. The Next.js production test server does not mount local Vite companion tools.
+
+Run each companion's own suite from its product directory. Follow the [A2 instructions](../products/a2-footprints/README.md#tests-and-documentation-maintenance) for its disposable database, the [GeoData runner](GEODATA_ENGINE.md#storage-and-verification) for PySpark and the restricted runtime role, and the [Real Estate checklist](real-estate/TEST_REPORT.md) for synthetic provider fixtures and enquiry storage.
 
 To start the production build on loopback and make screenshots:
 
@@ -38,8 +42,8 @@ Keep test mode on loopback. In that mode, `reviewer@example.test` exercises acce
 
 - The Three.js renderer, worker, fixed-step explorer loop, and route planner live in `src/features/realworld/`. [Driving architecture](architecture/REALWORLD_SIMULATION.md) covers worker handoffs, rendering profiles and route costing.
 - The [Blender asset guide](realworld-blender/README.md) covers street furniture, surface textures, export budgets, matched camera captures and measurements.
-- The default drive starts at Munger and selects Hadley as the destination. Balanced is the default rendering profile. Performance is the label for the persisted `Low` profile. The worker skips yellow pavement centerline generation for this workspace. The minimap draws the selected route, and the route planner displays maneuver instructions.
-- Truck routing applies the semitrailer profile through `src/lib/map-route-costing.ts` and the Valhalla route proxy. Use `truck-routing.spec.ts`, `realworld.spec.ts`, and `realworld-motion.spec.ts` when changing route choices, streaming, braking or contact behavior.
+- The default drive starts at Munger and selects Hadley as the destination with a 2 km scene radius. Balanced is the default rendering profile. Drag changes the camera angle without changing the driver input, route, or playback. Performance is the label for the persisted `Low` profile. The worker skips yellow pavement centerline generation for this workspace. The minimap draws the selected route, and the route planner displays maneuver instructions.
+- Truck routing applies the semitrailer profile through `src/lib/map-route-costing.ts` and the Valhalla route proxy. Use `truck-routing.spec.ts`, `realworld.spec.ts`, and `realworld-motion.spec.ts` when changing route choices, streaming, braking or contact behavior. The [asset guide](architecture/TRIPO_ASSETS.md) describes the bundled Blender and Higgsfield finishes, which render without service credentials.
 - The [Testbed Milestone 0 audit](testbed/00-audit.md) records the simulation clock, lead actor, track export, map evidence and the proposed separation needed for a repeatable runner.
 
 ## Publication and content
@@ -47,7 +51,7 @@ Keep test mode on loopback. In that mode, `reviewer@example.test` exercises acce
 - Update titles, canonical slugs, publication flags, summaries and statuses in `packages/content/src/index.ts`. The work index, case route, case image, featured work, audience recommendations and sitemap use that registry. Record aliases as permanent redirects in `apps/web/next.config.ts`.
 - Case methods and sources live in `apps/web/src/lib/case-studies.ts`. See the [evidence register](WEBSITE_EVIDENCE.md) for rights and data boundaries. The demo fixture is versioned in `apps/web/src/lib/footprint-sample.ts`. The fixture ships with original drawing coordinates and never fetches tiles or a project layer.
 - The platform preview and draft terms are marked noindex and omitted from the sitemap.
-- Keep CSS tokens and the token JSON aligned. The release uses a single light theme and local system fonts. The homepage atlas uses a responsive generated illustration and original map geometry. Native radio controls switch the view; CSS provides brief motion and honors reduced-motion settings. Interactive review decisions load only on the platform route.
+- Keep CSS tokens and the token JSON aligned. Use the shared light and dark themes and local fonts. Check workspace controls, labels, focus, and map dimensions at desktop and phone widths. [Frontend foundations](FRONTEND_DESIGN_SYSTEM.md)
 - At build time, set `NEXT_PUBLIC_SITE_URL` to the approved HTTPS origin and `SITE_INDEXABLE=true` only for production. Vercel preview builds are forced to noindex, and other review builds should leave indexing disabled. Allow crawlers to read noindex tags. Protect private previews with hosting access controls.
 
 ## Inquiry delivery

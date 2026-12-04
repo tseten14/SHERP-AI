@@ -1,6 +1,6 @@
 # Using SherpAI
 
-SherpAI brings together an Ann Arbor map, two simulations, and tools for reviewing imagery, transportation, and emissions data. After signing in, use **Workspaces** to move between tools in the same browser window. Use **Settings** to find this guide or check your session.
+SherpAI brings together an Ann Arbor map, two simulations, a real estate explorer, and tools for reviewing maps, imagery, transportation, and emissions data. After signing in, use **Workspaces** to move between tools in the same browser window. Use **Settings** to find this guide or check your session.
 
 ## How the site is organized
 
@@ -12,13 +12,16 @@ SherpAI brings together an Ann Arbor map, two simulations, and tools for reviewi
 | [Navigate](/map?mode=navigate) | Choose two locations and preview a route on the map. |
 | [Driving Simulation](/maps/realworld-simulation) | Follow a route in a street-level reconstruction of Ann Arbor. |
 | [World Simulation](/maps/gaming-simulation) | Explore a larger interactive world in a separate simulation. |
+| [Real Estate](/maps/real-estate) | Look up Ann Arbor addresses, buildings, and parcels. |
+| [GeoData Engine](/tools/geodata-engine) | Import geospatial files and inspect dataset sources, validation results, and map versions. |
+| [MapDiff AI](/tools/mapdiff-ai) | Compare a map with a survey and review suggested changes before publication. |
 | [Settings](/settings) | View the signed-in account, sign out, or open the user and developer guides. |
 
 The main site includes the maps and simulations. Analysis tools open inside the workspace and depend on services configured for that installation. The **Workspaces** menu shows what is available to you.
 
 ## Access and accounts
 
-- **Sign in** with your SherpAI username and password. Use **Create an account** to register on this installation. Use the password control to check what you typed before submitting.
+- **Sign in** with your SherpAI username and password. Use **Create an account** when this installation offers public registration. Use the password control to check what you typed before submitting.
 - **Settings** shows your username and when the current session expires. **Sign out** returns you to sign-in. Opening a protected page while signed out takes you back to that page after you sign in.
 - Export work you need to keep using the controls in the workspace. Open tabs and map positions are useful while you work and can reset when you reload.
 
@@ -36,8 +39,8 @@ Building heights can come from surveys, mapped tags, or estimates. Read the sour
 
 1. Leave those endpoints in place for a first drive, or use the route planner to search for different places.
 2. Choose a **Car** or **Truck**, select **Calculate route**, then **Start route**.
-3. Switch cameras with the control next to the speed readout. Pause, move the progress slider, or select **Restart** to revisit part of the route.
-4. Open **Traffic & Pedestrians** to change how busy the scene is. **Balanced** is the default rendering profile. The simulator remembers your selection when you choose another profile.
+3. Drag across the scene to look around during the drive. The vehicle continues along its route. Use the control next to the speed readout to change camera presets, or select **Recenter** to restore the preset's angle.
+4. Pause, move the progress slider, or select **Restart** to revisit part of the route. Open **Traffic & Pedestrians** to change how busy the scene is. The defaults are **Balanced** rendering and a **2 km** scene radius. If your device struggles, try a smaller radius or the **Performance** profile.
 
 The minimap shows your selected route, and the route planner shows upcoming turns. Pavement details such as stop bars and crossing markings appear where supported by the mapped features. In **Truck**, the planner uses a loaded semitrailer and mapped access, clearance and weight limits. It may end on a nearby road if the destination cannot be reached by the truck. Check the route note for the remaining distance.
 
@@ -51,22 +54,37 @@ Roads and terrain come from mapped data. The app reconstructs the street scene w
 
 Open [World Simulation](/maps/gaming-simulation) for a larger interactive scene with its own controls. Use Driving Simulation for the Ann Arbor route planner and its detailed local inventory.
 
+## Ann Arbor Real Estate Explorer
+
+Open [Real Estate](/maps/real-estate) and search an address or select a point, building, or parcel on the map. Use the property information panel to see the city record, nearby features, and available source details. Switch between 2D, 3D, property orbit, and aerial views. Building height appears in 3D where the city supplies it.
+
+Sale and rental listings, history, and enquiries depend on the data and settings available to the installation. Use the displayed source and date to judge what a record covers. For a valuation, boundary, or property decision, verify the record with the appropriate city office or provider.
+
+## Mapping (BETA)
+
+1. Open [GeoData Engine](/tools/geodata-engine). With operator access, use **New ingestion** to choose a map version or an observation, add a GeoJSON or spatial CSV file, and identify the source. Open **Advanced options** for details such as coverage, license, and coordinate reference system. Select **Validate and ingest**.
+2. Check **Runs & quality** for validation findings and **Dataset catalog** for the source details. Use **Version** and **Compare with** to inspect a map revision. Use **City details** to show extra city context on the preview.
+3. Open [MapDiff AI](/tools/mapdiff-ai), select a map version and a survey observation, then run a comparison. Review the original, observation, and proposed changes together. An operator must accept a proposal to publish an updated map version.
+4. From the published version, select **Open in Driving Simulation** to view it in the scene. Use **Center on overlay** if the simulation is open elsewhere.
+
+MapDiff currently compares aligned map features such as crosswalks and lane boundaries. Review suggested edits against the source before accepting them. If a mapping service is unavailable, use **Retry connection** in GeoData or contact the installation owner.
+
 ## Analysis tools
 
 | Tool | What to do with the result |
 | --- | --- |
 | **A2 Building Footprints** | Scan a square on satellite imagery and review the candidate outlines before adding them to a trusted layer. |
-| **CV Scan Satellite** | Inspect imagery or use a screenshot to align what the detector found. Verify candidate detections against the source image. |
+| **CV Scan Satellite** | Open **Facade Mapper**, select **Entrances** and **SAM 3**, then upload a street-level photo or screenshot. Check the boxes against the image. Use **Buildings** for satellite scans and **Venues** for the location finder. |
 | **ThermalPredict AI** | Explore a model-estimated heat pattern from a color photo. Use a thermal measurement when an actual temperature is needed. |
 | **Traffic GeoAI** | Explore traffic-related locations. Contact search depends on the database configured for the tool. |
 | **3D Emission Map** | Choose a country and year to explore Climate TRACE greenhouse-gas estimates. Bubble size reflects estimated emissions and color shows the sector. Some records describe a larger area and appear at a representative point. |
 | **Autonomy Roadmate** | Compare routes and inspect the available road information before choosing a path. |
 
-The emissions map includes the United States, Canada, Mexico, Uganda, and Nepal. Read the displayed totals as estimates for the records served on the map. For citation or comparison, check the geography, year, units, source, and any sampling or coverage message.
+The emissions map includes the United States, Canada, Mexico, Uganda, and Nepal. Choose **United States**, then use **U.S. state** or click a state outline on the map. All 50 states are listed. Select a year to see the available Climate TRACE estimate. The statewide inventory gives the estimate for the whole state, while the map displays geolocated records. Check the geography, year, units, and coverage before comparing or citing a result.
 
 ## If something fails to load
 
 - For an empty map, check the selected layers and whether the location is in the supported area. Refresh after a tile or connection error.
-- For a missing emissions result, check the country and year and select **Retry**.
+- For a missing emissions result, check the country, state, and year, then select **Retry** if shown.
 - If an analysis tool stays on its startup screen, try **Retry tool** when available. The installation owner can check its companion service.
 - When reporting a problem, include the workspace, location, and the message shown. For analysis results, also include the date or year and the source label.

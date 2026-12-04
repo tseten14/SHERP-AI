@@ -50,6 +50,7 @@ export class RealityCapture {
   private readonly normalAmount = { value: 0 };
   private readonly photo = { value: null as THREE.Texture | null };
   private readonly normals = { value: null as THREE.Texture | null };
+  private readonly retries = { imagery: 0, slope: 0 };
   private state: { imagery: LoadState; slope: LoadState; canopy: LoadState } = {
     imagery: "idle",
     slope: "idle",
@@ -172,8 +173,11 @@ export class RealityCapture {
     else this.clearCanopy();
   }
   private allowRetry() {
-    for (const key of ["imagery", "slope"] as const)
-      if (this.state[key] === "unavailable") this.state[key] = "idle";
+    for (const key of ["imagery", "slope"] as const) {
+      if (this.state[key] !== "unavailable") continue;
+      this.state[key] = "idle";
+      this.retries[key]++;
+    }
   }
   private updateSurface() {
     const active =
@@ -190,8 +194,9 @@ export class RealityCapture {
     ] as const) {
       if (this.state[key] !== "idle") continue;
       this.state[key] = "loading";
+      const retry = this.retries[key];
       const texture = loader.load(
-        "/realworld/capture/" + name,
+        "/realworld/capture/" + name + (retry ? `?retry=${retry}` : ""),
         (loaded) => {
           if (this.closed) {
             loaded.dispose();
@@ -206,6 +211,7 @@ export class RealityCapture {
         () => {
           this.state[key] = "unavailable";
           texture.dispose();
+          if (!this.closed) this.redraw();
         },
       );
       if (slot === this.photo) Object.assign(texture, { colorSpace: "srgb" });

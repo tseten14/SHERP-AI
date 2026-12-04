@@ -10,6 +10,8 @@ The implementation reports below are historical checkpoints. They include former
 
 Run `npm run dev:local` from the repository root to use a local PostGIS instance, or `npm run dev` for the bundled Ann Arbor archive when `MAP_DATABASE_URL` is unset. Sign in and open [Driving Simulation](http://localhost:3000/maps/realworld-simulation). Terrain, worldwide search, out-of-area vector tiles and routing can use online providers. The archive itself requires no database setup.
 
+The default scene radius is 2 km with the Balanced rendering profile. Drag over the scene to adjust the camera during playback and select **Recenter** to return to the preset view. Pointer camera input does not steer the vehicle. The [asset guide](architecture/TRIPO_ASSETS.md) describes the bundled Blender and Higgsfield finishes.
+
 Choose **Calculate route** and **Start route** to try the default Munger-to-Hadley drive. Use **Data & performance** to inspect the active source, height coverage and frame timing.
 
 ## Relationship to the original map

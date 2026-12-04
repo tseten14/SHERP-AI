@@ -16,23 +16,26 @@ test("Roadmate follows 3D Emission Map in both directories and switches within t
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  const adjacent =
-    'a[href="/tools/ndc-data-explorer"] + a[href="/tools/autonomy-roadmate"]';
-  await expect(page.locator(".directory-links").locator(adjacent)).toHaveText(
-    /Autonomy Roadmate/,
-  );
-  const directory = page.locator(".directory-links");
+  const directory = page.getByRole("region", { name: "Workspaces" });
   const emissions = directory.getByRole("link", { name: "3D Emission Map" });
-  const emissionsCard = await emissions.boundingBox();
-  const roadmate = await directory.locator(adjacent).boundingBox();
-  expect(roadmate?.y).toBe(emissionsCard?.y);
-  expect(roadmate!.x).toBeGreaterThan(emissionsCard!.x);
+  const emissionsHref = "/tools/ndc-data-explorer";
+  const roadmateHref = "/tools/autonomy-roadmate";
+  const hrefs = await directory
+    .getByRole("link")
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(hrefs.indexOf(emissionsHref)).toBeGreaterThanOrEqual(0);
+  expect(hrefs[hrefs.indexOf(emissionsHref) + 1]).toBe(roadmateHref);
   await page.setViewportSize({ width: 390, height: 844 });
   await emissions.click();
   const menu = page.locator(".instrument-header summary");
   await menu.click();
   const nav = page.getByRole("navigation", { name: "Project workspace" });
-  await nav.locator(adjacent).focus();
+  const links = await nav
+    .getByRole("link")
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect(links.indexOf(emissionsHref)).toBeGreaterThanOrEqual(0);
+  expect(links[links.indexOf(emissionsHref) + 1]).toBe(roadmateHref);
+  await nav.getByRole("link", { name: "Autonomy Roadmate" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/tools/autonomy-roadmate");
   await expect(

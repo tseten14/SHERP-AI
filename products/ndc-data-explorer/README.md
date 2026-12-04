@@ -65,7 +65,9 @@ SKIP_DEV_VERIFY=true npm run dev
 - **App:** http://localhost:8080  
 - **API:** http://localhost:8787 (proxied as `/api` from Vite in dev)
 
-No account is required to browse. Pick a country, choose a role from the top bar, and explore. **Home** (`/`) is the landing page; **Emissions Map** (`/map`) and **Dashboard** (`/dashboard`) are primary analysis screens.
+No account is required to browse the standalone explorer. SherpAI users sign in to open its workspace. **Home** (`/`) is the landing page. **Emissions Map** (`/map`) and **Dashboard** (`/dashboard`) are primary analysis screens.
+
+On the 3D Emission Map, choose **United States** and select a state from the menu or map. The menu covers all 50 states. The **Statewide net emissions** figure uses the separate Climate TRACE inventory, while map bubbles represent geolocated sources. The backend exposes mapped records at `/api/v1/emissions/map` and the statewide figure at `/api/v1/emissions/map/state-inventory`, with the state ID as `gadm_id` and the selected `year`. When data is missing, preserve the unavailable state.
 
 ## Navigation
 

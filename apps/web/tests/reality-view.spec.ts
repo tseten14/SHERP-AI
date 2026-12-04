@@ -1,3 +1,4 @@
+import { chooseSceneRadius } from "./fixtures/scene-radius";
 import { test, expect, type Page } from "@playwright/test";
 
 async function showAerialImagery(page: Page) {
@@ -18,6 +19,7 @@ test("Reality View layers historic survey data over the same drive and can hide 
       errors.push(m.text());
   });
   await page.goto("/maps/realworld-simulation");
+  await chooseSceneRadius(page, 500);
   const canvas = page.locator(".rw-world[data-ready=true]");
   await canvas.waitFor({ timeout: 35000 });
   const coordinate = await canvas.getAttribute("data-scene-center");
@@ -50,6 +52,7 @@ test("Reality View layers historic survey data over the same drive and can hide 
   await profile.selectOption("Low");
   await expect(canvas).toHaveAttribute("data-scene-center", coordinate!);
   await page.reload();
+  await chooseSceneRadius(page, 500);
   await expect(profile).toHaveValue("Low");
   expect(errors).toEqual([]);
 });
@@ -60,6 +63,7 @@ test("a missing aerial capture keeps the viewport drivable", async ({
   test.setTimeout(60000);
   await page.route("**/capture/naip.webp", (r) => r.abort());
   await page.goto("/maps/realworld-simulation");
+  await chooseSceneRadius(page, 500);
   const canvas = page.locator(".rw-world[data-ready=true]");
   await canvas.waitFor({ timeout: 35000 });
   await page
@@ -69,6 +73,8 @@ test("a missing aerial capture keeps the viewport drivable", async ({
   await expect(canvas).toHaveAttribute("data-capture-image", "unavailable", {
     timeout: 15000,
   });
-  await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeEnabled();
+  await expect(
+    page.getByRole("combobox", { name: "Player vehicle" }),
+  ).toBeEnabled();
   await expect(page.locator(".rw-shell [role=alert]")).toHaveCount(0);
 });

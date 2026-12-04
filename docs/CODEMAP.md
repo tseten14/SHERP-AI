@@ -23,14 +23,14 @@ SherpAI/
 │   ├── web/          # Public Next.js site (main entry for most contributors)
 │   └── app/          # Future authenticated product shell (placeholder)
 ├── packages/         # Shared libraries consumed by apps/web and companions
-├── products/         # Five standalone tool codebases (Vite/React/Python/Node)
+├── products/         # Six companion apps plus the GeoData and MapDiff services
 ├── data-pipeline/    # Ann Arbor PostGIS import, height pilot, local DB launcher
 ├── scripts/          # Root dev server and standalone launchers
 ├── docs/             # Architecture, plans, evidence, deep dives
 └── research/         # Public-source captures (not runtime code)
 ```
 
-**Intentional split:** `apps/web` is the marketing site, map, and workspace **shell**. Heavy product UIs live in `products/` and load in iframes at `/tools/<id>`. That keeps each tool’s build, backends, and ports independent.
+`apps/web` hosts the website and native map, simulation, Mapping, and Real Estate workspaces. Companion UIs live in `products/` and load in iframes. GeoData and MapDiff backends also live in `products/` and use the native frontend.
 
 ## Public routes → code
 
@@ -44,6 +44,9 @@ SherpAI/
 | `/map` | Ann Arbor MapLibre experience | `app/map/page.tsx`, `components/navigation/*` |
 | `/maps/realworld-simulation` | Ann Arbor Driving Simulation | `app/maps/realworld-simulation/`, `features/realworld/*` |
 | `/maps/gaming-simulation` | Separate World Simulation | `app/(workspace)/maps/gaming-simulation/`, `public/gaming-simulation/` |
+| `/maps/real-estate` | Ann Arbor public property records and optional listings | `features/real-estate/`, `lib/real-estate/`, `app/api/real-estate/` |
+| `/tools/geodata-engine` | PySpark ingestion, validation, and map versions | `features/mapping/geodata-workspace.tsx`, `products/geodata-engine/` |
+| `/tools/mapdiff-ai` | Trained vector comparison and proposal review | `features/mapping/mapdiff-workspace.tsx`, `products/mapdiff-ai/` |
 | `/tools/[tool]` | Companion workspace (iframe) | `app/tools/[tool]/page.tsx`, `lib/companion-apps.ts` |
 
 ### Map API routes (`apps/web/src/app/api/map/`)
@@ -91,6 +94,7 @@ Map-specific scripts and bundled data:
 | ThermalPredict AI | `products/thermalpredict-ai/` | `:8183` | FastAPI `:8101` |
 | Traffic GeoAI | `products/traffic-geoai/` | `:8184` | Node API + MongoDB |
 | NDC Data Explorer | `products/ndc-data-explorer/` | `:8086` | API `:8789` |
+| Autonomy Roadmate | `products/autonomy-roadmate/` | `:8185` | Roadway and route services |
 
 Registration for the workspace shell: `apps/web/src/lib/companion-apps.ts`.  
 Root `npm run dev` serves all tools on port 3000 via `scripts/dev-server.mjs`. The ports above are for the standalone launcher, `scripts/dev-companions.mjs`.
@@ -110,7 +114,7 @@ Details: [packages/README.md](../packages/README.md).
 
 ## Local development topology
 
-`npm run dev` from the repository root, or from `apps/web`, starts the site, Explore Map, RealWorld, and the analysis tools on one local URL. `npm run dev:all` is the same command. The analysis apps are mounted at `/local-tools/…` and their APIs stay in that process. `npm run dev:site --workspace=@sherpai/web` starts only the Next.js site. `npm run dev:companions` can still launch one tool on its own port.
+`npm run dev` from the repository root, or from `apps/web`, starts the site, native workspaces, and companion tools at one browser address. `npm run dev:all` is the same command. The gateway mounts companion frontends under `/local-tools/…` and forwards their API calls to private workers. `scripts/dev-mapping.mjs` configures the separate loopback Mapping services. `npm run dev:site --workspace=@sherpai/web` starts only Next.js. `npm run dev:companions` can launch one tool on its own port.
 
 ## Tests and quality gates
 

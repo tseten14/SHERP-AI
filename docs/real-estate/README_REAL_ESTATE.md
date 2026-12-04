@@ -1,6 +1,6 @@
 # Ann Arbor Real Estate Explorer
 
-Open **Workspaces → Real Estate** after signing into SHERP-AI, or visit `/maps/real-estate`. Use the map, address search, or property type filters to find Ann Arbor public records. Select a point, building, or parcel to open the property view. Buildings extrude only when the city reports a usable average height. Use the map modes for 2D, 3D, property orbit, or the central Ann Arbor aerial image.
+After signing in, open **Real Estate** under **Geography** in **Workspaces**, or visit `/maps/real-estate`. Use the map, address search, or property type filters to find Ann Arbor public records. Select a point, building, or parcel to open the property view. Buildings extrude only when the city reports a usable average height. Use the map modes for 2D, 3D, property orbit, or the central Ann Arbor aerial image.
 
 ## Run locally
 

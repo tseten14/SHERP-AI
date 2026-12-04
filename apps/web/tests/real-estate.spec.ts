@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { issueGateToken } from "../src/lib/site-gate.mjs";
+import { randomUUID } from "node:crypto";
 import {
   filterRecords,
   initialFilters,
@@ -154,29 +154,41 @@ test("enquiry persistence limits a signed-in account to five accepted requests p
   const baseURL = new URL(
     (await request.get("/api/real-estate/properties")).url(),
   ).origin;
-  const token = await issueGateToken("estate_rate_qa");
   const client = await playwright.request.newContext({
     baseURL,
-    extraHTTPHeaders: { Origin: baseURL, Cookie: `sherpai_gate=${token}` },
+    storageState: { cookies: [], origins: [] },
+    extraHTTPHeaders: { Origin: baseURL },
   });
-  const data = {
-    propertyId: "a-101",
-    name: "QA Visitor",
-    email: "qa@example.com",
-    message: "Please send the authorized listing information.",
-    consent: true,
-  };
-  const responses = await Promise.all(
-    Array.from({ length: 6 }, () =>
-      client.post("/api/real-estate/enquiries", { data }),
-    ),
-  );
-  expect(responses.map((r) => r.status()).sort()).toEqual([
-    201, 201, 201, 201, 201, 429,
-  ]);
-  const body = await responses.find((r) => r.status() === 201)!.json();
-  expect(Object.keys(body)).toEqual(["id"]);
-  await client.dispose();
+  try {
+    const username = `estate_${randomUUID().replaceAll("-", "").slice(0, 18)}`;
+    const password = randomUUID();
+    const signup = await client.post("/api/signup", {
+      form: { username, password, confirm: password },
+      maxRedirects: 0,
+    });
+    expect(signup.status()).toBe(303);
+    expect(new URL(signup.headers().location).pathname).toBe("/");
+
+    const data = {
+      propertyId: "a-101",
+      name: "QA Visitor",
+      email: "qa@example.com",
+      message: "Please send the authorized listing information.",
+      consent: true,
+    };
+    const responses = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        client.post("/api/real-estate/enquiries", { data }),
+      ),
+    );
+    expect(responses.map((r) => r.status()).sort()).toEqual([
+      201, 201, 201, 201, 201, 429,
+    ]);
+    const body = await responses.find((r) => r.status() === 201)!.json();
+    expect(Object.keys(body)).toEqual(["id"]);
+  } finally {
+    await client.dispose();
+  }
 });
 
 test("workspace supports discovery, 3D, parcels, favorites, comparison, tours and enquiries", async ({
