@@ -98,6 +98,7 @@ test("Explore measures map selections and switches to the standalone driving sim
     .getByRole("link", { name: "Driving Simulation", exact: true })
     .click();
   await expect(page).toHaveURL(/\/maps\/realworld-simulation$/);
+  await page.getByText("Workspaces", { exact: true }).click();
   await page
     .getByRole("navigation", { name: "Project workspace" })
     .getByRole("link", { name: "Explore Map", exact: true })

@@ -5,9 +5,18 @@ import restrictions from "./turn-rules.json";
 import type { TurnRule } from "./ambient-lanes";
 import volumes from "./traffic-volumes.json";
 import { parseSpeedLimit } from "./population";
-import { drapeTriangle, walkFinish, type Paving } from "./ground-mesh";
+import {
+  drapeTriangle,
+  pavedContact,
+  walkFinish,
+  type Paving,
+} from "./ground-mesh";
 import { streetModel } from "./street-models";
-import { staticTripoSlot, tripoAsset, tripoRecipes, type TripoPlacement } from "./tripo-assets";
+import {
+  staticTripoSlot,
+  tripoAsset,
+  type TripoPlacement,
+} from "./tripo-assets";
 import { placeSigns } from "./place-signs";
 import { bridgeDeck, supportedDeckWidth } from "./bridge-decks";
 import { curbSections, pavedJunctions } from "./street-junctions";
@@ -21,7 +30,7 @@ import {
   isAngellPortico,
   angellPortico,
 } from "./campus-landmarks";
-import { Color, ShapeUtils, Vector2 } from "three";
+import { Color, Quaternion, ShapeUtils, Vector2, Vector3 } from "three";
 import {
   annArbor,
   clamp,
@@ -472,37 +481,66 @@ export function geometry(
     parking: 0,
   };
   const streetSeen = new Set<string>();
+  const covers: { layer: StreetLayer; at: number[] }[] = [];
   const modelPaint = new Map<string, Color>();
-  const addModel = (kind: string, layer: StreetLayer, at: number[], direction?: string) => {
+  const addModel = (
+    kind: string,
+    layer: StreetLayer,
+    at: number[],
+    direction?: string,
+    contact?: ReturnType<typeof pavedContact>,
+  ) => {
     const point = pos(at);
     if (!near(point)) return;
     const key = [kind, at[0].toFixed(5), at[1].toFixed(5)].join("/");
     if (streetSeen.has(key)) return;
     const [x, z] = point;
-    const slot = staticTripoSlot(kind);
+    const detail = staticTripoSlot(kind);
     const detailKey =
-      slot && [layer, slot, Math.floor(x / 48), Math.floor(z / 48)].join("/");
+      detail &&
+      [layer, detail.slot, Math.floor(x / 48), Math.floor(z / 48)].join("/");
     const batch = get(layer, point, detailKey);
-    const rendered = streetModel(kind, [x, yAt(x, z), z], (a, b, c, hex) => {
+    // Recess the body so the lid sits just above the local pavement plane.
+    const y = contact ? contact.height - 0.02 : yAt(x, z);
+    let onSurface: ((p: Point) => Point) | undefined;
+    if (contact) {
+      const tilt = new Quaternion().setFromUnitVectors(
+        new Vector3(0, 1, 0),
+        new Vector3(...contact.up).normalize(),
+      );
+      const origin = new Vector3(x, y, z);
+      onSurface = (p) =>
+        new Vector3(...p).sub(origin).applyQuaternion(tilt).add(origin).toArray();
+    }
+    const rendered = streetModel(kind, [x, y, z], (a, b, c, hex) => {
       let color = modelPaint.get(hex);
       if (!color) {
         color = new Color(hex);
         modelPaint.set(hex, color);
       }
-      tri(batch, a, b, c, color);
+      if (onSurface) tri(batch, onSurface(a), onSurface(b), onSurface(c), color);
+      else tri(batch, a, b, c, color);
     });
     if (rendered) {
-      if (slot && detailKey) {
-        const [width, height, depth] = tripoRecipes[slot].dimensions_m;
+      if (detail && detailKey) {
+        const {
+          slot,
+          dimensions: [width, height, depth],
+        } = detail;
         const bearing = direction?.trim() ? Number(direction) : NaN;
-        const orient = slot === "stop" || slot === "bench" || slot === "bus_stop";
+        const orient =
+          slot === "stop" ||
+          slot === "bench" ||
+          slot === "bus_stop" ||
+          slot === "parking_meter";
         const yaw =
           orient && Number.isFinite(bearing)
             ? Math.PI - (bearing * Math.PI) / 180
             : slot === "stop" ? Math.PI : 0;
         (tripo[detailKey] ??= []).push({
-          slot, layer, x, z, y: yAt(x, z),
+          slot, layer, x, z, y,
           dimensions: [width, height, depth], yaw,
+          ...(contact && { up: contact.up }),
         });
       }
       streetSeen.add(key);
@@ -532,8 +570,11 @@ export function geometry(
         detailLayer &&
         detailLayer !== "barriers" &&
         detailLayer !== "parking"
-      )
-        addModel(cls, detailLayer, shape.coordinates, tags.direction);
+      ) {
+        if (cls === "manhole")
+          covers.push({ layer: detailLayer, at: shape.coordinates });
+        else addModel(cls, detailLayer, shape.coordinates, tags.direction);
+      }
       continue;
     }
     if (shape.type === "LineString" || shape.type === "MultiLineString") {
@@ -1342,6 +1383,29 @@ export function geometry(
       0,
       junctionSurface,
     );
+  if (covers.length) {
+    const paved = new Set<Kind>([
+      "road",
+      "concrete",
+      "pavers",
+      "brick-paving",
+      "gravel",
+      "path",
+    ]);
+    const surfaces = [...batches.values()]
+      .filter(({ kind }) => paved.has(kind))
+      .map(({ data }) => data.position);
+    for (const { layer, at } of covers) {
+      const point = pos(at);
+      addModel(
+        "manhole",
+        layer,
+        at,
+        undefined,
+        pavedContact(point, yAt(...point), surfaces),
+      );
+    }
+  }
   const places = scenePlaces(features, project.toLocal, yAt, radius);
   const meshes: MeshData[] = [];
   for (const { kind, data, detailKey } of batches.values()) {

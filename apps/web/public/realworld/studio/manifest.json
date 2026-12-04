@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "source": "apps/web/scripts/blender/build_street_studio.py",
+  "blender_version": "4.5.17 LTS",
+  "assets": {
+    "bench": {
+      "file": "bench-083a7b3608ef77e74bf6.glb",
+      "bytes": 30640,
+      "triangles": 612,
+      "primitives": 2,
+      "sha256": "083a7b3608ef77e74bf6de0483e405a760ed571bc0f578034136b557e456dd3b",
+      "dimensions_m": [
+        1.72,
+        0.94,
+        0.6
+      ],
+      "mesh_dimensions_m": [
+        1.72,
+        0.9449,
+        0.5733
+      ]
+    },
+    "fire_hydrant": {
+      "file": "fire_hydrant-e84fc87d5c342797771f.glb",
+      "bytes": 23420,
+      "triangles": 648,
+      "primitives": 2,
+      "sha256": "e84fc87d5c342797771f3d48f8930c7ce27d17f6860d216436bf9d60c6a31c82",
+      "dimensions_m": [
+        0.6,
+        0.86,
+        0.5
+      ],
+      "mesh_dimensions_m": [
+        0.566,
+        0.855,
+        0.477
+      ]
+    },
+    "street_lamp": {
+      "file": "street_lamp-cc1649862205e480d9bb.glb",
+      "bytes": 15316,
+      "triangles": 388,
+      "primitives": 2,
+      "sha256": "cc1649862205e480d9bb8fa9bca2f89c2063731eea53b68caa723ac32d943a85",
+      "dimensions_m": [
+        0.466,
+        6.04,
+        0.466
+      ],
+      "mesh_dimensions_m": [
+        0.466,
+        6.04,
+        0.466
+      ]
+    },
+    "parking_meter": {
+      "file": "parking_meter-caf18f714d13356bd2a5.glb",
+      "bytes": 12380,
+      "triangles": 216,
+      "primitives": 2,
+      "sha256": "caf18f714d13356bd2a5a0dd4c56df71fb183b877bd523cc85aa4d8f1ac5dcd2",
+      "dimensions_m": [
+        0.24,
+        1.38,
+        0.2
+      ],
+      "mesh_dimensions_m": [
+        0.241,
+        1.378,
+        0.1785
+      ]
+    },
+    "waste_basket": {
+      "file": "waste_basket-c478b8c56dc3f4d199b1.glb",
+      "bytes": 13344,
+      "triangles": 292,
+      "primitives": 2,
+      "sha256": "c478b8c56dc3f4d199b1d4177b5e482a891f80fc3b97ad744a7add088aeca6ea",
+      "dimensions_m": [
+        0.5,
+        0.76,
+        0.5
+      ],
+      "mesh_dimensions_m": [
+        0.5,
+        0.75,
+        0.5
+      ]
+    },
+    "manhole": {
+      "file": "manhole-b350ed130b1d35489ca0.glb",
+      "bytes": 12284,
+      "triangles": 268,
+      "primitives": 2,
+      "sha256": "b350ed130b1d35489ca057373008f2d9db0f34383f19e41b1f8811bbcf628484",
+      "dimensions_m": [
+        0.64,
+        0.03,
+        0.64
+      ],
+      "mesh_dimensions_m": [
+        0.64,
+        0.029,
+        0.64
+      ]
+    }
+  },
+  "maps": {
+    "asphalt-color": {
+      "file": "asphalt-color.webp",
+      "bytes": 32868,
+      "width": 512,
+      "height": 512,
+      "sha256": "64000e0ae92a521327b4eeac1e129a547cf668345439a4ab1726d59cdbfdf551"
+    },
+    "asphalt-normal": {
+      "file": "asphalt-normal.webp",
+      "bytes": 235980,
+      "width": 512,
+      "height": 512,
+      "sha256": "079de859069c6432465f87ad9e4fe21fd8eebd8138962af5976aa59693799324"
+    },
+    "asphalt-rough": {
+      "file": "asphalt-rough.webp",
+      "bytes": 73806,
+      "width": 512,
+      "height": 512,
+      "sha256": "6d60b65ba0d133257d86b57eb60680fb075049a2a639a83defa6406a60f8baa5"
+    },
+    "ground-detail": {
+      "file": "ground-detail.webp",
+      "bytes": 85112,
+      "width": 512,
+      "height": 512,
+      "sha256": "96a131b0d2cf2be51125d68be4a02fef3f592772fbd802df6f0a1fa44cf9a326"
+    }
+  }
+}

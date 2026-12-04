@@ -13,6 +13,7 @@ import { reflectionLayer } from "./pavement-reflection";
 import { MappedLighting } from "./mapped-lighting";
 import { RealityCapture } from "./reality-capture";
 import { RealityMaterials } from "./reality-materials";
+import { loadStudioSurface } from "./studio-surface";
 import { GroundFinish, roadWear } from "./ground-finish";
 import { validationLines, type ValidationLayer } from "./spatial-diagnostics";
 import { facadeNames } from "./sign-atlas";
@@ -507,10 +508,10 @@ export class SceneView {
       );
       Object.assign(texture, { colorSpace: "srgb" });
     }
-    this.asphaltColor = loader.load("/realworld/asphalt-color.webp", () =>
+    this.asphaltColor = loadStudioSurface(loader, "asphalt-color.webp", () =>
       this.redrawWhenIdle(),
     );
-    this.asphaltNormal = loader.load("/realworld/asphalt-normal.webp", () =>
+    this.asphaltNormal = loadStudioSurface(loader, "asphalt-normal.webp", () =>
       this.redrawWhenIdle(),
     );
     for (const texture of [this.asphaltColor, this.asphaltNormal]) {
@@ -1395,10 +1396,11 @@ export class SceneView {
     this.industrial.dispose();
     this.retail.dispose();
     this.water.dispose();
+    // The street layer owns its nested group and detaches it before landscape release.
+    this.tripoStreet.close();
     this.releaseLandscape(this.landscape);
     if (this.retiring) this.releaseLandscape(this.retiring);
     if (this.experimental) dispose(this.experimental);
-    this.tripoStreet.close();
     this.playerModel.dispose();
     dispose(this.scene);
     this.walls.dispose();

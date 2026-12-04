@@ -32,11 +32,12 @@ test("restores the map style after WebGL context loss", async ({ page }) => {
   await context.evaluate((extension) => extension.loseContext());
   await expect(page.getByText("Restoring the map renderer…")).toBeVisible();
   await page.getByRole("combobox", { name: "Basemap" }).selectOption("Dark");
-  await page.getByRole("button", { name: "Switch to 2D" }).click();
+  await page.getByRole("button", { name: "Switch to 3D" }).click();
   await context.evaluate((extension) => extension.restoreContext());
   await expect(page.getByText("Restoring the map renderer…")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Basemap" })).toHaveValue(
     "Dark",
   );
+  await expect(page.getByRole("button", { name: "Switch to 2D" })).toBeVisible();
   expect(errors).toEqual([]);
 });

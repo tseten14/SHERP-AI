@@ -4,6 +4,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  Quaternion,
   Vector3,
   Texture,
   type Material,
@@ -202,6 +203,10 @@ export class TripoStreet {
   ) {
     const group = new Group();
     const transform = new Matrix4();
+    const tiltMatrix = new Matrix4();
+    const tilt = new Quaternion();
+    const up = new Vector3(0, 1, 0);
+    const surface = new Vector3();
     const scale = new Vector3();
     const layer = placements[0].layer;
     scene.traverse((node) => {
@@ -215,10 +220,12 @@ export class TripoStreet {
       for (const [index, place] of placements.entries()) {
         const [width, height, depth] = place.dimensions;
         scale.set(width / size.x, height / size.y, depth / size.z);
-        transform
-          .makeRotationY(place.yaw)
-          .scale(scale)
-          .setPosition(place.x, place.y, place.z);
+        transform.makeRotationY(place.yaw).scale(scale);
+        if (place.up) {
+          tilt.setFromUnitVectors(up, surface.fromArray(place.up).normalize());
+          transform.premultiply(tiltMatrix.makeRotationFromQuaternion(tilt));
+        }
+        transform.setPosition(place.x, place.y, place.z);
         mesh.setMatrixAt(
           index,
           transform.multiply(anchor).multiply(node.matrixWorld),

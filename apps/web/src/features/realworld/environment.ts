@@ -153,7 +153,7 @@ export class Atmosphere {
       .set("#7194ad")
       .lerp(new THREE.Color("#dcebf1"), illumination);
     this.hemisphere.groundColor.set("#51483c");
-    this.hemisphere.intensity = 0.42 + illumination * (1.16 + cover * 0.42);
+    this.hemisphere.intensity = 0.42 + illumination * (1.24 + cover * 0.42);
     fog.color.copy(this.horizon);
     const visibility = { clear: 1, overcast: 0.88, rain: 0.49, snow: 0.35 }[
       weather

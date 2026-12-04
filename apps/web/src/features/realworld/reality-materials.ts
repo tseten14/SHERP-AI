@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { roadWear } from "./ground-finish";
 import { PavementReflection } from "./pavement-reflection";
 import { daylight, type SceneEnvironment } from "./environment";
+import { campus, frame, type Coord } from "./geo";
+import { loadStudioSurface } from "./studio-surface";
 
 type Facade =
   | "walls"
@@ -105,6 +107,7 @@ function facadeMaterial(
       float blind=smoothstep(.20,.24,room.y + (bayId-.5)*.45);
       vec3 glassColor=mix(vec3(.074,.105,.111),vec3(.034,.057,.063),back);
       glassColor=mix(glassColor,vec3(.22,.24,.23),blind*.57);
+      glassColor*=mix(.79,1.13,bayId);
       // A shallow viewing angle sees more reflected daylight and less of the room.
       float grazing=pow(1.-clamp(facing,0.,1.),3.);
       glassColor=mix(glassColor,vec3(.28,.34,.36),grazing*(1.-night)*.72);
@@ -158,7 +161,9 @@ export class RealityMaterials {
       this.textures.push(result);
       return result;
     };
-    const brick = texture(studioMasonry ? "thompson-brick.webp" : "reality-brick.webp"),
+    const brick = texture(
+        studioMasonry ? "thompson-brick.webp" : "reality-brick.webp",
+      ),
       stone = texture("reality-stone.webp"),
       bands = studioMasonry ? texture("thompson-limestone.webp") : undefined;
     for (const type of facades)
@@ -171,9 +176,13 @@ export class RealityMaterials {
           type === "walls-munger" ? bands : undefined,
         ),
       );
+    const roughness = loadStudioSurface(loader, "asphalt-rough.webp", onReady);
+    roughness.wrapS = roughness.wrapT = THREE.RepeatWrapping;
+    roughness.anisotropy = asphaltColor.anisotropy;
+    this.textures.push(roughness);
     const pavement = new THREE.MeshStandardMaterial({
       map: asphaltColor,
-      roughnessMap: texture("asphalt-rough.webp", false),
+      roughnessMap: roughness,
       normalMap: asphaltNormal,
       roughness: 1,
       side: THREE.DoubleSide,
@@ -195,7 +204,7 @@ export class RealityMaterials {
         "varying vec2 mappedLane; varying vec2 street; varying vec4 mirrored; varying float streetY; uniform mat4 mirrorMatrix; uniform vec2 surfacePhase; uniform float streetDetail;\n" +
         s.vertexShader.replace(
           "#include <uv_vertex>",
-          "#include <uv_vertex>\nvec4 pavementWorld=modelMatrix*vec4(position,1.);mirrored=mirrorMatrix*pavementWorld;streetY=pavementWorld.y;street=position.xz+surfacePhase; vMapUv=street*mix(.22,.58,streetDetail); vNormalMapUv=vMapUv; vRoughnessMapUv=vMapUv; mappedLane=uv;",
+          "#include <uv_vertex>\nvec4 pavementWorld=modelMatrix*vec4(position,1.);mirrored=mirrorMatrix*pavementWorld;streetY=pavementWorld.y;street=pavementWorld.xz+surfacePhase; vMapUv=street/2.8; vNormalMapUv=vMapUv; vRoughnessMapUv=vMapUv; mappedLane=uv;",
         );
       s.fragmentShader =
         "varying vec2 mappedLane;varying vec2 street;varying vec4 mirrored;varying float streetY;uniform sampler2D streetMirror;uniform float mirrorLevel,mirrorStrength;uniform float wetRoad,snowRoad,streetDetail;\n" +
@@ -204,20 +213,16 @@ export class RealityMaterials {
             "#include <map_fragment>",
             `
         vec3 aggregate=texture2D(map,vMapUv).rgb;
-        float wearZone=sin(street.x*.064+street.y*.083+sin(street.x*.17))*.5+.5;
+        float wearZone=.5+.25*sin(street.x*.19+street.y*.11)*cos(street.y*.17-street.x*.07);
         float damp=(.62+.38*smoothstep(.18,.7,wearZone))*wetRoad;
-        float seamDistance=abs(sin(street.x*.19+sin(street.y*.27)*.23+sin(street.y*1.7)*.026));
-        float tar=(1.-smoothstep(.001,.008+fwidth(seamDistance),seamDistance))*smoothstep(.55,.8,wearZone);
-        vec3 asphalt=clamp(aggregate,vec3(.026),vec3(.25))*mix(.22,.09,damp);
-        // Uniform across the entire draw. Skip both detail samples in the cheaper path.
+        // Blend rotated repeats near the road. The worn profile skips the second lookup when off.
         if(streetDetail>.5){
-          vec3 second=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.71+.31).rgb;
-          float detailFade=1.-smoothstep(.12,.7,length(fwidth(vMapUv)));
-          vec3 fine=texture2D(map,vMapUv*2.4+vec2(.17,.41)).rgb;
-          vec3 albedo=mix(aggregate,mix(second,fine,detailFade),smoothstep(.23,.76,wearZone));
-          asphalt=clamp(albedo,vec3(.035),vec3(.30))*mix(.29,.12,damp);
+          mat2 rotation=mat2(.6,.8,-.8,.6);
+          vec3 second=texture2D(map,rotation*vMapUv*.72+vec2(.31,.17)).rgb;
+          aggregate=mix(aggregate,second,.26+.32*wearZone);
         }
-        diffuseColor.rgb=asphalt*(1.-.39*tar);
+        aggregate=mix(aggregate,vec3(.114,.109,.105),.20);
+        diffuseColor.rgb=clamp(aggregate,vec3(.025),vec3(.35))*mix(.57,.25,damp);
         ${roadWear}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.73,.75),snowRoad*smoothstep(.40,.74,wearZone)*.62);
       `,
@@ -243,40 +248,6 @@ export class RealityMaterials {
     };
     this.byKind.set("road", pavement);
     this.byKind.set("parking", pavement);
-    const sidewalk = new THREE.MeshStandardMaterial({
-      color: "#d4cfc3",
-      roughness: 0.92,
-      side: THREE.DoubleSide,
-    });
-    sidewalk.onBeforeCompile = (shader) => {
-      shader.uniforms.surfacePhase = this.phase;
-      shader.vertexShader =
-        "varying vec3 walkPos; uniform vec2 surfacePhase;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\nwalkPos=(modelMatrix*vec4(position,1.)).xyz; walkPos.xz+=surfacePhase;",
-        );
-      shader.fragmentShader =
-        "varying vec3 walkPos;\n" +
-        shader.fragmentShader
-          .replace(
-            "#include <color_fragment>",
-            `#include <color_fragment>
-        vec2 cell=walkPos.xz/vec2(1.25,1.32);
-        vec2 edge=abs(fract(cell)-.5);
-        float width=max(fwidth(cell).x,fwidth(cell).y);
-        float seam=1.-smoothstep(.015,.015+width,min(edge.x,edge.y));
-        float grain=fract(sin(dot(floor(walkPos.xz*5.5),vec2(12.9,78.2)))*43758.5);
-        float near=1.-smoothstep(.4,1.6,length(fwidth(walkPos.xz)));
-        diffuseColor.rgb=mix(vec3(.33,.31,.27),vec3(.25,.235,.20),grain*near);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.23,.21),seam*.7*near);`,
-          )
-          .replace(
-            "#include <roughnessmap_fragment>",
-            "#include <roughnessmap_fragment>\nroughnessFactor=mix(.94,.78,grain);",
-          );
-    };
-    this.byKind.set("concrete", sidewalk);
     void import("three/examples/jsm/loaders/HDRLoader.js")
       .then(({ HDRLoader }) =>
         new HDRLoader().loadAsync("/realworld/daylight.hdr"),
@@ -294,13 +265,13 @@ export class RealityMaterials {
         /* Analytic sky and hemisphere illumination remain available. */
       });
   }
-  // A periodic origin in metres keeps pavement detail continuous across local grid changes.
+  // Use a common local tangent origin for neighbouring scene windows.
   anchor(lon: number, lat: number) {
-    const band = Math.round(lat);
-    this.phase.value.set(
-      (lon * 111319.49 * Math.cos((band * Math.PI) / 180)) % 4096,
-      (-lat * 111132.92) % 4096,
-    );
+    const center: Coord = [lon, lat];
+    const nearby =
+      Math.abs(lon - campus[0]) < 0.42 && Math.abs(lat - campus[1]) < 0.42;
+    const origin: Coord = nearby ? campus : [Math.round(lon), Math.round(lat)];
+    this.phase.value.fromArray(frame(origin).toLocal(center));
   }
   weather(options: SceneEnvironment) {
     this.night.value =

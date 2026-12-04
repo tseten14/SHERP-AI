@@ -1,0 +1,18 @@
+{
+  "paint_body": {
+    "metalness": 0.58,
+    "roughness": 0.285
+  },
+  "paint": {
+    "metalness": 0.56,
+    "roughness": 0.31
+  },
+  "light_front": {
+    "metalness": 0,
+    "roughness": 0.18
+  },
+  "light_rear": {
+    "metalness": 0,
+    "roughness": 0.2
+  }
+}

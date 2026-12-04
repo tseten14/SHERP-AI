@@ -12,7 +12,12 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { passengerWheelOffset, playerProfile, type PlayerProfile } from "./player-vehicle";
+import sedanFinish from "../../../public/realworld/studio/sedan-finish.json";
+import {
+  passengerWheelOffset,
+  playerProfile,
+  type PlayerProfile,
+} from "./player-vehicle";
 import type { PlayerClass } from "./player-vehicle";
 import { enhancedAssetsEnabled, loadTripo, tripoAsset } from "./tripo-assets";
 
@@ -79,10 +84,18 @@ export class PlayerModel {
         await import("three/examples/jsm/loaders/GLTFLoader.js");
       if (this.generation !== token) return;
       const loader = new GLTFLoader();
-      const fallback = () => loader.loadAsync(`/realworld/mobility/${id}/model.gltf`);
+      const fallback = () =>
+        loader.loadAsync(`/realworld/mobility/${id}/model.gltf`);
+      let useStudioFinish = false;
       const model = () =>
         id === "sedan" && enhancedAssetsEnabled
-          ? loader.loadAsync("/realworld/mobility/sedan-detail/model.gltf").catch(fallback)
+          ? loader
+              .loadAsync("/realworld/mobility/sedan-detail/model.gltf")
+              .then((result) => {
+                useStudioFinish = true;
+                return result;
+              })
+              .catch(fallback)
           : fallback();
       const { scene } = await (id === "sedan" && tripoAsset(id)
         ? loadTripo(id).catch(model)
@@ -91,14 +104,14 @@ export class PlayerModel {
         release(scene);
         return;
       }
-      this.install(scene, p);
+      this.install(scene, p, useStudioFinish);
       this.status = "ready";
       this.fallback.visible = false;
     })().catch(() => {
       if (token === this.generation) this.status = "fallback";
     });
   }
-  private install(scene: Group, p: PlayerProfile) {
+  private install(scene: Group, p: PlayerProfile, useStudioFinish: boolean) {
     const bounds = new Box3().setFromObject(scene),
       size = bounds.getSize(new Vector3()),
       center = bounds.getCenter(new Vector3());
@@ -178,7 +191,11 @@ export class PlayerModel {
     }
     detail.traverse((node) => {
       if (/^(trailer_)?wheel_(?:[FMR]|[0-9]+)[LR]?$/.test(node.name)) {
-        node.position.x += passengerWheelOffset(p.id, node.position.x, center.x);
+        node.position.x += passengerWheelOffset(
+          p.id,
+          node.position.x,
+          center.x,
+        );
         node.rotation.order = "YXZ";
         this.wheels.push({
           part: node,
@@ -192,8 +209,14 @@ export class PlayerModel {
         for (const material of Array.isArray(node.material)
           ? node.material
           : [node.material]) {
+          if (!(material instanceof MeshStandardMaterial)) continue;
+          if (useStudioFinish && Object.hasOwn(sedanFinish, material.name)) {
+            const finish =
+              sedanFinish[material.name as keyof typeof sedanFinish];
+            material.roughness = finish.roughness;
+            material.metalness = finish.metalness;
+          }
           if (
-            material instanceof MeshStandardMaterial &&
             /^(lamp_red|light_rear)$/.test(material.name) &&
             !this.lamps.includes(material)
           ) {

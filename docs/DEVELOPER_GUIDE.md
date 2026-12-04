@@ -37,6 +37,7 @@ Keep test mode on loopback. In that mode, `reviewer@example.test` exercises acce
 ## Driving Simulation
 
 - The Three.js renderer, worker, fixed-step explorer loop, and route planner live in `src/features/realworld/`. [Driving architecture](architecture/REALWORLD_SIMULATION.md) covers worker handoffs, rendering profiles and route costing.
+- The [Blender asset guide](realworld-blender/README.md) covers street furniture, surface textures, export budgets, matched camera captures and measurements.
 - The default drive starts at Munger and selects Hadley as the destination. Balanced is the default rendering profile. Performance is the label for the persisted `Low` profile. The worker skips yellow pavement centerline generation for this workspace. The minimap draws the selected route, and the route planner displays maneuver instructions.
 - Truck routing applies the semitrailer profile through `src/lib/map-route-costing.ts` and the Valhalla route proxy. Use `truck-routing.spec.ts`, `realworld.spec.ts`, and `realworld-motion.spec.ts` when changing route choices, streaming, braking or contact behavior.
 - The [Testbed Milestone 0 audit](testbed/00-audit.md) records the simulation clock, lead actor, track export, map evidence and the proposed separation needed for a repeatable runner.
