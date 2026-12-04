@@ -41,7 +41,7 @@ export default function RootLayout({
         <HomeHeader>
           <SiteHeader />
         </HomeHeader>
-        <main id="main" tabIndex={-1}>
+        <main id="main" tabIndex={-1} aria-label="SherpAI content">
           {children}
         </main>
       </body>

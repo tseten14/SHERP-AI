@@ -53,7 +53,7 @@ export function PipelineStatus({ stage }: PipelineStatusProps) {
           <Cpu className="h-4 w-4 text-primary" />
         </div>
         <div>
-          <h3 className="text-sm font-semibold text-foreground">ETL pipeline</h3>
+          <h2 className="text-sm font-semibold text-foreground">ETL pipeline</h2>
           <p className="text-xs text-muted-foreground">Processing data</p>
         </div>
       </div>

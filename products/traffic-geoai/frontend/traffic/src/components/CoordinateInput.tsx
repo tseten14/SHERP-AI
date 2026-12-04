@@ -115,7 +115,7 @@ export function CoordinateInput({
             <MapPin className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h3 className="font-semibold text-foreground">Analysis mode</h3>
+            <h2 className="font-semibold text-foreground">Analysis mode</h2>
             <p className="text-sm text-muted-foreground">Radius or driving route</p>
           </div>
         </div>
