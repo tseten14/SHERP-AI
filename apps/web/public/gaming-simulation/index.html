@@ -15,11 +15,11 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
 <style>
   :root {
-    --panel: hsl(182 37% 14% / 0.94);
-    --text: hsl(76 38% 95%);
-    --muted: hsl(140 13% 73%);
+    --panel: hsl(215 22% 15% / 0.97);
+    --text: hsl(210 32% 95%);
+    --muted: hsl(213 20% 74%);
     --accent: hsl(33 70% 69%);
-    --line: hsl(150 14% 34%);
+    --line: hsl(215 17% 34%);
     --on-accent: #1a2a1b;
   }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #213732; color: var(--text);
@@ -230,7 +230,7 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
   #about-close { background: rgba(255,255,255,0.12); color: var(--text); }
   #search { display: flex; background: rgba(255,255,255,0.97); border-radius: 12px; box-shadow: 0 6px 22px rgba(0,0,0,0.3); overflow: hidden; }
   #search input { flex: 1; border: 0; padding: 12px 14px; font: 15px system-ui; outline: none; color: #22272e; background: transparent; min-width: 0; }
-  #search button { border: 0; background: var(--accent); color: #fff; font: 600 14px system-ui; padding: 0 16px; cursor: pointer; }
+  #search button { border: 0; background: var(--accent); color: var(--on-accent); font: 600 14px system-ui; padding: 0 16px; cursor: pointer; }
   #results { margin-top: 6px; background: rgba(255,255,255,0.97); border-radius: 12px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,0.3); }
   #results:empty { display: none; }
   #results button { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid #eceef1; background: transparent;
@@ -371,6 +371,13 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
   body.touch #attrib { left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: 4px; font-size: 9.5px;
     max-width: calc(100vw - 24px); text-align: center; }
   @media (min-width: 721px) { body.touch #minimap, body.touch #card { top: 58px; } }
+  :is(button, input, select, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #rw-modes button, #to-globe, #drive-hint { border-radius: 5px; backdrop-filter: none; }
+  #rw-modes button.on { color: var(--on-accent); }
+  #card { border-radius: 7px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
 </style>
 </head>
 <body data-mode="boot">

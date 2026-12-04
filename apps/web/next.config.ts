@@ -87,7 +87,7 @@ const nextConfig: NextConfig = {
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'self'",
-      `script-src 'self' 'unsafe-inline' https://unpkg.com${devScriptSource}`,
+      `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://unpkg.com${devScriptSource}`,
       "style-src 'self' 'unsafe-inline' https://unpkg.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://unpkg.com",

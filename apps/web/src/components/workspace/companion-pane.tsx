@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Companion } from "@/lib/companion-apps";
-import { useWorkspace } from "./context";
+import {
+  useWorkspaceGeography,
+  useWorkspacePath,
+  type GeographicView,
+} from "./context";
 
 type Status = {
   ready: boolean;
@@ -11,8 +15,28 @@ type Status = {
   localWorkspace: boolean;
 };
 
+function GeographyTransfer({
+  onSend,
+}: {
+  onSend: (center: GeographicView["center"]) => void;
+}) {
+  const geography = useWorkspaceGeography();
+  if (!geography) return null;
+  return (
+    <div className="geo-transfer">
+      <span>Explore center</span>
+      <output>
+        {geography.center[1].toFixed(4)}°, {geography.center[0].toFixed(4)}°
+      </output>
+      <button type="button" onClick={() => onSend(geography.center)}>
+        Send map center
+      </button>
+    </div>
+  );
+}
+
 export function CompanionPane({ app }: { app: Companion }) {
-  const { geography, activePath } = useWorkspace();
+  const activePath = useWorkspacePath();
   const active = activePath === app.href;
   const [status, setStatus] = useState<Status | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -61,24 +85,16 @@ export function CompanionPane({ app }: { app: Companion }) {
   ].includes(app.id);
   return (
     <section className="companion-pane" aria-label={app.label}>
-      {supportsCenter && geography && loaded && (
-        <div className="geo-transfer">
-          <span>Explore center</span>
-          <output>
-            {geography.center[1].toFixed(4)}°, {geography.center[0].toFixed(4)}°
-          </output>
-          <button
-            onClick={() => {
-              if (!frame.current || !status?.href) return;
-              frame.current.contentWindow?.postMessage(
-                { type: "sherpai:map-center", center: geography.center },
-                new URL(status.href, location.href).origin,
-              );
-            }}
-          >
-            Send map center
-          </button>
-        </div>
+      {supportsCenter && loaded && (
+        <GeographyTransfer
+          onSend={(center) => {
+            if (!frame.current || !status?.href) return;
+            frame.current.contentWindow?.postMessage(
+              { type: "sherpai:map-center", center },
+              new URL(status.href, location.href).origin,
+            );
+          }}
+        />
       )}
       {status?.ready && status.href ? (
         <iframe
@@ -120,7 +136,9 @@ export function CompanionPane({ app }: { app: Companion }) {
               </button>
             </>
           ) : (
-            <p role="status">Opening {app.label}…</p>
+            <p className="workspace-loading-state" role="status">
+              Opening {app.label}…
+            </p>
           )}
         </div>
       )}

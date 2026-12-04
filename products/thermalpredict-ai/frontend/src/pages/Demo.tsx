@@ -110,7 +110,7 @@ export default function Demo() {
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <section
           aria-labelledby="rgb-input"
-          className="glass-card min-w-0 p-4 sm:p-5"
+          className="thermal-work-surface min-w-0 p-4 sm:p-5"
         >
           <h2 id="rgb-input" className="mb-3 text-lg font-bold">
             RGB input
@@ -217,14 +217,14 @@ export default function Demo() {
 
         <section
           aria-labelledby="thermal-output"
-          className="glass-card min-w-0 p-4 sm:p-5"
+          className="thermal-work-surface min-w-0 p-4 sm:p-5"
         >
           <h2 id="thermal-output" className="mb-3 text-lg font-bold">
             Thermal output
           </h2>
           <div
             role="status"
-            className="grid min-h-64 place-items-center border border-border bg-background p-4 text-center text-sm text-muted-foreground"
+            className="thermal-preview grid min-h-64 place-items-center border border-border bg-background p-4 text-center text-sm text-muted-foreground"
           >
             {loading ? (
               "Generating thermal prediction…"

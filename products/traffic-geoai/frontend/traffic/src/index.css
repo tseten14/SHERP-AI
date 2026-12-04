@@ -38,10 +38,6 @@
     @apply border-border;
   }
 
-  html {
-    color-scheme: dark;
-  }
-
   body {
     @apply text-foreground antialiased;
     font-family: var(--font-body);
@@ -114,7 +110,7 @@
   .pipeline-step::after {
     content: '';
     @apply absolute left-1.5 top-1.5 w-3 h-3 rounded-full bg-primary;
-    box-shadow: 0 0 10px hsl(var(--primary) / 0.45);
+
   }
 
   .pipeline-step:last-child::before {
@@ -201,3 +197,11 @@
 .leaflet-control-attribution a {
   color: hsl(var(--primary)) !important;
 }
+
+.road-composition { max-width: 44rem; }
+.road-composition-row { display: grid; grid-template-columns: minmax(5.5rem, 1fr) 2fr; gap: 0.5rem; align-items: center; font-size: 0.83rem; }
+.road-composition-row dt { overflow-wrap: anywhere; }
+.road-composition-row dd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4ch, auto); gap: 0.55rem; align-items: center; text-align: right; font: 0.8rem var(--font-data); }
+.road-composition-track { height: 0.52rem; border-radius: 2px; background: hsl(var(--secondary)); overflow: hidden; }
+.road-composition-track i { display: block; height: 100%; background: hsl(var(--primary)); }
+.road-composition details summary { cursor: pointer; }

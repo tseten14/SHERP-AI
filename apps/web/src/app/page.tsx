@@ -1,9 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ProjectGallery } from "@/components/project-plates";
-import { analysisToolsEnabled, companions } from "@/lib/companion-apps";
-import { mappingTools } from "@/lib/mapping-tools";
-import { estatePath } from "@/features/real-estate/model";
+import { analysisToolsEnabled } from "@/lib/companion-apps";
+import { workspaceGroups } from "@/lib/workspace-directory";
 
 export default function Home() {
   return (
@@ -11,10 +10,7 @@ export default function Home() {
       <section className="survey-index wrap" aria-labelledby="index-title">
         <div className="survey-intro">
           <p className="eyebrow">Geospatial engineering studio</p>
-          <h1 id="index-title">
-            The spatial <br />
-            workbench.
-          </h1>
+          <h1 id="index-title">The spatial workbench.</h1>
           <p>
             {analysisToolsEnabled
               ? "Explore street-level inventories, review satellite detections and simulate journeys through mapped environments."
@@ -54,28 +50,26 @@ export default function Home() {
         className="workspace-directory wrap"
         aria-labelledby="workspace-heading"
       >
-        <div>
-          <p className="eyebrow">Platform</p>
-          <h2 id="workspace-heading">Workspaces</h2>
-        </div>
+        <h2 id="workspace-heading">Workspaces</h2>
         <div className="directory-links">
-          {[
-            {
-              href: "/maps/realworld-simulation",
-              label: "Driving Simulation",
-            },
-            {
-              href: "/maps/gaming-simulation",
-              label: "World Simulation",
-            },
-            { href: estatePath, label: "Real Estate" },
-            ...mappingTools,
-            ...companions,
-          ].map((tool) => (
-            <a key={tool.href} href={tool.href}>
-              {tool.label}
-              <span aria-hidden="true">↗</span>
-            </a>
+          {workspaceGroups.map((group) => (
+            <section
+              key={group.title}
+              className="directory-group"
+              aria-label={group.title}
+            >
+              <h3>{group.title}</h3>
+              <ul>
+                {group.links.map((tool) => (
+                  <li key={tool.href}>
+                    <a href={tool.href}>
+                      {tool.label}
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
         </div>
       </section>

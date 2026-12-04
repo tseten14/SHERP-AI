@@ -1,19 +1,19 @@
 :root {
   color-scheme: light;
-  --sherp-surface: 51.429 25.926% 94.706%;
-  --sherp-raised: 48 100% 99.02%;
-  --sherp-ink: 174.545 33.333% 12.941%;
-  --sherp-muted: 170.526 10.857% 34.314%;
-  --sherp-signal: 173.647 85.859% 19.412%;
-  --sherp-line: 133.333 7.692% 77.059%;
+  --sherp-surface: 210 15% 96%;
+  --sherp-raised: 0 0% 100%;
+  --sherp-ink: 211 30% 14%;
+  --sherp-muted: 215 16% 35%;
+  --sherp-signal: 173 76% 23%;
+  --sherp-line: 214 15% 78%;
   --sherp-accent: 32.727 69.62% 69.02%;
-  --sherp-chart: 182.308 37.143% 13.725%;
-  --sherp-dark-surface: 150 22% 10%;
-  --sherp-dark-raised: 150 23% 15%;
-  --sherp-dark-subtle: 150 18% 20%;
-  --sherp-dark-line: 150 14% 34%;
-  --sherp-dark-ink: 76 38% 95%;
-  --sherp-dark-muted: 140 13% 73%;
+  --sherp-chart: 216 33% 14%;
+  --sherp-dark-surface: 217 25% 10%;
+  --sherp-dark-raised: 215 22% 15%;
+  --sherp-dark-subtle: 215 20% 21%;
+  --sherp-dark-line: 215 17% 34%;
+  --sherp-dark-ink: 210 32% 95%;
+  --sherp-dark-muted: 213 20% 74%;
   --color-surface: hsl(var(--sherp-surface));
   --color-raised: hsl(var(--sherp-raised));
   --color-ink: hsl(var(--sherp-ink));
@@ -28,7 +28,12 @@
   --color-danger: #a03732;
   --color-warning: #815014;
   --color-focus: #936019;
-  --radius-control: 4px;
+  --color-control-line: hsl(215 15% 51%);
+  --color-on-signal: #ffffff;
+  --color-on-accent: #142030;
+  --color-selection: hsl(174 31% 91%);
+  --radius-control: 5px;
+  --radius-panel: 7px;
   --font-display: "Avenir Next", "Segoe UI", sans-serif;
   --font-body: "Avenir Next", "Segoe UI", sans-serif;
   --font-data: "SFMono-Regular", Consolas, monospace;
@@ -40,19 +45,22 @@
   --space-32: 2rem;
   --space-48: 3rem;
   --space-64: 4rem;
-  --motion-feedback: 120ms;
+  --motion-feedback: 150ms;
   --content-width: 76rem;
 }
 
 html.dark {
   color-scheme: dark;
-  --sherp-surface: 150 22% 10%;
-  --sherp-raised: 150 23% 15%;
-  --sherp-ink: 76 38% 95%;
-  --sherp-muted: 140 13% 73%;
+  --sherp-surface: 217 25% 10%;
+  --sherp-raised: 215 22% 15%;
+  --sherp-ink: 210 32% 95%;
+  --sherp-muted: 213 20% 74%;
   --sherp-signal: 168 52% 68%;
-  --sherp-line: 150 14% 34%;
-  --sherp-chart: 150 24% 8%;
+  --sherp-line: 215 17% 34%;
+  --sherp-chart: 218 34% 9%;
+  --color-control-line: hsl(215 17% 61%);
+  --color-on-signal: #102824;
+  --color-selection: hsl(173 26% 21%);
   --color-ochre: #e0a15a;
   --color-danger: #e07a74;
   --color-warning: #e0b15a;

@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   cellCenter,
   qualityLabel,
@@ -38,9 +38,7 @@ export function ObservedThermal() {
   const [includeOther, setIncludeOther] = useState(false);
   const first = snapshot.composites[earlier],
     second = snapshot.composites[later];
-  const cells = first.LST_Day_1km.map((_, i) =>
-    readCell(first, second, i, includeOther),
-  );
+  const cells = useMemo(() => first.LST_Day_1km.map((_, i) => readCell(first, second, i, includeOther)), [first, second, includeOther]);
   const [selected, setSelected] = useState(() =>
     Math.max(
       0,
@@ -96,7 +94,7 @@ export function ObservedThermal() {
             Terra MODIS · eight-day satellite composites · nominal 1 km pixels
           </p>
         </div>
-        <span>h11v04</span>
+        <span className="obs-source-id">Tile h11v04</span>
       </header>
       <div className="obs-controls">
         <label>
@@ -197,12 +195,12 @@ export function ObservedThermal() {
                 : "Surface temperature (°C)"}
             </strong>
             {scale.colors.map((color, i) => (
-              <span key={color}>
+              <span className="obs-legend-bin" key={color}>
                 <i style={{ background: color }} />
                 {scale.labels[i]}
               </span>
             ))}
-            <span>
+            <span className="obs-legend-bin">
               <i className="obs-masked" />
               Masked
             </span>

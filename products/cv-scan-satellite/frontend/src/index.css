@@ -99,3 +99,9 @@
 .leaflet-control-attribution a {
   color: hsl(var(--primary)) !important;
 }
+
+.scan-command-bar button { min-height: 36px; }
+.scan-command-bar .scan-control-group button + button { border-color: hsl(var(--border)); }
+.scan-command-bar .scan-control-group button:focus-visible { z-index: 1; outline-offset: -2px; }
+.scan-command-bar .scan-control-group button[aria-pressed="false"] { color: hsl(var(--muted-foreground)); }
+.scan-command-bar .scan-control-group button[aria-pressed="true"] { font-weight: 700; }

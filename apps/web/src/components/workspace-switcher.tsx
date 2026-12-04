@@ -2,31 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { companions } from "@/lib/companion-apps";
-import { mappingTools } from "@/lib/mapping-tools";
-import { estatePath } from "@/features/real-estate/model";
-
-const geography = {
-  title: "Geography",
-  links: [
-    { href: "/map", label: "Explore Map" },
-    { href: "/maps/realworld-simulation", label: "Driving Simulation" },
-    { href: "/maps/gaming-simulation", label: "World Simulation" },
-    { href: estatePath, label: "Real Estate" },
-  ],
-} as const;
-
-const groups: {
-  title: string;
-  links: readonly { href: string; label: string }[];
-  beta?: boolean;
-}[] = [
-  geography,
-  { title: "Mapping", links: mappingTools, beta: true },
-  ...(companions.length
-    ? [{ title: "Analysis" as const, links: [...companions] }]
-    : []),
-];
+import { workspaceGroups } from "@/lib/workspace-directory";
 
 export function WorkspaceSwitcher({ active }: { active: string }) {
   const menu = useRef<HTMLDetailsElement>(null);
@@ -50,9 +26,9 @@ export function WorkspaceSwitcher({ active }: { active: string }) {
       }}
     >
       <summary>Workspaces</summary>
-      <nav aria-label="Project workspace">
-        {groups.map((group) => (
-          <div key={group.title}>
+      <nav className="workspace-menu" aria-label="Project workspace">
+        {workspaceGroups.map((group) => (
+          <div className="workspace-menu-group" key={group.title}>
             <p data-beta={group.beta}>
               {group.title}
               {group.beta && (

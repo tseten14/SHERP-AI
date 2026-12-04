@@ -34,22 +34,23 @@ const SatelliteViewer = ({
   return (
     <div className="relative rounded-lg overflow-hidden border border-border bg-card">
       {/* Header bar */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-secondary/50">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-border bg-secondary/50">
         <div className="flex items-center gap-3">
-          <div className="w-2 h-2 rounded-full bg-geo-success animate-pulse" />
+          <div className="w-2 h-2 rounded-full bg-geo-success" />
           <span className="font-mono text-sm text-foreground">
-            SAT-VIEW // {venue.name.toUpperCase()}
+            {venue.name}
           </span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs text-muted-foreground">
             {venue.coordinates.lat.toFixed(4)}°N, {Math.abs(venue.coordinates.lng).toFixed(4)}°W
           </span>
           <button
             onClick={handleScan}
+            aria-label="Replay saved entrance scan"
             className="px-3 py-1 text-xs font-mono bg-primary/10 text-primary border border-primary/30 rounded hover:bg-primary/20 transition-colors"
           >
-            RE-SCAN
+            {isScanning ? "Replaying…" : "Replay scan"}
           </button>
         </div>
       </div>
@@ -62,8 +63,6 @@ const SatelliteViewer = ({
           className="w-full h-full object-cover"
         />
 
-        {/* Grid overlay */}
-        <div className="absolute inset-0 grid-overlay opacity-20 pointer-events-none" />
 
         {/* Scan animation */}
         {isScanning && (
@@ -75,18 +74,18 @@ const SatelliteViewer = ({
 
         {/* Entrance markers */}
         {venue.entrances.map((entrance) => (
-          <div
+          <button
+            type="button"
             key={entrance.id}
+            aria-label={`${entrance.label}, ${markerLabels[entrance.type]}, ${entrance.confidence}% confidence`}
             className="absolute cursor-pointer group"
             style={{ left: `${entrance.x}%`, top: `${entrance.y}%`, transform: "translate(-50%, -50%)" }}
             onMouseEnter={() => setHoveredEntrance(entrance.id)}
             onMouseLeave={() => setHoveredEntrance(null)}
+            onFocus={() => setHoveredEntrance(entrance.id)}
+            onBlur={() => setHoveredEntrance(null)}
             onClick={() => onEntranceSelect(entrance)}
           >
-            {/* Pulse ring */}
-            <div
-              className={`absolute w-8 h-8 -left-2 -top-2 rounded-full ${markerColors[entrance.type]} opacity-30 animate-pulse-marker`}
-            />
             {/* Marker dot */}
             <div
               className={`relative w-4 h-4 rounded-full ${markerColors[entrance.type]} border-2 border-background shadow-lg z-10`}
@@ -104,12 +103,12 @@ const SatelliteViewer = ({
                 <div className="absolute top-full left-1/2 -translate-x-1/2 w-2 h-2 bg-card border-r border-b border-border rotate-45 -mt-1" />
               </div>
             )}
-          </div>
+          </button>
         ))}
       </div>
 
       {/* Legend */}
-      <div className="flex items-center gap-6 px-4 py-3 border-t border-border bg-secondary/30">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-t border-border bg-secondary/30">
         {Object.entries(markerLabels).map(([type, label]) => (
           <div key={type} className="flex items-center gap-2">
             <div className={`w-2.5 h-2.5 rounded-full ${markerColors[type as EntranceMarker["type"]]}`} />

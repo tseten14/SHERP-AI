@@ -142,3 +142,42 @@ body:has(.instrument-shell) {
     white-space: nowrap;
   }
 }
+
+.instrument-header { padding-inline: clamp(0.6rem, 1.4vw, 1.25rem); }
+.instrument-header a:is(:hover, :focus-visible) { text-underline-offset: 3px; }
+.instrument-header .workspace-switcher summary {
+  border-color: hsl(var(--sherp-dark-line));
+  cursor: pointer;
+  transition: background var(--motion-feedback) ease, border-color var(--motion-feedback) ease;
+}
+.instrument-header .workspace-switcher:is([open], :hover) summary {
+  background: hsl(var(--sherp-dark-subtle));
+  border-color: hsl(var(--sherp-dark-muted));
+}
+.instrument-header .workspace-switcher > .workspace-menu {
+  width: min(41rem, calc(100vw - 9rem));
+  grid-template-columns: 0.9fr 0.9fr 1.2fr;
+  gap: 0.6rem 1rem;
+  padding: 0.8rem;
+  border-radius: var(--radius-panel);
+}
+.workspace-menu-group p { padding-block-end: 0.3rem; border-bottom: 1px solid var(--color-line); }
+.workspace-menu-group a { border-radius: var(--radius-control); }
+.instrument-header .workspace-menu-group [aria-current="page"] {
+  background: var(--color-selection);
+  box-shadow: inset 2px 0 var(--color-signal);
+}
+.instrument-settings {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding-inline: 0.25rem;
+}
+.workspace-unavailable > h2 { font-size: 1.25rem; }
+@media (max-width: 690px) {
+  .instrument-header .workspace-switcher > .workspace-menu {
+    width: min(21rem, calc(100vw - 6rem));
+    grid-template-columns: 1fr;
+    max-height: min(72dvh, 31rem);
+  }
+}

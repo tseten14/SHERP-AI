@@ -4,7 +4,7 @@ import * as maplibregl from "maplibre-gl";
 import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
-import { useWorkspace } from "@/components/workspace/context";
+import { usePublishWorkspaceGeography, useWorkspacePath } from "@/components/workspace/context";
 import { SurveyPanel } from "./survey-panel";
 import { maxSurveyPoints, type SurveyMode } from "./survey";
 import { applyBasemap, cityStyle, outsideLocalBuildings } from "./style";
@@ -70,7 +70,8 @@ function TourStatus({ route, progress }: { route: Journey; progress: number }) {
   );
 }
 export default function NavigationApp() {
-  const { activePath, setGeography } = useWorkspace();
+  const activePath = useWorkspacePath();
+  const setGeography = usePublishWorkspaceGeography();
   const active = activePath === "/map";
   const [surveyMode, setSurveyMode] = useState<SurveyMode>("Inspect");
   const [vertices, setVertices] = useState<Coord[]>([]);

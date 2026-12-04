@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, type ReactNode, useMemo, useState } from "react";
+import { Component, type ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
 import Navigation from "@/app/map/client";
 import Simulation from "@/app/maps/realworld-simulation/client";
@@ -13,7 +13,12 @@ import Link from "next/link";
 import { ThemeToggle } from "../theme-toggle";
 import { WorkspaceSwitcher } from "../workspace-switcher";
 import { CompanionPane } from "./companion-pane";
-import { WorkspaceContext, type GeographicView } from "./context";
+import {
+  WorkspaceGeography,
+  WorkspaceGeographyChange,
+  WorkspaceRoute,
+  type GeographicView,
+} from "./context";
 
 const RealEstate = dynamic(() => import("@/features/real-estate/workspace"), {
   ssr: false,
@@ -44,6 +49,17 @@ class PaneBoundary extends Component<
   }
 }
 
+function GeographyProvider({ children }: { children: ReactNode }) {
+  const [geography, setGeography] = useState<GeographicView | null>(null);
+  return (
+    <WorkspaceGeographyChange.Provider value={setGeography}>
+      <WorkspaceGeography.Provider value={geography}>
+        {children}
+      </WorkspaceGeography.Provider>
+    </WorkspaceGeographyChange.Provider>
+  );
+}
+
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const activePath = usePathname();
   const mappingTool = mappingTools.find((item) => item.href === activePath);
@@ -51,13 +67,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     mappingTool ?? companions.find((item) => item.href === activePath);
   const simulator = "/maps/realworld-simulation";
   const gaming = "/maps/gaming-simulation";
-  const [visited, setVisited] = useState<string[]>(() =>
+  const [visited, setVisited] = useState<string[]>(
     mappingTool ? [] : [activePath],
-  );
-  const [geography, setGeography] = useState<GeographicView | null>(null);
-  const state = useMemo(
-    () => ({ activePath, geography, setGeography }),
-    [activePath, geography],
   );
   if (
     activePath !== "/map" &&
@@ -71,62 +82,62 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     setVisited([...visited, activePath]);
 
   return (
-    <WorkspaceContext.Provider value={state}>
-      <div className="instrument-shell">
-        <header className="instrument-header sherp-bar">
-          {/* Crossing to the studio reloads its narrower document policy. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a href="/" className="sherp-brand" aria-label="SherpAI home">
-            <span className="sherp-mark" aria-hidden="true" />
-            SherpAI
-          </a>
-          <WorkspaceSwitcher active={activePath} />
-          {current ? (
-            <h1 className="instrument-title">{current.label}</h1>
-          ) : (
-            <span className="instrument-title">
-              {activePath === simulator
-                ? "Driving Simulation"
-                : activePath === gaming
-                  ? "World Simulation"
-                  : activePath === estatePath
-                    ? "Real Estate"
+    <WorkspaceRoute.Provider value={activePath}>
+      <GeographyProvider>
+        <div className="instrument-shell">
+          <header className="instrument-header sherp-bar">
+            {/* Crossing to the studio reloads its narrower document policy. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/" className="sherp-brand" aria-label="SherpAI home">
+              <span className="sherp-mark" aria-hidden="true" />
+              SherpAI
+            </a>
+            <WorkspaceSwitcher active={activePath} />
+            {current ? (
+              <h1 className="instrument-title">{current.label}</h1>
+            ) : (
+              <span className="instrument-title">
+                {activePath === simulator
+                  ? "Driving Simulation"
+                  : activePath === gaming
+                    ? "World Simulation"
                     : "Explore Map"}
-            </span>
-          )}
-          <div className="instrument-header-actions">
-            <Link href="/settings" className="instrument-settings">
-              Settings
-            </Link>
-            <ThemeToggle />
-          </div>
-        </header>
-        {visited.map((path) => {
-          const app = companions.find((item) => item.href === path);
-          return (
-            <div
-              key={path}
-              className="instrument-pane"
-              hidden={path !== activePath}
-            >
-              <PaneBoundary>
-                {path === "/map" ? (
-                  <Navigation />
-                ) : path === simulator ? (
-                  <Simulation />
-                ) : path === gaming ? (
-                  <GamingSimulation />
-                ) : path === estatePath ? (
-                    <RealEstate active={path === activePath} />
-                ) : app ? (
-                  <CompanionPane app={app} />
-                ) : null}
-              </PaneBoundary>
+              </span>
+            )}
+            <div className="instrument-header-actions">
+              <Link href="/settings" className="instrument-settings">
+                Settings
+              </Link>
+              <ThemeToggle />
             </div>
-          );
-        })}
-        {mappingTool && <div className="instrument-pane">{children}</div>}
-      </div>
-    </WorkspaceContext.Provider>
+          </header>
+          {visited.map((path) => {
+            const app = companions.find((item) => item.href === path);
+            return (
+              <div
+                key={path}
+                className="instrument-pane"
+                hidden={path !== activePath}
+              >
+                <PaneBoundary>
+                  {path === "/map" ? (
+                    <Navigation />
+                  ) : path === simulator ? (
+                    <Simulation />
+                  ) : path === gaming ? (
+                    <GamingSimulation />
+                  ) : path === estatePath ? (
+                    <RealEstate active={path === activePath} />
+                  ) : app ? (
+                    <CompanionPane app={app} />
+                  ) : null}
+                </PaneBoundary>
+              </div>
+            );
+          })}
+          {mappingTool && <div className="instrument-pane">{children}</div>}
+        </div>
+      </GeographyProvider>
+    </WorkspaceRoute.Provider>
   );
 }

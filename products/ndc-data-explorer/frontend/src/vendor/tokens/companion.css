@@ -11,14 +11,14 @@
   --popover-foreground: var(--foreground);
   --primary: var(--sherp-signal);
   --primary-foreground: var(--sherp-raised);
-  --secondary: 135 19% 91%;
+  --secondary: 212 16% 92%;
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
   --muted-foreground: var(--sherp-muted);
   --accent: var(--sherp-accent);
-  --accent-foreground: var(--sherp-ink);
+  --accent-foreground: 216 41% 13%;
   --border: var(--sherp-line);
-  --input: var(--sherp-line);
+  --input: 215 15% 51%;
   --ring: var(--sherp-signal);
   --radius: var(--radius-control);
   --sidebar-background: var(--sherp-chart);
@@ -37,11 +37,11 @@
   --foreground: var(--sherp-dark-ink);
   --card: var(--sherp-dark-raised);
   --primary: var(--sherp-accent);
-  --primary-foreground: var(--sherp-ink);
+  --primary-foreground: 216 41% 13%;
   --secondary: var(--sherp-dark-subtle);
   --muted-foreground: var(--sherp-dark-muted);
   --border: var(--sherp-dark-line);
-  --input: var(--sherp-dark-line);
+  --input: 215 17% 61%;
   --ring: var(--sherp-accent);
   --color-focus: var(--color-accent);
 }

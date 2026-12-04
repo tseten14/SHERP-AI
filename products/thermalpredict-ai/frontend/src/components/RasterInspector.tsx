@@ -42,6 +42,9 @@ export function RasterInspector({ raster, encoded }: { raster: Raster; encoded: 
           {value == null ? "Intensity unavailable" : `${value} / 255`}
         </output>
       </div>
+      {value != null && <div className="flex max-w-64 items-center gap-2 font-mono text-xs text-muted-foreground">
+        <span>0</span><meter className="w-full" min={0} max={255} value={value} aria-label="Selected predicted intensity, 0 to 255" /><span>255</span>
+      </div>}
       <p className="text-xs text-muted-foreground">
         {raster.width} × {raster.height} px · {raster.model} · {raster.grid_size} × {raster.grid_size} model input.
         {" "}Image colors use {raster.colormap} ({raster.display_stretch}). The inspector reads the underlying 8-bit prediction.

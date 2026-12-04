@@ -2640,3 +2640,18 @@ button.export-btn {
 .grid-cell-picker { margin: 10px 0; }
 .grid-cell-picker label { display: flex; flex-direction: column; gap: 6px; }
 .grid-cell-picker input { width: 100%; box-sizing: border-box; border: 1px solid var(--card-border); border-radius: 8px; background: var(--panel-2); color: var(--text); padding: 8px 10px; font: inherit; }
+
+/* Shared workbench surfaces for the map editor. */
+:root {
+  --panel-3: var(--color-surface);
+  --card-border-strong: var(--color-control-line);
+  --danger: var(--color-danger);
+  --warn: var(--color-warning);
+}
+.sidebar { background: var(--color-chart); box-shadow: none; }
+.sidebar::before, .brand-mark::after { animation: none; }
+.sidebar::before { background: none; }
+.app :is(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

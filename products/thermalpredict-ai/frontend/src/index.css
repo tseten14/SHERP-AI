@@ -118,3 +118,8 @@
   0%, 100% { opacity: 0.4; }
   50% { opacity: 0.8; }
 }
+
+.thermal-work-surface { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel); }
+.thermal-work-surface :is(h2, h3) { font-weight: 650; }
+.thermal-preview:has(img) { background: hsl(var(--sherp-dark-surface)); }
+.hero-shimmer { animation: none; background: none; }

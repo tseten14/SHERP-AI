@@ -1,6 +1,29 @@
 import { forwardRef } from 'react';
-import { Route } from 'lucide-react';
 import { TrafficAnalysis, AnalysisMetadata, RouteData } from '@/lib/api/traffic';
+
+function RoadComposition({ counts }: { counts: Record<string, number> }) {
+  const entries = Object.entries(counts)
+    .filter(([, count]) => Number.isFinite(count) && count > 0)
+    .sort(([a, first], [b, second]) => second - first || a.localeCompare(b));
+  if (!entries.length) return null;
+  const max = entries[0][1];
+  const rows = entries.slice(0, 6);
+  return (
+    <section aria-labelledby="road-composition-title" className="road-composition border-b border-border pb-4">
+      <h3 id="road-composition-title" className="text-sm font-semibold">Mapped road classes</h3>
+      <p className="mt-1 text-xs text-muted-foreground">OpenStreetMap ways by highway tag · axis 0 to {max.toLocaleString()} ways</p>
+      <dl className="mt-3 grid gap-2">
+        {rows.map(([roadClass, count]) => (
+          <div key={roadClass} className="road-composition-row">
+            <dt>{roadClass.replaceAll("_", " ")}</dt>
+            <dd><span aria-hidden="true" className="road-composition-track"><i style={{ width: `${count / max * 100}%` }} /></span><span>{count.toLocaleString()}</span></dd>
+          </div>
+        ))}
+      </dl>
+      {entries.length > rows.length && <details className="mt-3 text-xs text-muted-foreground"><summary>All {entries.length} road classes</summary><dl className="mt-2 grid gap-1">{entries.map(([label, count]) => <div className="flex justify-between" key={label}><dt>{label.replaceAll("_", " ")}</dt><dd>{count.toLocaleString()}</dd></div>)}</dl></details>}
+    </section>
+  );
+}
 
 interface AnalysisDashboardProps {
   analysis: TrafficAnalysis;
@@ -12,7 +35,7 @@ export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardPro
   ({ analysis, metadata, routes }, ref) => {
 
     return (
-      <div ref={ref} className="space-y-4">
+      <div ref={ref} className="traffic-results space-y-4" aria-label="Traffic analysis results">
         {/* Header */}
         <div className="border-t border-border py-3">
           <div className="flex items-center justify-between flex-wrap gap-4">
@@ -36,8 +59,7 @@ export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardPro
             {metadata.isRouteMode && metadata.routeDurationEstimateStr && (
               <div className="flex flex-col items-end gap-2 text-right">
                 <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-4 py-2">
-                  <Route className="w-4 h-4 text-primary" />
-                  <span className="text-sm font-medium">Fastest Drive: {metadata.routeDurationEstimateStr}</span>
+                  <span className="text-sm font-medium">Fastest drive estimate · {metadata.routeDurationEstimateStr}</span>
                 </div>
                 {routes && routes.length > 1 && (
                   <div className="flex flex-col items-end gap-1">
@@ -66,10 +88,12 @@ export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardPro
             </dl>
           </div>
           {!(metadata.routeCorridorLimitedScan || metadata.routeUnionFallbackApplied || !metadata.elementsProcessed) && <div className="mt-3 flex items-center gap-3">
-            <meter min={0} max={100} value={analysis.congestionScore} aria-label="Infrastructure index index" className="h-3 w-full" />
+            <meter min={0} max={100} value={analysis.congestionScore} aria-label="Infrastructure index out of 100" className="h-3 w-full" />
             <span className="whitespace-nowrap font-mono text-sm">{analysis.congestionScore} / 100</span>
           </div>}
         </section>
+
+        <RoadComposition counts={analysis.roads.byType} />
 
         {/* Metadata Footer */}
         <div className="px-1 py-2 font-mono text-xs text-muted-foreground">
@@ -81,7 +105,7 @@ export const AnalysisDashboard = forwardRef<HTMLDivElement, AnalysisDashboardPro
               <span>Radius: {metadata.radiusMiles} mi</span>
             )}
             <span>Distinct road names: {analysis.roads.total.toLocaleString()}</span>
-            <span>Retrieved {new Date(metadata.timestamp).toLocaleString()}</span>
+            <span>Retrieved <time dateTime={metadata.timestamp}>{new Date(metadata.timestamp).toLocaleString()}</time></span>
           </div>
         </div>
       </div>

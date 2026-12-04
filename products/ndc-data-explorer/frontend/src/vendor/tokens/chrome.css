@@ -56,7 +56,7 @@
 
 :where(.sherp-bar) .sherp-nav-link[aria-current="page"] {
   background: var(--color-accent);
-  color: var(--color-ink);
+  color: var(--color-on-accent);
 }
 
 .sherp-bar :focus-visible {

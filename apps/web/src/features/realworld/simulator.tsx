@@ -15,7 +15,7 @@ import {
 } from "@/components/navigation/routes";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useWorkspace } from "@/components/workspace/context";
+import { useWorkspaceGeography, useWorkspacePath } from "@/components/workspace/context";
 import { Explorer, type Snapshot } from "./explorer";
 import {
   annArbor,
@@ -131,6 +131,15 @@ function FlorenceNotes() {
   );
 }
 
+function ExploreLocationShortcut({ onPick }: { onPick: (at: Coord) => void }) {
+  const geography = useWorkspaceGeography();
+  return geography ? (
+    <button type="button" onClick={() => onPick(geography.center)}>
+      Use Explore location
+    </button>
+  ) : null;
+}
+
 function SimulationDesk({
   initial,
   onRecover,
@@ -138,7 +147,7 @@ function SimulationDesk({
   initial: SceneStart;
   onRecover: (scene: SceneStart) => void;
 }) {
-  const { activePath, geography } = useWorkspace();
+  const activePath = useWorkspacePath();
   const active = activePath === "/maps/realworld-simulation";
   const overlayQuery = useSearchParams();
   const approvedLayer = useGeoDataOverlay(overlayQuery, active);
@@ -955,15 +964,9 @@ function SimulationDesk({
               {inspect ? "Exit inspection" : "Inspect objects"}
             </button>
           </div>
-          {geography && (
-            <button
-              onClick={() =>
-                generate({ at: geography.center, name: "Explore map center" })
-              }
-            >
-              Use Explore location
-            </button>
-          )}
+          <ExploreLocationShortcut
+            onPick={(at) => generate({ at, name: "Explore map center" })}
+          />
           <LocationSearch label="Find a location" onPick={(p) => generate(p)} />
           <label className="rw-select-row">
             Scene radius
@@ -995,216 +998,219 @@ function SimulationDesk({
         </section>
 
         {scenarioControls}
-        {world && (
-          <section className="rw-card rw-navigation" aria-label="Route planner">
-            <h2>Route planner</h2>
-            <label className="rw-select-row">
-              Vehicle
-              <select
-                aria-label="Player vehicle"
-                value={vehicleId}
-                disabled={!world || fatal}
-                onChange={(e) => {
-                  query.current?.abort();
-                  setVehicleId(e.target.value as PlayerChoice);
-                  setPlaying(false);
-                  setRoutes([]);
-                  setChoice(0);
-                  setRouteNote("");
-                }}
-              >
-                {playerVehicles.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {vehicleId === "truck" && (
-              <small>
-                Loaded semitrailer · {loadedSemitrailer.length} m long ·{" "}
-                {loadedSemitrailer.height} m high ·{" "}
-                {loadedSemitrailer.grossTonnes.toFixed(1)} t
-              </small>
-            )}
-            <label>
-              <input
-                type="checkbox"
-                checked={audioOn}
-                onChange={(e) => void toggleAudio(e.target.checked)}
-              />{" "}
-              Vehicle audio
-            </label>
-            {audioIssue && <small role="status">{audioIssue}</small>}
-            <LocationSearch
-              label="Origin"
-              placeholder={from?.name ?? "Current position"}
-              onPick={(p) => changeEndpoint(p, true)}
-            />
-            <LocationSearch
-              label="Destination"
-              placeholder={to?.name ?? "Search or pick on the minimap"}
-              onPick={(p) => changeEndpoint(p, false)}
-            />
-            {to && <small className="rw-selection">To {to.name}</small>}
-            <button
-              className="rw-primary"
-              type="button"
-              disabled={!to || Boolean(message)}
-              onClick={() => void planRoute()}
+        <section
+          className="rw-card rw-navigation"
+          aria-label="Route planner"
+          aria-busy={!world}
+          inert={!world}
+        >
+          <h2>Route planner</h2>
+          <label className="rw-select-row">
+            Vehicle
+            <select
+              aria-label="Player vehicle"
+              value={vehicleId}
+              disabled={!world || fatal}
+              onChange={(e) => {
+                query.current?.abort();
+                setVehicleId(e.target.value as PlayerChoice);
+                setPlaying(false);
+                setRoutes([]);
+                setChoice(0);
+                setRouteNote("");
+              }}
             >
-              Calculate route
-            </button>
-            {routeNote && <small role="status">{routeNote}</small>}
-            {truckArrivalOffset > 20 && (
-              <small>
-                Truck route ends {truckArrivalOffset} m from the destination on
-                a mapped road.
-              </small>
-            )}
-            {trip && (
-              <>
-                {routes.length > 1 && (
-                  <label className="rw-select-row">
-                    Route
-                    <select
-                      value={choice}
-                      onChange={(e) => {
-                        setPlaying(false);
-                        setChoice(Number(e.target.value));
-                      }}
-                    >
-                      {routes.map((r, i) => (
-                        <option key={i} value={i}>
-                          Route {i + 1} · {r.km.toFixed(1)} km
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {trip.offsets.at(-1)! >= 60 && (
-                  <label className="rw-select-row">
-                    Scenario
-                    <select
-                      aria-label="Traffic scenario"
-                      value={leadStop ? "lead-stop" : "solo"}
-                      onChange={(e) => {
-                        setPlaying(false);
-                        setLeadStop(e.target.value === "lead-stop");
-                      }}
-                    >
-                      <option value="solo">Solo route</option>
-                      <option value="lead-stop">Lead vehicle stop</option>
-                    </select>
-                  </label>
-                )}
-                {leadStop && trip.offsets.at(-1)! >= 60 && (
-                  <div
-                    className="rw-following"
-                    aria-label="Simulated traffic scenario"
-                    role="group"
-                  >
-                    <small>
-                      Simulated vehicles follow the route centerline. The lead
-                      vehicle brakes once and resumes.
-                    </small>
-                    {hud?.traffic && (
-                      <p>
-                        Lead vehicle · {hud.traffic.phase}{" "}
-                        {hud.traffic.gap !== null && (
-                          <span>
-                            {" "}
-                            · {hud.traffic.gap.toFixed(1)} m center-to-center
-                          </span>
-                        )}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {hud?.contact && (
-                  <p role="status" className="rw-selection">
-                    Route obstructed. Check the mapped geometry or choose
-                    another route.
-                  </p>
-                )}
-                {hud?.yieldingToTraffic && (
-                  <p role="status" className="rw-selection">Yielding to traffic.</p>
-                )}
-                <p className="rw-maneuver">
-                  {fraction >= 1
-                    ? "Arrived"
-                    : hud?.maneuver || "See the route on the minimap"}
-                </p>
-                <div className="rw-timeline-label">
-                  <span>Route time</span>{" "}
-                  <span>
-                    {routeTime(duration * timeline)} / {routeTime(duration)}
-                  </span>
-                </div>
-                <input
-                  className="rw-timeline"
-                  aria-label="Route progress"
-                  aria-valuetext={
-                    routeTime(duration * timeline) +
-                    " of " +
-                    routeTime(duration)
-                  }
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.001}
-                  value={timeline}
-                  onChange={(event) => {
-                    const next = event.currentTarget.valueAsNumber;
-                    setPlaying(false);
-                    engine.current?.seekRoute(next);
-                    setHud(
-                      (current) => current && { ...current, timeline: next },
-                    );
-                  }}
-                />
-                <small>
-                  {(trip.km * (1 - fraction)).toFixed(2)} km remaining ·{" "}
-                  {Math.ceil((duration * (1 - timeline)) / 60)} min
-                </small>
-                <div className="rw-playback">
-                  <button
-                    className="rw-primary"
-                    onClick={() => {
-                      if (fraction >= 1) engine.current?.reset();
-                      setPlaying(!playing);
-                    }}
-                  >
-                    {playing
-                      ? "Pause"
-                      : fraction > 0 && fraction < 1
-                        ? "Resume"
-                        : "Start route"}
-                  </button>
-                  <button
-                    onClick={() => {
-                      engine.current?.reset();
-                      setPlaying(false);
-                    }}
-                  >
-                    Restart
-                  </button>
+              {playerVehicles.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {vehicleId === "truck" && (
+            <small>
+              Loaded semitrailer · {loadedSemitrailer.length} m long ·{" "}
+              {loadedSemitrailer.height} m high ·{" "}
+              {loadedSemitrailer.grossTonnes.toFixed(1)} t
+            </small>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={audioOn}
+              onChange={(e) => void toggleAudio(e.target.checked)}
+            />{" "}
+            Vehicle audio
+          </label>
+          {audioIssue && <small role="status">{audioIssue}</small>}
+          <LocationSearch
+            label="Origin"
+            placeholder={from?.name ?? "Current position"}
+            onPick={(p) => changeEndpoint(p, true)}
+          />
+          <LocationSearch
+            label="Destination"
+            placeholder={to?.name ?? "Search or pick on the minimap"}
+            onPick={(p) => changeEndpoint(p, false)}
+          />
+          {to && <small className="rw-selection">To {to.name}</small>}
+          <button
+            className="rw-primary"
+            type="button"
+            disabled={!to || Boolean(message)}
+            onClick={() => void planRoute()}
+          >
+            Calculate route
+          </button>
+          {routeNote && <small role="status">{routeNote}</small>}
+          {truckArrivalOffset > 20 && (
+            <small>
+              Truck route ends {truckArrivalOffset} m from the destination on
+              a mapped road.
+            </small>
+          )}
+          {trip && (
+            <>
+              {routes.length > 1 && (
+                <label className="rw-select-row">
+                  Route
                   <select
-                    aria-label="Playback speed"
-                    value={rate}
-                    onChange={(e) => setRate(Number(e.target.value))}
+                    value={choice}
+                    onChange={(e) => {
+                      setPlaying(false);
+                      setChoice(Number(e.target.value));
+                    }}
                   >
-                    {[1, 2, 4, 8].map((n) => (
-                      <option key={n} value={n}>
-                        {n}×
+                    {routes.map((r, i) => (
+                      <option key={i} value={i}>
+                        Route {i + 1} · {r.km.toFixed(1)} km
                       </option>
                     ))}
                   </select>
+                </label>
+              )}
+              {trip.offsets.at(-1)! >= 60 && (
+                <label className="rw-select-row">
+                  Scenario
+                  <select
+                    aria-label="Traffic scenario"
+                    value={leadStop ? "lead-stop" : "solo"}
+                    onChange={(e) => {
+                      setPlaying(false);
+                      setLeadStop(e.target.value === "lead-stop");
+                    }}
+                  >
+                    <option value="solo">Solo route</option>
+                    <option value="lead-stop">Lead vehicle stop</option>
+                  </select>
+                </label>
+              )}
+              {leadStop && trip.offsets.at(-1)! >= 60 && (
+                <div
+                  className="rw-following"
+                  aria-label="Simulated traffic scenario"
+                  role="group"
+                >
+                  <small>
+                    Simulated vehicles follow the route centerline. The lead
+                    vehicle brakes once and resumes.
+                  </small>
+                  {hud?.traffic && (
+                    <p>
+                      Lead vehicle · {hud.traffic.phase}{" "}
+                      {hud.traffic.gap !== null && (
+                        <span>
+                          {" "}
+                          · {hud.traffic.gap.toFixed(1)} m center-to-center
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </div>
-              </>
-            )}
-          </section>
-        )}
+              )}
+              {hud?.contact && (
+                <p role="status" className="rw-selection">
+                  Route obstructed. Check the mapped geometry or choose
+                  another route.
+                </p>
+              )}
+              {hud?.yieldingToTraffic && (
+                <p role="status" className="rw-selection">Yielding to traffic.</p>
+              )}
+              <p className="rw-maneuver">
+                {fraction >= 1
+                  ? "Arrived"
+                  : hud?.maneuver || "See the route on the minimap"}
+              </p>
+              <div className="rw-timeline-label">
+                <span>Route time</span>{" "}
+                <span>
+                  {routeTime(duration * timeline)} / {routeTime(duration)}
+                </span>
+              </div>
+              <input
+                className="rw-timeline"
+                aria-label="Route progress"
+                aria-valuetext={
+                  routeTime(duration * timeline) +
+                  " of " +
+                  routeTime(duration)
+                }
+                type="range"
+                min={0}
+                max={1}
+                step={0.001}
+                value={timeline}
+                onChange={(event) => {
+                  const next = event.currentTarget.valueAsNumber;
+                  setPlaying(false);
+                  engine.current?.seekRoute(next);
+                  setHud(
+                    (current) => current && { ...current, timeline: next },
+                  );
+                }}
+              />
+              <small>
+                {(trip.km * (1 - fraction)).toFixed(2)} km remaining ·{" "}
+                {Math.ceil((duration * (1 - timeline)) / 60)} min
+              </small>
+              <div className="rw-playback">
+                <button
+                  className="rw-primary"
+                  onClick={() => {
+                    if (fraction >= 1) engine.current?.reset();
+                    setPlaying(!playing);
+                  }}
+                >
+                  {playing
+                    ? "Pause"
+                    : fraction > 0 && fraction < 1
+                      ? "Resume"
+                      : "Start route"}
+                </button>
+                <button
+                  onClick={() => {
+                    engine.current?.reset();
+                    setPlaying(false);
+                  }}
+                >
+                  Restart
+                </button>
+                <select
+                  aria-label="Playback speed"
+                  value={rate}
+                  onChange={(e) => setRate(Number(e.target.value))}
+                >
+                  {[1, 2, 4, 8].map((n) => (
+                    <option key={n} value={n}>
+                      {n}×
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+        </section>
 
         <details
           className="rw-card rw-settings"

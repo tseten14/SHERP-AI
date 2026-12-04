@@ -1,16 +1,17 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { lazy, Suspense, useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import { listenForWorkspaceCenter } from "../../../../../../packages/map/src/workspace-center";
 import { Header } from '@/components/Header';
 import { CoordinateInput } from '@/components/CoordinateInput';
-import { MapView } from '@/components/MapView';
 import { PipelineStatus } from '@/components/PipelineStatus';
 import { AnalysisDashboard } from '@/components/AnalysisDashboard';
 import { analyzeTraffic, TrafficAnalysis, AnalysisMetadata, POIMarker, RouteData, RoadSegment } from '@/lib/api/traffic';
 import { Map as MapIcon, Route } from 'lucide-react';
 
 import { useSearchParams } from 'react-router-dom';
+
+const MapView = lazy(() => import("@/components/MapView").then(({ MapView }) => ({ default: MapView })));
 
 type PipelineStage = 'idle' | 'extract' | 'transform' | 'load' | 'complete';
 
@@ -217,7 +218,10 @@ export default function Index() {
       <Header />
 
       <main className="geo-main-shell py-3">
-        <h1 className="mb-3 text-xl font-semibold tracking-tight">Traffic analysis</h1>
+        <header className="mb-4 border-b border-border pb-3">
+          <h1 className="text-xl font-semibold tracking-tight">Traffic analysis</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Mapped infrastructure and modeled drive estimates. Live traffic observations are unavailable.</p>
+        </header>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(250px,19rem)_minmax(0,1fr)]">
           {/* Left Sidebar - Input & Pipeline */}
           <motion.div 
@@ -266,7 +270,7 @@ export default function Index() {
             >
               <div className="flex items-center justify-between border-b border-border px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-primary/15 p-2">
+                  <div className="text-muted-foreground" aria-hidden="true">
                     {mapRouteMode ? (
                       <Route className="h-4 w-4 text-primary" />
                     ) : (
@@ -274,9 +278,9 @@ export default function Index() {
                     )}
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">
+                    <h2 className="text-sm font-semibold text-foreground">
                       {mapRouteMode ? 'Route corridor' : 'Analysis area'}
-                    </h3>
+                    </h2>
                     <p className="text-xs text-muted-foreground">
                       {mapRouteMode
                         ? 'Driving path and nearby infrastructure'
@@ -292,6 +296,7 @@ export default function Index() {
                       type="button"
                       onClick={() => setPoiDisplayMode('heatmap')}
                       aria-pressed={poiDisplayMode === 'heatmap'}
+                      title="Density of mapped points, independent of current traffic flow"
                       className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                         poiDisplayMode === 'heatmap'
                           ? 'bg-card text-foreground shadow-sm'
@@ -315,7 +320,8 @@ export default function Index() {
                   </div>
                 )}
               </div>
-              <div className="h-[min(76vh,920px)] min-h-[min(52vh,560px)] w-full">
+              <div className="h-[clamp(300px,62vh,730px)] w-full">
+                <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">Opening traffic map…</p>}>
                 <MapView
                   center={center}
                   radiusMiles={radius}
@@ -327,6 +333,7 @@ export default function Index() {
                   destination={routeDest}
                   poiDisplayMode={poiDisplayMode}
                 />
+                </Suspense>
               </div>
             </motion.div>
 
@@ -341,7 +348,7 @@ export default function Index() {
                   exit={{ opacity: 0 }}
                   className="border-t border-border py-3"
                 >
-                  <h3 className="mb-2 text-base font-semibold text-foreground">Ready to analyze</h3>
+                  <h2 className="mb-2 text-base font-semibold text-foreground">Ready to analyze</h2>
                   <p className="text-sm text-muted-foreground">
                     Enter coordinates or click on the map, then click "Analyze Traffic" to start.
                   </p>

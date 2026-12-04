@@ -9,14 +9,24 @@ export type GeographicView = {
   pitch: number;
 };
 
-export const WorkspaceContext = createContext<{
-  activePath: string;
-  geography: GeographicView | null;
-  setGeography: (view: GeographicView) => void;
-} | null>(null);
+export const WorkspaceRoute = createContext<string | null>(null);
+export const WorkspaceGeography = createContext<GeographicView | null>(null);
+export const WorkspaceGeographyChange = createContext<
+  ((view: GeographicView) => void) | null
+>(null);
 
-export function useWorkspace() {
-  const state = useContext(WorkspaceContext);
-  if (!state) throw Error("A mapping tool must be inside the workspace.");
-  return state;
+export function useWorkspacePath() {
+  const path = useContext(WorkspaceRoute);
+  if (!path) throw Error("A mapping tool must be inside the workspace.");
+  return path;
+}
+
+export function useWorkspaceGeography() {
+  return useContext(WorkspaceGeography);
+}
+
+export function usePublishWorkspaceGeography() {
+  const publish = useContext(WorkspaceGeographyChange);
+  if (!publish) throw Error("A mapping tool must be inside the workspace.");
+  return publish;
 }

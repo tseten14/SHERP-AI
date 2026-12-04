@@ -1244,3 +1244,26 @@
     font-size: 9px;
   }
 }
+
+/* Instrument chrome stays compact and separate from the 3D viewport. */
+.rw-console {
+  --rw-panel: hsl(var(--sherp-dark-raised));
+  --rw-control: hsl(var(--sherp-dark-subtle));
+  font-variant-numeric: tabular-nums;
+}
+.rw-console .rw-top,
+.rw-console .rw-bottom { background: var(--color-chart); }
+.rw-console .rw-modes button[aria-pressed="true"] { background: var(--rw-control); }
+.rw-console .rw-rail > .rw-card { background: var(--rw-panel); }
+.rw-console .rw-location,
+.rw-console .rw-navigation,
+.rw-console .rw-object { padding: clamp(0.7rem, 1.2vw, 0.95rem); }
+.rw-console .rw-location h2 { font-size: 1.14rem; }
+.rw-console .rw-settings summary { padding-block: 0.58rem; }
+.rw-console .rw-right .rw-card { border-radius: var(--radius-panel); }
+.rw-console .rw-meters > div + div { border-inline-start: 1px solid var(--rw-line); padding-inline-start: 0.55rem; }
+.rw-console .rw-meters strong { font-size: 1.04rem; }
+.rw-console button:not(:disabled) { transition: background-color var(--motion-feedback) ease, border-color var(--motion-feedback) ease; }
+.rw-console :is(button, input, select, summary, a):focus-visible { outline: 2px solid var(--rw-accent); outline-offset: 1px; }
+
+.rw-navigation[aria-busy="true"] :is(button, input, select) { opacity: 0.62; }

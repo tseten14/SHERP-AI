@@ -202,3 +202,9 @@
     padding: 2.8rem 1.15rem 1rem;
   }
 }
+
+.account-layout { min-height: clamp(27rem, 68vh, 35rem); border-radius: var(--radius-panel); }
+.account-content h1 { font-size: clamp(2rem, 3.3vw, 3rem); }
+.account-map figcaption { margin: 0.65rem; width: calc(100% - 1.3rem); padding: 0.9rem 1.05rem; background: #162233; }
+.account-field input:not([type="hidden"]) { border-color: var(--color-control-line); }
+.account-field input[aria-invalid="true"] { border-color: var(--color-danger); }

@@ -410,3 +410,10 @@ table.data-table {
   gap: 0.35rem;
   flex-wrap: wrap;
 }
+
+.toolbar { padding-block: var(--space-8); border-block: 1px solid var(--color-line); }
+.btn { min-height: 36px; transition: background var(--motion-feedback) ease, border-color var(--motion-feedback) ease; }
+.btn:active { transform: none; }
+.table-wrap { scrollbar-width: thin; overscroll-behavior-inline: contain; }
+:where(input, select, textarea):focus-visible, .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }

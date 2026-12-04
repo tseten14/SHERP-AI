@@ -340,10 +340,10 @@ const Index = () => {
             )}
             {screenshotDrag && !controlsLocked && (
               <div
-                className="pointer-events-none absolute inset-0 z-[400] flex items-center justify-center rounded-[var(--radius)] border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[1px]"
+                className="pointer-events-none absolute inset-0 z-[400] flex items-center justify-center rounded-[var(--radius)] border-2 border-dashed border-primary bg-primary/10"
                 role="status"
               >
-                <p className="rounded-md bg-card/90 px-3 py-1.5 font-mono text-xs text-primary shadow-md">
+                <p className="rounded-md bg-card/90 px-3 py-1.5 text-xs font-semibold text-primary">
                   Drop screenshot to analyze
                 </p>
               </div>
@@ -368,8 +368,8 @@ const Index = () => {
 
         {showAnalysisPanel && (
         <div className="relative z-20 flex min-h-0 w-full min-w-0 shrink-0 flex-col bg-card md:w-[clamp(300px,36%,520px)] md:overflow-hidden">
-          <div className="shrink-0 border-b border-border/70 px-4 py-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="shrink-0 border-b border-border px-4 py-2.5">
+            <h2 className="text-sm font-semibold text-foreground">
               Detection results
             </h2>
           </div>
@@ -450,8 +450,8 @@ function MapToolbar({
   fileInputRef: RefObject<HTMLInputElement | null>;
 }) {
   return (
-    <div className="relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border/70 bg-card/90 px-2 py-1.5 sm:px-3">
-      <div className="flex shrink-0 overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
+    <div className="scan-command-bar relative flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border bg-card px-2 py-2 sm:px-3">
+      <div role="group" aria-label="Detection targets" className="scan-control-group flex shrink-0 rounded-[var(--radius)] border border-input bg-background">
         <button
           type="button"
           onClick={() => setDetectionMode("streetview")}
@@ -481,7 +481,7 @@ function MapToolbar({
           Buildings
         </button>
       </div>
-      <div className="flex max-w-full shrink-0 flex-wrap overflow-hidden rounded-[var(--radius)] border border-border/70 bg-background/20">
+      <div role="group" aria-label="Detection model" className="scan-control-group flex max-w-full shrink-0 flex-wrap rounded-[var(--radius)] border border-input bg-background">
         {(
           [
             ["smp", "SMP U-Net", Building2],
@@ -514,7 +514,7 @@ function MapToolbar({
         type="button"
         onClick={() => fileInputRef.current?.click()}
         disabled={isProcessing}
-        className={`group ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2 py-1 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 ${
+        className={`group ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2 py-1 font-medium text-xs text-primary transition-colors hover:bg-primary/15 ${
           isProcessing ? "pointer-events-none opacity-50" : ""
         }`}
       >
@@ -538,7 +538,7 @@ function MapToolbar({
         type="button"
         onClick={handleScanMap}
         disabled={isProcessing}
-        className={`group flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2 py-1 font-mono text-[11px] text-primary transition-all hover:bg-primary/15 ${
+        className={`group flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius)] border border-primary/40 bg-primary/10 px-2 py-1 font-medium text-xs text-primary transition-colors hover:bg-primary/15 ${
           isProcessing ? "pointer-events-none opacity-50" : ""
         }`}
       >

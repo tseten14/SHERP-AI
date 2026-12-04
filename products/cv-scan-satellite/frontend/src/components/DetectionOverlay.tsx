@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Download } from "lucide-react";
 import type { Detection, DetectionResult } from "@/types/detection";
 
@@ -27,11 +27,11 @@ const DetectionOverlay = ({
   onDownloadBuildingExport,
   onDownloadFootprintsExport,
 }: DetectionOverlayProps) => {
-  const containerRef = useRef<HTMLDivElement>(null);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
 
   const [showOverlay, setShowOverlay] = useState(true);
+  const [showLabels, setShowLabels] = useState(false);
 
   const rawEngine = (result.engine as string | undefined) ?? "smp";
   const resultEngine: "smp" | "sam3" | "yolo" | "yolo_world" =
@@ -104,10 +104,13 @@ const DetectionOverlay = ({
     <div className="flex h-full min-h-[24rem] flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
         <h2 className="text-sm font-semibold">Image inspection</h2>
-        <label className="flex min-h-8 items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label className="flex min-h-8 items-center gap-2 text-xs">
           <input type="checkbox" checked={showOverlay} onChange={event => setShowOverlay(event.target.checked)} />
           Detection overlay
         </label>
+        {!satelliteMode && <label className="flex min-h-8 items-center gap-2 text-xs"><input type="checkbox" checked={showLabels} onChange={event => setShowLabels(event.target.checked)} disabled={!showOverlay} /> Labels</label>}
+        </div>
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-border/70 bg-card/65 px-5 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1">
@@ -175,7 +178,7 @@ const DetectionOverlay = ({
 
       {/* Image with overlays - SVG viewBox matches image so polygons stay within bounds */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-background">
-        <div ref={containerRef} className="relative h-full w-full">
+        <div className="relative h-full w-full">
 
           <img
             src={imageUrl}
@@ -197,9 +200,10 @@ const DetectionOverlay = ({
                       <polygon
                         key={det.id}
                         points={pts}
-                        fill="hsla(50, 90%, 55%, 0.45)"
-                        stroke="hsl(50, 90%, 55%)"
-                        strokeWidth={1.5}
+                        fill={selected?.id === det.id ? "hsla(47, 96%, 65%, 0.38)" : "hsla(47, 96%, 65%, 0.13)"}
+                        stroke={selected?.id === det.id ? "white" : "hsl(47, 96%, 65%)"}
+                        strokeWidth={selected?.id === det.id ? 2.75 : 1.25}
+                        vectorEffect="non-scaling-stroke"
                         className="cursor-pointer"
                         onClick={() => setActiveTooltip(activeTooltip === det.id ? null : det.id)}
                       >
@@ -211,9 +215,9 @@ const DetectionOverlay = ({
                     <DetectionOutline
                       key={det.id}
                       detection={det}
-                      index={0}
                       color={getLabelColor(det.label)}
                       isActive={activeTooltip === det.id}
+                      showLabel={showLabels || activeTooltip === det.id}
                       onToggle={() =>
                         setActiveTooltip(activeTooltip === det.id ? null : det.id)
                       }
@@ -261,7 +265,9 @@ const DetectionOverlay = ({
               ) : null}
             </div>
           ) : null
-        ) : (
+        ) : filteredDetections.length > 0 ? (
+          <>
+          <p className="mb-2 text-xs font-semibold text-muted-foreground">Select a detection to inspect its model score</p>
           <div className="flex max-h-28 flex-wrap gap-2.5 overflow-y-auto pr-1">
             {filteredDetections.map((det) => (
               <button
@@ -285,7 +291,8 @@ const DetectionOverlay = ({
               </button>
             ))}
           </div>
-        )}
+          </>
+        ) : <p className="text-sm text-muted-foreground">No detections returned.</p>}
       </div>
     </div>
   );
@@ -295,12 +302,13 @@ function DetectionOutline({
   detection,
   color,
   isActive,
+  showLabel,
   onToggle,
 }: {
   detection: Detection;
-  index: number;
   color: string;
   isActive: boolean;
+  showLabel: boolean;
   onToggle: () => void;
 }) {
   const { bbox, polygon } = detection;
@@ -319,9 +327,10 @@ function DetectionOutline({
           points={pointsStr}
           fill="none"
           stroke={color}
-          strokeWidth={2}
+          strokeWidth={isActive ? 3 : 1.5}
+          vectorEffect="non-scaling-stroke"
         />
-        <foreignObject
+        {showLabel && <foreignObject
           x={bbox.xmin}
           y={Math.max(0, bbox.ymin - 24)}
           width={120}
@@ -337,7 +346,7 @@ function DetectionOutline({
           >
             {detection.label}
           </div>
-        </foreignObject>
+        </foreignObject>}
       </g>
     );
   }
@@ -357,17 +366,18 @@ function DetectionOutline({
         height={height}
         fill="none"
         stroke={color}
-        strokeWidth={2}
+        strokeWidth={isActive ? 3 : 1.5}
+          vectorEffect="non-scaling-stroke"
         rx={2}
       />
-      <foreignObject x={x} y={Math.max(0, y - 24)} width={120} height={24} className="overflow-visible">
+      {showLabel && <foreignObject x={x} y={Math.max(0, y - 24)} width={120} height={24} className="overflow-visible">
         <div
           className="flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-semibold pointer-events-none"
           style={{ background: color, color: "hsl(220 20% 6%)" }}
         >
           {detection.label}
         </div>
-      </foreignObject>
+      </foreignObject>}
     </g>
   );
 }
