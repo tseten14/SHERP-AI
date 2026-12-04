@@ -187,9 +187,49 @@ for (const missingGlb of [false, true]) {
   test(`Driving Simulation ${missingGlb ? "holds its procedural fallbacks" : "loads Blender materials and placed furniture"}`, async ({
     page,
   }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 960, height: 640 });
     await page.addInitScript(() =>
       localStorage.setItem("sherpai.realworld.graphics", "Balanced"),
     );
+    await page.route("**/api/realworld/world?*", (route) => {
+      const [lon, lat] = new URL(route.request().url()).searchParams
+        .get("center")!
+        .split(",")
+        .map(Number);
+      const local = frame([lon, lat]);
+      const features: WorldFeature[] = [
+        {
+          type: "Feature",
+          geometry: { type: "Point", coordinates: local.toGeo(8, 0) },
+          properties: {
+            id: "fixture-bench",
+            source: "fixture",
+            class: "furniture",
+            subclass: "bench",
+          },
+        },
+        {
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: [local.toGeo(0, -25), local.toGeo(0, 25)],
+          },
+          properties: {
+            id: "fixture-road",
+            source: "fixture",
+            class: "ground",
+            subclass: "residential",
+            drive: true,
+          },
+        },
+      ];
+      return route.fulfill({
+        json: { source: "ann-arbor-archive", features, truncated: false },
+      });
+    });
+    await page.route("**/realworld/elevation-v1/**", (route) => route.abort());
+    await page.route("**/api/realworld/tiles/dem/**", (route) => route.abort());
     const meshes = /\/realworld\/(?:studio|tripo)\/[^/?]+\.glb$/;
     if (missingGlb) {
       await page.route(meshes, (route) => route.abort());
@@ -217,7 +257,9 @@ for (const missingGlb of [false, true]) {
     });
     await page.goto("/maps/realworld-simulation");
     const canvas = page.locator(".rw-world");
-    await expect(canvas).toHaveAttribute("data-ready", "true");
+    await expect(canvas).toHaveAttribute("data-ready", "true", {
+      timeout: 30000,
+    });
     await Promise.all([load, ...textures]);
     await expect(page.getByLabel("Player vehicle")).toBeEnabled();
     if (missingGlb) {
