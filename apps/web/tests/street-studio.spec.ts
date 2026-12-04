@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { Box3, Group, Mesh } from "three";
 import catalog from "../public/realworld/studio/manifest.json";
+import finishes from "../public/realworld/higgsfield/manifest.json";
 import {
   campus,
   frame,
@@ -13,6 +14,7 @@ import { geometry } from "../src/features/realworld/geometry";
 import { TripoStreet } from "../src/features/realworld/tripo-street";
 
 const root = resolve(__dirname, "../public/realworld/studio");
+const higgsfield = resolve(root, "../higgsfield");
 
 function webpSize(file: Buffer) {
   switch (file.toString("ascii", 12, 16)) {
@@ -77,6 +79,68 @@ test("Blender street assets keep their declared bounds, budgets and embedded dat
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(entry.sha256);
     expect(webpSize(bytes)).toEqual([entry.width, entry.height]);
   }
+});
+
+test("Higgsfield finishes preserve Blender bench geometry and use bounded embedded assets", async () => {
+  for (const asset of Object.values(finishes.masonry)) {
+    const bytes = await readFile(resolve(higgsfield, asset.file));
+    expect(bytes.length).toBe(asset.bytes);
+    expect(bytes.length).toBeLessThan(144 * 1024);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(asset.sha256);
+    expect(webpSize(bytes)).toEqual([asset.size, asset.size]);
+  }
+
+  const bench = await readFile(resolve(higgsfield, finishes.bench.file));
+  expect(bench.length).toBe(finishes.bench.bytes);
+  expect(bench.length).toBeLessThan(96 * 1024);
+  expect(createHash("sha256").update(bench).digest("hex")).toBe(
+    finishes.bench.sha256,
+  );
+  const geometryData = (glb: Buffer) => {
+    const jsonLength = glb.readUInt32LE(12);
+    const data = JSON.parse(glb.toString("utf8", 20, 20 + jsonLength));
+    const primitives = data.meshes.flatMap(
+      (mesh: { primitives: unknown[] }) => mesh.primitives,
+    );
+    const readAttribute = (index: number) => {
+      const accessor = data.accessors[index];
+      const view = data.bufferViews[accessor.bufferView];
+      const width =
+        accessor.type === "VEC3" ? 12 : accessor.componentType === 5125 ? 4 : 2;
+      const stride = view.byteStride ?? width;
+      const offset =
+        28 + jsonLength + (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+      return Buffer.concat(
+        Array.from({ length: accessor.count }, (_, i) =>
+          glb.subarray(offset + i * stride, offset + i * stride + width),
+        ),
+      );
+    };
+    const meshBytes = primitives.map(
+      (p: {
+        attributes: { POSITION: number; NORMAL: number };
+        indices: number;
+      }) =>
+        Buffer.concat([
+          readAttribute(p.attributes.POSITION),
+          readAttribute(p.attributes.NORMAL),
+          readAttribute(p.indices),
+        ]),
+    );
+    return { data, meshBytes };
+  };
+  const { data, meshBytes } = geometryData(bench);
+  const original = geometryData(
+    await readFile(resolve(root, catalog.assets.bench.file)),
+  );
+  expect(meshBytes).toEqual(original.meshBytes);
+  expect(data.images).toEqual([
+    expect.objectContaining({
+      mimeType: "image/jpeg",
+      bufferView: expect.any(Number),
+    }),
+  ]);
+  expect(data.extensionsRequired ?? []).toEqual([]);
 });
 
 test("instanced Blender furniture keeps its ground anchor across LOD swaps", async () => {
@@ -183,8 +247,8 @@ test("a mapped manhole sits against the sloped road surface", () => {
   }
 });
 
-for (const missingGlb of [false, true]) {
-  test(`Driving Simulation ${missingGlb ? "holds its procedural fallbacks" : "loads Blender materials and placed furniture"}`, async ({
+for (const benchMode of ["hybrid", "blender", "procedural"] as const) {
+  test(`Driving Simulation renders ${benchMode} bench and available surface finishes`, async ({
     page,
   }) => {
     test.setTimeout(60_000);
@@ -223,6 +287,28 @@ for (const missingGlb of [false, true]) {
             drive: true,
           },
         },
+        {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                local.toGeo(7, 8),
+                local.toGeo(18, 8),
+                local.toGeo(18, 24),
+                local.toGeo(7, 24),
+                local.toGeo(7, 8),
+              ],
+            ],
+          },
+          properties: {
+            id: "fixture-building",
+            source: "fixture",
+            class: "buildings",
+            subclass: "apartments",
+            height_m: 14,
+          },
+        },
       ];
       return route.fulfill({
         json: { source: "ann-arbor-archive", features, truncated: false },
@@ -230,30 +316,67 @@ for (const missingGlb of [false, true]) {
     });
     await page.route("**/realworld/elevation-v1/**", (route) => route.abort());
     await page.route("**/api/realworld/tiles/dem/**", (route) => route.abort());
-    const meshes = /\/realworld\/(?:studio|tripo)\/[^/?]+\.glb$/;
+    const missingGlb = benchMode === "procedural";
+    const hybrid = "/realworld/higgsfield/" + finishes.bench.file;
+    const original = "/realworld/studio/" + catalog.assets.bench.file;
+    if (benchMode !== "hybrid")
+      await page.route("**" + hybrid, (route) => route.abort());
     if (missingGlb) {
-      await page.route(meshes, (route) => route.abort());
+      await page.route("**" + original, (route) => route.abort());
       await page.route("**/realworld/studio/ground-detail.webp", (route) =>
         route.abort(),
       );
     }
     const load = missingGlb
       ? page.waitForEvent("requestfailed", {
-          predicate: (request) => /studio\/.+\.glb$/.test(request.url()),
+          predicate: (request) => request.url().endsWith(original),
           timeout: 30000,
         })
       : page.waitForResponse(
           (response) =>
-            /studio\/.+\.glb$/.test(response.url()) && response.ok(),
+            response
+              .url()
+              .endsWith(benchMode === "hybrid" ? hybrid : original) &&
+            response.ok(),
           { timeout: 30000 },
         );
-    const textures = Object.values(catalog.maps).map((entry) => {
-      const legacy = missingGlb && entry.file === "ground-detail.webp";
-      const path = (legacy ? "/realworld/" : "/realworld/studio/") + entry.file;
-      return page.waitForResponse(
-        (response) => response.url().endsWith(path) && response.ok(),
-        { timeout: 30000 },
-      );
+    const textures: Promise<unknown>[] = Object.values(catalog.maps).map(
+      (entry) => {
+        const legacy = missingGlb && entry.file === "ground-detail.webp";
+        const path =
+          (legacy ? "/realworld/" : "/realworld/studio/") + entry.file;
+        return page.waitForResponse(
+          (response) => response.url().endsWith(path) && response.ok(),
+          { timeout: 30000 },
+        );
+      },
+    );
+    for (const { file } of Object.values(finishes.masonry)) {
+      const path = "/realworld/higgsfield/" + file;
+      if (benchMode === "procedural") {
+        await page.route("**" + path, (route) => route.abort());
+        textures.push(
+          page.waitForEvent("requestfailed", {
+            predicate: (request) => request.url().endsWith(path),
+            timeout: 30000,
+          }),
+        );
+      } else {
+        textures.push(
+          page.waitForResponse(
+            (response) => response.url().endsWith(path) && response.ok(),
+            { timeout: 30000 },
+          ),
+        );
+      }
+    }
+    const shaderErrors: string[] = [];
+    page.on("console", (message) => {
+      if (
+        message.type() === "error" &&
+        /WebGLProgram|shader/i.test(message.text())
+      )
+        shaderErrors.push(message.text());
     });
     await page.goto("/maps/realworld-simulation");
     const canvas = page.locator(".rw-world");
@@ -271,5 +394,6 @@ for (const missingGlb of [false, true]) {
         )
         .toBeGreaterThan(0);
     }
+    expect(shaderErrors).toEqual([]);
   });
 }

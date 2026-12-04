@@ -1,6 +1,7 @@
 import catalog from "../../../public/realworld/tripo/catalog.json";
 import recipes from "../../../public/realworld/tripo/recipes.json";
 import studioCatalog from "../../../public/realworld/studio/manifest.json";
+import finishes from "../../../public/realworld/higgsfield/manifest.json";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { StreetLayer } from "./street-inventory";
 
@@ -88,7 +89,7 @@ export type TripoPlacement = {
 
 async function loadAsset(
   asset: Entry,
-  folder: "studio" | "tripo",
+  folder: "studio" | "tripo" | "higgsfield",
 ): Promise<GLTF> {
   const [response, { GLTFLoader }] = await Promise.all([
     fetch("/realworld/" + folder + "/" + asset.file, {
@@ -107,6 +108,19 @@ async function loadAsset(
 
 export async function loadTripo(slot: TripoSlot): Promise<GLTF> {
   const authored = studio.get(slot);
+  if (authored && slot === "bench" && finishes.schema_version === 1) {
+    const { bench } = finishes;
+    if (
+      /^cedar-bench-[a-f0-9]{20}\.glb$/.test(bench.file) &&
+      bench.bytes > 0 &&
+      bench.bytes <= 96 * 1024 &&
+      bench.triangles === authored.triangles &&
+      bench.primitives === authored.primitives
+    )
+      return loadAsset(bench, "higgsfield").catch(() =>
+        loadAsset(authored, "studio"),
+      );
+  }
   if (authored) return loadAsset(authored, "studio");
   const asset = approved.get(slot);
   if (!asset) throw Error("Street asset is unavailable");

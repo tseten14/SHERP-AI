@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "bench": {
+    "file": "cedar-bench-dd8af0e57d1c503be511.glb",
+    "bytes": 40592,
+    "sha256": "dd8af0e57d1c503be511f5d093431845ecbf33319c1e55d183948a2ee7d10dad",
+    "triangles": 612,
+    "primitives": 2,
+    "source": "https://higgsfield.ai/3d-jutsu/54694ec1-4baa-401e-82aa-e2b4c23eb072"
+  },
+  "masonry": {
+    "brick": {
+      "file": "brick-detail-08856786ef8ea8faf774.webp",
+      "bytes": 76764,
+      "sha256": "08856786ef8ea8faf774d44fc90b999a00ace197bed4bfc142e3b5b505f0652b",
+      "size": 256,
+      "source": "https://higgsfield.ai/3d-jutsu/e0975d2e-b241-4f14-9a1f-ed2cacc1e8e2"
+    },
+    "limestone": {
+      "file": "limestone-detail-5db89f36d5110b1f11ab.webp",
+      "bytes": 90400,
+      "sha256": "5db89f36d5110b1f11ab0f1f234e02765ac738c3237799e5cd2a43f225211f03",
+      "size": 256,
+      "source": "https://higgsfield.ai/3d-jutsu/e0975d2e-b241-4f14-9a1f-ed2cacc1e8e2"
+    }
+  }
+}

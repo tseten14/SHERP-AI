@@ -12,6 +12,21 @@ TRIPO_ASSET_TOOLS=/tmp/sherpai-tripo-tools node apps/web/scripts/tripo-assets.mj
 
 The player sedan uses a tuned version of the existing CC0 Family Sedan source, with the original wheel pivots retained. The ambient fleet still uses its existing near and distant models. Set `NEXT_PUBLIC_REALWORLD_GENERATED_ASSETS=0` before building to return to the original street objects and player sedan for comparison.
 
+## Higgsfield finishes on the Blender scene
+
+The Blender bench uses the cedar albedo from the existing Higgsfield bench project. An offline build adds wood-grain UVs to the slat primitive and embeds the image. Its positions, normals, triangle indices and two-primitive budget match the original Blender bench. If the hybrid file fails to load, the renderer tries the Blender bench and then shows the procedural bench at the same mapped position. [Higgsfield cedar bench project](https://higgsfield.ai/3d-jutsu/54694ec1-4baa-401e-82aa-e2b4c23eb072)
+
+Thompson Street masonry uses two 256 × 256 lossless WebP maps derived from the Higgsfield brick and limestone albedos. Red and green store tangent-space normal components, and blue stores estimated material roughness. The masonry shader samples one packed map near the camera, fades the finish from 12 to 55 metres, and skips the texture sample in the distance. The existing albedos remain visible if the packed files are unavailable. The relief is illustrative and leaves the mapped building envelope, windows and collisions in the existing scene. [Higgsfield masonry project](https://higgsfield.ai/3d-jutsu/e0975d2e-b241-4f14-9a1f-ed2cacc1e8e2)
+
+To regenerate the package, export both projects as GLBs, then run the offline builder with the same `TRIPO_ASSET_TOOLS` environment used by the importer. Review the resulting hashes and publish only the files referenced by the manifest. Generation and export processing are outside the simulator. The running application serves the resulting files from its own origin.
+
+```sh
+TRIPO_ASSET_TOOLS=/tmp/sherpai-tripo-tools node apps/web/scripts/higgsfield-street-finishes.mjs \
+  /path/to/thompson-masonry.glb /path/to/higgsfield-bench.glb /tmp/higgsfield-review
+```
+
+On the M5 Pro, matched South State Street playback in Balanced averaged 60.0 FPS with the Higgsfield files enabled or blocked. The 95th-percentile frame intervals were 17.7 ms with the files enabled and 17.8 ms with them blocked. Both samples recorded 205 median draws. The short clear-day trace used local data and disabled simulated traffic.
+
 ## Studio free-credit workflow
 
 The plan command lists the reviewed slots and their prompts. Confirm the credit price and export availability shown on your account before each generation. The Developer API has separate billing. [Studio pricing and credits](https://www.tripo3d.ai/product-doc/getting-started/pricing-credits) · [Developer API pricing](https://developers.tripo3d.ai/en/pricing)

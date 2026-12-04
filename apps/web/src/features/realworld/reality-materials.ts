@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import finishes from "../../../public/realworld/higgsfield/manifest.json";
 import { roadWear } from "./ground-finish";
 import { PavementReflection } from "./pavement-reflection";
 import { daylight, type SceneEnvironment } from "./environment";
@@ -25,6 +26,8 @@ const facades: Facade[] = [
   "walls-retail",
 ];
 
+type MasonryDetail = { texture: THREE.Texture; ready: { value: number } };
+
 // UV coordinates follow a wall in metres / bay size, independent of the scene origin.
 // buildingDepth is the worker's stable per-feature seed and clip-space tie-break.
 function facadeMaterial(
@@ -32,11 +35,14 @@ function facadeMaterial(
   surface: THREE.Texture,
   night: { value: number },
   stoneBands?: THREE.Texture,
+  detail?: MasonryDetail,
+  bandDetail?: MasonryDetail,
 ) {
   const material = new THREE.MeshStandardMaterial({
     map: surface,
     vertexColors: true,
     roughness: 0.87,
+    normalMap: detail?.texture,
   });
   const munger = type === "walls-munger",
     industrial = type === "walls-industrial",
@@ -45,10 +51,16 @@ function facadeMaterial(
     glass = type === "walls-urban",
     retail = type === "walls-retail",
     stone = type === "walls-stone";
-  material.customProgramCacheKey = () => "reality-facade-" + type;
+  material.customProgramCacheKey = () =>
+    `reality-facade-${type}${detail ? "-pbr" : ""}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.night = night;
     if (stoneBands) shader.uniforms.stoneBands = { value: stoneBands };
+    if (detail) shader.uniforms.detailReady = detail.ready;
+    if (bandDetail) {
+      shader.uniforms.bandDetail = { value: bandDetail.texture };
+      shader.uniforms.bandDetailReady = bandDetail.ready;
+    }
     shader.vertexShader =
       "attribute float buildingDepth; varying vec2 frontage; varying float identity;\n" +
       shader.vertexShader
@@ -64,6 +76,8 @@ function facadeMaterial(
       `
       varying vec2 frontage; varying float identity; uniform float night;
       ${stoneBands ? "uniform sampler2D stoneBands;" : ""}
+      ${detail ? "uniform float detailReady;" : ""}
+      ${bandDetail ? "uniform sampler2D bandDetail; uniform float bandDetailReady;" : ""}
       float roomHash(vec2 p) {return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453);}
       float rectangle(vec2 p,vec2 bounds,vec2 aa){ vec2 edge=1.-smoothstep(bounds-aa,bounds+aa,abs(p));return edge.x*edge.y; }
     ` +
@@ -85,14 +99,32 @@ function facadeMaterial(
       vec2 UV=frontage*vec2(1.35,1.18);
       vec3 surfaceColor=texture2D(map,UV).rgb;
       vec3 masonry=surfaceColor*mix(vec3(.97),vColor.rgb,.27);
-      ${munger && stoneBands ? `float baseCourse=1.-smoothstep(.79,.82,frontage.y); float upperCourse=smoothstep(5.92,5.97,frontage.y); float thinCourse=rectangle(vec2(0.,frontage.y-1.02),vec2(1.,.042),vec2(.01,aa.y)); masonry=mix(masonry,texture2D(stoneBands,frontage*vec2(0.88,.88)).rgb,max(max(baseCourse,upperCourse),thinCourse));` : ""}
+      float ledge=rectangle(p+vec2(0.,opening.y+.033),vec2(opening.x+.06,.027),aa)*groundMask;
+      ${munger && stoneBands ? `float baseCourse=1.-smoothstep(.79,.82,frontage.y); float upperCourse=smoothstep(5.92,5.97,frontage.y); float thinCourse=rectangle(vec2(0.,frontage.y-1.02),vec2(1.,.042),vec2(.01,aa.y)); float stoneCoverage=max(max(baseCourse,upperCourse),thinCourse); masonry=mix(masonry,texture2D(stoneBands,frontage*.88).rgb,stoneCoverage);` : ""}
+      ${
+        detail
+          ? `
+      // R/G hold tangent slopes and B holds roughness. Use one sample at street level.
+      float finishWeight=(1.-max(frame,ledge))*(1.-smoothstep(144.,3025.,dot(vViewPosition,vViewPosition)));
+      ${bandDetail ? `bool useBand=stoneCoverage>.5; finishWeight*=useBand ? bandDetailReady : detailReady;` : "finishWeight*=detailReady;"}
+      vec3 wallFinish=vec3(.5,.5,.87);
+      if(finishWeight>.002){
+        ${
+          bandDetail
+            ? `if(useBand) wallFinish=texture2D(bandDetail,frontage*.88).rgb;
+        else`
+            : ""
+        } wallFinish=texture2D(normalMap,UV).rgb;
+      }
+      `
+          : ""
+      }
       float floorShade=mix(.59,1.,smoothstep(-.05,.78,frontage.y));
       masonry*=floorShade*mix(.90,1.06,identity);
       ${industrial ? `masonry=mix(vec3(.27,.29,.28),vColor.rgb,.29)*(1.-.16*(1.-smoothstep(.04,.16,abs(fract(UV.x*12.)-.5)))*(1.-smoothstep(.02,.12,fwidth(UV.x))));` : ""}
       ${glass ? `masonry=mix(vec3(.20,.23,.25),vColor.rgb,.15);` : ""}
       ${house ? `float siding=1.-smoothstep(.019,.07,abs(fract(frontage.y*18.)-.5));masonry=mix(vec3(.45,.43,.36),vColor.rgb,.37)*(1.-.17*siding*(1.-smoothstep(.003,.05,fwidth(frontage.y))));` : ""}
       ${civic ? `float band=1.-smoothstep(.026,.056,abs(fract(frontage.y)-.06));masonry=mix(masonry,vec3(.42,.39,.31),band*.72);` : ""}
-      float ledge=rectangle(p+vec2(0.,opening.y+.033),vec2(opening.x+.06,.027),aa)*groundMask;
       float ledgeShade=rectangle(p+vec2(.008,opening.y+.075),vec2(opening.x+.042,.026),aa)*groundMask;
       masonry=mix(masonry,vec3(.41,.39,.32),ledge)* (1.-.36*ledgeShade);
       diffuseColor.rgb=mix(masonry,vec3(.085,.089,.088),frame);
@@ -120,7 +152,17 @@ function facadeMaterial(
         .replace("#include <color_fragment>", "")
         .replace(
           "#include <roughnessmap_fragment>",
-          "#include <roughnessmap_fragment>\nroughnessFactor=mix(.87,.13,windowPane);",
+          `#include <roughnessmap_fragment>\nroughnessFactor=mix(${detail ? "mix(.87,wallFinish.b,finishWeight)" : ".87"},.13,windowPane);`,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          detail
+            ? `
+          if(finishWeight>.002){
+            vec2 slopes=(wallFinish.rg*2.-1.)*finishWeight;
+            normal=normalize(tbn*vec3(slopes,sqrt(max(0.,1.-dot(slopes,slopes)))));
+          }`
+            : "#include <normal_fragment_maps>",
         )
         .replace(
           "#include <metalnessmap_fragment>",
@@ -166,6 +208,29 @@ export class RealityMaterials {
       ),
       stone = texture("reality-stone.webp"),
       bands = studioMasonry ? texture("thompson-limestone.webp") : undefined;
+    const packedDetail = (file: string): MasonryDetail => {
+      const ready = { value: 0 };
+      const result = loader.load(
+        "/realworld/higgsfield/" + file,
+        () => {
+          if (this.closed) return;
+          ready.value = 1;
+          onReady();
+        },
+        undefined,
+        () => {},
+      );
+      result.wrapS = result.wrapT = THREE.RepeatWrapping;
+      result.anisotropy = 8;
+      this.textures.push(result);
+      return { texture: result, ready };
+    };
+    const brickDetail = studioMasonry
+      ? packedDetail(finishes.masonry.brick.file)
+      : undefined;
+    const limestoneDetail = studioMasonry
+      ? packedDetail(finishes.masonry.limestone.file)
+      : undefined;
     for (const type of facades)
       this.byKind.set(
         type,
@@ -174,6 +239,10 @@ export class RealityMaterials {
           type === "walls-stone" ? stone : brick,
           this.night,
           type === "walls-munger" ? bands : undefined,
+          /^(walls|walls-munger|walls-civic|walls-retail)$/.test(type)
+            ? brickDetail
+            : undefined,
+          type === "walls-munger" ? limestoneDetail : undefined,
         ),
       );
     const roughness = loadStudioSurface(loader, "asphalt-rough.webp", onReady);
