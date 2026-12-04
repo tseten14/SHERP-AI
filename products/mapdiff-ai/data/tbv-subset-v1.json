@@ -1,0 +1,663 @@
+{
+  "upstream_commit": "ff77e1cef9d383efb96f25a6dfaabf615c72d61b",
+  "official_annotations_sha256": "bb06180b36711b148664242b43f03d822a466878654aea4bca08aa54897d465e",
+  "entries": [
+    {
+      "log_id": "oDaKEam7zyUfFJf8ryWON1eF5bguVT3p__Spring_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/oDaKEam7zyUfFJf8ryWON1eF5bguVT3p__Spring_2020/map/log_map_archive_oDaKEam7zyUfFJf8ryWON1eF5bguVT3p__Spring_2020____PIT_city_71872.json",
+      "split": "train",
+      "filename": "oDaKEam7zyUfFJf8ryWON1eF5bguVT3p__Spring_2020____PIT.json",
+      "sha256": "9863a0476945871092af9d5329d676553b7a2da69a877483fffc905143d4f122",
+      "bytes": 295299
+    },
+    {
+      "log_id": "WhfvXg5P1VIHt0voYpCH1ijZdjn0bzK1__Autumn_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/WhfvXg5P1VIHt0voYpCH1ijZdjn0bzK1__Autumn_2020/map/log_map_archive_WhfvXg5P1VIHt0voYpCH1ijZdjn0bzK1__Autumn_2020____MIA_city_73269.json",
+      "split": "train",
+      "filename": "WhfvXg5P1VIHt0voYpCH1ijZdjn0bzK1__Autumn_2020____MIA.json",
+      "sha256": "fe829ab4091ff1c84b22447d912600265eca5b7c5537f0ff88e13ad164777aa5",
+      "bytes": 240159
+    },
+    {
+      "log_id": "Z2g6Tbxvh63SH00YVj6IO3lokaQrOMHY__Autumn_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/Z2g6Tbxvh63SH00YVj6IO3lokaQrOMHY__Autumn_2020/map/log_map_archive_Z2g6Tbxvh63SH00YVj6IO3lokaQrOMHY__Autumn_2020____PIT_city_73060.json",
+      "split": "train",
+      "filename": "Z2g6Tbxvh63SH00YVj6IO3lokaQrOMHY__Autumn_2020____PIT.json",
+      "sha256": "686b62e7d485974a6561e1bd5f14514f968b212dba3aa6b49f66eb80d1641f5c",
+      "bytes": 208758
+    },
+    {
+      "log_id": "arZSZYqp3LFiRWLtf4NmsvPS8tdDfrlF__Spring_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/arZSZYqp3LFiRWLtf4NmsvPS8tdDfrlF__Spring_2020/map/log_map_archive_arZSZYqp3LFiRWLtf4NmsvPS8tdDfrlF__Spring_2020____MIA_city_72019.json",
+      "split": "train",
+      "filename": "arZSZYqp3LFiRWLtf4NmsvPS8tdDfrlF__Spring_2020____MIA.json",
+      "sha256": "2c280ecb6b78912de8ca6fbbadf47c520a2b8bd54b591a8d09cfbf5dfcc5c386",
+      "bytes": 257075
+    },
+    {
+      "log_id": "mIqFih8ekgliTFuABqSIuO0zHTvmCiHd__Summer_2020",
+      "city": "DTW",
+      "key": "datasets/av2/tbv/mIqFih8ekgliTFuABqSIuO0zHTvmCiHd__Summer_2020/map/log_map_archive_mIqFih8ekgliTFuABqSIuO0zHTvmCiHd__Summer_2020____DTW_city_72753.json",
+      "split": "validation",
+      "filename": "mIqFih8ekgliTFuABqSIuO0zHTvmCiHd__Summer_2020____DTW.json",
+      "sha256": "5654ed1211ac9d36bbc6af12e416d179ba530b8e0e86135db39713efd9a41aef",
+      "bytes": 270856
+    },
+    {
+      "log_id": "YsSCymjHAxbJ1WFfMaoQsuPpnQywEekT__Autumn_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/YsSCymjHAxbJ1WFfMaoQsuPpnQywEekT__Autumn_2020/map/log_map_archive_YsSCymjHAxbJ1WFfMaoQsuPpnQywEekT__Autumn_2020____ATX_city_73538.json",
+      "split": "train",
+      "filename": "YsSCymjHAxbJ1WFfMaoQsuPpnQywEekT__Autumn_2020____ATX.json",
+      "sha256": "c9b929bb0339674726f47ed9eda6a6769f59713830187db19c79a5e3422773be",
+      "bytes": 323983
+    },
+    {
+      "log_id": "sHFvOsKswG1BTBM4qltaLvYHxkMBlYez__Autumn_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/sHFvOsKswG1BTBM4qltaLvYHxkMBlYez__Autumn_2020/map/log_map_archive_sHFvOsKswG1BTBM4qltaLvYHxkMBlYez__Autumn_2020____MIA_city_73524.json",
+      "split": "train",
+      "filename": "sHFvOsKswG1BTBM4qltaLvYHxkMBlYez__Autumn_2020____MIA.json",
+      "sha256": "2bf6e47869e42d62c5d3044605e9dce10fe677fc02c5414e6a97959d2aff4442",
+      "bytes": 160674
+    },
+    {
+      "log_id": "Cjj3voqmk1wx8yLtevqPyF5g7Qt8GYg1__Summer_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/Cjj3voqmk1wx8yLtevqPyF5g7Qt8GYg1__Summer_2020/map/log_map_archive_Cjj3voqmk1wx8yLtevqPyF5g7Qt8GYg1__Summer_2020____PIT_city_72251.json",
+      "split": "train",
+      "filename": "Cjj3voqmk1wx8yLtevqPyF5g7Qt8GYg1__Summer_2020____PIT.json",
+      "sha256": "9311375092ae77f5b7128c4b66f3b89fdd29ba6b98e85251b170934256b3e33e",
+      "bytes": 225240
+    },
+    {
+      "log_id": "vjdUgqQb5RK8hZqGXBauZxIwyUdx01vR__Autumn_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/vjdUgqQb5RK8hZqGXBauZxIwyUdx01vR__Autumn_2020/map/log_map_archive_vjdUgqQb5RK8hZqGXBauZxIwyUdx01vR__Autumn_2020____PIT_city_73060.json",
+      "split": "train",
+      "filename": "vjdUgqQb5RK8hZqGXBauZxIwyUdx01vR__Autumn_2020____PIT.json",
+      "sha256": "de99304c755123f5ca86d205ab180990fbd9ab0e4109adc6c0592f36084666a4",
+      "bytes": 218994
+    },
+    {
+      "log_id": "GU5b5y1yMJtYjs4MTwHqt8MPE628r5TX__Winter_2021",
+      "city": "DTW",
+      "key": "datasets/av2/tbv/GU5b5y1yMJtYjs4MTwHqt8MPE628r5TX__Winter_2021/map/log_map_archive_GU5b5y1yMJtYjs4MTwHqt8MPE628r5TX__Winter_2021____DTW_city_74244.json",
+      "split": "validation",
+      "filename": "GU5b5y1yMJtYjs4MTwHqt8MPE628r5TX__Winter_2021____DTW.json",
+      "sha256": "3abfddcce54577b3b2aace7a249ad73ccc3a2a8e3896a36552438a948bcd7137",
+      "bytes": 261883
+    },
+    {
+      "log_id": "vwrnKFEv0MGpPq8uSF9S2H10itsTsmmo__Spring_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/vwrnKFEv0MGpPq8uSF9S2H10itsTsmmo__Spring_2020/map/log_map_archive_vwrnKFEv0MGpPq8uSF9S2H10itsTsmmo__Spring_2020____PIT_city_71920.json",
+      "split": "train",
+      "filename": "vwrnKFEv0MGpPq8uSF9S2H10itsTsmmo__Spring_2020____PIT.json",
+      "sha256": "c25cebdd0e5c417d8e633e09fa2ebe4c7659741f6152d217b44e0b67c3fa82d4",
+      "bytes": 229436
+    },
+    {
+      "log_id": "RaDY0iRuVFL1gCcXIn2agHcRk0fpUrbs__Winter_2021",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/RaDY0iRuVFL1gCcXIn2agHcRk0fpUrbs__Winter_2021/map/log_map_archive_RaDY0iRuVFL1gCcXIn2agHcRk0fpUrbs__Winter_2021____PIT_city_74061.json",
+      "split": "train",
+      "filename": "RaDY0iRuVFL1gCcXIn2agHcRk0fpUrbs__Winter_2021____PIT.json",
+      "sha256": "e354f927eb583e84c5e889cb9d1e1e414ea031eb0e8314b1d4c17b85fdebe72b",
+      "bytes": 174710
+    },
+    {
+      "log_id": "hvZb5AP1p7Vt3n4ptc6O5h57tMI3kjzR__Winter_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/hvZb5AP1p7Vt3n4ptc6O5h57tMI3kjzR__Winter_2020/map/log_map_archive_hvZb5AP1p7Vt3n4ptc6O5h57tMI3kjzR__Winter_2020____MIA_city_74102.json",
+      "split": "train",
+      "filename": "hvZb5AP1p7Vt3n4ptc6O5h57tMI3kjzR__Winter_2020____MIA.json",
+      "sha256": "9859be0e49973c318d9cc0925a0da7be7710573325629bbd2f0c657acbee323d",
+      "bytes": 235185
+    },
+    {
+      "log_id": "d54DdBePp0UniJgNDB7jxcnpbFySleHQ__Autumn_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/d54DdBePp0UniJgNDB7jxcnpbFySleHQ__Autumn_2020/map/log_map_archive_d54DdBePp0UniJgNDB7jxcnpbFySleHQ__Autumn_2020____MIA_city_73582.json",
+      "split": "train",
+      "filename": "d54DdBePp0UniJgNDB7jxcnpbFySleHQ__Autumn_2020____MIA.json",
+      "sha256": "d66f4b565304d37b686ffb2dcf7a95e25d340e2b895b984488322d161331e608",
+      "bytes": 321356
+    },
+    {
+      "log_id": "S8wkHzOrin58iZNFtYK1xEuTPJwG87pk__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/S8wkHzOrin58iZNFtYK1xEuTPJwG87pk__Summer_2020/map/log_map_archive_S8wkHzOrin58iZNFtYK1xEuTPJwG87pk__Summer_2020____WDC_city_72851.json",
+      "split": "test",
+      "filename": "S8wkHzOrin58iZNFtYK1xEuTPJwG87pk__Summer_2020____WDC.json",
+      "sha256": "d99a77672e593e9d2af6dc323875a31492742e0991b90cccf85780700d28ccc3",
+      "bytes": 149627
+    },
+    {
+      "log_id": "QXQOe1nmg7SB4OPm4PWzMv36wRhzWuEL__Spring_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/QXQOe1nmg7SB4OPm4PWzMv36wRhzWuEL__Spring_2020/map/log_map_archive_QXQOe1nmg7SB4OPm4PWzMv36wRhzWuEL__Spring_2020____PIT_city_71920.json",
+      "split": "train",
+      "filename": "QXQOe1nmg7SB4OPm4PWzMv36wRhzWuEL__Spring_2020____PIT.json",
+      "sha256": "b65194043789193c28e00794ede1eb3b0eb41edafd635c8f38d1e777efbcb8c4",
+      "bytes": 206937
+    },
+    {
+      "log_id": "CkkHKsV9W3dJPPAEWx1IJpR5Zy7hIURz__Summer_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/CkkHKsV9W3dJPPAEWx1IJpR5Zy7hIURz__Summer_2020/map/log_map_archive_CkkHKsV9W3dJPPAEWx1IJpR5Zy7hIURz__Summer_2020____PIT_city_72707.json",
+      "split": "train",
+      "filename": "CkkHKsV9W3dJPPAEWx1IJpR5Zy7hIURz__Summer_2020____PIT.json",
+      "sha256": "49d8ac2e16bfe8c73932b9bf72fea0b358c24b39af1faa456ca24bcf0388ce39",
+      "bytes": 371876
+    },
+    {
+      "log_id": "rp8xVpLaDNrYi7ajuR5fqcepweCnKyuF__Summer_2020",
+      "city": "DTW",
+      "key": "datasets/av2/tbv/rp8xVpLaDNrYi7ajuR5fqcepweCnKyuF__Summer_2020/map/log_map_archive_rp8xVpLaDNrYi7ajuR5fqcepweCnKyuF__Summer_2020____DTW_city_72846.json",
+      "split": "validation",
+      "filename": "rp8xVpLaDNrYi7ajuR5fqcepweCnKyuF__Summer_2020____DTW.json",
+      "sha256": "2906252633231b375482c4a579e20e966a7a5a41ec95402ff68e05b31298f107",
+      "bytes": 382074
+    },
+    {
+      "log_id": "xrLZipJZzQqfzqBKyA9fcb9ZzgIXds91__Winter_2021",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/xrLZipJZzQqfzqBKyA9fcb9ZzgIXds91__Winter_2021/map/log_map_archive_xrLZipJZzQqfzqBKyA9fcb9ZzgIXds91__Winter_2021____MIA_city_74593.json",
+      "split": "train",
+      "filename": "xrLZipJZzQqfzqBKyA9fcb9ZzgIXds91__Winter_2021____MIA.json",
+      "sha256": "3949337440f860d36290bc6a9a82caddd753de2eff7e0d9bc1d16e95c9d0bc41",
+      "bytes": 341458
+    },
+    {
+      "log_id": "7uwFZn0GeKB3DRqteMBROss7T1kgY5uV__Summer_2020",
+      "city": "PAO",
+      "key": "datasets/av2/tbv/7uwFZn0GeKB3DRqteMBROss7T1kgY5uV__Summer_2020/map/log_map_archive_7uwFZn0GeKB3DRqteMBROss7T1kgY5uV__Summer_2020____PAO_city_72789.json",
+      "split": "test",
+      "filename": "7uwFZn0GeKB3DRqteMBROss7T1kgY5uV__Summer_2020____PAO.json",
+      "sha256": "07f0b7ecad28e4d5c08c366a3fbf1b8a55a8e324a31ead4797113453d46bcf0a",
+      "bytes": 124276
+    },
+    {
+      "log_id": "R1mHNTUoAv9pSqhwu1mE4BEbQzNjZqVi__Spring_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/R1mHNTUoAv9pSqhwu1mE4BEbQzNjZqVi__Spring_2020/map/log_map_archive_R1mHNTUoAv9pSqhwu1mE4BEbQzNjZqVi__Spring_2020____MIA_city_71899.json",
+      "split": "train",
+      "filename": "R1mHNTUoAv9pSqhwu1mE4BEbQzNjZqVi__Spring_2020____MIA.json",
+      "sha256": "6b7b6971b862e3b1b7e206210b876d735e603a14cdd52310101cd90aba8022be",
+      "bytes": 186024
+    },
+    {
+      "log_id": "TbhIbRvYtdgHLGGDT9hV2LUJ09vpKXvt__Spring_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/TbhIbRvYtdgHLGGDT9hV2LUJ09vpKXvt__Spring_2020/map/log_map_archive_TbhIbRvYtdgHLGGDT9hV2LUJ09vpKXvt__Spring_2020____MIA_city_71899.json",
+      "split": "train",
+      "filename": "TbhIbRvYtdgHLGGDT9hV2LUJ09vpKXvt__Spring_2020____MIA.json",
+      "sha256": "07ee20630eece75b0c85e33fc25f3b82a14a662d4aa341886464d50509c9f79e",
+      "bytes": 166557
+    },
+    {
+      "log_id": "B8tFMx8rh2gg7vQ40Xvo5xJPb7l7Ag5p__Spring_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/B8tFMx8rh2gg7vQ40Xvo5xJPb7l7Ag5p__Spring_2020/map/log_map_archive_B8tFMx8rh2gg7vQ40Xvo5xJPb7l7Ag5p__Spring_2020____MIA_city_72019.json",
+      "split": "train",
+      "filename": "B8tFMx8rh2gg7vQ40Xvo5xJPb7l7Ag5p__Spring_2020____MIA.json",
+      "sha256": "ea6752ba604e35d1853bbe9f190c74746c005845394679b7dc0cfee052839aaf",
+      "bytes": 208712
+    },
+    {
+      "log_id": "wxiqwJK3r1ShF61glumfQ7ddztlcedxA__Spring_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/wxiqwJK3r1ShF61glumfQ7ddztlcedxA__Spring_2020/map/log_map_archive_wxiqwJK3r1ShF61glumfQ7ddztlcedxA__Spring_2020____WDC_city_72023.json",
+      "split": "test",
+      "filename": "wxiqwJK3r1ShF61glumfQ7ddztlcedxA__Spring_2020____WDC.json",
+      "sha256": "1ca8575dd049027cded3d58996eeba1a24d7f2f937a3867905dbf292e7536817",
+      "bytes": 355462
+    },
+    {
+      "log_id": "brck1O4DtY3gqgDBY18iXc5o5Nwh0lYv__Winter_2021",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/brck1O4DtY3gqgDBY18iXc5o5Nwh0lYv__Winter_2021/map/log_map_archive_brck1O4DtY3gqgDBY18iXc5o5Nwh0lYv__Winter_2021____MIA_city_74426.json",
+      "split": "train",
+      "filename": "brck1O4DtY3gqgDBY18iXc5o5Nwh0lYv__Winter_2021____MIA.json",
+      "sha256": "a41a64f76446b55a02923cfe445b28c65d728ccb7aa24ea0a652c5e9af1ff700",
+      "bytes": 162490
+    },
+    {
+      "log_id": "v3I27UK1uO3TCrqqDYemhxLogGwPVGD0__Summer_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/v3I27UK1uO3TCrqqDYemhxLogGwPVGD0__Summer_2020/map/log_map_archive_v3I27UK1uO3TCrqqDYemhxLogGwPVGD0__Summer_2020____MIA_city_72430.json",
+      "split": "train",
+      "filename": "v3I27UK1uO3TCrqqDYemhxLogGwPVGD0__Summer_2020____MIA.json",
+      "sha256": "3edd0fe6435a62bd06356d4fbf98bba57b9c49e13d3d79a0ddac2ed753a13d6c",
+      "bytes": 162586
+    },
+    {
+      "log_id": "EgMkum4BTgbLFpoIzh3qqWyNibmPs5vU__Autumn_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/EgMkum4BTgbLFpoIzh3qqWyNibmPs5vU__Autumn_2020/map/log_map_archive_EgMkum4BTgbLFpoIzh3qqWyNibmPs5vU__Autumn_2020____PIT_city_73547.json",
+      "split": "train",
+      "filename": "EgMkum4BTgbLFpoIzh3qqWyNibmPs5vU__Autumn_2020____PIT.json",
+      "sha256": "da3bb16196e70052694e182872d738396439d3f9e7c2887f1f84edd4e41468d3",
+      "bytes": 175564
+    },
+    {
+      "log_id": "SMs3LGlUBjCkcCKKs7o9zzcXgZKLt1XZ__Summer_2020",
+      "city": "MIA",
+      "key": "datasets/av2/tbv/SMs3LGlUBjCkcCKKs7o9zzcXgZKLt1XZ__Summer_2020/map/log_map_archive_SMs3LGlUBjCkcCKKs7o9zzcXgZKLt1XZ__Summer_2020____MIA_city_72855.json",
+      "split": "train",
+      "filename": "SMs3LGlUBjCkcCKKs7o9zzcXgZKLt1XZ__Summer_2020____MIA.json",
+      "sha256": "faf21b5d026ff7c4f36a369ffd9beb7880b3728e0ad8216f1c36af26837c0e36",
+      "bytes": 128723
+    },
+    {
+      "log_id": "4MRLtQKyymNT0VxnCwmTNPIiPDC1s1il__Autumn_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/4MRLtQKyymNT0VxnCwmTNPIiPDC1s1il__Autumn_2020/map/log_map_archive_4MRLtQKyymNT0VxnCwmTNPIiPDC1s1il__Autumn_2020____PIT_city_73593.json",
+      "split": "train",
+      "filename": "4MRLtQKyymNT0VxnCwmTNPIiPDC1s1il__Autumn_2020____PIT.json",
+      "sha256": "c1b5db9ee53bcfda99ea375d9f6dea298ef0097d8f80c3c32bbb9e64a06b176b",
+      "bytes": 318972
+    },
+    {
+      "log_id": "Myp8SEHvxqkoHcIYplDOjvWk1eRFcRsh__Spring_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/Myp8SEHvxqkoHcIYplDOjvWk1eRFcRsh__Spring_2020/map/log_map_archive_Myp8SEHvxqkoHcIYplDOjvWk1eRFcRsh__Spring_2020____PIT_city_72018.json",
+      "split": "train",
+      "filename": "Myp8SEHvxqkoHcIYplDOjvWk1eRFcRsh__Spring_2020____PIT.json",
+      "sha256": "deeee737dad1f1c41b615e8e7dda809370a8da751466ff6c5ecc7e087ed30143",
+      "bytes": 228095
+    },
+    {
+      "log_id": "OZd6LzNrubFUAHAv0Cyg03meWfTTpHU7__Autumn_2020",
+      "city": "PIT",
+      "key": "datasets/av2/tbv/OZd6LzNrubFUAHAv0Cyg03meWfTTpHU7__Autumn_2020/map/log_map_archive_OZd6LzNrubFUAHAv0Cyg03meWfTTpHU7__Autumn_2020____PIT_city_73795.json",
+      "split": "train",
+      "filename": "OZd6LzNrubFUAHAv0Cyg03meWfTTpHU7__Autumn_2020____PIT.json",
+      "sha256": "500438e0811376ec806c4562de932a57263bb178d7f5bef33f7064801af74817",
+      "bytes": 288013
+    },
+    {
+      "log_id": "n1nHVh0BDudRv3q5HAVDRYhSmw9VBDRH__Spring_2020",
+      "city": "DTW",
+      "key": "datasets/av2/tbv/n1nHVh0BDudRv3q5HAVDRYhSmw9VBDRH__Spring_2020/map/log_map_archive_n1nHVh0BDudRv3q5HAVDRYhSmw9VBDRH__Spring_2020____DTW_city_72045.json",
+      "split": "validation",
+      "filename": "n1nHVh0BDudRv3q5HAVDRYhSmw9VBDRH__Spring_2020____DTW.json",
+      "sha256": "41079a6e54134aa6c4339ba8c72b93e29ecf24cf44c748d12553125b4a6dd443",
+      "bytes": 258057
+    },
+    {
+      "log_id": "sNEB95f51gmwz9oOJdA8AuOy7UKCHSTV__Spring_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/sNEB95f51gmwz9oOJdA8AuOy7UKCHSTV__Spring_2020/map/log_map_archive_sNEB95f51gmwz9oOJdA8AuOy7UKCHSTV__Spring_2020____WDC_city_72023.json",
+      "split": "test",
+      "filename": "sNEB95f51gmwz9oOJdA8AuOy7UKCHSTV__Spring_2020____WDC.json",
+      "sha256": "4a985a6477e6b4483c98732db25c7ea6faed3515899212392422f8fd89ce1d93",
+      "bytes": 223637
+    },
+    {
+      "log_id": "ok9mkKWmYma2NyPQ449YDukvFYwuzghP__Spring_2020",
+      "city": "DTW",
+      "key": "datasets/av2/tbv/ok9mkKWmYma2NyPQ449YDukvFYwuzghP__Spring_2020/map/log_map_archive_ok9mkKWmYma2NyPQ449YDukvFYwuzghP__Spring_2020____DTW_city_71903.json",
+      "split": "validation",
+      "filename": "ok9mkKWmYma2NyPQ449YDukvFYwuzghP__Spring_2020____DTW.json",
+      "sha256": "27ce6180b1c185af1b3590ebe54c1c3a73eda92bfc4a07e00d7108ee4c61ebbb",
+      "bytes": 216124
+    },
+    {
+      "log_id": "cTX2vQmHOE4wOumEDNQd3TAUllaSdnx7__Spring_2020",
+      "city": "DTW",
+      "key": "datasets/av2/tbv/cTX2vQmHOE4wOumEDNQd3TAUllaSdnx7__Spring_2020/map/log_map_archive_cTX2vQmHOE4wOumEDNQd3TAUllaSdnx7__Spring_2020____DTW_city_71903.json",
+      "split": "validation",
+      "filename": "cTX2vQmHOE4wOumEDNQd3TAUllaSdnx7__Spring_2020____DTW.json",
+      "sha256": "be8602c6dc41cd0896f0ff0b8fe3a53245738f0564f1ad72dd296c86371968e1",
+      "bytes": 247717
+    },
+    {
+      "log_id": "SmYhrjwaJ3LQFzpE3uWWB5fkZMmvz5TC__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/SmYhrjwaJ3LQFzpE3uWWB5fkZMmvz5TC__Summer_2020/map/log_map_archive_SmYhrjwaJ3LQFzpE3uWWB5fkZMmvz5TC__Summer_2020____WDC_city_72851.json",
+      "split": "test",
+      "filename": "SmYhrjwaJ3LQFzpE3uWWB5fkZMmvz5TC__Summer_2020____WDC.json",
+      "sha256": "8a4a86f7dcfc10d2647f8aea5d577fcdf3109e230dbc4a2bf388fa222f2f2ea5",
+      "bytes": 147759
+    },
+    {
+      "log_id": "peGcDCi9N8m6WkOSflXhqVsJOXntOHOK__Spring_2020",
+      "city": "DTW",
+      "key": "datasets/av2/tbv/peGcDCi9N8m6WkOSflXhqVsJOXntOHOK__Spring_2020/map/log_map_archive_peGcDCi9N8m6WkOSflXhqVsJOXntOHOK__Spring_2020____DTW_city_71903.json",
+      "split": "validation",
+      "filename": "peGcDCi9N8m6WkOSflXhqVsJOXntOHOK__Spring_2020____DTW.json",
+      "sha256": "97f38bf39b5654b07868f1d0993e90d2680de040ee88b5d26ae03101d1bf370a",
+      "bytes": 322458
+    },
+    {
+      "log_id": "2E8su1EVHLnvOShfJ4HrSSxwH46hNd3E__Summer_2020",
+      "city": "DTW",
+      "key": "datasets/av2/tbv/2E8su1EVHLnvOShfJ4HrSSxwH46hNd3E__Summer_2020/map/log_map_archive_2E8su1EVHLnvOShfJ4HrSSxwH46hNd3E__Summer_2020____DTW_city_73030.json",
+      "split": "validation",
+      "filename": "2E8su1EVHLnvOShfJ4HrSSxwH46hNd3E__Summer_2020____DTW.json",
+      "sha256": "11e96ec83e061d690ca018b0d10e8c82729933f527b69e388b8727ce05a28666",
+      "bytes": 350874
+    },
+    {
+      "log_id": "cR5jgpMWSQ5AcXX1LuWvFzMgvsL4JBp7__Autumn_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/cR5jgpMWSQ5AcXX1LuWvFzMgvsL4JBp7__Autumn_2020/map/log_map_archive_cR5jgpMWSQ5AcXX1LuWvFzMgvsL4JBp7__Autumn_2020____ATX_city_73538.json",
+      "split": "train",
+      "filename": "cR5jgpMWSQ5AcXX1LuWvFzMgvsL4JBp7__Autumn_2020____ATX.json",
+      "sha256": "792fb4a62b43b5802f0cf29835ae5c50c2111a2e02e48890ee80a3e80dbc7ea6",
+      "bytes": 264495
+    },
+    {
+      "log_id": "ObYODDSud3rbaOceLJHbOrIbkr6E2DUV__Summer_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/ObYODDSud3rbaOceLJHbOrIbkr6E2DUV__Summer_2020/map/log_map_archive_ObYODDSud3rbaOceLJHbOrIbkr6E2DUV__Summer_2020____ATX_city_73004.json",
+      "split": "train",
+      "filename": "ObYODDSud3rbaOceLJHbOrIbkr6E2DUV__Summer_2020____ATX.json",
+      "sha256": "248e59ac9c2fe82caf30633f955b2763f92fd944b00532f34130b01dfa7b9ab9",
+      "bytes": 153451
+    },
+    {
+      "log_id": "AVD410sOd56ZGvCCR4MuwqG2C7VAQXfe__Winter_2021",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/AVD410sOd56ZGvCCR4MuwqG2C7VAQXfe__Winter_2021/map/log_map_archive_AVD410sOd56ZGvCCR4MuwqG2C7VAQXfe__Winter_2021____ATX_city_74175.json",
+      "split": "train",
+      "filename": "AVD410sOd56ZGvCCR4MuwqG2C7VAQXfe__Winter_2021____ATX.json",
+      "sha256": "22cb385d737a34dc6ba85a26fc68eb74789e9b1f62f7cce7a5e1a45111d8f819",
+      "bytes": 191356
+    },
+    {
+      "log_id": "1C7AzAN6liCRBHMwBgA4mynpN4kt05AO__Autumn_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/1C7AzAN6liCRBHMwBgA4mynpN4kt05AO__Autumn_2020/map/log_map_archive_1C7AzAN6liCRBHMwBgA4mynpN4kt05AO__Autumn_2020____ATX_city_73538.json",
+      "split": "train",
+      "filename": "1C7AzAN6liCRBHMwBgA4mynpN4kt05AO__Autumn_2020____ATX.json",
+      "sha256": "03a37144f0bf9d0cf6b31c24b080bb7e2b0fcbbf3de456d13fa20598bfa996e8",
+      "bytes": 175594
+    },
+    {
+      "log_id": "oKELm0WTybUZnpSsE9LzCV23tUBubsRK__Spring_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/oKELm0WTybUZnpSsE9LzCV23tUBubsRK__Spring_2020/map/log_map_archive_oKELm0WTybUZnpSsE9LzCV23tUBubsRK__Spring_2020____WDC_city_72023.json",
+      "split": "test",
+      "filename": "oKELm0WTybUZnpSsE9LzCV23tUBubsRK__Spring_2020____WDC.json",
+      "sha256": "69e8b6957dd794c50474c0e1391c0ccdf1e88c22a583bff4b20569f75019083c",
+      "bytes": 172474
+    },
+    {
+      "log_id": "LVlLn2NEzJlgpPmyRGpiCQ30Gt1yerKn__Autumn_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/LVlLn2NEzJlgpPmyRGpiCQ30Gt1yerKn__Autumn_2020/map/log_map_archive_LVlLn2NEzJlgpPmyRGpiCQ30Gt1yerKn__Autumn_2020____WDC_city_73336.json",
+      "split": "test",
+      "filename": "LVlLn2NEzJlgpPmyRGpiCQ30Gt1yerKn__Autumn_2020____WDC.json",
+      "sha256": "d85d3903e858d8dd2d473a403102e6374844fbddd7f566552990f1549070b5b4",
+      "bytes": 134338
+    },
+    {
+      "log_id": "vpZOcBT9yXTGSsvlwQGNk2DVxMuSnuXd__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/vpZOcBT9yXTGSsvlwQGNk2DVxMuSnuXd__Summer_2020/map/log_map_archive_vpZOcBT9yXTGSsvlwQGNk2DVxMuSnuXd__Summer_2020____WDC_city_72950.json",
+      "split": "test",
+      "filename": "vpZOcBT9yXTGSsvlwQGNk2DVxMuSnuXd__Summer_2020____WDC.json",
+      "sha256": "616b3595879a8a9abbe40aa094764b2bed55647c7422a45087986492e16ebef3",
+      "bytes": 238755
+    },
+    {
+      "log_id": "8YhgWIdiWHsFLNb38FDcHRc48I78SJx0__Autumn_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/8YhgWIdiWHsFLNb38FDcHRc48I78SJx0__Autumn_2020/map/log_map_archive_8YhgWIdiWHsFLNb38FDcHRc48I78SJx0__Autumn_2020____ATX_city_74010.json",
+      "split": "train",
+      "filename": "8YhgWIdiWHsFLNb38FDcHRc48I78SJx0__Autumn_2020____ATX.json",
+      "sha256": "933955ec81aded8d8711638091c015e6e9c8f6f23b4aea141058298e22a879ce",
+      "bytes": 540888
+    },
+    {
+      "log_id": "WMM5oZkTtNwQb9mC9LYcfoPGqg4KOHtL__Autumn_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/WMM5oZkTtNwQb9mC9LYcfoPGqg4KOHtL__Autumn_2020/map/log_map_archive_WMM5oZkTtNwQb9mC9LYcfoPGqg4KOHtL__Autumn_2020____WDC_city_73023.json",
+      "split": "test",
+      "filename": "WMM5oZkTtNwQb9mC9LYcfoPGqg4KOHtL__Autumn_2020____WDC.json",
+      "sha256": "905c66efaeef1d8110c3da1e9ab54368786efe109286de75b68a775f51075d01",
+      "bytes": 290488
+    },
+    {
+      "log_id": "gmkxXur6VHufvURnlYdlvAKWq6OHsBmj__Autumn_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/gmkxXur6VHufvURnlYdlvAKWq6OHsBmj__Autumn_2020/map/log_map_archive_gmkxXur6VHufvURnlYdlvAKWq6OHsBmj__Autumn_2020____ATX_city_74010.json",
+      "split": "train",
+      "filename": "gmkxXur6VHufvURnlYdlvAKWq6OHsBmj__Autumn_2020____ATX.json",
+      "sha256": "d5499bcad43942ecad0c6cac3fe1aecc787cae0fff464387163c2e3eae71602c",
+      "bytes": 293815
+    },
+    {
+      "log_id": "OBLhcOEzl44hDkmmuob0DoRkwRV1IYvm__Spring_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/OBLhcOEzl44hDkmmuob0DoRkwRV1IYvm__Spring_2020/map/log_map_archive_OBLhcOEzl44hDkmmuob0DoRkwRV1IYvm__Spring_2020____ATX_city_71882.json",
+      "split": "train",
+      "filename": "OBLhcOEzl44hDkmmuob0DoRkwRV1IYvm__Spring_2020____ATX.json",
+      "sha256": "a16f9e24544c34226d5a8995e708a14a8d2935d8d96bb701e68f27712c61caf3",
+      "bytes": 175100
+    },
+    {
+      "log_id": "0lkaQo076gxJG9XVgVdU66IFKBUxrEdE__Autumn_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/0lkaQo076gxJG9XVgVdU66IFKBUxrEdE__Autumn_2020/map/log_map_archive_0lkaQo076gxJG9XVgVdU66IFKBUxrEdE__Autumn_2020____ATX_city_73538.json",
+      "split": "train",
+      "filename": "0lkaQo076gxJG9XVgVdU66IFKBUxrEdE__Autumn_2020____ATX.json",
+      "sha256": "d21d2bc070296309b99a792fd6408874f28b1978a96b15b15f9322d84a3314af",
+      "bytes": 318997
+    },
+    {
+      "log_id": "La7rY6yNFHCCIWSdl7YRFPiv2zHHt9yR__Winter_2021",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/La7rY6yNFHCCIWSdl7YRFPiv2zHHt9yR__Winter_2021/map/log_map_archive_La7rY6yNFHCCIWSdl7YRFPiv2zHHt9yR__Winter_2021____ATX_city_74175.json",
+      "split": "train",
+      "filename": "La7rY6yNFHCCIWSdl7YRFPiv2zHHt9yR__Winter_2021____ATX.json",
+      "sha256": "1db59e80096acd2cde8ba25e9e7cb46f9852794ec7c09f67a0eeb9e50c8da4d6",
+      "bytes": 244120
+    },
+    {
+      "log_id": "8DFAKhFSa7t8964VjxcQlNcktGLyQlws__Autumn_2020",
+      "city": "PAO",
+      "key": "datasets/av2/tbv/8DFAKhFSa7t8964VjxcQlNcktGLyQlws__Autumn_2020/map/log_map_archive_8DFAKhFSa7t8964VjxcQlNcktGLyQlws__Autumn_2020____PAO_city_73181.json",
+      "split": "test",
+      "filename": "8DFAKhFSa7t8964VjxcQlNcktGLyQlws__Autumn_2020____PAO.json",
+      "sha256": "937ffdd53545a5d6738fa61146029e35c57c9f8625b82a9ab02d9c7c630b1f35",
+      "bytes": 162023
+    },
+    {
+      "log_id": "VgiQeIYP468ltVcy4KD5nrTodz5cI7Rt__Autumn_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/VgiQeIYP468ltVcy4KD5nrTodz5cI7Rt__Autumn_2020/map/log_map_archive_VgiQeIYP468ltVcy4KD5nrTodz5cI7Rt__Autumn_2020____ATX_city_73225.json",
+      "split": "train",
+      "filename": "VgiQeIYP468ltVcy4KD5nrTodz5cI7Rt__Autumn_2020____ATX.json",
+      "sha256": "9f0a98369bea3ed88c99b644051b8ed59f048f134919b8d86b462ebe3838fed7",
+      "bytes": 123229
+    },
+    {
+      "log_id": "u9bk2pBt96jmPtotJpG9NtUsSPK1ONai__Autumn_2020",
+      "city": "PAO",
+      "key": "datasets/av2/tbv/u9bk2pBt96jmPtotJpG9NtUsSPK1ONai__Autumn_2020/map/log_map_archive_u9bk2pBt96jmPtotJpG9NtUsSPK1ONai__Autumn_2020____PAO_city_73181.json",
+      "split": "test",
+      "filename": "u9bk2pBt96jmPtotJpG9NtUsSPK1ONai__Autumn_2020____PAO.json",
+      "sha256": "a0aacdfd740e615916bc17e2c6c71d44e5702a6171abd22fe4f60fe72fea1d7f",
+      "bytes": 248900
+    },
+    {
+      "log_id": "GFncGmNnOVAN6Sb1jcOZX8eet53ExHyE__Winter_2021",
+      "city": "PAO",
+      "key": "datasets/av2/tbv/GFncGmNnOVAN6Sb1jcOZX8eet53ExHyE__Winter_2021/map/log_map_archive_GFncGmNnOVAN6Sb1jcOZX8eet53ExHyE__Winter_2021____PAO_city_74475.json",
+      "split": "test",
+      "filename": "GFncGmNnOVAN6Sb1jcOZX8eet53ExHyE__Winter_2021____PAO.json",
+      "sha256": "d99f0e7673ebbe967e530e7a8d3eace9ff1a212b167688c4a65c316da4d3af11",
+      "bytes": 207050
+    },
+    {
+      "log_id": "bIjNFyWOEL9GIPim8TrMoe0qdx2o2GGZ__Autumn_2020",
+      "city": "ATX",
+      "key": "datasets/av2/tbv/bIjNFyWOEL9GIPim8TrMoe0qdx2o2GGZ__Autumn_2020/map/log_map_archive_bIjNFyWOEL9GIPim8TrMoe0qdx2o2GGZ__Autumn_2020____ATX_city_73538.json",
+      "split": "train",
+      "filename": "bIjNFyWOEL9GIPim8TrMoe0qdx2o2GGZ__Autumn_2020____ATX.json",
+      "sha256": "1c47483b18256d42eb6ba9578129b03436b57ada0ca6b89e73dace0c8baa7fbb",
+      "bytes": 155038
+    },
+    {
+      "log_id": "MMJkj0Lx7KD4ZTUgs2GP60bRfrUJvoAQ__Summer_2020",
+      "city": "PAO",
+      "key": "datasets/av2/tbv/MMJkj0Lx7KD4ZTUgs2GP60bRfrUJvoAQ__Summer_2020/map/log_map_archive_MMJkj0Lx7KD4ZTUgs2GP60bRfrUJvoAQ__Summer_2020____PAO_city_71741.json",
+      "split": "test",
+      "filename": "MMJkj0Lx7KD4ZTUgs2GP60bRfrUJvoAQ__Summer_2020____PAO.json",
+      "sha256": "0b14ca2a30ad214fb70898c9c859905cee7dde79124c80c9326fe50ac6448d5f",
+      "bytes": 169836
+    },
+    {
+      "log_id": "dnHmxALz44sIj625WeJp8rXobEPnOMZE__Autumn_2020",
+      "city": "PAO",
+      "key": "datasets/av2/tbv/dnHmxALz44sIj625WeJp8rXobEPnOMZE__Autumn_2020/map/log_map_archive_dnHmxALz44sIj625WeJp8rXobEPnOMZE__Autumn_2020____PAO_city_73181.json",
+      "split": "test",
+      "filename": "dnHmxALz44sIj625WeJp8rXobEPnOMZE__Autumn_2020____PAO.json",
+      "sha256": "39f4d0fff1b808368b974f2afb592811d4b2480785760c25ca1c63145f09b978",
+      "bytes": 239470
+    },
+    {
+      "log_id": "cSdbCh3oPfAHKuzvdvH1bsuqOkdd5sli__Autumn_2020",
+      "city": "PAO",
+      "key": "datasets/av2/tbv/cSdbCh3oPfAHKuzvdvH1bsuqOkdd5sli__Autumn_2020/map/log_map_archive_cSdbCh3oPfAHKuzvdvH1bsuqOkdd5sli__Autumn_2020____PAO_city_73910.json",
+      "split": "test",
+      "filename": "cSdbCh3oPfAHKuzvdvH1bsuqOkdd5sli__Autumn_2020____PAO.json",
+      "sha256": "e06d972d3215688b49e8f2ff4c3d6365b4feb27b2ec7efb1cdb03b6743036251",
+      "bytes": 290239
+    },
+    {
+      "log_id": "74djbi6f7XkjHyUDHBxm41w34c4hXcY8__Summer_2020",
+      "city": "PAO",
+      "key": "datasets/av2/tbv/74djbi6f7XkjHyUDHBxm41w34c4hXcY8__Summer_2020/map/log_map_archive_74djbi6f7XkjHyUDHBxm41w34c4hXcY8__Summer_2020____PAO_city_71741.json",
+      "split": "test",
+      "filename": "74djbi6f7XkjHyUDHBxm41w34c4hXcY8__Summer_2020____PAO.json",
+      "sha256": "8c13c5baacdca66001f37b5827a992638043764a2155be8a29b7b2bd90d9a52c",
+      "bytes": 109479
+    },
+    {
+      "log_id": "D8bJQtULZioDwmjylm0i6DYiU8Iarna0__Autumn_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/D8bJQtULZioDwmjylm0i6DYiU8Iarna0__Autumn_2020/map/log_map_archive_D8bJQtULZioDwmjylm0i6DYiU8Iarna0__Autumn_2020____WDC_city_73667.json",
+      "split": "oracle_test",
+      "filename": "D8bJQtULZioDwmjylm0i6DYiU8Iarna0__Autumn_2020____WDC.json",
+      "sha256": "57bf94b490f9d787c7f8ef783d0414c8d9c88f059daffbe6596a0934a3fe50d9",
+      "bytes": 68466
+    },
+    {
+      "log_id": "EP9PjbeBPfKRiTfbvKhzzyzjh8KoHDxE__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/EP9PjbeBPfKRiTfbvKhzzyzjh8KoHDxE__Summer_2020/map/log_map_archive_EP9PjbeBPfKRiTfbvKhzzyzjh8KoHDxE__Summer_2020____WDC_city_72268.json",
+      "split": "oracle_test",
+      "filename": "EP9PjbeBPfKRiTfbvKhzzyzjh8KoHDxE__Summer_2020____WDC.json",
+      "sha256": "fb498eb0079a2dc0d4a6779164a58e0b699adbf665a58ab0118a1a35fea5fd32",
+      "bytes": 75288
+    },
+    {
+      "log_id": "IfDKJGa3z4LEFCYj5JSLGEuw9LI4UIlI__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/IfDKJGa3z4LEFCYj5JSLGEuw9LI4UIlI__Summer_2020/map/log_map_archive_IfDKJGa3z4LEFCYj5JSLGEuw9LI4UIlI__Summer_2020____WDC_city_72589.json",
+      "split": "oracle_test",
+      "filename": "IfDKJGa3z4LEFCYj5JSLGEuw9LI4UIlI__Summer_2020____WDC.json",
+      "sha256": "573653de97d7f34a7aaa72ac8f6586c24de8aba2e031939753d2a943a4873959",
+      "bytes": 159617
+    },
+    {
+      "log_id": "Kyb6Sa3D6O9sbliMdufjWBZp5hOKFAba__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/Kyb6Sa3D6O9sbliMdufjWBZp5hOKFAba__Summer_2020/map/log_map_archive_Kyb6Sa3D6O9sbliMdufjWBZp5hOKFAba__Summer_2020____WDC_city_72439.json",
+      "split": "oracle_test",
+      "filename": "Kyb6Sa3D6O9sbliMdufjWBZp5hOKFAba__Summer_2020____WDC.json",
+      "sha256": "95e90f0fe8a7dea2c4f70bc8568d798bb73353525d2537edecbf5993842665c3",
+      "bytes": 213191
+    },
+    {
+      "log_id": "UQ6RQlcjsUjzTSHg11glWkaXCabaqkrM__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/UQ6RQlcjsUjzTSHg11glWkaXCabaqkrM__Summer_2020/map/log_map_archive_UQ6RQlcjsUjzTSHg11glWkaXCabaqkrM__Summer_2020____WDC_city_72589.json",
+      "split": "oracle_test",
+      "filename": "UQ6RQlcjsUjzTSHg11glWkaXCabaqkrM__Summer_2020____WDC.json",
+      "sha256": "275a5ab32e473131b88738aab9802f976dd03dc60aae46fbcc9aed92b7dc61e3",
+      "bytes": 213462
+    },
+    {
+      "log_id": "UaSNn6bBH1RYtTnXKovPAj84xpBeGnDB__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/UaSNn6bBH1RYtTnXKovPAj84xpBeGnDB__Summer_2020/map/log_map_archive_UaSNn6bBH1RYtTnXKovPAj84xpBeGnDB__Summer_2020____WDC_city_72589.json",
+      "split": "oracle_test",
+      "filename": "UaSNn6bBH1RYtTnXKovPAj84xpBeGnDB__Summer_2020____WDC.json",
+      "sha256": "920688c6a2ca0adc17f233854f3aa222ff37749f3a8330433e5a19e726d6bce2",
+      "bytes": 111166
+    },
+    {
+      "log_id": "WY0cVNmhg7LtAs5Eny78Csltv2tbjdsd__Winter_2021",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/WY0cVNmhg7LtAs5Eny78Csltv2tbjdsd__Winter_2021/map/log_map_archive_WY0cVNmhg7LtAs5Eny78Csltv2tbjdsd__Winter_2021____WDC_city_74423.json",
+      "split": "oracle_test",
+      "filename": "WY0cVNmhg7LtAs5Eny78Csltv2tbjdsd__Winter_2021____WDC.json",
+      "sha256": "796f7603ddc1384cc2ad9cde2bd37292acce0e9f38b28308be318d755e999aac",
+      "bytes": 142675
+    },
+    {
+      "log_id": "iq1DbXgcmkBLNjBydqZ2b3uAVCESglqa__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/iq1DbXgcmkBLNjBydqZ2b3uAVCESglqa__Summer_2020/map/log_map_archive_iq1DbXgcmkBLNjBydqZ2b3uAVCESglqa__Summer_2020____WDC_city_72343.json",
+      "split": "oracle_test",
+      "filename": "iq1DbXgcmkBLNjBydqZ2b3uAVCESglqa__Summer_2020____WDC.json",
+      "sha256": "211c0b8d4900ce300f09b32f0d190adf87145806efdda931ad196f3bf9ab6467",
+      "bytes": 262345
+    },
+    {
+      "log_id": "iwTFTnqVb6WjR5iw8tjRgCN28zaBKgAY__Autumn_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/iwTFTnqVb6WjR5iw8tjRgCN28zaBKgAY__Autumn_2020/map/log_map_archive_iwTFTnqVb6WjR5iw8tjRgCN28zaBKgAY__Autumn_2020____WDC_city_73667.json",
+      "split": "oracle_test",
+      "filename": "iwTFTnqVb6WjR5iw8tjRgCN28zaBKgAY__Autumn_2020____WDC.json",
+      "sha256": "bb94b6fc146b88a2593f3cf6d33451d569a10ae4b9cbc7245f7e475a7f9ecc72",
+      "bytes": 133291
+    },
+    {
+      "log_id": "nrrQP1daZFx5oKBfIcMEt4J004o3QSeK__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/nrrQP1daZFx5oKBfIcMEt4J004o3QSeK__Summer_2020/map/log_map_archive_nrrQP1daZFx5oKBfIcMEt4J004o3QSeK__Summer_2020____WDC_city_72513.json",
+      "split": "oracle_test",
+      "filename": "nrrQP1daZFx5oKBfIcMEt4J004o3QSeK__Summer_2020____WDC.json",
+      "sha256": "be83a33279cc78ceb1b1f1396ad3db705d75b95b2ca464ecebd82827b225f64d",
+      "bytes": 170646
+    },
+    {
+      "log_id": "oxtpIablm3xjNLGDEsFA0to1xzsptvZJ__Autumn_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/oxtpIablm3xjNLGDEsFA0to1xzsptvZJ__Autumn_2020/map/log_map_archive_oxtpIablm3xjNLGDEsFA0to1xzsptvZJ__Autumn_2020____WDC_city_73667.json",
+      "split": "oracle_test",
+      "filename": "oxtpIablm3xjNLGDEsFA0to1xzsptvZJ__Autumn_2020____WDC.json",
+      "sha256": "93ddbafcd7a7b971743096f4fe627c844a63755e0be4f1f460f5141da36a99cd",
+      "bytes": 115836
+    },
+    {
+      "log_id": "p2Ukdm04pz5vFlpeQ69kdQpwiOXD0eAz__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/p2Ukdm04pz5vFlpeQ69kdQpwiOXD0eAz__Summer_2020/map/log_map_archive_p2Ukdm04pz5vFlpeQ69kdQpwiOXD0eAz__Summer_2020____WDC_city_72867.json",
+      "split": "oracle_test",
+      "filename": "p2Ukdm04pz5vFlpeQ69kdQpwiOXD0eAz__Summer_2020____WDC.json",
+      "sha256": "d838839cb1972c06a36848f5366cadaa69d6b833bd7c60344b470dea5ac3f3ba",
+      "bytes": 225926
+    },
+    {
+      "log_id": "v6E56tiTAAK6x4aPUSb2J0pYf2qFq4r1__Summer_2020",
+      "city": "WDC",
+      "key": "datasets/av2/tbv/v6E56tiTAAK6x4aPUSb2J0pYf2qFq4r1__Summer_2020/map/log_map_archive_v6E56tiTAAK6x4aPUSb2J0pYf2qFq4r1__Summer_2020____WDC_city_72163.json",
+      "split": "oracle_test",
+      "filename": "v6E56tiTAAK6x4aPUSb2J0pYf2qFq4r1__Summer_2020____WDC.json",
+      "sha256": "a0161f18d6faa0a2b1c1309fda6095121de1774369c805ae16c226f8f7040fce",
+      "bytes": 72966
+    }
+  ]
+}

@@ -1,0 +1,352 @@
+.layout {
+  display: grid;
+  grid-template-areas:
+    "map inputs"
+    "map evidence"
+    "queue evidence";
+  grid-template-columns: minmax(0, 2.15fr) minmax(18rem, 1fr);
+  align-items: start;
+  gap: 0.85rem;
+}
+
+.inputs {
+  grid-area: inputs;
+}
+.map {
+  grid-area: map;
+}
+.queue {
+  grid-area: queue;
+}
+.evidence {
+  grid-area: evidence;
+}
+
+.map :global(.mapping-map-frame) {
+  height: clamp(21rem, 44vh, 30rem);
+}
+
+.mapViewport {
+  position: relative;
+}
+
+.mapStatus {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0.6rem;
+  inset-inline-start: 0.6rem;
+  max-inline-size: calc(100% - 3.5rem);
+  pointer-events: none;
+}
+
+.mapStatus :global(.mapping-message) {
+  background: var(--color-raised);
+}
+
+.sourceStrip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 1.35rem;
+  padding-block: 0.55rem;
+  border-block: 1px solid var(--color-line);
+  font-size: 0.78rem;
+}
+
+.sourceStrip > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.sourceStrip dt,
+.geometryPair dt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.sourceStrip dt::before,
+.geometryPair dt::before {
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  width: 0.65rem;
+  height: 0.15rem;
+  background: var(--mapping-key);
+  content: "";
+}
+
+.sourceStrip dd {
+  overflow-wrap: anywhere;
+  font-family: var(--font-data);
+}
+
+.layers {
+  margin-block: 0.6rem;
+}
+
+.workspace .layers button {
+  min-height: 2.15rem;
+  padding-inline: 0.7rem;
+}
+
+.legend {
+  min-height: 1.7rem;
+}
+
+.inputDetail,
+.rawEvidence {
+  padding-top: 0.65rem;
+  margin-top: 0.7rem;
+  border-top: 1px solid var(--color-line);
+  font-size: 0.83rem;
+}
+
+.inputDetail summary,
+.rawEvidence summary {
+  font-weight: 650;
+}
+
+.inputDetail summary span {
+  margin-inline-start: 0.55rem;
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.inputDetail[open] > :not(summary),
+.rawEvidence[open] > :not(summary) {
+  margin-top: 0.5rem;
+}
+
+.filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.workspace .filter select {
+  width: auto;
+}
+
+.workspace .queueList > li {
+  padding-block: 0.25rem;
+}
+
+.workspace .queueList .queueRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(4.4rem, max-content) minmax(
+      6.5rem,
+      max-content
+    );
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+  min-height: 2.85rem;
+  padding-inline: 0.65rem;
+}
+
+.workspace .queueRow[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-signal) 8%, var(--color-raised));
+}
+
+.queueFeature {
+  display: grid;
+  gap: 0.14rem;
+}
+
+.queueFeature strong {
+  color: var(--color-ink);
+}
+
+.queueFeature small {
+  color: var(--color-muted);
+  font-family: var(--font-data);
+}
+
+.queueScore,
+.score strong,
+.evidenceMeasurements dd,
+.evalGrid td,
+.evalGeometry {
+  font-variant-numeric: tabular-nums;
+}
+
+.queueScore,
+.state {
+  white-space: nowrap;
+}
+
+.state {
+  justify-self: end;
+  width: fit-content;
+  padding: 0.13rem 0.38rem;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+
+.state[data-state="accepted"] {
+  border-inline-start: 3px solid var(--mapping-added);
+}
+.state[data-state="rejected"] {
+  border-inline-start: 3px solid var(--mapping-removed);
+}
+.state[data-state="flagged"] {
+  border-inline-start: 3px solid var(--mapping-modified);
+}
+
+.evidenceTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.36rem 0.6rem;
+  line-height: 1.4;
+}
+
+.score {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.score strong {
+  color: var(--color-ink);
+  font-family: var(--font-data);
+}
+
+.score meter {
+  width: 100%;
+  height: 0.62rem;
+  accent-color: var(--color-signal);
+}
+
+.score meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 2px;
+  background: var(--color-line);
+}
+
+.score meter::-webkit-meter-optimum-value {
+  border-radius: 2px;
+  background: var(--color-signal);
+}
+
+.geometryPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block: 1px solid var(--color-line);
+  font-size: 0.79rem;
+}
+
+.geometryPair > div {
+  min-width: 0;
+  padding: 0.5rem;
+}
+
+.geometryPair > div + div {
+  border-inline-start: 1px solid var(--color-line);
+}
+
+.geometryPair dd {
+  margin-top: 0.3rem;
+  overflow-wrap: anywhere;
+  font-family: var(--font-data);
+}
+
+.evidenceMeasurements {
+  padding-top: 0.55rem;
+}
+
+.evidenceMeasurements > div {
+  padding-block: 0.12rem;
+}
+
+.evidenceMeasurements dd {
+  color: var(--color-ink);
+}
+
+.evaluation {
+  margin-top: 0.85rem;
+}
+
+.evalGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1.2rem;
+}
+
+.evalGrid > div {
+  min-width: 0;
+}
+
+.evalGrid table {
+  width: 100%;
+}
+
+.evalGrid table :is(th, td):not(:first-child) {
+  text-align: right;
+}
+
+.evalGrid p,
+.evalScope {
+  font-size: 0.82rem;
+}
+
+.evalScope {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--color-line);
+  margin-top: 0.65rem !important;
+}
+
+@media (max-width: 880px) {
+  .layout {
+    grid-template-areas:
+      "map"
+      "inputs"
+      "queue"
+      "evidence";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map :global(.mapping-map-frame) {
+    height: clamp(17rem, 44vh, 24rem);
+  }
+}
+
+@media (max-width: 530px) {
+  .layers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workspace .layers button {
+    min-height: 2.35rem;
+  }
+
+  .sourceStrip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem 0.8rem;
+  }
+
+  .workspace .queueList .queueRow {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .queueRow .state {
+    justify-self: start;
+  }
+
+  .evalGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

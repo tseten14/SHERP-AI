@@ -342,8 +342,21 @@ test("driving workspace loads independently and supports route playback", async 
         .evaluate((el) => (el as HTMLInputElement).valueAsNumber),
     )
     .toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
   const timeline = page.getByRole("slider", { name: "Route progress" });
+  const beforeLook = Number(await timeline.inputValue());
+  const viewport = await world.boundingBox();
+  expect(viewport).not.toBeNull();
+  const dragX = viewport!.x + viewport!.width * 0.55;
+  const dragY = viewport!.y + viewport!.height * 0.45;
+  await page.mouse.move(dragX, dragY);
+  await page.mouse.down();
+  await page.mouse.move(dragX + 120, dragY + 40, { steps: 8 });
+  await expect(world).toHaveAttribute("data-dragging", "true");
+  await page.mouse.up();
+  await expect(world).not.toHaveAttribute("data-dragging", "true");
+  await expect(cameraControl).toHaveText("Chase");
+  await expect.poll(async () => Number(await timeline.inputValue())).toBeGreaterThan(beforeLook);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await timeline.focus();
   await timeline.press("Home");
   await expect(timeline).toHaveValue("0");

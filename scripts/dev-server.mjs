@@ -1,4 +1,5 @@
 import { existingMongoSocket } from "./local-mongo.mjs";
+import { startMappingServices } from "./dev-mapping.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { once } from "node:events";
@@ -58,6 +59,8 @@ const origin = `http://${host}:${port}`;
 process.env.SHERPAI_DEV_ORIGIN = origin;
 process.env.NODE_ENV = "development";
 const workerEnv = { ...process.env };
+const modelCredentialKeys = ["HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HUGGINGFACE_HUB_TOKEN"];
+for (const key of modelCredentialKeys) delete workerEnv[key];
 
 const web = join(root, "apps/web");
 
@@ -82,6 +85,11 @@ function loadEnvFile(file) {
 
 loadEnvFile(join(web, ".env"));
 loadEnvFile(join(web, ".env.local"));
+const sam3Env = Object.fromEntries(
+  Object.entries(process.env).filter(
+    ([key]) => key.startsWith("SAM3_") || modelCredentialKeys.includes(key),
+  ),
+);
 // Match the Next CLI workspace cwd when loading next.config.ts.
 process.chdir(web);
 // Turbopack can repeatedly reload the shell on an HMR hash mismatch in this
@@ -96,6 +104,7 @@ const nextApp = next({
 const handleNext = nextApp.getRequestHandler();
 const frontends = new Map();
 let webReady = false;
+let exploreMapPreparation;
 const children = new Set();
 let stopping = false;
 
@@ -131,8 +140,8 @@ function canConnect(options) {
   });
 }
 
-async function prepareMapDatabase() {
-  const configured = URL.parse(process.env.MAP_DATABASE_URL || "");
+async function prepareMapDatabase(connection = process.env.MAP_DATABASE_URL) {
+  const configured = URL.parse(connection || "");
   const socket = join(root, ".local-db", "socket");
   if (configured?.searchParams.get("host") !== socket) return;
   const port = configured.searchParams.get("port");
@@ -325,8 +334,37 @@ function denyGate(req, res) {
   sendError(res, 401, "Sign in required.");
 }
 
+function gateSession(req) {
+  try {
+    return readCookie(req.headers.cookie, GATE_COOKIE);
+  } catch {
+    return "";
+  }
+}
+
 async function signedIn(req) {
-  return gateTokenValid(readCookie(req.headers.cookie, GATE_COOKIE));
+  return gateTokenValid(gateSession(req));
+}
+
+function prepareExploreMap(session) {
+  // Compiling the map for the first time can trigger Fast Refresh on the homepage.
+  exploreMapPreparation ??= fetch(new URL("/map", origin), {
+    headers: {
+      Accept: "text/html",
+      Cookie: `${GATE_COOKIE}=${session}`,
+    },
+    redirect: "manual",
+    signal: AbortSignal.timeout(30000),
+  })
+    .then(async (response) => {
+      await response.arrayBuffer();
+      if (!response.ok) throw Error(`Explore Map returned ${response.status}.`);
+    })
+    .catch((error) => {
+      console.warn(`Explore Map could not be prepared: ${error.message}`);
+      exploreMapPreparation = undefined;
+    });
+  return exploreMapPreparation;
 }
 
 const server = createServer((req, res) => {
@@ -398,6 +436,10 @@ async function handleRequest(req, res) {
     return sendError(res, 503, "The tool is starting or unavailable.");
   }
   if (!webReady) return sendError(res, 503, "SherpAI is starting.");
+  if (pathname === "/" && wantsDocument(req)) {
+    const session = gateSession(req);
+    if (await gateTokenValid(session)) await prepareExploreMap(session);
+  }
   return handleNext(req, res);
 }
 
@@ -495,13 +537,22 @@ process.once("SIGTERM", () => void shutdown(0));
 try {
   server.listen(port, host);
   await once(server, "listening");
+  worker("SAM 3", "a2-footprints", "bash", ["scripts/dev/dev-model.sh"], {
+    ...sam3Env,
+    SAM3_SOCKET: sockets.sam,
+  });
   await import("../apps/web/scripts/prepare-map.mjs");
   await nextApp.prepare();
   await prepareMapDatabase();
+  try {
+    await startMappingServices({ root, worker, canConnect, prepareMapDatabase });
+  } catch (error) {
+    console.warn(`[Mapping] ${error.message}`);
+  }
   webReady = true;
 
   worker(
-    "A2 Review and SAM 3",
+    "A2 Review",
     "a2-footprints",
     "bash",
     ["scripts/dev/dev.sh"],
@@ -518,7 +569,7 @@ try {
     "cv-scan-satellite/backend",
     "venv/bin/python",
     ["-m", "uvicorn", "main:app", "--uds", sockets.satellite],
-    { SAM3_SHARED_SOCKET: sockets.sam, SAM3_DEVICE: workerEnv.SAM3_DEVICE || "auto" },
+    { SAM3_SHARED_SOCKET: sockets.sam },
   );
   worker("ThermalPredict", "thermalpredict-ai/backend", "../.venv/bin/python", [
     "-m",

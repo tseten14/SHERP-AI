@@ -1,12 +1,15 @@
-"""Optional isolated SAM 3 service. Checkpoints must already be on disk."""
+"""Isolated SAM 3 service for a locally installed checkpoint."""
+from contextlib import asynccontextmanager
 from pathlib import Path
+import logging
 import os
 import threading
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from PIL import UnidentifiedImageError
 
-app = FastAPI(title="Ann Arbor Segmentation")
+logger = logging.getLogger("uvicorn.error")
 MAX_IMAGE_BYTES = 25_000_000
 INFERENCE_LOCK = threading.Lock()
 
@@ -15,6 +18,29 @@ def checkpoint():
     raw = os.getenv("SAM3_MODEL_DIR", "").strip()
     path = Path(raw).expanduser() if raw else None
     return path if path and path.is_dir() and (path / "config.json").is_file() else None
+
+
+def preload_model() -> bool:
+    from sam3_service import load_sam3
+
+    with INFERENCE_LOCK:
+        return load_sam3()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if not checkpoint():
+        logger.warning("SAM 3 needs SAM3_MODEL_DIR set to a local model snapshot.")
+    else:
+        try:
+            if not await run_in_threadpool(preload_model):
+                logger.warning("SAM 3 preload failed. The next scan will retry loading the model.")
+        except ImportError:
+            logger.warning("SAM 3 preload needs the model worker dependencies.")
+    yield
+
+
+app = FastAPI(title="Ann Arbor Segmentation", lifespan=lifespan)
 
 
 @app.get("/health")

@@ -11,10 +11,14 @@ type Actions = {
 export class SceneInput {
   private readonly hooks = new AbortController();
   private drag?: { x: number; y: number; id: number; pan: boolean };
+  private dragged = false;
   get closed() {
     return this.hooks.signal.aborted;
   }
-  constructor(canvas: HTMLCanvasElement, actions: Actions) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    actions: Actions,
+  ) {
     const signal = this.hooks.signal;
     window.addEventListener(
       "keydown",
@@ -47,6 +51,8 @@ export class SceneInput {
     canvas.addEventListener(
       "pointerdown",
       (e) => {
+        if (!e.isPrimary || (e.button !== 0 && e.button !== 2)) return;
+        this.dragged = false;
         canvas.focus({ preventScroll: true });
         canvas.setPointerCapture(e.pointerId);
         this.drag = {
@@ -64,6 +70,11 @@ export class SceneInput {
         if (this.drag?.id !== e.pointerId) return;
         const dx = e.clientX - this.drag.x,
           dy = e.clientY - this.drag.y;
+        if (!this.dragged) {
+          if (Math.hypot(dx, dy) <= 5) return;
+          this.dragged = true;
+          canvas.dataset.dragging = "true";
+        }
         this.drag.x = e.clientX;
         this.drag.y = e.clientY;
         actions.drag(dx, dy, this.drag.pan);
@@ -71,11 +82,22 @@ export class SceneInput {
       { signal },
     );
     const release = (e: PointerEvent) => {
-      if (e.pointerId === this.drag?.id) this.drag = undefined;
+      if (e.pointerId === this.drag?.id) {
+        this.drag = undefined;
+        delete canvas.dataset.dragging;
+      }
     };
     canvas.addEventListener("pointerup", release, { signal });
     canvas.addEventListener("pointercancel", release, { signal });
     canvas.addEventListener("lostpointercapture", release, { signal });
+    canvas.addEventListener(
+      "click",
+      (e) => {
+        if (this.dragged) e.stopPropagation();
+        this.dragged = false;
+      },
+      { signal },
+    );
     canvas.addEventListener("contextmenu", (e) => e.preventDefault(), {
       signal,
     });
@@ -89,6 +111,8 @@ export class SceneInput {
   }
   clear() {
     this.drag = undefined;
+    this.dragged = false;
+    delete this.canvas.dataset.dragging;
   }
   close() {
     this.hooks.abort();

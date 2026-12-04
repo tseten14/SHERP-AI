@@ -1,0 +1,14 @@
+import MapDiffWorkspace from "@/features/mapping/mapdiff-workspace";
+import { mappingOperatorSession } from "@/lib/mapping-session";
+import { pageMetadata } from "@/lib/site";
+
+export const metadata = pageMetadata(
+  "/tools/mapdiff-ai",
+  "MapDiff AI",
+  "Compare aligned vector observations and review map changes.",
+  { noIndex: true },
+);
+
+export default async function MapDiffPage() {
+  return <MapDiffWorkspace operator={await mappingOperatorSession()} />;
+}

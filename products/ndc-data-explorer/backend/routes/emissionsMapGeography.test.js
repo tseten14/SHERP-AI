@@ -3,6 +3,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createServer } from "node:http";
+import emissionsMapStates from "../../shared/emissionsMapStates.json" with { type: "json" };
 
 vi.mock("../services/climatetrace.js", () => ({
   getEmissionSourcesForMap: vi.fn(async ({ gadmId, year }) => ({
@@ -20,6 +21,11 @@ vi.mock("../services/climatetrace.js", () => ({
   checkApiHealth: vi.fn(),
   getSources: vi.fn(),
   getSpatialConfidence: vi.fn(),
+  getStateMapInventory: vi.fn(async (gadmId, year) => ({
+    gadm_id: gadmId,
+    year,
+    total_mtco2e: 42,
+  })),
 }));
 
 let server;
@@ -63,5 +69,37 @@ describe("GET /v1/emissions/map geography", () => {
     expect(await response.json()).toMatchObject({
       error: expect.stringMatching(/Unknown or unmapped district/),
     });
+  });
+
+  it("accepts all 50 states for both mapped sources and the statewide inventory", async () => {
+    expect(new Set(emissionsMapStates.map(({ code }) => code)).size).toBe(50);
+    for (const state of emissionsMapStates) {
+      const query = `?gadm_id=${state.id}&year=2025`;
+      const [map, inventory] = await Promise.all([
+        fetch(`${base}/v1/emissions/map${query}`),
+        fetch(`${base}/v1/emissions/map/state-inventory${query}`),
+      ]);
+      expect(map.status).toBe(200);
+      expect(await map.json()).toMatchObject({
+        gadm_id: state.id, geography: "state", state_name: state.name, total_mtco2e: null,
+      });
+      expect(inventory.status).toBe(200);
+      expect(await inventory.json()).toMatchObject({
+        gadm_id: state.id, year: 2025, state_name: state.name, total_mtco2e: 42,
+      });
+    }
+    const { getEmissionSourcesForMap } = await import("../services/climatetrace.js");
+    expect(getEmissionSourcesForMap).toHaveBeenCalledWith({ gadmId: "USA.23_1", year: 2025, sample: true });
+  });
+
+  it("rejects a non-state or an unsupported state inventory year", async () => {
+    const [district, country, oldYear] = await Promise.all([
+      fetch(`${base}/v1/emissions/map?gadm_id=USA.9_1&year=2025`),
+      fetch(`${base}/v1/emissions/map/state-inventory?gadm_id=USA&year=2025`),
+      fetch(`${base}/v1/emissions/map/state-inventory?gadm_id=USA.23_1&year=2020`),
+    ]);
+    expect(district.status).toBe(404);
+    expect(country.status).toBe(404);
+    expect(oldYear.status).toBe(400);
   });
 });

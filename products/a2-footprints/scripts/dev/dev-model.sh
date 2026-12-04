@@ -9,12 +9,13 @@ export HF_HOME="$PWD/.runtime/huggingface"
 export HF_HUB_OFFLINE=1
 export PYTORCH_ENABLE_MPS_FALLBACK=1
 
-# Load SAM3_* / HF_* from .env into the process env before defaults.
+# Read local model settings without replacing values supplied by the launcher.
 if [[ -f .env ]]; then
   while IFS= read -r line; do
-    case "$line" in
-      SAM3_*|HF_*|HUGGING_FACE_*) export "$line" ;;
-    esac
+    key="${line%%=*}"
+    if ! printenv "$key" >/dev/null; then
+      export "$line"
+    fi
   done < <(grep -E '^(SAM3_|HF_|HUGGING_FACE_)[A-Z0-9_]*=' .env || true)
 fi
 
@@ -32,8 +33,8 @@ export SAM3_SAT_MASK_THRESHOLD="${SAM3_SAT_MASK_THRESHOLD:-0.35}"
 export SAM3_SAT_TILE_OVERLAP="${SAM3_SAT_TILE_OVERLAP:-0.22}"
 export SAM3_MAX_BUILDINGS="${SAM3_MAX_BUILDINGS:-800}"
 
-# Apple GPU for this Mac checkout (Harvard CV-Scan often relies on auto/CPU).
-export SAM3_DEVICE="${SAM3_DEVICE:-mps}"
+# Prefer the available accelerator, with a CPU fallback.
+export SAM3_DEVICE="${SAM3_DEVICE:-auto}"
 
 runner="${SAM3_PYTHON:-.venv-model/bin/python}"
 if [[ ! -x "$runner" ]]; then

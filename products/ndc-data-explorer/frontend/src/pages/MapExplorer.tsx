@@ -23,7 +23,7 @@ import {
   TrendingUp, TrendingDown, Factory,
 } from "lucide-react";
 import { createDistrictLookup } from "@/lib/district-lookup";
-import { EMISSIONS_MAP_VIEWS, type EmissionsMapCountryId } from "@/lib/emissions-map-geography";
+import { EMISSIONS_MAP_STATE_VIEWS, EMISSIONS_MAP_VIEWS, type EmissionsMapCountryId } from "@/lib/emissions-map-geography";
 
 const uganda = EMISSIONS_MAP_VIEWS.find(({ id }) => id === "UGA")!;
 const findDistrictIndex = createDistrictLookup(uganda.boundary);
@@ -55,6 +55,7 @@ function aggregateByDistrict(points: MapSourcePoint[]): Float64Array {
 
 export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) {
   const [countryId, setCountryId] = useState<EmissionsMapCountryId>("USA");
+  const [stateId, setStateId] = useState("");
   const [year, setYear] = useState<number>(2025);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [highlightedSector, setHighlightedSector] = useState<string | null>(null);
@@ -62,18 +63,40 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
   const [tip, setTip] = useState({ x: 0, y: 0 });
   const wrapRef = useRef<HTMLDivElement>(null);
   const country = EMISSIONS_MAP_VIEWS.find(({ id }) => id === countryId)!;
+  const state = countryId === "USA" ? EMISSIONS_MAP_STATE_VIEWS.find(({ id }) => id === stateId) : undefined;
+  const geography = state ?? country;
+
+  function resetMapFilters() {
+    setHidden(new Set());
+    setHighlightedSector(null);
+    setHoveredPoint(null);
+  }
+
+  function selectState(id: string) {
+    if (id && !EMISSIONS_MAP_STATE_VIEWS.some((item) => item.id === id)) return;
+    setStateId(id);
+    resetMapFilters();
+  }
 
   const query = useQuery({
-    queryKey: ["emissions", "map", countryId, year],
-    queryFn: ({ signal }) => emissionsApi.map({ gadmId: countryId }, year, signal),
+    queryKey: ["emissions", "map", geography.id, year],
+    queryFn: ({ signal }) => emissionsApi.map({ gadmId: geography.id }, year, signal),
     staleTime: 60 * 60 * 1000,
     retry: 2,
   });
 
   const previousYear = useQuery({
-    queryKey: ["emissions", "map", countryId, year - 1],
-    queryFn: ({ signal }) => emissionsApi.map({ gadmId: countryId }, year - 1, signal),
+    queryKey: ["emissions", "map", geography.id, year - 1],
+    queryFn: ({ signal }) => emissionsApi.map({ gadmId: geography.id }, year - 1, signal),
     enabled: !mapOnly && year > YEARS[0] && query.data?.truncated === false,
+    staleTime: 60 * 60 * 1000,
+    retry: 1,
+  });
+
+  const stateInventory = useQuery({
+    queryKey: ["emissions", "state-inventory", stateId, year],
+    queryFn: ({ signal }) => emissionsApi.stateMapInventory(stateId, year, signal),
+    enabled: Boolean(state),
     staleTime: 60 * 60 * 1000,
     retry: 1,
   });
@@ -166,7 +189,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
           <div className="px-2 py-2 text-foreground">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h1 className="mb-1 text-xl font-semibold">{country.name} emissions map</h1>
+                <h1 className="mb-1 text-xl font-semibold">{geography.name} emissions map</h1>
                 <p className="text-sm text-muted-foreground max-w-xl">
                   Geolocated emission sources · {year} · CO₂e 100-yr GWP · Climate TRACE
                 </p>
@@ -180,13 +203,22 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                     const next = EMISSIONS_MAP_VIEWS.find(({ id }) => id === event.target.value);
                     if (!next) return;
                     setCountryId(next.id);
-                    setHidden(new Set());
-                    setHighlightedSector(null);
-                    setHoveredPoint(null);
+                    selectState("");
                   }}
                 >
                   {EMISSIONS_MAP_VIEWS.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                 </select>
+                {countryId === "USA" && (
+                  <select
+                    aria-label="U.S. state"
+                    className="min-h-11 max-w-full rounded-sm border border-border bg-card px-3 text-sm text-foreground"
+                    value={stateId}
+                    onChange={(event) => selectState(event.target.value)}
+                  >
+                    <option value="">All states</option>
+                    {EMISSIONS_MAP_STATE_VIEWS.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                  </select>
+                )}
                 <div className="flex flex-wrap overflow-hidden rounded-sm border border-border" aria-label="Map year">
                   {YEARS.map((y) => (
                     <button
@@ -212,6 +244,16 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
             </div>
           </div>
         </div>
+
+        {state && (
+          <section aria-label="Statewide emissions inventory" className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-sm border border-border bg-card px-3 py-2" aria-live="polite">
+            <h2 className="text-sm font-semibold">Statewide net emissions · {year}</h2>
+            <p className="text-base font-semibold tabular-nums">
+              {stateInventory.isPending ? "Loading…" : stateInventory.data?.total_mtco2e == null ? "Unavailable" : `${fmtMt(stateInventory.data.total_mtco2e)} CO₂e`}
+            </p>
+            <a className="text-sm text-muted-foreground underline" href="https://climatetrace.org/data" target="_blank" rel="noreferrer">Climate TRACE statewide inventory</a>
+          </section>
+        )}
 
         {!mapOnly && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -302,6 +344,9 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                     <p className="mt-2 border-t border-border pt-2 text-sm leading-snug text-muted-foreground">
                       Bubble size ∝ emissions · click a bubble for details · click a sector to highlight
                     </p>
+                    {countryId === "USA" && !state && (
+                      <p className="mt-2 text-sm text-muted-foreground">Select a state on the map or in the U.S. state menu.</p>
+                    )}
                   </div>
                 </aside>
 
@@ -313,7 +358,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                   <div className="relative w-full h-[clamp(300px,62vh,820px)] overflow-hidden rounded-sm border border-border">
                     {query.isLoading && (
                       <div className="absolute inset-0 z-10 flex items-center justify-center bg-card text-base text-foreground">
-                        Loading {country.name} sources for {year}…
+                        Loading {geography.name} sources for {year}…
                       </div>
                     )}
                     {query.isError && (
@@ -325,8 +370,9 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                       </div>
                     )}
                     <EmissionsMap3D
-                      key={countryId}
-                      country={country}
+                      key={geography.id}
+                      country={geography}
+                      onBoundaryClick={countryId === "USA" && !state ? selectState : undefined}
                       points={visiblePoints}
                       maxPointMt={maxPointMt}
                       sectorColor={sectorColor}
@@ -506,13 +552,13 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
               </Badge>
             )}
             <p className="mt-2 text-[10px] text-muted-foreground">
-              Mapped records include facilities and estimates for larger areas. This is not a complete national inventory.
+              Mapped records include facilities and estimates for larger areas. Map totals apply to those records.
               Negative values represent net removals. Mt means million tonnes; kt means thousand tonnes of CO₂-equivalent gases.
               {!!data?.missing_emissions && ` ${data.missing_emissions} records have missing estimates; their totals are unavailable.`}
               {!!data?.missing_coordinates && ` ${data.missing_coordinates} records without coordinates are excluded.`}
             </p>
             <p className="mt-2 text-[10px] text-muted-foreground">
-              Satellite: Esri World Imagery · Terrain: Nextzen/AWS · Boundaries: geoBoundaries (CC BY 4.0) · Data: Climate TRACE (CC BY 4.0)
+              Satellite: Esri World Imagery · Terrain: Nextzen/AWS · Boundaries: {countryId === "USA" ? "U.S. Census Bureau (2025)" : "geoBoundaries (CC BY 4.0)"} · Data: Climate TRACE (CC BY 4.0)
             </p>
           </CardContent>
         </Card>

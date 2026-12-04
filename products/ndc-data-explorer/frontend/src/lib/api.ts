@@ -13,6 +13,7 @@
 import type { IndicatorPanelEntry } from "./emissions-integration";
 import { readJson } from "./api-request";
 import { defaultInventoryRange } from "../../../shared/inventoryYears.js";
+import emissionsMapStates from "../../../shared/emissionsMapStates.json";
 import { ALL_TRACE_SLUGS } from "../../../config/ndcTargets.js";
 import type {
   PolicyCatalogDocumentResponse,
@@ -310,12 +311,20 @@ export interface EmissionsMapResponse {
   missing_emissions?: number;
   sectors: MapSectorTotal[];
   points: MapSourcePoint[];
-  geography: "national" | "district";
+  geography: "national" | "district" | "state";
   district_name: string | null;
+  state_name?: string;
   data_source: string;
   data_license: string;
   note: string;
   from_cache?: boolean;
+}
+
+export interface StateMapInventory {
+  gadm_id: string;
+  state_name: string;
+  year: number;
+  total_mtco2e: number | null;
 }
 
 export type TranslatorGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon;
@@ -615,6 +624,7 @@ async function mapFromClimateTrace(gadmId: string, year: number, signal?: AbortS
   const sectors = [...bySector.entries()]
     .map(([sector, mtco2e]) => ({ sector, mtco2e }))
     .sort((a, b) => b.mtco2e - a.mtco2e);
+  const state = emissionsMapStates.find(({ id }) => id === gadmId);
   return {
     gadm_id: gadmId,
     year,
@@ -625,8 +635,9 @@ async function mapFromClimateTrace(gadmId: string, year: number, signal?: AbortS
     sample_limit_per_sector: 100,
     sectors,
     points,
-    geography: "national",
+    geography: state ? "state" : "national",
     district_name: null,
+    ...(state && { state_name: state.name }),
     data_source: "Climate TRACE",
     data_license: "Creative Commons 4.0",
     note: "Loaded directly from Climate TRACE because the map API was unavailable.",
@@ -685,6 +696,10 @@ export const emissionsApi = {
       if (!opts?.gadmId || year == null) throw error;
       return mapFromClimateTrace(opts.gadmId, year, signal);
     }
+  },
+  stateMapInventory: (gadmId: string, year: number, signal?: AbortSignal) => {
+    const q = new URLSearchParams({ gadm_id: gadmId, year: String(year) });
+    return getJSON<StateMapInventory>(`/api/v1/emissions/map/state-inventory?${q}`, { signal });
   },
   translatorMetadata: (signal?: AbortSignal) => getJSON<TranslatorMetadata>("/api/v1/emissions/translator/metadata", { signal }),
   translatorDistricts: (signal?: AbortSignal) => getJSON<GeoJSON.FeatureCollection<TranslatorGeometry>>("/api/v1/emissions/translator/districts", { signal }),

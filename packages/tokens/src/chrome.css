@@ -116,6 +116,16 @@
   letter-spacing: 0.07em;
   color: var(--color-muted);
 }
+.workspace-switcher nav p[data-beta="true"] {
+  text-transform: none;
+}
+.workspace-switcher-beta {
+  color: #6438a0;
+  font-weight: 700;
+}
+html.dark .workspace-switcher-beta {
+  color: #cba7ff;
+}
 .workspace-switcher.workspace-switcher nav a {
   display: flex;
   align-items: center;

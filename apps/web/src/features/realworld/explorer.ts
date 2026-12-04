@@ -21,7 +21,7 @@ import {
   vehiclePathClear,
 } from "./ground-vehicle";
 import { VehiclePresentation } from "./vehicle-presentation";
-import { CameraTrunks, FollowCamera, constrainBoom } from "./follow-camera";
+import { CameraTrunks, FollowCamera, MouseLook, constrainBoom } from "./follow-camera";
 import { SceneInput } from "./scene-input";
 import { SimulationClock } from "./simulation-clock";
 import { Physics, roadSpawn } from "./physics";
@@ -175,6 +175,7 @@ export class Explorer {
   private cameraTrunks?: CameraTrunks;
   private vegetationVisible = true;
   private readonly followCamera = new FollowCamera();
+  private readonly mouseLook = new MouseLook();
   private readonly cameraAnchor = new Vector3();
   private readonly cameraClear = (x: number, y: number, z: number) =>
     y > this.floor(x, z) + 0.18 &&
@@ -226,21 +227,21 @@ export class Explorer {
         this.previous = { ...this.pose };
       },
       drag: (dx, dy, pan) => {
-        if (this.perspective === "Free orbit") {
-          if (pan) {
-            const scale = this.distance * 0.0018;
-            this.target = [
-              this.target[0] -
-                dx * Math.cos(this.orbit) * scale +
-                dy * Math.sin(this.orbit) * scale,
-              this.target[1] +
-                dx * Math.sin(this.orbit) * scale +
-                dy * Math.cos(this.orbit) * scale,
-            ];
-          } else {
-            this.orbit -= dx * 0.005;
-            this.tilt = clamp(this.tilt + dy * 0.005, 0.17, 1.48);
-          }
+        if (this.perspective !== "Free orbit") {
+          this.mouseLook.drag(dx, dy);
+        } else if (pan) {
+          const scale = this.distance * 0.0018;
+          this.target = [
+            this.target[0] -
+              dx * Math.cos(this.orbit) * scale +
+              dy * Math.sin(this.orbit) * scale,
+            this.target[1] +
+              dx * Math.sin(this.orbit) * scale +
+              dy * Math.cos(this.orbit) * scale,
+          ];
+        } else {
+          this.orbit -= dx * 0.005;
+          this.tilt = clamp(this.tilt + dy * 0.005, 0.17, 1.48);
         }
       },
       zoom: (delta) => {
@@ -554,6 +555,7 @@ export class Explorer {
       this.tilt = 0.48;
     }
     this.perspective = name;
+    this.mouseLook.reset();
     this.cameraBlend = 0.55;
     this.onCamera(name);
   }
@@ -569,10 +571,17 @@ export class Explorer {
   }
 
   recenter() {
+    this.mouseLook.reset();
+    if (this.perspective === "Free orbit") {
+      this.target = [this.pose.x, this.pose.z];
+      this.orbit = -this.pose.yaw;
+      this.tilt = 0.48;
+    }
     this.tracking = false;
   }
 
   reset() {
+    this.mouseLook.reset();
     this.clock.reset();
     this.distanceM = 0;
     this.contact = false;
@@ -939,15 +948,20 @@ export class Explorer {
         Math.max(0, this.player.height - sedan.height) + extra * 0.23;
       this.look.y += Math.max(0, this.player.height - sedan.height) * 0.48;
     }
-    const followBoom =
-      this.perspective === "Chase" || this.perspective === "Cinematic";
     const anchorY = y + Math.max(1.15, this.player.height * 0.8);
     this.cameraAnchor.set(x, anchorY, z);
+    const attached = this.perspective === "Driver view";
+    const adjusted =
+      this.perspective !== "Free orbit" &&
+      this.mouseLook.apply(this.eye, this.look, this.cameraAnchor, attached);
+    const followBoom =
+      this.perspective === "Chase" ||
+      this.perspective === "Cinematic" ||
+      (adjusted && !attached);
     this.eye.y = Math.max(
       this.eye.y,
       this.floor(this.eye.x, this.eye.z) + 0.25,
     );
-    const attached = this.perspective === "Driver view";
     const transitioning = this.cameraBlend > 0;
     this.cameraBlend = Math.max(0, this.cameraBlend - dt);
     const smooth =

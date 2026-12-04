@@ -79,14 +79,17 @@ export class PlayerModel {
         await import("three/examples/jsm/loaders/GLTFLoader.js");
       if (this.generation !== token) return;
       const loader = new GLTFLoader();
-      const fallback = () => loader.loadAsync(`/realworld/mobility/${id}/model.gltf`);
+      const fallback = () =>
+        loader.loadAsync(`/realworld/mobility/${id}/model.gltf`);
       const model = () =>
         id === "sedan" && enhancedAssetsEnabled
-          ? loader.loadAsync("/realworld/mobility/sedan-detail/model.gltf").catch(fallback)
+          ? loader
+              .loadAsync("/realworld/mobility/sedan-detail/model.gltf")
+              .catch(fallback)
           : fallback();
-      const { scene } = await (id === "sedan" && tripoAsset(id)
-        ? loadTripo(id).catch(model)
-        : model());
+      const { scene } = await (
+        id === "sedan" && tripoAsset(id) ? loadTripo(id).catch(model) : model()
+      );
       if (this.generation !== token) {
         release(scene);
         return;

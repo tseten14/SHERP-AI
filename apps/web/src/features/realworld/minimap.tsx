@@ -5,6 +5,8 @@ import { declutter, type ScenePlace } from "./places";
 import type { TraceSample } from "./session-trace";
 import type { Snapshot } from "./explorer";
 import type { World } from "./world.worker";
+import type { Snapshot as MapSnapshot } from "@/features/mapping/data";
+import { overlayPaths } from "./geodata-overlay";
 
 const pixels = 700;
 
@@ -14,6 +16,7 @@ export function Minimap({
   route,
   recording,
   replayIndex,
+  geodataOverlay,
   recenter,
   pick,
   onPlace,
@@ -23,6 +26,7 @@ export function Minimap({
   route: Coord[];
   recording: TraceSample[];
   replayIndex: number;
+  geodataOverlay?: MapSnapshot;
   recenter: () => void;
   pick?: (at: Coord) => void;
   onPlace: (item: ScenePlace) => void;
@@ -41,6 +45,11 @@ export function Minimap({
   const [headingUp, setHeadingUp] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const project = useMemo(() => frame(world.center), [world]);
+  const versionPaths = useMemo(
+    () =>
+      geodataOverlay ? overlayPaths(geodataOverlay, project.toLocal) : null,
+    [geodataOverlay, project],
+  );
   const track = useMemo(() => route.map(project.toLocal), [route, project]);
   const recorded = useMemo(
     () => recording.map((s) => project.toLocal(s.at)),
@@ -91,6 +100,18 @@ export function Minimap({
       world.radius * 2,
       world.radius * 2,
     );
+    if (versionPaths) {
+      c.strokeStyle = "#ffae68";
+      c.lineWidth = 4 / scale;
+      c.stroke(versionPaths.lines);
+      c.beginPath();
+      for (const [u, v] of versionPaths.points) {
+        c.moveTo(u + 6 / scale, v);
+        c.arc(u, v, 6 / scale, 0, Math.PI * 2);
+      }
+      c.fillStyle = "#ffae68";
+      c.fill();
+    }
     if (track.length) {
       c.beginPath();
       track.forEach(([u, v], i) => (i ? c.lineTo(u, v) : c.moveTo(u, v)));
@@ -137,10 +158,11 @@ export function Minimap({
     scale,
     theta,
     track,
+    versionPaths,
     world.radius,
     x,
     z,
-      recorded,
+    recorded,
     replayIndex,
   ]);
 
@@ -210,7 +232,12 @@ export function Minimap({
         width={pixels}
         height={pixels}
         ref={canvas}
-        aria-label="Roads and your current position"
+        aria-label={
+          geodataOverlay
+            ? "Roads, GeoData overlay, and your current position"
+            : "Roads and your current position"
+        }
+        data-geodata-version={geodataOverlay?.version_id}
         title={pick ? "Click to set a geographic point" : undefined}
         onClick={(event) => {
           if (!pick) return;

@@ -377,6 +377,21 @@ def _filter_sign_pole_on_building(detections: list[dict]) -> list[dict]:
     return others + buildings + filtered_signs + filtered_poles
 
 
+def _is_lower_facade_door(detection: dict, img_h: int) -> bool:
+    """Recognize high-confidence portrait doors in street views aimed above the entry."""
+    if not _is_entrance_label(detection.get("label")) or detection["confidence"] < 0.60:
+        return False
+    box = detection["bbox"]
+    width = box["xmax"] - box["xmin"]
+    height = box["ymax"] - box["ymin"]
+    center = (box["ymin"] + box["ymax"]) / (2 * img_h)
+    return (
+        0.52 <= center <= 0.74
+        and 0 < width <= 0.68 * height
+        and box["ymax"] <= 0.80 * img_h
+    )
+
+
 def _filter_non_building_doors(detections: list[dict], img_w: int, img_h: int) -> list[dict]:
     # Remove door/entrance detections that are likely vehicle doors or other non-building
     # features based on shape: building doors are portrait-oriented (taller than wide),
@@ -384,7 +399,7 @@ def _filter_non_building_doors(detections: list[dict], img_w: int, img_h: int) -
     img_area = max(img_w * img_h, 1)
     kept: list[dict] = []
     for d in detections:
-        if not _is_entrance_label(d.get("label")):
+        if not _is_entrance_label(d.get("label")) or _is_lower_facade_door(d, img_h):
             kept.append(d)
             continue
         bw = d["bbox"]["xmax"] - d["bbox"]["xmin"]
@@ -515,7 +530,7 @@ def _filter_street_entrance_foreground_clutter(
     img_area = max(img_w * img_h, 1)
     kept: list[dict] = []
     for d in detections:
-        if not _is_entrance_label(d.get("label")):
+        if not _is_entrance_label(d.get("label")) or _is_lower_facade_door(d, img_h):
             kept.append(d)
             continue
         b = d["bbox"]
@@ -781,12 +796,11 @@ def _drop_entrances_when_only_foreground_band(
     thresh_single = max(0.42, min(0.62, thresh_single))
     drop = (len(ent) >= 2 and mc > thresh_multi) or (len(ent) == 1 and mc > thresh_single)
     if drop:
-        logger.warning(
-            "SAM3 streetview: dropped %d entrance(s) — all in foreground band (min cy_norm=%.3f)",
-            len(ent),
-            mc,
-        )
-        return [d for d in detections if not _is_entrance_label(d.get("label"))]
+        credible_doors = [d for d in ent if _is_lower_facade_door(d, img_h)]
+        removed = len(ent) - len(credible_doors)
+        if removed:
+            logger.info("SAM3 streetview: dropped %d unconfirmed foreground entrance(s)", removed)
+        return [d for d in detections if not _is_entrance_label(d.get("label"))] + credible_doors
     return detections
 
 
@@ -1609,9 +1623,9 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
         except ValueError:
             y_lo = 0.38
         try:
-            y_hi = float((os.environ.get("SAM3_STREET_GROUND_DOOR_MAX_Y") or "0.50").strip())
+            y_hi = float((os.environ.get("SAM3_STREET_GROUND_DOOR_MAX_Y") or "0.74").strip())
         except ValueError:
-            y_hi = 0.50
+            y_hi = 0.74
         y_lo = max(0.22, min(0.52, y_lo))
         y_hi = max(0.50, min(0.88, y_hi))
         if y_hi <= y_lo + 0.06:

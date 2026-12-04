@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { companions } from "@/lib/companion-apps";
+import { mappingTools } from "@/lib/mapping-tools";
+import { estatePath } from "@/features/real-estate/model";
 
 const geography = {
   title: "Geography",
@@ -10,11 +12,17 @@ const geography = {
     { href: "/map", label: "Explore Map" },
     { href: "/maps/realworld-simulation", label: "Driving Simulation" },
     { href: "/maps/gaming-simulation", label: "World Simulation" },
+    { href: estatePath, label: "Real Estate" },
   ],
 } as const;
 
-const groups = [
+const groups: {
+  title: string;
+  links: readonly { href: string; label: string }[];
+  beta?: boolean;
+}[] = [
   geography,
+  { title: "Mapping", links: mappingTools, beta: true },
   ...(companions.length
     ? [{ title: "Analysis" as const, links: [...companions] }]
     : []),
@@ -45,7 +53,15 @@ export function WorkspaceSwitcher({ active }: { active: string }) {
       <nav aria-label="Project workspace">
         {groups.map((group) => (
           <div key={group.title}>
-            <p>{group.title}</p>
+            <p data-beta={group.beta}>
+              {group.title}
+              {group.beta && (
+                <>
+                  {" "}
+                  <span className="workspace-switcher-beta">(BETA)</span>
+                </>
+              )}
+            </p>
             {group.title === "Geography" ? (
               // Return to the studio with its document-level content policy.
               // eslint-disable-next-line @next/next/no-html-link-for-pages

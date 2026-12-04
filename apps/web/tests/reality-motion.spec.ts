@@ -5,6 +5,7 @@ import {
   CameraTrunks,
   constrainBoom,
   FollowCamera,
+  MouseLook,
 } from "../src/features/realworld/follow-camera";
 import { TrafficNetwork } from "../src/features/realworld/traffic-network";
 import { VehiclePresentation } from "../src/features/realworld/vehicle-presentation";
@@ -56,6 +57,44 @@ test("stabilized camera accepts mount geometry, predicts at speed and unwraps he
   const a = profile(24),
     b = profile(144);
   a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 4));
+});
+
+test("mouse look follows a moving camera anchor and keeps the driver seat fixed", () => {
+  const camera = new MouseLook();
+  const anchor = new Vector3(0, 1.3, 0);
+  const originalEye = new Vector3(0, 4, 12);
+  const originalLook = new Vector3(0, 1.15, -3);
+  const eye = originalEye.clone();
+  const look = originalLook.clone();
+
+  camera.drag(140, 40);
+  expect(camera.apply(eye, look, anchor, false)).toBe(true);
+  expect(eye.x).toBeLessThan(-5);
+  expect(eye.y).toBeGreaterThan(originalEye.y);
+  expect(eye.distanceTo(anchor)).toBeCloseTo(originalEye.distanceTo(anchor));
+  const movement = new Vector3(30, 2, -40);
+  const movedEye = originalEye.clone().add(movement);
+  camera.apply(
+    movedEye,
+    originalLook.clone().add(movement),
+    anchor.clone().add(movement),
+    false,
+  );
+  expect(movedEye.distanceTo(eye.clone().add(movement))).toBeCloseTo(0);
+  expect(anchor.toArray()).toEqual([0, 1.3, 0]);
+
+  camera.reset();
+  expect(
+    camera.apply(originalEye.clone(), originalLook.clone(), anchor, false),
+  ).toBe(false);
+  const seat = new Vector3(0, 1.4, -1);
+  const gaze = new Vector3(0, 1.4, -16);
+  camera.drag(140, 40);
+  camera.apply(seat, gaze, anchor, true);
+  expect(seat.toArray()).toEqual([0, 1.4, -1]);
+  expect(gaze.x).toBeGreaterThan(0);
+  expect(gaze.y).toBeLessThan(seat.y);
+  expect(gaze.distanceTo(seat)).toBeCloseTo(15);
 });
 
 test("the presented camera boom stays on the subject side of a thin wall and a ridge", () => {

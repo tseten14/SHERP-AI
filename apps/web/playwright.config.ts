@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { estateTestEnvironment } from "./tests/fixtures/estate-environment";
 
 const webRoot = process.cwd();
 
@@ -57,7 +58,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run start -- --hostname 127.0.0.1 --port 3001",
-    env: {},
+    env: estateTestEnvironment(),
     url: "http://127.0.0.1:3001",
     reuseExistingServer: false,
     timeout: 120000,

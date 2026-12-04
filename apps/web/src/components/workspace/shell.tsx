@@ -6,11 +6,18 @@ import Navigation from "@/app/map/client";
 import Simulation from "@/app/maps/realworld-simulation/client";
 import GamingSimulation from "@/app/maps/gaming-simulation/client";
 import { companions } from "@/lib/companion-apps";
+import { mappingTools } from "@/lib/mapping-tools";
+import { estatePath } from "@/features/real-estate/model";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ThemeToggle } from "../theme-toggle";
 import { WorkspaceSwitcher } from "../workspace-switcher";
 import { CompanionPane } from "./companion-pane";
 import { WorkspaceContext, type GeographicView } from "./context";
+
+const RealEstate = dynamic(() => import("@/features/real-estate/workspace"), {
+  ssr: false,
+});
 
 class PaneBoundary extends Component<
   { children: ReactNode },
@@ -39,10 +46,14 @@ class PaneBoundary extends Component<
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const activePath = usePathname();
-  const current = companions.find((item) => item.href === activePath);
+  const mappingTool = mappingTools.find((item) => item.href === activePath);
+  const current =
+    mappingTool ?? companions.find((item) => item.href === activePath);
   const simulator = "/maps/realworld-simulation";
   const gaming = "/maps/gaming-simulation";
-  const [visited, setVisited] = useState<string[]>([activePath]);
+  const [visited, setVisited] = useState<string[]>(() =>
+    mappingTool ? [] : [activePath],
+  );
   const [geography, setGeography] = useState<GeographicView | null>(null);
   const state = useMemo(
     () => ({ activePath, geography, setGeography }),
@@ -52,10 +63,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     activePath !== "/map" &&
     activePath !== simulator &&
     activePath !== gaming &&
+    activePath !== estatePath &&
     !current
   )
     return children;
-  if (!visited.includes(activePath)) setVisited([...visited, activePath]);
+  if (!mappingTool && !visited.includes(activePath))
+    setVisited([...visited, activePath]);
 
   return (
     <WorkspaceContext.Provider value={state}>
@@ -76,7 +89,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 ? "Driving Simulation"
                 : activePath === gaming
                   ? "World Simulation"
-                  : "Explore Map"}
+                  : activePath === estatePath
+                    ? "Real Estate"
+                    : "Explore Map"}
             </span>
           )}
           <div className="instrument-header-actions">
@@ -101,6 +116,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   <Simulation />
                 ) : path === gaming ? (
                   <GamingSimulation />
+                ) : path === estatePath ? (
+                    <RealEstate active={path === activePath} />
                 ) : app ? (
                   <CompanionPane app={app} />
                 ) : null}
@@ -108,7 +125,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             </div>
           );
         })}
-        {children}
+        {mappingTool && <div className="instrument-pane">{children}</div>}
       </div>
     </WorkspaceContext.Provider>
   );

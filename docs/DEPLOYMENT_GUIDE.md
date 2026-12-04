@@ -1,0 +1,78 @@
+# Run GeoData Engine and MapDiff AI with SherpAI
+
+Use the existing SherpAI Next.js workspace and PostgreSQL database. GeoData runs its ingest transforms in PySpark and requires JDK 17 or 21. Both Python services run only on local loopback for this setup. Open the app at [localhost:3000](http://127.0.0.1:3000) and choose GeoData Engine or MapDiff AI in Workspaces.
+
+## Use the integrated local launcher
+
+Install the mapping dependencies once and initialize local PostGIS. For a new checkout, prepare the local checkpoint and metrics using the [training guide](ML_TRAINING_GUIDE.md#download-and-train) before running a comparison.
+
+```sh
+npm run db:start
+python3 -m venv products/geodata-engine/.venv
+products/geodata-engine/.venv/bin/python -m pip install \
+  -r products/geodata-engine/backend/requirements.txt \
+  -r products/mapdiff-ai/requirements.txt
+npm run dev
+```
+
+The integrated launcher initializes the GeoData schema in the local map database, starts both Python services on loopback, and routes them through the same SherpAI address. The launcher uses the combined environment above, or the absolute interpreter path set in `SHERPAI_MAPPING_PYTHON`. It locates Homebrew JDK 17 on macOS, with `JAVA_HOME` available for other installations. Real Estate is available in the same menu and can read city records directly. See the [Real Estate guide](real-estate/README_REAL_ESTATE.md) for its optional data and enquiry settings.
+
+The steps below cover separate service configuration for another database or deployment.
+
+## 1. Prepare the database and GeoData
+
+From the repository root, install Node dependencies and follow [GeoData setup](GEODATA_ENGINE.md#run-locally) to start PostGIS, create the `geodata` schema and configure the restricted runtime login. Point `JAVA_HOME` to an installed JDK when `java` is outside the current `PATH`, then run GeoData on `127.0.0.1:8767`. On this Mac the Homebrew JDK is available via `brew --prefix openjdk@17`. Start one GeoData process per local Spark driver. The standard SherpAI map inventory can continue to use the bundled archive or its existing map database role.
+
+## 2. Set the application environment
+
+Configure `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD` and `SHERPAI_GATE_SECRET` in an ignored `apps/web/.env.local` or the web server environment. Add these server-side values and use the same mapping token in GeoData and MapDiff.
+
+```dotenv
+SHERPAI_GEODATA_URL=http://127.0.0.1:8767
+SHERPAI_MAPDIFF_URL=http://127.0.0.1:8768
+SHERPAI_MAPPING_TOKEN=<same_random_token_in_all_three_processes>
+```
+
+`SHERPAI_MAPPING_OPERATORS` is a comma-separated list of existing authorized usernames. The configured gate user can operate mapping tools. A signed-in user can inspect data. Operator access is required to submit ingestion, run prediction, review proposals and restore a historical version. This release assumes everyone with a SherpAI session may read all mapping data in that deployment.
+
+## 3. Prepare and start MapDiff
+
+Follow [training](ML_TRAINING_GUIDE.md#download-and-train) to create the local checkpoint and metrics. Use the generated files for noncommercial TbV research in accordance with the dataset terms. From the repository root, run MapDiff in a terminal with the same `SHERPAI_MAPPING_TOKEN`.
+
+```sh
+export SHERPAI_GEODATA_URL=http://127.0.0.1:8767
+PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai \
+  products/mapdiff-ai/.venv/bin/python -m uvicorn mapdiff_ai.api:app \
+  --host 127.0.0.1 --port 8768
+```
+
+The default artifacts directory is `products/mapdiff-ai/artifacts`. Override it with `SHERPAI_MAPDIFF_ARTIFACT_DIR`. The persistent SQLite prediction queue defaults to that product's `artifacts/jobs.sqlite3`. Set `SHERPAI_MAPDIFF_JOB_DB` to a writable persistent file if the artifacts directory is read-only. Use one MapDiff worker process for the local queue.
+
+## 4. Start the workspace and exercise the integration
+
+```sh
+npm ci
+npm run dev
+```
+
+For a production-mode local check, run `npm run build` and `npm run start --workspace=@sherpai/web -- --hostname 127.0.0.1 --port 3000`. The two private services must be running for the mapping tools. The existing companion tools continue to use their usual launch commands.
+
+1. Import both [historical GeoData samples](GEODATA_ENGINE.md#ingest-both-historical-samples). View their counts, sources and quality in GeoData.
+2. Generate [an annotated crosswalk example](ML_TRAINING_GUIDE.md#inspect-and-replay-an-annotated-crosswalk) and import its map and observation JSON requests into GeoData using the documented API. Those request files wrap their source geometries with coverage and provenance.
+3. Open MapDiff AI, select the corresponding map and observation, and run a comparison. Toggle Original map, Observation, Detected changes and Combined. Select a proposal to inspect the evidence.
+4. Accept or reject the proposal. Acceptance returns a new map version. Open the published version in Driving Simulation to view the overlay. If a simulator scene is open at another location, click **Center on overlay**.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Mapping service unconfigured or unavailable | Verify the private service URLs, shared token and loopback processes. GeoData `/health` also checks the PostGIS schema. |
+| Signed in but write returns 403 | Use the configured gate user or an operator username and keep the request on the same origin. |
+| Spark startup or processing is unavailable | Check `JAVA_HOME`, Python environment, worker and driver process permissions, and GeoData logs. Restart GeoData after fixing the runtime. |
+| Invalid source CRS or extent | Check axis order and declared input CRS, and ensure the coverage contains normalized features. GeoData returns ingestion quality details. |
+| Model unavailable | Check that `checkpoint.pt` and `metrics.json` come from the same training run. The service checks their hash and version. |
+| Removal proposal missing | Verify the observation's coverage and measured registration error and declare the feature type complete only when the source meets both conditions. |
+| Publishing returns 409 | Reload the current version and run a new comparison. The proposal preserves its original map version. |
+| Approved map missing on the minimap | Use the published version's **Open in Driving Simulation** link and center on the overlay if the current scene is elsewhere. |
+
+For a managed deployment, provision a separate database runtime login, keep both Python services private to the gateway, and use HTTPS for non-loopback upstream URLs. Apply database migration and checkpoint installation before enabling the gateway. Confirm login, health and a known ingest-to-review workflow. The Git release publishes source and reproducibility instructions. Model, data and hosted service rollout are separate deployment inputs.

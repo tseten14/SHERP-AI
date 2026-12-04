@@ -2,6 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { ProjectGallery } from "@/components/project-plates";
 import { analysisToolsEnabled, companions } from "@/lib/companion-apps";
+import { mappingTools } from "@/lib/mapping-tools";
+import { estatePath } from "@/features/real-estate/model";
 
 export default function Home() {
   return (
@@ -66,6 +68,8 @@ export default function Home() {
               href: "/maps/gaming-simulation",
               label: "World Simulation",
             },
+            { href: estatePath, label: "Real Estate" },
+            ...mappingTools,
             ...companions,
           ].map((tool) => (
             <a key={tool.href} href={tool.href}>

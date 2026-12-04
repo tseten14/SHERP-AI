@@ -1,0 +1,434 @@
+.mapping-workspace {
+  --mapping-original: #1484d8;
+  --mapping-observation: #7928cf;
+  --mapping-added: #008261;
+  --mapping-removed: #ce3b61;
+  --mapping-modified: #bd5c16;
+  height: 100%;
+  overflow: auto;
+  padding: clamp(1rem, 2.5vw, 2.4rem) max(1rem, calc((100% - 1460px) / 2));
+  background: var(--color-surface);
+  color: var(--color-ink);
+  scrollbar-gutter: stable;
+}
+.mapping-workspace h2,
+.mapping-workspace h3,
+.mapping-workspace h4,
+.mapping-workspace p,
+.mapping-workspace dl,
+.mapping-workspace dd {
+  margin: 0;
+}
+.mapping-workspace a {
+  color: var(--color-signal);
+  font-weight: 650;
+  text-underline-offset: 0.2em;
+}
+.mapping-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin-bottom: 1.25rem;
+}
+.mapping-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.8rem;
+}
+.mapping-heading h2 {
+  font-size: clamp(1.55rem, 3vw, 2.45rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.mapping-heading p {
+  margin-top: 0.35rem;
+  color: var(--color-muted);
+}
+.mapping-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--color-line);
+  margin-bottom: 1rem;
+}
+.mapping-stats > div {
+  background: var(--color-raised);
+  display: grid;
+  gap: 0.35rem;
+  padding: min(2vw, 1.25rem) clamp(0.65rem, 2vw, 1.25rem);
+}
+.mapping-stats span {
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+.mapping-stats strong {
+  font: 650 clamp(1rem, 3vw, 1.65rem)/1.15 var(--font-data);
+}
+.mapping-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(17rem, 1fr);
+  align-items: stretch;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.mapping-grid-equal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mapping-card {
+  min-width: 0;
+  padding: clamp(0.8rem, 1.5vw, 1.2rem);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-raised);
+}
+.mapping-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+}
+.mapping-card h3 {
+  font-size: 1.05rem;
+  letter-spacing: -0.015em;
+}
+.mapping-card h4 {
+  font-size: 0.9rem;
+  margin-bottom: 0.35rem;
+}
+.mapping-map-frame {
+  position: relative;
+  height: clamp(280px, 45vh, 510px);
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background-color: #dfe6e0;
+}
+.mapping-map-loading {
+  display: grid;
+  place-content: center;
+  color: #253e38;
+  background-image:
+    linear-gradient(#83978d24 1px, transparent 1px),
+    linear-gradient(90deg, #83978d24 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.mapping-canvas {
+  position: absolute;
+  inset: 0;
+}
+.mapping-map-warning {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.7rem;
+  background: var(--color-raised);
+}
+.mapping-map-footer,
+.mapping-legend,
+.mapping-publication {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+  padding-top: 0.65rem;
+  font-size: 0.82rem;
+}
+.mapping-legend {
+  justify-content: flex-start;
+}
+.mapping-legend span {
+  text-transform: capitalize;
+}
+.mapping-legend span::before,
+.mapping-change::before {
+  content: "";
+  display: inline-block;
+  background: var(--mapping-key);
+  margin-right: 0.4rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+}
+.mapping-key-original {
+  --mapping-key: var(--mapping-original);
+}
+.mapping-key-observation {
+  --mapping-key: var(--mapping-observation);
+}
+.mapping-key-added {
+  --mapping-key: var(--mapping-added);
+}
+.mapping-key-removed {
+  --mapping-key: var(--mapping-removed);
+}
+.mapping-key-modified {
+  --mapping-key: var(--mapping-modified);
+}
+.mapping-change {
+  text-transform: capitalize;
+}
+.mapping-form {
+  display: grid;
+  gap: 0.8rem;
+}
+.mapping-form > .mapping-primary {
+  justify-self: start;
+}
+.mapping-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.mapping-fields-one {
+  grid-template-columns: 1fr;
+}
+.mapping-wide {
+  grid-column: 1 / -1;
+}
+.mapping-filters {
+  margin-bottom: 0.75rem;
+}
+.mapping-workspace label {
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.mapping-fields label,
+.mapping-spatial-filter label {
+  display: grid;
+  gap: 0.24rem;
+  min-width: 0;
+}
+.mapping-workspace button,
+.mapping-workspace select,
+.mapping-workspace input {
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  color: var(--color-ink);
+  font: inherit;
+  background: var(--color-surface);
+}
+.mapping-workspace :is(button, select, input):focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+.mapping-workspace select,
+.mapping-workspace input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0.4rem 0.48rem;
+}
+.mapping-workspace button {
+  min-height: 34px;
+  padding: 0.33rem 0.65rem;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.mapping-workspace button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.mapping-workspace button[aria-pressed="true"],
+.mapping-workspace .mapping-primary {
+  border-color: var(--color-signal);
+  color: var(--color-signal);
+  font-weight: 700;
+}
+.mapping-workspace .mapping-primary {
+  min-height: 38px;
+  padding-inline: 0.85rem;
+}
+.mapping-workspace .maplibregl-ctrl-group button {
+  min-height: 29px;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  background: #fff;
+}
+.mapping-workspace .maplibregl-ctrl a {
+  color: #29433a;
+}
+.mapping-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.mapping-check input {
+  width: 1rem;
+  min-height: 1rem;
+}
+.mapping-spatial-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+.mapping-spatial-filter label {
+  flex: 1 1 9rem;
+}
+.mapping-segments,
+.mapping-review {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.7rem;
+}
+.mapping-review {
+  margin: 0.7rem 0 0;
+}
+.mapping-workspace summary {
+  cursor: pointer;
+}
+.mapping-message {
+  padding: 0.65rem 0.7rem;
+  margin-block: 0.45rem !important;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.mapping-message[role="alert"] {
+  border-inline-start: 3px solid var(--mapping-removed);
+}
+.mapping-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mapping-list > li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--color-line);
+  overflow-wrap: anywhere;
+}
+.mapping-list summary {
+  font-size: 0.9rem;
+}
+.mapping-list p {
+  font-size: 0.78rem;
+  padding: 0.4rem 0;
+}
+.mapping-tag {
+  font: 0.72rem var(--font-data);
+  padding: 0.18rem 0.35rem;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.mapping-workspace .mapping-item {
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 0.25rem 0.6rem;
+}
+.mapping-item span,
+.mapping-muted,
+.mapping-details dt {
+  color: var(--color-muted);
+}
+.mapping-details {
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.mapping-details > div {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) 2fr;
+  gap: 0.55rem;
+}
+.mapping-inset {
+  border-top: 1px solid var(--color-line);
+  margin-top: 0.8rem;
+  padding-top: 0.7rem;
+}
+.mapping-code,
+.mapping-log {
+  font: 0.75rem var(--font-data);
+  overflow-wrap: anywhere;
+}
+.mapping-log {
+  overflow: auto;
+  max-height: 18rem;
+  background: var(--color-surface);
+  padding: 0.7rem;
+  border-radius: 6px;
+}
+.mapping-quality {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.1rem;
+  margin-top: 0.75rem !important;
+}
+.mapping-quality dt {
+  font-size: 0.78rem;
+}
+.mapping-quality dd {
+  font: 650 1.15rem var(--font-data);
+}
+.mapping-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+}
+.mapping-publication {
+  justify-content: flex-start;
+  padding: 0.5rem 0 1rem;
+}
+.mapping-score-table {
+  width: min(100%, 32rem);
+  margin-block: 0.8rem;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  text-align: left;
+}
+.mapping-score-table :is(th, td) {
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.35rem 0.25rem;
+}
+@media (max-width: 820px) {
+  .mapping-grid,
+  .mapping-grid-equal {
+    grid-template-columns: 1fr;
+  }
+  .mapping-map-frame {
+    height: clamp(280px, 49vh, 420px);
+  }
+}
+@media (max-width: 380px) {
+  .mapping-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Native mapping tools use an instrument frame around the map and flat data sections. */
+.mapping-workspace { padding-block: clamp(0.8rem, 2vw, 1.5rem); }
+.mapping-heading { align-items: center; margin-bottom: 0.95rem; }
+.mapping-heading h2 { font-size: clamp(1.4rem, 2.4vw, 2.05rem); line-height: 1.14; }
+.mapping-heading p { font-size: 0.9rem; }
+.mapping-stats,
+.mapping-card,
+.mapping-map-frame { border-radius: var(--radius-panel); }
+.mapping-card-heading { min-height: 2.15rem; }
+.mapping-card-heading h3 { letter-spacing: -0.01em; }
+.mapping-workspace select,
+.mapping-workspace input:not([type="checkbox"]) { border-color: var(--color-control-line); }
+.mapping-workspace :is(button, select, input):focus-visible { outline-color: var(--color-focus); }
+.mapping-workspace button { transition: border-color var(--motion-feedback) ease, background-color var(--motion-feedback) ease; }
+.mapping-workspace button:not(:disabled):hover { border-color: var(--color-signal); }
+.mapping-workspace .mapping-primary { background: var(--color-signal); color: var(--color-on-signal); }
+.mapping-workspace button[aria-pressed="true"] { background: var(--color-selection); }
+.mapping-workspace .mapping-tag { font-variant-numeric: tabular-nums; border-radius: var(--radius-control); }

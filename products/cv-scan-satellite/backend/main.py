@@ -67,10 +67,17 @@ app.add_middleware(
 
 @app.get("/health")
 async def health():
-    # Simple health check endpoint for debugging and monitoring.
-
-    # This is intentionally lightweight and does not require the SAM 3 model.
-    return {"status": "ok"}
+    result = {"status": "ok"}
+    if SAM3_SHARED_SOCKET:
+        transport = httpx.AsyncHTTPTransport(uds=SAM3_SHARED_SOCKET)
+        try:
+            async with httpx.AsyncClient(transport=transport, timeout=1) as client:
+                response = await client.get("http://localhost/health")
+                response.raise_for_status()
+                result["sam3"] = response.json()
+        except httpx.HTTPError:
+            result["sam3"] = {"model_loaded": False}
+    return result
 
 
 _GMAPS_EMBED_KEY = os.environ.get("GOOGLE_STREET_VIEW_API_KEY", "")
@@ -241,7 +248,7 @@ async def detect(
             return run_yolo_detection(image_bytes, mode=mode)
         if engine_effective == "yolo_world":
             return run_yolo_world_detection(image_bytes, mode=mode)
-        if SAM3_SHARED_SOCKET and Path(SAM3_SHARED_SOCKET).is_socket():
+        if SAM3_SHARED_SOCKET:
             return await detect_with_shared_sam3(image_bytes, file.content_type, mode)
         return await run_in_threadpool(run_detection, image_bytes, mode)
     except HTTPException:
@@ -276,7 +283,7 @@ async def detect_with_shared_sam3(image: bytes, content_type: str, mode: str) ->
     except httpx.TimeoutException as exc:
         raise HTTPException(504, "SAM 3 timed out. Try a smaller image and run the scan again.") from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(503, "The local SAM 3 worker is unavailable.") from exc
+        raise HTTPException(503, "The local SAM 3 worker is starting or unavailable. Try again shortly.") from exc
 
 
 @app.post("/export/gis")

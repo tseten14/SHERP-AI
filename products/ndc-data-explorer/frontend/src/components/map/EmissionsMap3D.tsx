@@ -34,6 +34,7 @@ const DIM_COLOR = "rgba(148, 163, 184, 0.35)";
 
 export interface EmissionsMap3DProps {
   country: EmissionsMapView;
+  onBoundaryClick?: (id: string) => void;
   points: MapSourcePoint[];
   maxPointMt: number;
   sectorColor: (sector: string) => string;
@@ -108,6 +109,7 @@ function buildPopupHtml(
 
 export function EmissionsMap3D({
   country,
+  onBoundaryClick,
   points,
   maxPointMt,
   sectorColor,
@@ -120,6 +122,7 @@ export function EmissionsMap3D({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapRef = useRef<any>(null);
   const hoverRef = useRef(onPointHover);
+  const boundaryClickRef = useRef(onBoundaryClick);
   // rAF handles so mousemove/resize floods collapse to at most one update per
   // frame (the hover state update re-renders the whole page, and resize during
   // the header-condense  would otherwise thrash the GL canvas).
@@ -131,6 +134,7 @@ export function EmissionsMap3D({
   const [loadError, setLoadError] = useState(false);
 
   hoverRef.current = onPointHover;
+  boundaryClickRef.current = onBoundaryClick;
 
   // Kept in a ref so the click handler — registered once on mount — always
   // builds popups with the current sector palette.
@@ -377,6 +381,14 @@ export function EmissionsMap3D({
           popup.setLngLat(coords).setHTML(buildPopupHtml(pr, sectorColorRef.current)).addTo(map);
         });
 
+        map.on("click", "district-fill", (e: MapLayerMouseEvent) => {
+          const id = e.features?.[0]?.properties?.id;
+          if (typeof id === "string" && boundaryClickRef.current &&
+              !map.queryRenderedFeatures(e.point, { layers: [BUBBLE_LAYER] }).length) {
+            boundaryClickRef.current(id);
+          }
+        });
+
         map.fitBounds(country.bounds, { padding: 24, pitch: country.pitch, bearing: -12, duration: 0 });
 
         setReady(true);
@@ -441,6 +453,7 @@ export function EmissionsMap3D({
       className={cn("emissions-map relative h-full w-full min-h-[360px] overflow-hidden bg-card", className)}
       role="region"
       aria-label={`Satellite emissions map of ${country.name}`}
+      aria-busy={!ready && !loadError}
     >
       {loadError && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-card px-4 text-center">

@@ -1,0 +1,649 @@
+"""Read bounded submissions, normalize geometry and produce a quality report."""
+
+import csv
+import hashlib
+import io
+import json
+import math
+import re
+from dataclasses import dataclass, field, replace
+from functools import partial
+from typing import Annotated, Literal
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+from pyproj import Transformer
+from pyproj.exceptions import ProjError
+from shapely import get_coordinates, make_valid, transform
+from shapely.errors import ShapelyError
+from shapely.geometry import mapping, shape
+from shapely.validation import explain_validity
+from sherpai_mapping_contracts import MapFeature, Provenance
+
+from . import spark
+
+MAX_CONTENT = 2_000_000
+MAX_FEATURES = 2_000
+MAX_POSITIONS = 100_000
+MAX_ISSUES = 100
+CRS84 = "OGC:CRS84"
+RESOURCE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
+MAP_ID = Annotated[str, StringConstraints(pattern=RESOURCE_ID_PATTERN)]
+FEATURE_TYPE = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
+FEATURE_TYPE_PATTERN = re.compile(r"[a-z][a-z0-9_]{0,63}")
+CSV_FIELDS = {"id", "feature_type", "longitude", "latitude", "x", "y"}
+DEPTH = {
+    "Point": 0,
+    "MultiPoint": 1,
+    "LineString": 1,
+    "MultiLineString": 2,
+    "Polygon": 2,
+    "MultiPolygon": 3,
+}
+
+
+class ObservationQuality(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    registration_error_m: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    complete_feature_types: list[FEATURE_TYPE] = Field(
+        default_factory=list, max_length=30
+    )
+
+
+def checked_bounds(bounds, *, area=False):
+    west, south, east, north = bounds
+    if (
+        not all(math.isfinite(value) for value in bounds)
+        or not -180 <= west <= east <= 180
+        or not -90 <= south <= north <= 90
+        or (area and (west == east or south == north))
+    ):
+        raise ValueError("Provide ordered longitude and latitude bounds in OGC:CRS84.")
+    return bounds
+
+
+def contains_bounds(outer, inner):
+    west, south, east, north = outer
+    return (
+        west <= inner[0] <= inner[2] <= east and south <= inner[1] <= inner[3] <= north
+    )
+
+
+class IngestionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    dataset_id: MAP_ID
+    format: Literal["geojson", "csv"]
+    purpose: Literal["map", "observation"]
+    map_id: MAP_ID | None = None
+    content: str = Field(min_length=1, max_length=MAX_CONTENT)
+    source_crs: str | None = Field(default=None, max_length=80)
+    captured_at: AwareDatetime | None = None
+    provenance: Provenance
+    repair_invalid: bool = False
+    expected_version_id: MAP_ID | None = None
+    coverage: tuple[float, float, float, float] | None = None
+    quality: ObservationQuality = Field(default_factory=ObservationQuality)
+
+    @model_validator(mode="after")
+    def validate_purpose(self):
+        if self.purpose == "map":
+            if self.map_id is None:
+                raise ValueError("map_id is required for a map ingestion.")
+            if self.quality.model_fields_set:
+                raise ValueError(
+                    "Registration and completeness quality belong to observation ingestions."
+                )
+        elif self.map_id is not None or self.expected_version_id is not None:
+            raise ValueError("Map and version IDs belong to map ingestions.")
+        if self.purpose == "observation" and len(self.provenance.source) > 200:
+            raise ValueError(
+                "Observation source names may contain up to 200 characters."
+            )
+        if self.coverage is not None:
+            checked_bounds(self.coverage, area=True)
+        types = self.quality.complete_feature_types
+        if len(set(types)) != len(types):
+            raise ValueError("complete_feature_types must contain unique values.")
+        if types and (
+            self.coverage is None or self.quality.registration_error_m is None
+        ):
+            raise ValueError(
+                "Completeness requires declared coverage and a registration error measurement."
+            )
+        if len(self.content.encode("utf-8")) > MAX_CONTENT:
+            raise ValueError("The source file exceeds 2 MB.")
+        return self
+
+
+class InputError(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass
+class Processed:
+    source_crs: str | None = None
+    features: list[MapFeature] = field(default_factory=list)
+    issues: list[dict] = field(default_factory=list)
+    input_count: int = 0
+    duplicate_count: int = 0
+    error_count: int = 0
+
+    def issue(self, code, message, *, row=None, feature_id=None, severity="error"):
+        if severity == "error":
+            self.error_count += 1
+        if len(self.issues) < MAX_ISSUES:
+            self.issues.append(
+                {
+                    "code": code,
+                    "message": message,
+                    "row": row,
+                    "feature_id": feature_id,
+                    "severity": severity,
+                }
+            )
+
+    def report(self):
+        return {
+            "input_count": self.input_count,
+            "valid_count": len(self.features),
+            "duplicate_count": self.duplicate_count,
+            "error_count": self.error_count,
+            "issues": self.issues,
+        }
+
+
+def _json_constant(_value):
+    raise ValueError("JSON numbers must be finite.")
+
+
+def _unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("JSON object keys must be unique.")
+        result[key] = value
+    return result
+
+
+def read_json(text):
+    document = json.loads(
+        text, parse_constant=_json_constant, object_pairs_hook=_unique_keys
+    )
+    ensure_json_values(document)
+    return document
+
+
+def ensure_json_values(document):
+    values = [document]
+    while values:
+        value = values.pop()
+        if isinstance(value, dict):
+            values.extend(value.keys())
+            values.extend(value.values())
+        elif isinstance(value, (list, tuple)):
+            values.extend(value)
+        elif isinstance(value, str):
+            if "\0" in value:
+                raise ValueError("Null characters are unsupported.")
+            value.encode("utf-8")
+        elif isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("JSON numbers must be finite.")
+
+
+def ingestion_fingerprint(request):
+    raw_hash = hashlib.sha256(request.content.encode("utf-8")).hexdigest()
+    metadata = request.model_dump(mode="json", exclude={"content"})
+    key = json.dumps(
+        [raw_hash, metadata], sort_keys=True, allow_nan=False, separators=(",", ":")
+    )
+    return "ing_" + hashlib.sha256(key.encode()).hexdigest(), raw_hash
+
+
+def _crs(name):
+    supported = {
+        "EPSG:4326": CRS84,
+        "CRS84": CRS84,
+        "OGC:CRS84": CRS84,
+        "URN:OGC:DEF:CRS:OGC:1.3:CRS84": CRS84,
+        "URN:OGC:DEF:CRS:EPSG::4326": CRS84,
+        "EPSG:3857": "EPSG:3857",
+        "URN:OGC:DEF:CRS:EPSG::3857": "EPSG:3857",
+    }
+    normalized = supported.get(name.strip().upper()) if isinstance(name, str) else None
+    if normalized is None:
+        raise InputError(
+            "unsupported_crs",
+            "Supported source CRS values are OGC:CRS84, EPSG:4326 and EPSG:3857.",
+        )
+    return normalized
+
+
+def _geojson(request):
+    try:
+        document = read_json(request.content.lstrip("\ufeff"))
+    except (ValueError, RecursionError) as error:
+        raise InputError(
+            "invalid_geojson",
+            "The source must contain valid GeoJSON with finite numbers.",
+        ) from error
+    if not isinstance(document, dict) or document.get("type") != "FeatureCollection":
+        raise InputError(
+            "invalid_geojson", "The GeoJSON root must be a FeatureCollection."
+        )
+    rows = document.get("features")
+    if not isinstance(rows, list):
+        raise InputError(
+            "invalid_geojson", "The FeatureCollection must contain a features array."
+        )
+    embedded = None
+    if "crs" in document:
+        declared = document["crs"]
+        properties = declared.get("properties") if isinstance(declared, dict) else None
+        if not isinstance(properties, dict) or declared.get("type") != "name":
+            raise InputError(
+                "unsupported_crs",
+                "The GeoJSON CRS declaration must use a supported named CRS.",
+            )
+        embedded = _crs(properties.get("name"))
+    supplied = _crs(request.source_crs) if request.source_crs is not None else None
+    if embedded is not None and supplied is not None and embedded != supplied:
+        raise InputError(
+            "crs_conflict", "The supplied CRS disagrees with the GeoJSON declaration."
+        )
+    return supplied or embedded or CRS84, rows
+
+
+def _csv(request):
+    reader = csv.DictReader(
+        io.StringIO(request.content.lstrip("\ufeff"), newline=""), strict=True
+    )
+    try:
+        header = reader.fieldnames or []
+        keys = set(header)
+        geographic = {"longitude", "latitude"}
+        projected = {"x", "y"}
+        if keys & geographic and keys & projected:
+            raise InputError("invalid_csv_header", "Use one coordinate column pair.")
+        if geographic <= keys:
+            columns = ("longitude", "latitude")
+            source_crs = (
+                _crs(request.source_crs) if request.source_crs is not None else CRS84
+            )
+            if source_crs != CRS84:
+                raise InputError(
+                    "crs_conflict",
+                    "Longitude and latitude columns must be geographic degrees.",
+                )
+        elif projected <= keys and request.source_crs is not None:
+            columns = ("x", "y")
+            source_crs = _crs(request.source_crs)
+        else:
+            raise InputError(
+                "invalid_csv_header",
+                "Use longitude and latitude, or x and y with an explicit source_crs.",
+            )
+        if len(keys) != len(header) or "" in keys or not {"id", "feature_type"} <= keys:
+            raise InputError(
+                "invalid_csv_header",
+                "Use unique column names including id and feature_type.",
+            )
+        rows = []
+        for row in reader:
+            if None in row or any(value is None for value in row.values()):
+                raise InputError(
+                    "invalid_csv_row",
+                    f"The CSV record ending at line {reader.line_num} has a wrong column count.",
+                )
+            rows.append((row, columns))
+            if len(rows) > MAX_FEATURES:
+                break
+    except csv.Error as error:
+        raise InputError(
+            "invalid_csv", f"The CSV syntax is invalid near line {reader.line_num}."
+        ) from error
+    return source_crs, rows
+
+
+def _positions(coordinates, depth, remaining):
+    if not isinstance(coordinates, (tuple, list)) or not coordinates:
+        raise InputError("missing_coordinates", "Provide nonempty coordinate arrays.")
+    if depth:
+        for child in coordinates:
+            _positions(child, depth - 1, remaining)
+        return
+    if len(coordinates) != 2 or any(
+        type(value) not in (float, int) for value in coordinates
+    ):
+        raise InputError(
+            "invalid_coordinates", "Positions must contain two numeric coordinates."
+        )
+    try:
+        finite = all(math.isfinite(value) for value in coordinates)
+    except OverflowError:
+        finite = False
+    if not finite:
+        raise InputError(
+            "invalid_coordinates", "Positions must contain finite coordinates."
+        )
+    remaining[0] -= 1
+    if remaining[0] < 0:
+        raise InputError("position_limit", "The source exceeds the coordinate limit.")
+
+
+def _line_sequences(geometry_type, coordinates):
+    if geometry_type == "LineString":
+        return (coordinates,)
+    if geometry_type in {"Polygon", "MultiLineString"}:
+        return coordinates
+    if geometry_type == "MultiPolygon":
+        return (ring for polygon in coordinates for ring in polygon)
+    return ()
+
+
+def _transform_positions(positions, transformer):
+    x, y = transformer.transform(positions[:, 0], positions[:, 1], errcheck=True)
+    positions[:, 0] = x
+    positions[:, 1] = y
+    return positions
+
+
+def normalize_geometry(
+    document, source_crs=CRS84, transformer=None, *, repair=False, remaining=None
+):
+    geometry_type = document.get("type") if isinstance(document, dict) else None
+    if not isinstance(geometry_type, str) or geometry_type not in DEPTH:
+        raise InputError(
+            "unsupported_geometry",
+            "Provide a Point, LineString, Polygon or corresponding multi-geometry.",
+        )
+    coordinates = document.get("coordinates")
+    _positions(
+        coordinates,
+        DEPTH[geometry_type],
+        remaining if remaining is not None else [MAX_POSITIONS],
+    )
+    if geometry_type in {"Polygon", "MultiPolygon"}:
+        for ring in _line_sequences(geometry_type, coordinates):
+            if len(ring) < 4 or ring[0] != ring[-1]:
+                raise InputError(
+                    "invalid_ring",
+                    "Polygon rings must be closed and contain at least four positions.",
+                )
+    if source_crs == "EPSG:3857" and transformer is None:
+        transformer = Transformer.from_crs(source_crs, CRS84, always_xy=True)
+    try:
+        geometry = shape({"type": geometry_type, "coordinates": coordinates})
+        if transformer is not None:
+            if any(
+                abs(value) > 20_037_508.342_789_244
+                for point in get_coordinates(geometry)
+                for value in point
+            ):
+                raise InputError(
+                    "invalid_coordinates",
+                    "Web Mercator coordinates are outside its supported extent.",
+                )
+            geometry = transform(
+                geometry, lambda positions: _transform_positions(positions, transformer)
+            )
+    except InputError:
+        raise
+    except (ProjError, ShapelyError, TypeError, ValueError) as error:
+        raise InputError(
+            "invalid_geometry", "The coordinates cannot form the requested geometry."
+        ) from error
+    for x, y in get_coordinates(geometry):
+        if not (-180 <= x <= 180 and -90 <= y <= 90):
+            raise InputError(
+                "invalid_coordinates",
+                "Coordinates lie outside longitude and latitude bounds.",
+            )
+    original_error = None
+    if not geometry.is_valid:
+        original_error = explain_validity(geometry)
+        if not repair or geometry_type not in {"Polygon", "MultiPolygon"}:
+            raise InputError("invalid_geometry", f"Invalid geometry. {original_error}")
+        try:
+            geometry = make_valid(geometry)
+        except ShapelyError as error:
+            raise InputError("invalid_geometry", "Polygon repair failed.") from error
+        if (
+            geometry.geom_type not in {"Polygon", "MultiPolygon"}
+            or not geometry.is_valid
+        ):
+            raise InputError(
+                "invalid_geometry",
+                "Polygon repair would produce a mixed or lower-dimensional geometry.",
+            )
+    if geometry.is_empty:
+        raise InputError("invalid_geometry", "The geometry is empty.")
+    result = mapping(geometry)
+    for line in _line_sequences(result["type"], result["coordinates"]):
+        if any(abs(right[0] - left[0]) > 180 for left, right in zip(line, line[1:])):
+            raise InputError(
+                "antimeridian_crossing",
+                "Split antimeridian-crossing geometry before ingestion.",
+            )
+    return result, geometry.bounds, original_error
+
+
+def _draft(row, source_format):
+    if source_format == "csv":
+        fields, (x_field, y_field) = row
+        try:
+            coordinates = [float(fields[x_field]), float(fields[y_field])]
+        except ValueError as error:
+            raise InputError(
+                "invalid_coordinates", "The CSV coordinates must be numeric."
+            ) from error
+        return (
+            fields["id"],
+            fields["feature_type"],
+            {"type": "Point", "coordinates": coordinates},
+            {key: value for key, value in fields.items() if key not in CSV_FIELDS},
+        )
+    if not isinstance(row, dict) or row.get("type") != "Feature":
+        raise InputError("invalid_feature", "Each record must be a GeoJSON Feature.")
+    properties = row.get("properties")
+    if not isinstance(properties, dict):
+        raise InputError(
+            "missing_attributes", "Provide a properties object containing feature_type."
+        )
+    return (
+        row.get("id", properties.get("id")),
+        properties.get("feature_type"),
+        row.get("geometry"),
+        {
+            key: value
+            for key, value in properties.items()
+            if key not in {"id", "feature_type"}
+        },
+    )
+
+
+@dataclass(frozen=True)
+class _RowResult:
+    number: int
+    positions: int
+    feature_id: str | None
+    feature: MapFeature | None = None
+    issue: tuple[str, str] | None = None
+
+
+def _validate_partition(rows, source_format, source_crs, repair, coverage):
+    projector = (
+        Transformer.from_crs(source_crs, CRS84, always_xy=True)
+        if source_crs != CRS84
+        else None
+    )
+    for number, row in rows:
+        remaining = [MAX_POSITIONS]
+        feature_id = None
+        try:
+            raw_id, feature_type, document, properties = _draft(row, source_format)
+            if type(raw_id) is int:
+                raw_id = str(raw_id)
+            if not isinstance(raw_id, str) or not 0 < len(raw_id.strip()) <= 128:
+                raise InputError(
+                    "missing_feature_id",
+                    "Provide a stable feature ID up to 128 characters.",
+                )
+            feature_id = raw_id.strip()
+            if document is None:
+                raise InputError(
+                    "missing_coordinates", "Provide geometry for every feature."
+                )
+            if (
+                not isinstance(feature_type, str)
+                or FEATURE_TYPE_PATTERN.fullmatch(feature_type) is None
+            ):
+                raise InputError(
+                    "invalid_feature_type",
+                    "Provide a lowercase feature type using letters, digits or underscores.",
+                )
+            geometry, bbox, repaired = normalize_geometry(
+                document,
+                source_crs,
+                projector,
+                repair=repair,
+                remaining=remaining,
+            )
+            if coverage is not None and not contains_bounds(coverage, bbox):
+                raise InputError(
+                    "coverage_mismatch", "The feature is outside the declared coverage."
+                )
+            ensure_json_values([feature_id, properties])
+            feature = MapFeature(
+                id=feature_id,
+                feature_type=feature_type,
+                geometry=geometry,
+                properties=properties,
+            )
+            issue = (
+                ("geometry_repaired", f"Polygon repair resolved {repaired}.")
+                if repaired
+                else None
+            )
+        except InputError as error:
+            feature = None
+            issue = (error.code, str(error))
+        except (ValueError, RecursionError):
+            feature = None
+            issue = (
+                "invalid_attributes",
+                "Feature ID, type or properties do not meet the MapFeature contract.",
+            )
+        yield _RowResult(
+            number, MAX_POSITIONS - remaining[0], feature_id, feature, issue
+        )
+
+
+def _row_group(result):
+    # Route failed rows to independent keys and keep normalized duplicates together.
+    return (
+        result.feature is not None,
+        result.feature_id if result.feature is not None else result.number,
+    ), result
+
+
+def _resolve_duplicates(group):
+    rows = sorted(group[1], key=lambda result: result.number)
+    first = rows[0]
+    yield first
+    for row in rows[1:]:
+        issue = (
+            ("duplicate_feature", "Identical feature skipped.")
+            if row.feature == first.feature
+            else (
+                "conflicting_feature_id",
+                "This ID represents different features in the source.",
+            )
+        )
+        yield replace(row, feature=None, issue=issue)
+
+
+def _run_pipeline(context, rows, validator):
+    partitions = context.defaultParallelism
+    return (
+        context.parallelize(list(enumerate(rows, 1)), partitions)
+        .mapPartitions(validator)
+        .map(_row_group)
+        .groupByKey(partitions)
+        .flatMap(_resolve_duplicates)
+        .collect()
+    )
+
+
+def process(request):
+    processed = Processed()
+    if not request.provenance.license or not request.provenance.source_url:
+        processed.issue(
+            "incomplete_provenance",
+            "Source URL or license is missing.",
+            severity="warning",
+        )
+    try:
+        source_crs, rows = (_geojson if request.format == "geojson" else _csv)(request)
+        processed.source_crs = source_crs
+        processed.input_count = len(rows)
+        if len(rows) > MAX_FEATURES:
+            raise InputError(
+                "feature_limit", f"A source may contain up to {MAX_FEATURES} records."
+            )
+        if not rows and not request.quality.complete_feature_types:
+            raise InputError(
+                "empty_dataset",
+                "Provide at least one feature or a complete empty observation.",
+            )
+    except InputError as error:
+        processed.issue(error.code, str(error))
+        return processed
+
+    validate = partial(
+        _validate_partition,
+        source_format=request.format,
+        source_crs=source_crs,
+        repair=request.repair_invalid,
+        coverage=request.coverage,
+    )
+    results = spark.run(partial(_run_pipeline, rows=rows, validator=validate))
+    positions = 0
+    for result in sorted(results, key=lambda row: row.number):
+        positions += result.positions
+        if result.positions and positions > MAX_POSITIONS:
+            processed.issue(
+                "position_limit",
+                "The source exceeds the coordinate limit.",
+                row=result.number,
+                feature_id=result.feature_id,
+            )
+            continue
+        if result.feature is not None:
+            processed.features.append(result.feature)
+        if result.issue is not None:
+            code, message = result.issue
+            if code == "duplicate_feature":
+                processed.duplicate_count += 1
+            severity = (
+                "warning"
+                if code in {"duplicate_feature", "geometry_repaired"}
+                else "error"
+            )
+            processed.issue(
+                code,
+                message,
+                row=result.number,
+                feature_id=result.feature_id,
+                severity=severity,
+            )
+    return processed

@@ -72,6 +72,7 @@
   width: 100%;
   height: 100%;
   touch-action: none;
+  cursor: grab;
 }
 .rw-world:focus:not(:focus-visible) {
   outline: none;
@@ -789,6 +790,9 @@
 }
 .rw-console[data-inspecting="true"] .rw-world {
   cursor: crosshair;
+}
+.rw-console .rw-world[data-dragging="true"] {
+  cursor: grabbing;
 }
 .rw-console .rw-top {
   display: flex;

@@ -22,6 +22,8 @@ npm run dev
 
 Run these commands from the repository root. Open [http://localhost:3000](http://localhost:3000) for SherpAI and all six companion tools. The development command opens one HTTP port. It serves the tool pages on the same address and connects to their APIs through private Unix sockets. Use `npm run dev -- --port 3001` to choose a different port. Build with `npm run build`.
 
+The Workspaces menu also includes [GeoData Engine](docs/GEODATA_ENGINE.md), [MapDiff AI](docs/MAPDIFF_AI.md), and [Real Estate](docs/real-estate/README_REAL_ESTATE.md). Follow the [one-time local setup](docs/DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to enable the PySpark pipeline and trained MapDiff model through the same `npm run dev` command.
+
 ## Run the map database on this laptop
 
 Run `npm run dev:local` from the repository root and open `/map` to initialize the dedicated PostgreSQL instance. Once the app is configured to use that instance, `npm run dev` starts it when needed. The first run imports the bundled Ann Arbor archive, including its search and road data. The verified setup uses Node 26, PostgreSQL 17 with PostGIS, and GDAL. Use `npm run db:status` to check it and `npm run db:stop` to stop it. Database files persist in the ignored `.local-db/` directory. [Local database commands and migration guide](data-pipeline/README.md)

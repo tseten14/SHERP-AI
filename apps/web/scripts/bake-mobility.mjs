@@ -239,7 +239,8 @@ async function packVehicle(kind, maxTriangles) {
     const count = () =>
       root.listMeshes().reduce(
         (sum, mesh) =>
-          sum + mesh.listPrimitives().reduce(
+          sum +
+          mesh.listPrimitives().reduce(
             (tris, primitive) => tris + primitive.getIndices().getCount() / 3,
             0,
           ),
@@ -254,7 +255,9 @@ async function packVehicle(kind, maxTriangles) {
         }),
         prune(),
       );
-    if (count() > maxTriangles) throw Error(`${kind} exceeds its triangle budget (${count()})`);
+    const triangles = count();
+    if (triangles > maxTriangles)
+      throw Error(`${kind} exceeds its triangle budget (${triangles})`);
   }
   await io.write(file, doc);
   const j = JSON.parse(await fs.readFile(file));

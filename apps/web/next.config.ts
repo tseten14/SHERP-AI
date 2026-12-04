@@ -5,6 +5,8 @@ import {
   localhostAlias,
   mountedCompanionPath,
 } from "./src/lib/companion-apps";
+import { mappingTools } from "./src/lib/mapping-tools";
+import { estatePath } from "./src/features/real-estate/model";
 const nextConfig: NextConfig = {
   devIndicators: false,
   outputFileTracingIncludes: {
@@ -110,6 +112,8 @@ const nextConfig: NextConfig = {
         "/map",
         "/maps/realworld-simulation",
         "/maps/gaming-simulation",
+        estatePath,
+        ...mappingTools.map(({ href }) => href),
         ...companions.map((app) => app.href),
         "/map-runtime/:file*",
       ].map((source) => ({

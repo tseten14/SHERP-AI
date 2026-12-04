@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sendServerError } from "../server/errors.js";
 import { EMISSIONS_MAP_COUNTRIES } from "../../shared/emissionsMapCountries.js";
+import emissionsMapStates from "../../shared/emissionsMapStates.json" with { type: "json" };
 import {
   getTimeseries,
   getSectorSummary,
@@ -23,7 +24,7 @@ import {
   parsePositiveInt,
 } from "../../shared/queryParams.js";
 import { SUBNATIONAL_INVENTORY_YEAR_MIN } from "../../config/ugandaDistrictGadm.js";
-import { checkApiHealth, getSources, getSpatialConfidence, getEmissionSourcesForMap } from "../services/climatetrace.js";
+import { checkApiHealth, getSources, getSpatialConfidence, getEmissionSourcesForMap, getStateMapInventory } from "../services/climatetrace.js";
 import { getPolygonInsights } from "../services/polygonInsights.js";
 import { classificationCatalog, getCachedClassificationSeries } from "../services/classificationSeries.js";
 import { getCachedTranslatorReconciliation } from "../services/translator/reconciliation.js";
@@ -211,15 +212,17 @@ router.get("/emissions/spatial-confidence", async (req, res) => {
 
 router.get("/emissions/map", async (req, res) => {
   try {
-    const geo = resolveGeography(req.query);
+    const state = emissionsMapStates.find(({ id }) => id === req.query.gadm_id);
+    const geo = state ? { gadmId: state.id, districtName: null } : resolveGeography(req.query);
     if (geo.error) return res.status(geo.status).json({ error: geo.error });
     const yearResult = parseYearQuery(req.query, geo.gadmId);
     if (yearResult.error) return res.status(400).json({ error: yearResult.error });
     const year = yearResult.value;
-    const result = await getEmissionSourcesForMap({ gadmId: geo.gadmId, year });
+    const result = await getEmissionSourcesForMap({ gadmId: geo.gadmId, year, ...(state && { sample: true }) });
     return res.json({
       ...result,
-      geography: isNationalEmissionsGeography(geo.gadmId) ? "national" : "district",
+      geography: state ? "state" : isNationalEmissionsGeography(geo.gadmId) ? "national" : "district",
+      ...(state && { state_name: state.name }),
       district_name: geo.districtName,
       data_source: "Climate TRACE",
       data_license: "Creative Commons 4.0",
@@ -227,6 +230,19 @@ router.get("/emissions/map", async (req, res) => {
     });
   } catch (err) {
     return sendServerError(req, res, err, "emissions_map_failed");
+  }
+});
+
+router.get("/emissions/map/state-inventory", async (req, res) => {
+  const state = emissionsMapStates.find(({ id }) => id === req.query.gadm_id);
+  if (!state) return res.status(404).json({ error: "Choose a U.S. state." });
+  const year = parseYearQuery(req.query, state.id);
+  if (year.error) return res.status(400).json({ error: year.error });
+  try {
+    const inventory = await getStateMapInventory(state.id, year.value);
+    return res.json({ ...inventory, state_name: state.name });
+  } catch (err) {
+    return sendServerError(req, res, err, "state_map_inventory_failed");
   }
 });
 

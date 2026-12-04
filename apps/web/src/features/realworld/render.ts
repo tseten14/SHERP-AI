@@ -1353,10 +1353,11 @@ export class SceneView {
     this.industrial.dispose();
     this.retail.dispose();
     this.water.dispose();
+    // Detach the street asset group before releasing the landscape's meshes.
+    this.tripoStreet.close();
     this.releaseLandscape(this.landscape);
     if (this.retiring) this.releaseLandscape(this.retiring);
     if (this.experimental) dispose(this.experimental);
-    this.tripoStreet.close();
     this.playerModel.dispose();
     dispose(this.scene);
     this.walls.dispose();

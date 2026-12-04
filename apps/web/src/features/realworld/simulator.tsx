@@ -13,6 +13,7 @@ import {
   type Place,
 } from "@/components/navigation/routes";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace/context";
 import { Explorer, type Snapshot } from "./explorer";
 import {
@@ -27,6 +28,7 @@ import { RealityControls, CameraRigControls } from "./reality-controls";
 import { PlaceLabels } from "./place-labels";
 import { defaultRoutePlaces, type ScenePlace, type ScreenPlace } from "./places";
 import { Minimap } from "./minimap";
+import { overlayLocation, useGeoDataOverlay } from "./geodata-overlay";
 import { validationLayers, type ValidationLayer } from "./spatial-diagnostics";
 import { VehicleAudio } from "./vehicle-audio";
 import {
@@ -70,10 +72,10 @@ const dataLabel: Record<World["source"], string> = {
 
 type SceneStart = { location: Place; radius: Radius; attempt?: number };
 export default function Simulator() {
-  const [boot, setBoot] = useState<SceneStart & { attempt: number }>({
-    location: start,
-    radius: 500,
-    attempt: 0,
+  const query = useSearchParams();
+  const [boot, setBoot] = useState<SceneStart & { attempt: number }>(() => {
+    const at = overlayLocation(query);
+    return { location: at ? { at, name: "GeoData map coverage" } : start, radius: 2000, attempt: 0 };
   });
   return (
     <SimulationDesk
@@ -137,6 +139,9 @@ function SimulationDesk({
 }) {
   const { activePath, geography } = useWorkspace();
   const active = activePath === "/maps/realworld-simulation";
+  const overlayQuery = useSearchParams();
+  const approvedLayer = useGeoDataOverlay(overlayQuery, active);
+  const overlayCenter = overlayLocation(overlayQuery);
   const [paused, setPaused] = useState(false);
   const [hour, setHour] = useState(14);
   const audio = useRef<VehicleAudio | null>(null);
@@ -184,7 +189,6 @@ function SimulationDesk({
   const [labelsOn, setLabelsOn] = useState(true);
   const [object, setObject] = useState<SceneObject>();
   const [inspect, setInspect] = useState(false);
-  const pointerStart = useRef<[number, number] | null>(null);
   const session = useSessionTrace();
   const capture = session.capture;
   const [leadStop, setLeadStop] = useState(false);
@@ -696,20 +700,10 @@ function SimulationDesk({
         ref={canvas}
         tabIndex={0}
         aria-label="Interactive 3D world"
-        onPointerDown={(e) => {
-          pointerStart.current = [e.clientX, e.clientY];
-        }}
-        onPointerUp={(e) => {
-          const start = pointerStart.current;
-          pointerStart.current = null;
-          if (
-            !inspect ||
-            !world ||
-            !start ||
-            e.button !== 0 ||
-            Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5
-          )
-            return;
+        aria-description="Drag to look around. Recenter resets the camera angle."
+        title="Drag to look around"
+        onClick={(e) => {
+          if (!inspect || !world) return;
           const hit = engine.current?.pickSurface(e.clientX, e.clientY);
           setSelected(undefined);
           if (hit && "actor" in hit && hit.actor) {
@@ -1374,6 +1368,20 @@ function SimulationDesk({
 
       {world && overlays && (
         <div className="rw-right">
+          {approvedLayer.requested && (
+            <section className="rw-card rw-edge" aria-label="GeoData map overlay">
+              <small role="status">
+                {approvedLayer.error ?? (approvedLayer.data
+                  ? `GeoData overlay · ${approvedLayer.data.features.length} features`
+                  : "Loading GeoData map version…")}
+              </small>
+              {overlayCenter && (
+                <button type="button" onClick={() => generate({ at: overlayCenter, name: "GeoData map coverage" })}>
+                  Center on overlay
+                </button>
+              )}
+            </section>
+          )}
           {hud && (
             <div className="rw-card rw-meters">
               <div>
@@ -1407,6 +1415,7 @@ function SimulationDesk({
             route={trip?.points ?? none}
             recording={session.track}
             replayIndex={session.index}
+            geodataOverlay={approvedLayer.data}
             onPlace={pickPlace}
             recenter={() => engine.current?.recenter()}
             pick={(at) =>

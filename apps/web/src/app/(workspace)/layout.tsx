@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "../map/map.css";
 import "../maps/realworld-simulation/realworld.css";
 import "./workspace.css";
+import "./mapping.css";
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (

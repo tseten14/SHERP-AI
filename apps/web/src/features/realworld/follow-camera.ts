@@ -52,6 +52,54 @@ export class FollowCamera {
   }
 }
 
+/** A camera adjustment relative to the active preset, independent of the vehicle pose. */
+export class MouseLook {
+  private yaw = 0;
+  private pitch = 0;
+
+  drag(dx: number, dy: number) {
+    this.yaw = deltaAngle(0, this.yaw - dx * 0.005);
+    this.pitch += dy * 0.005;
+  }
+
+  reset() {
+    this.yaw = this.pitch = 0;
+  }
+
+  apply(eye: Vector3, look: Vector3, anchor: Vector3, driverView: boolean) {
+    if (!this.yaw && !this.pitch) return false;
+    // Orbit the vehicle in exterior views. Inside the car, keep the seat fixed.
+    const pivot = driverView ? eye : anchor;
+    const target = driverView ? look : eye;
+    const x = target.x - pivot.x;
+    const y = target.y - pivot.y;
+    const z = target.z - pivot.z;
+    const distance = Math.hypot(x, y, z);
+    const heading = Math.atan2(x, z) + this.yaw;
+    const elevation = Math.atan2(y, Math.hypot(x, z));
+    const direction = driverView ? -1 : 1;
+    const pitch = clamp(
+      elevation + this.pitch * direction,
+      driverView ? -1.35 : -0.15,
+      driverView ? 1.35 : 1.54,
+    );
+    this.pitch = (pitch - elevation) * direction;
+    const horizontal = distance * Math.cos(pitch);
+    target.set(
+      pivot.x + Math.sin(heading) * horizontal,
+      pivot.y + Math.sin(pitch) * distance,
+      pivot.z + Math.cos(heading) * horizontal,
+    );
+    if (!driverView) {
+      look.lerp(
+        anchor,
+        Math.min(1, (Math.abs(this.yaw) + Math.abs(this.pitch)) * 2),
+      );
+    }
+    return true;
+  }
+}
+
 export type CameraClearance = (x: number, y: number, z: number) => boolean;
 
 /** Clip the eye to the last clear point on the boom, including thin obstructions. */

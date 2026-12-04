@@ -167,21 +167,21 @@ function completeSum(sources) {
 
 const MAP_SOURCES_PER_SECTOR = 100;
 
-async function sampleCountrySources(gadmId, year) {
+async function sampleMapSources(gadmId, year) {
   const pages = await Promise.all(ALL_TRACE_SLUGS.map(async (sector) => {
     try {
       const { sources } = await fetchSources({ gadmId, year, sectors: sector, limit: MAP_SOURCES_PER_SECTOR + 1 });
       return sources.filter((source) => source.sector === sector);
     } catch (err) {
       logger.warn({ err, sector, gadmId, year, event: "map_sector_unavailable" }, "Skipping a map sector");
-      return [];
+      return null;
     }
   }));
-  const any = pages.some((page) => page.length > 0);
+  const any = pages.some((page) => page?.length > 0);
   if (!any) throw new Error("Climate TRACE returned no map sources");
   return {
-    sources: pages.flatMap((page) => page.slice(0, MAP_SOURCES_PER_SECTOR)),
-    truncated: pages.some((page) => page.length > MAP_SOURCES_PER_SECTOR),
+    sources: pages.flatMap((page) => page?.slice(0, MAP_SOURCES_PER_SECTOR) ?? []),
+    truncated: pages.some((page) => !page || page.length > MAP_SOURCES_PER_SECTOR),
   };
 }
 
@@ -250,11 +250,11 @@ export async function getSpatialConfidence({ gadmId = CLIMATE_TRACE_GADM_UGANDA,
 
 /**
  * Return geolocated Climate TRACE records and totals for the records shown.
- * For larger national maps, cap each sector to keep the map responsive.
+ * For countries and U.S. states, cap each sector to keep the map responsive.
  */
-export async function getEmissionSourcesForMap({ gadmId = CLIMATE_TRACE_GADM_UGANDA, year } = {}) {
+export async function getEmissionSourcesForMap({ gadmId = CLIMATE_TRACE_GADM_UGANDA, year, sample = gadmId.length === 3 } = {}) {
   const effectiveYear = year ?? latestInventoryYear();
-  const key = `ct:map:${gadmId}:${effectiveYear}`;
+  const key = `ct:map:${gadmId}:${effectiveYear}:${sample}`;
   const cached = cache.get(key);
   if (cached) {
     recordCacheAccess({ hit: true });
@@ -265,11 +265,8 @@ export async function getEmissionSourcesForMap({ gadmId = CLIMATE_TRACE_GADM_UGA
   recordCacheAccess({ hit: false });
   logCacheAccess({ key, hit: false, age_seconds: null });
 
-  // National maps stay one parallel pass per sector. A full page-through of Uganda
-  // or the United States blows the browser timeout and the serverless limit.
-  const sampled = gadmId.length === 3;
-  const { sources, truncated } = sampled
-    ? await sampleCountrySources(gadmId, effectiveYear)
+  const { sources, truncated } = sample
+    ? await sampleMapSources(gadmId, effectiveYear)
     : { sources: await collectLocationSources(gadmId, effectiveYear), truncated: false };
   const located = sources.filter(hasCoordinates);
   const points = [];
@@ -307,13 +304,27 @@ export async function getEmissionSourcesForMap({ gadmId = CLIMATE_TRACE_GADM_UGA
     missing_coordinates: sources.length - located.length,
     missing_emissions: located.filter((source) => source.emissions_tco2e == null).length,
     truncated,
-    sample_limit_per_sector: sampled ? MAP_SOURCES_PER_SECTOR : null,
+    sample_limit_per_sector: sample ? MAP_SOURCES_PER_SECTOR : null,
     sectors,
     points,
   };
   cache.set(key, result, 3600);
   refreshLiveCacheSize();
   return { ...result, from_cache: false };
+}
+
+export async function getStateMapInventory(gadmId, year) {
+  const key = `ct:state-map-inventory:${gadmId}:${year}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const inventory = await fetchLocationEmissions(year, gadmId);
+  const result = {
+    gadm_id: gadmId,
+    year,
+    total_mtco2e: toMtco2e(inventory.total_tonnes),
+  };
+  cache.set(key, result, 3600);
+  return result;
 }
 
 export async function checkApiHealth() {
