@@ -15,7 +15,7 @@ The local release checks ran against the production Next.js build and the integr
 | MapDiff AI | Run trained comparison, inspect proposed changes, review publication, and open the published version in Driving Simulation | Local PyTorch checkpoint and registered TbV vector fixtures |
 | A2 Building Footprints | Open the review workspace, check the API, and verify review and export logic | Isolated PostGIS backend suite and the mounted workspace |
 | CV Scan Satellite | Real SAM 3 facade and aerial building inference, capture georeferencing and retry, and dated imagery while zooming | Local Apple GPU inference and controlled imagery fixtures |
-| ThermalPredict AI | Local RGB-to-thermal inference and archived observation view | Local ThermalGen checkpoint and bundled observations |
+| ThermalPredict AI | Local RGB-to-thermal inference and optional reference comparison | Local ThermalGen checkpoint |
 | Traffic GeoAI | Open the coordinate and radius UI, reject invalid coordinates, and verify a successful radius query against a controlled response | Integrated gateway and a local OSM fixture |
 | 3D Emission Map | Choose the United States, load all 50 state options, look up Michigan, and verify map and inventory requests for every state | Live Climate TRACE sample and automated all-state API fixtures |
 | Autonomy Roadmate | Open the integrated planning map, assess a trip, and verify route explanation logic | Live public routing and companion tests |

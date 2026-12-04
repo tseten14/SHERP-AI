@@ -43,7 +43,7 @@ npm run dev
 
 Open **[http://localhost:8080/demo](http://localhost:8080/demo)** (default Vite port **8080**). The dev server **proxies `/api`** to `http://127.0.0.1:8000`.
 
-- **RGB only:** upload an image → colored thermal PNG (matplotlib colormap; default **inferno**).  
+- **RGB only:** upload an image → false-color PNG and a pixel inspector for relative predicted intensity (0–255). The output does not provide absolute temperatures.
 - **With metrics:** add an optional **reference thermal** (same scene, e.g. paired `0.JPG`) → PSNR, SSIM, LPIPS appear after predict.
 
 First inference can take minutes while weights load.

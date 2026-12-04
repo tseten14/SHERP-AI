@@ -75,7 +75,7 @@ MapDiff currently compares aligned map features such as crosswalks and lane boun
 | --- | --- |
 | **A2 Building Footprints** | Scan a square on satellite imagery and review the candidate outlines before adding them to a trusted layer. |
 | **CV Scan Satellite** | Open **Facade Mapper**, select **Entrances** and **SAM 3**, then upload a street-level photo or screenshot. Check the boxes against the image. Use **Buildings** for satellite scans and **Venues** for the location finder. |
-| **ThermalPredict AI** | Explore a model-estimated heat pattern from a color photo. Use a thermal measurement when an actual temperature is needed. |
+| **ThermalPredict AI** | Upload an RGB aerial image to estimate relative thermal intensity. Add an optional thermal image of the same scene to compare the prediction with a reference. |
 | **Traffic GeoAI** | Explore traffic-related locations. Contact search depends on the database configured for the tool. |
 | **3D Emission Map** | Choose a country and year to explore Climate TRACE greenhouse-gas estimates. Bubble size reflects estimated emissions and color shows the sector. Some records describe a larger area and appear at a representative point. |
 | **Autonomy Roadmate** | Compare routes and inspect the available road information before choosing a path. |
