@@ -1,6 +1,7 @@
 export const GATE_COOKIE: string;
 
 export function issueGateToken(username: string): Promise<string>;
+export function revokeGateToken(token: string | undefined): Promise<void>;
 
 export function gateCookieAttributes(secure: boolean): {
   httpOnly: true;
@@ -18,8 +19,14 @@ export function parseGateSession(
 
 export function readCookie(header: string | undefined, name: string): string;
 
-export function requestOrigin(request: { url: string; headers: Headers }): string;
+export function requestOrigin(request: {
+  url: string;
+  headers: Headers;
+}): string;
 
-export function browserPostAllowed(request: { headers: Headers }): boolean;
+export function browserPostAllowed(request: {
+  url: string;
+  headers: Headers;
+}): boolean;
 
 export function safeNextPath(value: string | undefined): string;

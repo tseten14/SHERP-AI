@@ -35,6 +35,10 @@ SHERPAI_MAPPING_TOKEN=<same_random_token_in_all_three_processes>
 
 `SHERPAI_MAPPING_OPERATORS` is a comma-separated list of existing authorized usernames. The configured gate user can operate mapping tools. A signed-in user can inspect data. Operator access is required to submit ingestion, run prediction, review proposals and restore a historical version. This release assumes everyone with a SherpAI session may read all mapping data in that deployment.
 
+Set `SHERPAI_SIGNUP_MODE=closed` for restricted workspaces before loading private datasets. Existing accounts can still sign in. Create accounts before granting them mapping operator access. Registration cannot claim an identity already reserved for an operator. Set `SHERPAI_PUBLIC_ORIGIN` to the managed HTTPS origin for sign-in and request-origin validation. Configure the reverse proxy to overwrite forwarded scheme headers and enforce the expected host.
+
+Account sessions and request admission limits use the account database. Point `SHERPAI_ACCOUNTS_DB` at a durable, private, writable SQLite file on a single shared host. All web processes handling this deployment must use the same database. Distributed or serverless instances with separate disks require a shared account and session store before rollout. The audit invalidates older site cookies once, so users sign in again after upgrading.
+
 ## 3. Prepare and start MapDiff
 
 Follow [training](ML_TRAINING_GUIDE.md#download-and-train) to create the local checkpoint and metrics. Use the generated files for noncommercial TbV research in accordance with the dataset terms. From the repository root, run MapDiff in a terminal with the same `SHERPAI_MAPPING_TOKEN`.

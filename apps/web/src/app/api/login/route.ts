@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { verifyAccount } from "@/lib/accounts.mjs";
+import {
+  admitAccountRequest,
+  clearAccountLoginAttempts,
+  verifyAccount,
+} from "@/lib/accounts.mjs";
+import { readAccountForm } from "@/lib/request-body";
 import {
   GATE_COOKIE,
   browserPostAllowed,
@@ -16,18 +21,24 @@ export async function POST(request: Request) {
   const json = request.headers.get("accept") === "application/json";
   let next = "/";
   function fail(error: string, status: number) {
-    if (json) return NextResponse.json({ error }, { status, headers });
+    const responseHeaders =
+      status === 429 ? { ...headers, "Retry-After": "900" } : headers;
+    if (json)
+      return NextResponse.json({ error }, { status, headers: responseHeaders });
 
     const login = new URL("/login", origin);
     login.searchParams.set("error", error);
     if (next !== "/") login.searchParams.set("next", next);
-    return NextResponse.redirect(login, { status: 303, headers });
+    return NextResponse.redirect(login, {
+      status: 303,
+      headers: responseHeaders,
+    });
   }
 
   if (!browserPostAllowed(request)) return fail("rejected", 403);
 
-  const form = await request.formData().catch(() => null);
-  if (!form) return fail("invalid", 400);
+  const { form, status } = await readAccountForm(request);
+  if (!form) return fail("invalid", status);
   next = safeNextPath(String(form.get("next") ?? "/"));
 
   const username = form.get("username");
@@ -35,15 +46,20 @@ export async function POST(request: Request) {
   if (
     typeof username !== "string" ||
     !username.trim() ||
+    username.trim().length > 32 ||
     typeof password !== "string" ||
-    !password
+    !password ||
+    password.length > 200
   )
     return fail("invalid", 400);
   if (!process.env.SHERPAI_GATE_SECRET) return fail("unavailable", 503);
 
   try {
+    if (!(await admitAccountRequest("login", username)))
+      return fail("throttled", 429);
     const verified = await verifyAccount(username, password);
     if (!verified) return fail("1", 401);
+    await clearAccountLoginAttempts(verified);
 
     const response = json
       ? NextResponse.json({ next }, { headers })

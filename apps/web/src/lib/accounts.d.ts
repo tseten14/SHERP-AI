@@ -1,4 +1,11 @@
 export function normalizeUsername(value: string): string;
+export function isMappingOperator(value: string): boolean;
+export function registrationOpen(): boolean;
+export function admitAccountRequest(
+  action: "login" | "signup",
+  username?: string,
+): Promise<boolean>;
+export function clearAccountLoginAttempts(username: string): Promise<void>;
 
 export function createAccount(
   username: string,

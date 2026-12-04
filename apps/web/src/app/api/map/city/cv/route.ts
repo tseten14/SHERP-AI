@@ -3,6 +3,7 @@ import { database } from "@/lib/map/city-store";
 import { groups, type CityClass } from "@/components/navigation/city-objects";
 import { angleDelta, direction } from "@/components/navigation/drive-model";
 import { distance, type Coord } from "@/components/navigation/routes";
+import { readBoundedBody, requestMediaType } from "@/lib/request-body";
 
 const token = process.env.MAP_MAPILLARY_TOKEN,
   detector = process.env.MAP_DETECT_URL;
@@ -29,9 +30,12 @@ type Box = {
   confidence: number;
 };
 const allowedMedia = (source: string) => {
-  const url = new URL(source);
+  const url = URL.parse(source);
   return (
-    url.protocol === "https:" &&
+    url?.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    (!url.port || url.port === "443") &&
     [".fbcdn.net", ".fbsbx.com"].some((suffix) => url.hostname.endsWith(suffix))
   );
 };
@@ -48,10 +52,12 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   if (!sameMapOrigin(request)) return new Response(null, { status: 403 });
-  const raw = await request.text();
-  if (raw.length > 1000) return new Response(null, { status: 413 });
+  if (requestMediaType(request) !== "application/json")
+    return new Response(null, { status: 415 });
   try {
-    const { at, heading } = JSON.parse(raw) as {
+    const body = await readBoundedBody(request, 1000);
+    if (!body) return new Response(null, { status: 413 });
+    const { at, heading } = JSON.parse(new TextDecoder().decode(body)) as {
       at: unknown;
       heading: unknown;
     };
@@ -84,6 +90,7 @@ export async function POST(request: Request) {
     const photos = await fetch("https://graph.mapillary.com/images?" + params, {
       headers: { Authorization: "OAuth " + token },
       signal,
+      redirect: "error",
     });
     if (!photos.ok) throw Error("Mapillary imagery lookup failed.");
     const candidates = ((await photos.json()).data as Image[])
@@ -127,6 +134,7 @@ export async function POST(request: Request) {
         sequence: image.sequence,
       }),
       signal,
+      redirect: "error",
     });
     if (!detection.ok) throw Error("The CV detector failed.");
     const { detections, coverage, horizontalFov } =

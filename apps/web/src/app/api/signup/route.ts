@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { createAccount } from "@/lib/accounts.mjs";
+import {
+  admitAccountRequest,
+  createAccount,
+  registrationOpen,
+} from "@/lib/accounts.mjs";
+import { readAccountForm } from "@/lib/request-body";
 import {
   GATE_COOKIE,
   browserPostAllowed,
@@ -23,13 +28,19 @@ export async function POST(request: Request) {
     return NextResponse.redirect(signup, { status: 303, headers });
   };
   if (!browserPostAllowed(request)) return fail("rejected");
-  const form = await request.formData().catch(() => null);
+  if (!registrationOpen())
+    return NextResponse.json(
+      { detail: "Self-registration is closed." },
+      { status: 403, headers },
+    );
+  const { form } = await readAccountForm(request);
   if (!form) return fail("invalid");
   next = safeNextPath(String(form.get("next") ?? "/"));
   if (!process.env.SHERPAI_GATE_SECRET) return fail("unavailable");
 
   let created: Awaited<ReturnType<typeof createAccount>>;
   try {
+    if (!(await admitAccountRequest("signup"))) return fail("throttled");
     created = await createAccount(
       String(form.get("username") ?? ""),
       String(form.get("password") ?? ""),

@@ -7,6 +7,7 @@ const errorMessages: Record<string, string> = {
   unavailable: "Sign-in is temporarily unavailable. Try again.",
   rejected: "Open SherpAI and submit the sign-in form again.",
   invalid: "Enter your username and password.",
+  throttled: "Too many sign-in attempts. Wait before trying again.",
 };
 
 export function SignInForm({

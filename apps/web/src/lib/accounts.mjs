@@ -1,17 +1,41 @@
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import {
+  createHmac,
+  randomBytes,
+  scrypt as scryptCallback,
+  timingSafeEqual,
+} from "node:crypto";
+import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 
 const scrypt = promisify(scryptCallback);
 const USERNAME = /^[a-z0-9_]{3,32}$/;
+const SESSION_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const dummyPasswordHash = `scrypt$${Buffer.alloc(16).toString("base64url")}$${Buffer.alloc(32).toString("base64url")}`;
 
 let ready;
 
 export function normalizeUsername(value) {
-  const username = String(value ?? "").trim().toLowerCase();
+  const username = String(value ?? "")
+    .trim()
+    .toLowerCase();
   return USERNAME.test(username) ? username : "";
+}
+
+export function isMappingOperator(value) {
+  const username = normalizeUsername(value);
+  const configured = [
+    process.env.SHERPAI_GATE_USER,
+    ...(process.env.SHERPAI_MAPPING_OPERATORS ?? "").split(","),
+  ];
+  return Boolean(
+    username && configured.some((name) => normalizeUsername(name) === username),
+  );
+}
+
+export function registrationOpen() {
+  return (process.env.SHERPAI_SIGNUP_MODE ?? "open") === "open";
 }
 
 function databaseFile() {
@@ -22,11 +46,12 @@ function databaseFile() {
   ];
   const directory =
     candidates.find(
-      (dir) => existsSync(join(dir, "postgres")) || existsSync(join(dir, "socket")),
+      (dir) =>
+        existsSync(join(dir, "postgres")) || existsSync(join(dir, "socket")),
     ) ??
     candidates.find((dir) => existsSync(dir)) ??
     candidates[1];
-  mkdirSync(directory, { recursive: true });
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
   return join(directory, "studio-accounts.sqlite");
 }
 
@@ -42,7 +67,9 @@ async function passwordMatchesHash(password, stored) {
     if (method !== "scrypt" || !salt || !hash) return false;
     const actual = await scrypt(password, Buffer.from(salt, "base64url"), 32);
     const expected = Buffer.from(hash, "base64url");
-    return actual.length === expected.length && timingSafeEqual(actual, expected);
+    return (
+      actual.length === expected.length && timingSafeEqual(actual, expected)
+    );
   } catch {
     return false;
   }
@@ -60,46 +87,73 @@ async function openAccounts() {
 
 async function prepare() {
   const file = databaseFile();
-  mkdirSync(dirname(file), { recursive: true });
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  closeSync(openSync(file, "a", 0o600));
   const database = new DatabaseSync(file, { timeout: 5000 });
   database.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA busy_timeout = 5000;
+    PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS accounts (
       id INTEGER PRIMARY KEY,
       username TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-    )
+    );
+    CREATE TABLE IF NOT EXISTS gate_sessions (
+      fingerprint TEXT PRIMARY KEY,
+      account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS gate_session_expiry ON gate_sessions(expires_at);
+    CREATE INDEX IF NOT EXISTS gate_session_account ON gate_sessions(account_id);
+    CREATE TABLE IF NOT EXISTS admission_windows (
+      bucket TEXT PRIMARY KEY,
+      expires_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS admission_window_expiry ON admission_windows(expires_at);
   `);
   const username = normalizeUsername(process.env.SHERPAI_GATE_USER);
   const password = process.env.SHERPAI_GATE_PASSWORD ?? "";
   if (username && password.length >= 8) {
-    const passwordHash = await hashPassword(password);
     const existing = database
-      .prepare("SELECT password_hash FROM accounts WHERE username = ?")
+      .prepare("SELECT id, password_hash FROM accounts WHERE username = ?")
       .get(username);
     if (!existing) {
       database
         .prepare(
           "INSERT INTO accounts (username, password_hash) VALUES (?, ?) ON CONFLICT(username) DO NOTHING",
         )
-        .run(username, passwordHash);
+        .run(username, await hashPassword(password));
     } else if (!(await passwordMatchesHash(password, existing.password_hash))) {
-      database
-        .prepare("UPDATE accounts SET password_hash = ? WHERE username = ?")
-        .run(passwordHash, username);
+      const passwordHash = await hashPassword(password);
+      database.exec("BEGIN IMMEDIATE");
+      try {
+        database
+          .prepare("UPDATE accounts SET password_hash = ? WHERE id = ?")
+          .run(passwordHash, existing.id);
+        database
+          .prepare("DELETE FROM gate_sessions WHERE account_id = ?")
+          .run(existing.id);
+        database.exec("COMMIT");
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
     }
   }
   return database;
 }
 
 export async function createAccount(username, password, confirm) {
+  if (!registrationOpen()) return { ok: false, error: "closed" };
   const name = normalizeUsername(username);
   if (!name) return { ok: false, error: "invalid" };
   if (String(password).length < 8 || String(password).length > 200)
     return { ok: false, error: "short" };
   if (password !== confirm) return { ok: false, error: "mismatch" };
+  if (isMappingOperator(name)) return { ok: false, error: "taken" };
 
   const database = await openAccounts();
   const existing = database
@@ -119,11 +173,97 @@ export async function createAccount(username, password, confirm) {
 
 export async function verifyAccount(username, password) {
   const name = normalizeUsername(username);
-  if (!name || !password) return null;
+  if (
+    !name ||
+    typeof password !== "string" ||
+    !password ||
+    password.length > 200
+  )
+    return null;
   const database = await openAccounts();
   const row = database
     .prepare("SELECT username, password_hash FROM accounts WHERE username = ?")
     .get(name);
-  if (!row || !(await passwordMatchesHash(password, row.password_hash))) return null;
-  return row.username;
+  const matches = await passwordMatchesHash(
+    password,
+    row?.password_hash ?? dummyPasswordHash,
+  );
+  return matches && row ? row.username : null;
+}
+
+function sessionFingerprint(token) {
+  const secret = process.env.SHERPAI_GATE_SECRET;
+  return secret && typeof token === "string" && SESSION_TOKEN.test(token)
+    ? createHmac("sha256", secret).update(token).digest("base64url")
+    : null;
+}
+
+export async function createGateSession(username, expiresAt) {
+  const token = randomBytes(32).toString("base64url");
+  const fingerprint = sessionFingerprint(token);
+  if (!fingerprint) throw new Error("Account sessions are not configured.");
+  const database = await openAccounts();
+  database
+    .prepare("DELETE FROM gate_sessions WHERE expires_at <= ?")
+    .run(Date.now());
+  const result = database
+    .prepare(
+      "INSERT INTO gate_sessions (fingerprint, account_id, expires_at) SELECT ?, id, ? FROM accounts WHERE username = ?",
+    )
+    .run(fingerprint, expiresAt, username);
+  if (result.changes !== 1) throw new Error("The account no longer exists.");
+  return token;
+}
+
+export async function readGateSession(token) {
+  const fingerprint = sessionFingerprint(token);
+  if (!fingerprint) return null;
+  const database = await openAccounts();
+  return (
+    database
+      .prepare(
+        "SELECT accounts.username, gate_sessions.expires_at AS expiresAt FROM gate_sessions JOIN accounts ON accounts.id = gate_sessions.account_id WHERE fingerprint = ? AND expires_at > ?",
+      )
+      .get(fingerprint, Date.now()) ?? null
+  );
+}
+
+export async function deleteGateSession(token) {
+  const fingerprint = sessionFingerprint(token);
+  if (!fingerprint) return;
+  const database = await openAccounts();
+  database
+    .prepare("DELETE FROM gate_sessions WHERE fingerprint = ?")
+    .run(fingerprint);
+}
+
+const signInWindow = 15 * 60_000;
+const sharedWindow = 60_000;
+
+export async function admitAccountRequest(action, username, now = Date.now()) {
+  const database = await openAccounts();
+  database
+    .prepare("DELETE FROM admission_windows WHERE expires_at <= ?")
+    .run(now);
+  const useWindow = database.prepare(`
+    INSERT INTO admission_windows (bucket, expires_at, attempts) VALUES (?, ?, 1)
+    ON CONFLICT(bucket) DO UPDATE SET attempts = attempts + 1
+      WHERE attempts < ?
+    RETURNING attempts
+  `);
+  const claimWindow = (bucket, window, limit) =>
+    Boolean(useWindow.get(bucket, now + window, limit));
+  if (action === "signup") return claimWindow("signup", sharedWindow, 20);
+  if (!claimWindow("login", sharedWindow, 120)) return false;
+  const name = normalizeUsername(username);
+  return name ? claimWindow(`login:${name}`, signInWindow, 10) : true;
+}
+
+export async function clearAccountLoginAttempts(username) {
+  const name = normalizeUsername(username);
+  if (!name) return;
+  const database = await openAccounts();
+  database
+    .prepare("DELETE FROM admission_windows WHERE bucket = ?")
+    .run(`login:${name}`);
 }

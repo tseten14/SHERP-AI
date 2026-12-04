@@ -1,6 +1,7 @@
 import { sameMapOrigin } from "@/lib/map/origin";
 import { database } from "@/lib/map/city-store";
 import { groups } from "@/components/navigation/city-objects";
+import { readBoundedBody, requestMediaType } from "@/lib/request-body";
 
 type Event = {
   id: string;
@@ -14,24 +15,12 @@ export async function POST(request: Request) {
   if (!database || process.env.MAP_RECORD_RUNS !== "1")
     return new Response(null, { status: 204 });
   if (!sameMapOrigin(request)) return new Response(null, { status: 403 });
-  if (!request.headers.get("content-type")?.startsWith("application/json"))
+  if (requestMediaType(request) !== "application/json")
     return new Response(null, { status: 415 });
   try {
-    const reader = request.body?.getReader();
-    if (!reader) return new Response(null, { status: 400 });
-    let size = 0;
-    const bytes: Uint8Array[] = [];
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      size += chunk.value.length;
-      if (size > 650_000) {
-        await reader.cancel();
-        return new Response(null, { status: 413 });
-      }
-      bytes.push(chunk.value);
-    }
-    const run = JSON.parse(Buffer.concat(bytes).toString());
+    const body = await readBoundedBody(request, 650_000);
+    if (!body) return new Response(null, { status: 413 });
+    const run = JSON.parse(new TextDecoder().decode(body));
     const bounded = (value: unknown, max: number) =>
       typeof value === "number" &&
       Number.isFinite(value) &&

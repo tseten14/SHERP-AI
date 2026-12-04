@@ -1,4 +1,8 @@
-import { distance, indexRoute, type Coord } from "@/components/navigation/routes";
+import {
+  distance,
+  indexRoute,
+  type Coord,
+} from "@/components/navigation/routes";
 import {
   routeCosting,
   truckSnapMetres,
@@ -9,7 +13,8 @@ import {
 function truckRouteUnavailable() {
   return Response.json(
     {
-      error: "No mapped truck route connects these locations. Choose a start or destination closer to a road that allows trucks.",
+      error:
+        "No mapped truck route connects these locations. Choose a start or destination closer to a road that allows trucks.",
     },
     { status: 422 },
   );
@@ -67,7 +72,8 @@ export async function GET(req: Request) {
     );
     const res = await fetch(url, {
       signal: AbortSignal.any([req.signal, AbortSignal.timeout(14000)]),
-      next: { revalidate: 3600 },
+      cache: "no-store",
+      redirect: "error",
     });
     const data = await res.json();
     if (!res.ok) {
@@ -93,7 +99,8 @@ export async function GET(req: Request) {
       ? routes.filter(
           (route) =>
             route.turns.every(
-              (turn) => turn.travel_type === undefined || turn.travel_type === "truck",
+              (turn) =>
+                turn.travel_type === undefined || turn.travel_type === "truck",
             ) &&
             distance(a, route.points[0]) <= truckSnapMetres &&
             distance(b, route.points.at(-1)!) <= truckSnapMetres,
@@ -105,7 +112,7 @@ export async function GET(req: Request) {
         routes: usable,
         vehicle: travel === "auto" ? vehicle : undefined,
       },
-      { headers: { "Cache-Control": "public, max-age=600" } },
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch {
     return Response.json(

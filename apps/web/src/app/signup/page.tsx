@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GATE_COOKIE, gateTokenValid, safeNextPath } from "@/lib/site-gate.mjs";
+import { registrationOpen } from "@/lib/accounts.mjs";
 import { AccountLayout } from "@/components/account-layout";
 import { pageMetadata } from "@/lib/site";
 
@@ -29,11 +30,25 @@ export default async function SignupPage({
     taken: "That username is already in use.",
     unavailable: "The account database is unavailable. Try again.",
     rejected: "Submit the form from this site.",
+    throttled: "Too many registration attempts. Wait a minute and try again.",
   };
-  const message = errorText[error ?? ""];
+  const message =
+    error && Object.hasOwn(errorText, error) ? errorText[error] : "";
 
   const loginHref =
     next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+
+  if (!registrationOpen())
+    return (
+      <AccountLayout
+        title="Request access"
+        description="Ask your workspace administrator for a SherpAI account."
+      >
+        <p className="account-switch">
+          <Link href={loginHref}>Sign in</Link>
+        </p>
+      </AccountLayout>
+    );
 
   return (
     <AccountLayout

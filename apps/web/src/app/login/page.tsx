@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GATE_COOKIE, gateTokenValid, safeNextPath } from "@/lib/site-gate.mjs";
+import { registrationOpen } from "@/lib/accounts.mjs";
 import { AccountLayout } from "@/components/account-layout";
 import { SignInForm } from "@/components/sign-in-form";
 import { pageMetadata } from "@/lib/site";
@@ -34,9 +35,11 @@ export default async function LoginPage({
           Array.isArray(params.error) ? params.error[0] : params.error
         }
       />
-      <p className="account-switch">
-        New here? <Link href={signupHref}>Create an account</Link>
-      </p>
+      {registrationOpen() && (
+        <p className="account-switch">
+          New here? <Link href={signupHref}>Create an account</Link>
+        </p>
+      )}
     </AccountLayout>
   );
 }

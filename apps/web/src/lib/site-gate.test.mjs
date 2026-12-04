@@ -1,23 +1,65 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { createGateSession } from "./accounts.mjs";
 import {
   gateTokenValid,
   issueGateToken,
+  parseGateSession,
   readCookie,
+  revokeGateToken,
   safeNextPath,
 } from "./site-gate.mjs";
 
-test("a signed cookie is bound to the account username", async () => {
-  process.env.SHERPAI_GATE_SECRET = "gate-test-secret";
+process.env.SHERPAI_ACCOUNTS_DB = join(
+  mkdtempSync(join(tmpdir(), "sherpai-session-")),
+  "accounts.sqlite",
+);
+process.env.SHERPAI_GATE_USER = "gate_user";
+process.env.SHERPAI_GATE_PASSWORD = "gate-test-password";
+process.env.SHERPAI_GATE_SECRET = "gate-test-secret";
 
+test("stored sessions use opaque cookies and support independent expiration and revocation", async () => {
   const token = await issueGateToken("gate_user");
-  assert.equal(await gateTokenValid(token), true);
+  const second = await issueGateToken("gate_user");
+  assert.notEqual(token, second);
+  assert.equal((await parseGateSession(token))?.username, "gate_user");
   assert.equal(await gateTokenValid(`${token}x`), false);
   assert.equal(await gateTokenValid(""), false);
+  assert.equal(
+    await gateTokenValid(await createGateSession("gate_user", Date.now() - 1)),
+    false,
+  );
+
+  const database = new DatabaseSync(process.env.SHERPAI_ACCOUNTS_DB);
+  assert.ok(
+    database
+      .prepare("SELECT fingerprint FROM gate_sessions")
+      .all()
+      .every(
+        ({ fingerprint }) => fingerprint !== token && fingerprint !== second,
+      ),
+  );
+  database.close();
+  if (process.platform !== "win32")
+    assert.equal(statSync(process.env.SHERPAI_ACCOUNTS_DB).mode & 0o077, 0);
+
+  await revokeGateToken(token);
+  assert.equal(await gateTokenValid(token), false);
+  assert.equal(await gateTokenValid(second), true);
+  process.env.SHERPAI_GATE_SECRET = "gate-test-secret-rotated";
+  assert.equal(await gateTokenValid(second), false);
+});
+
+test("cookie reading and same-site navigation handle ordinary invalid input", () => {
   assert.equal(
     readCookie("theme=light; sherpai_gate=abc%2Edef", "sherpai_gate"),
     "abc.def",
   );
+  assert.equal(readCookie("sherpai_gate=%", "sherpai_gate"), "");
   assert.equal(safeNextPath("/work?tab=1"), "/work?tab=1");
   assert.equal(safeNextPath("https://example.test"), "/");
   assert.equal(safeNextPath("//example.test"), "/");
