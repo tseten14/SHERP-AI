@@ -1,10 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { readFile, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { Color, InstancedMesh } from "three";
 import { fleet, defaultPopulation } from "../src/features/realworld/population";
 import { AmbientTraffic } from "../src/features/realworld/ambient-traffic";
 import type { World } from "../src/features/realworld/world.worker";
+import catalog from "../public/realworld/tripo/catalog.json";
+import recipes from "../public/realworld/tripo/recipes.json";
+import { campus, frame, type WorldFeature } from "../src/features/realworld/geo";
+import { geometry } from "../src/features/realworld/geometry";
 
 const base = path.join(__dirname, "../public/realworld/mobility");
 test("every fleet class has a local articulated model and a bounded distance mesh", async () => {
@@ -25,6 +30,7 @@ test("every fleet class has a local articulated model and a bounded distance mes
   }
   for (const model of [
     ...Object.keys(fleet),
+    "sedan-detail",
     "pedestrian",
     "walker",
     "hiker",
@@ -56,6 +62,33 @@ test("every fleet class has a local articulated model and a bounded distance mes
         expect(w.translation.every(Number.isFinite)).toBe(true);
     }
   }
+});
+
+test("Higgsfield street GLBs keep their byte budget and use mapped terrain contact", async () => {
+  const slots = ["fire_hydrant", "street_lamp"] as const;
+  const local = frame(campus);
+  const features = slots.map((slot, index): WorldFeature => ({
+    type: "Feature",
+    geometry: { type: "Point", coordinates: local.toGeo(index * 12, 8) },
+    properties: { id: slot, class: "furniture", subclass: slot },
+  }));
+  const placed = geometry(campus, 50, features, () => 10);
+  for (const [index, slot] of slots.entries()) {
+    const asset = catalog.assets[slot];
+    const bytes = await readFile(path.join(base, "../tripo", asset.file));
+    expect(asset.source_provider).toBe("higgsfield");
+    expect(bytes.byteLength).toBe(asset.bytes);
+    expect(asset.bytes).toBeLessThanOrEqual(recipes.assets[slot].max_bytes);
+    expect(asset.triangles).toBeLessThanOrEqual(recipes.assets[slot].max_triangles);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(asset.sha256);
+    if (process.env.NEXT_PUBLIC_REALWORLD_GENERATED_ASSETS !== "0") {
+      const point = Object.values(placed.tripo).flat().find((p) => p.slot === slot);
+      expect(point?.x).toBeCloseTo(index * 12);
+      expect(point?.z).toBeCloseTo(8);
+      expect(point?.y).toBe(10);
+    }
+  }
+  expect(placed.streetCounts.furniture).toBe(2);
 });
 test("scenario signal lamps keep their phase when population is disabled, enabled, and streamed", () => {
   const world = {

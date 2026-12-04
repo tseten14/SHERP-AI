@@ -29,8 +29,8 @@
       "max_bytes": 100000
     },
     "street_lamp": {
-      "prompt": "One Michigan city streetlight with a slim galvanized steel pole, a single curved arm and LED lamp head, realistic material, no ground or other objects.",
-      "dimensions_m": [1.8, 7.5, 0.5],
+      "prompt": "One compact post-top Michigan city streetlight with a tapered painted steel pole, frosted lens and cast metal cap, no ground or other objects.",
+      "dimensions_m": [0.466, 6.04, 0.466],
       "max_triangles": 420,
       "max_primitives": 2,
       "max_bytes": 145000

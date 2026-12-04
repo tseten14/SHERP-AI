@@ -1571,7 +1571,7 @@ function SimulationDesk({
                 {hud.triangles.toLocaleString()} triangles · {hud.objects} GPU
                 geometries · {hud.textures} GPU textures
                 {hud.generatedStreetInstances > 0 &&
-                  ` · ${hud.generatedStreetInstances} Tripo model instances`}
+                  ` · ${hud.generatedStreetInstances} detailed street objects`}
                 {graphics === "Reality+" &&
                   ` · ${hud.skyline.buildings} distant buildings in ${hud.skyline.loaded} chunks · ${hud.skyline.pending} requests · ${hud.skyline.cached} cached`}
                 {hud.vehicle &&

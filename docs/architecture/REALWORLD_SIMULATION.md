@@ -45,7 +45,7 @@ Driving Simulation opens in Balanced unless the user has saved a profile. Perfor
 
 Vehicle collision geometry stays on the authored GLBs and the mapped surface. A generated mesh must not become a collider.
 
-[Tripo asset pipeline](TRIPO_ASSETS.md) covers offline GLB import, size and geometry ceilings, allocation of the Studio free credit allowance, and how generated visual models fit the existing scene.
+[Street asset pipeline](TRIPO_ASSETS.md) covers offline GLB import from Higgsfield and Tripo, rendering budgets, and how detailed models fit the mapped scene.
 
 ## World Simulation rendering reference
 

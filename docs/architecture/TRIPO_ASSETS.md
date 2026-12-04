@@ -1,6 +1,16 @@
-# Tripo assets in Driving Simulation
+# Street assets in Driving Simulation
 
-SherpAI reads reviewed, self-contained GLBs from `apps/web/public/realworld/tripo/`. Generation is done offline through Tripo Studio. Driving, builds, and the importer make zero generation requests and spend zero provider credits. The checked-in catalog starts empty. Until a reviewed export is imported, the simulator uses its current materials and models.
+SherpAI reads reviewed, self-contained GLBs from `apps/web/public/realworld/tripo/`. The catalog includes a hydrant and a post-top street lamp modeled in Higgsfield's hosted 3D Jutsu workspace, with the source project recorded for each. Their position comes from the mapped street inventory. Their appearance is illustrative. Driving, builds, and the importer make zero generation requests and spend zero provider credits.
+
+Download a GLB from a Higgsfield project and import it locally. Use the stable project page as provenance and keep the temporary download URL out of the catalog.
+
+```sh
+TRIPO_ASSET_TOOLS=/tmp/sherpai-tripo-tools node apps/web/scripts/tripo-assets.mjs \
+  import fire_hydrant ./exports/hydrant.glb --provider higgsfield \
+  --source 'https://higgsfield.ai/3d-jutsu/PROJECT_ID'
+```
+
+The player sedan uses a tuned version of the existing CC0 Family Sedan source, with the original wheel pivots retained. The ambient fleet still uses its existing near and distant models. Set `NEXT_PUBLIC_REALWORLD_GENERATED_ASSETS=0` before building to return to the original street objects and player sedan for comparison.
 
 ## Studio free-credit workflow
 

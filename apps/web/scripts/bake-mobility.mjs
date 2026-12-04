@@ -17,7 +17,7 @@ const offline = createRequire(
 );
 const { NodeIO, Document } = offline("@gltf-transform/core");
 const { ALL_EXTENSIONS } = offline("@gltf-transform/extensions");
-const { prune, weld, quantize } = offline("@gltf-transform/functions");
+const { prune, weld, quantize, simplify } = offline("@gltf-transform/functions");
 const { MeshoptDecoder, MeshoptSimplifier } = await import(
   pathToFileURL(offline.resolve("meshoptimizer"))
 );
@@ -80,7 +80,7 @@ async function decode(kind, bytes, basis) {
   console.log(kind);
 }
 
-async function packVehicle(kind) {
+async function packVehicle(kind, maxTriangles) {
   const dir = path.join(output, kind),
     file = path.join(dir, "model.gltf");
   const doc = await io.read(file),
@@ -230,6 +230,32 @@ async function packVehicle(kind) {
   if (kind === "box-truck") addBoxBody(doc, scene, buf);
   // Quantizing individual wheels in node space would replace their engineering pivots.
   await doc.transform(weld(), prune());
+  if (maxTriangles) {
+    // The opaque window finish avoids a second scene render for transmissive glass.
+    root
+      .listExtensionsUsed()
+      .find((ext) => ext.extensionName === "KHR_materials_transmission")
+      ?.dispose();
+    const count = () =>
+      root.listMeshes().reduce(
+        (sum, mesh) =>
+          sum + mesh.listPrimitives().reduce(
+            (tris, primitive) => tris + primitive.getIndices().getCount() / 3,
+            0,
+          ),
+        0,
+      );
+    if (count() > maxTriangles)
+      await doc.transform(
+        simplify({
+          simplifier: MeshoptSimplifier,
+          ratio: 0.8 * maxTriangles / count(),
+          error: 0.03,
+        }),
+        prune(),
+      );
+    if (count() > maxTriangles) throw Error(`${kind} exceeds its triangle budget (${count()})`);
+  }
   await io.write(file, doc);
   const j = JSON.parse(await fs.readFile(file));
   // The box derivative retains the tow truck's exact checked UV maps and finish palettes.
@@ -409,7 +435,7 @@ try {
     await decode(kind, bytes, basis);
     if (!source.rigged) {
       if (!source.playerOnly) vehicles.push(kind);
-      await packVehicle(kind);
+      await packVehicle(kind, source.maxTriangles);
     }
   }
   if (!process.argv[2]) await distanceFleet(vehicles, output);

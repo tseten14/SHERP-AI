@@ -5,6 +5,14 @@
     "sha256": "5bc150a22f9363ab1551c773282bd5da286cad2534304e2b24f12fbbca1e9d38",
     "rigged": false
   },
+  "sedan-detail": {
+    "model": "Family Sedan (player detail)",
+    "url": "https://tevy.dev/models/family-sedan/v1/lod1.glb",
+    "sha256": "888340c9d14c2076639f40a339c4fe10913bd6afa5897538cdb6f6d58c314681",
+    "rigged": false,
+    "playerOnly": true,
+    "maxTriangles": 26000
+  },
   "suv": {
     "model": "Mid-Size SUV",
     "url": "https://tevy.dev/models/suv/v1/lod2.glb",

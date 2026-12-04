@@ -1,4 +1,4 @@
-// Build a SherpAI GLB from a reviewed Tripo Studio export. This tool is offline.
+// Build a SherpAI GLB from a reviewed provider export. This tool is offline.
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile, stat, mkdir, rename } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -14,20 +14,23 @@ const recipes = JSON.parse(
 );
 const {
   positionals: [command, slot, input],
-  values: { source, feature, out = directory },
+  values: { source, feature, out = directory, provider = "tripo" },
 } = parseArgs({
   allowPositionals: true,
   options: {
     source: { type: "string" },
     feature: { type: "string" },
     out: { type: "string" },
+    provider: { type: "string" },
   },
 });
 
 if (command === "plan") {
-  console.log(
-    `Studio plan: ${Object.keys(recipes.assets).length * recipes.estimated_credits_per_export} estimated credits of ${recipes.studio_plan_credits}, one standard export per slot. Confirm each task's price and available free credits before generating.`,
-  );
+  if (provider === "tripo")
+    console.log(
+      `Studio plan: ${Object.keys(recipes.assets).length * recipes.estimated_credits_per_export} estimated credits of ${recipes.studio_plan_credits}, one standard export per slot. Confirm each task's price and available free credits before generating.`,
+    );
+  else console.log("Reviewed GLB slots. Importing makes no provider calls.");
   for (const [id, spec] of Object.entries(recipes.assets))
     console.log(`\n${id}\n${spec.prompt}`);
 } else {
@@ -35,22 +38,25 @@ if (command === "plan") {
 }
 
 async function importAsset() {
+  const providers = {
+    tripo: ["tripo3d.ai", "www.tripo3d.ai", "studio.tripo3d.ai"],
+    higgsfield: ["higgsfield.ai", "www.higgsfield.ai"],
+  };
   if (
     command !== "import" ||
+    !Object.hasOwn(providers, provider) ||
     !Object.hasOwn(recipes.assets, slot) ||
     !input ||
     !source
   ) {
     throw Error(
-      "Usage: tripo-assets.mjs import <slot> <file.glb> --source <Tripo public model URL> [--feature <mapped ID>]",
+      "Usage: tripo-assets.mjs import <slot> <file.glb> --source <provider project URL> [--provider tripo|higgsfield] [--feature <mapped ID>]",
     );
   }
   const provenance = new URL(source);
   if (
     provenance.protocol !== "https:" ||
-    !["tripo3d.ai", "www.tripo3d.ai", "studio.tripo3d.ai"].includes(
-      provenance.hostname,
-    ) ||
+    !providers[provider].includes(provenance.hostname) ||
     provenance.username ||
     provenance.password ||
     provenance.search ||
@@ -58,7 +64,7 @@ async function importAsset() {
     provenance.pathname === "/"
   ) {
     throw Error(
-      "Use the public Tripo model page URL without tokens or query parameters",
+      `Use a ${provider} project or model page URL without tokens or query parameters`,
     );
   }
   if (slot === "building" ? !feature?.trim() : feature !== undefined)
@@ -221,6 +227,7 @@ async function importAsset() {
     bytes: glb.byteLength,
     ...budget,
     source: provenance.href,
+    source_provider: provider,
     ...(feature ? { feature_id: feature.trim() } : {}),
   };
   await writeFile(resolve(out, file), glb);

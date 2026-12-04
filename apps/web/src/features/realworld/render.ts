@@ -34,6 +34,7 @@ import type { PlayerProfile } from "./player-vehicle";
 import { uploadRank } from "./streaming";
 import { surfaceAt } from "./terrain";
 import { TripoStreet } from "./tripo-street";
+import { enhancedAssetsEnabled } from "./tripo-assets";
 import type { World } from "./world.worker";
 
 export const quality = {
@@ -921,12 +922,14 @@ export class SceneView {
 
   private configureTrees() {
     const reality = realityProfile(this.graphics);
+    const texturedDistance =
+      reality || (enhancedAssetsEnabled && this.graphics !== "Low");
     this.treeLayer?.configure(
       this.foliageReady ? this.foliageAtlas : null,
       reality
         ? (x, z) => this.capture.surveyShape(x, z)
         : undefined,
-      reality,
+      texturedDistance,
     );
   }
 

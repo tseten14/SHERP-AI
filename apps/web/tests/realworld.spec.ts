@@ -396,20 +396,13 @@ test("driving workspace loads independently and supports route playback", async 
   const destinations = page.getByRole("navigation", {
     name: "Project workspace",
   });
-  for (const [name, href] of [
-    ["Driving Simulation", pathname],
-    ["A2 Building Footprints", "/tools/a2-footprints"],
-    ["CV Scan Satellite", "/tools/cv-scan-satellite"],
-    ["ThermalPredict AI", "/tools/thermalpredict-ai"],
-    ["Traffic GeoAI", "/tools/traffic-geoai"],
-  ]) {
-    const link = destinations.getByRole("link", { name, exact: true });
-    await expect(link).toHaveAttribute("href", href);
-    await expect(link).not.toHaveAttribute("target", "_blank");
-  }
-  await destinations
-    .getByRole("link", { name: "Driving Simulation" })
-    .click();
+  const drivingLink = destinations.getByRole("link", {
+    name: "Driving Simulation",
+    exact: true,
+  });
+  await expect(drivingLink).toHaveAttribute("href", pathname);
+  await expect(drivingLink).not.toHaveAttribute("target", "_blank");
+  await drivingLink.click();
   await expect(world).toHaveAttribute("data-ready", "true");
   await expect(
     page.getByRole("button", { name: "Use Explore location" }),

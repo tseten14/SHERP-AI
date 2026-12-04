@@ -1,4 +1,23 @@
 {
   "schema_version": 1,
-  "assets": {}
+  "assets": {
+    "fire_hydrant": {
+      "file": "fire_hydrant-5afcd2c0809be3639ae8.glb",
+      "sha256": "5afcd2c0809be3639ae8a4ac9e7293a6c5fe920d6b5209125bcc60aac273bd64",
+      "bytes": 12164,
+      "triangles": 320,
+      "primitives": 2,
+      "source": "https://higgsfield.ai/3d-jutsu/0879a926-8bc6-44ae-93f9-3515de6371a7",
+      "source_provider": "higgsfield"
+    },
+    "street_lamp": {
+      "file": "street_lamp-c853f7d452b2965f94d9.glb",
+      "sha256": "c853f7d452b2965f94d93dbcbff609c69de2178e94f539763bb3891d1ed8633e",
+      "bytes": 9192,
+      "triangles": 308,
+      "primitives": 2,
+      "source": "https://higgsfield.ai/3d-jutsu/3bb4cb3b-180c-46f3-8b59-38e6fbf0f4cc",
+      "source_provider": "higgsfield"
+    }
+  }
 }

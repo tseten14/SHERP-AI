@@ -192,17 +192,20 @@ export class RealityMaterials {
             "#include <map_fragment>",
             `
         vec3 aggregate=texture2D(map,vMapUv).rgb;
-        vec3 second=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.71+.31).rgb;
-        float detailFade=1.-smoothstep(.12,.7,length(fwidth(vMapUv)));
-        vec3 fine=texture2D(map,vMapUv*2.4+vec2(.17,.41)).rgb;
         float wearZone=sin(street.x*.064+street.y*.083+sin(street.x*.17))*.5+.5;
-        vec3 albedo=mix(aggregate,mix(second,fine,detailFade),smoothstep(.23,.76,wearZone));
         float damp=(.62+.38*smoothstep(.18,.7,wearZone))*wetRoad;
         float seamDistance=abs(sin(street.x*.19+sin(street.y*.27)*.23+sin(street.y*1.7)*.026));
         float tar=(1.-smoothstep(.001,.008+fwidth(seamDistance),seamDistance))*smoothstep(.55,.8,wearZone);
-        vec3 plain=clamp(aggregate,vec3(.026),vec3(.25))*mix(.44,.11,damp);
-        vec3 rich=clamp(albedo,vec3(.04),vec3(.38))*mix(.62,.2,damp);
-        diffuseColor.rgb=mix(plain,rich,streetDetail)*(1.-.39*tar);
+        vec3 asphalt=clamp(aggregate,vec3(.026),vec3(.25))*mix(.44,.11,damp);
+        // Uniform across the entire draw. Skip both detail samples in the cheaper path.
+        if(streetDetail>.5){
+          vec3 second=texture2D(map,vec2(vMapUv.y,-vMapUv.x)*.71+.31).rgb;
+          float detailFade=1.-smoothstep(.12,.7,length(fwidth(vMapUv)));
+          vec3 fine=texture2D(map,vMapUv*2.4+vec2(.17,.41)).rgb;
+          vec3 albedo=mix(aggregate,mix(second,fine,detailFade),smoothstep(.23,.76,wearZone));
+          asphalt=clamp(albedo,vec3(.04),vec3(.38))*mix(.62,.2,damp);
+        }
+        diffuseColor.rgb=asphalt*(1.-.39*tar);
         ${roadWear}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.73,.75),snowRoad*smoothstep(.40,.74,wearZone)*.62);
       `,
