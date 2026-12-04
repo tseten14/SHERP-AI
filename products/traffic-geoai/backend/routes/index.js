@@ -14,9 +14,18 @@ function col() {
 // Promise-based https get (Node < 18 has no global fetch). options can include { headers: {} }
 function httpsGet(url, options) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, options || {}, (res) => {
+    const req = https.get(url, { ...options, signal: AbortSignal.timeout(8000) }, (res) => {
       let data = '';
-      res.on('data', (chunk) => { data += chunk; });
+      let bytes = 0;
+      res.on('error', reject);
+      res.on('data', (chunk) => {
+        bytes += chunk.length;
+        if (bytes > 256 * 1024) {
+          res.destroy(new Error('Geocoder response exceeded the supported size'));
+          return;
+        }
+        data += chunk;
+      });
       res.on('end', () => {
         try {
           resolve({ ok: res.statusCode === 200, json: () => Promise.resolve(JSON.parse(data)) });

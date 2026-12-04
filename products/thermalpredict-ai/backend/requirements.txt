@@ -1,11 +1,16 @@
 # Pin versions to match your PyTorch install where needed.
-fastapi>=0.110
+fastapi>=0.163.2,<1
+anyio>=4.14.2,<5
+certifi>=2026.10.18
 uvicorn[standard]>=0.27
-python-multipart>=0.0.9
-pillow>=10.0
+python-multipart>=0.0.31
+pillow>=13.0.0
 matplotlib>=3.8
-torch>=2.0
-torchvision>=0.15
+torch>=2.15,<3
+torchvision>=0.29,<1
+filelock>=4.2.1
+fsspec>=2026.6.0
+setuptools>=83.0.0
 torchdiffeq>=0.2
 diffusers>=0.25
 huggingface-hub>=0.20

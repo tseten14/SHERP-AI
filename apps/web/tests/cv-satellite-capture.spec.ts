@@ -126,3 +126,45 @@ test("CV Scan Satellite captures a stationary map and preserves georeferencing o
   expect(latitude).toBeCloseTo(42.28, 1);
   expect(attempts).toBe(2);
 });
+
+test("dated imagery loads when opened during a map zoom animation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const raster = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#626f43";
+    context.fillRect(0, 0, 256, 256);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.route("https://gibs.earthdata.nasa.gov/**", (route) => {
+    const date = new URL(route.request().url()).pathname.match(/\/default\/([^/]+)\//)?.[1] ?? "";
+    const headers = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers": "layer-time-actual",
+      "Layer-Time-Actual": date,
+    };
+    return date === "2024-06-20"
+      ? route.fulfill({ status: 404, headers })
+      : route.fulfill({ contentType: "image/png", headers, body: Buffer.from(raster, "base64") });
+  });
+  await page.goto("/tools/cv-scan-satellite");
+  const iframe = page.locator('iframe[title="CV Scan Satellite"]');
+  const source = await iframe.getAttribute("src", { timeout: 15_000 }).catch(() => null);
+  test.skip(!source?.startsWith("/local-tools/"), "Requires the local companion gateway");
+
+  const scanner = iframe.contentFrame();
+  await scanner.getByRole("button", { name: "Satellite", exact: true }).click();
+  await scanner.getByRole("button", { name: "Zoom in" }).click();
+  await expect(scanner.locator(".leaflet-map-pane")).toHaveClass(/leaflet-zoom-anim/);
+  await scanner.getByRole("button", { name: "Compare dates" }).click();
+  const comparison = scanner.getByRole("region", { name: "Imagery comparison" });
+  await comparison.getByLabel("Before date (UTC)").fill("2024-06-15");
+  await comparison.getByLabel("After date (UTC)").fill("2024-06-20");
+  await expect(comparison.getByRole("status")).toContainText("2024-06-15 · Dated imagery loaded.");
+  await expect(scanner.getByRole("button", { name: "Scan Map" })).toBeDisabled();
+  await comparison.getByRole("button", { name: "Show after" }).click();
+  await expect(comparison.getByRole("status")).toContainText("2024-06-20 · Imagery unavailable");
+  await comparison.getByLabel("Before date (UTC)").fill("2024-06-22");
+  await expect(comparison.getByRole("status")).toHaveText("Choose two valid dates with Before earlier than After.");
+});

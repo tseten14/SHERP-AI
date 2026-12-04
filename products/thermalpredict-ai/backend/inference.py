@@ -85,6 +85,10 @@ _lock = threading.Lock()
 _logged_hub_fallback_reason = False
 
 DATA_URL_RE = re.compile(r"^data:image/[^;]+;base64,", re.I)
+MAX_IMAGE_BYTES = 15_000_000
+MAX_BASE64_LENGTH = 4 * ((MAX_IMAGE_BYTES + 2) // 3)
+MAX_IMAGE_PIXELS = 16_000_000
+IMAGE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF")
 
 
 def _pick_device() -> str:
@@ -108,11 +112,20 @@ class InvalidImage(ValueError):
 
 
 def _decode_pil(b64: str) -> Image.Image:
+    encoded = _strip_data_url(b64)
+    if len(encoded) > MAX_BASE64_LENGTH:
+        raise InvalidImage("The image exceeds the supported file size.")
     try:
-        raw = base64.b64decode(_strip_data_url(b64), validate=True)
-        with Image.open(io.BytesIO(raw)) as image:
+        raw = base64.b64decode(encoded, validate=True)
+        with Image.open(io.BytesIO(raw), formats=IMAGE_FORMATS) as image:
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                raise InvalidImage("The image exceeds the supported resolution.")
             return image.convert("RGB")
-    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+    except InvalidImage:
+        raise
+    except Image.DecompressionBombError as exc:
+        raise InvalidImage("The image exceeds the supported resolution.") from exc
+    except (OSError, ValueError) as exc:
         raise InvalidImage("Supply a valid base64-encoded image.") from exc
 
 
@@ -695,7 +708,7 @@ def _load_notebook_pt_runtime(checkpoint_path: Path, device: str) -> _NotebookPT
     meta_dim = emb_dim = hidden_meta = hidden_emb = cond_dim = None
 
     for cp in uniq:
-        ckpt_obj = torch.load(cp, map_location=device)
+        ckpt_obj = torch.load(cp, map_location=device, weights_only=True)
         state = ckpt_obj["model_state"] if isinstance(ckpt_obj, dict) and "model_state" in ckpt_obj else ckpt_obj
         cur_meta_w = state["adapter.meta_mlp.0.weight"]
         cur_emb_w = state["adapter.emb_mlp.0.weight"]
@@ -727,7 +740,7 @@ def _load_notebook_pt_runtime(checkpoint_path: Path, device: str) -> _NotebookPT
         refiner = None
         refiner_path = _find_matching_refiner_checkpoint(cp)
         if refiner_path is not None:
-            ref_state_obj = torch.load(refiner_path, map_location=device)
+            ref_state_obj = torch.load(refiner_path, map_location=device, weights_only=True)
             ref_state = ref_state_obj.get("state_dict", ref_state_obj) if isinstance(ref_state_obj, dict) else ref_state_obj
             refiner = _ResidualRefiner(cond_dim=cond_dim).to(device)
             refiner.load_state_dict(ref_state, strict=True)

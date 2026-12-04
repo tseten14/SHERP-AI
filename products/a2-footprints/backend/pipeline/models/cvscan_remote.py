@@ -25,8 +25,11 @@ In plain English:
 """
 from __future__ import annotations
 
+from io import BytesIO
+
 import httpx
 import requests
+from PIL import Image
 
 import config
 
@@ -63,7 +66,9 @@ class RemoteCVScanModel(SegmentationModel):
         Side effects: Network call; raises if the service is down or errors.
         """
         params = {"mode": mode, "engine": self.name}
-        files = {"file": ("area.jpg", image, "image/jpeg")}
+        with Image.open(BytesIO(image), formats=("JPEG", "PNG", "WEBP")) as raster:
+            extension = "jpg" if raster.format == "JPEG" else raster.format.lower()
+            files = {"file": (f"area.{extension}", image, Image.MIME[raster.format])}
         if config.CVSCAN_SOCKET and self.url == config.CVSCAN_API_URL:
             transport = httpx.HTTPTransport(uds=config.CVSCAN_SOCKET)
             try:

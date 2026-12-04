@@ -21,7 +21,7 @@ tqdm>=4.66
 
 
 # Review API (Phase 3) — Postgres-backed review service
-fastapi>=0.109
+fastapi>=0.163.2,<1
 uvicorn[standard]>=0.27
 
 # Scan persistence (scan_store.py): moving from stdlib sqlite3 to Postgres/PostGIS
@@ -33,7 +33,7 @@ uvicorn[standard]>=0.27
 psycopg[binary,pool]>=3.2
 
 # Image-surface filters in review_api (vegetation / open-field heuristics).
-pillow>=10.0
+pillow>=13.0.0
 numpy>=1.26
 
 # Claude-vision QA assist (ai_review.py, ai_triage.py, dedup_confirmed.py) —

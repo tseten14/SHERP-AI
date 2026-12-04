@@ -2,13 +2,15 @@
 # Exposes /detect for uploaded images, /export/gis for researcher GIS bundles, and /streetview.
 import io
 import logging
+import math
 import os
 import zipfile
+from asyncio import Lock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import httpx
-from PIL import UnidentifiedImageError
+from PIL import Image
 
 from fastapi import FastAPI, File, UploadFile, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
@@ -26,6 +28,10 @@ from yolo_world_service import run_yolo_world_detection
 
 logger = logging.getLogger("uvicorn.error")
 SAM3_SHARED_SOCKET = os.getenv("SAM3_SHARED_SOCKET")
+MAX_IMAGE_BYTES = 25_000_000
+MAX_IMAGE_PIXELS = 16_000_000
+UPLOAD_FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+INFERENCE_LOCK = Lock()
 
 
 app = FastAPI(
@@ -85,14 +91,13 @@ _GMAPS_EMBED_KEY = os.environ.get("GOOGLE_STREET_VIEW_API_KEY", "")
 
 @app.get("/streetview-image")
 async def streetview_image(
-    lat: float = Query(...),
-    lng: float = Query(...),
-    heading: float = Query(0),
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+    heading: float = Query(0, allow_inf_nan=False),
 ):
     # Fetch a single Street View image facing toward the pin location.
     if not _GMAPS_EMBED_KEY:
         raise HTTPException(503, "Set GOOGLE_STREET_VIEW_API_KEY to enable Street View imagery")
-    import math
 
     # User-Agent can help avoid some automated-request throttling from the provider.
     headers = {
@@ -108,17 +113,15 @@ async def streetview_image(
 
         # Then we request a 640x640 thumbnail tile at the computed heading so that
         # the resulting image faces toward the selected pin.
-        async with httpx.AsyncClient(timeout=20, headers=headers, follow_redirects=True) as client:
-            meta_url = (
-                f"https://maps.googleapis.com/maps/api/streetview/metadata"
-                f"?location={lat},{lng}&source=outdoor&key={_GMAPS_EMBED_KEY}"
+        async with httpx.AsyncClient(timeout=20, headers=headers, follow_redirects=False) as client:
+            meta_resp = await client.get(
+                "https://maps.googleapis.com/maps/api/streetview/metadata",
+                params={"location": f"{lat},{lng}", "source": "outdoor", "key": _GMAPS_EMBED_KEY},
             )
-            meta_resp = await client.get(meta_url)
             if meta_resp.status_code != 200:
                 raise HTTPException(502, "Street view metadata lookup failed")
 
-            import json
-            meta = json.loads(meta_resp.text)
+            meta = meta_resp.json()
             if meta.get("status") != "OK":
                 raise HTTPException(
                     404,
@@ -136,18 +139,17 @@ async def streetview_image(
             if abs(d_lat) > 1e-7 or abs(d_lng) > 1e-7:
                 face_heading = math.degrees(math.atan2(d_lng, d_lat)) % 360
             else:
-                face_heading = heading
+                face_heading = heading % 360
 
             logger.info(f"Resolved pano_id={pano_id}, heading={face_heading:.1f}° for ({lat}, {lng})")
 
-            thumb_url = (
-                f"https://streetviewpixels-pa.googleapis.com/v1/thumbnail"
-                f"?panoid={pano_id}"
-                f"&cb_client=search.revgeo_and_hierarchicalsearch.geoname"
-                f"&w=640&h=640"
-                f"&yaw={face_heading}&pitch=0&thumbfov=90"
+            img_resp = await client.get(
+                "https://streetviewpixels-pa.googleapis.com/v1/thumbnail",
+                params={
+                    "panoid": pano_id, "cb_client": "search.revgeo_and_hierarchicalsearch.geoname",
+                    "w": 640, "h": 640, "yaw": face_heading, "pitch": 0, "thumbfov": 90,
+                },
             )
-            img_resp = await client.get(thumb_url)
             if img_resp.status_code != 200:
                 raise HTTPException(502, "Failed to fetch street view image")
 
@@ -159,9 +161,9 @@ async def streetview_image(
 
     except HTTPException:
         raise
-    except Exception as e:
-        logger.exception("Street view fetch failed")
-        raise HTTPException(502, f"Street view fetch failed: {e}")
+    except (httpx.HTTPError, ValueError, TypeError, KeyError) as exc:
+        logger.warning("Street View fetch failed (%s)", type(exc).__name__)
+        raise HTTPException(502, "Street View imagery is unavailable.") from exc
 
 
 # --- Venue Finder (transit entrances) — proxied from frontend as /api/entrances* ---
@@ -203,6 +205,44 @@ def cta_entrances(
     return {"entrances": results}
 
 
+def validate_image(image_bytes: bytes, content_type: str) -> tuple[int, int]:
+    try:
+        with Image.open(io.BytesIO(image_bytes), formats=tuple(UPLOAD_FORMATS)) as image:
+            if UPLOAD_FORMATS[image.format] != content_type:
+                raise HTTPException(415, "The file format must match its image type.")
+            if image.width * image.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(413, "The image exceeds the supported resolution.")
+            image.load()
+            return image.size
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(413, "The image exceeds the supported resolution.") from exc
+    except (OSError, ValueError) as exc:
+        raise HTTPException(400, "Choose a valid JPEG, PNG, or WebP image.") from exc
+
+
+async def read_upload(file: UploadFile) -> tuple[bytes, tuple[int, int]]:
+    content_type = file.content_type or ""
+    if content_type not in UPLOAD_FORMATS.values():
+        raise HTTPException(415, "Choose a JPEG, PNG, or WebP image.")
+    if file.size is not None and file.size > MAX_IMAGE_BYTES:
+        raise HTTPException(413, "The image exceeds the supported file size.")
+    try:
+        image_bytes = await file.read(MAX_IMAGE_BYTES + 1)
+    except OSError as exc:
+        raise HTTPException(400, "The uploaded file could not be read.") from exc
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(413, "The image exceeds the supported file size.")
+    if not image_bytes:
+        raise HTTPException(400, "The uploaded file is empty.")
+    return image_bytes, await run_in_threadpool(validate_image, image_bytes, content_type)
+
+
+async def run_local_model(function, *args, **kwargs):
+    # YOLO World changes a shared model's class prompts before a prediction.
+    async with INFERENCE_LOCK:
+        return await run_in_threadpool(function, *args, **kwargs)
+
+
 @app.post("/detect")
 async def detect(
     file: UploadFile = File(...),
@@ -212,17 +252,6 @@ async def detect(
         pattern="^(smp|unet|sam3|yolo|yolov9|yolo26|yolo_world|yoloworld)$",
     ),
 ):
-    if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(400, "File must be an image (jpeg, png, webp)")
-
-    try:
-        image_bytes = await file.read()
-    except Exception as e:
-        raise HTTPException(400, f"Failed to read file: {e}")
-
-    if len(image_bytes) == 0:
-        raise HTTPException(400, "Empty file")
-
     # Keep implicit satellite requests on U-Net and use an entrance-capable
     # model for implicit street-level requests.
     engine = engine or ("smp" if mode == "satellite" else "sam3")
@@ -239,32 +268,32 @@ async def detect(
     else:
         engine_effective = engine
 
+    if engine_effective == "smp" and mode != "satellite":
+        raise HTTPException(400, "SMP U-Net supports satellite buildings only. Choose SAM 3 or YOLO for Street View.")
+
+    image_bytes, _ = await read_upload(file)
     logger.info("POST /detect mode=%s engine=%s bytes=%s", mode, engine_effective, len(image_bytes))
 
     try:
         if engine_effective == "smp":
-            return run_smp_building_detection(image_bytes, mode=mode)
+            return await run_local_model(run_smp_building_detection, image_bytes, mode=mode)
         if engine_effective == "yolo":
-            return run_yolo_detection(image_bytes, mode=mode)
+            return await run_local_model(run_yolo_detection, image_bytes, mode=mode)
         if engine_effective == "yolo_world":
-            return run_yolo_world_detection(image_bytes, mode=mode)
+            return await run_local_model(run_yolo_world_detection, image_bytes, mode=mode)
         if SAM3_SHARED_SOCKET:
             return await detect_with_shared_sam3(image_bytes, file.content_type, mode)
-        return await run_in_threadpool(run_detection, image_bytes, mode)
+        return await run_local_model(run_detection, image_bytes, mode)
     except HTTPException:
         raise
-    except UnidentifiedImageError as exc:
-        raise HTTPException(400, "Choose a valid image file.") from exc
-    except ValueError as e:
-        raise HTTPException(400, str(e)) from e
     except FileNotFoundError as exc:
         logger.warning("Detection model asset missing: %s", exc)
         raise HTTPException(
             503, "This model’s weights are unavailable on the server. Choose another model."
         ) from exc
-    except Exception as e:
+    except Exception as exc:
         logger.exception("Detection failed")
-        raise HTTPException(500, f"Detection failed: {str(e)}")
+        raise HTTPException(500, "Image detection failed. Please try again.") from exc
 
 
 async def detect_with_shared_sam3(image: bytes, content_type: str, mode: str) -> dict:
@@ -304,44 +333,36 @@ async def export_gis(
     Supply map bounds (west/south/east/north) to georeference PNG/JPEG captures.
     Without bounds, exports still succeed but contain empty geometries.
     """
-    if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(400, "File must be an image (jpeg, png, webp)")
-
-    image_bytes = await file.read()
-    if not image_bytes:
-        raise HTTPException(400, "Empty file")
-
-    georef_bounds = None
+    image_bytes, (width, height) = await read_upload(file)
     bounds_values = [west, south, east, north]
     if any(v is not None for v in bounds_values):
         if any(v is None for v in bounds_values):
             raise HTTPException(400, "Provide all bounds: west, south, east, north")
         if not (-180 <= west < east <= 180 and -85.051129 <= south < north <= 85.051129):
             raise HTTPException(400, "Bounds must describe a north-up Web Mercator viewport within one world")
-        from PIL import Image
-
-        try:
-            img = Image.open(io.BytesIO(image_bytes))
-        except OSError as exc:
-            raise HTTPException(400, "Invalid input image") from exc
-        w, h = img.size
         georef_bounds = GeorefBounds(
             west=west,  # type: ignore[arg-type]
             south=south,  # type: ignore[arg-type]
             east=east,  # type: ignore[arg-type]
             north=north,  # type: ignore[arg-type]
-            image_width=w,
-            image_height=h,
+            image_width=width,
+            image_height=height,
         )
+    else:
+        georef_bounds = None
 
     try:
-        pipeline_result = run_building_pipeline(image_bytes, georef_bounds=georef_bounds)
-    except FileNotFoundError as e:
-        raise HTTPException(503, str(e))
-    except Exception as e:
+        return await run_local_model(build_gis_response, image_bytes, georef_bounds, bundle)
+    except FileNotFoundError as exc:
+        logger.warning("GIS model or export asset is missing: %s", exc)
+        raise HTTPException(503, "A required GIS export asset is unavailable.") from exc
+    except Exception as exc:
         logger.exception("GIS export pipeline failed")
-        raise HTTPException(500, f"GIS export failed: {e}")
+        raise HTTPException(500, "GIS export failed. Please try again.") from exc
 
+
+def build_gis_response(image_bytes: bytes, georef_bounds: GeorefBounds | None, bundle: bool) -> Response:
+    pipeline_result = run_building_pipeline(image_bytes, georef_bounds=georef_bounds)
     gdf = pipeline_result["geodataframe"]
     building_count = len(gdf)
 

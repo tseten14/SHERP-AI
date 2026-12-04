@@ -54,6 +54,19 @@ function createTransitIcon(color: string) {
   });
 }
 
+function createLocationTooltip(label: string, lat: number, lon: number, source?: string) {
+  const content = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = label;
+  content.append(title);
+  if (source) content.append(` (${source})`);
+  const coordinates = document.createElement("span");
+  coordinates.className = "text-xs";
+  coordinates.textContent = `${lat.toFixed(5)}°, ${lon.toFixed(5)}°`;
+  content.append(document.createElement("br"), coordinates);
+  return content;
+}
+
 const VenueMap = ({
   venue,
   selectedEntranceId,
@@ -112,9 +125,6 @@ const VenueMap = ({
       icon: createVenueIcon(),
     }).addTo(map);
 
-    const formatCoords = (lat: number, lng: number) =>
-      `${lat.toFixed(5)}°, ${lng.toFixed(5)}°`;
-
     // Venue entrance points (mock landmarks / gates)
     venue.entrances.forEach((entrance) => {
       const marker = L.marker([entrance.lat, entrance.lng], {
@@ -122,7 +132,7 @@ const VenueMap = ({
       }).addTo(map);
       marker.on("click", () => onEntranceSelect(entrance));
       marker.bindTooltip(
-        `<strong>${entrance.label}</strong><br/><span class="text-xs">${formatCoords(entrance.lat, entrance.lng)}</span>`,
+        createLocationTooltip(entrance.label, entrance.lat, entrance.lng),
         { permanent: false, className: "venue-tooltip" }
       );
     });
@@ -131,7 +141,7 @@ const VenueMap = ({
     transitEntrances.forEach((e) => {
       const marker = L.marker([e.lat, e.lon], { icon: createTransitIcon("#3b82f6") }).addTo(map);
       marker.bindTooltip(
-        `<strong>${e.stationName}</strong> (${e.source})<br/><span class="text-xs">${formatCoords(e.lat, e.lon)}</span>`,
+        createLocationTooltip(e.stationName, e.lat, e.lon, e.source),
         { permanent: false, className: "venue-tooltip" }
       );
     });
@@ -140,7 +150,7 @@ const VenueMap = ({
     cityEntrances.forEach((e) => {
       const marker = L.marker([e.lat, e.lon], { icon: createTransitIcon(cityColor) }).addTo(map);
       marker.bindTooltip(
-        `<strong>${e.stationName}</strong> (${e.source})<br/><span class="text-xs">${formatCoords(e.lat, e.lon)}</span>`,
+        createLocationTooltip(e.stationName, e.lat, e.lon, e.source),
         { permanent: false, className: "venue-tooltip" }
       );
     });
@@ -150,7 +160,7 @@ const VenueMap = ({
       layer.entrances.forEach((e) => {
         const marker = L.marker([e.lat, e.lon], { icon: createTransitIcon(layer.color) }).addTo(map);
         marker.bindTooltip(
-          `<strong>${e.stationName}</strong> (${layer.label})<br/><span class="text-xs">${formatCoords(e.lat, e.lon)}</span>`,
+          createLocationTooltip(e.stationName, e.lat, e.lon, layer.label),
           { permanent: false, className: "venue-tooltip" }
         );
       });

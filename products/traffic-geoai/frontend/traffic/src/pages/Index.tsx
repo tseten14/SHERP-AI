@@ -155,10 +155,6 @@ export default function Index() {
     }
   }, [toast]);
 
-  const previewDestination = useCallback((lat: number, lon: number) => {
-    setRouteDestPreview([lat, lon]);
-  }, []);
-
   const handleFormModeChange = useCallback((next: 'radius' | 'route') => {
     ++analysisRequestIdRef.current;
     setIsLoading(false);
@@ -235,7 +231,7 @@ export default function Index() {
               initialRadius={radius}
               mode={formMode}
               onModeChange={handleFormModeChange}
-              onDestinationPreviewChange={previewDestination}
+              onDestinationPreviewChange={setRouteDestPreview}
             />
 
             {analysis && metadata && (

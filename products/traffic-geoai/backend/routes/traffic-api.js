@@ -1,6 +1,22 @@
 const express = require('express');
 const router = express.Router();
 const axios = require('axios');
+const MAX_ROUTING_RESPONSE_BYTES = 16 * 1024 * 1024;
+const MAX_OVERPASS_RESPONSE_BYTES = 32 * 1024 * 1024;
+
+class TrafficProviderError extends Error {
+    constructor(message, status = 502) {
+        super(message);
+        this.status = status;
+    }
+}
+
+function coordinateNumber(value) {
+    if (typeof value === 'number' || (typeof value === 'string' && value.trim())) {
+        return Number(value);
+    }
+    return NaN;
+}
 
 /** Decode OSRM/Google encoded polyline to [[lat, lng], ...]. */
 function decodePolyline(encoded) {
@@ -301,7 +317,7 @@ function buildRouteModeQueries(sampledCoords, bufferMeters, maxPointsPerChunk = 
 async function fetchRouteFromOSRM(lat1, lon1, lat2, lon2) {
     try {
         const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=full&alternatives=true`;
-        const response = await axios.get(url, { timeout: 90000 });
+        const response = await axios.get(url, { timeout: 90000, maxContentLength: MAX_ROUTING_RESPONSE_BYTES });
         const data = response.data;
         if (data?.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
             return data.routes.map((route) => ({
@@ -310,23 +326,20 @@ async function fetchRouteFromOSRM(lat1, lon1, lat2, lon2) {
                 durationSeconds: route.duration,
             }));
         }
-        const code = data?.code || 'Unknown';
-        const hint = data?.message || '';
-        throw new Error(
-            code === 'NoRoute'
-                ? 'OSRM could not find a driving route between these points (try closer points or check coordinates).'
-                : `OSRM routing failed (${code})${hint ? `: ${hint}` : ''}`
-        );
-    } catch (error) {
-        if (error instanceof Error && error.message.startsWith('OSRM')) {
-            throw error;
+        if (data?.code === 'NoRoute') {
+            throw new TrafficProviderError('No driving route found. Check the coordinates or try closer points.', 422);
         }
-        throw new Error(`Failed to fetch route: ${error instanceof Error ? error.message : String(error)}`);
+        throw new TrafficProviderError('The routing service is unavailable. Please try again.');
+    } catch (error) {
+        if (error instanceof TrafficProviderError) throw error;
+        if (axios.isAxiosError(error) && error.response?.data?.code === 'NoRoute') {
+            throw new TrafficProviderError('No driving route found. Check the coordinates or try closer points.', 422);
+        }
+        throw new TrafficProviderError('The routing service is unavailable. Please try again.');
     }
 }
 
 async function queryOverpassWithRetry(query, maxRetries = 8, startEndpointIndex = 0) {
-    let lastError = null;
     const endpoints = getOverpassEndpoints();
     const n = endpoints.length;
     const httpTimeout = getOverpassHttpTimeoutMs();
@@ -341,8 +354,7 @@ async function queryOverpassWithRetry(query, maxRetries = 8, startEndpointIndex 
             const response = await axios.post(endpoint, body, {
                 headers: OVERPASS_AXIOS_HEADERS,
                 timeout: httpTimeout,
-                maxContentLength: Infinity,
-                maxBodyLength: Infinity,
+                maxContentLength: MAX_OVERPASS_RESPONSE_BYTES,
                 validateStatus: (status) => status === 200,
                 responseType: 'json',
                 transitional: { clarifyTimeoutError: true },
@@ -368,32 +380,22 @@ async function queryOverpassWithRetry(query, maxRetries = 8, startEndpointIndex 
             return elements;
         } catch (error) {
             const status = axios.isAxiosError(error) && error.response ? error.response.status : undefined;
-            const snippet =
-                axios.isAxiosError(error) && error.response && typeof error.response.data === 'string'
-                    ? error.response.data.slice(0, 280)
-                    : '';
             const msg =
                 status != null
-                    ? `Overpass API error: ${status}${snippet ? ` — ${snippet}` : ''}`
+                    ? `Overpass API error: ${status}`
                     : error instanceof Error
                       ? error.message
                       : String(error);
-            lastError = new Error(msg);
-            if (status != null) {
-                lastError.overpassStatus = status;
-            }
-            console.log(`Attempt ${attempt + 1} failed: ${lastError.message}`);
+            console.log(`Attempt ${attempt + 1} failed: ${msg}`);
 
             if (attempt < maxRetries - 1) {
-                const st = lastError.overpassStatus;
-                const isTimeoutMsg =
-                    lastError.message.includes('timeout') || lastError.message.includes('ETIMEDOUT');
+                const isTimeoutMsg = msg.includes('timeout') || msg.includes('ETIMEDOUT');
                 // Rotate mirrors quickly on overload (504/503/429) or client timeout — do not wait 5s+ per mirror.
                 const quickRotate =
-                    st === 429 ||
-                    st === 502 ||
-                    st === 503 ||
-                    st === 504 ||
+                    status === 429 ||
+                    status === 502 ||
+                    status === 503 ||
+                    status === 504 ||
                     isTimeoutMsg;
                 const delay = quickRotate
                     ? 350 + attempt * 200
@@ -404,7 +406,7 @@ async function queryOverpassWithRetry(query, maxRetries = 8, startEndpointIndex 
         }
     }
 
-    throw lastError || new Error('All retry attempts failed');
+    throw new TrafficProviderError('The road data service is unavailable. Please try again.');
 }
 
 /**
@@ -467,8 +469,8 @@ router.post('/traffic-analysis', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Origin latitude and longitude are required' });
         }
 
-        const latN = parseFloat(lat);
-        const lonN = parseFloat(lon);
+        const latN = coordinateNumber(lat);
+        const lonN = coordinateNumber(lon);
         if (!Number.isFinite(latN) || !Number.isFinite(lonN)) {
             return res.status(400).json({ success: false, error: 'Invalid latitude or longitude' });
         }
@@ -484,7 +486,7 @@ router.post('/traffic-analysis', async (req, res) => {
             }
         }
 
-        const isRouteMode = destLat != null && destLon != null && destLat !== '' && destLon !== '';
+        const isRouteMode = (destLat != null && destLat !== '') || (destLon != null && destLon !== '');
         let routeData = null;
         let searchRadiusMeters = 0;
         let routeGeoJsonCoordsList = [];
@@ -492,8 +494,8 @@ router.post('/traffic-analysis', async (req, res) => {
         let destLatN = NaN;
         let destLonN = NaN;
         if (isRouteMode) {
-            destLatN = parseFloat(destLat);
-            destLonN = parseFloat(destLon);
+            destLatN = coordinateNumber(destLat);
+            destLonN = coordinateNumber(destLon);
             if (!Number.isFinite(destLatN) || !Number.isFinite(destLonN) ||
                 Math.abs(destLatN) > 90 || Math.abs(destLonN) > 180) {
                 return res.status(400).json({ success: false, error: 'Invalid destination coordinates' });
@@ -868,9 +870,11 @@ router.post('/traffic-analysis', async (req, res) => {
             },
         });
     } catch (error) {
+        if (error instanceof TrafficProviderError) {
+            return res.status(error.status).json({ success: false, error: error.message });
+        }
         console.error('Error analyzing traffic:', error);
-        const errorMessage = error instanceof Error ? error.message : 'Failed to analyze traffic';
-        return res.status(500).json({ success: false, error: errorMessage });
+        return res.status(500).json({ success: false, error: 'Traffic analysis failed. Please try again.' });
     }
 });
 

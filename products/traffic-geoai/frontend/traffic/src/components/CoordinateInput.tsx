@@ -15,8 +15,13 @@ interface CoordinateInputProps {
   /** Controlled tab: Area vs Driving route (parent drives map + stale-result clearing). */
   mode: 'radius' | 'route';
   onModeChange: (mode: 'radius' | 'route') => void;
-  /** Fires when Driving route is selected and destination fields parse to valid coordinates (for map preview). */
-  onDestinationPreviewChange?: (lat: number, lon: number) => void;
+  /** Updates the map preview as the destination fields change. */
+  onDestinationPreviewChange?: (destination: [number, number] | null) => void;
+}
+
+function validCoordinates(lat: number, lon: number) {
+  return Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+    Number.isFinite(lon) && Math.abs(lon) <= 180;
 }
 
 export function CoordinateInput({ 
@@ -54,9 +59,7 @@ export function CoordinateInput({
     if (mode !== 'route') return;
     const dLat = parseFloat(destLat);
     const dLon = parseFloat(destLon);
-    if (Number.isFinite(dLat) && Number.isFinite(dLon)) {
-      onDestinationPreviewChange?.(dLat, dLon);
-    }
+    onDestinationPreviewChange?.(validCoordinates(dLat, dLon) ? [dLat, dLon] : null);
   }, [mode, destLat, destLon, onDestinationPreviewChange]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -64,12 +67,12 @@ export function CoordinateInput({
     const latNum = parseFloat(lat);
     const lonNum = parseFloat(lon);
     
-    if (isNaN(latNum) || isNaN(lonNum)) return;
+    if (!validCoordinates(latNum, lonNum)) return;
     
     if (mode === 'route') {
       const dLat = parseFloat(destLat);
       const dLon = parseFloat(destLon);
-      if (isNaN(dLat) || isNaN(dLon)) return;
+      if (!validCoordinates(dLat, dLon)) return;
       onSubmit(latNum, lonNum, dLat, dLon);
     } else {
       onSubmit(latNum, lonNum, undefined, undefined, radius);
@@ -155,7 +158,7 @@ export function CoordinateInput({
             <div className="space-y-1.5">
               <Label htmlFor="latitude" className="text-xs">Latitude</Label>
               <Input
-                id="latitude" type="number" step="any"
+                id="latitude" type="number" step="any" min={-90} max={90} required
                 value={lat} onChange={(e) => setLat(e.target.value)}
                 placeholder="40.7128"
                 className="font-mono text-sm bg-secondary/50 border-border/60 h-10"
@@ -164,7 +167,7 @@ export function CoordinateInput({
             <div className="space-y-1.5">
               <Label htmlFor="longitude" className="text-xs">Longitude</Label>
               <Input
-                id="longitude" type="number" step="any"
+                id="longitude" type="number" step="any" min={-180} max={180} required
                 value={lon} onChange={(e) => setLon(e.target.value)}
                 placeholder="-74.006"
                 className="font-mono text-sm bg-secondary/50 border-border/60 h-10"
@@ -220,16 +223,18 @@ export function CoordinateInput({
               </Label>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
+                  <Label htmlFor="destination-latitude" className="text-xs">Latitude</Label>
                   <Input
-                    type="number" step="any"
+                    id="destination-latitude" type="number" step="any" min={-90} max={90} required
                     value={destLat} onChange={(e) => setDestLat(e.target.value)}
                     placeholder="Lat"
                     className="font-mono text-sm bg-secondary/50 border-border/60 h-10"
                   />
                 </div>
                 <div className="space-y-1.5">
+                  <Label htmlFor="destination-longitude" className="text-xs">Longitude</Label>
                   <Input
-                    type="number" step="any"
+                    id="destination-longitude" type="number" step="any" min={-180} max={180} required
                     value={destLon} onChange={(e) => setDestLon(e.target.value)}
                     placeholder="Lon"
                     className="font-mono text-sm bg-secondary/50 border-border/60 h-10"

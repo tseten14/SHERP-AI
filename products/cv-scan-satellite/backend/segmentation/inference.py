@@ -66,7 +66,7 @@ def load_model(model_path: str | Path, config: SegmentationConfig | None = None)
         in_channels=cfg.in_channels,
         classes=cfg.classes,
     )
-    checkpoint = torch.load(path, map_location=device, weights_only=False)
+    checkpoint = torch.load(path, map_location=device, weights_only=True)
     state_dict = checkpoint.get("model_state_dict", checkpoint)
     model.load_state_dict(state_dict)
     model.to(device)

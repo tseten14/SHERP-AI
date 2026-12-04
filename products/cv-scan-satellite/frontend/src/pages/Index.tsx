@@ -19,6 +19,8 @@ import {
 } from "@/lib/exportBuildingPoints";
 
 type DetectionMode = "streetview" | "satellite";
+const imageFormats = ["image/jpeg", "image/png", "image/webp"];
+const maxImageBytes = 25_000_000;
 const engineNames: Record<DetectionEngineId, string> = {
   smp: "SMP U-Net",
   sam3: "SAM 3",
@@ -43,12 +45,28 @@ const Index = () => {
   const [detectionMode, setDetectionMode] = useState<DetectionMode>("streetview");
   const [detectionEngine, setDetectionEngine] = useState<DetectionEngineId>("sam3");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const detectionInProgress = useRef(false);
   const lastInput = useRef<{ file: File; mode: DetectionMode; bounds?: MapScanBounds | null }>();
   const mapPanelRef = useRef<MapPanelHandle>(null);
   const [screenshotDrag, setScreenshotDrag] = useState(false);
 
   const runDetectionOnFile = useCallback(
     async (file: File, mode?: DetectionMode, scanMapBounds?: MapScanBounds | null) => {
+    if (detectionInProgress.current) return;
+    if (!imageFormats.includes(file.type)) {
+      setStatusMessage("Choose a JPEG, PNG or WebP image.");
+      return;
+    }
+    if (!file.size) {
+      setStatusMessage("The image file is empty. Choose another image.");
+      return;
+    }
+    if (file.size > maxImageBytes) {
+      setStatusMessage("The image exceeds 25 MB. Choose a smaller image.");
+      return;
+    }
+
+    detectionInProgress.current = true;
     const activeMode = mode ?? detectionMode;
     lastInput.current = { file, mode: activeMode, bounds: scanMapBounds };
     setDetectionMode(activeMode);
@@ -90,6 +108,7 @@ const Index = () => {
       setStatusMessage(msg);
       setDetectionResult(null);
     } finally {
+      detectionInProgress.current = false;
       setIsProcessing(false);
     }
   },
@@ -208,9 +227,8 @@ const Index = () => {
     const onDrop = (event: DragEvent) => {
       depth = 0;
       setScreenshotDrag(false);
-      const file = [...(event.dataTransfer?.files ?? [])].find((f) =>
-        f.type.startsWith("image/"),
-      );
+      const files = [...(event.dataTransfer?.files ?? [])];
+      const file = files.find((item) => imageFormats.includes(item.type)) ?? files[0];
       if (!file) return;
       event.preventDefault();
       if (!controlsLocked) void runDetectionOnFile(file);
@@ -349,7 +367,6 @@ const Index = () => {
               </div>
             )}
             <ScreenshotDock
-              onImage={(file) => void runDetectionOnFile(file)}
               isProcessing={controlsLocked}
               previewUrl={imageUrl}
               fileInputRef={fileInputRef}
@@ -525,7 +542,7 @@ function MapToolbar({
           id="facade-file-input"
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/*"
+          accept={imageFormats.join(",")}
           disabled={isProcessing}
           onChange={(e) => {
             const file = e.target.files?.[0];

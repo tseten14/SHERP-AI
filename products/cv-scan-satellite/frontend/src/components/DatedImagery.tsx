@@ -51,9 +51,15 @@ export function DatedImagery({ map }: { map: L.Map }) {
   useEffect(() => {
     const previousMax = map.options.maxZoom;
     const previousZoom = map.getZoom();
-    if (previousZoom > 9) map.setZoom(9, { animate: false });
+    const limitZoom = () => {
+      if (map.getZoom() > 9) map.setZoom(9, { animate: false });
+    };
+    // Leaflet can ignore a zoom change until an active zoom animation finishes.
+    map.on("zoomend", limitZoom);
+    limitZoom();
     map.setMaxZoom(9);
     return () => {
+      map.off("zoomend", limitZoom);
       map.setMaxZoom(previousMax ?? 21);
       map.setZoom(previousZoom, { animate: false });
     };

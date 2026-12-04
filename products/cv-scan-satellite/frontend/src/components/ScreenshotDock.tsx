@@ -1,29 +1,19 @@
-import { useCallback, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { ClipboardPaste, ImageIcon, Upload } from "lucide-react";
 
 type ScreenshotDockProps = {
-  onImage: (file: File) => void;
   isProcessing: boolean;
   previewUrl: string | null;
   fileInputRef: RefObject<HTMLInputElement | null>;
 };
 
-/** Small on-map target for drag-drop and click-to-upload; global paste is handled in Index. */
+/** On-map upload target. Index handles file selection, paste and drops. */
 export default function ScreenshotDock({
-  onImage,
   isProcessing,
   previewUrl,
   fileInputRef,
 }: ScreenshotDockProps) {
   const [dragOver, setDragOver] = useState(false);
-
-  const pickFile = useCallback(
-    (file: File | undefined) => {
-      if (!file || !file.type.startsWith("image/") || isProcessing) return;
-      onImage(file);
-    },
-    [onImage, isProcessing],
-  );
 
   return (
     <div
@@ -31,6 +21,7 @@ export default function ScreenshotDock({
       aria-label="Screenshot input"
     >
       <label
+        htmlFor="facade-file-input"
         className={`pointer-events-auto flex cursor-pointer flex-col gap-1.5 rounded-[var(--radius)] border border-dashed px-2.5 py-2 text-left shadow-md backdrop-blur-sm transition-colors ${
           dragOver
             ? "border-primary bg-primary/15"
@@ -45,22 +36,8 @@ export default function ScreenshotDock({
           setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          pickFile(e.dataTransfer.files[0]);
-        }}
+        onDrop={() => setDragOver(false)}
       >
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/*"
-          className="hidden"
-          disabled={isProcessing}
-          onChange={(e) => {
-            pickFile(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
         <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           <Upload className="h-3 w-3 shrink-0 text-primary" />
           Screenshot

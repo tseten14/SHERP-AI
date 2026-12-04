@@ -101,7 +101,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   ? "Driving Simulation"
                   : activePath === gaming
                     ? "World Simulation"
-                    : "Explore Map"}
+                    : activePath === estatePath
+                      ? "Real Estate"
+                      : "Explore Map"}
               </span>
             )}
             <div className="instrument-header-actions">
