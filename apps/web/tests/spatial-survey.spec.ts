@@ -44,7 +44,7 @@ test("simulated trajectory follows the signed speed and angular velocity", () =>
   expect(turn[1]).toBeCloseTo(-5 * Math.sin(1.2));
 });
 
-test("Explore measures map selections, switches footprints and opens a Navigate deep link", async ({
+test("Explore measures map selections and switches to the standalone driving simulation", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -92,12 +92,16 @@ test("Explore measures map selections, switches footprints and opens a Navigate 
   const opacity = page.getByRole("slider", { name: "Building opacity" });
   await opacity.press("Home");
   await expect(opacity).toHaveValue("0");
-  await page.getByRole("button", { name: "Navigate", exact: true }).click();
-  await expect(page).toHaveURL(/\/map\?mode=navigate$/);
-  await expect(
-    page.getByRole("heading", { name: "Plan a route", exact: true }),
-  ).toBeVisible();
-  await page.goBack();
+  await page.getByText("Workspaces", { exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Project workspace" })
+    .getByRole("link", { name: "Driving Simulation", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/maps\/realworld-simulation$/);
+  await page
+    .getByRole("navigation", { name: "Project workspace" })
+    .getByRole("link", { name: "Explore Map", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Ann Arbor", exact: true }),
   ).toBeVisible();

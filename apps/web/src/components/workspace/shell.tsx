@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, type ReactNode, useMemo, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import Navigation from "@/app/map/client";
 import Simulation from "@/app/maps/realworld-simulation/client";
 import GamingSimulation from "@/app/maps/gaming-simulation/client";
@@ -39,8 +39,6 @@ class PaneBoundary extends Component<
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const activePath = usePathname();
-  const params = useSearchParams();
-  const navigate = activePath === "/map" && params.get("mode") === "navigate";
   const current = companions.find((item) => item.href === activePath);
   const simulator = "/maps/realworld-simulation";
   const gaming = "/maps/gaming-simulation";
@@ -69,9 +67,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <span className="sherp-mark" aria-hidden="true" />
             SherpAI
           </a>
-          <WorkspaceSwitcher
-            active={navigate ? "/map?mode=navigate" : activePath}
-          />
+          <WorkspaceSwitcher active={activePath} />
           {current ? (
             <h1 className="instrument-title">{current.label}</h1>
           ) : (
@@ -80,9 +76,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 ? "Driving Simulation"
                 : activePath === gaming
                   ? "World Simulation"
-                  : navigate
-                    ? "Navigate"
-                    : "Explore Map"}
+                  : "Explore Map"}
             </span>
           )}
           <div className="instrument-header-actions">

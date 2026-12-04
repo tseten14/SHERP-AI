@@ -8,7 +8,6 @@ const geography = {
   title: "Geography",
   links: [
     { href: "/map", label: "Explore Map" },
-    { href: "/map?mode=navigate", label: "Navigate" },
     { href: "/maps/realworld-simulation", label: "Driving Simulation" },
     { href: "/maps/gaming-simulation", label: "World Simulation" },
   ],

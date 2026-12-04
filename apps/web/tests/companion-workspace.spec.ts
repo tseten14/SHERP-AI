@@ -120,14 +120,17 @@ test("browser history and workspace switching preserve the live map and its base
   await original?.dispose();
 });
 
-test("workspace links survive a pointer focus change before release", async ({
+test("driving simulation workspace link survives a pointer focus change", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/map");
   const summary = page.locator(".instrument-header summary");
   await summary.click();
-  const link = page.getByRole("link", { name: "Navigate", exact: true });
+  const link = page.getByRole("link", {
+    name: "Driving Simulation",
+    exact: true,
+  });
   const bounds = await link.boundingBox();
   expect(bounds).not.toBeNull();
   if (!bounds) throw new Error("Workspace menu link is missing");
@@ -145,6 +148,8 @@ test("workspace links survive a pointer focus change before release", async ({
       main.focus();
     });
   await page.mouse.up();
-  await expect(page).toHaveURL(/\/map\?mode=navigate$/);
-  await expect(page.getByText("Plan a route", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/maps\/realworld-simulation$/);
+  await expect(
+    page.getByRole("heading", { name: "Driving Simulation", exact: true }),
+  ).toBeVisible();
 });

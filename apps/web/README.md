@@ -18,13 +18,13 @@ Environment template: [.env.example](./.env.example). Copy values into ignored `
 
 ## Route → folder
 
-| User-facing path | Code |
-| --- | --- |
-| `/` | `src/app/page.tsx` |
-| `/work`, `/work/[slug]` | `src/app/work/` |
-| `/map` | `src/app/map/page.tsx` → `src/components/navigation/app.tsx` |
+| User-facing path             | Code                                                             |
+| ---------------------------- | ---------------------------------------------------------------- |
+| `/`                          | `src/app/page.tsx`                                               |
+| `/work`, `/work/[slug]`      | `src/app/work/`                                                  |
+| `/map`                       | `src/app/map/page.tsx` → `src/components/navigation/app.tsx`     |
 | `/maps/realworld-simulation` | `src/app/maps/realworld-simulation/` + `src/features/realworld/` |
-| `/tools/[tool]` | `src/app/tools/[tool]/page.tsx` |
+| `/tools/[tool]`              | `src/app/tools/[tool]/page.tsx`                                  |
 
 Full route table: [docs/CODEMAP.md](../../docs/CODEMAP.md).
 
@@ -51,14 +51,14 @@ src/
 
 The map is a client-heavy module under `src/components/navigation/`.
 
-| File / area | Responsibility |
-| --- | --- |
-| `app.tsx` | Main map shell (Explore and Navigate) |
-| `drive-model.ts` | Routed driving speed profiles and road geometry |
-| `routes.ts`, `app/api/map/route` | Valhalla directions |
-| `city-store.ts`, `app/api/map/city` | PostGIS or MBTiles inventory |
-| `game.tsx`, `city-sensor*.ts` | Game mode collection |
-| `car.ts`, `city-models.ts` | Vehicle GLB and instanced scenery |
+| File / area                         | Responsibility                                  |
+| ----------------------------------- | ----------------------------------------------- |
+| `app.tsx`                           | Explore Map shell                               |
+| `drive-model.ts`                    | Routed driving speed profiles and road geometry |
+| `routes.ts`, `app/api/map/route`    | Valhalla directions                             |
+| `city-store.ts`, `app/api/map/city` | PostGIS or MBTiles inventory                    |
+| `game.tsx`, `city-sensor*.ts`       | Game mode collection                            |
+| `car.ts`, `city-models.ts`          | Vehicle GLB and instanced scenery               |
 
 Architecture notes: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md), [docs/MAP.md](../../docs/MAP.md).
 

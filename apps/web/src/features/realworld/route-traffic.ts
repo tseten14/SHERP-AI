@@ -14,11 +14,11 @@ type Probe = {
   vehicle: PlayerProfile;
   toLocal: (at: Coord) => XY;
   actors: readonly MobileActor[];
-  space: Pick<FlightSpace, "contains" | "ground">;
+  space: Pick<FlightSpace, "blocked" | "contains" | "ground">;
   terrain: FlightSpace["ground"];
 };
 
-/** Return the route distance where the vehicle's swept path first crosses traffic. */
+/** Return the route distance where the vehicle's swept path first meets an obstacle. */
 export function routeTrafficBlocker({
   route,
   distance,
@@ -35,13 +35,11 @@ export function routeTrafficBlocker({
   const nearby = actors.filter(
     ({ x, z }) => Math.abs(x - pose.x) < range && Math.abs(z - pose.z) < range,
   );
-  if (!nearby.length) return Infinity;
-
-  const trafficSpace: FlightSpace = {
-    // The world handoff has its own guard. Only traffic can block this preview.
-    contains: () => true,
-    ground: space.ground,
+  const obstacleSpace: FlightSpace = {
+    ...space,
+    // Keep this probe local to nearby traffic while preserving mapped obstacles.
     blocked: (x, z, low, high, radius) =>
+      space.blocked(x, z, low, high, radius) ||
       intersectsTraffic(nearby, x, z, low, high, radius, terrain),
   };
   const length = route.offsets.at(-1)!;
@@ -55,7 +53,7 @@ export function routeTrafficBlocker({
     if (!space.contains(x, z)) break;
     const yaw = (point.bearing * Math.PI) / 180;
     trailer = followHitch(vehicle, prior, x, z, yaw, trailer);
-    if (!vehicleFits(trafficSpace, x, z, yaw, vehicle, trailer)) return d;
+    if (!vehicleFits(obstacleSpace, x, z, yaw, vehicle, trailer)) return d;
     prior = { x, z, yaw, y: prior.y };
   }
   return Infinity;

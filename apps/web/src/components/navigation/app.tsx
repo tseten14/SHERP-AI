@@ -4,8 +4,6 @@ import * as maplibregl from "maplibre-gl";
 import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
-import dynamic from "next/dynamic";
-import { useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace/context";
 import { SurveyPanel } from "./survey-panel";
 import { maxSurveyPoints, type SurveyMode } from "./survey";
@@ -49,13 +47,9 @@ import { CVVerification } from "./cv-verification";
 import { DetectionHUD, TripSummary } from "./detection-hud";
 import { RouteInset } from "./route-inset";
 import { Search } from "./search";
-const Optimization = dynamic(() =>
-  import("./optimization").then((m) => m.Optimization),
-);
 import { actors, initialLayers } from "./actors";
 import { PerceptionPanel } from "./perception-panel";
-type Mode =
-  "Explore" | "Route" | "Drive" | "Optimization" | "Autonomous";
+type Mode = "Explore" | "Drive" | "Autonomous";
 
 function resizeMap(map: CityMap) {
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -78,16 +72,19 @@ function TourStatus({ route, progress }: { route: Journey; progress: number }) {
 export default function NavigationApp() {
   const { activePath, setGeography } = useWorkspace();
   const active = activePath === "/map";
-  const navigate = useSearchParams().get("mode") === "navigate";
   const [surveyMode, setSurveyMode] = useState<SurveyMode>("Inspect");
   const [vertices, setVertices] = useState<Coord[]>([]);
   const [coordinate, setCoordinate] = useState<Coord | null>(null);
   const [buildingOpacity, setBuildingOpacity] = useState(100);
   const [terrain, setTerrain] = useState(false);
   function addVertex(at: Coord) {
-    setVertices(current => {
+    setVertices((current) => {
       const last = current.at(-1);
-      if (current.length >= maxSurveyPoints || (last?.[0] === at[0] && last[1] === at[1])) return current;
+      if (
+        current.length >= maxSurveyPoints ||
+        (last?.[0] === at[0] && last[1] === at[1])
+      )
+        return current;
       return [...current, at];
     });
   }
@@ -105,7 +102,7 @@ export default function NavigationApp() {
     car = useRef<VehicleLayer | null>(null);
   const [loadedStyle, setLoadedStyle] = useState<{ map: CityMap } | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
-    [mode, setMode] = useState<Mode>(navigate ? "Route" : "Explore"),
+    [mode, setMode] = useState<Mode>("Explore"),
     [style, setStyle] = useState("Streets"),
     [three, setThree] = useState(false),
     [panel, setPanel] = useState(true);
@@ -120,7 +117,6 @@ export default function NavigationApp() {
     [busy, setBusy] = useState(false);
   const [coordinateText, setCoordinateText] = useState("");
   const [tour, setTour] = useState<Journey | null>(null);
-  const [visited, setVisited] = useState({ optimization: false });
   const driving = mode === "Drive" || mode === "Autonomous";
   const route = driving && tour ? tour : routes[idx];
   const [vehicleSettings, setVehicleSettings] = useState(readVehicleSettings);
@@ -228,7 +224,9 @@ export default function NavigationApp() {
           layer === "city-trees-low" ||
           layer.endsWith("-low");
         const flatGroundLayer =
-          layer === "city-land" || layer === "city-wood" || layer === "city-parking";
+          layer === "city-land" ||
+          layer === "city-wood" ||
+          layer === "city-parking";
         const showGeometry = three
           ? hideLowIn3d
             ? false
@@ -246,8 +244,7 @@ export default function NavigationApp() {
       }
     ready.setFilter("buildings", driving ? null : outsideLocalBuildings);
     // Explore 3D uses the local inventory only; OSM extrusions overlap at the city bbox edge.
-    const showGlobalBuildings =
-      visibleCity.buildings && three && driving;
+    const showGlobalBuildings = visibleCity.buildings && three && driving;
     ready.setLayoutProperty(
       "buildings",
       "visibility",
@@ -270,10 +267,26 @@ export default function NavigationApp() {
         !three && visibleCity.buildings ? "visible" : "none",
       );
     }
-    ready.setPaintProperty("building-footprints", "fill-opacity", buildingOpacity / 100);
-    ready.setPaintProperty("city-building-footprints", "fill-opacity", buildingOpacity / 100);
-    ready.setPaintProperty("city-buildings", "fill-extrusion-opacity", extrusionOpacity);
-    ready.setPaintProperty("buildings", "fill-extrusion-vertical-gradient", false);
+    ready.setPaintProperty(
+      "building-footprints",
+      "fill-opacity",
+      buildingOpacity / 100,
+    );
+    ready.setPaintProperty(
+      "city-building-footprints",
+      "fill-opacity",
+      buildingOpacity / 100,
+    );
+    ready.setPaintProperty(
+      "city-buildings",
+      "fill-extrusion-opacity",
+      extrusionOpacity,
+    );
+    ready.setPaintProperty(
+      "buildings",
+      "fill-extrusion-vertical-gradient",
+      false,
+    );
     ready.setPaintProperty(
       "city-buildings",
       "fill-extrusion-vertical-gradient",
@@ -308,12 +321,20 @@ export default function NavigationApp() {
       if (ready.getTerrain()) ready.setTerrain(null);
       return;
     }
-    if (!ready.getSource("elevation-dem")) ready.addSource("elevation-dem", {
-      type: "raster-dem", encoding: "terrarium", tileSize: 256, minzoom: 8, maxzoom: 15,
-      tiles: [window.location.origin + "/api/realworld/tiles/dem/{z}/{x}/{y}"],
-      attribution: "Elevation: <a href='https://registry.opendata.aws/terrain-tiles/'>Terrain Tiles on AWS</a>",
-    });
-    ready.setTerrain({source:"elevation-dem", exaggeration:1});
+    if (!ready.getSource("elevation-dem"))
+      ready.addSource("elevation-dem", {
+        type: "raster-dem",
+        encoding: "terrarium",
+        tileSize: 256,
+        minzoom: 8,
+        maxzoom: 15,
+        tiles: [
+          window.location.origin + "/api/realworld/tiles/dem/{z}/{x}/{y}",
+        ],
+        attribution:
+          "Elevation: <a href='https://registry.opendata.aws/terrain-tiles/'>Terrain Tiles on AWS</a>",
+      });
+    ready.setTerrain({ source: "elevation-dem", exaggeration: 1 });
   }, [ready, terrain, mode]);
   const [carReady, setCarReady] = useState(false);
   useEffect(() => {
@@ -367,23 +388,12 @@ export default function NavigationApp() {
   function choose(p: Place) {
     selected.current = p.at;
     setCoordinate(p.at);
-    if (mode === "Route") {
-      stopRoute();
-      (target === "Origin" ? setOrigin : setDest)(p);
-    }
     map.current?.flyTo({ center: p.at, zoom: 16, duration: 650 });
   }
   const canInspect = useEffectEvent(() => mode === "Explore");
   const click = useEffectEvent((at: Coord, name: string) => {
     selected.current = at;
     setInspect(name);
-    if (mode === "Route") {
-      stopRoute();
-      (target === "Origin" ? setOrigin : setDest)({
-        at,
-        name: name || at.map((x) => x.toFixed(4)).join(", "),
-      });
-    }
   });
   useEffect(() => {
     if (!host.current) return;
@@ -533,7 +543,7 @@ export default function NavigationApp() {
     update(
       m,
       "path",
-      route && mode !== "Optimization"
+      route && mode !== "Explore"
         ? featureCollection([lineString(route.points)])
         : empty,
     );
@@ -542,7 +552,7 @@ export default function NavigationApp() {
       "ends",
       driving && tour
         ? featureCollection([point(tour.points[0])])
-        : mode === "Route" || driving
+        : driving
           ? featureCollection([point(origin.at), point(dest.at)])
           : empty,
     );
@@ -612,10 +622,7 @@ export default function NavigationApp() {
         ? headingStep
         : Math.max(-headingCap, Math.min(headingCap, headingStep)));
     const ease = snap ? 1 : 1 - Math.exp(-dt / chaseCamera.framingDampingMs);
-    const targetPitch =
-      camera === "Top-down"
-        ? 0
-        : (framing?.pitch ?? pitch);
+    const targetPitch = camera === "Top-down" ? 0 : (framing?.pitch ?? pitch);
     const targetZoom = framing?.zoom ?? zoom;
     const targetLead =
       m.getCanvas().clientHeight *
@@ -829,10 +836,7 @@ export default function NavigationApp() {
   ]);
 
   const views = useRef<Partial<Record<Mode, maplibregl.JumpToOptions>>>({});
-  const lastNavigation = useRef<Mode>("Route");
   function switchMode(next: Mode) {
-    if (["Drive", "Autonomous", "Route", "Optimization"].includes(mode))
-      lastNavigation.current = mode;
     const current = map.current;
     if (current)
       views.current[mode] = {
@@ -846,8 +850,6 @@ export default function NavigationApp() {
     setMode(next);
     setSurveyMode("Inspect");
     setObject(null);
-    if (next === "Optimization")
-      setVisited((v) => ({ ...v, optimization: true }));
     setPanel(true);
     const m = map.current;
     m?.setPadding({ top: 0, bottom: 0, right: 0, left: 0 });
@@ -894,15 +896,7 @@ export default function NavigationApp() {
       }
     }
   }
-  const primary = mode === "Explore" ? "Explore" : "Navigate";
-  const syncMode = useEffectEvent(() => {
-    if (!active) return;
-    if (navigate && primary !== "Navigate") switchMode(lastNavigation.current);
-    if (!navigate && primary !== "Explore") switchMode("Explore");
-  });
-  useEffect(() => {
-    syncMode();
-  }, [active, navigate]);
+  const primary = "Explore";
 
   function resetDrive() {
     completedStops.current.clear();
@@ -962,19 +956,12 @@ export default function NavigationApp() {
       <header className="nav-bar">
         <h1>Map</h1>
         <nav aria-label="Map modes">
-          {(["Explore", "Navigate"] as const).map((x) => (
+          {(["Explore"] as const).map((x) => (
             <button
               key={x}
               aria-pressed={primary === x}
               onClick={() => {
-                if (primary === x) {
-                  setPanel(true);
-                  return;
-                }
-                const url = new URL(window.location.href);
-                if (x === "Navigate") url.searchParams.set("mode", "navigate");
-                else url.searchParams.delete("mode");
-                window.history.pushState(null, "", url);
+                setPanel(true);
               }}
             >
               {x}
@@ -1002,213 +989,23 @@ export default function NavigationApp() {
           className="nav-panel"
           style={panel ? undefined : { display: "none" }}
         >
-          {mode === "Optimization" && (
-            <button onClick={() => switchMode("Route")}>Back to route</button>
-          )}
           <h2 id="map-inspector-title">
-            {mode === "Explore"
-              ? "Ann Arbor"
-              : mode === "Route"
-                ? "Plan a route"
-                : driving
-                  ? "On route"
-                  : mode}
+            {mode === "Explore" ? "Ann Arbor" : driving ? "On route" : mode}
           </h2>
           {mode === "Explore" && (
             <Search label="Find a place" onPick={choose} />
           )}
-          {(mode === "Explore" || mode === "Route") && (
-            <>
-              {mode === "Route" && (
-                <>
-                  <div className="endpoint-picker">
-                    {(
-                      [
-                        ["Origin", origin],
-                        ["Destination", dest],
-                      ] as const
-                    ).map(([key, place]) => (
-                      <button
-                        key={key}
-                        aria-pressed={target === key}
-                        onClick={() => setTarget(key)}
-                      >
-                        <small>{key === "Origin" ? "From" : "To"}</small>
-                        {place.name}
-                      </button>
-                    ))}
-                  </div>
-                  <small>Search, choose a shortcut or click the map.</small>
-                </>
-              )}
-              {mode === "Route" && (
-                <>
-                  <Search label="Find endpoint" onPick={choose} />
-                  <form
-                    className="nav-coordinate-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const fields = coordinateText
-                        .split(",")
-                        .map((s) => s.trim());
-                      const [lat, lon] = fields.map(Number);
-                      if (
-                        fields.length !== 2 ||
-                        fields.some((value) => !value) ||
-                        !(
-                          lat >= 42.1 &&
-                          lat <= 42.45 &&
-                          lon >= -83.95 &&
-                          lon <= -83.5
-                        )
-                      ) {
-                        setMessage(
-                          "Enter Ann Arbor latitude and longitude, separated by a comma.",
-                        );
-                        return;
-                      }
-                      choose({
-                        name: lat.toFixed(5) + ", " + lon.toFixed(5),
-                        at: [lon, lat],
-                      });
-                      setCoordinateText("");
-                    }}
-                  >
-                    <label>
-                      Coordinates
-                      <input
-                        value={coordinateText}
-                        onChange={(e) => setCoordinateText(e.target.value)}
-                        placeholder="Latitude, longitude"
-                        required
-                      />
-                    </label>
-                    <button>Set {target.toLowerCase()}</button>
-                  </form>
-                </>
-              )}
-              <details>
-                <summary>Campus shortcuts</summary>
-                <div className="nav-shortcuts">
-                  {places.map((p) => (
-                    <button key={p.name} onClick={() => choose(p)}>
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              </details>
-            </>
-          )}
-          {mode === "Route" && (
-            <>
-              <button
-                onClick={() => {
-                  stopRoute();
-                  setOrigin(dest);
-                  setDest(origin);
-                }}
-              >
-                Swap endpoints
-              </button>
-              <label>
-                Travel mode
-                <select
-                  value={cost}
-                  onChange={(e) => {
-                    stopRoute();
-                    setCost(e.target.value);
-                  }}
-                >
-                  <option value="auto">Driving</option>
-                  <option value="pedestrian">Walking</option>
-                  <option value="bicycle">Cycling</option>
-                </select>
-              </label>
-              {cost === "auto" && (
-                <label>
-                  Vehicle
-                  <select
-                    value={vehicle}
-                    onChange={(e) => {
-                      stopRoute();
-                      setVehicle(e.target.value as "car" | "truck");
-                    }}
-                  >
-                    <option value="car">Car</option>
-                    <option value="truck">Truck</option>
-                  </select>
-                </label>
-              )}
-              <button
-                className="nav-primary"
-                disabled={busy || !ready}
-                onClick={calculate}
-              >
-                {busy ? "Calculating…" : "Calculate route"}
-              </button>
-              {route && (
-                <>
-                  <label>
-                    Route options
-                    <select
-                      value={idx}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        setIdx(n);
-                        fit(routes[n]);
-                        fraction.current = 0;
-                        setProgress(0);
-                      }}
-                    >
-                      {routes.map((r, i) => (
-                        <option key={i} value={i}>
-                          {i + 1} · {r.km.toFixed(2)} km ·{" "}
-                          {Math.ceil(r.seconds / 60)} min
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    className="nav-primary"
-                    onClick={() => {
-                      startDrive(null, startPerception);
-                    }}
-                  >
-                    Start 3D Navigation
+          {mode === "Explore" && (
+            <details>
+              <summary>Campus shortcuts</summary>
+              <div className="nav-shortcuts">
+                {places.map((p) => (
+                  <button key={p.name} onClick={() => choose(p)}>
+                    {p.name}
                   </button>
-                  <label className="inline-control">
-                    <input
-                      type="checkbox"
-                      checked={startPerception}
-                      onChange={(e) => setStartPerception(e.target.checked)}
-                    />
-                    Start with synthetic perception
-                  </label>
-                  <button onClick={() => switchMode("Optimization")}>
-                    Add stops &amp; optimize
-                  </button>
-                  <details>
-                    <summary>Turn-by-turn directions</summary>
-                    <ol>
-                      {route.turns.map((t, i) => (
-                        <li key={i}>{t.instruction}</li>
-                      ))}
-                    </ol>
-                  </details>
-                </>
-              )}
-            </>
-          )}
-          {visited.optimization && (
-            <div className="nav-tool" hidden={mode !== "Optimization"}>
-              <Optimization
-                key={[...origin.at, ...dest.at].join(",")}
-                origin={origin}
-                destination={dest}
-                map={mode === "Optimization" ? ready : null}
-                drive={(r) => startDrive(r, false)}
-              />
-            </div>
+                ))}
+              </div>
+            </details>
           )}
           {(mode === "Drive" || mode === "Autonomous") && route && (
             <>
@@ -1339,7 +1136,7 @@ export default function NavigationApp() {
               )}
               <button
                 onClick={() => {
-                  switchMode(tour ? "Optimization" : "Route");
+                  switchMode("Explore");
                   fit(route);
                 }}
               >
@@ -1364,9 +1161,24 @@ export default function NavigationApp() {
           )}
           {mode === "Explore" && (
             <>
-              <SurveyPanel map={ready} coordinate={coordinate} vertices={vertices} mode={surveyMode}
-                changeMode={setSurveyMode} add={addVertex} undo={() => setVertices(v => v.slice(0,-1))} clear={() => setVertices([])} />
-              <CityLayers visible={visibleCity} change={setVisibleCity} opacity={buildingOpacity} onOpacity={setBuildingOpacity} terrain={terrain} onTerrain={setTerrain} />
+              <SurveyPanel
+                map={ready}
+                coordinate={coordinate}
+                vertices={vertices}
+                mode={surveyMode}
+                changeMode={setSurveyMode}
+                add={addVertex}
+                undo={() => setVertices((v) => v.slice(0, -1))}
+                clear={() => setVertices([])}
+              />
+              <CityLayers
+                visible={visibleCity}
+                change={setVisibleCity}
+                opacity={buildingOpacity}
+                onOpacity={setBuildingOpacity}
+                terrain={terrain}
+                onTerrain={setTerrain}
+              />
             </>
           )}
           {object && (

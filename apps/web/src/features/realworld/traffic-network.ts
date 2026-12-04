@@ -11,7 +11,11 @@ import {
   type Lane,
   type TurnRule,
 } from "./ambient-lanes";
-import { bodyDistanceSq, bodySeparation, type MobileObstacle } from "./mobility-contact";
+import {
+  bodyDistanceSq,
+  bodySeparation,
+  type MobileObstacle,
+} from "./mobility-contact";
 import type { XY } from "./geo";
 import type { Collider, ParkingArea, Road } from "./geometry";
 import { Physics } from "./physics";
@@ -110,6 +114,19 @@ type Agent = {
 };
 type Signal = ContextPoint;
 export type TrafficDensity = 0 | 1 | 2;
+
+export function canRecycleEndedActor(
+  actor: Pick<Agent, "stall" | "endedAt" | "shuttle" | "x" | "z">,
+  elapsed: number,
+  ego?: MobileObstacle,
+) {
+  return (
+    !actor.stall &&
+    actor.endedAt !== undefined &&
+    elapsed - actor.endedAt > (actor.shuttle ? 8 : 3) &&
+    (!ego || Math.hypot(actor.x - ego.x, actor.z - ego.z) > 32)
+  );
+}
 
 export type TrafficLayout = {
   edges: Edge[];
@@ -1057,7 +1074,9 @@ export class TrafficNetwork {
     }
     // Only seed newly admitted geometry. Repeatedly streaming the same street
     // must not spawn another set behind the actors that already moved along it.
-    const sharedEdges = this.signature ? undefined : new Set(old.edges.map(match));
+    const sharedEdges = this.signature
+      ? undefined
+      : new Set(old.edges.map(match));
     const limits = this.limits;
     let cars = this.actors.filter((a) => a.edge.drive).length;
     let walkers = this.actors.length - cars;
@@ -1205,14 +1224,20 @@ export class TrafficNetwork {
   private vehicleBody(actor: Agent, x = actor.x, z = actor.z): MobileObstacle {
     const radius = fleet[actor.model ?? "sedan"][1] / 2;
     return {
-      x, z, radius, yaw: actor.yaw,
+      x,
+      z,
+      radius,
+      yaw: actor.yaw,
       halfSegment: Math.max(0, this.halfLength(actor) - radius),
       deck: edgeDeck(actor.edge, x, z, this.ground),
     };
   }
 
   private vehicleConflict(
-    actor: Agent, priorX: number, priorZ: number, yaw: number,
+    actor: Agent,
+    priorX: number,
+    priorZ: number,
+    yaw: number,
     nearby: readonly Agent[],
   ) {
     const reach = this.halfLength(actor) + 7.7;
@@ -1220,9 +1245,12 @@ export class TrafficNetwork {
     let previous: MobileObstacle | undefined;
     for (const other of nearby) {
       if (
-        other === actor || !other.edge.drive ||
-        Math.abs(actor.x - other.x) > reach || Math.abs(actor.z - other.z) > reach
-      ) continue;
+        other === actor ||
+        !other.edge.drive ||
+        Math.abs(actor.x - other.x) > reach ||
+        Math.abs(actor.z - other.z) > reach
+      )
+        continue;
       current ??= this.vehicleBody(actor);
       const body = this.vehicleBody(other);
       if (Math.abs(current.deck - body.deck) > 2) continue;
@@ -1231,8 +1259,7 @@ export class TrafficNetwork {
       previous ??= { ...current, x: priorX, z: priorZ };
       // An actor can appear already overlapping after a scene handoff. Allow
       // motions that increase separation so the vehicles can move apart.
-      if (separation < bodySeparation(previous, body, 0.35) - 1e-6)
-        return true;
+      if (separation < bodySeparation(previous, body, 0.35) - 1e-6) return true;
     }
     return false;
   }
@@ -1333,19 +1360,21 @@ export class TrafficNetwork {
         else grid.set(k, [a]);
       }
     const neighborhoods = new Map<number, Agent[]>();
-    const localActors = grid && this.actors.map((actor) => {
-      const cell = gridId(actor.x, actor.z);
-      const cached = neighborhoods.get(cell);
-      if (cached) return cached;
-      const nearby: Agent[] = [];
-      for (const dx of [-40, 0, 40])
-        for (const dz of [-40, 0, 40]) {
-          const group = grid.get(gridId(actor.x + dx, actor.z + dz));
-          if (group) nearby.push(...group);
-        }
-      neighborhoods.set(cell, nearby);
-      return nearby;
-    });
+    const localActors =
+      grid &&
+      this.actors.map((actor) => {
+        const cell = gridId(actor.x, actor.z);
+        const cached = neighborhoods.get(cell);
+        if (cached) return cached;
+        const nearby: Agent[] = [];
+        for (const dx of [-40, 0, 40])
+          for (const dz of [-40, 0, 40]) {
+            const group = grid.get(gridId(actor.x + dx, actor.z + dz));
+            if (group) nearby.push(...group);
+          }
+        neighborhoods.set(cell, nearby);
+        return nearby;
+      });
     const targets = this.actors.map((actor, i) => {
       const e = actor.edge;
       if (actor.parked) return 0;
@@ -1373,10 +1402,12 @@ export class TrafficNetwork {
         const red =
           e.signal && signalAspect(this.elapsed, e.dx, e.dz) !== "green";
         const stop = e.stop && actor.stopServed !== e;
-        const yielding = this.junctions.has(e.to) &&
-          remaining <= Math.max(17, (actor.speed * actor.speed) / 7 + half + 4) &&
+        const yielding =
+          this.junctions.has(e.to) &&
+          remaining <=
+            Math.max(17, (actor.speed * actor.speed) / 7 + half + 4) &&
           this.reservations.get(e.to)?.id !== actor.id;
-        if (stop || remaining > half + 0.25 && (red || yielding)) {
+        if (stop || (remaining > half + 0.25 && (red || yielding))) {
           // Leave room for the tail of a vehicle turning across this approach.
           const setback = yielding && !stop ? 4 : 1;
           clearance = Math.min(clearance, remaining - half - setback);
@@ -1405,7 +1436,8 @@ export class TrafficNetwork {
             edgeDeck(e, actor.x, actor.z, this.ground) -
               edgeDeck(other.edge, other.x, other.z, this.ground),
           ) > 2
-        ) continue;
+        )
+          continue;
         if (e.drive) {
           const crossing =
             other.edge.crossing && (other.crossingCommitted || other.along > 1);
@@ -1550,13 +1582,19 @@ export class TrafficNetwork {
         priorAlong = actor.along,
         priorX = actor.x,
         priorZ = actor.z;
-      const priorRoad = priorEdge.drive ? {
-        laneGoal: actor.laneGoal, laneIndex: actor.laneIndex,
-        laneOffset: actor.laneOffset, indicator: actor.indicator,
-        planned: actor.planned, stopServed: actor.stopServed,
-        stopSeconds: actor.stopSeconds, crossingCommitted: actor.crossingCommitted,
-        endedAt: actor.endedAt,
-      } : undefined;
+      const priorRoad = priorEdge.drive
+        ? {
+            laneGoal: actor.laneGoal,
+            laneIndex: actor.laneIndex,
+            laneOffset: actor.laneOffset,
+            indicator: actor.indicator,
+            planned: actor.planned,
+            stopServed: actor.stopServed,
+            stopSeconds: actor.stopSeconds,
+            crossingCommitted: actor.crossingCommitted,
+            endedAt: actor.endedAt,
+          }
+        : undefined;
       actor.along += actor.speed * dt;
       if (actor.edge.crossing && actor.along > 0.5)
         actor.crossingCommitted = true;
@@ -1676,9 +1714,17 @@ export class TrafficNetwork {
         Math.cos(goal - actor.yaw),
       );
       let turn = delta * (1 - Math.exp(-7 * dt));
-      if (priorRoad && moved > 0.0001 &&
-          this.vehicleConflict(actor, priorX, priorZ, actor.yaw + turn,
-            localActors?.[i] ?? this.actors)) {
+      if (
+        priorRoad &&
+        moved > 0.0001 &&
+        this.vehicleConflict(
+          actor,
+          priorX,
+          priorZ,
+          actor.yaw + turn,
+          localActors?.[i] ?? this.actors,
+        )
+      ) {
         Object.assign(actor, priorRoad);
         if (actor.shuttle && priorShuttleIndex !== undefined)
           actor.shuttle.index = priorShuttleIndex;
@@ -1726,12 +1772,7 @@ export class TrafficNetwork {
     // the nearby observer, with new identities and a checked gap in their lane.
     for (let i = this.actors.length - 1; i >= 0; i--) {
       const a = this.actors[i];
-      if (
-        !a.stall &&
-        a.endedAt !== undefined &&
-        this.elapsed - a.endedAt > (a.shuttle ? 8 : 3)
-      )
-        this.actors.splice(i, 1);
+      if (canRecycleEndedActor(a, this.elapsed, ego)) this.actors.splice(i, 1);
     }
     let cars =
         this.limits.cars -

@@ -9,13 +9,7 @@ import {
   type PlayerChoice,
   type PlayerClass,
 } from "./player-vehicle";
-import {
-  annArbor,
-  clamp,
-  frame,
-  type Coord,
-  type XY,
-} from "./geo";
+import { annArbor, clamp, frame, type Coord, type XY } from "./geo";
 import { intersectsTraffic } from "./mobility-contact";
 import type { FlightSpace } from "./flight";
 import {
@@ -35,7 +29,11 @@ import { SceneView, type Layers, type Quality } from "./render";
 import { clipRoute, nextWindow } from "./streaming";
 import { leadStopScenario } from "./traffic-scenario";
 import { routeProfile } from "./route-profile";
-import { routeTrafficAdvance, routeTrafficBlocker, trafficBraking } from "./route-traffic";
+import {
+  routeTrafficAdvance,
+  routeTrafficBlocker,
+  trafficBraking,
+} from "./route-traffic";
 import { surfaceAt } from "./terrain";
 import type { TransitSnapshot } from "./transit-observations";
 import type { Population } from "./population";
@@ -163,10 +161,13 @@ export class Explorer {
   }
   private readonly fallbackMotion = (time: number) => ({
     progress: this.duration ? clamp(time / this.duration, 0, 1) : 0,
-    speed: this.duration ? (this.journey?.offsets.at(-1) ?? 0) / this.duration : 0,
+    speed: this.duration
+      ? (this.journey?.offsets.at(-1) ?? 0) / this.duration
+      : 0,
   });
   private progressAt(time: number) {
-    return (this.traffic?.at ?? this.profile?.at ?? this.fallbackMotion)(time).progress;
+    return (this.traffic?.at ?? this.profile?.at ?? this.fallbackMotion)(time)
+      .progress;
   }
   private rate = 1;
   private playing = false;
@@ -243,8 +244,7 @@ export class Explorer {
         }
       },
       zoom: (delta) => {
-        if (this.perspective !== "Free orbit")
-          return false;
+        if (this.perspective !== "Free orbit") return false;
         this.distance = clamp(
           this.distance * Math.exp(delta * 0.0014),
           16,
@@ -666,7 +666,10 @@ export class Explorer {
       z: this.pose.z,
       yaw: this.pose.yaw,
       deck: this.pose.y - this.floor(this.pose.x, this.pose.z),
-      halfSegment: Math.max(0, (this.player.bodyLength - this.player.width) / 2),
+      halfSegment: Math.max(
+        0,
+        (this.player.bodyLength - this.player.width) / 2,
+      ),
       radius: this.player.width / 2,
     });
     this.previous = { ...this.pose };
@@ -693,20 +696,28 @@ export class Explorer {
       this.trafficBlocker = routeTrafficBlocker({
         route,
         distance: at(this.routeClock).progress * length,
-        lookAhead: 10 + speed * (0.2 + 0.066 * this.rate) +
+        lookAhead:
+          10 +
+          speed * (0.2 + 0.066 * this.rate) +
           (speed * speed) / (2 * trafficBraking(this.player)),
         pose: this.pose,
         trailerYaw: this.trailerYaw,
         vehicle: this.player,
         toLocal: this.local.toLocal,
         actors: this.view.trafficActors,
-        space: this.driveSpace,
+        space: this.mappedDriveSpace,
         terrain: this.floor,
       });
     }
     const step = routeTrafficAdvance({
-      at, length, clock: this.routeClock, deadline, blocker: this.trafficBlocker,
-      speed: this.speed, dt: routeDt, recovering: this.recoveringFromTraffic,
+      at,
+      length,
+      clock: this.routeClock,
+      deadline,
+      blocker: this.trafficBlocker,
+      speed: this.speed,
+      dt: routeDt,
+      recovering: this.recoveringFromTraffic,
       vehicle: this.player,
     });
     this.yieldingToTraffic = step.yielding;
@@ -764,18 +775,13 @@ export class Explorer {
     this.routeClock = step.clock;
     const priorSpeed = this.speed;
     this.speed = step.speed;
-    this.routedAcceleration = clamp(
-      (this.speed - priorSpeed) / routeDt,
-      -8,
-      5,
-    );
+    this.routedAcceleration = clamp((this.speed - priorSpeed) / routeDt, -8, 5);
     const distance = Math.hypot(x - this.pose.x, z - this.pose.z);
     this.routedSteer =
       distance > 0.001
         ? clamp(
             Math.atan(
-              (this.player.wheelbase *
-                angle(this.pose.yaw, r.bearing * rad)) /
+              (this.player.wheelbase * angle(this.pose.yaw, r.bearing * rad)) /
                 distance,
             ),
             -0.53,
@@ -798,13 +804,8 @@ export class Explorer {
           : 0;
     this.pose = {
       x,
-      y: rideSurface(
-        x,
-        z,
-        r.bearing * rad,
-        this.driveSpace.ground,
-        this.player,
-      ).height,
+      y: rideSurface(x, z, r.bearing * rad, this.driveSpace.ground, this.player)
+        .height,
       z,
       yaw: r.bearing * rad,
     };
@@ -1002,8 +1003,12 @@ export class Explorer {
         gear: gearLabel(this.player, this.speed),
         gradePercent: 100 * Math.tan(vehicle.rotation.x),
         surface: contact.surface,
-        speedLimitKmh: contact.speedLimit ? contact.speedLimit * 3.6 : undefined,
-        trailerAngle: this.player.trailer ? angle(shownTrailer, yaw) / rad : null,
+        speedLimitKmh: contact.speedLimit
+          ? contact.speedLimit * 3.6
+          : undefined,
+        trailerAngle: this.player.trailer
+          ? angle(shownTrailer, yaw) / rad
+          : null,
         asset: this.view.playerModel.status,
       },
       capture: this.view.captureStatus,
@@ -1011,7 +1016,7 @@ export class Explorer {
       at: this.local.toGeo(x, z),
       x,
       z,
-      heading: ((yaw / rad) % 360 + 360) % 360,
+      heading: (((yaw / rad) % 360) + 360) % 360,
       kmh: this.paused ? 0 : Math.abs(this.speed) * 3.6,
       agl: Math.max(0, y - this.floor(x, z)),
       distanceM: this.distanceM,
