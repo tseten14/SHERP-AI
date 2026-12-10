@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Feature, FeatureCollection, LineString, MultiLineString, Position } from "geojson";
+import type { FeatureCollection, MultiLineString, Position } from "geojson";
 import { apiFetch } from "../lib/apiClient";
 
 export interface CityProgress {
@@ -29,33 +29,6 @@ async function readLayer<T>(path: string, signal: AbortSignal): Promise<T | null
   }
 }
 
-export function cityOutline(boundary: FeatureCollection | null): Feature<LineString> | null {
-  let outline: Position[] | undefined;
-  let largestArea = 0;
-  for (const { geometry } of boundary?.features ?? []) {
-    const polygons = geometry?.type === "Polygon" ? [geometry.coordinates]
-      : geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
-    for (const [exterior] of polygons) {
-      if (!exterior || exterior.length < 4) continue;
-      const [originX, originY] = exterior[0];
-      let twiceArea = 0;
-      for (let i = 1; i < exterior.length; i++) {
-        const [x1, y1] = exterior[i - 1];
-        const [x2, y2] = exterior[i];
-        twiceArea += (x1 - originX) * (y2 - originY) - (x2 - originX) * (y1 - originY);
-      }
-      const area = Math.abs(twiceArea);
-      if (area > largestArea) {
-        largestArea = area;
-        outline = exterior;
-      }
-    }
-  }
-  return outline ? {
-    type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: outline },
-  } : null;
-}
-
 export function sharedGridLines(grid: FeatureCollection): MultiLineString {
   const seen = new Set<string>();
   const coordinates: Position[][] = [];
@@ -76,19 +49,11 @@ export function sharedGridLines(grid: FeatureCollection): MultiLineString {
 }
 
 export function useCityLayers() {
-  const [boundary, setBoundary] = useState<Feature<LineString> | null>(null);
   const [grid, setGrid] = useState<CityGrid | null>(null);
   const [progress, setProgress] = useState<CityProgress | null>(null);
   const [showGrid, setShowGrid] = useState(true);
   const [refreshToken, setRefreshToken] = useState(0);
   const refresh = useCallback(() => setRefreshToken((value) => value + 1), []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void readLayer<FeatureCollection>(import.meta.env.BASE_URL + "city-boundary.geojson", controller.signal)
-      .then((value) => { if (!controller.signal.aborted) setBoundary(cityOutline(value)); });
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -117,5 +82,5 @@ export function useCityLayers() {
     return () => { window.clearInterval(timer); controller.abort(); };
   }, [showGrid, refreshToken]);
 
-  return { boundary, grid, progress, refresh, showGrid, setShowGrid };
+  return { grid, progress, refresh, showGrid, setShowGrid };
 }

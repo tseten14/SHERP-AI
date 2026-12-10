@@ -1,5 +1,5 @@
 /** In plain language: Checks App boot behavior, including regressions that should not return after a change. */
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AREAS } from "./areas";
@@ -8,13 +8,14 @@ const viewportGate = vi.hoisted(() => ({ reported: false }));
 
 vi.mock("./components/FootprintMap", () => ({
   default: (props: {
+    showConfirmed: boolean;
     onViewportChange?: (bbox: [number, number, number, number], zoom: number) => void;
   }) => {
     if (!viewportGate.reported) {
       viewportGate.reported = true;
       props.onViewportChange?.([-83.9, 42.15, -83.7, 42.35], 13);
     }
-    return <div data-testid="map" />;
+    return <div data-testid="map" data-show-confirmed={props.showConfirmed} />;
   },
 }));
 vi.mock("./agent/AgentPanel", () => ({ default: () => null }));
@@ -83,6 +84,8 @@ describe("workspace boot", () => {
       expect(urls.some((url) => url.includes("/detections/summary?status=pending"))).toBe(true);
     });
     const urls = urlsOf(fetchMock);
+    expect(screen.getByTestId("map")).toHaveAttribute("data-show-confirmed", "true");
+    expect(urls.some((url) => url.includes("city-boundary.geojson"))).toBe(false);
     expect(urls.some((url) => /\/detection-stats(\?|$)/.test(url) && !url.includes("light=1"))).toBe(false);
     expect(urls.some((url) => url.includes("/grid-review/with-buildings"))).toBe(false);
     const confirmed = urls.filter((url) => url.includes("/detections?") && url.includes("status=confirmed"));

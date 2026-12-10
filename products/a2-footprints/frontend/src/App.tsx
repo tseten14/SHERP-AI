@@ -27,8 +27,10 @@
  *   `LayersExportPanel` (+ nested `GridReviewPanel`).
  * - Agent: `AgentPanel` (right column) + `useAgentActions` / `useAgentChat`.
  * - Child map: `FootprintMap` + `MapChrome` overlays; presentational props only.
- * - Routes: `/:areaSlug/review` and its documentation, database and ArcGIS
- *   resource pages share this workspace. AreaApp renders the confirmed map separately.
+ * - Routes (relative to this area): `/:areaSlug` workspace · `/:areaSlug/docs` ·
+ *   `/:areaSlug/database` (lazy). App is never unmounted by the router while
+ *   navigating between these three for the *same* area (see main.tsx) — only a
+ *   different `areaSlug` (a different `key`) remounts it.
  * - APIs: `detectionsApi`, `scanApi`, `gridReviewApi`, etc. → review API :8001.
  *
  * MAJOR AREAS (for non-technical readers)
@@ -142,8 +144,13 @@ function rememberScope(plan: LayerPlan, ref: { current: BBox | null }) {
  * Documentation/Database page for this area.
  */
 export default function App({ area }: { area: AreaConfig }) {
-  // The resource URLs share the same review workspace so browser Back can
-  // return to an in-progress review.
+  // Routing: the URL is the source of truth for which view is showing, so Docs
+  // and Database are shareable links and browser back/forward work. App itself
+  // is never unmounted by the router while navigating between these for the
+  // SAME area (see main.tsx / AreaApp.tsx), so an in-progress review queue
+  // survives a trip to Docs and back. Paths are area-relative — `/docs` alone
+  // is a separate, bookmark-compatible top-level route (main.tsx) that renders
+  // DocumentationPage directly, not through App.
   const location = useLocation();
   const navigate = useNavigate();
   const cityLayers = useCityLayers();
@@ -206,7 +213,7 @@ export default function App({ area }: { area: AreaConfig }) {
   const [confirmed, setConfirmed] = useState<FeatureCollection | null>(null);
   /** Bumped when confirmed GeoJSON is re-fetched so FootprintMap reloads that layer. */
   const [confirmedVersion, setConfirmedVersion] = useState(0);
-  const [showConfirmed, setShowConfirmed] = useState(false);
+  const [showConfirmed, setShowConfirmed] = useState(true);
   /**
    * Viewport the confirmed layer is currently scoped to, or `null` for the whole
    * island. Once the island holds more confirmed buildings than
@@ -1502,7 +1509,7 @@ export default function App({ area }: { area: AreaConfig }) {
             areaSlug={area.slug}
             onClose={() => navigate(`/${area.slug}`)}
             onDownloadAgain={() => {
-              navigate(`/${area.slug}/review`);
+              navigate(`/${area.slug}`);
               setSidebarMode("layers");
             }}
           />
@@ -1760,7 +1767,6 @@ export default function App({ area }: { area: AreaConfig }) {
           showGridDone={showBatchScanDone}
           gridDone={batchScanDoneFc}
           splitPoints={splitPoints}
-          cityBoundary={cityLayers.boundary}
           cityGrid={cityLayers.showGrid ? cityLayers.grid : null}
           showGridWithBuildings={showGridWithBuildings}
           gridWithBuildings={gridWithBuildings}
