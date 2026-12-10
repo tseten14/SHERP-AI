@@ -38,8 +38,6 @@ export default function Home() {
             <span className="inventory-scale">500 m</span>
           </div>
           <figcaption>
-            <span className="inventory-key">Roads</span>
-            <span className="inventory-key tree">Street trees</span>
             <a href="/map-licenses/credits.html">
               © OpenStreetMap · City of Ann Arbor
             </a>
