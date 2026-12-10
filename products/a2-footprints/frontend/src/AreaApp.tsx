@@ -4,20 +4,22 @@ import { AREAS, DEFAULT_AREA } from "./areas";
 import { setApiArea } from "./lib/apiClient";
 
 const App = lazy(() => import("./App"));
+const ConfirmedBuildingsMap = lazy(() => import("./components/ConfirmedBuildingsMap"));
 
 export default function AreaApp() {
   const { pathname } = useLocation();
   const area = AREAS[DEFAULT_AREA];
   const base = "/" + area.slug;
-  if (pathname !== base && !pathname.startsWith(base + "/")) {
-    const suffix = ["/docs", "/database", "/arcgis"].includes(pathname) ? pathname : "";
-    return <Navigate to={base + suffix} replace />;
+  const isMap = pathname === base || pathname === base + "/";
+  const resources = ["/docs", "/database", "/arcgis"];
+  if (!isMap && !["/review", ...resources].some((suffix) => pathname === base + suffix)) {
+    return <Navigate to={resources.includes(pathname) ? base + pathname : base} replace />;
   }
   document.title = area.label;
   setApiArea(area.slug);
   return (
     <Suspense fallback={<p className="docs-loading">Loading workspace…</p>}>
-      <App area={area} />
+      {isMap ? <ConfirmedBuildingsMap area={area} /> : <App area={area} />}
     </Suspense>
   );
 }

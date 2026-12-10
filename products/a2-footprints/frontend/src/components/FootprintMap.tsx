@@ -304,7 +304,7 @@ interface Props {
   /** Initial zoom level for `center`. */
   zoom?: number;
   /** Toggle Phase-3 candidate polygons. */
-  showCandidates: boolean;
+  showCandidates?: boolean;
   /** Toggle unscanned / remaining coverage overlay. */
   showCoverageRemaining?: boolean;
   /** Toggle MS footprints that lack a confirmed overlap. */
@@ -314,14 +314,14 @@ interface Props {
   /** Toggle amber overlay of land cells with ≥1 confirmed buildings (scan targets). */
   showGridWithBuildings?: boolean;
   /** Toggle latest live-scan detection results. */
-  showScan: boolean;
+  showScan?: boolean;
   /** Hand-painted roofs awaiting approval (separate from CV scan queue). */
   showPaintApproval?: boolean;
   /** Pinpoints that have not been segmented yet. */
   paintLaterPoints?: { id: number; lat: number; lng: number; status: string }[];
   /** Toggle persisted confirmed building layer. */
   showConfirmed: boolean;
-  candidates: FeatureCollection | null;
+  candidates?: FeatureCollection | null;
   /** Island area not yet covered by scans. */
   coverageRemaining?: FeatureCollection | null;
   /** MS footprints with no confirmed detection overlap. */
@@ -340,10 +340,10 @@ interface Props {
   gridDone?: FeatureCollection | null;
   /** Land cells that already have confirmed buildings (scan targets). */
   gridWithBuildings?: FeatureCollection | null;
-  scanResults: FeatureCollection | null;
+  scanResults?: FeatureCollection | null;
   confirmed: FeatureCollection | null;
-  scanCenter: [number, number];
-  scanRadius: number;
+  scanCenter?: [number, number];
+  scanRadius?: number;
   /** Extra squares placed in Multiple scans mode (single mode uses scanCenter only). */
   plannedCircles?: { id: number; center: [number, number]; radius: number }[];
   /** Square currently being scanned in multi mode. */
@@ -361,26 +361,26 @@ interface Props {
   /** Preview polygon from Paint mode (not yet saved). */
   paintPreview?: Feature | null;
   /** Bump to force the candidate GeoJSON layer to remount and restyle. */
-  candidatesVersion: number;
+  candidatesVersion?: number;
   /** Bump to force scan results layer remount after new scan. */
-  scanVersion: number;
+  scanVersion?: number;
   /** Bump to force confirmed layer remount after DB updates. */
   confirmedVersion: number;
   /** Selected candidate id (string) for highlight outline. */
-  selectedId: string | null;
+  selectedId?: string | null;
   /** Detection ids selected for merge (shift-click). */
-  mergeSelectedIds: number[];
+  mergeSelectedIds?: number[];
   /** Detection id under keyboard review (white focus outline). */
-  focusedDetectionId: number | null;
-  flyTarget: [number, number] | null;
-  flyVersion: number;
+  focusedDetectionId?: number | null;
+  flyTarget?: [number, number] | null;
+  flyVersion?: number;
   /** Optional section bounds for Grid Review (takes precedence over flyTarget when set). */
   fitBoundsTarget?: [[number, number], [number, number]] | null;
   fitBoundsVersion?: number;
-  onSelectCandidate: (props: Record<string, unknown>) => void;
-  onSelectDetection: (props: Record<string, unknown>, opts?: { shiftKey?: boolean }) => void;
-  onSelectConfirmed: (props: Record<string, unknown>, opts?: { shiftKey?: boolean }) => void;
-  onScanCenter: (lat: number, lng: number) => void;
+  onSelectCandidate?: (props: Record<string, unknown>) => void;
+  onSelectDetection?: (props: Record<string, unknown>, opts?: { shiftKey?: boolean }) => void;
+  onSelectConfirmed?: (props: Record<string, unknown>, opts?: { shiftKey?: boolean }) => void;
+  onScanCenter?: (lat: number, lng: number) => void;
   /**
    * Alt+drag circle lasso finished — ids intersecting the circle.
    * mode=replace clears prior merge selection; mode=add unions with it (Shift held).
@@ -455,6 +455,7 @@ function ViewportWatcher({
 
 /** Stable default so the style memo below is not invalidated every render. */
 const EMPTY_STATUS: Record<number, "confirmed" | "rejected"> = {};
+const EMPTY_SELECTION: number[] = [];
 
 /** Rejected detections stay in the layer but are drawn away entirely. */
 const HIDDEN_STYLE: PathOptions = {
@@ -470,17 +471,17 @@ const HIDDEN_STYLE: PathOptions = {
  * @returns Full-height Leaflet MapContainer tree.
  */
 function FootprintMap({
-  showCandidates,
+  showCandidates = false,
   showCoverageRemaining = false,
   showMsMiss = false,
   showGridDone = false,
   showGridWithBuildings = false,
   showGridReview = false,
-  showScan,
+  showScan = false,
   showPaintApproval = false,
   paintLaterPoints = [],
   showConfirmed,
-  candidates,
+  candidates = null,
   coverageRemaining = null,
   msMiss = null,
   gridDone = null,
@@ -492,7 +493,7 @@ function FootprintMap({
   gridReviewStyleKey = 0,
   gridActiveCellId = null,
   onSelectGridSection,
-  scanResults,
+  scanResults = null,
   confirmed,
   scanCenter,
   scanRadius,
@@ -504,14 +505,14 @@ function FootprintMap({
   multiPoints = [],
   paintClick = null,
   paintPreview = null,
-  candidatesVersion,
-  scanVersion,
+  candidatesVersion = 0,
+  scanVersion = 0,
   confirmedVersion,
-  selectedId,
-  mergeSelectedIds,
-  focusedDetectionId,
-  flyTarget,
-  flyVersion,
+  selectedId = null,
+  mergeSelectedIds = EMPTY_SELECTION,
+  focusedDetectionId = null,
+  flyTarget = null,
+  flyVersion = 0,
   fitBoundsTarget = null,
   fitBoundsVersion = 0,
   onSelectCandidate,
@@ -547,7 +548,7 @@ function FootprintMap({
   const onEachCandidate = (feature: Feature<Geometry>, layer: Layer) => {
     layer.on("click", (e) => {
       e.originalEvent?.stopPropagation(); // don't also move the scan circle
-      onSelectCandidate((feature.properties ?? {}) as Record<string, unknown>);
+      onSelectCandidate?.((feature.properties ?? {}) as Record<string, unknown>);
     });
   };
 
@@ -598,10 +599,10 @@ function FootprintMap({
     // stopping only the native event does not stop that second dispatch.
     DomEvent.stopPropagation(e);
     if (gridSelectEnabled) {
-      onScanCenter(e.latlng.lat, e.latlng.lng);
+      onScanCenter?.(e.latlng.lat, e.latlng.lng);
       return;
     }
-    onSelectDetection(props, { shiftKey: Boolean(e.originalEvent?.shiftKey) });
+    onSelectDetection?.(props, { shiftKey: Boolean(e.originalEvent?.shiftKey) });
   };
 
   /** Click on a confirmed building polygon (supports shift-merge). */
@@ -609,10 +610,10 @@ function FootprintMap({
     if (e.originalEvent?.altKey) return;
     DomEvent.stopPropagation(e);
     if (gridSelectEnabled) {
-      onScanCenter(e.latlng.lat, e.latlng.lng);
+      onScanCenter?.(e.latlng.lat, e.latlng.lng);
       return;
     }
-    onSelectConfirmed((feature.properties ?? {}) as Record<string, unknown>, {
+    onSelectConfirmed?.((feature.properties ?? {}) as Record<string, unknown>, {
       shiftKey: Boolean(e.originalEvent?.shiftKey),
     });
   };
@@ -729,7 +730,7 @@ function FootprintMap({
       style={{ height: "100%", width: "100%" }}
     >
       <WorkspaceLocation />
-      <MapClick onClick={onScanCenter} />
+      {onScanCenter && <MapClick onClick={onScanCenter} />}
       <AttributionControl position="bottomleft" prefix={false} />
       <ZoomControl position="bottomright" />
       {onCursorPosition && <CursorReporter onPosition={onCursorPosition}/>}
@@ -753,7 +754,7 @@ function FootprintMap({
       />
       <MapScale />
 
-      {!hidePlacementCircle && (
+      {!hidePlacementCircle && scanCenter && scanRadius != null && (
         <Rectangle
           bounds={squareBounds(scanCenter, scanRadius)}
           pathOptions={{ color: SCAN_COLOR, weight: 2, dashArray: "6 6", fillOpacity: 0.05 }}
@@ -926,7 +927,7 @@ function FootprintMap({
           styleKey={mergeKey}
           styleTouchIds={confirmedStyleTouchIds}
           style={confirmedStyle}
-          onFeatureClick={onConfirmedClick}
+          onFeatureClick={onSelectConfirmed || gridSelectEnabled ? onConfirmedClick : undefined}
           pane="review-buildings"
           paneZIndex={645}
         />
