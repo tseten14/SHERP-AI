@@ -1643,6 +1643,13 @@ def paint(body: PaintIn) -> dict:
     return _paint_sync(body)
 
 
+def _require_paintable_point(lat: float, lng: float):
+    city = city_geometry.boundary(areas.current_area().boundary_path)
+    if not city.covers(city_geometry.Point(lng, lat)):
+        raise HTTPException(422, "Point must be inside Ann Arbor city limits.")
+    return city
+
+
 def _paint_sync(body: PaintIn) -> dict:
     """Click-to-segment: SAM 3 on a small crop around the click; return the matching polygon.
 
@@ -1652,8 +1659,7 @@ def _paint_sync(body: PaintIn) -> dict:
         raise HTTPException(400, "center must be [lat, lng]")
     lat, lng = body.center
     radius = max(25.0, min(float(body.radius_m or 55), 120.0))
-    if not city_geometry.boundary(areas.current_area().boundary_path).covers(city_geometry.Point(lng, lat)):
-        raise HTTPException(422, "Point must be inside Ann Arbor city limits.")
+    city = _require_paintable_point(lat, lng)
     (west, south, east, north), (w, h) = city_geometry.imagery_window(_circle_bbox(lat, lng, radius))
     try:
         img = fetch_scan_image((west, south, east, north), (w, h))
@@ -1679,7 +1685,7 @@ def _paint_sync(body: PaintIn) -> dict:
             500, api_security.upstream_detail("paint failed.", str(e))
         ) from e
 
-    features = list(city_geometry.clip_features(fc.get("features") or [], city_geometry.boundary(areas.current_area().boundary_path)))
+    features = list(city_geometry.clip_features(fc.get("features") or [], city))
     picked = _best_feature_at_click(features, lat, lng)
     if picked is None:
         raise HTTPException(
@@ -3043,13 +3049,14 @@ class PaintLaterResultIn(BaseModel):
     error: str | None = None
 
 
-def _paint_later_public(row) -> dict:
+def _paint_later_public(row, city) -> dict:
     """Fields the browser is allowed to see. Reviewer names are not stored here."""
     return {
         "id": row["id"],
         "lat": row["lat"],
         "lng": row["lng"],
         "cell_id": row["cell_id"],
+        "outside_city": not city.covers(city_geometry.Point(row["lng"], row["lat"])),
         "status": row["status"],
         "error": row["error"],
         "detection_id": row["detection_id"],
@@ -3063,6 +3070,7 @@ def paint_later_list(include_done: bool = False) -> dict:
     Reading the list does not start SAM. ``queued`` still needs a run, ``failed``
     can be retried, and ``done`` already has a pending detection_id.
     """
+    city = city_geometry.boundary(areas.current_area().boundary_path)
     con = _con()
     try:
         rows = con.execute(
@@ -3072,7 +3080,7 @@ def paint_later_list(include_done: bool = False) -> dict:
         ).fetchall()
     finally:
         con.close()
-    return {"points": [_paint_later_public(r) for r in rows]}
+    return {"points": [_paint_later_public(row, city) for row in rows]}
 
 
 @app.post("/api/paint-later", dependencies=PROTECTED)
@@ -3087,6 +3095,7 @@ def paint_later_add(body: PaintLaterIn) -> dict:
     import grid_cells as gc
 
     area = areas.current_area()
+    city = _require_paintable_point(body.lat, body.lng)
     cell_id = gc.cell_id_at(
         body.lng, body.lat,
         aoi=area.bbox, cell_m=area.grid_review_cell_m, overlap=area.grid_review_overlap,
@@ -3101,7 +3110,7 @@ def paint_later_add(body: PaintLaterIn) -> dict:
         con.commit()
     finally:
         con.close()
-    return _paint_later_public(row)
+    return _paint_later_public(row, city)
 
 
 @app.post("/api/paint-later/{point_id}/save", dependencies=PROTECTED)
@@ -3114,7 +3123,7 @@ def paint_later_save(
     try:
         with con.transaction():
             point = con.execute(
-                "SELECT detection_id FROM paint_later_point WHERE id = %s FOR UPDATE",
+                "SELECT lat, lng, detection_id FROM paint_later_point WHERE id = %s FOR UPDATE",
                 (point_id,),
             ).fetchone()
             if point is None:
@@ -3125,6 +3134,7 @@ def paint_later_save(
                     (point["detection_id"],),
                 ).fetchone()
                 return scan_store.detection_feature(row)
+            _require_paintable_point(point["lat"], point["lng"])
             feature = scan_store.insert_manual_detection(
                 con, body.geometry, model="paint", status="pending", actor=actor,
             )
@@ -3168,6 +3178,7 @@ def paint_later_result(point_id: int, body: PaintLaterResultIn) -> dict:
     if (body.detection_id is not None) == bool(body.error):
         raise HTTPException(400, "Provide exactly one of detection_id or error")
     status = "done" if body.detection_id is not None and not body.error else "failed"
+    city = city_geometry.boundary(areas.current_area().boundary_path)
     con = scan_store.connect()
     try:
         row = con.execute(
@@ -3182,7 +3193,7 @@ def paint_later_result(point_id: int, body: PaintLaterResultIn) -> dict:
         con.close()
     if row is None:
         raise HTTPException(409, "Pin is already done or no longer exists; refresh the queue")
-    return _paint_later_public(row)
+    return _paint_later_public(row, city)
 
 
 @app.post("/api/frame/rebuild", dependencies=PROTECTED)

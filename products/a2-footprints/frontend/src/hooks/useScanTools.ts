@@ -41,6 +41,7 @@ import {
   deletePaintLater,
   fetchPaintLater,
   finishPaintLater,
+  isOutsidePaintArea,
   savePaintLater,
   type PaintLaterPoint,
 } from "../lib/paintLaterApi";
@@ -368,7 +369,7 @@ export function useScanTools(deps: UseScanToolsDeps) {
   }, []);
 
   /**
-   * Segment every queued or failed pinpoint and save each roof as pending.
+   * Segment each in-city queued or failed pin and save its roof as pending.
    *
    * Pending, with model "paint", is what the "Manually added structures for
    * approval" layer draws. reveal:false keeps this from also turning on the
@@ -376,7 +377,7 @@ export function useScanTools(deps: UseScanToolsDeps) {
    * written here; accepting a footprint later uses the normal confirm action.
    */
   const runPaintLater = useCallback(async () => {
-    const waiting = paintLaterPoints.filter((point) => point.status !== "done");
+    const waiting = paintLaterPoints.filter((point) => point.status !== "done" && !isOutsidePaintArea(point));
     if (paintingRef.current || scanningRef.current || depsRef.current.mergingRef.current || waiting.length === 0) return;
     if (pinLoadPending.current) for (const point of waiting) changedPins.current.add(point.id);
     paintingRef.current = true;

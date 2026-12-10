@@ -21,7 +21,7 @@ import {
   SCAN_RADIUS_MIN,
 } from "../../config";
 import { humanizeApiError } from "../../lib/apiClient";
-import type { PaintLaterPoint } from "../../lib/paintLaterApi";
+import { isOutsidePaintArea, type PaintLaterPoint } from "../../lib/paintLaterApi";
 import type { MapTool, PlannedCircle, PlannedPoint } from "../../types";
 import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
@@ -144,6 +144,8 @@ export default function ScanToolsPanel({
   // Collapse any leftover libpq / Supabase multi-IP dumps (also applied at the
   // API boundary — display-time is the last line of defense for stale state).
   const displayScanMsg = scanMsg ? humanizeApiError(scanMsg) : null;
+  const queuedPaints = paintLaterPoints.filter((point) => point.status !== "done");
+  const runnablePaints = queuedPaints.filter((point) => !isOutsidePaintArea(point)).length;
 
   function onRailKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     const delta = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1
@@ -211,9 +213,11 @@ export default function ScanToolsPanel({
             ? "Click roofs, then Run to save each as unconfirmed."
             : mapTool === "paint"
               ? "Click a missed roof to add it to Confirmed buildings."
-              : multiMode
-                ? "Place squares A, B, C… — scans run one at a time."
-                : "Place a square, set size, then Scan or Erase."}
+              : mapTool === "paintlater"
+                ? "Click missing roofs inside Ann Arbor city limits, then run the queue to send them for approval."
+                : multiMode
+                  ? "Place squares A, B, C… — scans run one at a time."
+                  : "Place a square, set size, then Scan or Erase."}
       </p>
       {mapTool === "click" ? null : mapTool === "circle" ? (
         <div className="hint" style={{ margin: "0 0 8px" }}>
@@ -365,13 +369,17 @@ export default function ScanToolsPanel({
         </>
       ) : mapTool === "paintlater" ? (
         <>
-          {paintLaterPoints.filter((point) => point.status !== "done").length > 0 && (
+          {queuedPaints.length > 0 && (
             <ul className="circle-list">
-              {paintLaterPoints.filter((point) => point.status !== "done").map((point, i) => (
+              {queuedPaints.map((point, i) => (
                 <li key={point.id}>
                   <span>
                     {String.fromCharCode(65 + (i % 26))} · {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
-                    {point.status === "failed" ? " · failed" : ""}
+                    {isOutsidePaintArea(point) ? (
+                      <><br />Outside Ann Arbor city limits</>
+                    ) : point.status === "failed" ? (
+                      <><br />{point.error ? humanizeApiError(point.error) : "Paint failed. Run the queue to retry."}</>
+                    ) : null}
                   </span>
                   <button
                     type="button"
@@ -387,23 +395,24 @@ export default function ScanToolsPanel({
               ))}
             </ul>
           )}
-          <div className="hint" style={{ margin: "0 0 8px" }}>
-            {paintLaterPoints.filter((point) => point.status !== "done").length === 0
-              ? "Click a missing roof. Nothing is painted until you run the queue."
-              : `${paintLaterPoints.filter((point) => point.status !== "done").length} pinned. You can still mark the cell green, yellow, or light blue.`}
-          </div>
+          {queuedPaints.length > 0 && (
+            <div className="hint" style={{ margin: "0 0 8px" }}>
+              {runnablePaints} ready to run
+              {runnablePaints < queuedPaints.length ? ` · ${queuedPaints.length - runnablePaints} outside city limits` : ""}
+            </div>
+          )}
           <div className="btn-row">
             <button
               type="button"
               className="btn btn-paint"
-              disabled={paintLaterPoints.every((point) => point.status === "done") || painting}
+              disabled={runnablePaints === 0 || painting || scanning || merging}
               onClick={runPaintLater}
             >
               {painting ? "Running…" : "Run queued paints"}
             </button>
           </div>
           {paintMsg && (
-            <div className="hint" style={{ margin: "8px 0 0" }}>{paintMsg}</div>
+            <div className="hint" role="status" style={{ margin: "8px 0 0" }}>{paintMsg}</div>
           )}
         </>
       ) : mapTool === "paint" ? (

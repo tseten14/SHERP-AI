@@ -13,7 +13,8 @@ vi.mock("../lib/detectionsApi", () => ({
   paintAt: vi.fn(),
   saveManualDetection: vi.fn(),
 }));
-vi.mock("../lib/paintLaterApi", () => ({
+vi.mock("../lib/paintLaterApi", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../lib/paintLaterApi")>(),
   fetchPaintLater: vi.fn(async () => []),
   addPaintLater: vi.fn(),
   deletePaintLater: vi.fn(),
@@ -84,6 +85,26 @@ describe("useScanTools", () => {
     expect(result.current.paintLaterPoints).toEqual([pin]);
     expect(result.current.paintMsg).toContain("retry safely");
     expect(finishPaintLater).not.toHaveBeenCalled();
+  });
+
+  it("keeps outside-city pins visible and only retries a failed in-city roof", async () => {
+    const outside = { ...pin, id: 2, outside_city: true };
+    const legacy = {
+      ...pin, id: 3, status: "failed" as const, error: "Point must be inside Ann Arbor city limits.",
+    };
+    vi.mocked(fetchPaintLater).mockResolvedValue([
+      outside, legacy, { ...pin, status: "failed", error: "Segmentation unavailable" },
+    ]);
+    vi.mocked(paintAt).mockResolvedValue({ ok: true, feature: roof, candidates: 1 });
+    vi.mocked(savePaintLater).mockResolvedValue({ ok: true, feature: roof });
+
+    const { result } = renderHook(() => useScanTools(deps()));
+    await act(async () => {});
+    await act(async () => { await result.current.runPaintLater(); });
+
+    expect(paintAt).toHaveBeenCalledOnce();
+    expect(savePaintLater).toHaveBeenCalledExactlyOnceWith(pin.id, roof.geometry);
+    expect(result.current.paintLaterPoints).toEqual([outside, legacy]);
   });
 
   it("shows a queue load error instead of pretending no pins exist", async () => {

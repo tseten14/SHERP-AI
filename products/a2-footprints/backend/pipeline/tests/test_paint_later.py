@@ -129,3 +129,31 @@ def test_concurrent_reviewers_save_one_roof(con, client):
 @pytest.mark.parametrize("lat,lng", [(91, 0), (0, 181), (-91, 0)])
 def test_pin_rejects_invalid_coordinates(client, lat, lng):
     assert client.post("/api/paint-later", json={"lat": lat, "lng": lng}).status_code == 422
+
+
+def test_pin_uses_the_same_city_boundary_as_paint(con, client):
+    outside = client.post("/api/paint-later", json={"lat": 42.28380, "lng": -83.80567})
+    assert outside.status_code == 422
+    assert "inside Ann Arbor city limits" in outside.json()["detail"]
+    assert con.execute("SELECT COUNT(*) n FROM paint_later_point").fetchone()["n"] == 0
+
+    on_boundary = client.post("/api/paint-later", json={"lat": 42.25, "lng": -83.8})
+    assert on_boundary.status_code == 200
+    assert on_boundary.json()["outside_city"] is False
+
+
+def test_legacy_outside_city_pin_remains_visible_without_accepting_a_save(con, client):
+    point = con.execute(
+        "INSERT INTO paint_later_point(lat, lng) VALUES (42.28380, -83.80567) RETURNING id"
+    ).fetchone()
+    con.commit()
+
+    listed = client.get("/api/paint-later").json()["points"]
+    assert listed[0]["id"] == point["id"]
+    assert listed[0]["outside_city"] is True
+    saved = client.post(
+        f"/api/paint-later/{point['id']}/save", json={"geometry": square_poly(-83.80567, 42.28380)}
+    )
+    assert saved.status_code == 422
+    assert con.execute("SELECT COUNT(*) n FROM detection").fetchone()["n"] == 0
+    assert client.get("/api/paint-later").json()["points"][0]["id"] == point["id"]
