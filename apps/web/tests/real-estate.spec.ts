@@ -364,6 +364,54 @@ test("workspace supports discovery, 3D, parcels, favorites, comparison, tours an
   expect(mapErrors).toEqual([]);
 });
 
+test("browser history restores the browsing mode and clears a property route", async ({
+  page,
+}) => {
+  await page.route("**/api/map/route?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const points = ["from", "to"].map((key) =>
+      parameters.get(key)!.split(",").map(Number),
+    );
+    return route.fulfill({
+      json: { routes: [{ points, km: 0.3, seconds: 233 }] },
+    });
+  });
+  await page.goto("/maps/real-estate");
+  const map = page.getByRole("group", { name: "Map mode" });
+  const overhead = map.getByRole("button", { name: "2D", exact: true });
+  const property = map.getByRole("button", { name: "Property", exact: true });
+  await overhead.click();
+  await page
+    .getByRole("searchbox", { name: "Address or property name" })
+    .fill("QA Arbor");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .locator(".re-open-record")
+    .filter({ hasText: "111 QA ARBOR ST" })
+    .click();
+
+  const panel = page.getByRole("region", { name: "Selected property" });
+  const routeStatus = panel.getByText(/0.3 km · 4 min by the mapped network/);
+  await expect(property).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Nearby" }).click();
+  await panel.locator(".re-nearby button").first().click();
+  await expect(routeStatus).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/real-estate$/);
+  await expect(panel).toHaveCount(0);
+  await expect(overhead).toHaveAttribute("aria-pressed", "true");
+  await expect(property).toBeDisabled();
+
+  await page.goForward();
+  await expect(
+    panel.getByRole("heading", { name: "111 QA ARBOR ST" }),
+  ).toBeVisible();
+  await expect(property).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Nearby" }).click();
+  await expect(routeStatus).toHaveCount(0);
+});
+
 test("property workspace stays usable at phone width and passes automated accessibility checks", async ({
   page,
 }) => {

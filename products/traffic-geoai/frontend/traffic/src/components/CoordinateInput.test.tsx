@@ -7,7 +7,7 @@ vi.mock("@/components/ui/slider", () => ({ Slider: () => null }));
 test("submits only when the origin lies within geographic bounds", () => {
   const onSubmit = vi.fn();
   render(<CoordinateInput mode="radius" isLoading={false} onModeChange={() => {}} onSubmit={onSubmit} />);
-  const latitude = screen.getByRole("spinbutton", { name: "Latitude", exact: true });
+  const latitude = screen.getByRole("spinbutton", { name: "Latitude" });
   const submit = screen.getByRole("button", { name: "Analyze Traffic" });
 
   fireEvent.change(latitude, { target: { value: "95" } });

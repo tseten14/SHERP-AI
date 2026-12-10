@@ -40,18 +40,19 @@ export function registrationOpen() {
 
 function databaseFile() {
   if (process.env.SHERPAI_ACCOUNTS_DB) return process.env.SHERPAI_ACCOUNTS_DB;
+  // Resolve the local database on the running host, outside the build output.
   const candidates = [
-    resolve(process.cwd(), ".local-db"),
-    resolve(process.cwd(), "../../.local-db"),
+    resolve(/*turbopackIgnore: true*/ process.cwd(), ".local-db"),
+    resolve(/*turbopackIgnore: true*/ process.cwd(), "../../.local-db"),
   ];
   const directory =
     candidates.find(
       (dir) =>
-        existsSync(join(dir, "postgres")) || existsSync(join(dir, "socket")),
+        existsSync(/*turbopackIgnore: true*/ join(dir, "postgres")) ||
+        existsSync(/*turbopackIgnore: true*/ join(dir, "socket")),
     ) ??
-    candidates.find((dir) => existsSync(dir)) ??
+    candidates.find((dir) => existsSync(/*turbopackIgnore: true*/ dir)) ??
     candidates[1];
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
   return join(directory, "studio-accounts.sqlite");
 }
 
@@ -87,8 +88,11 @@ async function openAccounts() {
 
 async function prepare() {
   const file = databaseFile();
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  closeSync(openSync(file, "a", 0o600));
+  mkdirSync(/*turbopackIgnore: true*/ dirname(file), {
+    recursive: true,
+    mode: 0o700,
+  });
+  closeSync(openSync(/*turbopackIgnore: true*/ file, "a", 0o600));
   const database = new DatabaseSync(file, { timeout: 5000 });
   database.exec(`
     PRAGMA journal_mode = WAL;

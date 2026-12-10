@@ -22,13 +22,17 @@ export function surveyGeometry(vertices: Coord[], mode: SurveyMode) {
   let boundary: ReturnType<typeof polygon> | null = null;
   if (vertices.length > 1) features.push(lineString(vertices));
   if (mode === "Area" && vertices.length >= 3) {
-    const shape = polygon([[...vertices, vertices[0]]]);
+    const first = vertices[0];
+    const last = vertices[vertices.length - 1];
+    const closed =
+      vertices.length >= 4 && first[0] === last[0] && first[1] === last[1];
+    const shape = polygon([closed ? vertices : [...vertices, first]]);
     const surface = area(shape);
     invalid = kinks(shape).features.length > 0 || surface < 0.0001;
     if (!invalid) {
       boundary = shape;
       squareMetres = surface;
-      metres += distance(vertices[vertices.length - 1], vertices[0]);
+      metres += distance(last, first);
       features.push(shape);
     }
   }

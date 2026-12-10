@@ -1,5 +1,12 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import type { Feature, LineString } from "geojson";
 import type { CameraOptions } from "maplibre-gl";
 import EstateMap, { type View } from "./map";
@@ -284,26 +291,52 @@ export default function RealEstate({ active }: { active: boolean }) {
   const [status, setStatus] = useState(""),
     [ready, setReady] = useState(false);
   const previous = useRef<CameraOptions | null>(null),
+    browsingView = useRef<Exclude<View, "Property">>("3D"),
     routeAbort = useRef<AbortController | null>(null);
   const incoming = useRef(false);
+  function selectProperty(id: string | null) {
+    routeAbort.current?.abort();
+    routeAbort.current = null;
+    setRoute(null);
+    setRouteText("");
+    setDetailError("");
+    setDetail(id ? (stored[id] ?? null) : null);
+    setSelected(id);
+    setView(id ? "Property" : browsingView.current);
+    if (!id && previous.current) {
+      setCommand({ action: "return", camera: previous.current });
+      previous.current = null;
+    }
+  }
+  const readAddress = useEffectEvent(() => {
+    const initial = fromAddress();
+    selectProperty(initial.selected);
+    setCompare(initial.compare);
+    setTab((current) =>
+      initial.compare.length
+        ? "Compare"
+        : current === "Compare"
+          ? "Discover"
+          : current,
+    );
+  });
   useEffect(() => {
     if (!active) return;
-    function read() {
-      const initial = fromAddress();
-      setSelected(initial.selected);
-      setCompare(initial.compare);
-      setDetail(null);
-      setDetailError("");
-      if (initial.compare.length) setTab("Compare");
-      if (initial.selected) setView("Property");
-    }
+    let cancelled = false;
+    const read = () => readAddress();
     queueMicrotask(() => {
+      if (cancelled) return;
       setSaved(readFavorites());
       read();
       incoming.current = true;
     });
     window.addEventListener("popstate", read);
-    return () => window.removeEventListener("popstate", read);
+    return () => {
+      cancelled = true;
+      incoming.current = false;
+      routeAbort.current?.abort();
+      window.removeEventListener("popstate", read);
+    };
   }, [active]);
   const [marketKind, setMarketKind] = useState<"sale" | "rent">("sale");
   const box = bounds.join(",");
@@ -446,28 +479,19 @@ export default function RealEstate({ active }: { active: boolean }) {
   }
   function pick(id: string) {
     if (!validId(id)) return;
-    routeAbort.current?.abort();
-    setRoute(null);
-    setRouteText("");
-    setDetailError("");
-    setDetail(stored[id] ?? null);
-    setSelected(id);
-    setView("Property");
+    selectProperty(id);
     updateLink(id, compare, true);
   }
   function close() {
-    routeAbort.current?.abort();
-    setRoute(null);
-    setRouteText("");
-    setDetail(null);
-    setSelected(null);
-    setDetailError("");
-    setView("3D");
+    selectProperty(null);
     updateLink(null, compare, true);
-    if (previous.current) {
-      setCommand({ action: "return", camera: previous.current });
+  }
+  function chooseView(mode: View) {
+    if (mode !== "Property") {
+      browsingView.current = mode;
       previous.current = null;
     }
+    setView(mode);
   }
   function save(id: string) {
     const next = saved.includes(id)
@@ -759,7 +783,7 @@ export default function RealEstate({ active }: { active: boolean }) {
                   type="button"
                   aria-pressed={mode === view}
                   disabled={mode === "Property" && !selected}
-                  onClick={() => setView(mode)}
+                  onClick={() => chooseView(mode)}
                 >
                   {modesLabel[mode]}
                 </button>

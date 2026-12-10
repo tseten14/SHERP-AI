@@ -22,6 +22,18 @@ test("survey measures open paths, closes polygon perimeters and rejects crossing
   );
   expect(triangle.metres).toBeCloseTo(379.64, 1);
   expect(triangle.squareMetres).toBeCloseTo(6182.17, 0);
+  const closedTriangle = surveyGeometry(
+    [
+      [0, 0],
+      [0.001, 0],
+      [0, 0.001],
+      [0, 0],
+    ],
+    "Area",
+  );
+  expect(closedTriangle.invalid).toBe(false);
+  expect(closedTriangle.metres).toBe(triangle.metres);
+  expect(closedTriangle.squareMetres).toBe(triangle.squareMetres);
   const bow = surveyGeometry(
     [
       [0, 0],

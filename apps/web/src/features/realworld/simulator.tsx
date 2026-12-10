@@ -155,26 +155,29 @@ function SimulationDesk({
   const [paused, setPaused] = useState(false);
   const [hour, setHour] = useState(14);
   const audio = useRef<VehicleAudio | null>(null);
-  const [audioOn, setAudioOn] = useState(false);
+  const [audioState, setAudioState] = useState<"off" | "starting" | "on">("off");
   const [audioIssue, setAudioIssue] = useState("");
   async function toggleAudio(enabled: boolean) {
     setAudioIssue("");
     if (!enabled) {
       audio.current?.close();
       audio.current = null;
-      setAudioOn(false);
+      setAudioState("off");
       return;
     }
+    if (audio.current) return;
+    setAudioState("starting");
     let system: VehicleAudio | null = null;
     try {
       system = new VehicleAudio();
       audio.current = system;
       await system.start();
-      if (audio.current === system) setAudioOn(true);
+      if (audio.current === system) setAudioState("on");
     } catch {
+      if (audio.current !== system) return;
       system?.close();
       audio.current = null;
-      setAudioOn(false);
+      setAudioState("off");
       setAudioIssue("Audio is unavailable on this device.");
     }
   }
@@ -261,26 +264,29 @@ function SimulationDesk({
     [routeNote, setRouteNote] = useState("");
   const [playing, setPlaying] = useState(false),
     [rate, setRate] = useState(1);
+  const resetSimulation = useCallback(() => {
+    engine.current?.reset();
+    setPlaying(false);
+  }, []);
   const [graphicsPanelOpen, setGraphicsPanelOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   useEffect(() => {
+    if (audioState !== "on") return;
     const sync = () =>
-      audio.current?.setActive(
-        audioOn && active && !paused && !document.hidden,
-      );
+      audio.current?.setActive(active && !paused && !fatal && !document.hidden);
     sync();
     document.addEventListener("visibilitychange", sync);
     return () => document.removeEventListener("visibilitychange", sync);
-  }, [active, audioOn, paused]);
+  }, [active, audioState, fatal, paused]);
   useEffect(() => {
-    if (audioOn && hud?.vehicle)
+    if (audioState === "on" && hud?.vehicle)
       audio.current?.update(
         playerChoiceClass(vehicleId),
         hud.kmh,
         hud.vehicle.gear,
         weather === "rain",
       );
-  }, [audioOn, hud, vehicleId, weather]);
+  }, [audioState, hud, vehicleId, weather]);
   const trip = routes[choice];
   const truckArrivalOffset =
     vehicleId === "truck" && trip && to
@@ -297,8 +303,8 @@ function SimulationDesk({
         setMessage("");
         setFault(reason);
       });
-    const lost = (e: Event) => {
-      e.preventDefault();
+    const stopScene = (reason: string) => {
+      if (engine.current !== instance) return;
       ++sequence.current;
       worker.current?.terminate();
       worker.current = null;
@@ -306,7 +312,12 @@ function SimulationDesk({
       engine.current = null;
       instance.setActive(false);
       setPlaying(false);
-      reportFailure(
+      setStreamStatus("");
+      reportFailure(reason);
+    };
+    const lost = (e: Event) => {
+      e.preventDefault();
+      stopScene(
         "The graphics device lost the scene. Rebuild it to resume at this location.",
       );
     };
@@ -320,6 +331,7 @@ function SimulationDesk({
         },
         setCamera,
         setLabels,
+        resetSimulation,
         (center, radius) => {
           const status = stream.current;
           if (
@@ -402,12 +414,10 @@ function SimulationDesk({
         );
       }
     };
-    builder.onerror = () => {
-      stream.current = { id: 0, retryAt: 0, replacing: false };
-      setStreamStatus("");
-      setMessage("");
-      setFault("World generation stopped. Try a smaller radius.");
-    };
+    builder.onerror = () =>
+      stopScene(
+        "The world generation worker stopped. Rebuild the scene to try again.",
+      );
     loadStart.current = performance.now();
     builder.postMessage({
       id: ++sequence.current,
@@ -422,7 +432,7 @@ function SimulationDesk({
       engine.current = null;
       element.removeEventListener("webglcontextlost", lost);
     };
-  }, [capture, initial]);
+  }, [capture, initial, resetSimulation]);
 
   useEffect(() => {
     engine.current?.setActive(active);
@@ -836,10 +846,7 @@ function SimulationDesk({
           </button>
           <button
             disabled={!world || fatal}
-            onClick={() => {
-              engine.current?.reset();
-              setPlaying(false);
-            }}
+            onClick={resetSimulation}
           >
             Reset
           </button>
@@ -1002,8 +1009,8 @@ function SimulationDesk({
         <section
           className="rw-card rw-navigation"
           aria-label="Route planner"
-          aria-busy={!world}
-          inert={!world}
+          aria-busy={!world && !fatal}
+          inert={!world || fatal}
         >
           <h2>Route planner</h2>
           <label className="rw-select-row">
@@ -1038,7 +1045,7 @@ function SimulationDesk({
           <label>
             <input
               type="checkbox"
-              checked={audioOn}
+              checked={audioState !== "off"}
               onChange={(e) => void toggleAudio(e.target.checked)}
             />{" "}
             Vehicle audio
@@ -1189,14 +1196,7 @@ function SimulationDesk({
                       ? "Resume"
                       : "Start route"}
                 </button>
-                <button
-                  onClick={() => {
-                    engine.current?.reset();
-                    setPlaying(false);
-                  }}
-                >
-                  Restart
-                </button>
+                <button onClick={resetSimulation}>Restart</button>
                 <select
                   aria-label="Playback speed"
                   value={rate}

@@ -85,16 +85,19 @@ export async function GET(req: Request) {
         return truckRouteUnavailable();
       throw Error();
     }
-    const routes = [indexRoute(data.trip.legs[0])];
-    if (Array.isArray(data.alternates)) {
-      for (const alt of data.alternates) {
-        try {
-          routes.push(indexRoute(alt.trip.legs[0]));
-        } catch {
-          // A malformed alternative must not discard the validated primary route.
-        }
+    const candidates = [
+      data,
+      ...(Array.isArray(data?.alternates) ? data.alternates : []),
+    ];
+    const routes = [];
+    for (const candidate of candidates) {
+      try {
+        routes.push(indexRoute(candidate.trip.legs[0]));
+      } catch {
+        // Other legs in the response can still be usable.
       }
     }
+    if (!routes.length) throw Error("No valid route legs");
     const usable = truck
       ? routes.filter(
           (route) =>

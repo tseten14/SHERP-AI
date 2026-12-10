@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import Navigation from "@/app/map/client";
 import Simulation from "@/app/maps/realworld-simulation/client";
 import GamingSimulation from "@/app/maps/gaming-simulation/client";
-import { companions } from "@/lib/companion-apps";
+import type { WorkspaceCompanion } from "@/lib/companion-apps";
 import { mappingTools } from "@/lib/mapping-tools";
 import { estatePath } from "@/features/real-estate/model";
 import dynamic from "next/dynamic";
@@ -60,7 +60,13 @@ function GeographyProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function WorkspaceShell({ children }: { children: ReactNode }) {
+export function WorkspaceShell({
+  children,
+  companions,
+}: {
+  children: ReactNode;
+  companions: readonly WorkspaceCompanion[];
+}) {
   const activePath = usePathname();
   const mappingTool = mappingTools.find((item) => item.href === activePath);
   const current =
@@ -92,7 +98,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <span className="sherp-mark" aria-hidden="true" />
               SherpAI
             </a>
-            <WorkspaceSwitcher active={activePath} />
+            <WorkspaceSwitcher active={activePath} companions={companions} />
             {current ? (
               <h1 className="instrument-title">{current.label}</h1>
             ) : (

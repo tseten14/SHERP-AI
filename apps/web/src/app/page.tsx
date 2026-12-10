@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ProjectGallery } from "@/components/project-plates";
-import { analysisToolsEnabled } from "@/lib/companion-apps";
+import { analysisToolsEnabled, companions } from "@/lib/companion-apps";
 import { workspaceGroups } from "@/lib/workspace-directory";
 
 export default function Home() {
@@ -52,7 +52,7 @@ export default function Home() {
       >
         <h2 id="workspace-heading">Workspaces</h2>
         <div className="directory-links">
-          {workspaceGroups.map((group) => (
+          {workspaceGroups(companions).map((group) => (
             <section
               key={group.title}
               className="directory-group"

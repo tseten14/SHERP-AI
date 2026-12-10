@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import type { WorkspaceCompanion } from "@/lib/companion-apps";
 import { workspaceGroups } from "@/lib/workspace-directory";
 
-export function WorkspaceSwitcher({ active }: { active: string }) {
+export function WorkspaceSwitcher({
+  active,
+  companions,
+}: {
+  active: string;
+  companions: readonly WorkspaceCompanion[];
+}) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
@@ -27,7 +34,7 @@ export function WorkspaceSwitcher({ active }: { active: string }) {
     >
       <summary>Workspaces</summary>
       <nav className="workspace-menu" aria-label="Project workspace">
-        {workspaceGroups.map((group) => (
+        {workspaceGroups(companions).map((group) => (
           <div className="workspace-menu-group" key={group.title}>
             <p data-beta={group.beta}>
               {group.title}

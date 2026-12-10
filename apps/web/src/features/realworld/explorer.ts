@@ -213,6 +213,7 @@ export class Explorer {
     private readonly onFrame: (value: Snapshot) => void,
     private readonly onCamera: (value: string) => void,
     private readonly onLabels: (value: ScreenPlace[]) => void,
+    onReset: () => void,
     private readonly requestWindow: (
       at: Coord,
       radius: World["radius"],
@@ -225,7 +226,7 @@ export class Explorer {
     );
     this.input = new SceneInput(canvas, {
       acceptsKeys: () => this.active,
-      reset: () => this.reset(),
+      reset: onReset,
       camera: () => this.cycleCamera(),
       onVisibility: () => {
         this.last = 0;
@@ -468,7 +469,6 @@ export class Explorer {
     this.profile =
       journey && !this.traffic ? routeProfile(journey, this.player) : null;
     this.previousRouteClock = this.routeClock = 0;
-    this.playing = false;
     this.waitingStart = undefined;
     this.updateRouteContext();
     this.reset();
@@ -587,6 +587,7 @@ export class Explorer {
   }
 
   reset() {
+    this.playing = false;
     this.mouseLook.reset();
     this.clock.reset();
     this.distanceM = 0;

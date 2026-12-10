@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function openScenarioAnalysis(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: /^Uganda Full cockpit available/ }).click();
+  await page.getByRole('button', { name: 'Uganda Open workspace', exact: true }).click();
   await page.getByRole('button', { name: 'Open all tools' }).click();
   await page
     .getByRole('navigation', { name: 'All workspace tools' })
@@ -25,7 +25,7 @@ test('scenario: production does not offer bundled sample data', async ({ page, b
 
 test('scenario: creates from a reviewed archived inventory and keeps its snapshot', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /^Uganda Full cockpit available/ }).click();
+  await page.getByRole('button', { name: 'Uganda Open workspace', exact: true }).click();
   await page.evaluate(() => {
     const now = new Date().toISOString();
     localStorage.setItem('ndc-inventory-exercises-v1:UG', JSON.stringify([{

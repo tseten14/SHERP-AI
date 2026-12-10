@@ -359,6 +359,10 @@ test("driving workspace loads independently and supports route playback", async 
   await expect(world).not.toHaveAttribute("data-dragging", "true");
   await expect(cameraControl).toHaveText("Chase");
   await expect.poll(async () => Number(await timeline.inputValue())).toBeGreaterThan(beforeLook);
+  await world.press("r");
+  await expect(page.getByRole("button", { name: "Start route" })).toBeVisible();
+  await expect(timeline).toHaveValue("0");
+  await page.getByRole("button", { name: "Start route" }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await timeline.focus();
   await timeline.press("Home");

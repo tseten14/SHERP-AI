@@ -90,6 +90,9 @@ export function indexRoute(leg: {
         turn.begin_shape_index >= points.length ||
         (i > 0 && turn.begin_shape_index < turns[i - 1].begin_shape_index) ||
         typeof turn.instruction !== "string" ||
+        (turn.street_names !== undefined &&
+          (!Array.isArray(turn.street_names) ||
+            turn.street_names.some((name) => typeof name !== "string"))) ||
         !Number.isFinite(turn.time) ||
         turn.time < 0,
     )

@@ -10,7 +10,7 @@ jobs:
       INQUIRY_MODE: test
       MAP_ENABLE_CV: "0"
       MAP_RECORD_RUNS: "0"
-      NEXT_PUBLIC_ANALYSIS_TOOLS: "1"
+      SHERPAI_ENABLE_ANALYSIS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -50,6 +50,10 @@ const Index = () => {
   const mapPanelRef = useRef<MapPanelHandle>(null);
   const [screenshotDrag, setScreenshotDrag] = useState(false);
 
+  useEffect(() => {
+    if (imageUrl) return () => URL.revokeObjectURL(imageUrl);
+  }, [imageUrl]);
+
   const runDetectionOnFile = useCallback(
     async (file: File, mode?: DetectionMode, scanMapBounds?: MapScanBounds | null) => {
     if (detectionInProgress.current) return;
@@ -74,10 +78,7 @@ const Index = () => {
     setBuildingMapMarkers([]);
     setBuildingMapBounds(null);
     setIsProcessing(true);
-    setImageUrl((prev) => {
-      if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
-      return null;
-    });
+    setImageUrl(null);
     setDetectionResult(null);
     setStatusMessage("");
 
@@ -117,10 +118,7 @@ const Index = () => {
 
   const handleReset = useCallback(() => {
     lastInput.current = undefined;
-    setImageUrl((prev) => {
-      if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
-      return null;
-    });
+    setImageUrl(null);
     setDetectionResult(null);
     setStatusMessage("");
     setBuildingMapMarkers([]);

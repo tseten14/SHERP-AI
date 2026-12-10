@@ -600,15 +600,18 @@ async function mapFromClimateTrace(gadmId: string, year: number, signal?: AbortS
     return Array.isArray(data) ? data.filter((row) => row?.sector === sector) : [];
   }));
   const points: MapSourcePoint[] = [];
-  const bySector = new Map<string, number>();
+  const bySector = new Map<string, number | null>();
+  let missingEmissions = 0;
   for (const row of pages.flat()) {
     const lat = row?.centroid?.latitude;
     const lng = row?.centroid?.longitude;
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
     const tonnes = row.emissionsQuantity;
-    const mtco2e = typeof tonnes === "number" ? tonnes / 1_000_000 : null;
+    const mtco2e = typeof tonnes === "number" && Number.isFinite(tonnes) ? tonnes / 1_000_000 : null;
     const sector = String(row.sector);
-    if (mtco2e != null) bySector.set(sector, (bySector.get(sector) ?? 0) + mtco2e);
+    if (mtco2e == null) missingEmissions += 1;
+    const sectorTotal = bySector.get(sector);
+    bySector.set(sector, mtco2e == null || sectorTotal === null ? null : (sectorTotal ?? 0) + mtco2e);
     points.push({
       id: row.id ?? null,
       name: row.name ?? null,
@@ -623,14 +626,15 @@ async function mapFromClimateTrace(gadmId: string, year: number, signal?: AbortS
   if (!points.length) throw new Error("Climate TRACE returned no mapped sources");
   const sectors = [...bySector.entries()]
     .map(([sector, mtco2e]) => ({ sector, mtco2e }))
-    .sort((a, b) => b.mtco2e - a.mtco2e);
+    .sort((a, b) => (b.mtco2e ?? 0) - (a.mtco2e ?? 0));
   const state = emissionsMapStates.find(({ id }) => id === gadmId);
   return {
     gadm_id: gadmId,
     year,
     point_count: points.length,
     asset_count: points.filter((point) => point.is_asset).length,
-    total_mtco2e: sectors.reduce((sum, sector) => sum + sector.mtco2e, 0),
+    total_mtco2e: missingEmissions ? null : sectors.reduce((sum, sector) => sum + (sector.mtco2e ?? 0), 0),
+    missing_emissions: missingEmissions,
     truncated: true,
     sample_limit_per_sector: 100,
     sectors,

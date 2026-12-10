@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Companion } from "@/lib/companion-apps";
+import type { WorkspaceCompanion } from "@/lib/companion-apps";
 import {
   useWorkspaceGeography,
   useWorkspacePath,
@@ -35,7 +35,7 @@ function GeographyTransfer({
   );
 }
 
-export function CompanionPane({ app }: { app: Companion }) {
+export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
   const activePath = useWorkspacePath();
   const active = activePath === app.href;
   const [status, setStatus] = useState<Status | null>(null);
@@ -105,7 +105,7 @@ export function CompanionPane({ app }: { app: Companion }) {
           onLoad={() => setLoaded(true)}
           referrerPolicy="strict-origin"
           allow={
-            "geolocation" in app
+            app.geolocation
               ? "geolocation; clipboard-write"
               : "clipboard-write"
           }

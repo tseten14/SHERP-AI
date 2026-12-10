@@ -15,12 +15,12 @@ function RoadComposition({ counts }: { counts: Record<string, number> }) {
       <dl className="mt-3 grid gap-2">
         {rows.map(([roadClass, count]) => (
           <div key={roadClass} className="road-composition-row">
-            <dt>{roadClass.replaceAll("_", " ")}</dt>
+            <dt>{roadClass.replace(/_/g, " ")}</dt>
             <dd><span aria-hidden="true" className="road-composition-track"><i style={{ width: `${count / max * 100}%` }} /></span><span>{count.toLocaleString()}</span></dd>
           </div>
         ))}
       </dl>
-      {entries.length > rows.length && <details className="mt-3 text-xs text-muted-foreground"><summary>All {entries.length} road classes</summary><dl className="mt-2 grid gap-1">{entries.map(([label, count]) => <div className="flex justify-between" key={label}><dt>{label.replaceAll("_", " ")}</dt><dd>{count.toLocaleString()}</dd></div>)}</dl></details>}
+      {entries.length > rows.length && <details className="mt-3 text-xs text-muted-foreground"><summary>All {entries.length} road classes</summary><dl className="mt-2 grid gap-1">{entries.map(([label, count]) => <div className="flex justify-between" key={label}><dt>{label.replace(/_/g, " ")}</dt><dd>{count.toLocaleString()}</dd></div>)}</dl></details>}
     </section>
   );
 }

@@ -49,8 +49,10 @@ test.describe("NDC Data Explorer smoke", () => {
     await expect(page.getByText(/Climate TRACE/i).first()).toBeVisible();
   });
 
-  test("emissions map labels unavailable fixture data instead of inventing totals", async ({ page }) => {
+  test("emissions map labels unavailable data when both sources are offline", async ({ page }) => {
     await seedUgandaSession(page);
+    await page.route("**/api/v1/emissions/map?*", (route) => route.fulfill({ status: 503 }));
+    await page.route("https://api.climatetrace.org/v7/sources?*", (route) => route.abort());
     await page.goto("/map");
     await waitForApi(page);
 
@@ -59,6 +61,26 @@ test.describe("NDC Data Explorer smoke", () => {
     await expect(page.getByText("Unavailable", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Could not load map data", { exact: true })).toBeVisible();
     await expect(page.getByText("Sectors", { exact: true }).first()).toBeVisible();
+  });
+
+  test("emissions map preserves missing emissions in the provider fallback", async ({ page }) => {
+    await seedUgandaSession(page);
+    await page.route("**/api/v1/emissions/map?*", (route) => route.fulfill({ status: 503 }));
+    await page.route("https://api.climatetrace.org/v7/sources?*", (route) => {
+      const sector = new URL(route.request().url()).searchParams.get("sectors");
+      return route.fulfill({ json: sector === "power" ? [null, 2_000_000].map((emissionsQuantity, index) => ({
+        id: index + 1,
+        sector,
+        sourceType: "asset",
+        centroid: { latitude: 42.3, longitude: -83.7 },
+        emissionsQuantity,
+      })) : [] });
+    });
+
+    await page.goto("/map");
+    await expect(page.getByText("2 individual assets", { exact: true })).toBeVisible();
+    await expect(page.getByText("Unavailable", { exact: true })).toHaveCount(2);
+    await expect(page.getByText("Could not load map data", { exact: true })).toHaveCount(0);
   });
 
   test("no uncaught page errors while navigating the main screens", async ({ page }) => {

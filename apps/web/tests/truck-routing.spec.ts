@@ -112,6 +112,33 @@ test("truck routing sends loaded semitrailer limits and only returns nearby truc
   }
 });
 
+test("routing retains usable alternatives when a provider response contains invalid legs", async () => {
+  const fetchOriginal = globalThis.fetch;
+  const request = new Request(
+    `http://localhost/api/map/route?from=${origin}&to=${destination}`,
+  );
+  const valid = providerTrip([origin, destination], "car");
+  const malformedNames = structuredClone(valid);
+  Object.assign(malformedNames.trip.legs[0].maneuvers[0], {
+    street_names: ["Example Street", null],
+  });
+  try {
+    globalThis.fetch = async () =>
+      Response.json({ trip: { legs: [] }, alternates: [malformedNames, valid] });
+    const result = await GET(request);
+    expect(result.status).toBe(200);
+    const { routes } = await result.json();
+    expect(routes).toHaveLength(1);
+    expect(routes[0].points).toEqual([origin, destination]);
+    expect(routes[0].turns[0]).not.toHaveProperty("street_names");
+
+    globalThis.fetch = async () => Response.json(malformedNames);
+    expect((await GET(request)).status).toBe(503);
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
+});
+
 test("the semitrailer brakes before a turn and holds speed while the trailer clears it", () => {
   const local = frame(origin);
   const trip = {

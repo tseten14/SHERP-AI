@@ -79,7 +79,6 @@ export default function Index() {
     const dLon = destLon != null ? Number(destLon) : NaN;
     const isRouteRequest = Number.isFinite(dLat) && Number.isFinite(dLon);
     setPendingRouteDest(isRouteRequest ? [dLat, dLon] : null);
-    if (isRouteRequest) setRouteDestPreview(null);
 
     setPipelineStage('extract');
 

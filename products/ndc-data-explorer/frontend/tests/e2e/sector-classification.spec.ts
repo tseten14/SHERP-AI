@@ -33,7 +33,12 @@ async function stubClassification(page: Page) {
 
 async function openUganda(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Uganda Full cockpit available/ }).click();
+  await page.getByRole("button", { name: "Uganda Open workspace", exact: true }).click();
+}
+
+async function expectAccessiblePage(page: Page) {
+  await expect(page.locator("#main-content > .page-enter")).toHaveCSS("opacity", "1");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 }
 
 test("classification is beside the translator and shows API data with source and partial-coverage labels", async ({ page }) => {
@@ -47,7 +52,7 @@ test("classification is beside the translator and shows API data with source and
   await expect(page.getByRole("heading", { name: "Where this data comes from" })).toBeVisible();
   await expect(page.getByText("Partial IPCC coverage.")).toBeVisible();
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(6);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessiblePage(page);
   await page.screenshot({ path: "test-results/classification-desktop.png", fullPage: true });
   const csv = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download CSV" }).click();
@@ -78,7 +83,7 @@ test("classification and read-only exercise archive fit a phone", async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("link", { name: "View saved exercise archive" }).click();
   await page.getByRole("button", { name: /Saved inventory/ }).click();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessiblePage(page);
   await page.screenshot({ path: "test-results/classification-archive-mobile.png", fullPage: true });
   await expect(page.getByRole("button", { name: "Export exercise backup" })).toBeVisible();
   await expect(page.getByRole("button", { name: "New exercise" })).toHaveCount(0);

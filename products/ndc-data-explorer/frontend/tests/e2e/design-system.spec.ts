@@ -50,7 +50,7 @@ for (const viewport of [
       expect(layout.optionsRight).toBeLessThanOrEqual(layout.width);
       if (query) await expect(page.getByText(/No countries match/)).toBeVisible();
       else {
-        const uganda = page.getByRole("button", { name: /^Uganda Full cockpit available/ });
+        const uganda = page.getByRole("button", { name: "Uganda Open workspace", exact: true });
         await uganda.scrollIntoViewIfNeeded();
         await expect(uganda).toBeInViewport();
         await expect(uganda).toBeEnabled();
@@ -112,8 +112,8 @@ test("country selection, home, and shared navigation meet automated accessibilit
   let results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(" ")).join(", ")}`)).toEqual([]);
 
-  await page.getByRole("button", { name: /Uganda Full cockpit available/ }).click();
-  await expect(page.getByRole("heading", { name: /Climate evidence/ })).toBeVisible();
+  await page.getByRole("button", { name: "Uganda Open workspace", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Uganda climate workspace", exact: true })).toBeVisible();
   results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(" ")).join(", ")}`)).toEqual([]);
 

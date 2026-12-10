@@ -202,6 +202,78 @@ test("a graphics context loss can rebuild the simulation in the same workspace",
   await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeEnabled();
 });
 
+test("a worker failure can rebuild the driving scene with a fresh worker", async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  await page.addInitScript(() => {
+    const postMessage = Worker.prototype.postMessage;
+    let discarded = false;
+    Worker.prototype.postMessage = function (message, transfer = []) {
+      if (!discarded && Array.isArray(message?.center) && message?.radius) {
+        discarded = true;
+        queueMicrotask(() => this.dispatchEvent(new ErrorEvent("error")));
+        return;
+      }
+      return Reflect.apply(postMessage, this, [message, transfer]);
+    };
+  });
+  await page.goto("/maps/realworld-simulation");
+  const alert = page.locator(".rw-shell").getByRole("alert");
+  await expect(alert).toContainText(/world generation .*stopped/i);
+  const rebuild = alert.getByRole("button", { name: "Rebuild scene" });
+  await expect(rebuild).toBeVisible();
+  await rebuild.click();
+  await expect(page.locator(".rw-world")).toHaveAttribute("data-ready", "true", {
+    timeout: 30_000,
+  });
+  await expect(alert).toHaveCount(0);
+});
+
+test("vehicle audio can be canceled and reenabled while its first start is pending", async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  await page.addInitScript(() => {
+    const resume = AudioContext.prototype.resume;
+    const close = AudioContext.prototype.close;
+    let starts = 0;
+    let closes = 0;
+    AudioContext.prototype.close = function () {
+      document.documentElement.dataset.vehicleAudioCloses = String(++closes);
+      return close.call(this);
+    };
+    AudioContext.prototype.resume = function () {
+      document.documentElement.dataset.vehicleAudioStarts = String(++starts);
+      if (starts > 1) return resume.call(this);
+      return new Promise<void>((_, reject) => {
+        addEventListener(
+          "rejectFirstAudioStart",
+          () => reject(new Error("First audio start was canceled")),
+          { once: true },
+        );
+      });
+    };
+  });
+  await page.goto("/maps/realworld-simulation");
+  await expect(page.locator(".rw-world")).toHaveAttribute("data-ready", "true", {
+    timeout: 30_000,
+  });
+  const audio = page.getByRole("checkbox", { name: "Vehicle audio" });
+  await audio.check();
+  await audio.uncheck();
+  await audio.check();
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-vehicle-audio-starts", "2");
+  await page.evaluate(() => dispatchEvent(new Event("rejectFirstAudioStart")));
+  await expect(audio).toBeChecked();
+  await expect(
+    page.getByText("Audio is unavailable on this device."),
+  ).toHaveCount(0);
+  await audio.uncheck();
+  await expect(html).toHaveAttribute("data-vehicle-audio-closes", "2");
+});
+
 test("changing the inspector width presents a painted frame in the same resize cycle", async ({
   page,
 }) => {
