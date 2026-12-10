@@ -7,41 +7,14 @@
  * Why: Keeps selection math in a small pure module so FootprintMap stays
  * focused on rendering.
  *
- * Fits: Used by FootprintMap for Alt+drag multi-select. Distance is great-circle
- * meters at the latitude where the lasso was drawn.
+ * Fits: Used by FootprintMap to select roofs touched by a circle.
  *
  * In plain English: Works out which buildings fall inside a circle the reviewer drew on the map.
  */
 
 import type { Feature, Geometry, Position } from "geojson";
 
-/** Great-circle distance in meters between two WGS84 points. */
-export function haversineMeters(
-  lat1: number,
-  lng1: number,
-  lat2: number,
-  lng2: number
-): number {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
-}
-
-function exteriorRings(geom: Geometry): Position[][] {
-  if (geom.type === "Polygon") {
-    const ring = geom.coordinates[0];
-    return ring ? [ring] : [];
-  }
-  if (geom.type === "MultiPolygon") {
-    return geom.coordinates.flatMap((poly) => (poly[0] ? [poly[0]] : []));
-  }
-  return [];
-}
+const METERS_PER_DEGREE = (Math.PI * 6_371_000) / 180;
 
 function pointInRing(lng: number, lat: number, ring: Position[]): boolean {
   if (ring.length < 3) return false;
@@ -53,23 +26,22 @@ function pointInRing(lng: number, lat: number, ring: Position[]): boolean {
     const yj = ring[j][1];
     const intersect =
       yi > lat !== yj > lat &&
-      lng < ((xj - xi) * (lat - yi)) / (yj - yi + Number.EPSILON) + xi;
+      lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
     if (intersect) inside = !inside;
   }
   return inside;
 }
 
-/** Ray-cast point-in-polygon for each exterior ring (lng/lat as x/y). */
-export function pointInPolygon(lng: number, lat: number, geom: Geometry): boolean {
-  return exteriorRings(geom).some((ring) => pointInRing(lng, lat, ring));
+/** Distance from the origin to the closest point of a segment in local meters. */
+function segmentDistance(ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lengthSquared));
+  return Math.hypot(ax + t * dx, ay + t * dy);
 }
 
-/**
- * True if the polygon intersects the circle in any way:
- * - any vertex inside the circle
- * - centroid inside the circle
- * - circle center inside the polygon
- */
+/** Check the filled parts and the closest point on every roof edge. */
 export function polygonIntersectsCircle(
   geom: Geometry,
   centerLat: number,
@@ -77,22 +49,25 @@ export function polygonIntersectsCircle(
   radiusM: number
 ): boolean {
   if (radiusM <= 0) return false;
-  if (pointInPolygon(centerLng, centerLat, geom)) return true;
+  const polygons = geom.type === "Polygon" ? [geom.coordinates]
+    : geom.type === "MultiPolygon" ? geom.coordinates : [];
+  const lngScale = METERS_PER_DEGREE * Math.cos((centerLat * Math.PI) / 180);
 
-  for (const coords of exteriorRings(geom)) {
-    if (coords.length === 0) continue;
-    let sx = 0;
-    let sy = 0;
-    let n = 0;
-    let vertexInside = false;
-    for (const [lng, lat] of coords) {
-      if (haversineMeters(centerLat, centerLng, lat, lng) <= radiusM) vertexInside = true;
-      sx += lng;
-      sy += lat;
-      n += 1;
+  for (const [outer, ...holes] of polygons) {
+    if (!outer?.length) continue;
+    if (pointInRing(centerLng, centerLat, outer) && !holes.some((ring) => pointInRing(centerLng, centerLat, ring))) {
+      return true;
     }
-    if (vertexInside) return true;
-    if (n > 0 && haversineMeters(centerLat, centerLng, sy / n, sx / n) <= radiusM) return true;
+    for (const ring of [outer, ...holes]) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [lngA, latA] = ring[j];
+        const [lngB, latB] = ring[i];
+        if (segmentDistance(
+          (lngA - centerLng) * lngScale, (latA - centerLat) * METERS_PER_DEGREE,
+          (lngB - centerLng) * lngScale, (latB - centerLat) * METERS_PER_DEGREE,
+        ) <= radiusM) return true;
+      }
+    }
   }
   return false;
 }

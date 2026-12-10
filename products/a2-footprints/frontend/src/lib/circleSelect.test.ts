@@ -11,9 +11,28 @@ describe("polygonIntersectsCircle", () => {
         [[[10, 0], [20, 0], [20, 0.2], [10, 0.2], [10, 0]]],
       ],
     };
-    // Just south of the wide part. 15 km covers that part's vertex average
-    // (~14°E, 0.08°N) and misses both the corners and the distant first part.
+    // The circle crosses the long edge and misses both corners.
     expect(polygonIntersectsCircle(geom, -0.02, 14, 15_000)).toBe(true);
+  });
+
+  it("selects an edge hit when the roof center and all vertices are outside", () => {
+    const geom = {
+      type: "Polygon" as const,
+      coordinates: [[[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]]],
+    };
+    expect(polygonIntersectsCircle(geom, -0.00005, 0.0005, 10)).toBe(true);
+  });
+
+  it("ignores a circle inside a courtyard until it touches the roof", () => {
+    const geom = {
+      type: "Polygon" as const,
+      coordinates: [
+        [[0, 0], [0.002, 0], [0.002, 0.002], [0, 0.002], [0, 0]],
+        [[0.0005, 0.0005], [0.0015, 0.0005], [0.0015, 0.0015], [0.0005, 0.0015], [0.0005, 0.0005]],
+      ],
+    };
+    expect(polygonIntersectsCircle(geom, 0.001, 0.001, 20)).toBe(false);
+    expect(polygonIntersectsCircle(geom, 0.001, 0.001, 60)).toBe(true);
   });
 
   it("does not select the empty gap between two parts", () => {

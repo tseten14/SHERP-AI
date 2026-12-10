@@ -42,6 +42,7 @@ const TOOL_KEY_OFFSETS: Partial<Record<string, number>> = {
 
 export interface ScanToolsPanelProps {
   mapTool: MapTool;
+  circleSelectionCount: number | null;
   multiMode: boolean;
   scanning: boolean;
   painting: boolean;
@@ -88,6 +89,7 @@ export interface ScanToolsPanelProps {
 
 export default function ScanToolsPanel({
   mapTool,
+  circleSelectionCount,
   multiMode,
   scanning,
   painting,
@@ -177,7 +179,7 @@ export default function ScanToolsPanel({
         {mapTool === "point"
           ? "Click the map to drop a GPS point."
           : mapTool === "circle"
-            ? "Drag a circle around bad footprints to select them, then Delete."
+            ? "Drag a circle on the map, or click or tap its center and then its edge."
           : mapTool === "select"
             ? gridReviewEnabled
               ? "Click a footprint to edit it or choose a cell in the Ann Arbor review grid."
@@ -195,10 +197,13 @@ export default function ScanToolsPanel({
                   : "Place a square on the map, then scan or erase within it."}
       </p>
       {mapTool === "click" ? null : mapTool === "circle" ? (
-        <div className="hint" style={{ margin: "0 0 8px" }}>
-          Drag from the circle center outward. Release to select every visible footprint
-          the circle touches. Hold Shift while releasing to add to the current selection.
-        </div>
+        <>
+          <p className="hint">Hold Shift to add to the selection. Press Escape to cancel drawing.</p>
+          <p className="hint" role="status">
+            {circleSelectionCount === 0 ? "No footprints selected. Try a different area."
+              : circleSelectionCount !== null ? `${circleSelectionCount} selected` : ""}
+          </p>
+        </>
       ) : mapTool === "select" ? (gridReviewEnabled && (
         <>
           <div className="hint" style={{ margin: "0 0 8px" }}>

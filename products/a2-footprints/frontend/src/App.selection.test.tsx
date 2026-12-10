@@ -10,6 +10,9 @@ vi.mock("./components/FootprintMap", () => ({
   default: (props: {
     mergeSelectedIds: number[];
     gridSelectEnabled: boolean;
+    circleSelectEnabled: boolean;
+    showScan: boolean;
+    onLassoSelect: (ids: number[], mode: "replace" | "add") => void;
     onSelectDetection: (p: { id: number }, opts?: { shiftKey: boolean }) => void;
     onSelectConfirmed: (p: { id: number }, opts?: { shiftKey: boolean }) => void;
     onScanCenter: (lat: number, lng: number) => void;
@@ -31,6 +34,10 @@ vi.mock("./components/FootprintMap", () => ({
       ? props.onScanCenter(42.2808, -83.743)
       : props.onSelectConfirmed({ id: 101 }, { shiftKey: e.shiftKey })}>Saved confirmed footprint</button>
     <button onClick={() => props.onScanCenter(42.2808, -83.743)}>Empty map</button>
+    {props.circleSelectEnabled && <>
+      <button onClick={() => props.onLassoSelect(props.showScan ? [101, 201] : [201], "replace")}>Draw over footprints</button>
+      <button onClick={() => props.onLassoSelect([], "replace")}>Draw over empty map</button>
+    </>}
   </div>,
 }));
 vi.mock("./agent/AgentPanel", () => ({ default: () => null }));
@@ -108,6 +115,18 @@ describe("footprint selection after CV tools", () => {
     expect(await screen.findByText("365 of 365 cells scanned (100%).")).toBeVisible();
     expect(screen.queryByRole("checkbox", { name: /^Scan grid/ })).not.toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/city-grid"))).toBe(false);
+  });
+
+  it("selects pending and confirmed footprints with Circle and reports empty selections", async () => {
+    const user = await setup();
+    await user.click(screen.getByRole("radio", { name: "Circle" }));
+    await user.click(screen.getByRole("button", { name: "Draw over footprints" }));
+    expect(screen.getByTestId("selected")).toHaveTextContent("[101,201]");
+    expect(screen.getByText("2 selected")).toBeVisible();
+    expect(screen.getByRole("complementary", { name: "Edit footprints" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Draw over empty map" }));
+    expect(screen.getByTestId("selected")).toHaveTextContent("[]");
+    expect(screen.getByText("No footprints selected. Try a different area.")).toBeVisible();
   });
 
   it("Point opens footprint editing and has no GPS controls", async () => {

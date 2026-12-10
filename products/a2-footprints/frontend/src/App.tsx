@@ -250,6 +250,7 @@ export default function App({ area }: { area: AreaConfig }) {
   const [importMsg, setImportMsg] = useState<string | null>(null);
   /** Footprint ids selected for merge/delete (shift-click on map). */
   const [mergeIds, setMergeIds] = useState<number[]>([]);
+  const [circleSelectionFinished, setCircleSelectionFinished] = useState(false);
   /** True during merge, erase-circle, or batch-delete API calls (disables buttons). */
   const [merging, setMerging] = useState(false);
   /**
@@ -1044,6 +1045,7 @@ export default function App({ area }: { area: AreaConfig }) {
    * replace = clear prior selection; add = union (Shift held during mouseup).
    */
   const onLassoSelect = useCallback((ids: number[], mode: "replace" | "add") => {
+    setCircleSelectionFinished(true);
     if (ids.length === 0) {
       if (mode === "replace") setMergeIds([]);
       return;
@@ -1521,16 +1523,19 @@ export default function App({ area }: { area: AreaConfig }) {
           </div>
           <ScanToolsPanel
             mapTool={mapTool}
+            circleSelectionCount={circleSelectionFinished ? mergeIds.length : null}
             multiMode={multiMode}
             scanning={scanning}
             painting={painting}
             merging={merging}
             selectTool={(tool) => {
               selectTool(tool);
-              if (tool === "circle" || tool === "click" || tool === "select") setShowConfirmed(true);
-              if (tool === "select") setShowScan(true);
-              if (tool === "click") {
+              setCircleSelectionFinished(false);
+              if (tool === "circle" || tool === "click" || tool === "select") {
+                setShowConfirmed(true);
                 setShowScan(true);
+              }
+              if (tool === "click") {
                 setFootprintEditorOpen(true);
                 setAgentPanelOpen(false);
               }

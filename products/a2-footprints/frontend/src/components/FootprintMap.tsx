@@ -134,9 +134,8 @@ function MapClick({ onClick }: { onClick: (lat: number, lng: number) => void }) 
 }
 
 /**
- * Alt+drag a dashed circle; on mouseup select intersecting footprints for merge.
- * Escape or near-zero radius cancels. Shift+mouseup adds to the existing selection.
- * Uses DOM listeners on the map container so drags can start over polygons too.
+ * Drag a circle or set its center and edge with two clicks or taps. Alt+drag
+ * also works from other tools. Shift adds to the selection and Escape cancels.
  */
 function CircleLasso({
   features,
@@ -149,9 +148,6 @@ function CircleLasso({
 }) {
   const map = useMap();
   const [draft, setDraft] = useState<{ center: LatLng; radiusM: number } | null>(null);
-  const startRef = useRef<LatLng | null>(null);
-  const activeRef = useRef(false);
-  const shiftRef = useRef(false);
   const featuresRef = useRef(features);
   featuresRef.current = features;
   const onSelectRef = useRef(onLassoSelect);
@@ -159,70 +155,98 @@ function CircleLasso({
 
   useEffect(() => {
     const el = map.getContainer();
+    let anchor: LatLng | null = null;
+    let press: { id: number; center: LatLng; x: number; y: number; restoreDragging: boolean } | null = null;
+    setDraft(null);
 
-    const finish = (ev: MouseEvent) => {
-      if (!activeRef.current) return;
-      const start = startRef.current;
-      const end = map.mouseEventToLatLng(ev);
-      const radiusM = start ? map.distance(start, end) : 0;
-      const add = shiftRef.current || ev.shiftKey;
-      activeRef.current = false;
-      startRef.current = null;
-      map.dragging.enable();
-      setDraft(null);
-      if (!start || radiusM < 5) return;
-      const ids = idsIntersectingCircle(
-        featuresRef.current,
-        start.lat,
-        start.lng,
-        radiusM
-      );
-      onSelectRef.current(ids, add ? "add" : "replace");
+    const stopPress = () => {
+      if (!press) return;
+      const { id, restoreDragging } = press;
+      press = null;
+      if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+      if (restoreDragging) map.dragging.enable();
     };
 
-    const onDown = (ev: MouseEvent) => {
-      if ((!enabled && !ev.altKey) || ev.button !== 0) return;
+    const cancel = () => {
+      if (!press && !anchor) return;
+      stopPress();
+      anchor = null;
+      setDraft(null);
+    };
+
+    const onDown = (ev: PointerEvent) => {
+      if ((!enabled && !ev.altKey) || ev.button !== 0 || !ev.isPrimary || press) return;
+      if (ev.target instanceof Element && ev.target.closest(".leaflet-control")) return;
       ev.preventDefault();
       ev.stopPropagation();
+      const center = anchor ?? map.mouseEventToLatLng(ev);
+      press = { id: ev.pointerId, center, x: ev.clientX, y: ev.clientY, restoreDragging: map.dragging.enabled() };
       map.dragging.disable();
-      activeRef.current = true;
-      shiftRef.current = ev.shiftKey;
-      const start = map.mouseEventToLatLng(ev);
-      startRef.current = start;
-      setDraft({ center: start, radiusM: 0 });
+      el.setPointerCapture(ev.pointerId);
+      setDraft({ center, radiusM: 0 });
     };
 
-    const onMove = (ev: MouseEvent) => {
-      if (!activeRef.current || !startRef.current) return;
-      shiftRef.current = ev.shiftKey;
-      const cur = map.mouseEventToLatLng(ev);
-      setDraft({ center: startRef.current, radiusM: map.distance(startRef.current, cur) });
+    const onMove = (ev: PointerEvent) => {
+      if (press?.id !== ev.pointerId) return;
+      const radiusM = map.distance(press.center, map.mouseEventToLatLng(ev));
+      setDraft({ center: press.center, radiusM });
     };
 
-    const onUp = (ev: MouseEvent) => finish(ev);
+    const onUp = (ev: PointerEvent) => {
+      if (press?.id !== ev.pointerId) return;
+      const { center, x, y } = press;
+      const isDrag = Math.hypot(ev.clientX - x, ev.clientY - y) >= 4;
+      stopPress();
+      if (!anchor && !isDrag) {
+        anchor = enabled ? center : null;
+        setDraft(anchor ? { center: anchor, radiusM: 0 } : null);
+        return;
+      }
+      const radiusM = map.distance(center, map.mouseEventToLatLng(ev));
+      anchor = null;
+      setDraft(null);
+      if (radiusM === 0) return;
+      const ids = idsIntersectingCircle(featuresRef.current, center.lat, center.lng, radiusM);
+      onSelectRef.current(ids, ev.shiftKey ? "add" : "replace");
+    };
 
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key !== "Escape" || !activeRef.current) return;
-      activeRef.current = false;
-      startRef.current = null;
-      setDraft(null);
-      map.dragging.enable();
+      if (ev.key === "Escape") cancel();
+    };
+    const onCancel = (ev: PointerEvent) => {
+      if (press?.id === ev.pointerId) cancel();
+    };
+    const onClick = (ev: MouseEvent) => {
+      if (!enabled || (ev.target instanceof Element && ev.target.closest(".leaflet-control"))) return;
+      // A click belongs to the circle, even when it lands on a footprint.
+      ev.stopPropagation();
     };
 
-    el.addEventListener("mousedown", onDown, true);
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
+    el.addEventListener("pointerdown", onDown, true);
+    el.addEventListener("click", onClick, true);
+    el.addEventListener("lostpointercapture", onCancel);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", cancel);
     return () => {
-      el.removeEventListener("mousedown", onDown, true);
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
+      el.removeEventListener("pointerdown", onDown, true);
+      el.removeEventListener("click", onClick, true);
+      el.removeEventListener("lostpointercapture", onCancel);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onKey);
-      map.dragging.enable();
+      window.removeEventListener("blur", cancel);
+      stopPress();
     };
   }, [map, enabled]);
 
-  if (!draft || draft.radiusM <= 0) return null;
+  if (!draft) return null;
+  if (draft.radiusM === 0) {
+    return <CircleMarker center={draft.center} radius={5} pathOptions={{ color: "#ffffff", fillColor: "#38bdf8", fillOpacity: 1, interactive: false }} />;
+  }
   return (
     <Circle
       center={draft.center}
