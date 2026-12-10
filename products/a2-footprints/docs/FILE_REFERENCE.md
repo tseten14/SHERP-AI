@@ -87,7 +87,6 @@ Sidebar cards for scan, review, layers, and exports.
 | [frontend/src/components/sidebar/DuplicateReviewPanel.tsx](../frontend/src/components/sidebar/DuplicateReviewPanel.tsx) | Finds overlapping confirmed pairs in the current map view for merge review. |
 | [frontend/src/components/sidebar/EditFootprintsPanel.test.tsx](../frontend/src/components/sidebar/EditFootprintsPanel.test.tsx) | Checks EditFootprintsPanel behavior, including regressions that should not return after a change. |
 | [frontend/src/components/sidebar/EditFootprintsPanel.tsx](../frontend/src/components/sidebar/EditFootprintsPanel.tsx) | Shows selected buildings and provides merge, delete, and clear-selection controls. |
-| [frontend/src/components/sidebar/EntrancePanel.tsx](../frontend/src/components/sidebar/EntrancePanel.tsx) | Submits a street-view image for optional entrance detection. |
 | [frontend/src/components/sidebar/GridCellPicker.test.tsx](../frontend/src/components/sidebar/GridCellPicker.test.tsx) | Checks GridCellPicker behavior, including regressions that should not return after a change. |
 | [frontend/src/components/sidebar/GridCellPicker.tsx](../frontend/src/components/sidebar/GridCellPicker.tsx) | Jumps to a saved grid cell using its row/column identifier. |
 | [frontend/src/components/sidebar/GridReviewActionsPanel.tsx](../frontend/src/components/sidebar/GridReviewActionsPanel.tsx) | Marks the selected cell purple (AI reviewed), green (approved), yellow (needs community review), or light blue (community reviewed). |

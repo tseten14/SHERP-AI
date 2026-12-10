@@ -3,7 +3,7 @@ import { companionMount } from "./companion-mount.mjs";
 const mapCompanions = [
   {
     id: "a2-footprints",
-    label: "A2 Building Footprints",
+    label: "CV Building Footprints",
     url: process.env.NEXT_PUBLIC_CV_A2_URL,
     local: "http://127.0.0.1:8181",
     launcher: "a2",

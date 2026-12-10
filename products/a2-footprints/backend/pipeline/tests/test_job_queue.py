@@ -221,11 +221,13 @@ def test_scan_and_erase_store_roofs_in_a_different_projection(client, monkeypatc
     }
     monkeypatch.setattr(review_api, "fetch_esri_export", lambda bbox, size: b"imagery")
     monkeypatch.setattr(review_api, "_run_model", lambda name, tile, body: {"features": [feature]})
-    body = {"bbox": [9.448, 0.388, 9.452, 0.392], "center": [lat, lng], "radius_m": 200, "auto_confirm": True}
+    body = {"bbox": [9.448, 0.388, 9.452, 0.392], "center": [lat, lng], "radius_m": 200}
     scanned = client.post("/api/scan", json=body)
     assert scanned.status_code == 200
     roof, = scanned.json()["features"]
     assert 75 < roof["properties"]["area_m2"] < 85
+    assert roof["properties"]["status"] == "pending"
+    assert client.post(f"/api/detections/{roof['properties']['id']}/confirm").status_code == 200
     assert not client.post("/api/scan", json=body).json()["features"]
 
     erased = client.post("/api/detections/erase-circle", json={"center": [lat, lng], "radius_m": 30})

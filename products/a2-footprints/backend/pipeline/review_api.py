@@ -355,7 +355,7 @@ class ScanIn(BaseModel):
     height: int = 1024
     center: list[float] | None = None  # [lat, lng] of the scan circle
     radius_m: float | None = None  # circle radius (m); detections outside are dropped
-    # Multi-circle scans skip the review queue: survivors land as confirmed.
+    # Programmatic callers may explicitly opt into confirmed results.
     auto_confirm: bool = False
     # Island batch scans: re-check confirmed buildings in the bbox with image filters
     # and auto-reject clear vegetation / open-field / size junk (not "SAM missed it").

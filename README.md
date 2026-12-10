@@ -38,7 +38,7 @@ The companion apps live under `products/`. Their links open at `/tools/<project>
 
 | App                    | Source directory                                | Local URL                        | Launcher name |
 | ---------------------- | ----------------------------------------------- | -------------------------------- | ------------- |
-| A2 Building Footprints | [a2-footprints](products/a2-footprints)         | `http://127.0.0.1:8181`          | `a2`          |
+| CV Building Footprints | [a2-footprints](products/a2-footprints)         | `http://127.0.0.1:8181`          | `a2`          |
 | CV Scan Satellite      | [cv-scan-satellite](products/cv-scan-satellite) | `http://127.0.0.1:8182`          | `satellite`   |
 | ThermalPredict AI      | [thermalpredict-ai](products/thermalpredict-ai) | `http://127.0.0.1:8183/demo`     | `thermal`     |
 | Traffic GeoAI          | [traffic-geoai](products/traffic-geoai)         | `http://127.0.0.1:8184/traffic/` | `traffic`     |

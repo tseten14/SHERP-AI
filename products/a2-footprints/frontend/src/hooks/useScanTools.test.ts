@@ -34,9 +34,9 @@ function deps(): UseScanToolsDeps {
       refreshDetectionLayers: vi.fn(async () => {}),
       appendScanFeatures: vi.fn(),
       appendConfirmedFeatures: vi.fn(),
+      openReview: vi.fn(),
     }),
     bumpLayerVersions: vi.fn(),
-    showScanLayer: vi.fn(),
     showConfirmedLayer: vi.fn(),
     mergingRef: { current: false },
     mapCenter: [42.29, -83.743],
@@ -149,18 +149,14 @@ describe("useScanTools", () => {
     expect(finishPaintLater).not.toHaveBeenCalled();
   });
 
-  it.each(["paint", "multipoint"] as const)("does not save a delayed %s result after leaving the area", async (tool) => {
+  it("does not save a delayed Paint now result after leaving the area", async () => {
     let finish: ((value: Awaited<ReturnType<typeof paintAt>>) => void) | undefined;
     vi.mocked(paintAt).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     const { result, unmount } = renderHook(() => useScanTools(deps()));
-    act(() => result.current.selectTool(tool));
+    act(() => result.current.selectTool("paint"));
     await act(async () => {
-      if (tool === "paint") void result.current.runPaintAt(42.29, -83.743);
-      else {
-        result.current.onScanCenter(42.29, -83.743);
-      }
+      result.current.onScanCenter(42.29, -83.743);
     });
-    if (tool === "multipoint") await act(async () => { void result.current.runMultiPoints(); });
     const signal = vi.mocked(paintAt).mock.calls[0][2];
     unmount();
     expect(signal?.aborted).toBe(true);
@@ -184,7 +180,7 @@ describe("useScanTools", () => {
 
     expect(runScan).toHaveBeenCalledTimes(1);
     // The scan carries an abort signal, so a superseded run stops polling.
-    expect(vi.mocked(runScan).mock.calls[0][6]).toBeInstanceOf(AbortSignal);
+    expect(vi.mocked(runScan).mock.calls[0][5]).toBeInstanceOf(AbortSignal);
 
     await act(async () => {
       finish?.({ ok: true, features: { type: "FeatureCollection", features: [] }, count: 0 });
@@ -214,7 +210,7 @@ describe("useScanTools", () => {
     expect(result.current.paintMsg).toBe("no polygon returned");
   });
 
-  it.each(["paint", "multipoint"] as const)("saves %s results directly to the confirmed layer", async (tool) => {
+  it("saves Paint now results directly to the confirmed layer", async () => {
     const feature = {
       type: "Feature" as const,
       properties: { id: 101, area_m2: 100 },
@@ -226,13 +222,8 @@ describe("useScanTools", () => {
     const ops = tools.getReviewOps();
     tools.getReviewOps = () => ops;
     const { result } = renderHook(() => useScanTools(tools));
-    act(() => result.current.selectTool(tool));
-    if (tool === "paint") {
-      await act(async () => { await result.current.runPaintAt(42.29, -83.743); });
-    } else {
-      act(() => result.current.onScanCenter(42.29, -83.743));
-      await act(async () => { await result.current.runMultiPoints(); });
-    }
+    act(() => result.current.selectTool("paint"));
+    await act(async () => { result.current.onScanCenter(42.29, -83.743); });
     expect(saveManualDetection).toHaveBeenCalledWith(feature.geometry, { model: "paint", status: "confirmed" });
     expect(saveManualDetection).toHaveBeenCalledOnce();
     expect(tools.showConfirmedLayer).toHaveBeenCalledOnce();
@@ -278,33 +269,35 @@ describe("useScanTools", () => {
     expect(result.current.paintMsg).toContain("Saved confirmed building");
   });
 
-  it("returns to building clicks without placing points after Points mode", () => {
+  it("clears the GPS pin when switching back to building selection", () => {
     const { result } = renderHook(() => useScanTools(deps()));
 
-    act(() => result.current.selectTool("multipoint"));
+    act(() => result.current.selectTool("point"));
     act(() => result.current.onScanCenter(42.30, -83.73));
-    expect(result.current.multiPoints).toHaveLength(1);
+    expect(result.current.pickPoint).toEqual([42.30, -83.73]);
 
     act(() => result.current.selectTool("click"));
-    expect(result.current.multiPoints).toHaveLength(0);
+    expect(result.current.pickPoint).toBeNull();
     expect(result.current.mapTool).toBe("click");
 
     act(() => result.current.onScanCenter(42.31, -83.74));
-    expect(result.current.multiPoints).toHaveLength(0);
+    expect(result.current.pickPoint).toBeNull();
     expect(result.current.scanCenter).toEqual([42.29, -83.743]);
   });
 
-  it("adds each multi-scan square to confirmed buildings without entering the pending queue", async () => {
+  it.each([false, true])("adds multi-scan results to Review even if a later square fails (%s)", async (secondFails) => {
     const hydratePendingQueue = vi.fn(async () => {});
     const refreshDetectionLayers = vi.fn(async () => {});
     const appendScanFeatures = vi.fn();
     const appendConfirmedFeatures = vi.fn();
+    const openReview = vi.fn();
     const tools = deps();
     tools.getReviewOps = () => ({
       hydratePendingQueue,
       refreshDetectionLayers,
       appendScanFeatures,
       appendConfirmedFeatures,
+      openReview,
     });
     vi.mocked(runScan).mockResolvedValue({
       ok: true,
@@ -312,13 +305,19 @@ describe("useScanTools", () => {
         type: "FeatureCollection",
         features: [{
           type: "Feature",
-          properties: { id: 7 },
+          properties: { id: 7, status: "pending" },
           geometry: { type: "Point", coordinates: [-83.7, 42.25] },
         }],
       },
       count: 1,
       scanId: 4,
     });
+    if (secondFails) {
+      const success = vi.mocked(runScan).getMockImplementation()!;
+      vi.mocked(runScan).mockImplementationOnce(success).mockResolvedValueOnce({
+        ok: false, features: null, count: 0, error: "Imagery unavailable",
+      });
+    }
 
     const { result } = renderHook(() => useScanTools(tools));
     act(() => result.current.selectTool("multi"));
@@ -333,10 +332,11 @@ describe("useScanTools", () => {
     });
 
     expect(runScan).toHaveBeenCalledTimes(2);
-    expect(appendConfirmedFeatures).toHaveBeenCalledTimes(2);
-    expect(appendScanFeatures).not.toHaveBeenCalled();
-    expect(vi.mocked(runScan).mock.calls.every((call) => call[4] === true)).toBe(true);
-    expect(hydratePendingQueue).not.toHaveBeenCalled();
+    expect(appendConfirmedFeatures).not.toHaveBeenCalled();
+    expect(appendScanFeatures).toHaveBeenCalledTimes(secondFails ? 1 : 2);
+    expect(hydratePendingQueue).toHaveBeenCalledWith(false, { preserveDecisions: true });
     expect(refreshDetectionLayers).toHaveBeenCalledTimes(1);
+    expect(openReview).toHaveBeenCalledTimes(secondFails ? 0 : 1);
+    expect(result.current.plannedCircles.map((circle) => circle.id)).toEqual(secondFails ? [2] : []);
   });
 });

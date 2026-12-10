@@ -4,7 +4,7 @@
  * WHAT
  * Owns the map tools and everything they place or produce: the single and
  * multi square scans, the paint segmenter and its preview, the GPS pick point,
- * and the multi-point batch paint. Plus the status line those flows write.
+ * and the status lines those flows write.
  *
  * WHY
  * ~330 lines of placement state and long-running async handlers sat inline in a
@@ -45,7 +45,7 @@ import {
   type PaintLaterPoint,
 } from "../lib/paintLaterApi";
 import { runScan, type ScanResult } from "../lib/scanApi";
-import type { MapTool, PlannedCircle, PlannedPoint, SelProps } from "../types";
+import type { MapTool, PlannedCircle, SelProps } from "../types";
 
 /**
  * Pull the database ids out of a finished scan's results.
@@ -70,8 +70,9 @@ export interface ReviewOps {
   refreshDetectionLayers: () => Promise<void>;
   /** Add this square's footprints locally instead of re-downloading every pending row. */
   appendScanFeatures: (feats: Feature[], opts?: { reveal?: boolean }) => void;
-  /** Add newly confirmed scan results to the map without entering the review queue. */
+  /** Add a roof explicitly saved with Paint now. */
   appendConfirmedFeatures: (feats: Feature[]) => void;
+  openReview: () => void;
 }
 
 /** One reversible map action for the unified Scan/Erase Undo stack. */
@@ -87,8 +88,6 @@ export interface UseScanToolsDeps {
   getReviewOps: () => ReviewOps;
   /** Repaint the unconfirmed + confirmed GeoJSON layers (handlers went stale). */
   bumpLayerVersions: () => void;
-  /** Reveal the unconfirmed layer when a tool produces new pending rows. */
-  showScanLayer: () => void;
   /** Reveal newly saved confirmed footprints even if the layer was hidden. */
   showConfirmedLayer: () => void;
   /** Reveal footprints painted from the deferred queue, still waiting for approval. */
@@ -117,7 +116,6 @@ export function useScanTools(deps: UseScanToolsDeps) {
   const [pickPoint, setPickPoint] = useState<[number, number] | null>(null);
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
   const [eraseOnClick, setEraseOnClick] = useState(false);
-  const [multiPoints, setMultiPoints] = useState<PlannedPoint[]>([]);
   const [paintPreview, setPaintPreview] = useState<Feature | null>(null);
   const [paintClick, setPaintClick] = useState<[number, number] | null>(null);
   const [painting, setPainting] = useState(false);
@@ -127,7 +125,6 @@ export function useScanTools(deps: UseScanToolsDeps) {
   const pinLoadPending = useRef(true);
   /** Monotonic ids so list keys stay stable when items are removed. */
   const circleSeq = useRef(1);
-  const pointSeq = useRef(1);
 
   /**
    * Synchronous mirrors of `scanning` / `painting`.
@@ -189,7 +186,6 @@ export function useScanTools(deps: UseScanToolsDeps) {
   // Derived flags: which map-click behavior `onScanCenter` should use.
   const multiMode = mapTool === "multi";
   const pointMode = mapTool === "point";
-  const multiPointMode = mapTool === "multipoint";
   const paintMode = mapTool === "paint";
   const paintLaterMode = mapTool === "paintlater";
   const circleSelectMode = mapTool === "circle";
@@ -207,11 +203,10 @@ export function useScanTools(deps: UseScanToolsDeps) {
     setPaintMsg(null);
   }, []);
 
-  /** Reset placement UI when leaving GPS or Multiple-point modes. */
+  /** Reset placement UI when leaving GPS mode. */
   const clearPointState = useCallback(() => {
     setPickPoint(null);
     setCopiedMsg(null);
-    setMultiPoints([]);
     setEraseOnClick(false);
   }, []);
 
@@ -222,19 +217,8 @@ export function useScanTools(deps: UseScanToolsDeps) {
       if (tool === "single") setScanCenter((center) => center ?? depsRef.current.mapCenter);
       if (tool !== "multi") setPlannedCircles([]);
       if (tool !== "single" && tool !== "multi") setActiveScanCircle(null);
-      if (tool === "point") {
-        setMultiPoints([]);
-        clearPaintState();
-      } else if (tool === "multipoint") {
-        setPickPoint(null);
-        setCopiedMsg(null);
-        clearPaintState();
-      } else if (tool === "paint") {
-        clearPointState();
-      } else {
-        clearPointState();
-        clearPaintState();
-      }
+      if (tool !== "point") clearPointState();
+      if (tool !== "paint") clearPaintState();
     },
     [clearPaintState, clearPointState]
   );
@@ -293,7 +277,7 @@ export function useScanTools(deps: UseScanToolsDeps) {
 
   /**
    * Handle a map click at (lat, lng). Behavior depends on the active tool:
-   * point → set pick point; multipoint → add to list; paint → run segmenter;
+   * point → set pick point; paint → run segmenter;
    * multi → add planned square; select/click/circle → do nothing here;
    * single → move scan center.
    * Ignored while a scan or paint request is in flight.
@@ -305,11 +289,6 @@ export function useScanTools(deps: UseScanToolsDeps) {
       if (pointMode) {
         setPickPoint([lat, lng]);
         setCopiedMsg(null);
-        return;
-      }
-      if (multiPointMode) {
-        const id = pointSeq.current++;
-        setMultiPoints((prev) => [...prev, { id, center: [lat, lng] }]);
         return;
       }
       if (paintMode) {
@@ -330,7 +309,6 @@ export function useScanTools(deps: UseScanToolsDeps) {
     [
       multiMode,
       pointMode,
-      multiPointMode,
       paintMode,
       paintLaterMode,
       selectMode,
@@ -444,64 +422,8 @@ export function useScanTools(deps: UseScanToolsDeps) {
   }, [paintPreview, persistPaintFeature]);
 
   /**
-   * Paint + save each placed multi-point directly as a confirmed building.
-   * Processes sequentially; removes each point from the list after a good save.
+   * Clear the dropped GPS pin and its copy feedback.
    */
-  const runMultiPoints = useCallback(async () => {
-    if (paintingRef.current || scanningRef.current || multiPoints.length === 0) return;
-    paintingRef.current = true;
-    const run = beginRun(paintAbortRef);
-    setPainting(true);
-    depsRef.current.showScanLayer();
-    let saved = 0;
-    let failed = 0;
-    const points = [...multiPoints];
-    try {
-      for (let i = 0; i < points.length; i++) {
-        const pt = points[i];
-        setPaintClick(pt.center);
-        setPaintMsg(`Painting ${i + 1} of ${points.length}…`);
-        const painted = await paintAt(pt.center, undefined, run.signal);
-        if (run.signal.aborted) return;
-        if (!painted.ok || !painted.feature.geometry) {
-          failed += 1;
-          setPaintMsg(
-            `Point ${i + 1}/${points.length} failed: ${painted.ok ? "no geometry" : painted.error}`
-          );
-          continue;
-        }
-        setPaintPreview(painted.feature);
-        const savedRes = await saveManualDetection(painted.feature.geometry, {
-          model: "paint",
-          status: "confirmed",
-        });
-        if (!savedRes.ok) {
-          failed += 1;
-          setPaintMsg(`Point ${i + 1}/${points.length} save failed: ${savedRes.error}`);
-          continue;
-        }
-        saved += 1;
-        depsRef.current.showConfirmedLayer();
-        setMultiPoints((prev) => prev.filter((p) => p.id !== pt.id));
-      }
-      setPaintPreview(null);
-      setPaintClick(null);
-      setPaintMsg(
-        `Done — ${saved} saved as confirmed` + (failed > 0 ? ` · ${failed} failed` : "")
-      );
-      const ops = depsRef.current.getReviewOps();
-      await ops.refreshDetectionLayers();
-    } finally {
-      if (paintAbortRef.current === run) {
-        paintAbortRef.current = null;
-        paintingRef.current = false;
-        setPainting(false);
-      }
-    }
-  }, [multiPoints]);
-
-  /** Copy the pick-point coordinates to the clipboard as "lat, lng". */
-  /** Clear the dropped GPS pin and its copy feedback (GPS tool → Clear). */
   const clearPickPoint = useCallback(() => {
     setPickPoint(null);
     setCopiedMsg(null);
@@ -525,7 +447,7 @@ export function useScanTools(deps: UseScanToolsDeps) {
   }, [pickPoint]);
 
   /**
-   * Scan each planned square in order (A → B → C…), persisting confirmed
+   * Scan each planned square in order (A → B → C…), persisting pending
    * results after every square. On failure, restores the unprocessed squares so
    * the user can retry from the point of failure.
    */
@@ -541,20 +463,19 @@ export function useScanTools(deps: UseScanToolsDeps) {
     scanningRef.current = true;
     const run = beginRun(scanAbortRef);
     setScanning(true);
-    let confirmedTotal = 0;
+    let pendingTotal = 0;
     let skippedTotal = 0;
     try {
       for (let i = 0; i < total; i++) {
         const c = planned[i];
         setActiveScanCircle(c);
         setPlannedCircles(planned.slice(i + 1)); // remaining still visible on map
-        setScanMsg(`Scanning square ${i + 1} of ${total}… (saving confirmed, then next)`);
+        setScanMsg(`Scanning square ${i + 1} of ${total}…`);
         const res = await runScan(
           circleBbox(c.center, c.radius),
           model,
           c.center,
           c.radius,
-          true,
           (line) => setScanMsg(`Square ${i + 1} of ${total} — ${line}`),
           run.signal
         );
@@ -565,13 +486,15 @@ export function useScanTools(deps: UseScanToolsDeps) {
           setPlannedCircles(planned.slice(i));
           setScanMsg(
             `Stopped at square ${i + 1}/${total}: ${res.error ?? "scan failed"}. ` +
-              `${confirmedTotal} confirmed already saved — remaining squares kept.`
+              `${pendingTotal} saved for review. Remaining squares are ready to retry.`
           );
-          await ops.refreshDetectionLayers();
+          await Promise.all([
+            ops.hydratePendingQueue(false, { preserveDecisions: true }),
+            ops.refreshDetectionLayers(),
+          ]);
           return;
         }
-        confirmedTotal += res.count;
-        depsRef.current.showConfirmedLayer();
+        pendingTotal += res.count;
         skippedTotal += res.stored?.skipped ?? 0;
         if (res.scanId != null) {
           depsRef.current.onMapAction?.({
@@ -580,9 +503,7 @@ export function useScanTools(deps: UseScanToolsDeps) {
             detectionIds: detectionIdsFromScan(res),
           });
         }
-        // The scan response already contains this square. Merging it locally
-        // keeps the confirmed map current between squares without queueing results.
-        ops.appendConfirmedFeatures(res.features?.features ?? []);
+        ops.appendScanFeatures(res.features?.features ?? []);
         setScanMsg(
           `Square ${i + 1}/${total} saved — ${res.count} new` +
             (res.stored?.skipped ? ` · ${res.stored.skipped} already found/skipped` : "") +
@@ -590,12 +511,16 @@ export function useScanTools(deps: UseScanToolsDeps) {
         );
       }
       setScanMsg(
-        `Done — ${confirmedTotal} new confirmed buildings saved` +
+        `${pendingTotal} new footprints ready in Review` +
           (skippedTotal > 0 ? `  ·  ${skippedTotal} already found/skipped` : "") +
           `.`
       );
       const ops = depsRef.current.getReviewOps();
-      await ops.refreshDetectionLayers();
+      await Promise.all([
+        ops.hydratePendingQueue(false, { preserveDecisions: true }),
+        ops.refreshDetectionLayers(),
+      ]);
+      if (!run.signal.aborted && pendingTotal > 0) ops.openReview();
     } finally {
       if (scanAbortRef.current === run) {
         scanAbortRef.current = null;
@@ -624,7 +549,6 @@ export function useScanTools(deps: UseScanToolsDeps) {
         model,
         scanCenter,
         scanRadius,
-        true,
         setScanMsg,
         run.signal
       );
@@ -637,7 +561,7 @@ export function useScanTools(deps: UseScanToolsDeps) {
           .map(([k, n]) => `${k.replace(/_/g, " ")} ${n}`)
           .join(", ");
         setScanMsg(
-          `${res.count} new confirmed` +
+          `${res.count} new footprints ready in Review` +
             (skipped > 0 ? `  ·  ${skipped} skipped` : "") +
             (reasonBits ? ` (${reasonBits})` : "")
         );
@@ -648,10 +572,13 @@ export function useScanTools(deps: UseScanToolsDeps) {
             detectionIds: detectionIdsFromScan(res),
           });
         }
-        depsRef.current.showConfirmedLayer();
-        // Reload the confirmed map; existing pending review decisions stay intact.
         const ops = depsRef.current.getReviewOps();
-        await ops.refreshDetectionLayers();
+        ops.appendScanFeatures(res.features.features);
+        await Promise.all([
+          ops.hydratePendingQueue(false, { preserveDecisions: true }),
+          ops.refreshDetectionLayers(),
+        ]);
+        if (!run.signal.aborted && res.count > 0) ops.openReview();
       } else {
         setScanMsg(res.error ?? "scan failed");
       }
@@ -685,7 +612,6 @@ export function useScanTools(deps: UseScanToolsDeps) {
     mapTool,
     multiMode,
     pointMode,
-    multiPointMode,
     paintMode,
     paintLaterMode,
     paintLaterPoints,
@@ -701,15 +627,12 @@ export function useScanTools(deps: UseScanToolsDeps) {
     copiedMsg,
     eraseOnClick,
     setEraseOnClick,
-    multiPoints,
-    setMultiPoints,
     paintPreview,
     paintClick,
     selectTool,
     onScanCenter,
     runPaintAt,
     savePaintPreview,
-    runMultiPoints,
     runPaintLater,
     copyPickPoint,
     clearPaintState,

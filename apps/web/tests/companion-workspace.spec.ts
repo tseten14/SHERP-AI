@@ -57,13 +57,14 @@ test("companion workspace keeps navigation on SherpAI at phone widths", async ({
 }) => {
   await page.setViewportSize({ width: 375, height: 850 });
   await page.goto("/tools/a2-footprints");
+  await expect(page.getByRole("heading", { name: "CV Building Footprints", exact: true })).toBeVisible();
   await page
     .getByText("Workspaces", { exact: true })
     .filter({ visible: true })
     .click();
   const nav = page.getByRole("navigation", { name: "Project workspace" });
   await expect(
-    nav.getByRole("link", { name: "A2 Building Footprints" }),
+    nav.getByRole("link", { name: "CV Building Footprints", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Traffic GeoAI" }).click();
   await expect(page).toHaveURL("/tools/traffic-geoai");

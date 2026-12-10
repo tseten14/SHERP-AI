@@ -48,49 +48,11 @@
   margin-bottom: var(--space-12);
 }
 
-.sherp-workspace .tools-sidebar .scan-preferences .toggle,
-.scan-entrance summary {
+.sherp-workspace .tools-sidebar .scan-preferences .toggle {
   margin: 0;
   padding: var(--space-8) var(--space-4);
   color: var(--color-ink);
   font: 550 0.875rem/1.35 var(--font-body);
-}
-
-.scan-entrance summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  list-style: none;
-}
-
-.scan-entrance summary::-webkit-details-marker {
-  display: none;
-}
-
-.scan-entrance summary::after {
-  content: "";
-  width: 0.42rem;
-  height: 0.42rem;
-  margin-inline-end: 0.2rem;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
-}
-
-.scan-entrance[open] summary::after {
-  transform: rotate(45deg);
-}
-
-.scan-entrance-content {
-  display: grid;
-  gap: var(--space-8);
-  padding: var(--space-4);
-  color: var(--color-muted);
-}
-
-.scan-entrance-content input {
-  display: block;
-  max-width: 100%;
 }
 
 .scan-tools h2 {

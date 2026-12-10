@@ -20,7 +20,7 @@
 export const MAP_CENTER: [number, number] = [42.2808, -83.743]; // Ann Arbor
 
 /** Default zoom level when the map first loads. */
-export const APP_TITLE = "Ann Arbor Footprints";
+export const APP_TITLE = "CV Building Footprints";
 export const STUDY_AREA = "ann_arbor";
 export const MAP_ZOOM = 13;
 

@@ -60,16 +60,19 @@ def test_scan_lease_and_dedup_review_exports(con, monkeypatch):
     roof = transform(geo.TO_WGS, box(x - 5, y - 5, x + 5, y + 5))
     feature = {"geometry": mapping(roof), "properties": {"model": "sam3", "confidence": 0.9}}
     result = city_scan.finish(cell, prepared=[feature])
-    assert result["counts"]["confirmed"] == 1
+    assert result["counts"]["pending"] == 1
+    assert result["counts"]["confirmed"] == 0
     assert city_scan.claim(cell_id) is None
     rescan = city_scan.claim(cell_id, rescan=True)
     assert city_scan.finish(rescan, prepared=[feature])["counts"]["skipped"] == 1
     assert city_scan.progress(con)["scanned"] == 1
     row = con.execute("SELECT id, model_version, review_status FROM detection").fetchone()
-    assert row["model_version"] == "fixture" and row["review_status"] == "confirmed"
+    assert row["model_version"] == "fixture" and row["review_status"] == "pending"
     client = TestClient(review_api.app)
     assert client.get("/api/city-grid/progress").json()["scanned"] == 1
     assert client.get("/api/city-grid?scanned_only=true").json()["features"][0]["properties"]["status"] == "rescanned"
+    assert client.get("/api/detections/summary?status=pending").json()["rows"][0]["id"] == row["id"]
+    assert client.get("/api/detections?status=confirmed").json()["features"] == []
     assert client.post(f"/api/detections/{row['id']}/confirm").status_code == 200
     assert client.get("/api/detections/export/confirmed?format=geojson").json()["features"]
     assert client.get("/api/detections/export/confirmed.csv").status_code == 200

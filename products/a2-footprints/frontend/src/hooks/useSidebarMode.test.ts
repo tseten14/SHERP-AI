@@ -18,6 +18,16 @@ describe("useSidebarMode", () => {
     expect(result.current.mode).toBe("review");
   });
 
+  it("keeps the current tab as scan results arrive during a multi-square run", () => {
+    const { result, rerender } = renderHook(({ n, scanning }) => useSidebarMode(n, scanning), {
+      initialProps: { n: 0, scanning: true },
+    });
+    rerender({ n: 12, scanning: true });
+    expect(result.current.mode).toBe("scan");
+    rerender({ n: 12, scanning: false });
+    expect(result.current.mode).toBe("scan");
+  });
+
   it("does not yank the reviewer back when the queue merely changes size", () => {
     const { result, rerender } = renderHook(({ n }) => useSidebarMode(n), {
       initialProps: { n: 5 },

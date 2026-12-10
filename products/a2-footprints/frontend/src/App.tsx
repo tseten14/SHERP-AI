@@ -64,7 +64,6 @@ import CoveragePanel from "./components/sidebar/CoveragePanel";
 import { useCityScanProgress } from "./hooks/useCityScanProgress";
 import DuplicateReviewPanel from "./components/sidebar/DuplicateReviewPanel";
 import StudyLayersPanel from "./components/sidebar/StudyLayersPanel";
-import EntrancePanel from "./components/sidebar/EntrancePanel";
 import EditFootprintsPanel from "./components/sidebar/EditFootprintsPanel";
 import JobsStrip from "./components/sidebar/JobsStrip";
 import LayersExportPanel from "./components/sidebar/LayersExportPanel";
@@ -327,6 +326,7 @@ export default function App({ area }: { area: AreaConfig }) {
     refreshDetectionLayers: async () => {},
     appendScanFeatures: () => {},
     appendConfirmedFeatures: () => {},
+    openReview: () => {},
   });
 
   /** CV scan / paint / point toolset — see `hooks/useScanTools.ts`. */
@@ -336,7 +336,6 @@ export default function App({ area }: { area: AreaConfig }) {
       setScanVersion((v) => v + 1);
       setConfirmedVersion((v) => v + 1);
     },
-    showScanLayer: () => setShowScan(true),
     showConfirmedLayer: () => setShowConfirmed(true),
     showPaintApprovalLayer: () => setShowPaintApproval(true),
     mergingRef,
@@ -362,7 +361,6 @@ export default function App({ area }: { area: AreaConfig }) {
     mapTool,
     multiMode,
     pointMode,
-    multiPointMode,
     paintMode,
     paintLaterMode,
     paintLaterPoints,
@@ -379,14 +377,11 @@ export default function App({ area }: { area: AreaConfig }) {
     copiedMsg,
     eraseOnClick,
     setEraseOnClick,
-    multiPoints,
-    setMultiPoints,
     paintPreview,
     paintClick,
     selectTool,
     onScanCenter,
     savePaintPreview,
-    runMultiPoints,
     copyPickPoint,
     clearPaintState,
     handleScan,
@@ -438,11 +433,17 @@ export default function App({ area }: { area: AreaConfig }) {
     bumpFlyVersion,
   } = review;
 
+  const { mode: sidebarMode, setMode: setSidebarMode } = useSidebarMode(queue.length, scanning);
+
   // Close the scan → review loop now that both hooks exist (see reviewOpsRef).
   reviewOpsRef.current = {
     hydratePendingQueue,
     refreshDetectionLayers: () => refreshDetectionLayers(),
     appendScanFeatures,
+    openReview: () => {
+      setSidebarOpen(true);
+      setSidebarMode("review");
+    },
     appendConfirmedFeatures: (features) => {
       if (!features.length) return;
       refreshLayersGenRef.current += 1;
@@ -770,7 +771,7 @@ export default function App({ area }: { area: AreaConfig }) {
     setScanMsg("Scan Grid starting…");
     let lastSaved = -1;
     try {
-      const outcome = await runJob<{ scanned_this_run: number; failed_this_run: number }>(
+      const outcome = await runJob<{ scanned_this_run: number; failed_this_run: number; pending_this_run: number }>(
         "/jobs/scan-grid",
         {},
         {
@@ -793,10 +794,17 @@ export default function App({ area }: { area: AreaConfig }) {
       } else {
         const saved = outcome.result?.scanned_this_run ?? 0;
         const failed = outcome.result?.failed_this_run ?? 0;
-        setScanMsg(`Scan Grid finished — ${saved} cells saved${failed ? `, ${failed} failed` : ""}.`);
+        const pending = outcome.result?.pending_this_run ?? 0;
+        setScanMsg(`Scan Grid finished — ${saved} cells saved${failed ? `, ${failed} failed` : ""}. ${pending} new footprints ready in Review.`);
       }
       refreshCityProgress();
-      void hydratePendingQueue(false, { preserveDecisions: true });
+      await Promise.all([
+        hydratePendingQueue(false, { preserveDecisions: true }),
+        refreshDetectionLayers(),
+      ]);
+      if ((outcome.result?.pending_this_run ?? 0) > 0 && !outcome.result?.failed_this_run) {
+        reviewOpsRef.current.openReview();
+      }
     } finally {
       scanningRef.current = false;
       setScanning(false);
@@ -1160,9 +1168,6 @@ export default function App({ area }: { area: AreaConfig }) {
   /** Number of unconfirmed features currently shown on the map (after decision filter). */
   const scanCount = scanExportResults?.features.length ?? 0;
 
-  // Which group of sidebar panels is showing. Jumps to Review when a scan lands.
-  const { mode: sidebarMode, setMode: setSidebarMode } = useSidebarMode(queue.length);
-
   // Leaving Review for Layers: flush any pending confirmed refresh so exports match.
   useEffect(() => {
     if (sidebarMode !== "layers") return;
@@ -1513,14 +1518,15 @@ export default function App({ area }: { area: AreaConfig }) {
         >
           {sidebarMode === "scan" && (
           <>
-          <div className="scan-preferences">
-            {availableModels.length > 1 && <label className="toggle">Footprint model
-              <select value={model} onChange={(event) => setModel(event.target.value)}>
-                {availableModels.map((value) => <option key={value} value={value}>{value === "sam3" ? "SAM 3" : value === "sampolybuild" ? "SAMPolyBuild" : value}</option>)}
-              </select>
-            </label>}
-            <EntrancePanel />
-          </div>
+          {availableModels.length > 1 && (
+            <div className="scan-preferences">
+              <label className="toggle">Footprint model
+                <select value={model} onChange={(event) => setModel(event.target.value)}>
+                  {availableModels.map((value) => <option key={value} value={value}>{value === "sam3" ? "SAM 3" : value === "sampolybuild" ? "SAMPolyBuild" : value}</option>)}
+                </select>
+              </label>
+            </div>
+          )}
           <ScanToolsPanel
             mapTool={mapTool}
             circleSelectionCount={circleSelectionFinished ? mergeIds.length : null}
@@ -1546,9 +1552,6 @@ export default function App({ area }: { area: AreaConfig }) {
             copiedMsg={copiedMsg}
             eraseOnClick={eraseOnClick}
             setEraseOnClick={setEraseOnClick}
-            multiPoints={multiPoints}
-            setMultiPoints={setMultiPoints}
-            runMultiPoints={() => void runMultiPoints()}
             paintLaterPoints={paintLaterPoints}
             removePaintLaterPin={(id) => void removePaintLaterPin(id)}
             runPaintLater={() => void runPaintLater()}
@@ -1679,7 +1682,7 @@ export default function App({ area }: { area: AreaConfig }) {
           </>
         }
         map={
-      <main className={`map-wrap${pointMode || multiPointMode ? " point-mode" : ""}${paintMode ? " paint-mode" : ""}${circleSelectMode ? " circle-select-mode" : ""}${mapTool === "click" ? " click-mode" : ""}`}>
+      <main className={`map-wrap${pointMode ? " point-mode" : ""}${paintMode ? " paint-mode" : ""}${circleSelectMode ? " circle-select-mode" : ""}${mapTool === "click" ? " click-mode" : ""}`}>
         <MapChrome
           sidebarCollapsed={!sidebarOpen}
           onShowSidebar={() => setSidebarOpen(true)}
@@ -1746,7 +1749,6 @@ export default function App({ area }: { area: AreaConfig }) {
             ((mapTool === "single" && scanSquarePlaced) || multiMode) && !scanning && !merging ? scanRadius : null
           }
           pickPoint={pickPoint}
-          multiPoints={multiPointMode ? multiPoints : []}
           paintClick={paintClick}
           paintPreview={paintPreview}
           candidatesVersion={0}

@@ -14,8 +14,8 @@
  * The auto-switch matters because the queue arrives asynchronously: a reviewer
  * clicks Scan, watches the map, and 30 seconds later the results land. Making
  * them notice and click a tab first would be a step with no decision in it.
- * It fires only on the empty → non-empty edge, so a deliberate switch to Layers
- * mid-review is never yanked back.
+ * It fires on the empty → non-empty edge. While scanning, the scan handler
+ * opens Review after a successful run so multi-square progress stays visible.
  *
  * Non-technical: the three tabs at the top of the left panel, and the rule that
  * jumps you to "Review" when the AI finishes finding buildings.
@@ -31,15 +31,15 @@ export interface UseSidebarModeResult {
   setMode: (mode: SidebarMode) => void;
 }
 
-export function useSidebarMode(queueLength: number): UseSidebarModeResult {
+export function useSidebarMode(queueLength: number, scanning = false): UseSidebarModeResult {
   const [mode, setModeState] = useState<SidebarMode>("scan");
   const hadQueue = useRef(queueLength > 0);
 
   useEffect(() => {
     const has = queueLength > 0;
-    if (has && !hadQueue.current) setModeState("review");
+    if (has && !hadQueue.current && !scanning) setModeState("review");
     hadQueue.current = has;
-  }, [queueLength]);
+  }, [queueLength, scanning]);
 
   const setMode = useCallback((next: SidebarMode) => setModeState(next), []);
 

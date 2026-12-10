@@ -376,8 +376,6 @@ interface Props {
   hoverRadius?: number | null;
   /** GPS point dropped in GPS mode. */
   pickPoint?: [number, number] | null;
-  /** Points placed in Multiple point mode. */
-  multiPoints?: { id: number; center: [number, number] }[];
   /** Click location while painting (shown as a small white marker). */
   paintClick?: [number, number] | null;
   /** Preview polygon from Paint mode (not yet saved). */
@@ -522,7 +520,6 @@ function FootprintMap({
   hidePlacementCircle = false,
   hoverRadius = null,
   pickPoint = null,
-  multiPoints = [],
   paintClick = null,
   paintPreview = null,
   candidatesVersion,
@@ -802,19 +799,6 @@ function FootprintMap({
           }}
         />
       )}
-      {multiPoints.map((p) => (
-        <CircleMarker
-          key={`mp-${p.id}`}
-          center={p.center}
-          radius={5}
-          pathOptions={{
-            color: "#0f172a",
-            weight: 1.5,
-            fillColor: "#ffffff",
-            fillOpacity: 0.95,
-          }}
-        />
-      ))}
 
       {showCoverageRemaining && coverageRemaining && coverageRemaining.features.length > 0 && (
         <GeoJSON

@@ -126,7 +126,6 @@ export function useAgentActions(deps: UseAgentActionsParams): AgentActions {
           opts?.model ?? model,
           center,
           radiusM,
-          opts?.autoConfirm ?? false,
           opts?.onStatus ?? setScanMsg,
           run.signal,
         );
@@ -178,7 +177,6 @@ export function useAgentActions(deps: UseAgentActionsParams): AgentActions {
           opts?.model ?? model,
           center ?? undefined,
           radiusM ?? undefined,
-          false,
           opts?.onStatus ?? setScanMsg,
           run.signal,
         );
@@ -234,7 +232,6 @@ export function useAgentActions(deps: UseAgentActionsParams): AgentActions {
             model,
             sq.center,
             sq.radiusM,
-            false,
             (line) => onProgress?.(i + 1, squares.length, line),
             run.signal,
           );

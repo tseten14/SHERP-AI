@@ -99,7 +99,7 @@ def finish(cell, *, model_name="sam3", prepared=None):
             result = scan_store.persist_scan(
                 con, model=model_name, bbox=bounds, center=None, radius_m=None, features=features,
                 coverage_geometry=coverage, model_version=version, cell_id=cell["cell_id"],
-                default_status="confirmed",
+                default_status="pending",
             )
             con.execute(
                 """UPDATE scan_grid_cell SET state=CASE WHEN scan_count=0 THEN 'scanned' ELSE 'rescanned' END,
@@ -142,6 +142,7 @@ def scan_remaining(*, model_name="sam3", on_cell=None, stop_after_consecutive_fa
     long run can report progress without waiting for the last cell.
     """
     scanned = failed = consecutive = 0
+    pending = 0
     while True:
         cell = claim()
         if cell is None:
@@ -172,6 +173,7 @@ def scan_remaining(*, model_name="sam3", on_cell=None, stop_after_consecutive_fa
                 break
             continue
         scanned += 1
+        pending += result["counts"]["pending"]
         consecutive = 0
         if on_cell is not None:
             on_cell({
@@ -180,7 +182,7 @@ def scan_remaining(*, model_name="sam3", on_cell=None, stop_after_consecutive_fa
                 "scanned_this_run": scanned,
                 "failed_this_run": failed,
             })
-    return {"scanned_this_run": scanned, "failed_this_run": failed}
+    return {"scanned_this_run": scanned, "failed_this_run": failed, "pending_this_run": pending}
 
 
 def progress(con):

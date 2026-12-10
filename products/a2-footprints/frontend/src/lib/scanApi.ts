@@ -7,8 +7,7 @@
  * Why: Powers the "Scan area" workflow — researchers place a square on the map,
  * trigger inference, and receive georeferenced building polygons to review.
  *
- * Fits: Used by App when running single-circle, multi-circle, or auto-confirm
- * batch scans; results feed FootprintMap and the detection review queue.
+ * Fits: Used by the map tools and AI Agent. Detections enter the review queue.
  *
  * Interacts: Depends on `API_BASE` from config and the review API proxy in
  * vite.config.ts; backend persists detections and returns GeoJSON + metadata.
@@ -49,7 +48,6 @@ export interface ScanResult {
  * @param model - Model id (e.g. `"sam3"` from `SCAN_MODELS` in config).
  * @param center - Optional scan center `[lat, lng]` for persistence metadata.
  * @param radiusM - Optional scan radius in meters (paired with center).
- * @param autoConfirm - When true, survivors skip the review queue and land as confirmed.
  * @param onStatus - Called with a human-readable progress line while the job waits and runs.
  * @param signal - Optional abort signal: stops polling when the caller starts a
  *   newer scan or the user cancels, so the stale run cannot write its result.
@@ -65,7 +63,6 @@ export async function runScan(
   model: string,
   center?: [number, number],
   radiusM?: number,
-  autoConfirm = false,
   onStatus?: (message: string) => void,
   signal?: AbortSignal
 ): Promise<ScanResult> {
@@ -82,7 +79,7 @@ export async function runScan(
 
   const outcome = await runJob<ScanPayload>(
     "/jobs/scan",
-    { bbox, model, center, radius_m: radiusM, auto_confirm: autoConfirm },
+    { bbox, model, center, radius_m: radiusM, auto_confirm: false },
     {
       parse: (r) => r as ScanPayload,
       onProgress: (job) => {

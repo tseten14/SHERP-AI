@@ -61,7 +61,6 @@ export type QueueSort = "id" | "confidence" | "area";
 /**
  * Which map-click mode is active. Drives sidebar UI and what a map click does:
  * - `point` — GPS tool: drop a coordinate
- * - `multipoint` — place several roof points, then batch-paint
  * - `paint` — click one roof, preview AI segment, save manually (Paint now)
  * - `paintlater` — drop a pinpoint and segment it after the review session
  * - `single` — one scan square at a time
@@ -72,7 +71,6 @@ export type QueueSort = "id" | "confidence" | "area";
  */
 export type MapTool =
   | "point"
-  | "multipoint"
   | "paint"
   | "paintlater"
   | "single"
@@ -88,11 +86,4 @@ export interface PlannedCircle {
   center: [number, number]; // [lat, lng]
   /** Half-edge of the square scan in meters (matches `scanRadius` when placed). */
   radius: number;
-}
-
-/** A roof point waiting in multi-point paint mode (center as [lat, lng]). */
-export interface PlannedPoint {
-  /** Stable list key for the multi-point UI. */
-  id: number;
-  center: [number, number]; // [lat, lng]
 }

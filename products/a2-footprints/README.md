@@ -1,4 +1,4 @@
-# Ann Arbor Footprints
+# CV Building Footprints
 
 A React and Leaflet web app for scanning Ann Arbor, Michigan with SAM 3 and reviewing the resulting outlines. FastAPI owns database access, and a local PostgreSQL database with PostGIS holds the dataset of record. The model worker is a separate service that receives imagery crops.
 
@@ -37,7 +37,7 @@ npm run dev
 
 The dev command starts the model worker when the local model environment exists. Run `npm run dev:model` to start only the worker. The worker looks only for local weights and does not download them during startup. Set `SAM3_DEVICE=mps`, `cpu`, or `cuda` explicitly if auto-selection is unsuitable. For a remote GPU worker, set `CVSCAN_API_URL` to its trusted service URL. The default adapter expects `POST /detect` with the image in the multipart `file` field, `mode=satellite`, and `engine=sam3`. Incoming results contain `image_width`, `image_height` and a `detections` array with pixel polygons, labels and confidence.
 
-Use the Scan tab to submit a street-level image for entrance detection. The model worker accepts the same operation by passing `mode=streetview` to the worker. Street-level discovery is separate from the roof census. Overhead imagery does not reliably resolve doorways. The optional SAMPolyBuild adapter expects the same detection response. Set `ENABLE_SAMPOLYBUILD=1`, `SAMPOLYBUILD_API_URL`, and `SAMPOLYBUILD_MODEL_VERSION` to an operator-supplied worker and checkpoint.
+Use CV Scan Satellite's **Entrances** mode to detect entrances in street-level images. The optional A2 SAMPolyBuild adapter expects the same detection response as the A2 SAM 3 adapter. Set `ENABLE_SAMPOLYBUILD=1`, `SAMPOLYBUILD_API_URL`, and `SAMPOLYBUILD_MODEL_VERSION` to an operator-supplied worker and checkpoint.
 
 ## Baseline, scan and review
 
@@ -47,7 +47,7 @@ Use the Scan tab to submit a street-level image for entrance detection. The mode
 .venv/bin/python scripts/scan/scan_city.py --samples --rate-limit 4
 ```
 
-The sample cells cover Central Campus, downtown, and the Old West Side. Scans use USGS NAIP Plus. Reviewers see Esri World Imagery as the map basemap. Inspect the imagery, pending geometries and coverage before starting a larger run. The Scan tab also offers explicit scan placements, point-based Paint, queued Paint, **Scan Grid**, and opt-in scanning of one new visible cell after a zoomed-in map move. Review labels and community-review marks are separate from scan state.
+The sample cells cover Central Campus, downtown, and the Old West Side. City grid scans use USGS NAIP Plus. Inspect the imagery, pending geometries and coverage before starting a larger run. Square, Multi, and city grid scans save new detections as pending. Open **Review** and accept a detection to add it to Confirmed buildings.
 
 After approving the full-city run, use this command in the configured environment. Run the same command again to resume.
 

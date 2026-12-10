@@ -217,10 +217,6 @@
           "purpose": "Shows selected buildings and provides merge, delete, and clear-selection controls."
         },
         {
-          "path": "frontend/src/components/sidebar/EntrancePanel.tsx",
-          "purpose": "Submits a street-view image for optional entrance detection."
-        },
-        {
           "path": "frontend/src/components/sidebar/GridCellPicker.test.tsx",
           "purpose": "Checks GridCellPicker behavior, including regressions that should not return after a change."
         },

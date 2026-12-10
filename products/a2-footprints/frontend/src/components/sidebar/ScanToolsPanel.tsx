@@ -2,7 +2,7 @@ import GridCellPicker from "./GridCellPicker";
 /**
  * ScanToolsPanel — the map tools rail and their active-tool controls.
  *
- * What: Square / Multi / Paint / Point / Points / Select-cell / GPS tools plus the size slider,
+ * What: Square / Multi / Paint / Point / Select / GPS / Circle tools plus the size slider,
  * placement lists, Scan/Erase/Save/Run buttons, and status hints for each tool.
  *
  * Why: ~300 lines of tool JSX lived inline in App.tsx; extracting it keeps App
@@ -21,7 +21,7 @@ import {
 } from "../../config";
 import { humanizeApiError } from "../../lib/apiClient";
 import type { PaintLaterPoint } from "../../lib/paintLaterApi";
-import type { MapTool, PlannedCircle, PlannedPoint } from "../../types";
+import type { MapTool, PlannedCircle } from "../../types";
 import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
 
@@ -31,7 +31,6 @@ const TOOLS: readonly (readonly [MapTool, string])[] = [
   ["paint", "Paint now"],
   ["paintlater", "Paint later"],
   ["click", "Point"],
-  ["multipoint", "Points"],
   ["select", "Select"],
   ["point", "GPS"],
   ["circle", "Circle"],
@@ -54,9 +53,6 @@ export interface ScanToolsPanelProps {
   copiedMsg: string | null;
   eraseOnClick: boolean;
   setEraseOnClick: Dispatch<SetStateAction<boolean>>;
-  multiPoints: PlannedPoint[];
-  setMultiPoints: Dispatch<SetStateAction<PlannedPoint[]>>;
-  runMultiPoints: () => void;
   paintLaterPoints: PaintLaterPoint[];
   removePaintLaterPin: (id: number) => void;
   runPaintLater: () => void;
@@ -101,9 +97,6 @@ export default function ScanToolsPanel({
   copiedMsg,
   eraseOnClick,
   setEraseOnClick,
-  multiPoints,
-  setMultiPoints,
-  runMultiPoints,
   paintLaterPoints,
   removePaintLaterPin,
   runPaintLater,
@@ -186,8 +179,6 @@ export default function ScanToolsPanel({
               : "Click a footprint to edit it. Shift+click to select multiple buildings."
           : mapTool === "click"
             ? "Click a building to select it. Shift+click to select multiple buildings."
-          : mapTool === "multipoint"
-            ? "Click roofs, then Run to save each as unconfirmed."
             : mapTool === "paint"
               ? "Click a missed roof to add it to Confirmed buildings."
               : mapTool === "paintlater"
@@ -289,60 +280,6 @@ export default function ScanToolsPanel({
           )}
           {copiedMsg && copiedMsg !== "Copied" && (
             <div className="hint" style={{ margin: "8px 0 0" }}>{copiedMsg}</div>
-          )}
-        </>
-      ) : mapTool === "multipoint" ? (
-        <>
-          {multiPoints.length > 0 && (
-            <ul className="circle-list">
-              {multiPoints.map((p, i) => (
-                <li key={p.id}>
-                  <span>
-                    {String.fromCharCode(65 + (i % 26))} · {p.center[0].toFixed(5)},{" "}
-                    {p.center[1].toFixed(5)}
-                  </span>
-                  <button
-                    type="button"
-                    className="mini-btn no"
-                    disabled={painting}
-                    aria-label={`Remove point ${i + 1}`}
-                    title="Remove"
-                    onClick={() => setMultiPoints((prev) => prev.filter((x) => x.id !== p.id))}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="hint" style={{ margin: "0 0 8px" }}>
-            {multiPoints.length === 0
-              ? "No points yet."
-              : `${multiPoints.length} ready`}
-          </div>
-          <div className="btn-row">
-            <button
-              type="button"
-              className="scan-action scan-action-primary"
-              disabled={multiPoints.length === 0 || painting}
-              onClick={() => void runMultiPoints()}
-            >
-              {painting ? "Running…" : "Run"}
-            </button>
-            <button
-              type="button"
-              className="scan-action"
-              disabled={multiPoints.length === 0 || painting}
-              onClick={() => {
-                setMultiPoints([]);
-                clearPaintState();
-              }}
-            >
-              Clear
-            </button>
-          </div>
-          {paintMsg && mapTool === "multipoint" && (
-            <div className="hint" style={{ margin: "8px 0 0" }}>{paintMsg}</div>
           )}
         </>
       ) : mapTool === "paintlater" ? (

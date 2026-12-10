@@ -75,7 +75,6 @@ export interface AgentActions {
     radiusM: number,
     opts?: {
       model?: string;
-      autoConfirm?: boolean;
       onStatus?: (msg: string) => void;
       signal?: AbortSignal;
     }

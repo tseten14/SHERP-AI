@@ -71,6 +71,14 @@ describe("footprint selection after CV tools", () => {
       let body: unknown = { type: "FeatureCollection", features: [] };
       if (url.includes("/health")) body = { database_target: { kind: "shared", label: "Test database", writes_allowed: true } };
       else if (url.includes("/detection-stats")) body = { confirmed: 2 + createdConfirmed.length, pending: pending.length, rejected: 0 };
+      else if (url.includes("/detections/summary?")) body = { rows: pending.map((feature) => feature.properties) };
+      else if (url.endsWith("/detections/101/confirm")) {
+        const scanned = pending.find((feature) => feature.properties?.id === 101);
+        if (!scanned) return new Response(null, { status: 404 });
+        pending = pending.filter((feature) => feature !== scanned);
+        createdConfirmed.push({ ...scanned, properties: { ...scanned.properties, status: "confirmed" } });
+        body = { id: 101, status: "confirmed" };
+      }
       else if (url.includes("/detections?")) body = { type: "FeatureCollection", features: url.includes("status=pending") ? pending : [...[201, 202].map(id => ({ ...footprint, properties: { id, status: "confirmed" } })), ...createdConfirmed] };
       else if (url.includes("/grid-review/sections")) body = { type: "FeatureCollection", features: [
         { ...footprint, properties: { id: "building-cell", status: "pending", west: -83.7198, south: 42.27, east: -83.7192, north: 42.29 } },
@@ -83,8 +91,8 @@ describe("footprint selection after CV tools", () => {
       return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
     }));
     vi.mocked(runScan).mockImplementation(async () => {
-      createdConfirmed = [{ ...footprint, properties: { ...footprint.properties, status: "confirmed" } }];
-      return { ok: true, features: { type: "FeatureCollection", features: createdConfirmed }, count: 1 };
+      pending = [...pending, footprint];
+      return { ok: true, features: { type: "FeatureCollection", features: [footprint] }, count: 1 };
     });
     vi.mocked(paintAt).mockResolvedValue({ ok: true, feature: footprint, candidates: 1 });
     vi.mocked(saveManualDetection).mockImplementation(async () => {
@@ -99,7 +107,7 @@ describe("footprint selection after CV tools", () => {
     localStorage.clear();
     const user = userEvent.setup();
     render(<MemoryRouter initialEntries={["/ann_arbor"]}><App area={AREAS.ann_arbor} /></MemoryRouter>);
-    await screen.findByText(/Ann Arbor Footprints/);
+    await screen.findByText("CV Building Footprints");
     return user;
   }
 
@@ -202,16 +210,20 @@ describe("footprint selection after CV tools", () => {
     expect(screen.getByRole("button", { name: "Select 2+ to merge" })).toBeDisabled();
   });
 
-  it.each(["Square", "Paint now", "Points"])("selects a saved confirmed footprint after %s, then extends the selection", async (tool) => {
+  it.each(["Square", "Paint now"])("selects a saved confirmed footprint after %s, then extends the selection", async (tool) => {
     const user = await setup();
+    await user.click(screen.getByRole("tab", { name: "Scan" }));
     await user.click(screen.getByRole("radio", { name: tool }));
     if (tool === "Square") {
       await user.click(screen.getByRole("button", { name: "Scan square" }));
+      const accept = await screen.findByRole("button", { name: "Accept building 101" });
+      expect(screen.getByRole("tab", { name: /^Review/ })).toHaveAttribute("aria-selected", "true");
+      expect(createdConfirmed).toHaveLength(0);
+      expect(pending).toHaveLength(1);
+      await user.click(accept);
+      await user.click(screen.getByRole("tab", { name: "Scan" }));
     } else {
       await user.click(screen.getByRole("button", { name: "Empty map" }));
-      if (tool === "Points") {
-        await user.click(screen.getByRole("button", { name: /Run/ }));
-      }
     }
     await waitFor(() => expect(createdConfirmed).toHaveLength(1));
     expect(pending).toHaveLength(0);
@@ -228,13 +240,10 @@ describe("footprint selection after CV tools", () => {
     expect(paintAt).toHaveBeenCalledTimes(tool === "Square" ? 0 : 1);
   });
 
-  it.each(["Paint now", "Points"])("edits confirmed buildings with Select active after %s, and resumes grid picking when editing closes", async (tool) => {
+  it("edits confirmed buildings with Select active after Paint now, and resumes grid picking when editing closes", async () => {
     const user = await setup();
-    await user.click(screen.getByRole("radio", { name: tool }));
+    await user.click(screen.getByRole("radio", { name: "Paint now" }));
     await user.click(screen.getByRole("button", { name: "Empty map" }));
-    if (tool === "Points") {
-      await user.click(await screen.findByRole("button", { name: "Run" }));
-    }
     await waitFor(() => expect(createdConfirmed).toHaveLength(1));
     await act(async () => {});
     await enableStudyGrid(user);
