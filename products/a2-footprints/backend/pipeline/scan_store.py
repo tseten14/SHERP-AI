@@ -67,49 +67,14 @@ from shapely.ops import transform as _shp_transform
 from shapely.strtree import STRtree
 
 import areas
+import city_geometry
 import config
 import db
 
 # Allowed review states for a detection row. Exported for API validation and stats bucketing.
 REVIEW_STATUSES = ("pending", "confirmed", "rejected")
 
-# Coordinate transformers: WGS84 (degrees, what we store) ↔ each area's metric CRS
-# (meters, for area/IoU). Built lazily per area and cached, not fixed at import
-# time like a single-area app can get away with — ann_arbor and Ann Arbor need
-# different UTM zones (EPSG:32617 vs EPSG:32617), and this module is now
-# imported once for every area, not once for one fixed place.
-_transformer_cache: dict[str, tuple] = {}
-
-
-def _transformers() -> tuple:
-    """(to_metric, to_wgs84) transform functions for the current request's area."""
-    area = areas.current_area()
-    cached = _transformer_cache.get(area.slug)
-    if cached is None:
-        to_metric = Transformer.from_crs(config.WGS84, area.metric_crs, always_xy=True).transform
-        to_wgs84 = Transformer.from_crs(area.metric_crs, config.WGS84, always_xy=True).transform
-        cached = (to_metric, to_wgs84)
-        _transformer_cache[area.slug] = cached
-    return cached
-
-
-def _to_metric(x: float, y: float) -> tuple[float, float]:
-    """Convert a lng/lat pair into metres for this area.
-
-    Areas and distances are meaningless in raw degrees — a degree of longitude is
-    a different width in ann_arbor than in Michigan. Measuring in metres is what
-    lets "at least 8 m²" mean the same thing everywhere.
-    """
-    return _transformers()[0](x, y)
-
-
-def _to_wgs84(x: float, y: float) -> tuple[float, float]:
-    """Convert metres back into lng/lat for storage and for the map.
-
-    The inverse of :func:`_to_metric`: measure in metres, but store and draw in
-    the degrees every mapping tool expects.
-    """
-    return _transformers()[1](x, y)
+_study_to_metric = Transformer.from_crs(config.WGS84, config.METRIC_CRS, always_xy=True).transform
 
 
 def connect() -> psycopg.Connection:
@@ -137,7 +102,9 @@ def metrics(geom_wgs) -> tuple[float, float]:
     (1.0 = circle, lower = more elongated or irregular).
     Side effects: None (pure geometry math).
     """
-    g = _shp_transform(_to_metric, geom_wgs)
+    center = geom_wgs.representative_point()
+    to_metric, _ = city_geometry.local_transformers(center.x, center.y)
+    g = _shp_transform(to_metric, geom_wgs)
     area = g.area
     perim = g.length
     # Polsby–Popper: circle = 1.0; skinny or jagged shapes score lower.
@@ -251,16 +218,18 @@ def persist_scan(
     """
     if default_status not in ("pending", "confirmed"):
         raise ValueError(f"default_status must be pending or confirmed, got {default_status!r}")
+    west, south, east, north = bbox
+    to_metric, to_wgs = city_geometry.local_transformers((west + east) / 2, (south + north) / 2)
     # The scan footprint: the square (center ± radius) if we have one, else the bbox.
     if coverage_geometry is not None:
         scan_geom = coverage_geometry
     elif center and radius_m:
         clat, clng = center
-        center_m = _shp_transform(_to_metric, shape({"type": "Point", "coordinates": [clng, clat]}))
+        center_m = _shp_transform(to_metric, Point(clng, clat))
         square_m = box(
             center_m.x - radius_m, center_m.y - radius_m, center_m.x + radius_m, center_m.y + radius_m
         )
-        scan_geom = _shp_transform(_to_wgs84, square_m)
+        scan_geom = _shp_transform(to_wgs, square_m)
     else:
         scan_geom = box(*bbox)
 
@@ -295,7 +264,7 @@ def persist_scan(
         existing = [
             {
                 "id": r["id"],
-                "geom": _shp_transform(_to_metric, shape(json.loads(r["geometry"]))),
+                "geom": _shp_transform(to_metric, shape(json.loads(r["geometry"]))),
                 "model": r["model"],
                 "confidence": r["confidence"] or 0.0,
                 "status": r["review_status"],
@@ -321,7 +290,7 @@ def persist_scan(
             human_rejected = [
                 {
                     "id": r["id"],
-                    "geom": _shp_transform(_to_metric, shape(json.loads(r["geometry"]))),
+                    "geom": _shp_transform(to_metric, shape(json.loads(r["geometry"]))),
                 }
                 for r in rejected_rows
             ]
@@ -377,7 +346,7 @@ def persist_scan(
             # A roof a reviewer already judged not-a-building must not silently
             # return to the queue on the next scan of the same ground.
             if reason is None and rejected_tree is not None:
-                geom_m = _shp_transform(_to_metric, geom)
+                geom_m = _shp_transform(to_metric, geom)
                 for j in rejected_tree.query(geom_m, predicate="intersects"):
                     other = human_rejected[int(j)]["geom"]
                     if _iou(geom_m, other) >= config.DEDUP_IOU or other.contains(
@@ -388,7 +357,7 @@ def persist_scan(
 
             # Skip roofs we already have (any status). Re-scan = new buildings only.
             if reason is None and (existing or inserted_this_scan):
-                geom_m = _shp_transform(_to_metric, geom)
+                geom_m = _shp_transform(to_metric, geom)
                 hits = tree.query(geom_m, predicate="intersects") if tree is not None else []
                 for j in hits:
                     e = existing[int(j)]
@@ -492,7 +461,7 @@ def persist_scan(
             inserted_this_scan.append(
                 {
                     "id": det_id,
-                    "geom": _shp_transform(_to_metric, geom),
+                    "geom": _shp_transform(to_metric, geom),
                     "model": det_model,
                     "confidence": confidence or 0.0,
                     "status": status,
@@ -834,7 +803,8 @@ def erase_in_circle(
     pad = 1.15
     dlat = (radius_m * pad) / m_per_deg_lat
     dlng = (radius_m * pad) / m_per_deg_lng
-    center_m = _shp_transform(_to_metric, Point(clng, clat))
+    to_metric, _ = city_geometry.local_transformers(clng, clat)
+    center_m = _shp_transform(to_metric, Point(clng, clat))
     square_m = box(
         center_m.x - radius_m, center_m.y - radius_m, center_m.x + radius_m, center_m.y + radius_m
     )
@@ -851,7 +821,7 @@ def erase_in_circle(
         erase_ids = [
             int(r["id"])
             for r in rows
-            if square_m.contains(_shp_transform(_to_metric, Point(r["lng"], r["lat"])))
+            if square_m.contains(_shp_transform(to_metric, Point(r["lng"], r["lat"])))
         ]
         return erase_detections(con, erase_ids, actor=actor)
 
@@ -1508,8 +1478,8 @@ def coverage(con: psycopg.Connection) -> dict:
     # Union all scan footprints (overlapping squares count once), then clip to island.
     scanned = unary_union([shape(json.loads(r["geometry"])) for r in rows])
     remaining = boundary.difference(scanned)
-    b_m = _shp_transform(_to_metric, boundary)
-    covered_m = _shp_transform(_to_metric, scanned.intersection(boundary))
+    b_m = _shp_transform(_study_to_metric, boundary)
+    covered_m = _shp_transform(_study_to_metric, scanned.intersection(boundary))
     # Area ratio in meters² so percent is not distorted by lat/lng degrees.
     pct = 100.0 * covered_m.area / b_m.area if b_m.area > 0 else 0.0
     result = {"scanned": scanned, "remaining": remaining, "pct_scanned": round(pct, 2)}
@@ -1549,7 +1519,7 @@ def _ms_footprints_tree():
         if path.exists():
             gj = json.loads(path.read_text())
             geoms = [
-                _shp_transform(_to_metric, shape(f["geometry"])) for f in gj["features"]
+                shape(f["geometry"]) for f in gj["features"]
             ]
             result = (STRtree(geoms), geoms)
             _ms_tree_cache[area.slug] = result
@@ -1609,7 +1579,7 @@ def _missing_from_ms(con: psycopg.Connection) -> int | None:
     tree, geoms = found
     missing = 0
     for feature in query_detections(con, "confirmed", None):
-        g = _shp_transform(_to_metric, shape(feature["geometry"]))
+        g = shape(feature["geometry"])
         known = False
         for j in tree.query(g, predicate="intersects"):
             ref = geoms[int(j)]

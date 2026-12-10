@@ -9,6 +9,7 @@ import "./styles/sherp-global.css";
 import "./styles/map-shell.css";
 import "./styles/sherp-panels.css";
 import "./index.css";
+import "./styles/scan-tools.css";
 import AreaApp from "./AreaApp";
 
 L.Control.Attribution.prototype.options.prefix = false;

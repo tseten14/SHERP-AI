@@ -42,6 +42,7 @@ export default function MapWorkspaceShell({
 }: MapWorkspaceShellProps) {
   const shellClass = [
     "sherp-workspace",
+    window.self !== window.top ? "sherp-workspace-embedded" : "",
     panelOpen ? "" : "sidebar-collapsed",
     agentOpen ? "" : "agent-collapsed",
     footprintEditorOpen ? "footprint-editor-open" : "",

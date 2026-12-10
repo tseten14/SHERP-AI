@@ -70,6 +70,7 @@ describe("footprint selection after CV tools", () => {
         { ...footprint, properties: { id: "test-cell", status: "pending", west: -83.75, south: 42.27, east: -83.7199, north: 42.29 } },
       ] };
       else if (url.includes("/grid-review/summary")) body = { total: 2, pending: 2, complete: 0 };
+      else if (url.endsWith("/city-grid/progress")) body = { total: 365, scanned: 365, failed: 0, percent: 100 };
       else if (url.includes("/sync-state")) body = { detections: "test", grid: "test" };
       else if (url.includes("/jobs")) body = { jobs: [] };
       return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -88,11 +89,26 @@ describe("footprint selection after CV tools", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
   async function setup() {
+    localStorage.clear();
     const user = userEvent.setup();
     render(<MemoryRouter initialEntries={["/ann_arbor"]}><App area={AREAS.ann_arbor} /></MemoryRouter>);
     await screen.findByText(/Ann Arbor Footprints/);
     return user;
   }
+
+  async function enableStudyGrid(user: Awaited<ReturnType<typeof setup>>) {
+    await user.click(screen.getByRole("tab", { name: "Layers" }));
+    await user.click(screen.getByRole("checkbox", { name: /Review scanned cells/ }));
+    await user.click(screen.getByRole("tab", { name: "Scan" }));
+  }
+
+  it("shows Ann Arbor study progress without loading the map overlay", async () => {
+    const user = await setup();
+    await user.click(screen.getByRole("tab", { name: "Layers" }));
+    expect(await screen.findByText("365 of 365 cells scanned (100%).")).toBeVisible();
+    expect(screen.queryByRole("checkbox", { name: /^Scan grid/ })).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/city-grid"))).toBe(false);
+  });
 
   it("Point opens footprint editing and has no GPS controls", async () => {
     const user = await setup();
@@ -133,6 +149,7 @@ describe("footprint selection after CV tools", () => {
       return new Response(JSON.stringify(body));
     }));
     const user = await setup();
+    await enableStudyGrid(user);
     await user.click(screen.getByRole("radio", { name: "Select" }));
     await screen.findByText("No cell selected");
     await user.click(screen.getByRole("button", { name: "Empty map" }));
@@ -201,7 +218,7 @@ describe("footprint selection after CV tools", () => {
     }
     await waitFor(() => expect(createdConfirmed).toHaveLength(1));
     await act(async () => {});
-    await user.click(screen.getByRole("tab", { name: "Scan" }));
+    await enableStudyGrid(user);
     await user.click(screen.getByRole("radio", { name: "Select" }));
     await waitFor(() => expect(screen.queryByText(/Loading scanned-cell grid/)).not.toBeInTheDocument());
 
@@ -234,5 +251,14 @@ describe("footprint selection after CV tools", () => {
     expect(screen.getByTestId("selected")).toHaveTextContent("[]");
     expect(screen.getByText(/building-cell · pending/)).toBeVisible();
     expect(paintAt).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens footprint editing with Select without enabling the study grid", async () => {
+    const user = await setup();
+    await user.click(screen.getByRole("radio", { name: "Select" }));
+    await user.click(screen.getByRole("button", { name: "Confirmed footprint" }));
+    expect(screen.getByTestId("selected")).toHaveTextContent("[201]");
+    expect(screen.getByRole("complementary", { name: "Edit footprints" })).toBeVisible();
+    expect(screen.queryByText("No cell selected")).not.toBeInTheDocument();
   });
 });

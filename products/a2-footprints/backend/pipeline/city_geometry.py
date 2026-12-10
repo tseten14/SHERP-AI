@@ -15,6 +15,24 @@ TO_METRIC = Transformer.from_crs(config.WGS84, config.METRIC_CRS, always_xy=True
 TO_WGS = Transformer.from_crs(config.METRIC_CRS, config.WGS84, always_xy=True).transform
 
 
+@lru_cache(maxsize=122)
+def _metric_transformers(epsg: int):
+    return (
+        Transformer.from_crs(config.WGS84, epsg, always_xy=True).transform,
+        Transformer.from_crs(epsg, config.WGS84, always_xy=True).transform,
+    )
+
+
+def local_transformers(lng: float, lat: float):
+    """Use the UTM zone of the work area, or a polar projection beyond UTM."""
+    if lat >= 84:
+        return _metric_transformers(32661)
+    if lat <= -80:
+        return _metric_transformers(32761)
+    zone = min(60, int((lng + 180) // 6) + 1)
+    return _metric_transformers((32600 if lat >= 0 else 32700) + zone)
+
+
 def polygons(geometry):
     """Extract polygonal pieces; clipping may also return touch-only lines."""
     if isinstance(geometry, Polygon):
@@ -73,12 +91,17 @@ def imagery_window(bbox):
             lng + width_deg / 2, lat + height_deg / 2), (width, height)
 
 
-def clip_features(features, city, owner=None):
-    """Keep roofs anchored in the requested tile and clip to the city limits."""
-    scope = transform(TO_METRIC, city)
+def clip_features(features, region, owner=None):
+    """Clip roofs to the requested region and optionally enforce city-grid tile ownership."""
+    if owner is None:
+        center = region.centroid
+        to_metric, to_wgs = local_transformers(center.x, center.y)
+    else:
+        to_metric, to_wgs = TO_METRIC, TO_WGS
+    scope = transform(to_metric, region)
     for feature in features:
         geom = make_valid(shape(feature["geometry"]))
-        metric = transform(TO_METRIC, geom)
+        metric = transform(to_metric, geom)
         if owner is not None:
             center = metric.representative_point()
             x1, y1, x2, y2 = owner
@@ -87,5 +110,5 @@ def clip_features(features, city, owner=None):
         clipped = metric.intersection(scope).simplify(config.POLYGON_SIMPLIFY_M, preserve_topology=True).intersection(scope)
         parts = polygons(clipped)
         if parts:
-            exact = transform(TO_WGS, MultiPolygon(parts) if len(parts) > 1 else parts[0])
+            exact = transform(to_wgs, MultiPolygon(parts) if len(parts) > 1 else parts[0])
             yield {**feature, "geometry": mapping(exact)}

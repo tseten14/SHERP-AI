@@ -16,6 +16,22 @@ body,
   background: var(--color-surface);
 }
 
+@media (min-width: 901px) {
+  .sherp-workspace-embedded {
+    --workspace-scale: 0.8;
+    zoom: var(--workspace-scale);
+    height: calc(100dvh / var(--workspace-scale));
+  }
+
+  .sherp-workspace-embedded .tools-sidebar.sidebar {
+    --sidebar-w: calc(clamp(256px, 18vw, 360px) / var(--workspace-scale));
+  }
+
+  .sherp-workspace-embedded :is(.agent-panel, .footprint-editor) {
+    --agent-w: calc(clamp(256px, 18vw, 380px) / var(--workspace-scale));
+  }
+}
+
 .sherp-workspace-body {
   display: flex;
   flex: 1;

@@ -6,7 +6,7 @@ import GridCellPicker from "./GridCellPicker";
  * placement lists, Scan/Erase/Save/Run buttons, and status hints for each tool.
  *
  * Why: ~300 lines of tool JSX lived inline in App.tsx; extracting it keeps App
- * as an orchestrator while preserving the exact class names the stylesheet uses.
+ * as an orchestrator while giving the controls a consistent layout.
  *
  * Fits: Driven by `useScanTools` values/handlers passed from App. Presentational.
  *
@@ -16,12 +16,11 @@ import GridCellPicker from "./GridCellPicker";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import type { Feature } from "geojson";
 import {
-  SCAN_COLOR,
   SCAN_RADIUS_MAX,
   SCAN_RADIUS_MIN,
 } from "../../config";
 import { humanizeApiError } from "../../lib/apiClient";
-import { isOutsidePaintArea, type PaintLaterPoint } from "../../lib/paintLaterApi";
+import type { PaintLaterPoint } from "../../lib/paintLaterApi";
 import type { MapTool, PlannedCircle, PlannedPoint } from "../../types";
 import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
@@ -37,9 +36,11 @@ const TOOLS: readonly (readonly [MapTool, string])[] = [
   ["point", "GPS"],
   ["circle", "Circle"],
 ] as const;
+const TOOL_KEY_OFFSETS: Partial<Record<string, number>> = {
+  ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3,
+};
 
 export interface ScanToolsPanelProps {
-  queueLength: number;
   mapTool: MapTool;
   multiMode: boolean;
   scanning: boolean;
@@ -83,13 +84,9 @@ export interface ScanToolsPanelProps {
   onOpenGridActions: () => void;
   onFocusGridSection: (cellId: string) => boolean;
   onUndoGridSectionComplete: () => void;
-  gridScanning: boolean;
-  onScanGrid: () => void;
-  completedGridCells: number | null;
 }
 
 export default function ScanToolsPanel({
-  queueLength,
   mapTool,
   multiMode,
   scanning,
@@ -133,9 +130,6 @@ export default function ScanToolsPanel({
   onOpenGridActions,
   onFocusGridSection,
   onUndoGridSectionComplete,
-  gridScanning,
-  onScanGrid,
-  completedGridCells,
 }: ScanToolsPanelProps) {
   // Circle erase is batch-reversible via Undo next to Erase; still confirm first.
   const [confirmErase, setConfirmErase] = useState(false);
@@ -145,13 +139,10 @@ export default function ScanToolsPanel({
   // API boundary — display-time is the last line of defense for stale state).
   const displayScanMsg = scanMsg ? humanizeApiError(scanMsg) : null;
   const queuedPaints = paintLaterPoints.filter((point) => point.status !== "done");
-  const runnablePaints = queuedPaints.filter((point) => !isOutsidePaintArea(point)).length;
 
   function onRailKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    const delta = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1
-      : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1
-      : 0;
-    if (delta === 0) return;
+    const delta = TOOL_KEY_OFFSETS[e.key];
+    if (delta === undefined) return;
     e.preventDefault();
     const i = TOOLS.findIndex(([id]) => id === mapTool);
     const next = TOOLS[(i + delta + TOOLS.length) % TOOLS.length][0];
@@ -160,15 +151,12 @@ export default function ScanToolsPanel({
   }
 
   return (
-    <section className={`card accent${queueLength > 0 ? " card-compact" : ""}`}>
-      <div className="card-title">
-        <span className="dot" style={{ background: SCAN_COLOR }} />
-        Tools
-      </div>
+    <section className="scan-tools" aria-labelledby="map-tools-heading">
+      <h2 id="map-tools-heading">Map tools</h2>
       {/* A radio group, not tabs: exactly one tool is active and the controls
           below are that tool's settings rather than a swapped-in panel. Arrow
           keys move between tools so the whole rail costs one Tab stop. */}
-      <div className="tool-rail" role="radiogroup" aria-label="Map tools" onKeyDown={onRailKeyDown}>
+      <div className="tool-rail" role="radiogroup" aria-labelledby="map-tools-heading" onKeyDown={onRailKeyDown}>
         {TOOLS.map(([id, label]) => (
           <button
             key={id}
@@ -185,28 +173,15 @@ export default function ScanToolsPanel({
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        className="btn btn-scan"
-        style={{ width: "100%", marginTop: 8 }}
-        disabled={scanning || painting || merging || gridScanning || completedGridCells !== null}
-        onClick={onScanGrid}
-      >
-        {gridScanning ? "Scanning grid…" : completedGridCells !== null ? "City grid complete" : "Scan Grid"}
-      </button>
-      {completedGridCells !== null && (
-        <p className="hint" style={{ marginTop: 6 }}>
-          All {completedGridCells} cells are scanned. To run SAM 3 again, choose <strong>Square</strong>,
-          place a square that overlaps the Ann Arbor city boundary, then select <strong>Scan square</strong>.
-        </p>
-      )}
-      <p className="hint hint-callout">
+      <p className="scan-tool-instruction">
         {mapTool === "point"
           ? "Click the map to drop a GPS point."
           : mapTool === "circle"
             ? "Drag a circle around bad footprints to select them, then Delete."
           : mapTool === "select"
-            ? "Click a Grid Review cell to inspect or change its status. Mark it complete only after checking it."
+            ? gridReviewEnabled
+              ? "Click a footprint to edit it or choose a cell in the Ann Arbor review grid."
+              : "Click a footprint to edit it. Shift+click to select multiple buildings."
           : mapTool === "click"
             ? "Click a building to select it. Shift+click to select multiple buildings."
           : mapTool === "multipoint"
@@ -214,17 +189,17 @@ export default function ScanToolsPanel({
             : mapTool === "paint"
               ? "Click a missed roof to add it to Confirmed buildings."
               : mapTool === "paintlater"
-                ? "Click missing roofs inside Ann Arbor city limits, then run the queue to send them for approval."
+                ? "Pin missing roofs, then run the queue to send them for approval."
                 : multiMode
-                  ? "Place squares A, B, C… — scans run one at a time."
-                  : "Place a square, set size, then Scan or Erase."}
+                  ? "Place squares on the map. They scan one at a time."
+                  : "Place a square on the map, then scan or erase within it."}
       </p>
       {mapTool === "click" ? null : mapTool === "circle" ? (
         <div className="hint" style={{ margin: "0 0 8px" }}>
           Drag from the circle center outward. Release to select every visible footprint
           the circle touches. Hold Shift while releasing to add to the current selection.
         </div>
-      ) : mapTool === "select" ? (
+      ) : mapTool === "select" ? (gridReviewEnabled && (
         <>
           <div className="hint" style={{ margin: "0 0 8px" }}>
             Select a yellow, purple, or green cell to inspect or change its review status.
@@ -236,9 +211,7 @@ export default function ScanToolsPanel({
               ? "Loading grid…"
               : gridActiveId
                 ? `${gridActiveId} · ${activeGridStatus === "ai_reviewed" ? "AI reviewed — awaiting your check" : activeGridStatus ?? "pending"}`
-                : gridReviewEnabled
-                  ? "No cell selected"
-                  : "Grid Review off"}
+                : "No cell selected"}
           </div>
           {gridActionError && (
             <div className="hint" style={{ margin: "8px 0", color: "var(--danger)" }}>
@@ -247,11 +220,11 @@ export default function ScanToolsPanel({
           )}
           <GridCellPicker busy={gridBusy || gridReviewLoading} onFocus={onFocusGridSection} />
           <p className="hint">Yellow: pending · Purple: AI reviewed · Green: human approved</p>
-          <button type="button" className="btn btn-reset" onClick={onOpenGridActions}>Open section actions</button>
+          <button type="button" className="scan-action" onClick={onOpenGridActions}>Open section actions</button>
           <div className="btn-row">
             <button
               type="button"
-              className="btn btn-reset"
+              className="scan-action"
               disabled={!gridActiveId || gridBusy || activeGridStatus === "pending"}
               onClick={() => void onUndoGridSectionComplete()}
             >
@@ -259,7 +232,7 @@ export default function ScanToolsPanel({
             </button>
           </div>
         </>
-      ) : mapTool === "point" ? (
+      )) : mapTool === "point" ? (
         <>
           <div className="coords mono">
             {pickPoint
@@ -269,7 +242,7 @@ export default function ScanToolsPanel({
           <div className="btn-row">
             <button
               type="button"
-              className="btn btn-confirm"
+              className="scan-action scan-action-primary"
               disabled={!pickPoint}
               onClick={() => void copyPickPoint()}
             >
@@ -277,7 +250,7 @@ export default function ScanToolsPanel({
             </button>
             <button
               type="button"
-              className="btn btn-reset"
+              className="scan-action"
               disabled={!pickPoint}
               onClick={() => clearPickPoint()}
             >
@@ -287,7 +260,7 @@ export default function ScanToolsPanel({
           <div className="btn-row">
             <button
               type="button"
-              className={`btn ${eraseOnClick ? "btn-erase" : "btn-reset"}`}
+              className={`scan-action${eraseOnClick ? " scan-action-danger" : ""}`}
               disabled={merging}
               onClick={() => {
                 setEraseOnClick((v) => {
@@ -345,7 +318,7 @@ export default function ScanToolsPanel({
           <div className="btn-row">
             <button
               type="button"
-              className="btn btn-paint"
+              className="scan-action scan-action-primary"
               disabled={multiPoints.length === 0 || painting}
               onClick={() => void runMultiPoints()}
             >
@@ -353,7 +326,7 @@ export default function ScanToolsPanel({
             </button>
             <button
               type="button"
-              className="btn btn-reset"
+              className="scan-action"
               disabled={multiPoints.length === 0 || painting}
               onClick={() => {
                 setMultiPoints([]);
@@ -375,9 +348,7 @@ export default function ScanToolsPanel({
                 <li key={point.id}>
                   <span>
                     {String.fromCharCode(65 + (i % 26))} · {point.lat.toFixed(5)}, {point.lng.toFixed(5)}
-                    {isOutsidePaintArea(point) ? (
-                      <><br />Outside Ann Arbor city limits</>
-                    ) : point.status === "failed" ? (
+                    {point.status === "failed" ? (
                       <><br />{point.error ? humanizeApiError(point.error) : "Paint failed. Run the queue to retry."}</>
                     ) : null}
                   </span>
@@ -397,15 +368,14 @@ export default function ScanToolsPanel({
           )}
           {queuedPaints.length > 0 && (
             <div className="hint" style={{ margin: "0 0 8px" }}>
-              {runnablePaints} ready to run
-              {runnablePaints < queuedPaints.length ? ` · ${queuedPaints.length - runnablePaints} outside city limits` : ""}
+              {queuedPaints.length} ready to run
             </div>
           )}
           <div className="btn-row">
             <button
               type="button"
-              className="btn btn-paint"
-              disabled={runnablePaints === 0 || painting || scanning || merging}
+              className="scan-action scan-action-primary"
+              disabled={queuedPaints.length === 0 || painting || scanning || merging}
               onClick={runPaintLater}
             >
               {painting ? "Running…" : "Run queued paints"}
@@ -421,14 +391,14 @@ export default function ScanToolsPanel({
             <div className="btn-row">
               <button
                 type="button"
-                className="btn btn-paint"
+                className="scan-action scan-action-primary"
                 onClick={() => void savePaintPreview()}
               >
                 Retry save to Confirmed buildings
               </button>
               <button
                 type="button"
-                className="btn btn-reset"
+                className="scan-action"
                 onClick={() => clearPaintState()}
               >
                 Discard
@@ -441,16 +411,14 @@ export default function ScanToolsPanel({
         </>
       ) : (
         <>
-          <div className="control-stack">
-            <div className="field-label">
-            </div>
+          <div className="scan-size">
             <label className="field-label" htmlFor="scan-size">
-              Size <b>{scanRadius * 2} × {scanRadius * 2} m</b>
-              {multiMode && plannedCircles.length > 0 ? " · next square" : ""}
+              <span>{multiMode && plannedCircles.length > 0 ? "Next square size" : "Square size"}</span>
+              <b>{scanRadius * 2} × {scanRadius * 2} m</b>
             </label>
             <input
               id="scan-size"
-              className="range"
+              className="scan-size-range"
               type="range"
               min={SCAN_RADIUS_MIN}
               max={SCAN_RADIUS_MAX}
@@ -490,7 +458,7 @@ export default function ScanToolsPanel({
               )}
               <div className="btn-row">
                 <button
-                  className="btn btn-scan"
+                  className="scan-action scan-action-primary"
                   onClick={handleScan}
                   disabled={
                     scanning ||
@@ -506,7 +474,7 @@ export default function ScanToolsPanel({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-erase"
+                  className="scan-action scan-action-danger"
                   disabled={
                     scanning ||
                     merging ||
@@ -520,7 +488,7 @@ export default function ScanToolsPanel({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-reset"
+                  className="scan-action"
                   disabled={!canUndoMapAction || scanning || merging || painting}
                   onClick={handleMapUndo}
                 >
@@ -529,7 +497,7 @@ export default function ScanToolsPanel({
               </div>
               {plannedCircles.length > 0 && (
                 <button
-                  className="btn btn-reset"
+                  className="scan-action"
                   style={{ marginTop: 8 }}
                   disabled={scanning || merging}
                   onClick={() => setPlannedCircles([])}
@@ -540,12 +508,13 @@ export default function ScanToolsPanel({
             </>
           ) : (
             <>
-              <div className="coords pill-meta mono">
-                center {scanCenter[0].toFixed(4)}, {scanCenter[1].toFixed(4)}
+              <div className="scan-center">
+                <span>Center</span>
+                <span>{scanCenter[0].toFixed(4)}, {scanCenter[1].toFixed(4)}</span>
               </div>
               <div className="btn-row">
                 <button
-                  className="btn btn-scan"
+                  className="scan-action scan-action-primary"
                   onClick={handleScan}
                   disabled={scanning || merging || scanRadius <= 0}
                 >
@@ -553,7 +522,7 @@ export default function ScanToolsPanel({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-erase"
+                  className="scan-action scan-action-danger"
                   disabled={scanning || merging || scanRadius <= 0}
                   onClick={() => setConfirmErase(true)}
                 >
@@ -561,7 +530,7 @@ export default function ScanToolsPanel({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-reset"
+                  className="scan-action"
                   disabled={!canUndoMapAction || scanning || merging || painting}
                   onClick={handleMapUndo}
                 >

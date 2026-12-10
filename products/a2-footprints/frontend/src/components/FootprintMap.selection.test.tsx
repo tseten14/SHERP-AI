@@ -33,10 +33,11 @@ vi.mock("./map/StyledGeoJSON", () => ({
 
 import FootprintMap from "./FootprintMap";
 
-function setup(gridSelectEnabled = false, status: Record<number, "rejected"> = {}) {
+function setup(gridSelectEnabled = false, status: Record<number, "rejected"> = {}, gridHasCell = true) {
   const onSelectDetection = vi.fn();
   const onSelectConfirmed = vi.fn();
   const onScanCenter = vi.fn();
+  const onTrySelectGridAt = vi.fn(() => gridHasCell);
   const features = { type: "FeatureCollection" as const, features: [{
     type: "Feature" as const,
     properties: { id: 101, status: "pending" },
@@ -48,7 +49,7 @@ function setup(gridSelectEnabled = false, status: Record<number, "rejected"> = {
     scanCenter: [42.2808, -83.743], scanRadius: 100,
     candidatesVersion: 0, scanVersion: 1, confirmedVersion: 1,
     selectedId: null, mergeSelectedIds: [], focusedDetectionId: null,
-    flyTarget: null, flyVersion: 0, gridSelectEnabled,
+    flyTarget: null, flyVersion: 0, gridSelectEnabled, onTrySelectGridAt,
     detectionStatusById: status,
     paintPreview: features.features[0], paintClick: [42.2808, -83.743],
     onSelectCandidate: vi.fn(), onSelectDetection, onSelectConfirmed, onScanCenter,
@@ -58,7 +59,7 @@ function setup(gridSelectEnabled = false, status: Record<number, "rejected"> = {
     latlng: { lat: 42.2808, lng: -83.743 },
   } as LeafletMouseEvent;
   render(<FootprintMap {...props} />);
-  return { onSelectDetection, onSelectConfirmed, onScanCenter };
+  return { onSelectDetection, onSelectConfirmed, onScanCenter, onTrySelectGridAt };
 }
 
 describe("footprint click routing", () => {
@@ -82,11 +83,18 @@ describe("footprint click routing", () => {
 
   it.each(["pending", "confirmed"])("keeps Select-cell working over %s", async (status) => {
     const user = userEvent.setup();
-    const { onSelectDetection, onSelectConfirmed, onScanCenter } = setup(true);
+    const { onSelectDetection, onSelectConfirmed, onTrySelectGridAt } = setup(true);
     await user.click(screen.getByRole("button", { name: `review-buildings:${status}` }));
-    expect(onScanCenter).toHaveBeenCalledExactlyOnceWith(42.2808, -83.743);
+    expect(onTrySelectGridAt).toHaveBeenCalledExactlyOnceWith(42.2808, -83.743);
     expect(onSelectDetection).not.toHaveBeenCalled();
     expect(onSelectConfirmed).not.toHaveBeenCalled();
+  });
+
+  it("selects a building where the study grid has no cell", async () => {
+    const user = userEvent.setup();
+    const { onSelectConfirmed } = setup(true, {}, false);
+    await user.click(screen.getByRole("button", { name: "review-buildings:confirmed" }));
+    expect(onSelectConfirmed).toHaveBeenCalledWith({ id: 101, status: "confirmed" }, { shiftKey: true });
   });
 
   it("ignores rejected footprint hits", async () => {

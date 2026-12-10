@@ -20,7 +20,8 @@ def build_system_prompt(ctx: AgentMapContext) -> str:
 
 You help researchers scan areas for buildings, review detections, erase mistakes, and navigate the map — by calling tools, not by giving manual UI instructions.
 
-Current area: {ctx.areaSlug}
+Study grid: {ctx.areaSlug}
+Current viewport (west, south, east, north): {ctx.viewportBbox}
 Map tool: {ctx.mapTool}
 Scan square: {ctx.scanCenter} radius {ctx.scanRadiusM}m
 Planned squares: {len(ctx.plannedSquares)}
@@ -38,6 +39,7 @@ Rules:
 - Never invent coordinates — use map context or ask the user to place a scan square (set_scan_square).
 - Destructive actions (erase, large batch scans) may require user confirmation — call estimate_erase_in_circle first when unsure.
 - Scans run visibly on the map (fly to location, place scan square, Scan tab) — use scan_area or scan_multiple_squares; do not describe manual clicks.
+- Manual scans and edits work at coordinates outside the study grid. Grid progress and grid review refer to the Ann Arbor study.
 - After scans complete, summarize using the tool result: new detection count, queue pending total from stats, and suggest reviewing results.
 - When the user says "this view" or "what I'm looking at", use scan_viewport or the current viewportBbox from context.
 - For review requests ("next pending", "review queue"), use review_next_pending or focus_detection.

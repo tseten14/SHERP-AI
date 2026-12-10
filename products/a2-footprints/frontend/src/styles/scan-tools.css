@@ -1,0 +1,185 @@
+.sherp-workspace .tools-sidebar {
+  font-family: var(--font-body);
+}
+
+.sherp-workspace .tools-sidebar button.footprint-editor-control,
+.sherp-workspace .tools-sidebar button.scan-action,
+.sherp-workspace .tools-sidebar .scan-tools .tool-rail-btn {
+  min-width: 0;
+  min-height: 38px;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font: 600 0.875rem/1.25 var(--font-body);
+}
+
+.sherp-workspace .tools-sidebar button.footprint-editor-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  flex: none;
+  margin: var(--space-4) var(--space-12) var(--space-8);
+  padding-inline: var(--space-12);
+  text-align: start;
+}
+
+.footprint-editor-state {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.sherp-workspace .tools-sidebar button.footprint-editor-control[aria-expanded="true"],
+.sherp-workspace .tools-sidebar .scan-tools .tool-rail-btn[aria-checked="true"] {
+  border-color: var(--color-signal);
+  background: var(--color-selection);
+  color: var(--color-signal);
+}
+
+.footprint-editor-control[aria-expanded="true"] .footprint-editor-state {
+  color: inherit;
+}
+
+.scan-preferences {
+  padding-block: var(--space-4) var(--space-12);
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: var(--space-12);
+}
+
+.sherp-workspace .tools-sidebar .scan-preferences .toggle,
+.scan-entrance summary {
+  margin: 0;
+  padding: var(--space-8) var(--space-4);
+  color: var(--color-ink);
+  font: 550 0.875rem/1.35 var(--font-body);
+}
+
+.scan-entrance summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+}
+
+.scan-entrance summary::-webkit-details-marker {
+  display: none;
+}
+
+.scan-entrance summary::after {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-inline-end: 0.2rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+.scan-entrance[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.scan-entrance-content {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-4);
+  color: var(--color-muted);
+}
+
+.scan-entrance-content input {
+  display: block;
+  max-width: 100%;
+}
+
+.scan-tools h2 {
+  margin: 0 0 var(--space-12);
+  color: var(--color-ink);
+  font: 700 1.075rem/1.2 var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.scan-tools .tool-rail {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.sherp-workspace .tools-sidebar .scan-tools .tool-rail-btn:hover:not(:disabled):not(.active),
+.sherp-workspace .tools-sidebar button.scan-action:hover:not(:disabled),
+.sherp-workspace .tools-sidebar button.footprint-editor-control:hover {
+  border-color: var(--color-signal);
+  background: var(--color-surface);
+}
+
+.sherp-workspace .tools-sidebar button.scan-action-primary,
+.sherp-workspace .tools-sidebar button.scan-action-primary:hover:not(:disabled) {
+  border-color: var(--color-signal);
+  background: var(--color-signal);
+  color: var(--color-on-signal);
+}
+
+.sherp-workspace .tools-sidebar button.scan-action-primary:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.sherp-workspace .tools-sidebar button.scan-action-danger {
+  color: var(--color-danger);
+}
+
+.sherp-workspace .tools-sidebar button.scan-action:disabled {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.scan-tools .btn-row .scan-action {
+  flex: 1 1 0;
+}
+
+.scan-tools .btn-row .scan-action-primary {
+  flex-grow: 1.45;
+}
+
+.scan-tool-instruction {
+  margin: var(--space-12) 0 var(--space-16);
+  color: var(--color-muted);
+  font: 500 0.8125rem/1.45 var(--font-body);
+}
+
+.scan-size .field-label,
+.scan-center {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin: 0;
+  color: var(--color-muted);
+  font: 500 0.8125rem/1.35 var(--font-body);
+}
+
+.scan-size .field-label b {
+  color: var(--color-ink);
+  font-weight: 650;
+}
+
+.sherp-workspace .tools-sidebar .scan-tools input.scan-size-range {
+  width: 100%;
+  min-height: 32px;
+  margin: var(--space-4) 0;
+  accent-color: var(--color-signal);
+}
+
+.scan-center span:last-child {
+  color: var(--color-ink);
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+}
+
+.sherp-workspace .tools-sidebar :is(button, summary, .scan-size-range):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

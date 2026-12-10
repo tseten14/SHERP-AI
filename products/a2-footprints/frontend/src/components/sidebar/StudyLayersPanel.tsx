@@ -1,12 +1,17 @@
-import { Toggle } from "./LayersExportPanel";
-import type { useCityLayers } from "../../hooks/useCityLayers";
+import type { CityProgress } from "../../hooks/useCityScanProgress";
 
-export default function StudyLayersPanel({ layers }: { layers: ReturnType<typeof useCityLayers> }) {
-  const progress = layers.progress;
-  const size = progress?.size_m;
+interface StudyLayersPanelProps {
+  progress: CityProgress | null;
+  onRefresh: () => void;
+  scanBusy: boolean;
+  gridScanning: boolean;
+  onScanGrid: () => void;
+}
+
+export default function StudyLayersPanel({ progress, onRefresh, scanBusy, gridScanning, onScanGrid }: StudyLayersPanelProps) {
   return (
     <section className="card">
-      <h2 className="card-title">City scan cells</h2>
+      <h2 className="card-title">Ann Arbor study grid</h2>
       {progress?.total ? (
         <>
           <progress aria-label="Percent of Ann Arbor city cells scanned" max={100} value={progress.percent} style={{ width: "100%" }} />
@@ -14,8 +19,12 @@ export default function StudyLayersPanel({ layers }: { layers: ReturnType<typeof
           {progress.failed > 0 && <p className="hint">{progress.failed} cells can be retried.</p>}
         </>
       ) : <p className="hint">No city grid is available yet.</p>}
-      <Toggle label={size ? `Scan grid (${size} × ${size} m)` : "Scan grid"} color="#c4b5fd" checked={layers.showGrid} onChange={layers.setShowGrid} />
-      <button className="btn-link" type="button" onClick={layers.refresh}>Refresh city coverage</button>
+      <button className="btn-link" type="button" onClick={onRefresh}>Refresh city coverage</button>
+      {progress && (progress.scanned < progress.total || progress.failed > 0) && (
+        <button type="button" className="btn" disabled={scanBusy} onClick={onScanGrid}>
+          {gridScanning ? "Scanning grid…" : "Scan remaining Ann Arbor cells"}
+        </button>
+      )}
     </section>
   );
 }

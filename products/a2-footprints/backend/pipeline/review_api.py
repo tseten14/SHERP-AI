@@ -113,7 +113,7 @@ import areas
 import config
 import city_geometry
 import city_scan
-from imagery import fetch_esri_export, fetch_scan_image
+from imagery import fetch_esri_export, fetch_paint_image
 import db
 import export_confirmed as confirmed_export
 import job_queue
@@ -721,6 +721,8 @@ def _validate_scan_extent(body: ScanIn) -> tuple[float, float, float, float]:
             400, "bbox must have west < east and south < north (got an inverted or empty extent)"
         )
     requested = (west, south, east, north)
+    if not (-180 <= west < east <= 180 and -90 < south < north < 90):
+        raise HTTPException(422, "Scan bounds must be valid WGS84 coordinates. Place one square on each side to scan across the date line.")
     api_security.check_scan_bbox(requested)
     return requested
 
@@ -1562,22 +1564,16 @@ def _best_feature_at_click(features: list[dict], lat: float, lng: float, max_dis
 
     Returns: Best matching feature dict, or None.
 
-    Depends on: pyproj for metric distance (current area's metric CRS — this is
-    a second, independent transformer from scan_store.py's; both must track the
-    current area or a paint click in Ann Arbor would measure distances in
-    ann_arbor's UTM zone).
+    Distances use the metric projection at the clicked location.
     """
     from shapely.geometry import Point  # noqa: PLC0415
-    from pyproj import Transformer  # noqa: PLC0415
     from shapely.ops import transform as shp_transform  # noqa: PLC0415
 
     pt = Point(lng, lat)
     containing: list[tuple[float, dict]] = []
     nearest_f = None
     nearest_d = float("inf")
-    to_m = Transformer.from_crs(
-        config.WGS84, areas.current_area().metric_crs, always_xy=True
-    ).transform
+    to_m, _ = city_geometry.local_transformers(lng, lat)
     pt_m = shp_transform(to_m, pt)
 
     for f in features:
@@ -1643,11 +1639,13 @@ def paint(body: PaintIn) -> dict:
     return _paint_sync(body)
 
 
-def _require_paintable_point(lat: float, lng: float):
-    city = city_geometry.boundary(areas.current_area().boundary_path)
-    if not city.covers(city_geometry.Point(lng, lat)):
-        raise HTTPException(422, "Point must be inside Ann Arbor city limits.")
-    return city
+def _paint_center(center: list[float]) -> tuple[float, float]:
+    if len(center) != 2:
+        raise HTTPException(400, "center must be [lat, lng]")
+    lat, lng = center
+    if not (-90 < lat < 90 and -180 <= lng <= 180):
+        raise HTTPException(422, "Choose a point with valid map coordinates.")
+    return lat, lng
 
 
 def _paint_sync(body: PaintIn) -> dict:
@@ -1655,21 +1653,21 @@ def _paint_sync(body: PaintIn) -> dict:
 
     Does not persist — the client previews then POSTs /api/detections/manual to save.
     """
-    if len(body.center) != 2:
-        raise HTTPException(400, "center must be [lat, lng]")
-    lat, lng = body.center
+    lat, lng = _paint_center(body.center)
     radius = max(25.0, min(float(body.radius_m or 55), 120.0))
-    city = _require_paintable_point(lat, lng)
     (west, south, east, north), (w, h) = city_geometry.imagery_window(_circle_bbox(lat, lng, radius))
+    # Keep the raster affine transform exact when the padded crop meets the date line.
+    shift = max(0, -180 - west) - max(0, east - 180)
+    bbox = (west + shift, south, east + shift, north)
     try:
-        img = fetch_scan_image((west, south, east, north), (w, h))
+        img = fetch_paint_image(bbox, (w, h))
     except requests.RequestException as e:
         raise HTTPException(
             502,
             api_security.upstream_detail("could not fetch satellite imagery.", str(e)),
         ) from e
 
-    tile = models.Tile(image=img, bbox=(west, south, east, north), size=(w, h))
+    tile = models.Tile(image=img, bbox=bbox, size=(w, h))
     try:
         fc = models.get_model("sam3").scan(tile)
     except requests.RequestException as e:
@@ -1685,7 +1683,7 @@ def _paint_sync(body: PaintIn) -> dict:
             500, api_security.upstream_detail("paint failed.", str(e))
         ) from e
 
-    features = list(city_geometry.clip_features(fc.get("features") or [], city))
+    features = list(city_geometry.clip_features(fc.get("features") or [], box(*bbox)))
     picked = _best_feature_at_click(features, lat, lng)
     if picked is None:
         raise HTTPException(
@@ -1737,8 +1735,7 @@ def submit_scan_job(body: ScanIn) -> dict:
 @app.post("/api/jobs/paint", dependencies=EXPENSIVE)
 def submit_paint_job(body: PaintIn) -> dict:
     """Queue a click-to-segment preview; returns immediately with a job id."""
-    if len(body.center) != 2:
-        raise HTTPException(400, "center must be [lat, lng]")
+    _paint_center(body.center)
     return _submit_job("paint", lambda: _paint_sync(body))
 
 
@@ -3049,16 +3046,16 @@ class PaintLaterResultIn(BaseModel):
     error: str | None = None
 
 
-def _paint_later_public(row, city) -> dict:
+def _paint_later_public(row) -> dict:
     """Fields the browser is allowed to see. Reviewer names are not stored here."""
+    retry = row["status"] == "failed" and row["error"] == "Point must be inside Ann Arbor city limits."
     return {
         "id": row["id"],
         "lat": row["lat"],
         "lng": row["lng"],
         "cell_id": row["cell_id"],
-        "outside_city": not city.covers(city_geometry.Point(row["lng"], row["lat"])),
-        "status": row["status"],
-        "error": row["error"],
+        "status": "queued" if retry else row["status"],
+        "error": None if retry else row["error"],
         "detection_id": row["detection_id"],
     }
 
@@ -3070,7 +3067,6 @@ def paint_later_list(include_done: bool = False) -> dict:
     Reading the list does not start SAM. ``queued`` still needs a run, ``failed``
     can be retried, and ``done`` already has a pending detection_id.
     """
-    city = city_geometry.boundary(areas.current_area().boundary_path)
     con = _con()
     try:
         rows = con.execute(
@@ -3080,14 +3076,14 @@ def paint_later_list(include_done: bool = False) -> dict:
         ).fetchall()
     finally:
         con.close()
-    return {"points": [_paint_later_public(row, city) for row in rows]}
+    return {"points": [_paint_later_public(row) for row in rows]}
 
 
 @app.post("/api/paint-later", dependencies=PROTECTED)
 def paint_later_add(body: PaintLaterIn) -> dict:
     """Remember one missing roof.
 
-    Stores latitude, longitude, and the grid cell that contains the click.
+    Stores latitude, longitude, and the study grid cell when one contains the click.
     Does not call the segmentation model and does not write grid_review_section
     or grid_community_review, so the square can already be green, yellow, or
     light blue when the pin is saved.
@@ -3095,7 +3091,7 @@ def paint_later_add(body: PaintLaterIn) -> dict:
     import grid_cells as gc
 
     area = areas.current_area()
-    city = _require_paintable_point(body.lat, body.lng)
+    _paint_center([body.lat, body.lng])
     cell_id = gc.cell_id_at(
         body.lng, body.lat,
         aoi=area.bbox, cell_m=area.grid_review_cell_m, overlap=area.grid_review_overlap,
@@ -3110,7 +3106,7 @@ def paint_later_add(body: PaintLaterIn) -> dict:
         con.commit()
     finally:
         con.close()
-    return _paint_later_public(row, city)
+    return _paint_later_public(row)
 
 
 @app.post("/api/paint-later/{point_id}/save", dependencies=PROTECTED)
@@ -3123,7 +3119,7 @@ def paint_later_save(
     try:
         with con.transaction():
             point = con.execute(
-                "SELECT lat, lng, detection_id FROM paint_later_point WHERE id = %s FOR UPDATE",
+                "SELECT detection_id FROM paint_later_point WHERE id = %s FOR UPDATE",
                 (point_id,),
             ).fetchone()
             if point is None:
@@ -3134,7 +3130,6 @@ def paint_later_save(
                     (point["detection_id"],),
                 ).fetchone()
                 return scan_store.detection_feature(row)
-            _require_paintable_point(point["lat"], point["lng"])
             feature = scan_store.insert_manual_detection(
                 con, body.geometry, model="paint", status="pending", actor=actor,
             )
@@ -3178,7 +3173,6 @@ def paint_later_result(point_id: int, body: PaintLaterResultIn) -> dict:
     if (body.detection_id is not None) == bool(body.error):
         raise HTTPException(400, "Provide exactly one of detection_id or error")
     status = "done" if body.detection_id is not None and not body.error else "failed"
-    city = city_geometry.boundary(areas.current_area().boundary_path)
     con = scan_store.connect()
     try:
         row = con.execute(
@@ -3193,7 +3187,7 @@ def paint_later_result(point_id: int, body: PaintLaterResultIn) -> dict:
         con.close()
     if row is None:
         raise HTTPException(409, "Pin is already done or no longer exists; refresh the queue")
-    return _paint_later_public(row, city)
+    return _paint_later_public(row)
 
 
 @app.post("/api/frame/rebuild", dependencies=PROTECTED)
@@ -3376,7 +3370,10 @@ def split_footprint(det_id: int, body: SplitFootprintIn, actor: str = Depends(_a
 
     if any(not (-180 <= lng <= 180 and -90 <= lat <= 90) for lng, lat in body.line):
         raise HTTPException(422, "Invalid cut coordinates.")
-    line = transform(city_geometry.TO_METRIC, LineString(body.line))
+    cut = LineString(body.line)
+    center = cut.centroid
+    to_metric, to_wgs = city_geometry.local_transformers(center.x, center.y)
+    line = transform(to_metric, cut)
     if not 1 <= line.length <= 1500:
         raise HTTPException(422, "Draw a line between 1 m and 1,500 m long.")
     with db.connect() as con, con.transaction():
@@ -3389,11 +3386,11 @@ def split_footprint(det_id: int, body: SplitFootprintIn, actor: str = Depends(_a
         if body.expected_revision is not None:
             attribute_table.guard(con, [det_id], {str(det_id): body.expected_revision})
         original = shape(json.loads(row["geometry"]))
-        metric = transform(city_geometry.TO_METRIC, original)
+        metric = transform(to_metric, original)
         parts = sorted(city_geometry.polygons(split(metric, line)), key=lambda part: part.area, reverse=True)
         if len(parts) <= len(city_geometry.polygons(metric)) or min(p.area for p in parts) < 2:
             raise HTTPException(422, "The cut must cross the building and leave pieces of at least 2 m².")
-        primary, *rest = [transform(city_geometry.TO_WGS, p) for p in parts]
+        primary, *rest = [transform(to_wgs, p) for p in parts]
         area, compactness = scan_store.metrics(primary)
         con.execute(
             f"UPDATE detection SET geom={db.GEOM_WRITE}, lng=%s, lat=%s, area_m2=%s, compactness=%s WHERE id=%s",
@@ -3430,8 +3427,8 @@ def duplicate_pairs(bbox: str = Query(max_length=130), limit: int = Query(20, ge
         rows = con.execute(
             """WITH candidates AS (
                 SELECT a.id AS left_id, b.id AS right_id, a.lat, a.lng,
-                       ST_Area(ST_Transform(ST_Intersection(a.geom,b.geom),%s)) AS shared,
-                       ST_Area(ST_Transform(a.geom,%s)) + ST_Area(ST_Transform(b.geom,%s)) AS combined
+                       ST_Area(ST_CollectionExtract(ST_Intersection(a.geom,b.geom),3)::geography) AS shared,
+                       ST_Area(a.geom::geography) + ST_Area(b.geom::geography) AS combined
                 FROM detection a
                 JOIN detection b ON b.id > a.id AND b.review_status = a.review_status
                   AND ST_Intersects(a.geom,b.geom)
@@ -3441,8 +3438,7 @@ def duplicate_pairs(bbox: str = Query(max_length=130), limit: int = Query(20, ge
             SELECT left_id, right_id, lat, lng, shared / (combined-shared) AS iou
             FROM candidates WHERE combined > shared AND shared / NULLIF(combined-shared,0) >= %s
             ORDER BY iou DESC, left_id, right_id LIMIT %s""",
-            (config.METRIC_SRID, config.METRIC_SRID, config.METRIC_SRID,
-             west, south, east, north, config.DEDUP_IOU, limit),
+            (west, south, east, north, config.DEDUP_IOU, limit),
         ).fetchall()
     return list(rows)
 

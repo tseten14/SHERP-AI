@@ -209,6 +209,30 @@ def test_a_square_outside_ann_arbor_is_accepted_at_submit(client, monkeypatch):
     assert res.json()["job_id"]
 
 
+def test_scan_and_erase_store_roofs_in_a_different_projection(client, monkeypatch):
+    import review_api
+    from helpers import square_poly
+
+    lat, lng = 0.39, 9.45
+    feature = {
+        "type": "Feature",
+        "geometry": square_poly(lng, lat, half_deg=0.00004),
+        "properties": {},
+    }
+    monkeypatch.setattr(review_api, "fetch_esri_export", lambda bbox, size: b"imagery")
+    monkeypatch.setattr(review_api, "_run_model", lambda name, tile, body: {"features": [feature]})
+    body = {"bbox": [9.448, 0.388, 9.452, 0.392], "center": [lat, lng], "radius_m": 200, "auto_confirm": True}
+    scanned = client.post("/api/scan", json=body)
+    assert scanned.status_code == 200
+    roof, = scanned.json()["features"]
+    assert 75 < roof["properties"]["area_m2"] < 85
+    assert not client.post("/api/scan", json=body).json()["features"]
+
+    erased = client.post("/api/detections/erase-circle", json={"center": [lat, lng], "radius_m": 30})
+    assert erased.status_code == 200
+    assert erased.json()["ids"] == [roof["properties"]["id"]]
+
+
 def test_a_failed_job_reports_the_status_it_would_have_had_synchronously(
     client, monkeypatch
 ):

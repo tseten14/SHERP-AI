@@ -29,6 +29,20 @@ def fetch_esri_export(bbox, size):
     return response.content
 
 
+def _checked_crop(content, size):
+    try:
+        with Image.open(BytesIO(content)) as image:
+            actual_size = image.size
+            blank = all(lo == hi for lo, hi in image.convert("RGB").getextrema())
+    except OSError as exc:
+        raise requests.HTTPError("The imagery service returned an unreadable crop.") from exc
+    if actual_size != tuple(size):
+        raise requests.HTTPError("The imagery service returned an unexpected raster size.")
+    if blank:
+        raise requests.HTTPError("The imagery service returned a blank crop.")
+    return content
+
+
 def fetch_scan_image(bbox, size):
     response = requests.get(config.SCAN_IMAGERY_URL, params={
         "bbox": ",".join(map(str, bbox)),
@@ -40,9 +54,12 @@ def fetch_scan_image(bbox, size):
     response.raise_for_status()
     if "image/" not in response.headers.get("Content-Type", ""):
         raise requests.HTTPError("The imagery service did not return an image.")
-    with Image.open(BytesIO(response.content)) as image:
-        if image.size != tuple(size):
-            raise requests.HTTPError("The imagery service returned an unexpected raster size.")
-        if all(lo == hi for lo, hi in image.convert("RGB").getextrema()):
-            raise requests.HTTPError("The imagery service returned a blank crop.")
-    return response.content
+    return _checked_crop(response.content, size)
+
+
+def fetch_paint_image(bbox, size):
+    """Use the configured crop service where it has imagery and World Imagery elsewhere."""
+    try:
+        return fetch_scan_image(bbox, size)
+    except requests.RequestException:
+        return _checked_crop(fetch_esri_export(bbox, size), size)

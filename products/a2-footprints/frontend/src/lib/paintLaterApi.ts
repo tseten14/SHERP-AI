@@ -22,15 +22,9 @@ export interface PaintLaterPoint {
   lat: number;
   lng: number;
   cell_id: string | null;
-  outside_city?: boolean;
   status: "queued" | "done" | "failed";
   error: string | null;
   detection_id: number | null;
-}
-
-export function isOutsidePaintArea(point: PaintLaterPoint): boolean {
-  // A running API from before outside_city was added already stores this error.
-  return point.outside_city ?? (point.error === "Point must be inside Ann Arbor city limits.");
 }
 
 async function readPoints(res: Response): Promise<PaintLaterPoint[] | { error: string }> {

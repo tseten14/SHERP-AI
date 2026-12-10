@@ -27,19 +27,21 @@ export default function EntrancePanel() {
     }
   }
   return (
-    <details className="card">
-      <summary>Detect entrances in a street-level image</summary>
-      <label>Street-level image<input type="file" accept="image/jpeg,image/png,image/webp" disabled={running} onChange={(e) => {
-        setFile(e.target.files?.[0] ?? null); setResult(null); setError("");
-      }} /></label>
-      <button type="button" className="btn" disabled={!file || running} onClick={() => void run()}>
-        {running ? "Detecting…" : "Detect entrances"}
-      </button>
-      {error && <p role="alert">{error}</p>}
-      {result && <p role="status">{result.detections.length} possible entrances detected. Review the results before relying on them.</p>}
-      {result && result.detections.length > 0 && <ol>{result.detections.map((detection, i) =>
-        <li key={i}>{detection.label || "Entrance"}{typeof detection.confidence === "number" && " · " + Math.round(detection.confidence * 100) + "%"}
-          {detection.bbox?.length === 4 && " · pixels " + detection.bbox.map(Math.round).join(", ")}</li>)}</ol>}
+    <details className="scan-entrance">
+      <summary>Entrance detection</summary>
+      <div className="scan-entrance-content">
+        <label>Street-level image<input type="file" accept="image/jpeg,image/png,image/webp" disabled={running} onChange={(e) => {
+          setFile(e.target.files?.[0] ?? null); setResult(null); setError("");
+        }} /></label>
+        <button type="button" className="scan-action scan-action-primary" disabled={!file || running} onClick={() => void run()}>
+          {running ? "Detecting…" : "Detect entrances"}
+        </button>
+        {error && <p role="alert">{error}</p>}
+        {result && <p role="status">{result.detections.length} possible entrances detected. Review the results before relying on them.</p>}
+        {result && result.detections.length > 0 && <ol>{result.detections.map((detection, i) =>
+          <li key={i}>{detection.label || "Entrance"}{typeof detection.confidence === "number" && " · " + Math.round(detection.confidence * 100) + "%"}
+            {detection.bbox?.length === 4 && " · pixels " + detection.bbox.map(Math.round).join(", ")}</li>)}</ol>}
+      </div>
     </details>
   );
 }

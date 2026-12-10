@@ -131,29 +131,70 @@ def test_pin_rejects_invalid_coordinates(client, lat, lng):
     assert client.post("/api/paint-later", json={"lat": lat, "lng": lng}).status_code == 422
 
 
-def test_pin_uses_the_same_city_boundary_as_paint(con, client):
-    outside = client.post("/api/paint-later", json={"lat": 42.28380, "lng": -83.80567})
-    assert outside.status_code == 422
-    assert "inside Ann Arbor city limits" in outside.json()["detail"]
-    assert con.execute("SELECT COUNT(*) n FROM paint_later_point").fetchone()["n"] == 0
-
-    on_boundary = client.post("/api/paint-later", json={"lat": 42.25, "lng": -83.8})
-    assert on_boundary.status_code == 200
-    assert on_boundary.json()["outside_city"] is False
+def test_can_queue_a_roof_outside_the_study_grid(client):
+    outside = client.post("/api/paint-later", json={"lat": -33.86, "lng": 151.21})
+    assert outside.status_code == 200
+    assert outside.json()["status"] == "queued"
+    assert outside.json()["cell_id"] is None
 
 
-def test_legacy_outside_city_pin_remains_visible_without_accepting_a_save(con, client):
+def test_legacy_boundary_failure_can_be_retried_and_saved(con, client):
     point = con.execute(
-        "INSERT INTO paint_later_point(lat, lng) VALUES (42.28380, -83.80567) RETURNING id"
+        "INSERT INTO paint_later_point(lat, lng, status, error)"
+        " VALUES (42.28380, -83.80567, 'failed', 'Point must be inside Ann Arbor city limits.') RETURNING id"
     ).fetchone()
     con.commit()
 
     listed = client.get("/api/paint-later").json()["points"]
     assert listed[0]["id"] == point["id"]
-    assert listed[0]["outside_city"] is True
+    assert listed[0]["status"] == "queued"
+    assert listed[0]["error"] is None
     saved = client.post(
         f"/api/paint-later/{point['id']}/save", json={"geometry": square_poly(-83.80567, 42.28380)}
     )
-    assert saved.status_code == 422
-    assert con.execute("SELECT COUNT(*) n FROM detection").fetchone()["n"] == 0
-    assert client.get("/api/paint-later").json()["points"][0]["id"] == point["id"]
+    assert saved.status_code == 200
+    assert saved.json()["properties"]["status"] == "pending"
+    assert client.get("/api/paint-later").json()["points"] == []
+
+
+@pytest.mark.parametrize("lat,lng", [(42.28380, -83.80567), (-33.86, 151.21)])
+def test_click_to_paint_keeps_the_roof_outside_ann_arbor(client, monkeypatch, lat, lng):
+    import review_api
+
+    class Model:
+        def scan(self, tile):
+            return {"features": [{
+                "type": "Feature", "geometry": square_poly(lng, lat, half_deg=0.00004), "properties": {},
+            }]}
+
+    monkeypatch.setattr(review_api, "fetch_paint_image", lambda bbox, size: b"imagery")
+    monkeypatch.setattr(review_api.models, "get_model", lambda name: Model())
+    painted = client.post("/api/paint", json={"center": [lat, lng]})
+    assert painted.status_code == 200
+    feature, = painted.json()["features"]
+    assert 25 < feature["properties"]["area_m2"] < 75
+
+
+def test_paint_uses_world_imagery_when_the_configured_crop_is_blank(monkeypatch):
+    from io import BytesIO
+    from types import SimpleNamespace
+
+    from PIL import Image
+    import imagery
+
+    def png(image):
+        out = BytesIO()
+        image.save(out, "PNG")
+        return out.getvalue()
+
+    blank = Image.new("RGB", (2, 2), "white")
+    world = blank.copy()
+    world.putpixel((0, 0), (128, 128, 128))
+    world_bytes = png(world)
+
+    def response(url, **kwargs):
+        content = world_bytes if url == imagery.config.ESRI_EXPORT_URL else png(blank)
+        return SimpleNamespace(content=content, headers={"Content-Type": "image/png"}, raise_for_status=lambda: None)
+
+    monkeypatch.setattr(imagery.requests, "get", response)
+    assert imagery.fetch_paint_image((151.2, -33.9, 151.21, -33.89), (2, 2)) == world_bytes

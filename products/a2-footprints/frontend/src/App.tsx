@@ -61,13 +61,13 @@ import AgentPanel from "./agent/AgentPanel";
 import { AgentActionsProvider } from "./agent/AgentActionsProvider";
 import { useAgentActions } from "./agent/useAgentActions";
 import CoveragePanel from "./components/sidebar/CoveragePanel";
-import { useCityLayers } from "./hooks/useCityLayers";
+import { useCityScanProgress } from "./hooks/useCityScanProgress";
 import DuplicateReviewPanel from "./components/sidebar/DuplicateReviewPanel";
 import StudyLayersPanel from "./components/sidebar/StudyLayersPanel";
 import EntrancePanel from "./components/sidebar/EntrancePanel";
 import EditFootprintsPanel from "./components/sidebar/EditFootprintsPanel";
 import JobsStrip from "./components/sidebar/JobsStrip";
-import LayersExportPanel, { Toggle } from "./components/sidebar/LayersExportPanel";
+import LayersExportPanel from "./components/sidebar/LayersExportPanel";
 import GridReviewActionsPanel from "./components/sidebar/GridReviewActionsPanel";
 import ReviewQueuePanel from "./components/sidebar/ReviewQueuePanel";
 import ScanToolsPanel from "./components/sidebar/ScanToolsPanel";
@@ -153,9 +153,7 @@ export default function App({ area }: { area: AreaConfig }) {
   // DocumentationPage directly, not through App.
   const location = useLocation();
   const navigate = useNavigate();
-  const cityLayers = useCityLayers();
-  const [autoScan, setAutoScan] = useState(false);
-  const autoScanning = useRef(false);
+  const { progress, refresh: refreshCityProgress } = useCityScanProgress();
   const [availableModels, setAvailableModels] = useState(["sam3"]);
   const [splitTarget, setSplitTarget] = useState<number | null>(null);
   const [splitPoints, setSplitPoints] = useState<[number, number][]>([]);
@@ -759,49 +757,6 @@ export default function App({ area }: { area: AreaConfig }) {
     followActiveCell: !reviewActive,
   });
 
-  /**
-   * Pan/zoom settled: re-scope layers that are too big to ship whole.
-   * Below the limit the whole layer stays loaded so panning costs nothing.
-   * The first report (map mount) only records the bbox when stats are not in
-   * yet — `refresh` owns that first download so the two do not race.
-   */
-  const scanVisibleCell = async (bbox: BBox) => {
-    if (autoScanning.current || scanningRef.current || paintingRef.current || mergingRef.current) return;
-    autoScanning.current = true;
-    scanningRef.current = true;
-    setScanning(true);
-    setScanMsg("Scanning the visible city cell. SAM 3 usually takes several minutes per cell.");
-    try {
-      const response = await apiFetch("/api/city-grid/scan-next", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bbox }),
-      });
-      if (!response.ok) {
-        setAutoScan(false);
-        setScanMsg(await readApiErrorMessage(response));
-        return;
-      }
-      const result = await response.json() as { cell_id: string | null };
-      if (result.cell_id) {
-        cityLayers.refresh();
-        scheduleDetectionRefresh();
-        void hydratePendingQueue(false, { preserveDecisions: true });
-        setScanMsg("Visible city cell scanned.");
-      } else {
-        setScanMsg("No unscanned city cell in this view.");
-      }
-    } catch {
-      setAutoScan(false);
-      setScanMsg("City scan interrupted. Check coverage before retrying.");
-    } finally {
-      autoScanning.current = false;
-      scanningRef.current = false;
-      setScanning(false);
-    }
-  };
-  const scanViewportRef = useRef(scanVisibleCell);
-  scanViewportRef.current = scanVisibleCell;
-
-  const progress = cityLayers.progress;
   const cityGridComplete = progress != null && progress.total > 0
     && progress.scanned === progress.total && progress.failed === 0;
 
@@ -826,7 +781,7 @@ export default function App({ area }: { area: AreaConfig }) {
             setScanMsg(`Scan Grid — ${saved} cells saved${failed ? `, ${failed} failed` : ""}${cell}`);
             if (saved !== lastSaved) {
               lastSaved = saved;
-              cityLayers.refresh();
+              refreshCityProgress();
               void hydratePendingQueue(false, { preserveDecisions: true });
             }
           },
@@ -839,7 +794,7 @@ export default function App({ area }: { area: AreaConfig }) {
         const failed = outcome.result?.failed_this_run ?? 0;
         setScanMsg(`Scan Grid finished — ${saved} cells saved${failed ? `, ${failed} failed` : ""}.`);
       }
-      cityLayers.refresh();
+      refreshCityProgress();
       void hydratePendingQueue(false, { preserveDecisions: true });
     } finally {
       scanningRef.current = false;
@@ -848,13 +803,10 @@ export default function App({ area }: { area: AreaConfig }) {
     }
   };
 
+  // Keep large building layers scoped to the map area after a pan or zoom.
   const onViewportChange = useCallback(
-    async (bbox: BBox, zoom?: number) => {
-      const previous = viewportBboxRef.current;
+    async (bbox: BBox) => {
       viewportBboxRef.current = bbox;
-      if (autoScan && previous && zoom != null && zoom >= 18 && previous.some((value, i) => value !== bbox[i])) {
-        void scanViewportRef.current(bbox);
-      }
       const stats = detStatsRef.current;
       if (!stats) return;
 
@@ -891,7 +843,7 @@ export default function App({ area }: { area: AreaConfig }) {
         commitMapLayer(mapGen, (pendingFc.features ?? []) as Feature[]);
       }
     },
-    [autoScan, beginMapLayer, commitMapLayer]
+    [beginMapLayer, commitMapLayer]
   );
 
   /** Touch / coarse-pointer devices get large Accept/Reject targets instead of the keyboard HUD. */
@@ -1309,11 +1261,21 @@ export default function App({ area }: { area: AreaConfig }) {
   );
 
   /**
-   * Select mode must work even when another Leaflet layer (for example a building
-   * outline) receives the pointer event first. Grid cells include their bbox in
-   * properties, so choose the containing yellow or purple cell from the click
-   * coordinates instead of relying only on the visible grid polygon's handler.
+   * A footprint can receive the pointer first. Report whether the active study
+   * grid handled the click so footprints outside it can still be selected.
    */
+  const trySelectGridAt = useCallback((lat: number, lng: number) => {
+    if (!selectMode || !gridReviewEnabled) return false;
+    const cell = gridSections?.features.find(({ properties }) => {
+      if (!properties) return false;
+      const [west, south, east, north] = ["west", "south", "east", "north"].map((key) => Number(properties[key]));
+      return lng >= west && lng <= east && lat >= south && lat <= north;
+    });
+    if (!cell?.properties) return false;
+    onSelectGridSection(cell.properties);
+    return true;
+  }, [selectMode, gridReviewEnabled, gridSections, onSelectGridSection]);
+
   const handleMapToolClick = useCallback(
     (lat: number, lng: number) => {
       if (splitTarget !== null) {
@@ -1321,29 +1283,13 @@ export default function App({ area }: { area: AreaConfig }) {
         return;
       }
       if (selectMode) {
-        const cell = gridSections?.features.find((feature) => {
-          const props = feature.properties as Record<string, unknown> | null;
-          // Any cell can be revisited, including green cells returned to AI review.
-          if (!props) return false;
-          const west = Number(props.west);
-          const south = Number(props.south);
-          const east = Number(props.east);
-          const north = Number(props.north);
-          return (
-            [west, south, east, north].every(Number.isFinite) &&
-            lng >= west &&
-            lng <= east &&
-            lat >= south &&
-            lat <= north
-          );
-        });
-        if (cell?.properties) onSelectGridSection(cell.properties as Record<string, unknown>);
+        trySelectGridAt(lat, lng);
         return;
       }
       if (mapTool === "click" || circleSelectMode) return;
       onScanCenter(lat, lng);
     },
-    [splitTarget, selectMode, mapTool, circleSelectMode, gridSections, onSelectGridSection, onScanCenter],
+    [splitTarget, selectMode, mapTool, circleSelectMode, trySelectGridAt, onScanCenter],
   );
 
   const cancelSplit = () => {
@@ -1541,7 +1487,8 @@ export default function App({ area }: { area: AreaConfig }) {
           <>
         <button
           type="button"
-          className="btn footprint-editor-toggle nav-primary"
+          className="footprint-editor-control"
+          aria-label={`Edit footprints: ${footprintEditorOpen ? "ON" : "OFF"}`}
           aria-expanded={footprintEditorOpen}
           aria-controls="footprint-editor"
           onClick={() => {
@@ -1552,7 +1499,8 @@ export default function App({ area }: { area: AreaConfig }) {
             setFootprintEditorOpen(!footprintEditorOpen);
           }}
         >
-          Edit footprints: {footprintEditorOpen ? "ON" : "OFF"}
+          <span>Edit footprints</span>
+          <span className="footprint-editor-state" aria-hidden="true">{footprintEditorOpen ? "On" : "Off"}</span>
         </button>
 
         <div
@@ -1563,18 +1511,15 @@ export default function App({ area }: { area: AreaConfig }) {
         >
           {sidebarMode === "scan" && (
           <>
-          <div className="card">
+          <div className="scan-preferences">
             {availableModels.length > 1 && <label className="toggle">Footprint model
               <select value={model} onChange={(event) => setModel(event.target.value)}>
                 {availableModels.map((value) => <option key={value} value={value}>{value === "sam3" ? "SAM 3" : value === "sampolybuild" ? "SAMPolyBuild" : value}</option>)}
               </select>
             </label>}
-            <Toggle label="Scan one new cell after moving the map" checked={autoScan} onChange={setAutoScan} />
-            {autoScan && <p className="hint">Zoom to street level and pan to scan an unscanned cell in view.</p>}
+            <EntrancePanel />
           </div>
-          <EntrancePanel />
           <ScanToolsPanel
-            queueLength={queue.length}
             mapTool={mapTool}
             multiMode={multiMode}
             scanning={scanning}
@@ -1582,16 +1527,12 @@ export default function App({ area }: { area: AreaConfig }) {
             merging={merging}
             selectTool={(tool) => {
               selectTool(tool);
-              if (tool === "circle" || tool === "click") setShowConfirmed(true);
+              if (tool === "circle" || tool === "click" || tool === "select") setShowConfirmed(true);
+              if (tool === "select") setShowScan(true);
               if (tool === "click") {
                 setShowScan(true);
                 setFootprintEditorOpen(true);
                 setAgentPanelOpen(false);
-              }
-              // Select-cell needs the shared grid, so turn it on, but leave the
-              // map where the reviewer is: they pick a yellow cell right here.
-              if (tool === "select" && (!gridReviewEnabled || gridLoadError)) {
-                void setGridReviewMode(true, { keepView: true });
               }
             }}
             pickPoint={pickPoint}
@@ -1631,9 +1572,6 @@ export default function App({ area }: { area: AreaConfig }) {
             onOpenGridActions={() => setFootprintEditorOpen(true)}
             onFocusGridSection={onFocusGridSection}
             onUndoGridSectionComplete={() => void onUndoGridSectionComplete()}
-            gridScanning={gridScanning}
-            onScanGrid={() => void scanGrid()}
-            completedGridCells={cityGridComplete ? progress.total : null}
           />
           </>
           )}
@@ -1674,7 +1612,13 @@ export default function App({ area }: { area: AreaConfig }) {
             onRefresh={() => void refreshCoverage()}
           />
 
-          <StudyLayersPanel layers={cityLayers} />
+          <StudyLayersPanel
+            progress={progress}
+            onRefresh={refreshCityProgress}
+            scanBusy={scanning || painting || merging || gridScanning}
+            gridScanning={gridScanning}
+            onScanGrid={() => void scanGrid()}
+          />
           <DuplicateReviewPanel view={() => viewportBboxRef.current} onChoose={(pair) => {
             cancelSplit();
             setMergeIds([pair.left_id, pair.right_id]);
@@ -1767,7 +1711,6 @@ export default function App({ area }: { area: AreaConfig }) {
           showGridDone={showBatchScanDone}
           gridDone={batchScanDoneFc}
           splitPoints={splitPoints}
-          cityGrid={cityLayers.showGrid ? cityLayers.grid : null}
           showGridWithBuildings={showGridWithBuildings}
           gridWithBuildings={gridWithBuildings}
           gridReviewSections={gridSections}
@@ -1813,14 +1756,21 @@ export default function App({ area }: { area: AreaConfig }) {
           fitBoundsVersion={gridFitVersion}
           onSelectGridSection={onSelectGridSection}
           onSelectCandidate={() => {}}
-          onSelectDetection={onSelectDetection}
-          onSelectConfirmed={onSelectConfirmed}
+          onSelectDetection={(properties, opts) => {
+            if (selectMode) setFootprintEditorOpen(true);
+            onSelectDetection(properties, opts);
+          }}
+          onSelectConfirmed={(properties, opts) => {
+            if (selectMode) setFootprintEditorOpen(true);
+            onSelectConfirmed(properties, opts);
+          }}
           onScanCenter={handleMapToolClick}
           onLassoSelect={onLassoSelect}
           circleSelectEnabled={circleSelectMode}
           // While editing, building clicks select footprints; empty-map clicks
           // still pick grid cells through handleMapToolClick.
-          gridSelectEnabled={selectMode && !footprintEditorOpen}
+          gridSelectEnabled={selectMode && gridReviewEnabled && !footprintEditorOpen}
+          onTrySelectGridAt={trySelectGridAt}
           layoutKey={(sidebarOpen ? 1 : 0) + (agentPanelOpen ? 2 : 0) + (footprintEditorOpen ? 4 : 0)}
           detectionStatusById={decisions}
           onViewportChange={onViewportChange}

@@ -87,13 +87,11 @@ describe("useScanTools", () => {
     expect(finishPaintLater).not.toHaveBeenCalled();
   });
 
-  it("keeps outside-city pins visible and only retries a failed in-city roof", async () => {
-    const outside = { ...pin, id: 2, outside_city: true };
-    const legacy = {
-      ...pin, id: 3, status: "failed" as const, error: "Point must be inside Ann Arbor city limits.",
-    };
+  it("runs queued and failed pins outside the Ann Arbor grid", async () => {
+    const outside = { ...pin, id: 2, cell_id: null, lat: -33.86, lng: 151.21 };
+    const failed = { ...outside, id: 3, status: "failed" as const, error: "Segmentation unavailable" };
     vi.mocked(fetchPaintLater).mockResolvedValue([
-      outside, legacy, { ...pin, status: "failed", error: "Segmentation unavailable" },
+      outside, failed,
     ]);
     vi.mocked(paintAt).mockResolvedValue({ ok: true, feature: roof, candidates: 1 });
     vi.mocked(savePaintLater).mockResolvedValue({ ok: true, feature: roof });
@@ -102,9 +100,10 @@ describe("useScanTools", () => {
     await act(async () => {});
     await act(async () => { await result.current.runPaintLater(); });
 
-    expect(paintAt).toHaveBeenCalledOnce();
-    expect(savePaintLater).toHaveBeenCalledExactlyOnceWith(pin.id, roof.geometry);
-    expect(result.current.paintLaterPoints).toEqual([outside, legacy]);
+    expect(paintAt).toHaveBeenCalledTimes(2);
+    expect(savePaintLater).toHaveBeenCalledWith(outside.id, roof.geometry);
+    expect(savePaintLater).toHaveBeenCalledWith(failed.id, roof.geometry);
+    expect(result.current.paintLaterPoints).toEqual([]);
   });
 
   it("shows a queue load error instead of pretending no pins exist", async () => {

@@ -37,7 +37,6 @@ import type { LatLng, LatLngBoundsExpression } from "leaflet";
 import { DomEvent } from "leaflet";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { LeafletMouseEvent, Layer, PathOptions } from "leaflet";
-import type { CityGrid } from "../hooks/useCityLayers";
 import StyledGeoJSON from "./map/StyledGeoJSON";
 import MapScale from "./map/MapScale";
 import { FlyTo, FitBounds, WorkspaceLocation } from "./map/MapNavigation";
@@ -127,7 +126,8 @@ function MapClick({ onClick }: { onClick: (lat: number, lng: number) => void }) 
     click(e: LeafletMouseEvent) {
       // Alt+drag is circle-lasso selection — don't reposition the scan square.
       if (e.originalEvent.altKey) return;
-      onClick(e.latlng.lat, e.latlng.lng);
+      const point = e.latlng.wrap();
+      onClick(point.lat, point.lng);
     },
   });
   return null;
@@ -295,7 +295,6 @@ function CursorReporter({onPosition}:{onPosition:(position:[number,number])=>voi
 
 interface Props {
   splitPoints?: [number, number][];
-  cityGrid?: CityGrid | null;
   independentFeatureNavigation?: boolean;
   onCursorPosition?: (position:[number,number])=>void;
   /** Initial map center `[lat, lng]` — the current area's, not a fixed default. */
@@ -389,6 +388,7 @@ interface Props {
   circleSelectEnabled?: boolean;
   /** Select the containing grid cell even when a footprint receives the click. */
   gridSelectEnabled?: boolean;
+  onTrySelectGridAt?: (lat: number, lng: number) => boolean;
   /** Bumps when sidebar opens/closes so the map reflows to full width. */
   layoutKey?: boolean | number;
   /**
@@ -484,7 +484,6 @@ function FootprintMap({
   msMiss = null,
   gridDone = null,
   splitPoints = [],
-  cityGrid = null,
   gridWithBuildings = null,
   gridReviewSections = null,
   gridReviewStyleKey = 0,
@@ -519,6 +518,7 @@ function FootprintMap({
   onLassoSelect,
   circleSelectEnabled = false,
   gridSelectEnabled = false,
+  onTrySelectGridAt,
   layoutKey = true,
   detectionStatusById = EMPTY_STATUS,
   onViewportChange,
@@ -595,10 +595,7 @@ function FootprintMap({
     // Leaflet's Canvas renderer dispatches to the map after the path handler;
     // stopping only the native event does not stop that second dispatch.
     DomEvent.stopPropagation(e);
-    if (gridSelectEnabled) {
-      onScanCenter(e.latlng.lat, e.latlng.lng);
-      return;
-    }
+    if (gridSelectEnabled && onTrySelectGridAt?.(e.latlng.lat, e.latlng.lng)) return;
     onSelectDetection(props, { shiftKey: Boolean(e.originalEvent?.shiftKey) });
   };
 
@@ -606,10 +603,7 @@ function FootprintMap({
   const onConfirmedClick = (feature: Feature<Geometry>, e: LeafletMouseEvent) => {
     if (e.originalEvent?.altKey) return;
     DomEvent.stopPropagation(e);
-    if (gridSelectEnabled) {
-      onScanCenter(e.latlng.lat, e.latlng.lng);
-      return;
-    }
+    if (gridSelectEnabled && onTrySelectGridAt?.(e.latlng.lat, e.latlng.lng)) return;
     onSelectConfirmed((feature.properties ?? {}) as Record<string, unknown>, {
       shiftKey: Boolean(e.originalEvent?.shiftKey),
     });
@@ -715,6 +709,7 @@ function FootprintMap({
       center={center}
       zoom={zoom}
       maxZoom={MAP_MAX_ZOOM}
+      worldCopyJump
       zoomControl={false}
       attributionControl={false}
       // Rapid selection clicks must not trigger Leaflet's double-click zoom.
@@ -826,29 +821,6 @@ function FootprintMap({
 
       {splitPoints.map((point, i) => <CircleMarker key={i} center={point} radius={4} interactive={false} />)}
       {splitPoints.length === 2 && <Polyline positions={splitPoints} interactive={false} pathOptions={{ color: "#ff6b4a", weight: 3 }} />}
-      {cityGrid && cityGrid.features.length > 0 && (
-        <Pane name="city-scan-grid" style={{ zIndex: 390, pointerEvents: "none" }}>
-          <GeoJSON
-            key={`${cityGrid.progress.size_m}:${cityGrid.progress.revision}`}
-            data={cityGrid}
-            interactive={false}
-            filter={(cell) =>
-              cell.properties?.status === "running" || cell.properties?.status === "failed"
-            }
-            style={(cell) =>
-              cell?.properties?.status === "running"
-                ? { stroke: false, fillColor: "#86efac", fillOpacity: 0.62 }
-                : { stroke: false, fillColor: "#f87171", fillOpacity: 0.28 }
-            }
-          />
-          <GeoJSON
-            key={`lines-${cityGrid.progress.size_m}:${cityGrid.progress.total}`}
-            data={cityGrid.lines}
-            interactive={false}
-            style={{ color: "#c4b5fd", weight: 1, opacity: 0.65 }}
-          />
-        </Pane>
-      )}
       {showGridDone && gridDone && gridDone.features.length > 0 && (
         <GeoJSON
           key={`grid-done-${gridDone.features.length}`}
