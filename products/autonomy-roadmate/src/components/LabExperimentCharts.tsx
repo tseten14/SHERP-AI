@@ -1,10 +1,6 @@
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
 
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import type { ExperimentationStatistics } from "@/lib/experimentation-statistics";
 import { formatPValue } from "@/lib/experimentation-statistics";
 import type { Scenario, WeightKey } from "@/lib/av";
@@ -21,11 +17,7 @@ const WEIGHT_LABELS: Record<WeightKey, string> = {
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-export function ExperimentationSummaryCard({
-  stats,
-}: {
-  stats: ExperimentationStatistics;
-}) {
+export function ExperimentationSummaryCard({ stats }: { stats: ExperimentationStatistics }) {
   const { wins, trials } = stats.hypothesisTesting.winnerVsEqualChance;
   const ci = stats.confidenceIntervals.winnerWinRate;
   const gap = stats.confidenceIntervals.suitabilityGap;
@@ -173,7 +165,9 @@ export function ScenarioSensitivityPanel({
 }) {
   const tornado = stats.sensitivityAnalysis.tornado;
   const byDim = (dimension: string) =>
-    tornado.filter((item) => item.dimension === dimension).sort((a, b) => b.deltaPWin - a.deltaPWin)[0];
+    tornado
+      .filter((item) => item.dimension === dimension)
+      .sort((a, b) => b.deltaPWin - a.deltaPWin)[0];
 
   const items = [
     byDim("minConfidence"),
@@ -202,7 +196,7 @@ export function ScenarioSensitivityPanel({
   }));
 
   return (
-  <div className="scenario-sensitivity">
+    <div className="scenario-sensitivity">
       <div className="section-label">
         <span>Sensitivity</span>
         <small>trial replay</small>
@@ -238,10 +232,42 @@ export function ScenarioSensitivityPanel({
               axisLine={false}
             />
             <ChartTooltip content={<ChartTooltipContent />} />
-            <Line type="monotone" dataKey="pWin" stroke="var(--color-pWin)" strokeWidth={2} dot={false} />
+            <Line
+              type="monotone"
+              dataKey="pWin"
+              stroke="var(--color-pWin)"
+              strokeWidth={2}
+              dot={false}
+            />
           </LineChart>
         </ChartContainer>
       )}
     </div>
+  );
+}
+
+export default function ExperimentCharts({ stats }: { stats: ExperimentationStatistics }) {
+  return (
+    <>
+      <div className="section-label">
+        <span>Experimentation</span>
+        <small>{stats.experimentation.trials} trials · α=0.05</small>
+      </div>
+      <ExperimentationSummaryCard stats={stats} />
+      <div className="section-label">
+        <span>Win probability</span>
+        <small>Wilson 95% CI on leader</small>
+      </div>
+      <WinRateChart stats={stats} />
+      <div className="section-label">
+        <span>Weight regression</span>
+        <small>R²={stats.regression.weightDrivers.r2?.toFixed(2) ?? "n/a"}</small>
+      </div>
+      <RegressionCoefficientsChart stats={stats} />
+      <div className="section-label">
+        <span>Sensitivity drivers</span>
+      </div>
+      <SensitivityDriversList stats={stats} />
+    </>
   );
 }

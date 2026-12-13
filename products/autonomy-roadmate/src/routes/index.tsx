@@ -1,5 +1,5 @@
 import { ClientOnly, createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -51,13 +51,6 @@ import {
   summarizeExperimentation,
   type ExperimentationStatistics,
 } from "@/lib/experimentation-statistics";
-import {
-  ExperimentationSummaryCard,
-  RegressionCoefficientsChart,
-  ScenarioSensitivityPanel,
-  SensitivityDriversList,
-  WinRateChart,
-} from "@/components/LabExperimentCharts";
 import type { Basemap, Layer } from "@/components/AvMap";
 import { Link } from "@tanstack/react-router";
 import { Download, Keyboard, BookOpen, Printer } from "lucide-react";
@@ -78,6 +71,12 @@ import {
   submitReport,
 } from "@/lib/platform.functions";
 
+const ExperimentCharts = lazy(() => import("@/components/LabExperimentCharts"));
+const ScenarioSensitivityPanel = lazy(() =>
+  import("@/components/LabExperimentCharts").then((module) => ({
+    default: module.ScenarioSensitivityPanel,
+  })),
+);
 const AvMap = lazy(() => import("@/components/AvMap"));
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -216,13 +215,16 @@ function Index() {
     if (routes.length && (!selectedId || routes.find((route) => route.id === selectedId)?.excluded))
       setSelectedId(routes.find((route) => !route.excluded)?.id ?? null);
   }, [routes, selectedId]);
+  // Run the trial matrix only for panels that consume its results.
+  const inLab = tab === "lab";
+  const needsStats = inLab || tab === "scenario";
   const stability = useMemo(
-    () => robustness(rawRoutes, profile, weights, scenario),
-    [rawRoutes, profile, weights, scenario],
+    () => (inLab ? robustness(rawRoutes, profile, weights, scenario) : null),
+    [inLab, rawRoutes, profile, weights, scenario],
   );
   const experimentationStats = useMemo(
     () =>
-      rawRoutes.length
+      needsStats && rawRoutes.length
         ? computeExperimentationStatistics(
             rawRoutes,
             profile,
@@ -231,7 +233,7 @@ function Index() {
             departHour ?? undefined,
           )
         : null,
-    [rawRoutes, profile, weights, scenario, departHour],
+    [needsStats, rawRoutes, profile, weights, scenario, departHour],
   );
   const experimentationSummary = useMemo(
     () => summarizeExperimentation(experimentationStats),
@@ -241,8 +243,10 @@ function Index() {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+        event.defaultPrevented ||
+        event.isComposing ||
+        target?.closest('input, textarea, select, [role="dialog"]') ||
+        target?.isContentEditable
       )
         return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -303,8 +307,12 @@ function Index() {
       setBusy(false);
     }
   }
+  // Load only the initial trip, including when Strict Mode replays effects.
+  // Editing controls must not issue another assessment until explicitly requested.
+  const initialAssessment = useRef<typeof analyze | null>(analyze);
   useEffect(() => {
-    void analyze(start, end);
+    void initialAssessment.current?.(start, end);
+    initialAssessment.current = null;
   }, []);
   function openPanel(view: WorkspaceTab) {
     setTab(view);
@@ -520,7 +528,7 @@ function Index() {
               openCustom={() => setProfileOpen(true)}
             />
           )}
-          {tab === "lab" && (
+          {inLab && stability && (
             <LabPanel
               routes={routes}
               rawRoutes={rawRoutes}
@@ -654,7 +662,7 @@ function Index() {
             </Button>
           </div>
           {busy && (
-            <div className="map-notice">
+            <div className="map-notice" role="status">
               <Loader2 className="animate-spin" />
               Scoring route candidates
             </div>
@@ -933,6 +941,7 @@ function PlanPanel(props: {
               key={item.id}
               variant="ghost"
               className={`profile-tile ${props.profile === item.id ? "selected" : ""}`}
+              aria-pressed={props.profile === item.id}
               onClick={() => props.chooseProfile(item.id)}
             >
               <Icon />
@@ -959,6 +968,25 @@ function PlanPanel(props: {
         <span>Candidates</span>
         <small>{props.routes.length ? `${props.routes.length} found` : ""}</small>
       </div>
+      {props.routes.length > 1 && (
+        <select
+          className="candidate-jump"
+          aria-label="Select route candidate"
+          value={props.selectedId ?? ""}
+          onChange={(event) => props.onSelect(event.target.value)}
+          disabled={props.busy || !props.selectedId}
+        >
+          {!props.selectedId && <option value="">No viable routes</option>}
+          {props.routes.map((route) => (
+            <option key={route.id} value={route.id} disabled={route.excluded}>
+              {route.id} ·{" "}
+              {route.excluded
+                ? "Excluded"
+                : `${Math.round(route.suitability * 100)}/100 · ${Math.round(route.modeledEtaMin ?? route.etaMin)} min · ${route.distanceKm.toFixed(1)} km`}
+            </option>
+          ))}
+        </select>
+      )}
       <div className="candidate-list">
         {props.busy && !props.routes.length ? (
           <RouteSkeletons />
@@ -1013,6 +1041,7 @@ function RouteCard({
       <Button
         variant="ghost"
         className="candidate-main"
+        aria-pressed={selected}
         onClick={onSelect}
         disabled={route.excluded}
       >
@@ -1061,7 +1090,9 @@ function RouteCard({
         variant="ghost"
         size="icon"
         className={`pin-button ${pinned ? "pinned" : ""}`}
-        aria-label={pinned ? "Unpin from comparison" : "Pin for comparison"}
+        aria-pressed={pinned}
+        aria-label={`Compare route ${route.id}`}
+        title={pinned ? "Unpin from comparison" : "Pin for comparison"}
         onClick={onPin}
       >
         <Pin />
@@ -1253,27 +1284,9 @@ function LabPanel({
         <span className="axis-x">faster →</span>
       </div>
       {experimentationStats ? (
-        <>
-          <div className="section-label">
-            <span>Experimentation</span>
-            <small>{experimentationStats.experimentation.trials} trials · α=0.05</small>
-          </div>
-          <ExperimentationSummaryCard stats={experimentationStats} />
-          <div className="section-label">
-            <span>Win probability</span>
-            <small>Wilson 95% CI on leader</small>
-          </div>
-          <WinRateChart stats={experimentationStats} />
-          <div className="section-label">
-            <span>Weight regression</span>
-            <small>R²={experimentationStats.regression.weightDrivers.r2?.toFixed(2) ?? "n/a"}</small>
-          </div>
-          <RegressionCoefficientsChart stats={experimentationStats} />
-          <div className="section-label">
-            <span>Sensitivity drivers</span>
-          </div>
-          <SensitivityDriversList stats={experimentationStats} />
-        </>
+        <Suspense fallback={<p role="status">Loading experiment charts…</p>}>
+          <ExperimentCharts stats={experimentationStats} />
+        </Suspense>
       ) : (
         <div className="empty-panel stat-empty">
           <FlaskConical />
@@ -1514,11 +1527,13 @@ function ScenarioPanel({
         </div>
       )}
       {experimentationStats ? (
-        <ScenarioSensitivityPanel
-          stats={experimentationStats}
-          scenario={scenario}
-          departHour={departHour}
-        />
+        <Suspense fallback={<p role="status">Loading sensitivity charts…</p>}>
+          <ScenarioSensitivityPanel
+            stats={experimentationStats}
+            scenario={scenario}
+            departHour={departHour}
+          />
+        </Suspense>
       ) : (
         <p className="stat-empty-inline">
           Sensitivity charts appear when at least two routes remain viable.
