@@ -38,6 +38,8 @@
   margin-bottom: 0.85rem;
 }
 .mapping-heading-actions {
+  /* Reserve the action row while the service check resolves. */
+  min-height: 34px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;

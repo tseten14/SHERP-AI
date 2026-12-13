@@ -1386,6 +1386,7 @@
 @media (max-width: 610px) and (min-height: 521px) {
   .rw-console .rw-right {
     top: calc(var(--command-height) + 5px);
+    width: min(340px, calc(100% - 10px));
     align-content: end;
     pointer-events: none;
   }

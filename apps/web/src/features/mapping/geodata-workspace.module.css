@@ -343,6 +343,16 @@
   font-size: 0.82rem;
 }
 
+@media (min-width: 360px) {
+  .serviceNotice {
+    flex-wrap: nowrap;
+    gap: 0.625rem;
+  }
+  .serviceNotice button {
+    flex-shrink: 0;
+  }
+}
+
 .serviceNotice strong {
   color: var(--color-warning);
 }
