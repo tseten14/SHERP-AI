@@ -844,7 +844,7 @@ test("a simulated pedestrian crosses the reserved route and the car resumes at 8
             },
             geometry: {
               type: "LineString",
-              coordinates: [local.toGeo(-17, -22), local.toGeo(17, -22)],
+              coordinates: [local.toGeo(-15.5, -10), local.toGeo(18.5, -10)],
             },
           },
         ],
@@ -872,9 +872,13 @@ test("a simulated pedestrian crosses the reserved route and the car resumes at 8
   await page.getByLabel("Playback speed").selectOption("8");
   await button("Start route").click();
   await button("Resume simulation").click();
-  await expect(page.locator(".rw-next")).toContainText("Yielding", {
-    timeout: 10000,
-  });
+  // At 8× the guidance may be visible for a single HUD update. Check
+  // every animation frame so retry backoff cannot miss the crossing.
+  await page.waitForFunction(
+    () => document.querySelector(".rw-next")?.textContent?.includes("Yielding"),
+    undefined,
+    { polling: "raf", timeout: 10000 },
+  );
   await expect(page.locator(".rw-next")).toContainText("Destination reached", {
     timeout: 18000,
   });
