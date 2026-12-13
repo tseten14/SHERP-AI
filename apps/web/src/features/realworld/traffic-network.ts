@@ -1,6 +1,7 @@
 import { edgeDeck, roadOffset } from "./driving-surface";
 import { streetActivity, type StreetUse } from "./street-activity";
 import { crossesClosure } from "./traffic-advisories";
+import { signalAspect, signalizedRoadNodes, trafficCell as bucket } from "./traffic-signals";
 import {
   advanceLane,
   allowedTurn,
@@ -178,15 +179,7 @@ export type TrafficLayout = {
 
 const key = (p: XY, drive: boolean, level: number) =>
   [Math.round(p[0] * 10), Math.round(p[1] * 10), drive, level].join("/");
-const bucket = (x: number, z: number) =>
-  Math.floor(x / 16) + "/" + Math.floor(z / 16);
-
-// Scenario timing, not a municipal signal plan. Three-second clearance separates phases.
-export function signalAspect(seconds: number, dx: number, dz: number) {
-  const offset = Math.abs(dx) > Math.abs(dz) ? 0 : 24;
-  const phase = (seconds + offset) % 48;
-  return phase < 18 ? "green" : phase < 21 ? "amber" : "red";
-}
+export { signalAspect };
 
 export class TrafficNetwork {
   readonly actors: Agent[] = [];
@@ -480,50 +473,8 @@ export class TrafficNetwork {
   }
 
   private bindTrafficLights(signals: readonly Signal[], legacyLayout = false) {
-    const buckets = new Map<
-      string,
-      { x: number; z: number; distanceSq: number; node?: string }[]
-    >();
-    const radius = 8;
-    const corners = [-radius, radius];
-    for (const { category, x, z } of signals) {
-      if (!/traffic[_ ]signals?|traffic light/i.test(category)) continue;
-      const cell = bucket(x, z);
-      let lights = buckets.get(cell);
-      if (!lights) buckets.set(cell, (lights = []));
-      lights.push({ x, z, distanceSq: radius ** 2 });
-    }
-    if (buckets.size === 0) return;
-
-    // A single light controls one drivable vertex. Other shape vertices and
-    // mapped crosswalks within the snap radius must not create another red light.
-    const visited = new Set<string>();
-    for (const edge of this.edges) {
-      if (
-        !edge.drive ||
-        edge.level !== 0 ||
-        visited.has(edge.to) ||
-        !allowsAmbientTraffic(edge)
-      )
-        continue;
-      visited.add(edge.to);
-      const [x, z] = edge.b;
-      for (const dx of corners) {
-        for (const dz of corners) {
-          for (const light of buckets.get(bucket(x + dx, z + dz)) ?? []) {
-            const distanceSq = (light.x - x) ** 2 + (light.z - z) ** 2;
-            if (distanceSq < light.distanceSq) {
-              light.distanceSq = distanceSq;
-              light.node = edge.to;
-            }
-          }
-        }
-      }
-    }
-    const controlled = new Set<string>();
-    for (const lights of buckets.values())
-      for (const light of lights)
-        if (light.node) controlled.add(light.node);
+    const controlled = signalizedRoadNodes(signals, this.edges, allowsAmbientTraffic);
+    if (!controlled) return;
     const apply = (edge: Edge) => {
       if (edge.drive) edge.signal = edge.level === 0 && controlled.has(edge.to);
     };
