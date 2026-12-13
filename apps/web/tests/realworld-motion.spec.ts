@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { distance, sample } from "../src/components/navigation/routes";
 import { parkedMotion } from "../src/components/navigation/vehicle/motion";
 import { defaultTuning } from "../src/components/navigation/vehicle/dynamics";
-import { frame, type Coord } from "../src/features/realworld/geo";
+import { frame, type Coord, type XY } from "../src/features/realworld/geo";
 import { Physics, roadSpawn } from "../src/features/realworld/physics";
 import {
   FlightController,
@@ -25,6 +25,7 @@ import {
 } from "../src/features/realworld/mobility-contact";
 import { routeProfile } from "../src/features/realworld/route-profile";
 import {
+  routeCrossings,
   routeTrafficAdvance,
   routeTrafficBlocker,
 } from "../src/features/realworld/route-traffic";
@@ -390,6 +391,90 @@ test("route playback brakes before stopped traffic, holds a gap, and resumes", (
   expect(step.yielding).toBe(false);
   expect(step.clock).toBeGreaterThan(stopped);
   expect(step.speed).toBeGreaterThan(3);
+});
+
+test("East Liberty leaves the Division crosswalk clear behind a stopped pickup", () => {
+  const local = frame([-83.74339721963383, 42.279408429968036]);
+  const yaw = 1.622799539011167;
+  const direction: XY = [Math.sin(yaw), -Math.cos(yaw)];
+  const sceneOrigin: XY = [-104.86222827385495, -2.1810496464209423 - 40 * direction[1]];
+  const length = 82;
+  const point = (metres: number) => local.toGeo(
+    sceneOrigin[0] + metres * direction[0],
+    sceneOrigin[1] + metres * direction[1],
+  );
+  const route = { points: [point(0), point(length)], offsets: [0, length], seconds: length / 12, km: length / 1000, turns: [] };
+  const crossing = {
+    drive: false,
+    kind: "crossing",
+    width: 2.6,
+    points: [[-64.1805724065342, 3.0887178857159725], [-63.62729577627646, -14.105195082116495]] as XY[],
+  };
+  const [interval] = routeCrossings(route.points.map(local.toLocal), route.offsets, [crossing]);
+  expect(interval.start).toBeLessThan(40);
+  expect(interval.end).toBeGreaterThan(40);
+  const pickup = { x: -57.919233655336214, z: -2.00192614359479, yaw: 1.3062616436644352, model: "pickup" as const, kind: "car" as const, edge: { deck: 0 } };
+  const at = (clock: number) => ({ progress: clock / route.seconds, speed: 12 });
+  const poseAt = (metres: number) => {
+    const [x, z] = local.toLocal(point(metres));
+    return { x, z, y: 0, yaw };
+  };
+  const probe = (travelled: number) => ({
+    route, distance: travelled, lookAhead: 35, pose: poseAt(travelled),
+    trailerYaw: yaw, vehicle: sedan, toLocal: local.toLocal,
+    space: empty, terrain: empty.ground, actors: [pickup],
+  });
+  const withoutClearance = routeTrafficBlocker(probe(25)) - 2;
+  expect(withoutClearance + sedan.bodyLength / 2).toBeGreaterThan(interval.start);
+  expect(withoutClearance - sedan.bodyLength / 2).toBeLessThan(interval.end);
+
+  let step = { clock: 0, speed: 12, yielding: false, recovering: false };
+  const advance = (stoppedPickup: boolean) => {
+    const travelled = step.clock * 12;
+    const blocker = routeTrafficBlocker({
+      ...probe(travelled), crossings: [interval], actors: stoppedPickup ? [pickup] : [],
+    });
+    const dt = 8 / 60;
+    step = routeTrafficAdvance({
+      ...step, at, length, deadline: Math.min(route.seconds, step.clock + dt),
+      blocker, dt, vehicle: sedan,
+    });
+  };
+  for (let tick = 0; tick < 120; tick++) advance(true);
+  expect(step.speed).toBe(0);
+  expect(step.clock * 12 + sedan.bodyLength / 2).toBeLessThan(interval.start);
+
+  const traffic = new TrafficNetwork([crossing], []);
+  traffic.setDensity(1);
+  const walker = traffic.actors[0];
+  const initial = walker.along;
+  const ego = { ...poseAt(step.clock * 12), radius: sedan.width / 2, halfSegment: (sedan.bodyLength - sedan.width) / 2, deck: 0, stationary: true };
+  for (let tick = 0; tick < 6 * 60; tick++) traffic.step(1 / 60, ego);
+  expect(walker.along).toBeGreaterThan(initial + 5);
+  for (let tick = 0; tick < 120 && step.clock < route.seconds; tick++) advance(false);
+  expect(step.clock).toBeCloseTo(route.seconds);
+
+  const enteredAt = interval.start + 0.1;
+  expect(routeTrafficBlocker({ ...probe(enteredAt), crossings: [interval] })).toBe(routeTrafficBlocker(probe(enteredAt)));
+});
+
+test("an approaching truck needs room for its trailer to clear the crosswalk", () => {
+  const local = frame([-83.73, 42.27]);
+  const points: XY[] = [[0, 0], [0, -90]];
+  const route = { points: points.map(([x, z]) => local.toGeo(x, z)), offsets: [0, 90], seconds: 10, km: 0.09, turns: [] };
+  const crossings = routeCrossings(points, route.offsets, [
+    { drive: false, kind: "crossing", width: 2.6, points: [[-8, -35], [8, -35]] },
+  ]);
+  const probe = {
+    route, crossings, distance: 24, lookAhead: 12,
+    pose: { x: 0, y: 0, z: -24, yaw: 0 }, trailerYaw: 0,
+    toLocal: local.toLocal, space: empty, terrain: empty.ground,
+    actors: [{ x: 0, z: -55, yaw: 0, kind: "car" as const, edge: { deck: 0 } }],
+  };
+  const truck = routeTrafficBlocker({ ...probe, vehicle: loadedSemitrailer });
+  expect(truck - 2 + loadedSemitrailer.bodyLength / 2).toBeLessThan(crossings[0].start);
+  expect(routeTrafficBlocker({ ...probe, vehicle: sedan, lookAhead: 38 })).toBeGreaterThan(45);
+  expect(routeTrafficBlocker({ ...probe, vehicle: loadedSemitrailer, actors: [] })).toBe(Infinity);
 });
 
 test("a fast ambient follower stops short of a stopped car and can drive on", () => {

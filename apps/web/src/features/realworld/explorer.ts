@@ -34,6 +34,7 @@ import { leadStopScenario } from "./traffic-scenario";
 import { RouteGuidance } from "./route-guidance";
 import { routeProfile } from "./route-profile";
 import {
+  routeCrossings,
   routeTrafficAdvance,
   routeTrafficBlocker,
   trafficBraking,
@@ -163,6 +164,7 @@ export class Explorer {
   private mappedHit = false;
   private trafficBlocker = Infinity;
   private trafficProbeAt = 0;
+  private crossings: ReturnType<typeof routeCrossings> = [];
   private distanceM = 0;
   private speed = 0;
   private journey?: Journey;
@@ -515,8 +517,9 @@ export class Explorer {
         ? (unmappedRouteStart(this.journey, this.world) ?? Infinity)
         : Infinity;
     this.routeMissingRoad = false;
-    const points = this.journey?.points ?? [];
-    const chunks = clipRoute(points.map(this.local.toLocal), this.world.radius);
+    const points = this.journey?.points.map(this.local.toLocal) ?? [];
+    this.crossings = this.journey ? routeCrossings(points, this.journey.offsets, this.world.roads) : [];
+    const chunks = clipRoute(points, this.world.radius);
     this.view.reserveRoute(chunks, this.player);
     this.routeLabels = chunks.flatMap((chunk, index) => [
       ...(index ? [null] : []),
@@ -806,6 +809,7 @@ export class Explorer {
         vehicle: this.player,
         toLocal: this.local.toLocal,
         actors: this.view.trafficActors,
+        crossings: this.crossings,
         space: this.mappedDriveSpace,
         terrain: this.floor,
       });
