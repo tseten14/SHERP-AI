@@ -142,6 +142,7 @@ export class AmbientTraffic {
     [this.shoes, 2, true],
   ] as const;
   private signals: InstancedMesh;
+  private readonly visibleSignals: World["objects"] = [];
   private signalPositions: World["objects"];
   private priorAspect = "";
   private dirty = true;
@@ -397,6 +398,7 @@ export class AmbientTraffic {
       this.economy = economy;
       this.dirty = true;
     }
+    this.updateSignals(frustum);
     if (!this.config.enabled && !this.dirty) return;
     const interpolation = Math.max(0, Math.min(1, alpha));
     if (
@@ -414,15 +416,29 @@ export class AmbientTraffic {
     this.cameraY = cameraY;
     this.update(frustum);
   }
-  private update(frustum?: Frustum) {
-    this.dirty = false;
+  private updateSignals(frustum?: Frustum) {
     const seconds = this.seconds;
     const ns = signalAspect(seconds, 0, 1),
       ew = signalAspect(seconds, 1, 0);
-    if (ns + ew !== this.priorAspect) {
+    // Only repack when a lens enters or leaves the frustum, or its phase
+    // changes. Use the full signal cycle's extent so a new colour never pops in.
+    const visible = this.visibleSignals;
+    let count = 0;
+    let changed = ns + ew !== this.priorAspect;
+    for (const signal of this.signalPositions) {
+      if (frustum) {
+        this.actorBounds.center.set(signal.x, signal.height + 3.32, signal.z);
+        this.actorBounds.radius = 0.5;
+        if (!frustum.intersectsSphere(this.actorBounds)) continue;
+      }
+      if (visible[count] !== signal) changed = true;
+      visible[count++] = signal;
+    }
+    if (changed || count !== visible.length) {
+      visible.length = count;
       this.priorAspect = ns + ew;
       const colors = { red: "#ff553b", amber: "#ffce55", green: "#85e59e" };
-      this.signalPositions.forEach((item, i) => {
+      visible.forEach((item, i) => {
         for (let side = 0; side < 4; side++) {
           const angle = (side * Math.PI) / 2,
             aspect = side % 2 ? ew : ns;
@@ -439,9 +455,13 @@ export class AmbientTraffic {
           this.signals.setColorAt(i * 4 + side, unit.set(colors[aspect]));
         }
       });
-      this.signals.count = this.signalPositions.length * 4;
+      this.signals.count = count * 4;
       uploadInstances(this.signals);
     }
+  }
+  private update(frustum?: Frustum) {
+    this.dirty = false;
+    const seconds = this.seconds;
     let cars = 0,
       people = 0;
     const actors = this.visibleActors;

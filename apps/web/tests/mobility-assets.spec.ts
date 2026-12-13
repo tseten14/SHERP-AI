@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { Color, InstancedMesh } from "three";
+import { Color, Frustum, InstancedMesh, Matrix4 } from "three";
 import { fleet, defaultPopulation } from "../src/features/realworld/population";
 import { AmbientTraffic } from "../src/features/realworld/ambient-traffic";
 import type { World } from "../src/features/realworld/world.worker";
@@ -131,6 +131,18 @@ test("scenario signal lamps keep their phase when population is disabled, enable
   try {
     first.setPopulation({ ...defaultPopulation, enabled: false }, 12);
     const initial = colors(first);
+    const lamps = first.group.getObjectByName("Scenario signal aspects") as InstancedMesh;
+    const outside = new Frustum().setFromProjectionMatrix(new Matrix4());
+    const inside = new Frustum().setFromProjectionMatrix(new Matrix4().makeScale(0.1, 0.1, 0.1));
+    const refresh = (frustum: Frustum) => first.refresh(1, 0, 0, 0, false, frustum);
+    refresh(outside);
+    expect(lamps.count).toBe(0);
+    refresh(inside);
+    expect(lamps.count).toBe(4);
+    const version = lamps.instanceMatrix.version;
+    refresh(inside);
+    expect(lamps.instanceMatrix.version).toBe(version);
+    refresh(outside);
     for (let i = 0; i < 25 * 60; i++) first.step(1 / 60);
     const changed = colors(first);
     expect(changed).toEqual([...initial].reverse());
