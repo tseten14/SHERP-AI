@@ -297,7 +297,9 @@ test("mapped street detail renders in separate layers and deduplicates point obj
 test("driving workspace loads independently and supports route playback", async ({
   page,
 }) => {
-  test.setTimeout(175_000);
+  // Software WebGL can spend several seconds per interaction across the
+  // full trip, camera changes and workspace round trip. Keep per-step limits.
+  test.setTimeout(310_000);
   await page.setViewportSize({ width: 980, height: 700 });
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
@@ -830,7 +832,8 @@ test("a mapped wall stops route time at 8× without being labelled traffic", asy
 test("a simulated pedestrian crosses the reserved route and the car resumes at 8×", async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 920, height: 560 });
   const local = frame([-83.743153, 42.27467]);
   const points = [local.toGeo(0, 0), local.toGeo(0, -120)];
   // One 34 m walking link. The deterministic population seed starts a

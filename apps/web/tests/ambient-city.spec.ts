@@ -207,8 +207,10 @@ test("stale bus observations release the full bus collision body", () => {
 test("a fresh scene populates, survives camera and toggle cycles, and falls back when transit is unavailable", async ({
   page,
 }) => {
-  test.setTimeout(90000);
-  await page.setViewportSize({ width: 900, height: 650 });
+  // Keep the inspector beside the scene to limit software rendering work
+  // across all five disable/enable cycles.
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 920, height: 560 });
   await page.addInitScript(() => {
     localStorage.setItem("sherpai.realworld.graphics", "Low");
   });
