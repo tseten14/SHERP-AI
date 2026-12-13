@@ -749,6 +749,44 @@ test("a vehicle leaves turning room before a short junction approach", () => {
   expect(opposing.z).toBeLessThan(-5);
 });
 
+test("a red light keeps traffic back from a short approach before anyone reserves the junction", () => {
+  const network = new TrafficNetwork(
+    [
+      { drive: true, oneway: 1, points: [[80, 0], [4.3, 0], [0, 0], [-80, 0]] },
+      { drive: true, oneway: 1, points: [[0, -60], [0, 0], [0, 60]] },
+    ],
+    [{ x: 0, z: 0, category: "traffic_signals" }],
+  );
+  network.setDensity(1);
+  network.setSeconds(24);
+  const [opposing] = network.actors;
+  const west = network.edges.find((edge) => edge.a[0] === 80)!;
+  const connector = network.edges.find((edge) => edge.a[0] === 4.3)!;
+  expect(west.signal).toBe(false);
+  expect(connector.signal).toBe(true);
+  Object.assign(opposing, {
+    edge: west,
+    planned: { from: west, to: connector },
+    along: 72,
+    x: 8,
+    z: 0,
+    yaw: -Math.PI / 2,
+    model: "pickup",
+    speed: 3.2,
+  });
+  network.actors.splice(1);
+
+  for (let tick = 0; tick < 4 * 60; tick++) network.step(1 / 60);
+  expect(opposing.edge).toBe(west);
+  expect(opposing.x).toBeGreaterThan(6.7);
+  expect(opposing.speed).toBe(0);
+
+  network.setSeconds(0);
+  for (let tick = 0; tick < 8 * 60; tick++) network.step(1 / 60);
+  expect(opposing.edge).not.toBe(connector);
+  expect(opposing.x).toBeLessThan(4.3);
+});
+
 test("a mapped signal controls the junction without stopping a turn at the next crossing", () => {
   const roads: ConstructorParameters<typeof TrafficNetwork>[0] = [
     { drive: true, oneway: 1, points: [[-80, 0], [0, 0], [80, 0]] },

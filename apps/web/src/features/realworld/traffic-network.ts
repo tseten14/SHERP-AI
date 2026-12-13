@@ -1711,7 +1711,11 @@ export class TrafficNetwork {
           // The stop buffer can extend beyond the last mapped segment. Queue
           // on the feeder so a turning vehicle has room.
           const nextReservation = this.reservations.get(connector.to);
-          if (nextReservation && nextReservation.id !== actor.id)
+          const reserved = nextReservation && nextReservation.id !== actor.id;
+          const downstreamRed =
+            connector.signal &&
+            signalAspect(this.elapsed, connector.dx, connector.dz) !== "green";
+          if (reserved || downstreamRed)
             clearance = Math.min(
               clearance,
               remaining + connector.length - half - 4,
