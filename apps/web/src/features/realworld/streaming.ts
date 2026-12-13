@@ -41,7 +41,13 @@ export function nextWindow(at: XY, ahead: XY, radius: number): XY | undefined {
   // Put more of the incoming window ahead of the driver, while leaving over
   // half a window of overlap for the current vehicle and its surroundings.
   const shift = radius * 0.42;
-  return [x + (dx / length) * shift, z + (dz / length) * shift];
+  const center: XY = [x + (dx / length) * shift, z + (dz / length) * shift];
+  // Right after a swap, the predicted route can still extend beyond the next
+  // edge while the driver is behind center. Rebuilding almost the same window
+  // gives the driver no useful additional coverage.
+  if (Math.max(Math.abs(center[0]), Math.abs(center[1])) < radius * 0.2)
+    return;
+  return center;
 }
 
 // Clip each leg before tessellation, preserving disconnected passes through the same window.

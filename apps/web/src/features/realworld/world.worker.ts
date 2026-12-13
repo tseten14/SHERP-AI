@@ -1,3 +1,5 @@
+import { stage, readScene, resume } from "./city-scenes";
+import { regionalElevation } from "./regional-elevation";
 import {
   loadBuildingEvidence,
   withBuildingEvidence,
@@ -11,11 +13,19 @@ import { TrafficNetwork, type TrafficLayout } from "./traffic-network";
 import { inventory, type Source } from "./sources";
 import type { Coord, Radius } from "./geo";
 
-export type WorldRequest = { center: Coord; radius: Radius; id: number };
+export type WorldRequest = {
+  offline?: boolean;
+  bake?: boolean;
+  prepared?: boolean;
+  center: Coord;
+  radius: Radius;
+  id: number;
+};
 export type World = Omit<ReturnType<typeof geometry>, "meshes"> & {
   meshes: RenderMesh[];
   trafficLayout: TrafficLayout;
   objects: SceneObject[];
+  requestedCenter?: Coord;
   quality: InventoryQuality;
   center: Coord;
   radius: Radius;
@@ -28,7 +38,10 @@ export type World = Omit<ReturnType<typeof geometry>, "meshes"> & {
   meshMs: number;
 };
 export type WorldMessage = { id: number } & (
-  { progress: string } | { error: string } | { world: World }
+  | { staged: Awaited<ReturnType<typeof stage>> }
+  | { progress: string }
+  | { error: string }
+  | { world: World }
 );
 
 let pending: AbortController | undefined;
@@ -37,17 +50,48 @@ const scope = self as unknown as {
   onmessage: ((event: MessageEvent<WorldRequest>) => void) | null;
 };
 
-scope.onmessage = async ({ data: { center, radius, id } }) => {
+scope.onmessage = async ({
+  data: { center, radius, id, offline, bake, prepared },
+}) => {
   pending?.abort();
   const request = new AbortController();
   pending = request;
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
   try {
+    if (offline && prepared) {
+      const readStart = performance.now();
+      const world = await readScene(center);
+      signal.throwIfAborted();
+      send(id, {
+        ...world,
+        requestedCenter: center,
+        acquireMs: performance.now() - readStart,
+        meshMs: 0,
+      });
+      return;
+    }
+    if (bake) {
+      const staged = await resume(id);
+      if (staged) {
+        scope.postMessage({ id, staged });
+        return;
+      }
+    }
     const start = performance.now();
     scope.postMessage({ id, progress: "Loading geographic layers…" });
     const [data, ground, evidence] = await Promise.all([
-      inventory(center, radius, signal),
-      elevation(center, radius, signal).catch(() => ({
+      inventory(center, radius, signal, offline),
+      (offline
+        ? regionalElevation(center, radius, signal).then(
+            (result) =>
+              result ?? {
+                at: () => 0,
+                origin: 0,
+                source: "Flat ground outside local elevation coverage",
+              },
+          )
+        : elevation(center, radius, signal)
+      ).catch(() => ({
         at: () => 0,
         origin: null,
         source: "Flat ground fallback",
@@ -58,7 +102,13 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
     const acquired = performance.now();
     scope.postMessage({ id, progress: "Building terrain and city geometry…" });
     const features = withBuildingEvidence(data.features, evidence);
-    const result = geometry(center, radius, features, ground.at, ground.origin !== null);
+    const result = geometry(
+      center,
+      radius,
+      features,
+      ground.at,
+      ground.origin !== null,
+    );
     const groundAt = (x: number, z: number) => surfaceAt(result.grid, x, z);
     const objects = sceneObjects(
       features,
@@ -80,7 +130,7 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
         result.roads,
         objects,
         result.parkingAreas,
-        result.colliders,
+        result.colliders.concat(result.barriers),
         groundAt,
       ).layout(),
       center,
@@ -94,20 +144,8 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
       acquireMs: acquired - start,
       meshMs: performance.now() - acquired,
     };
-    scope.postMessage({ id, world }, [
-      world.grid.heights.buffer,
-      ...world.colliders.flatMap((c) =>
-        c.roofField ? [c.roofField.triangles.buffer as ArrayBuffer] : [],
-      ),
-      ...world.meshes.flatMap((item) => [
-        item.positions.buffer,
-        item.colors.buffer,
-        item.uvs.buffer,
-        item.depth.buffer,
-        item.normals.buffer,
-        ...(item.indices ? [item.indices.buffer] : []),
-      ]),
-    ]);
+    if (bake) scope.postMessage({ id, staged: await stage(id, world) });
+    else send(id, world);
   } catch (error) {
     if (!request.signal.aborted)
       scope.postMessage({
@@ -119,3 +157,20 @@ scope.onmessage = async ({ data: { center, radius, id } }) => {
       });
   }
 };
+
+function send(id: number, world: World) {
+  scope.postMessage({ id, world }, [
+    world.grid.heights.buffer,
+    ...world.colliders.flatMap((c) =>
+      c.roofField ? [c.roofField.triangles.buffer as ArrayBuffer] : [],
+    ),
+    ...world.meshes.flatMap((item) => [
+      item.positions.buffer,
+      item.colors.buffer,
+      item.uvs.buffer,
+      item.depth.buffer,
+      item.normals.buffer,
+      ...(item.indices ? [item.indices.buffer] : []),
+    ]),
+  ]);
+}

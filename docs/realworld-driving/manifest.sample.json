@@ -1,0 +1,31 @@
+{
+    "coverage": [
+        -83.835,
+        42.205,
+        -83.645,
+        42.345
+    ],
+    "counts": {
+        "addresses": 3622,
+        "barriers": 3947,
+        "facilities": 552,
+        "furniture": 3730,
+        "greenery": 79476,
+        "ground": 51781,
+        "heritage": 14,
+        "landuse": 621,
+        "places": 3778,
+        "recreation": 796,
+        "traffic": 7140,
+        "transit": 5033,
+        "utilities": 3018,
+        "waterways": 331
+    },
+    "streets": 17742,
+    "bytes": 3256367,
+    "sha256": "19334f840a6f17a4843a2c3b46092cd2714947da4251495e133c0e3eaa899863",
+    "archiveSha256": "47367b58ca079b91297e2db258665e85b125cea396f90f8da69bcc9d2ccd380d",
+    "archiveBytes": 93925376,
+    "source": "2026-11-23 \u00b7 \u00a9 OpenStreetMap contributors (ODbL), City of Ann Arbor",
+    "memoryEstimateBytes": 78152808
+}

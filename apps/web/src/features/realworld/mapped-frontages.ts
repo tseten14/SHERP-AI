@@ -88,6 +88,7 @@ export function shopfront(
   bottom: number,
   eaves: number,
   draw: (a: V, b: V, c: V, color: string) => void,
+  variation = 0,
 ) {
   const dx = b[0] - a[0],
     dz = b[1] - a[1],
@@ -130,5 +131,26 @@ export function shopfront(
   for (let i = 0; i <= bays; i++) {
     const x = start + ((end - start) * i) / bays;
     rect(x - 0.041, x + 0.041, 0.48, tall, 0.1, "#46473f");
+  }
+
+  // Fabric slopes, valances and closed end caps. Split long fronts into
+  // separate tenancies. The source ID keeps the finish stable across rebases.
+  if (tall < 3 || variation < 0.15) return;
+  const fabric = ["#215554", "#884334", "#26455b", "#805e32", "#3b503b"][
+    Math.floor(variation * 5) % 5
+  ];
+  const count = Math.ceil((end - start) / 6);
+  const span = (end - start) / count;
+  for (let i = 0; i < count; i++) {
+    const l = start + span * i + 0.09,
+      r = l + span - 0.18;
+    const high = tall - 0.12,
+      low = high - 0.44;
+    const back = (x: number) => point(x, high, 0.14);
+    const lip = (x: number) => point(x, low, 1.08);
+    quad(back(l), back(r), lip(r), lip(l), fabric);
+    rect(l, r, low - 0.21, low, 1.08, fabric);
+    rect(l, r, low - 0.2, low - 0.165, 1.09, "#d5c5a3");
+    for (const x of [l, r]) draw(back(x), lip(x), point(x, low, 0.14), fabric);
   }
 }

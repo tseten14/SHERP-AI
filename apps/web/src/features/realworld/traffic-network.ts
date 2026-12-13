@@ -1164,7 +1164,12 @@ export class TrafficNetwork {
   private bodyFits(a: Agent) {
     const structures =
       a.edge.nearBuilding || a.stall ? this.structures : undefined;
-    const replay = this.playbackSpace;
+    // Reserve the route against synthetic parked/parallel vehicles, but let
+    // walkers use marked crossings. Live player capsules govern clearance there.
+    const replay =
+      a.edge.crossing && a.kind === "pedestrian"
+        ? undefined
+        : this.playbackSpace;
     if (!structures && !replay) return true;
     const deck = edgeDeck(a.edge, a.x, a.z, this.ground);
     const y = this.ground(a.x, a.z) + deck + 0.12;
@@ -1375,6 +1380,7 @@ export class TrafficNetwork {
         neighborhoods.set(cell, nearby);
         return nearby;
       });
+    const travelLimits: number[] = [];
     const targets = this.actors.map((actor, i) => {
       const e = actor.edge;
       if (actor.parked) return 0;
@@ -1455,10 +1461,11 @@ export class TrafficNetwork {
             e.dx * other.edge.dx + e.dz * other.edge.dz < -0.6
           )
             continue;
-          if (other.edge.drive || crossing) {
+          if (other.edge.drive || crossing || side < 1.3) {
             const aligned = e.dx * other.edge.dx + e.dz * other.edge.dz;
             if (other.edge.drive && aligned > 0.72 && !other.stall) {
               const net = ahead - half - this.halfLength(other);
+              clearance = Math.min(clearance, net - 1.1);
               const accel = actor.model ? fleet[actor.model][3] : 1.6;
               const comfort =
                 actor.model === "semi" || actor.model === "bus" ? 2.0 : 2.8;
@@ -1558,6 +1565,9 @@ export class TrafficNetwork {
             ahead - longitudinal - (e.drive ? half + 0.75 : 0.5),
           );
       }
+      // A target speed alone cannot prevent overshoot when a pedestrian
+      // enters inside normal braking distance. Bound this step as well.
+      travelLimits[i] = Math.max(0, clearance);
       let speed = e.speed;
       if (!e.drive) speed *= 0.87 + (actor.id % 11) * 0.025;
       if (e.drive && this.junctions.has(e.to) && remaining < 14)
@@ -1595,6 +1605,8 @@ export class TrafficNetwork {
             endedAt: actor.endedAt,
           }
         : undefined;
+      if (actor.speed * dt > travelLimits[i])
+        actor.speed = travelLimits[i] / dt;
       actor.along += actor.speed * dt;
       if (actor.edge.crossing && actor.along > 0.5)
         actor.crossingCommitted = true;

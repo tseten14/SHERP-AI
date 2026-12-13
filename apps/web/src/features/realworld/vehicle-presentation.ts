@@ -52,7 +52,7 @@ export class VehiclePresentation {
         y + 0.18 + Math.tan(grade) * 28,
         z - cz * 28,
       );
-      this.beam.intensity = 110 * this.night;
+      this.beam.intensity = 285 * this.night;
     }
     if (!driving) return;
     const gain = -Math.expm1(-9 * Math.max(0, dt));

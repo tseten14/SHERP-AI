@@ -75,6 +75,7 @@ test("control desk inspects mapped features, plans a route and exports a recorde
   await page.goto("/maps/realworld-simulation");
   const canvas = page.locator(".rw-world[data-ready=true]");
   await expect(canvas).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("button", { name: "Ann Arbor Offline" })).toBeInViewport();
   await page.getByRole("button", { name: "Inspect objects" }).click();
   const inspector = page.getByRole("region", {
     name: "Mapped object inspector",
@@ -123,6 +124,7 @@ test("phone opens with a usable viewport and can reach the route planner", async
   });
   await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
   await page.getByRole("button", { name: "Show panel" }).click();
+  await expect(page.getByRole("button", { name: "Ann Arbor Offline" })).toBeInViewport();
   await expect(page.getByLabel("Destination", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeVisible();
   await page.getByRole("button", { name: "Hide panel" }).click();
@@ -134,6 +136,10 @@ test("phone opens with a usable viewport and can reach the route planner", async
   ).toBe(true);
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 844 });
+    const attribution = await page.locator(".rw-attribution").boundingBox();
+    const population = await page.locator(".rw-population-readout").boundingBox();
+    if (population && attribution)
+      expect(population.x + population.width).toBeLessThanOrEqual(attribution.x);
     const clipped = await page
       .locator(".rw-top :is(button,a)")
       .evaluateAll((controls) =>

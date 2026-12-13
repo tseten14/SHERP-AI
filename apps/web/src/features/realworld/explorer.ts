@@ -1,3 +1,4 @@
+import { downtownLanes } from "./downtown-lanes";
 import { declutter, type ScreenPlace } from "./places";
 import { Vector3 } from "three";
 import { sample, type Journey } from "@/components/navigation/routes";
@@ -28,6 +29,7 @@ import { Physics, roadSpawn } from "./physics";
 import { SceneView, type Layers, type Quality } from "./render";
 import { clipRoute, nextWindow } from "./streaming";
 import { leadStopScenario } from "./traffic-scenario";
+import { RouteGuidance } from "./route-guidance";
 import { routeProfile } from "./route-profile";
 import {
   routeTrafficAdvance,
@@ -65,6 +67,7 @@ export type Snapshot = {
   duration: number;
   traffic: { gap: number | null; phase: string } | null;
   maneuver: string;
+  turnMetres?: number;
   fps: number;
   p95: number;
   p99: number;
@@ -77,6 +80,7 @@ export type Snapshot = {
   drawCalls: number;
   objects: number;
   generatedStreetInstances: number;
+  guidanceArrows: number;
 };
 const up = new Vector3(0, 1, 0);
 const rad = Math.PI / 180;
@@ -88,6 +92,11 @@ const angle = (a: number, b: number) =>
 
 export class Explorer {
   private readonly view: SceneView;
+  private readonly guidance = new RouteGuidance();
+  private readonly guidanceContains = (x: number, z: number) =>
+    this.inWorld(x, z);
+  private readonly guidanceGround = (x: number, z: number, yaw: number) =>
+    this.spawnGround(x, z, yaw);
   private readonly vehicleRig: VehiclePresentation;
   private routedSteer = 0;
   private routedAcceleration = 0;
@@ -143,6 +152,7 @@ export class Explorer {
   private contact = false;
   private yieldingToTraffic = false;
   private recoveringFromTraffic = false;
+  private mappedHit = false;
   private trafficBlocker = Infinity;
   private trafficProbeAt = 0;
   private distanceM = 0;
@@ -204,6 +214,7 @@ export class Explorer {
     r: number;
     b: number;
   }[] = [];
+  private routeOrigin?: Coord;
   private waitingStart?: Coord;
   private lastPrefetch = 0;
   private routeLabels: ([number, number, number] | null)[] = [];
@@ -220,6 +231,7 @@ export class Explorer {
     ) => void,
   ) {
     this.view = new SceneView(canvas);
+    this.view.scene.add(this.guidance.mesh);
     this.vehicleRig = new VehiclePresentation(
       this.view.vehicle,
       this.view.scene,
@@ -285,12 +297,12 @@ export class Explorer {
     this.onLabels([]);
     this.world = world;
     this.local = frame(world.center);
-    this.physics = new Physics(world.colliders);
+    this.physics = new Physics(world.colliders.concat(world.barriers));
     this.roads = drivingSurfaces(world.roads, (x, z) =>
       surfaceAt(world.grid, x, z),
     );
     this.cameraTrunks = new CameraTrunks(world.trees, this.floor);
-    this.target = [0, 0];
+    this.target = world.requestedCenter ? this.local.toLocal(world.requestedCenter) : [0, 0];
     this.distance = world.radius * 1.36;
     this.view.setWorld(world);
     this.setJourney(undefined);
@@ -309,7 +321,7 @@ export class Explorer {
     if (origin) {
       this.world = world;
       this.local = local;
-      this.physics = new Physics(world.colliders);
+      this.physics = new Physics(world.colliders.concat(world.barriers));
       this.roads = drivingSurfaces(world.roads, (x, z) =>
         surfaceAt(world.grid, x, z),
       );
@@ -341,7 +353,7 @@ export class Explorer {
       this.goal.add(shift);
       this.world = world;
       this.local = local;
-      this.physics = new Physics(world.colliders);
+      this.physics = new Physics(world.colliders.concat(world.barriers));
       this.roads = drivingSurfaces(world.roads, (x, z) =>
         surfaceAt(world.grid, x, z),
       );
@@ -457,6 +469,8 @@ export class Explorer {
   }
 
   setJourney(journey: Journey | undefined, leadStop = false) {
+    this.routeOrigin = journey?.points[0];
+    if (journey) journey = downtownLanes(journey);
     this.journey = journey;
     this.traffic =
       journey && leadStop
@@ -500,12 +514,17 @@ export class Explorer {
     const progress = this.progressAt(this.routeClock);
     this.speed = 0;
     this.trafficBlocker = Infinity;
+    this.contact = this.mappedHit = false;
     this.trafficProbeAt = 0;
     this.yieldingToTraffic = this.recoveringFromTraffic = false;
     this.tracking = false;
     const point = sample(this.journey, progress);
     const [x, z] = this.local.toLocal(point.at);
-    this.waitingStart = this.inWorld(x, z) ? undefined : point.at;
+    this.waitingStart = this.inWorld(x, z)
+      ? undefined
+      : progress === 0
+        ? this.routeOrigin
+        : point.at;
     if (this.waitingStart) return;
     this.pose = {
       x,
@@ -539,6 +558,7 @@ export class Explorer {
 
   setSceneOverlays(visible: boolean) {
     this.view.setSceneOverlays(visible);
+    this.guidance.mesh.visible = visible;
   }
 
   setCameraRig(height: number, angle: number) {
@@ -601,7 +621,12 @@ export class Explorer {
       this.seekRoute(0);
       return;
     }
-    const spawn = this.safeSpawn([0, 0]);
+    // A prepared window is anchored to its grid cell, not the searched place.
+    const spawn = this.safeSpawn(
+      this.world?.requestedCenter
+        ? this.local.toLocal(this.world.requestedCenter)
+        : [0, 0],
+    );
     const [x, z] = spawn.at;
     this.waitingStart = undefined;
     this.pose = {
@@ -710,7 +735,11 @@ export class Explorer {
     if (this.elapsed >= this.trafficProbeAt) {
       this.trafficProbeAt = this.elapsed + 0.066;
       const speed = Math.max(this.speed, at(deadline).speed);
+      this.mappedHit = false;
       this.trafficBlocker = routeTrafficBlocker({
+        mappedHit: () => {
+          this.mappedHit = true;
+        },
         route,
         distance: at(this.routeClock).progress * length,
         lookAhead:
@@ -737,7 +766,8 @@ export class Explorer {
       recovering: this.recoveringFromTraffic,
       vehicle: this.player,
     });
-    this.yieldingToTraffic = step.yielding;
+    this.contact = this.mappedHit && step.yielding;
+    this.yieldingToTraffic = !this.mappedHit && step.yielding;
     this.recoveringFromTraffic = step.recovering;
     if (step.clock === this.routeClock) {
       this.routedAcceleration = clamp(-this.speed / routeDt, -8, 0);
@@ -875,6 +905,15 @@ export class Explorer {
     const travel = this.journey
       ? this.progressAt(shownClock) * this.journey.offsets.at(-1)!
       : 0;
+    this.guidance.update(
+      this.waitingStart || !this.guidance.mesh.visible
+        ? undefined
+        : this.journey,
+      travel,
+      this.local.toLocal,
+      this.guidanceContains,
+      this.guidanceGround,
+    );
     const steer = this.routedSteer;
     const braking = this.speed < 0.1 || this.routedAcceleration < -0.6;
     this.vehicleRig.update(
@@ -1072,10 +1111,18 @@ export class Explorer {
       drawCalls: meter.calls,
       objects: this.view.renderer.info.memory.geometries,
       generatedStreetInstances: this.view.generatedStreetInstances,
+      guidanceArrows: this.guidance.mesh.count,
       progress,
       duration: this.duration,
       timeline: this.duration ? this.routeClock / this.duration : 0,
       traffic: traffic ? { gap: traffic.gap, phase: traffic.leadPhase } : null,
+      turnMetres:
+        upcoming && this.journey
+          ? Math.ceil(
+              this.journey.offsets[upcoming.begin_shape_index] -
+                progress * this.journey.offsets.at(-1)!,
+            )
+          : undefined,
       maneuver: upcoming?.instruction ?? "",
     });
   };
@@ -1175,6 +1222,7 @@ export class Explorer {
   }
 
   close() {
+    this.guidance.dispose();
     cancelAnimationFrame(this.loop);
     this.input.close();
     this.vehicleRig.dispose();

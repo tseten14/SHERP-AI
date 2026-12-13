@@ -113,6 +113,7 @@ test("scenario signal lamps keep their phase when population is disabled, enable
     ],
     parkingAreas: [],
     colliders: [],
+    barriers: [],
     center: [-83.74, 42.28],
   } as unknown as World;
   const first = new AmbientTraffic(world);

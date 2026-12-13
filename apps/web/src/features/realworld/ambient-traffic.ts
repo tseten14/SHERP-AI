@@ -322,7 +322,7 @@ export class AmbientTraffic {
         this.world.roads,
         this.world.objects,
         this.world.parkingAreas,
-        this.world.colliders,
+        this.world.colliders.concat(this.world.barriers),
         this.sampleGround,
         this.world.trafficLayout,
       );

@@ -18,7 +18,10 @@ import {
   canRecycleEndedActor,
   TrafficNetwork,
 } from "../src/features/realworld/traffic-network";
-import { intersectsTraffic } from "../src/features/realworld/mobility-contact";
+import {
+  intersectsTraffic,
+  playbackCorridor,
+} from "../src/features/realworld/mobility-contact";
 import { routeProfile } from "../src/features/realworld/route-profile";
 import {
   routeTrafficAdvance,
@@ -435,4 +438,110 @@ test("a fast ambient follower stops short of a stopped car and can drive on", ()
   Object.assign(lead, { along: 90, z: -90 });
   for (let i = 0; i < 180; i++) traffic.step(1 / 60);
   expect(follower.z).toBeLessThan(stopped - 3);
+});
+
+import { downtownLanes } from "../src/features/realworld/downtown-lanes";
+import { loadedSemitrailer } from "../src/features/realworld/player-vehicle";
+
+test("Liberty to State stays right through the turn without moving the input map", () => {
+  const points: Coord[] = [
+    [-83.742022, 42.279376],
+    [-83.740814, 42.2793445],
+    [-83.7407694, 42.2778427],
+  ];
+  const route = {
+    points,
+    offsets: [0, 99, 266],
+    turns: [{ begin_shape_index: 1, instruction: "Turn right", time: 12 }],
+    seconds: 30,
+    km: 0.266,
+  };
+  const lane = downtownLanes(route);
+  expect(lane.turns[0].begin_shape_index).toBe(4);
+  const [x, z] = frame(points[1]).toLocal(lane.points[4]);
+  expect(x).toBeLessThan(-1.3);
+  expect(z).toBeGreaterThan(1.3);
+  expect(points[1]).toEqual([-83.740814, 42.2793445]);
+});
+
+for (const vehicle of [sedan, loadedSemitrailer]) {
+  test(vehicle.id + " holds for a pedestrian at 8× then resumes", () => {
+    const local = frame([-83.73, 42.27]);
+    const route = {
+      points: [local.toGeo(0, 0), local.toGeo(0, -120)],
+      offsets: [0, 120],
+      seconds: 10,
+      km: 0.12,
+      turns: [],
+    };
+    const at = (clock: number) => ({ progress: clock / 10, speed: 12 });
+    let state = { clock: 0, speed: 12, yielding: false, recovering: false };
+    for (let i = 0; i < 90; i++) {
+      const distance = state.clock * 12;
+      const blocker = routeTrafficBlocker({
+        vehicle,
+        route,
+        distance,
+        lookAhead: 55,
+        space: empty,
+        terrain: empty.ground,
+        pose: { ...start, y: 0, z: -distance },
+        trailerYaw: 0,
+        toLocal: local.toLocal,
+        actors: [
+          {
+            x: i < 75 ? 0 : 6,
+            z: -35,
+            kind: "pedestrian",
+            yaw: 1.57,
+            edge: { deck: 0 },
+          },
+        ],
+      });
+      const dt = 8 / 60;
+      state = routeTrafficAdvance({
+        ...state,
+        at,
+        length: 120,
+        deadline: state.clock + dt,
+        blocker,
+        dt,
+        vehicle,
+      });
+      if (i < 75) expect(state.clock * 12).toBeLessThan(33);
+      if (i === 74) expect(state.speed).toBe(0);
+    }
+    expect(state.speed).toBeGreaterThan(0);
+    expect(state.yielding).toBe(false);
+  });
+}
+
+test("a walker can finish a marked crossing through the reserved route", () => {
+  const network = new TrafficNetwork(
+    [
+      {
+        drive: false,
+        kind: "crossing",
+        points: [
+          [-8, 0],
+          [8, 0],
+        ],
+      },
+    ],
+    [],
+  );
+  network.setDensity(1);
+  const walker = network.actors[0];
+  const direction = Math.sign(walker.edge.dx);
+  network.reservePlayback(
+    playbackCorridor([
+      [
+        [0, -30],
+        [0, 30],
+      ],
+    ]),
+  );
+  for (let i = 0; i < 300; i++) network.step(1 / 60);
+  expect(network.actors).toContain(walker);
+  expect(direction * walker.x).toBeGreaterThan(2);
 });

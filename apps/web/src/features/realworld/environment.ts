@@ -150,10 +150,11 @@ export class Atmosphere {
       (1 - cover * 0.87) *
       THREE.MathUtils.smoothstep(direction.y, -0.01, 0.08);
     this.hemisphere.color
-      .set("#7194ad")
+      .set("#9cbbd0")
       .lerp(new THREE.Color("#dcebf1"), illumination);
     this.hemisphere.groundColor.set("#51483c");
-    this.hemisphere.intensity = 0.42 + illumination * (1.24 + cover * 0.42);
+    // Keep silhouettes and the unlit side of a crossing readable at dusk.
+    this.hemisphere.intensity = 0.98 + illumination * (0.68 + cover * 0.42);
     fog.color.copy(this.horizon);
     const visibility = { clear: 1, overcast: 0.88, rain: 0.49, snow: 0.35 }[
       weather

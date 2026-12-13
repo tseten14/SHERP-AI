@@ -260,6 +260,7 @@ test("driving workspace loads independently and supports route playback", async 
     .getByRole("img", { name: "Interactive 3D world" })
     .or(page.locator("canvas.rw-world"));
   await expect(world).toHaveAttribute("data-ready", "true", { timeout: 30000 });
+  await expect(world).toHaveAttribute("data-guidance-arrows", "0");
   await expect(page.getByRole("combobox", { name: "Rendering profile" }))
     .toHaveValue("Balanced");
   expect(worldRequests).toBeGreaterThan(0);
@@ -338,6 +339,7 @@ test("driving workspace loads independently and supports route playback", async 
   await page.getByRole("button", { name: "Calculate route" }).click();
   await page.getByLabel("Playback speed").selectOption("1");
   await page.getByRole("button", { name: "Start route" }).click();
+  await expect(world).toHaveAttribute("data-guidance-arrows", /^[1-5]$/);
   await expect
     .poll(() =>
       page
@@ -532,6 +534,9 @@ test("coincident building parts render with consistent outward faces and depth",
 test("window planning anticipates travel and clips disconnected route sections", () => {
   expect(nextWindow([0, 0], [45, 0], 100)).toBeUndefined();
   expect(nextWindow([62, 0], [40, 0], 100)).toBeUndefined();
+  expect(nextWindow([-103, 0], [220, 0], 250)).toBeUndefined();
+  expect(nextWindow([-56, 0], [220, 0], 250)).toBeUndefined();
+  expect(nextWindow([-53, 0], [220, 0], 250)).toEqual([52, 0]);
   expect(nextWindow([48, 0], [75, 0], 100)).toEqual([90, 0]);
   expect(nextWindow([41, 0], [50, 0], 100)).toEqual([83, 0]);
   expect(uploadRank("terrain", 30, 0)).toBeLessThan(uploadRank("road", 30, 0));
@@ -639,3 +644,135 @@ for (const scenario of ["solo", "lead-stop"] as const)
         await expect(page.locator(".rw-following")).toContainText("Left route");
     },
   );
+
+test("a mapped wall stops route time at 8× without being labelled traffic", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const local = frame([-83.743153, 42.27467]);
+  const points = [local.toGeo(0, 0), local.toGeo(0, -150)];
+  await page.route("**/api/realworld/world?*", (request) =>
+    request.fulfill({
+      json: {
+        source: "ann-arbor-archive",
+        truncated: false,
+        features: [
+          {
+            type: "Feature",
+            properties: {
+              id: "fixture-road",
+              source: "fixture",
+              class: "ground",
+              subclass: "secondary",
+              drive: true,
+            },
+            geometry: { type: "LineString", coordinates: points },
+          },
+          {
+            type: "Feature",
+            properties: {
+              id: "fixture-wall",
+              source: "fixture",
+              class: "barriers",
+              subclass: "wall",
+            },
+            geometry: {
+              type: "LineString",
+              coordinates: [local.toGeo(-6, -55), local.toGeo(6, -55)],
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/map/route?*", (request) =>
+    request.fulfill({
+      json: {
+        routes: [
+          { points, offsets: [0, 150], km: 0.15, seconds: 12, turns: [] },
+        ],
+      },
+    }),
+  );
+  await page.goto("/maps/realworld-simulation");
+  await page.getByRole("button", { name: "Traffic & Pedestrians" }).click();
+  await page
+    .getByRole("button", { name: "Calculate route" })
+    .click({ timeout: 30000 });
+  await page.getByLabel("Playback speed").selectOption("8");
+  await page.getByRole("button", { name: "Start route" }).click();
+  await expect(page.locator(".rw-next")).toContainText("Blocked", {
+    timeout: 15000,
+  });
+  await expect(page.locator(".rw-meters strong").first()).toHaveText("0");
+  const progress = page.getByLabel("Route progress");
+  const stopped = await progress.inputValue();
+  expect(Number(stopped)).toBeGreaterThan(0);
+  expect(Number(stopped)).toBeLessThan(0.5);
+  await page.waitForTimeout(700);
+  expect(await progress.inputValue()).toBe(stopped);
+  await expect(
+    page.getByText("Yielding to traffic.", { exact: true }),
+  ).toHaveCount(0);
+});
+
+test("a simulated pedestrian crosses the reserved route and the car resumes at 8×", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const local = frame([-83.743153, 42.27467]);
+  const points = [local.toGeo(0, 0), local.toGeo(0, -120)];
+  // One 34 m walking link. The deterministic population seed starts a
+  // pedestrian 11.93 m along it, just before the path of the vehicle.
+  await page.route("**/api/realworld/world?*", (request) =>
+    request.fulfill({
+      json: {
+        source: "ann-arbor-archive",
+        truncated: false,
+        features: [
+          {
+            type: "Feature",
+            properties: {
+              id: "walk87",
+              source: "fixture",
+              class: "ground",
+              subclass: "crossing",
+              tags: { "crossing:markings": "zebra" },
+            },
+            geometry: {
+              type: "LineString",
+              coordinates: [local.toGeo(-13, -48), local.toGeo(21, -48)],
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/realworld/transit", (request) => request.abort());
+  await page.route("**/api/realworld/tiles/dem/**", (request) =>
+    request.abort(),
+  );
+  await page.route("**/api/map/route?*", (request) =>
+    request.fulfill({
+      json: {
+        routes: [
+          { points, offsets: [0, 120], km: 0.12, seconds: 12, turns: [] },
+        ],
+      },
+    }),
+  );
+  await page.goto("/maps/realworld-simulation");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Pause simulation").click();
+  await button("Calculate route").click({ timeout: 30000 });
+  await page.getByLabel("Playback speed").selectOption("8");
+  await button("Start route").click();
+  await button("Resume simulation").click();
+  await expect(page.locator(".rw-next")).toContainText("Yielding", {
+    timeout: 10000,
+  });
+  await expect(page.locator(".rw-next")).toContainText("Destination reached", {
+    timeout: 18000,
+  });
+});

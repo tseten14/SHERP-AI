@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import {
   campus,
   frame,
+  type Coord,
   type WorldFeature,
 } from "../src/features/realworld/geo";
 import { geometry, type Collider } from "../src/features/realworld/geometry";
@@ -13,6 +14,111 @@ import { daylight } from "../src/features/realworld/environment";
 import { beamCount, RangeScanner } from "../src/features/realworld/range-scan";
 import { orthoBounds, orthoWindow } from "../src/features/realworld/orthophoto";
 import { FollowCamera } from "../src/features/realworld/follow-camera";
+import { RouteGuidance } from "../src/features/realworld/route-guidance";
+
+test("street guidance follows a right turn and updates after a scene rebase", () => {
+  const view = frame(campus);
+  const points: [number, number][] = [[0, 0], [0, -18], [28, -18]];
+  const route = {
+    points: points.map(([x, z]) => view.toGeo(x, z)),
+    offsets: [0, 18, 46],
+    turns: [],
+    seconds: 10,
+    km: 0.046,
+  };
+  const cues = new RouteGuidance();
+  const contains = () => true;
+  const ground = () => 2;
+  const matrix = new Matrix4();
+  const position = new Vector3();
+  try {
+    cues.update(route, 0, view.toLocal, contains, ground);
+    expect(cues.mesh.count).toBe(4);
+    cues.mesh.getMatrixAt(0, matrix);
+    position.setFromMatrixPosition(matrix);
+    expect(position.z).toBeCloseTo(-9);
+    cues.mesh.getMatrixAt(2, matrix);
+    position.setFromMatrixPosition(matrix);
+    expect(position.x).toBeCloseTo(9);
+    expect(position.z).toBeCloseTo(-18);
+    expect(new Vector3(0, 0, -1).transformDirection(matrix).x).toBeCloseTo(1);
+    const shifted = frame(view.toGeo(8, 0));
+    cues.update(route, 0, shifted.toLocal, contains, ground);
+    cues.mesh.getMatrixAt(2, matrix);
+    expect(position.setFromMatrixPosition(matrix).x).toBeCloseTo(1);
+    cues.update(route, 46, shifted.toLocal, contains, ground);
+    expect(cues.mesh.count).toBe(0);
+  } finally {
+    cues.dispose();
+  }
+});
+
+test("Michigan Theater relief tracks only the mapped Liberty frontage", () => {
+  const west: Coord = [-83.741800189, 42.279471907];
+  const east: Coord = [-83.741573542, 42.279466946];
+  const center: Coord = [-83.7417, 42.27945];
+  const building: WorldFeature = {
+    type: "Feature",
+    geometry: {
+      type: "Polygon",
+      coordinates: [[west, east, [east[0], 42.27965], [west[0], 42.27965], west]],
+    },
+    properties: {
+      id: "osm/way/154202627",
+      class: "buildings",
+      subclass: "retail",
+      height_m: 8.5,
+    },
+  };
+  const street: WorldFeature = {
+    type: "Feature",
+    geometry: {
+      type: "LineString",
+      coordinates: [[-83.74193, 42.279374], [-83.74136, 42.279358]],
+    },
+    properties: {
+      id: "osm/way/936995560",
+      class: "ground",
+      subclass: "tertiary",
+      drive: true,
+      tags: { lanes: "2" },
+    },
+  };
+  const world = geometry(center, 100, [building, street], () => 0);
+  const detail = world.meshes.filter(
+    (mesh) => mesh.kind === "landmark-architecture",
+  );
+  expect(detail).toHaveLength(1);
+  const positions = detail[0].positions;
+  expect(positions.length / 9).toBeLessThan(400);
+  const normal = frame(center);
+  const [wx, wz] = normal.toLocal(west);
+  const [ex, ez] = normal.toLocal(east);
+  for (let i = 0; i < positions.length; i += 3) {
+    expect(
+      (ex - wx) * (positions[i + 2] - wz) -
+        (ez - wz) * (positions[i] - wx),
+    ).toBeGreaterThan(0);
+  }
+  const plain = geometry(
+    center,
+    100,
+    [
+      { ...building, properties: { ...building.properties, id: "osm/way/123" } },
+      street,
+    ],
+    () => 0,
+  );
+  expect(
+    plain.meshes.some((mesh) => mesh.kind === "landmark-architecture"),
+  ).toBe(false);
+  const pavedVertices = (meshes: typeof world.meshes) =>
+    meshes
+      .filter((mesh) => mesh.kind === "concrete")
+      .reduce((count, mesh) => count + mesh.positions.length / 3, 0);
+  expect(pavedVertices(world.meshes)).toBeGreaterThan(pavedVertices(plain.meshes));
+  expect(world.colliders[0].rings).toEqual(plain.colliders[0].rings);
+});
 
 test("Chase settles consistently across display rates and keeps its framing during acceleration", () => {
   function settled(hz: number, cinematic: boolean) {

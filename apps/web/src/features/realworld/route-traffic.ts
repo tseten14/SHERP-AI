@@ -6,6 +6,7 @@ import { intersectsTraffic, type MobileActor } from "./mobility-contact";
 import type { PlayerProfile } from "./player-vehicle";
 
 type Probe = {
+  mappedHit?: () => void;
   route: Journey;
   distance: number;
   lookAhead: number;
@@ -30,6 +31,7 @@ export function routeTrafficBlocker({
   actors,
   space,
   terrain,
+  mappedHit,
 }: Probe) {
   const range = lookAhead + vehicle.length + 9;
   const nearby = actors.filter(
@@ -47,13 +49,19 @@ export function routeTrafficBlocker({
   let prior = pose;
   let trailer = trailerYaw;
   for (let d = distance; d < limit;) {
-    d = Math.min(limit, d + 1);
+    // Anchor probes to route distance so a stationary obstacle does not
+    // appear to recede by up to a metre as the vehicle slows.
+    d = Math.min(limit, Math.floor(d * 2 + 1) / 2);
     const point = sample(route, d / length);
     const [x, z] = toLocal(point.at);
     if (!space.contains(x, z)) break;
     const yaw = (point.bearing * Math.PI) / 180;
     trailer = followHitch(vehicle, prior, x, z, yaw, trailer);
-    if (!vehicleFits(obstacleSpace, x, z, yaw, vehicle, trailer)) return d;
+    if (!vehicleFits(obstacleSpace, x, z, yaw, vehicle, trailer)) {
+      if (mappedHit && !vehicleFits(space, x, z, yaw, vehicle, trailer))
+        mappedHit();
+      return d;
+    }
     prior = { x, z, yaw, y: prior.y };
   }
   return Infinity;
@@ -126,7 +134,9 @@ export function routeTrafficAdvance({
       yielding,
       recovering: yielding,
     };
-  if (allowed <= 1e-6) return { clock, speed: 0, yielding, recovering: true };
+  // Binary search quantizes the route clock. Settle sub-millimetre residuals.
+  if (available < 0.001 || allowed <= 1e-6)
+    return { clock, speed: 0, yielding, recovering: true };
 
   const goal = before + allowed;
   let low = clock;

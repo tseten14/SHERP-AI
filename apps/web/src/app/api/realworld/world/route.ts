@@ -1,3 +1,6 @@
+import { archiveWorldFeatures } from "@/lib/map/archive-world";
+import { readCityArchive } from "@/lib/map/city-store";
+import { bridgeReferencePoints } from "@/lib/map/bridge-inventory";
 import {
   annArbor,
   frame,
@@ -30,6 +33,13 @@ export async function GET(request: Request) {
       { status: 404 },
     );
   try {
+    if (params.get("offline") === "1") {
+      const result = archiveWorldFeatures(readCityArchive(), bounds, 22000);
+      return Response.json({
+        ...result,
+        features: [...result.features, ...bridgeReferencePoints(bounds)],
+      });
+    }
     const world = await realWorldFeatures(bounds);
     return Response.json(world, {
       headers: { "Cache-Control": "public, max-age=300" },

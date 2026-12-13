@@ -706,7 +706,7 @@ export class SceneView {
     switch (mesh.name) {
       case "facade-trim":
         mesh.visible =
-          layers.buildings && realityProfile(this.graphics) && this.details;
+          layers.buildings && this.graphics !== "Low" && this.details;
         break;
       case "landmark-photo":
       case "landmark-architecture":

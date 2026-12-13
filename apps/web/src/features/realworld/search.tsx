@@ -6,7 +6,11 @@ import { defaultRoutePlaces } from "./places";
 const remembered = new Map<string, Place[]>();
 const commonPlaces = [...defaultRoutePlaces, ...places];
 
-async function find(query: string, signal: AbortSignal): Promise<Place[]> {
+async function find(
+  query: string,
+  signal: AbortSignal,
+  offline: boolean,
+): Promise<Place[]> {
   const parts = query.split(",").map((part) => part.trim());
   const numeric = parts.map(Number);
   if (parts.every(Boolean) && validCoord(numeric))
@@ -16,6 +20,7 @@ async function find(query: string, signal: AbortSignal): Promise<Place[]> {
     place.name.toLowerCase().includes(normalized),
   );
   if (known.length) return known;
+  if (offline) return [];
   const cached = remembered.get(normalized);
   if (cached) return cached;
   const params = new URLSearchParams({
@@ -54,10 +59,12 @@ async function find(query: string, signal: AbortSignal): Promise<Place[]> {
 }
 
 export function LocationSearch({
+  offline = false,
   label,
   onPick,
   placeholder = "City, address, or lon, lat",
 }: {
+  offline?: boolean;
   label: string;
   onPick: (p: Place) => void;
   placeholder?: string;
@@ -80,10 +87,17 @@ export function LocationSearch({
       const places = await find(
         q,
         AbortSignal.any([controller.signal, AbortSignal.timeout(8500)]),
+        offline,
       );
       if (controller.signal.aborted) return;
       setResults(places);
-      setStatus(places.length ? "" : "No locations found.");
+      setStatus(
+        places.length
+          ? ""
+          : offline
+            ? "Use a preset, coordinates or the minimap."
+            : "No locations found.",
+      );
     } catch {
       if (!controller.signal.aborted)
         setStatus(

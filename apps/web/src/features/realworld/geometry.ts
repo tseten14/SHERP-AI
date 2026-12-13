@@ -42,6 +42,11 @@ import {
   type XY,
 } from "./geo";
 import { MappedFrontages, shopfront } from "./mapped-frontages";
+import {
+  isMichiganTheaterFrontage,
+  michiganTheaterApron,
+  michiganTheaterRelief,
+} from "./michigan-theater";
 import { MappedEntrances } from "./entrances";
 import { turnArrows } from "./lane-guidance";
 import {
@@ -354,6 +359,9 @@ export function geometry(
 ) {
   const project = frame(center);
   const closures = localAdvisories(center, Date.now());
+  const centerPaint = new Set<Road>();
+  const noPaint = new Set<Road>();
+  const shoppingStreets = new Set<Road>();
   const frontages = new MappedFrontages(features, project.toLocal);
   const entrances = new MappedEntrances(features, project.toLocal, radius);
   const inAnnArbor = annArbor(project.bounds(radius));
@@ -367,6 +375,7 @@ export function geometry(
   const tripo: Record<string, TripoPlacement[]> = {};
   const buildingAsset = tripoAsset("building");
   const colliders: Collider[] = [],
+    barriers: Collider[] = [],
     roads: Road[] = [],
     curbed: Road[] = [],
     parkingAreas: ParkingArea[] = [],
@@ -375,6 +384,7 @@ export function geometry(
     mappedHeights = 0,
     lidarHeights = 0,
     estimatedHeights = 0;
+  let theaterFrontage: [XY, XY] | undefined;
   const ground = new Color("#4a5038"),
     park = new Color("#586c42"),
     water = new Color("#285b6c");
@@ -603,6 +613,28 @@ export function geometry(
                 qb = floor(b, height);
               tri(batch, pa, pb, qa, paint);
               tri(batch, pb, qb, qa, paint);
+              // Use the rendered line and endpoint heights. Keep kerbs and
+              // handrails out of the vehicle footprint and building inventory.
+              if (
+                ["fence", "wall", "retaining_wall", "guard_rail"].includes(cls)
+              ) {
+                const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                const nx = (0.05 * (a[1] - b[1])) / length;
+                const nz = (0.05 * (b[0] - a[0])) / length;
+                barriers.push({
+                  sourceId: p.id,
+                  bottom: Math.min(pa[1], pb[1]) - 0.05,
+                  top: Math.max(qa[1], qb[1]),
+                  rings: [
+                    [
+                      [a[0] + nx, a[1] + nz],
+                      [b[0] + nx, b[1] + nz],
+                      [b[0] - nx, b[1] - nz],
+                      [a[0] - nx, a[1] - nz],
+                    ],
+                  ],
+                });
+              }
               if (rail) {
                 const dx = b[0] - a[0],
                   dz = b[1] - a[1];
@@ -805,7 +837,7 @@ export function geometry(
             for (let lane = 1; lane < lanes; lane++) {
               // Lane counts are mapped; width, separator position and paint are schematic.
               const centerline = !oneway && lane === division;
-              // Reserve yellow lines in the Ann Arbor viewport for route guidance.
+              // Local center paint is clipped at junctions after all roads are known.
               if (centerline && inAnnArbor) continue;
               const marking = offsetLine(points, width * (lane / lanes - 0.5));
               ribbon(
@@ -906,7 +938,22 @@ export function geometry(
             bridge,
           };
           roads.push(road);
-          if (drive && !crossing && !deck && finish === "road") curbed.push(road);
+          if (drive && !crossing && !deck && finish === "road") {
+            curbed.push(road);
+            if (
+              p.name === "East Liberty Street" ||
+              p.name === "South State Street"
+            )
+              centerPaint.add(road);
+            if (tags.lane_markings === "no") noPaint.add(road);
+            if (
+              inAnnArbor &&
+              /^(East Liberty|South State|South Main|South University|East William) (Street|Avenue)$/.test(
+                p.name ?? "",
+              )
+            )
+              shoppingStreets.add(road);
+          }
         }
       }
       continue;
@@ -1185,6 +1232,11 @@ export function geometry(
         for (let i = 0; i < ring.length; i++) {
           const a = ring[i],
             b = ring[(i + 1) % ring.length];
+          const theaterFront =
+            ringIndex === 0 &&
+            !base &&
+            !isPart &&
+            isMichiganTheaterFrontage(p.id, a, b, project.toLocal);
           if (seam) {
             const ga = project.toGeo(...a),
               gb = project.toGeo(...b);
@@ -1198,6 +1250,7 @@ export function geometry(
               continue;
           }
           if (
+            !theaterFront &&
             !profile.rise &&
             ringIndex === 0 &&
             !isPart &&
@@ -1230,16 +1283,27 @@ export function geometry(
             ringIndex === 0 &&
             frontages.fronts(a, b, tags["addr:street"]);
           const wallBatch = fronting ? get("walls-retail", centerLocal, detailKey) : walls;
-          if (fronting) {
-            const trim = get("facade-trim", centerLocal, detailKey);
-            shopfront(a, b, bottom, eaves, (p, q, r, hex) => {
-              let c = modelPaint.get(hex);
-              if (!c) {
-                c = new Color(hex);
-                modelPaint.set(hex, c);
-              }
-              tri(trim, p, q, r, c);
-            });
+          if (theaterFront || fronting) {
+            if (theaterFront) theaterFrontage = [a, b];
+            const trim = theaterFront
+              ? get("landmark-architecture", centerLocal)
+              : get("facade-trim", centerLocal, detailKey);
+            const relief = theaterFront ? michiganTheaterRelief : shopfront;
+            relief(
+              a,
+              b,
+              bottom,
+              eaves,
+              (p, q, r, hex) => {
+                let c = modelPaint.get(hex);
+                if (!c) {
+                  c = new Color(hex);
+                  modelPaint.set(hex, c);
+                }
+                tri(trim, p, q, r, c);
+              },
+              hash,
+            );
           }
           const portico =
             landmarkPaint &&
@@ -1358,6 +1422,21 @@ export function geometry(
     }
     if (parkingDrawn) streetCounts.parking++;
   }
+  if (theaterFrontage) {
+    const street = roads.find((road) => road.id === "osm/way/936995560");
+    const apron = street?.width
+      ? michiganTheaterApron(...theaterFrontage, street.points, street.width)
+      : undefined;
+    if (apron)
+      flatPolygon(
+        get("concrete", apron[0]),
+        [apron],
+        (at) => yAt(...at) + 0.135,
+        sidewalk,
+        undefined,
+        plazaSurface,
+      );
+  }
   const renderedEntrances = entrances.emit(yAt, (a, b, c, d, hex) => {
     const batch = get("entrance", [a[0], a[2]]);
     let paint = modelPaint.get(hex);
@@ -1371,8 +1450,54 @@ export function geometry(
   const openings = new Map<Road, Map<number, number>>();
   const junctions = pavedJunctions(roads, openings);
   for (const road of curbed)
-    for (const chunk of curbSections(road.points, openings.get(road)))
-      curbAndGutter(densify(chunk), road.width!, yAt, (at) => get("concrete", at));
+    for (const chunk of curbSections(road.points, openings.get(road))) {
+      const line = densify(chunk);
+      const concrete = (at: XY) => get("concrete", at);
+      curbAndGutter(line, road.width!, yAt, concrete);
+      if (!shoppingStreets.has(road)) continue;
+      // Reconstruct the downtown curb strip below surveyed walks and the theater apron.
+      const [lon, lat] = project.toGeo(...chunk[0]);
+      if (lon < -83.75 || lon > -83.73 || lat < 42.274 || lat > 42.282)
+        continue;
+      for (const side of [-1, 1]) {
+        if (road.sidewalk !== "no") {
+          const edge = road.width! / 2 + 0.4;
+          ribbon(
+            offsetLine(line, side * (edge + 1.9)),
+            3.8,
+            (p) => yAt(...p) + 0.116,
+            sidewalk,
+            concrete,
+            false,
+            drape(0.116),
+          );
+          ribbon(
+            offsetLine(line, side * (edge + 0.35)),
+            0.66,
+            (p) => yAt(...p) + 0.125,
+            sidewalk,
+            (at) => get("pavers", at),
+            false,
+            drape(0.125),
+          );
+        }
+        if (
+          centerPaint.has(road) &&
+          road.lanes === 2 &&
+          !road.oneway &&
+          !noPaint.has(road)
+        )
+          ribbon(
+            offsetLine(line, side * 0.115),
+            0.095,
+            (p) => yAt(...p) + 0.097,
+            new Color("#e3b54c"),
+            (at) => get("marking", at),
+            false,
+            lanePaint,
+          );
+      }
+    }
   const junctionSurface = drape(0.056);
   for (const ring of junctions)
     flatPolygon(
@@ -1427,6 +1552,7 @@ export function geometry(
     roads,
     parkingAreas,
     colliders,
+    barriers,
     tripo,
     trees,
     streetCounts,

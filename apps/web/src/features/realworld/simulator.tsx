@@ -13,6 +13,9 @@ import {
   type Journey,
   type Place,
 } from "@/components/navigation/routes";
+import { cellAt } from "./city-scenes";
+import { OfflinePack } from "./offline-pack";
+import { insidePack, type OfflineNetwork } from "./offline-network";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useWorkspaceGeography, useWorkspacePath } from "@/components/workspace/context";
@@ -74,14 +77,38 @@ const dataLabel: Record<World["source"], string> = {
 type SceneStart = { location: Place; radius: Radius; attempt?: number };
 export default function Simulator() {
   const query = useSearchParams();
+  const [network, setNetwork] = useState<OfflineNetwork>();
+  const offline = query.get("driving") === "offline";
+  const prepared = offline && query.get("scenes") === "local";
   const [boot, setBoot] = useState<SceneStart & { attempt: number }>(() => {
     const at = overlayLocation(query);
     return { location: at ? { at, name: "GeoData map coverage" } : start, radius: 2000, attempt: 0 };
   });
+  const initial = useMemo<SceneStart>(
+    () =>
+      offline && !boot.attempt
+        ? { ...boot, location: start, radius: prepared ? 1000 : 500 }
+        : boot,
+    [offline, prepared, boot],
+  );
   return (
     <SimulationDesk
-      key={boot.attempt}
-      initial={boot}
+      key={boot.attempt + String(offline)}
+      offline={offline}
+      prepared={prepared}
+      network={network}
+      changeMode={(graph) => {
+        const next = new URL(window.location.href);
+        if (graph) next.searchParams.set("driving", "offline");
+        else {
+          next.searchParams.delete("driving");
+          next.searchParams.delete("scenes");
+        }
+        setNetwork(graph);
+        if (Boolean(graph) !== offline)
+          window.history.replaceState(null, "", next);
+      }}
+      initial={initial}
       onRecover={(scene) => setBoot({ ...scene, attempt: boot.attempt + 1 })}
     />
   );
@@ -141,9 +168,17 @@ function ExploreLocationShortcut({ onPick }: { onPick: (at: Coord) => void }) {
 }
 
 function SimulationDesk({
+  offline,
+  prepared,
+  network,
+  changeMode,
   initial,
   onRecover,
 }: {
+  offline: boolean;
+  prepared: boolean;
+  network?: OfflineNetwork;
+  changeMode: (graph?: OfflineNetwork) => void;
   initial: SceneStart;
   onRecover: (scene: SceneStart) => void;
 }) {
@@ -295,6 +330,7 @@ function SimulationDesk({
   const sceneName = useRef(initial.location.name);
 
   useEffect(() => {
+    let currentCell = -1;
     let instance: Explorer;
     const element = canvas.current!;
     const reportFailure = (reason: string) =>
@@ -333,6 +369,7 @@ function SimulationDesk({
         setLabels,
         resetSimulation,
         (center, radius) => {
+          if (prepared && currentCell === cellAt(center)) return;
           const status = stream.current;
           if (
             !worker.current ||
@@ -344,7 +381,7 @@ function SimulationDesk({
           const id = ++sequence.current;
           status.id = id;
           setStreamStatus("Loading next area…");
-          worker.current.postMessage({ id, center, radius });
+          worker.current.postMessage({ id, center, radius, offline, prepared });
         },
       );
     } catch (error) {
@@ -374,7 +411,7 @@ function SimulationDesk({
     worker.current = builder;
     builder.onmessage = (event: MessageEvent<WorldMessage>) => {
       const packet = event.data;
-      if (packet.id !== sequence.current) return;
+      if (packet.id !== sequence.current || "staged" in packet) return;
       const status = stream.current;
       if (status.id === packet.id) {
         if ("progress" in packet) return;
@@ -382,6 +419,7 @@ function SimulationDesk({
         try {
           if ("error" in packet) throw Error(packet.error);
           if (instance.streamWorld(packet.world)) {
+            currentCell = cellAt(packet.world.center);
             setWorld(packet.world);
             setObject(undefined);
             setSelected(undefined);
@@ -389,7 +427,11 @@ function SimulationDesk({
           setStreamStatus("");
         } catch {
           status.retryAt = performance.now() + 3500;
-          setStreamStatus("Next area unavailable. Retrying as needed.");
+          setStreamStatus(
+            prepared
+              ? "Area unavailable. Select Use local streaming and resume city preparation."
+              : "Next area unavailable. Retrying as needed.",
+          );
         }
         return;
       }
@@ -405,6 +447,7 @@ function SimulationDesk({
       }
       try {
         instance.setWorld(packet.world);
+        currentCell = cellAt(packet.world.center);
         setWorld(packet.world);
         setActiveName(sceneName.current);
         setElapsed(performance.now() - loadStart.current);
@@ -421,6 +464,8 @@ function SimulationDesk({
     loadStart.current = performance.now();
     builder.postMessage({
       id: ++sequence.current,
+      offline,
+      prepared,
       center: initial.location.at,
       radius: initial.radius,
     });
@@ -432,7 +477,7 @@ function SimulationDesk({
       engine.current = null;
       element.removeEventListener("webglcontextlost", lost);
     };
-  }, [capture, initial, resetSimulation]);
+  }, [capture, initial, offline, prepared, resetSimulation]);
 
   useEffect(() => {
     engine.current?.setActive(active);
@@ -470,7 +515,7 @@ function SimulationDesk({
     return () => clearInterval(id);
   }, [daylightCycle, active, paused]);
   const transitInRange =
-    !!world && annArbor([...world.center, ...world.center]);
+    !offline && !!world && annArbor([...world.center, ...world.center]);
   useEffect(() => {
     if (!population.enabled || !active || !transitInRange) return;
     const instance = engine.current;
@@ -507,6 +552,10 @@ function SimulationDesk({
 
   function generate(p: Place, range = radius) {
     if (!worker.current) return;
+    if (offline && !insidePack(p.at)) {
+      setFault("Outside local coverage. Choose Ann Arbor or return to Online.");
+      return;
+    }
     stream.current = { id: 0, retryAt: 0, replacing: true };
     setStreamStatus("");
     session.finish();
@@ -527,6 +576,8 @@ function SimulationDesk({
     setTo(p === start ? destination : undefined);
     loadStart.current = performance.now();
     worker.current.postMessage({
+      offline,
+      prepared,
       center: p.at,
       radius: range,
       id: ++sequence.current,
@@ -552,7 +603,7 @@ function SimulationDesk({
     const isLocal = [origin.at, to.at].every(([lon, lat]) =>
       annArbor([lon, lat, lon, lat]),
     );
-    if (!isLocal) {
+    if (!offline && !isLocal) {
       setRouteNote(
         "Route playback currently uses the Ann Arbor routing service.",
       );
@@ -570,6 +621,18 @@ function SimulationDesk({
     setChoice(0);
     setRouteNote("Calculating routes…");
     try {
+      if (offline) {
+        if (!network) throw Error("Prepare local streets first.");
+        if (vehicleId === "truck")
+          throw Error(
+            "Return to Online for truck access and clearance routing.",
+          );
+        setRoutes([network.route(origin.at, to.at)]);
+        setRouteNote(
+          "Simulated shortest path · local street vertices within 125 m. Turn restrictions excluded.",
+        );
+        return;
+      }
       const response = await fetch(
         "/api/map/route?" +
           new URLSearchParams({
@@ -806,6 +869,10 @@ function SimulationDesk({
         data-player-model={hud?.vehicle?.model}
         data-player-asset={hud?.vehicle?.asset}
         data-tripo-static={hud?.generatedStreetInstances ?? 0}
+        data-step-ms={hud?.stepMs}
+        data-acquire-ms={world?.acquireMs}
+        data-mesh-ms={world?.meshMs}
+        data-guidance-arrows={hud?.guidanceArrows ?? 0}
         data-ready={!!world}
         data-coordinates={fingerprint}
         data-scene-center={world?.center.join(",")}
@@ -884,6 +951,13 @@ function SimulationDesk({
         aria-label="Scene inspector"
         hidden={!inspectorOpen}
       >
+        <section className="rw-card rw-source" aria-label="Driving map source">
+          <OfflinePack
+            offline={offline}
+            prepared={prepared}
+            change={changeMode}
+          />
+        </section>
         {inspect && world && (
           <ObjectInspector
             objects={world.objects}
@@ -934,7 +1008,9 @@ function SimulationDesk({
             {fatal || (fault && !world && !message)
               ? "SCENE UNAVAILABLE"
               : world && !message
-                ? "SCENE READY"
+                ? offline
+                  ? "LOCAL SCENE · STREAMING"
+                  : "SCENE READY"
                 : "LOADING SCENE"}
           </div>
           <h2>{activeName}</h2>
@@ -975,10 +1051,15 @@ function SimulationDesk({
           <ExploreLocationShortcut
             onPick={(at) => generate({ at, name: "Explore map center" })}
           />
-          <LocationSearch label="Find a location" onPick={(p) => generate(p)} />
+          <LocationSearch
+            offline={offline}
+            label="Find a location"
+            onPick={(p) => generate(p)}
+          />
           <label className="rw-select-row">
             Scene radius
             <select
+              disabled={prepared}
               value={radius}
               onChange={(e) =>
                 generate(location, Number(e.target.value) as Radius)
@@ -1052,11 +1133,13 @@ function SimulationDesk({
           </label>
           {audioIssue && <small role="status">{audioIssue}</small>}
           <LocationSearch
+            offline={offline}
             label="Origin"
             placeholder={from?.name ?? "Current position"}
             onPick={(p) => changeEndpoint(p, true)}
           />
           <LocationSearch
+            offline={offline}
             label="Destination"
             placeholder={to?.name ?? "Search or pick on the minimap"}
             onPick={(p) => changeEndpoint(p, false)}
@@ -1065,7 +1148,7 @@ function SimulationDesk({
           <button
             className="rw-primary"
             type="button"
-            disabled={!to || Boolean(message)}
+            disabled={!to || Boolean(message) || (offline && !network)}
             onClick={() => void planRoute()}
           >
             Calculate route
@@ -1120,8 +1203,8 @@ function SimulationDesk({
                   role="group"
                 >
                   <small>
-                    Simulated vehicles follow the route centerline. The lead
-                    vehicle brakes once and resumes.
+                    Simulated vehicles follow the route. The lead vehicle brakes
+                    once and resumes.
                   </small>
                   {hud?.traffic && (
                     <p>
@@ -1350,7 +1433,7 @@ function SimulationDesk({
                     onRecover({
                       location: {
                         name: activeName,
-                        at: world?.center ?? location.at,
+                        at: world?.requestedCenter ?? world?.center ?? location.at,
                       },
                       radius,
                     })
@@ -1389,6 +1472,28 @@ function SimulationDesk({
                 </button>
               )}
             </section>
+          )}
+          {trip && hud && (
+            <div className="rw-card rw-next" aria-label="Route guidance">
+              <strong>
+                {fraction >= 1
+                  ? "Destination reached"
+                  : paused || !playing
+                    ? fraction
+                      ? "Route paused"
+                      : "Route preview"
+                    : hud.contact
+                      ? "Blocked · choose another route"
+                      : hud.yieldingToTraffic
+                        ? "Yielding · resumes automatically"
+                        : hud.turnMetres != null
+                          ? `In ${hud.turnMetres} m`
+                          : `${Math.round(trip.km * 1000 * (1 - fraction))} m remaining`}
+              </strong>
+              {fraction < 1 && (
+                <span>{hud.maneuver || "Continue to destination"}</span>
+              )}
+            </div>
           )}
           {hud && (
             <div className="rw-card rw-meters">
@@ -1435,7 +1540,23 @@ function SimulationDesk({
 
       <div className="rw-bottom">
         <span className="rw-run-state">
-          {paused ? "Paused" : "Driving"}
+          {paused
+            ? "Paused"
+            : !world
+              ? "Loading"
+              : !trip
+                ? "Exploring"
+                : fraction >= 1
+                  ? "Complete"
+                  : !playing
+                    ? fraction
+                      ? "Paused"
+                      : "Preview"
+                    : hud?.contact
+                      ? "Blocked"
+                      : hud?.yieldingToTraffic
+                        ? "Yielding"
+                        : "Driving"}
         </span>
         {hud && (
           <span className="rw-readout-coords">
