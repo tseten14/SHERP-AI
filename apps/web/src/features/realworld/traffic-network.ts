@@ -1813,10 +1813,10 @@ export class TrafficNetwork {
       Math.min(1, along / 5, (e.length - along) / 5) + detour;
   }
 
-  private walkPathClear(actor: Agent, body: MobileObstacle, detour: number) {
+  private walkPathClear(actor: Agent, body: MobileObstacle, detour: number, range = 6) {
     const e = actor.edge;
     const start = actor.along;
-    const finish = Math.min(start + 6, e.length);
+    const finish = Math.min(start + range, e.length);
     const ramp = Math.min(5, e.length / 2);
     let prior = start;
     let offset = this.walkOffset(actor, start, detour);
@@ -2179,14 +2179,17 @@ export class TrafficNetwork {
           // on the feeder so a turning vehicle has room.
           const nextReservation = this.reservations.get(connector.to);
           const reserved = nextReservation && nextReservation.id !== actor.id;
+          const gap = remaining + connector.length - half - (connector.crosswalkSetback ?? stopSetback);
           const downstreamRed =
             connector.signal &&
             signalAspect(this.elapsed, connector.dx, connector.dz) !== "green";
-          if (reserved || downstreamRed)
-            clearance = Math.min(
-              clearance,
-              remaining + connector.length - half - (connector.crosswalkSetback ?? stopSetback),
-            );
+          // A short green gap at the end of a phase can strand a queue on
+          // the crosswalk. Check that the tail can clear before cross traffic
+          // starts. Do not apply this extra hold once over the line.
+          const enteringLate = connector.crosswalkSetback && gap >= -0.05 &&
+            signalAspect(this.elapsed + (actor.speed < 3 ? 5 : 3), connector.dx, connector.dz) === "red";
+          if (reserved || downstreamRed || enteringLate)
+            clearance = Math.min(clearance, gap);
         }
       }
       if (
@@ -2330,13 +2333,17 @@ export class TrafficNetwork {
           e.crossing &&
           !actor.crossingCommitted &&
           other.edge.drive &&
-          other.speed > 1 &&
           ahead >= -1 &&
           ahead < e.length + 1 &&
           side < 3.5
         ) {
-          // Wait at the curb. A pedestrian already in the crossing has priority.
-          clearance = 0;
+          // Entry permission is separate from the light. A stopped vehicle
+          // across a marked crossing can trap walkers against both flanks.
+          // Keep new arrivals on the curb if their path is physically blocked.
+          // Walkers already crossing retain priority over the vehicle.
+          if (other.speed > 1 ||
+              (e.signal && !this.walkPathClear(actor, this.vehicleBody(other), 0, e.length)))
+            clearance = 0;
         }
       }
       if ((e.drive || e.crossing) && e.level === 0)

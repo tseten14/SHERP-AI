@@ -233,3 +233,25 @@ test("a pickup one segment before an angled junction leaves the through car room
   expect(least).toBeLessThan(feeder.length - 1.9);
   expect(owner.x).toBeLessThan(-10);
 });
+
+test("pedestrians wait at the curb when a stopped pickup spans a signalized crossing", () => {
+  const network = new TrafficNetwork([
+    { drive: true, lanes: 2, width: 6.4, points: [[-60, 0], [60, 0]] },
+    { drive: false, kind: "crossing", crossingSignal: true, points: [[0, -9], [0, 9]] },
+  ], []);
+  network.setDensity(2);
+  network.setSeconds(24);
+  const [template] = network.actors.splice(0);
+  const street = network.edges.find(e => e.dx === 1)!;
+  const footway = network.edges.find(e => e.dz === 1 && !e.drive)!;
+  const pickup = { ...template, edge: street, id: 1, model: "pickup" as const, speed: 0,
+    along: 60, x: 0, z: 1.6, yaw: Math.PI / 2, parked: true };
+  const walker = { ...template, edge: footway, id: 2, kind: "pedestrian" as const, model: undefined,
+    along: 0, speed: 0, x: 0, z: -9, yaw: Math.PI, parked: false, crossingCommitted: false };
+  network.actors.push(pickup, walker);
+  for (let i = 0; i < 15; i++) network.step(0.2);
+  expect(walker.along).toBe(0);
+  network.actors.shift();
+  for (let i = 0; i < 25; i++) network.step(0.2);
+  expect(walker.along).toBeGreaterThan(4);
+});
