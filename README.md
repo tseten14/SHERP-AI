@@ -8,6 +8,10 @@ The site presents project methods and sources and a synthetic footprint review e
 
 - [User guide](docs/USER_GUIDE.md) explains the whole app for people using it.
 - [System design](docs/SYSTEM_DESIGN.md) explains the architecture. The [developer guide](docs/DEVELOPER_GUIDE.md) covers local checks, configuration, and release setup.
+- [Feature and operations reference](docs/PLATFORM_REFERENCE.md) covers the data stores, companions, model dependencies, and verification entry points.
+- [Web API reference](docs/API_REFERENCE.md) lists the supported studio endpoints and maps the companion API contracts to their owners.
+- [Security policy](SECURITY.md) covers reporting, access boundaries, credentials, and deployment assumptions.
+- [Engineering benchmark report](docs/performance/platform-overhaul.md) records the baseline, measured improvements and verification limits.
 
 Folder entry points: [apps/](apps/README.md), [apps/web](apps/web/README.md), [packages/](packages/README.md), [products/](products/README.md).
 
@@ -22,7 +26,7 @@ npm run dev
 
 Run these commands from the repository root. Open [http://localhost:3000](http://localhost:3000) for SherpAI and all six companion tools. The development command opens one HTTP port. It serves the tool pages on the same address and connects to their APIs through private Unix sockets. Use `npm run dev -- --port 3001` to choose a different port. Build with `npm run build`.
 
-The Workspaces menu includes [Real Estate](docs/real-estate/README_REAL_ESTATE.md) under **Geography**, and [GeoData Engine](docs/GEODATA_ENGINE.md) and [MapDiff AI](docs/MAPDIFF_AI.md) under **Mapping (BETA)**. Follow the [one-time local setup](docs/DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to enable the PySpark pipeline and trained MapDiff model through the same `npm run dev` command.
+The Workspaces menu includes [Real Estate](docs/real-estate/README_REAL_ESTATE.md) under **Geography**, and [GeoData Engine](docs/GEODATA_ENGINE.md) and [MapDiff AI (BETA)](docs/MAPDIFF_AI.md) under **Mapping**. Follow the [one-time local setup](docs/DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to enable the PySpark pipeline and trained MapDiff model through the same `npm run dev` command.
 
 ## Run the map database on this laptop
 
@@ -31,6 +35,8 @@ Run `npm run dev:local` from the repository root and open `/map` to initialize t
 ## RealWorld Simulation
 
 Open `/maps/realworld-simulation` to start driving in the shared map workspace. Choose from 14 vehicle classes, fly a drone, switch to Overview or use Navigate. Reality+ adds surveyed Ann Arbor bridge profiles, photographic landmark details and a streamed skyline. [Reality+ engineering report and comparisons](docs/reality-plus/README.md) · [Run instructions](docs/REALWORLD_SIMULATION.md)
+
+**Ann Arbor Offline** opens the saved central 2 km Reality+ scene and uses the local street graph for car routing. The integrated local server can supply a saved pack if the browser copy is outdated. Keep the prepared pack with the archive from the same release. [Offline routing and scene benchmarks](docs/performance/ann-arbor-offline.md)
 
 ## Companion tools
 
