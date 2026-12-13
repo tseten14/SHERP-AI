@@ -245,7 +245,13 @@ test("road markings respect lane count, one-way flow and unknown bridge clearanc
   const local = geometry(campus, 100, [road], () => 8);
   expect(local.roads[0]).toMatchObject({ lanes: 2, oneway: 0 });
   expect(local.meshes.some((mesh) => mesh.kind === "road")).toBe(true);
-  expect(local.meshes.some((mesh) => mesh.kind === "marking")).toBe(false);
+  const centerline = local.meshes.filter((mesh) => mesh.kind === "marking");
+  expect(centerline.length).toBeGreaterThan(0);
+  for (const { positions } of centerline)
+    for (let i = 0; i < positions.length; i += 3) {
+      expect(Math.abs(positions[i])).toBeLessThan(0.09);
+      expect(positions[i + 1]).toBeCloseTo(8.097);
+    }
 });
 
 test("orthophoto placement stays registered after a geographic origin shift", () => {

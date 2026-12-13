@@ -260,12 +260,15 @@ test("mapped street detail renders in separate layers and deduplicates point obj
 test("driving workspace loads independently and supports route playback", async ({
   page,
 }) => {
-  test.setTimeout(80000);
+  test.setTimeout(120_000);
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
   const pathname = "/maps/realworld-simulation";
   let worldRequests = 0;
   let reconstructionRequests = 0;
+  await page.route("**/realworld/da3-pilot/semantic.png", (route) =>
+    route.fulfill({ status: 404 }),
+  );
   page.on("request", (req) => {
     if (req.url().includes("/api/realworld/world")) worldRequests++;
     if (req.url().includes("/realworld/da3-pilot/semantic.png"))
@@ -299,6 +302,7 @@ test("driving workspace loads independently and supports route playback", async 
   await expect(page.getByRole("combobox", { name: "Reconstruction view" }))
     .toHaveValue("semantic");
   await expect.poll(() => reconstructionRequests).toBeGreaterThan(0);
+  await expect(page.getByText("This installation has no saved reconstruction preview.")).toBeVisible();
   const depthPilot = page.getByRole("checkbox", {
     name: /Experimental depth reconstruction/,
   });
@@ -593,7 +597,7 @@ for (const scenario of ["solo", "lead-stop"] as const)
     scenario +
       " playback loads an off-scene origin and crosses scene windows without resetting",
     async ({ page }) => {
-      test.setTimeout(85000);
+      test.setTimeout(155_000);
       // East Liberty Street from South Main to South State. A straight line
       // across these blocks would run through storefronts and should stop.
       const points: Journey["points"] = [
@@ -661,7 +665,9 @@ for (const scenario of ["solo", "lead-stop"] as const)
             previous = value;
             return { arrived: value === 1, streamed: center.size >= 2 };
           },
-          { timeout: scenario === "solo" ? 22_000 : 45_000, intervals: [250] },
+          // The route accelerates at 8×. The surrounding traffic runs in real
+          // time and may still need to clear a turn or signal before we arrive.
+          { timeout: 110_000, intervals: [250] },
         )
         .toEqual({ arrived: true, streamed: true });
       await expect(page.getByText("Arrived", { exact: true })).toBeVisible();

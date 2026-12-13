@@ -603,7 +603,13 @@ export class TrafficNetwork {
   }
   /** Regional demand seeds a repeatable scenario. AADT weights the share of vehicles
    * using each mapped section; it never supplies live occupancy or a measured speed. */
-  setPopulation(config: Population, hour: number, focusX = 0, focusZ = 0) {
+  setPopulation(
+    config: Population,
+    hour: number,
+    focusX = 0,
+    focusZ = 0,
+    ego?: MobileObstacle,
+  ) {
     const center: XY = [focusX, focusZ];
     const radius = Math.max(0, config.radius);
     this.focus = { x: focusX, z: focusZ, radius };
@@ -767,7 +773,7 @@ export class TrafficNetwork {
         const bus = this.createActor(e, 0, "bus");
         bus.shuttle = { path: this.shuttlePath, index: 0, dwell: 6 };
         bus.destination = "mapped bus stop";
-        if (this.bodyFits(bus)) {
+        if (this.bodyFits(bus) && !this.overlapsEgo(bus, ego)) {
           this.actors.push(bus);
           vehicles++;
         }
@@ -833,7 +839,7 @@ export class TrafficNetwork {
         e.length - c.along > 16
       )
         actor.speed = e.drive ? Math.min(5, e.speed * 0.45) : 0.75;
-      if (!this.bodyFits(actor)) continue;
+      if (!this.bodyFits(actor) || this.overlapsEgo(actor, ego)) continue;
       this.actors.push(actor);
       if (e.drive) vehicles++;
       else people++;
@@ -886,7 +892,7 @@ export class TrafficNetwork {
       actor.parked = true;
       actor.stall = true;
       actor.destination = site.source;
-      if (!this.bodyFits(actor)) continue;
+      if (!this.bodyFits(actor) || this.overlapsEgo(actor, ego)) continue;
       this.actors.push(actor);
       occupied++;
     }
@@ -1013,7 +1019,11 @@ export class TrafficNetwork {
   }
 
   /** Rebind agents on shared directed geometry when a streamed scene changes its local origin. */
-  continueFrom(old: TrafficNetwork, rebase: (x: number, z: number) => XY) {
+  continueFrom(
+    old: TrafficNetwork,
+    rebase: (x: number, z: number) => XY,
+    ego?: MobileObstacle,
+  ) {
     this.elapsed = old.elapsed;
     this.carry = old.carry;
     if (!old.actors.length || !this.actors.length) return;
@@ -1076,7 +1086,7 @@ export class TrafficNetwork {
         ),
       };
       this.position(actor);
-      if (!this.bodyFits(actor)) continue;
+      if (!this.bodyFits(actor) || this.overlapsEgo(actor, ego)) continue;
       if (!actor.edge.drive && prior.walk) {
         const path = prior.walk.path.map(match);
         if (path.every(Boolean))
@@ -1127,9 +1137,27 @@ export class TrafficNetwork {
     }
   }
 
+  /** A seek may place the player where synthetic traffic has already been seeded. */
+  clearPlacement(ego: MobileObstacle) {
+    for (let i = this.actors.length - 1; i >= 0; i--) {
+      if (this.overlapsEgo(this.actors[i], ego)) this.actors.splice(i, 1);
+    }
+  }
+
+  private overlapsEgo(actor: Agent, ego?: MobileObstacle) {
+    if (!ego) return false;
+    const actorBody = this.vehicleBody(actor);
+    const overlaps = (body: MobileObstacle) =>
+      Math.abs(actorBody.deck - body.deck) < 2 &&
+      bodySeparation(actorBody, body, 0.25) < 0;
+    return overlaps(ego) || (!!ego.trailer && overlaps(ego.trailer));
+  }
+
   private nextConnection(actor: Agent): Edge | undefined {
     const e = actor.edge;
-    const adjacent = (this.outgoing.get(e.to) ?? []).filter(allowsAmbientTraffic);
+    const adjacent = (this.outgoing.get(e.to) ?? []).filter(
+      allowsAmbientTraffic,
+    );
     let choices = adjacent.filter((next) => next.to !== e.from);
     if (!choices.length && !e.drive) choices = adjacent;
     if (e.rules?.length)
@@ -1236,7 +1264,9 @@ export class TrafficNetwork {
         : 0.3;
   }
   private vehicleBody(actor: Agent, x = actor.x, z = actor.z): MobileObstacle {
-    const radius = fleet[actor.model ?? "sedan"][1] / 2;
+    const radius = actor.edge.drive
+      ? fleet[actor.model ?? "sedan"][1] / 2
+      : 0.3;
     return {
       x,
       z,
@@ -1409,6 +1439,7 @@ export class TrafficNetwork {
       const half = this.halfLength(actor),
         remaining = e.length - actor.along;
       let following = Infinity;
+      let creeping = false;
       let clearance =
         actor.shuttle && actor.shuttle.index === actor.shuttle.path.length - 1
           ? Math.max(0, remaining)
@@ -1504,6 +1535,31 @@ export class TrafficNetwork {
               this.halfLength(other) +
               0.85 +
               Math.min(3, actor.speed * 0.28);
+            if (
+              other.edge.drive &&
+              !other.parked &&
+              Math.abs(aligned) < 0.6 &&
+              ahead < gap + 1 &&
+              actor.speed <= 2 &&
+              other.speed <= 2
+            ) {
+              const otherAhead = -(x * other.edge.dx + z * other.edge.dz);
+              const otherSide = Math.abs(x * other.edge.dz - z * other.edge.dx);
+              const competing =
+                otherAhead > 0 && otherAhead < gap + 1 && otherSide < 2.15;
+              const reservation =
+                e.to === other.edge.to ? this.reservations.get(e.to)?.id : undefined;
+              const mayCreep =
+                reservation === actor.id ||
+                (reservation !== other.id && actor.id < other.id);
+              // Two turning vehicles can block each other's coarse braking
+              // envelopes while their bodies still have room. Let one creep
+              // under the normal swept-body check and keep the other stopped.
+              if (competing && mayCreep) {
+                creeping = true;
+                continue;
+              }
+            }
             clearance = Math.min(clearance, ahead - gap);
           }
         } else if (
@@ -1583,7 +1639,7 @@ export class TrafficNetwork {
       if (e.drive && this.junctions.has(e.to) && remaining < 14)
         speed = Math.min(speed, 6);
       return Math.min(
-        speed,
+        creeping ? Math.min(speed, 1.6) : speed,
         following,
         Math.sqrt(2 * 3.5 * Math.max(0, clearance)),
       );

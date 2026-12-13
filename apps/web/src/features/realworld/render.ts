@@ -351,6 +351,7 @@ export class SceneView {
   private observedCount = 0;
   private observedSampleTime = 0;
   private focusX = 0;
+  private trafficEgo?: MobileObstacle;
   private focusZ = 0;
   private appliedPopulationHour = 14;
   private elapsed = 0;
@@ -768,7 +769,7 @@ export class SceneView {
     }
   }
 
-  setWorld(world: World, shift?: THREE.Vector3) {
+  setWorld(world: World, shift?: THREE.Vector3, ego?: MobileObstacle) {
     this.preload = null;
     this.tripoStreet.clearWindow();
     this.signage?.dispose();
@@ -805,11 +806,17 @@ export class SceneView {
     this.scanner.setWorld(world.colliders);
     this.ortho.setWindow(world.center, world.radius);
     this.observed.setWindow(world.center, world.radius);
-    this.focusX = 0;
-    this.focusZ = 0;
+    this.focusX = ego?.x ?? 0;
+    this.focusZ = ego?.z ?? 0;
+    this.trafficEgo = ego;
     this.observedCount = 0;
     if (shift && this.traffic) {
-      this.traffic.streamWorld(world, this.population, this.populationHour);
+      this.traffic.streamWorld(
+        world,
+        this.population,
+        this.populationHour,
+        ego,
+      );
     } else {
       this.traffic?.dispose();
       this.traffic = new AmbientTraffic(world);
@@ -1188,6 +1195,7 @@ export class SceneView {
       this.populationHour,
       this.focusX,
       this.focusZ,
+      this.trafficEgo,
     );
   }
   focusPopulation(x: number, z: number) {
@@ -1253,7 +1261,13 @@ export class SceneView {
 
   stepTraffic(dt: number, ego?: MobileObstacle) {
     this.elapsed += dt;
+    this.trafficEgo = ego;
     this.traffic?.step(dt, ego);
+  }
+
+  placeTrafficEgo(ego: MobileObstacle) {
+    this.trafficEgo = ego;
+    this.traffic?.clearPlacement(ego);
   }
 
   pickSurface(clientX: number, clientY: number) {

@@ -12,7 +12,7 @@ import {
   type PlayerClass,
 } from "./player-vehicle";
 import { annArbor, clamp, frame, type Coord, type XY } from "./geo";
-import { intersectsTraffic } from "./mobility-contact";
+import { intersectsTraffic, type MobileObstacle } from "./mobility-contact";
 import type { FlightSpace } from "./flight";
 import {
   followHitch,
@@ -361,7 +361,7 @@ export class Explorer {
         surfaceAt(world.grid, x, z),
       );
       this.cameraTrunks = new CameraTrunks(world.trees, this.floor);
-      this.view.setWorld(world, shift);
+      this.view.setWorld(world, shift, this.trafficBody());
     }
     this.updateRouteContext();
     return true;
@@ -540,6 +540,7 @@ export class Explorer {
     };
     this.trailerYaw = this.previousTrailerYaw = this.pose.yaw;
     this.previous = { ...this.pose };
+    this.view.placeTrafficEgo(this.trafficBody());
   }
 
   setPlayback(playing: boolean, rate: number) {
@@ -686,9 +687,7 @@ export class Explorer {
   private inWorld(x: number, z: number) {
     return Math.max(Math.abs(x), Math.abs(z)) < (this.world?.radius ?? 0) - 1;
   }
-  private tick = (dt: number) => {
-    if (!this.world || this.paused || !this.view.preparedReady) return;
-    this.elapsed += dt;
+  private trafficBody(): MobileObstacle {
     const trailerBody = this.player.trailer
       ? trailerPose(
           this.player,
@@ -698,7 +697,7 @@ export class Explorer {
           this.trailerYaw,
         )
       : null;
-    this.view.stepTraffic(dt, {
+    return {
       trailer: trailerBody
         ? {
             ...trailerBody,
@@ -718,7 +717,13 @@ export class Explorer {
         (this.player.bodyLength - this.player.width) / 2,
       ),
       radius: this.player.width / 2,
-    });
+    };
+  }
+
+  private tick = (dt: number) => {
+    if (!this.world || this.paused || !this.view.preparedReady) return;
+    this.elapsed += dt;
+    this.view.stepTraffic(dt, this.trafficBody());
     this.previous = { ...this.pose };
     this.previousTrailerYaw = this.trailerYaw;
     this.previousRouteClock = this.routeClock;

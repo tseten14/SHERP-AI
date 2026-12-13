@@ -317,7 +317,13 @@ export class AmbientTraffic {
     this.dirty = true;
     return true;
   }
-  setPopulation(config: Population, hour: number, focusX = 0, focusZ = 0) {
+  setPopulation(
+    config: Population,
+    hour: number,
+    focusX = 0,
+    focusZ = 0,
+    ego?: MobileObstacle,
+  ) {
     this.config = config;
     this.hour = hour;
     if (config.enabled && !this.network) {
@@ -332,11 +338,16 @@ export class AmbientTraffic {
       this.network.setSeconds(this.seconds);
       this.network.reservePlayback(this.playbackSpace);
     }
-    this.network?.setPopulation(config, hour, focusX, focusZ);
+    this.network?.setPopulation(config, hour, focusX, focusZ, ego);
     this.dirty = true;
     return this.network;
   }
-  streamWorld(world: World, config: Population, hour: number) {
+  streamWorld(
+    world: World,
+    config: Population,
+    hour: number,
+    ego?: MobileObstacle,
+  ) {
     const from = frame(this.world.center);
     const previous = this.network;
     this.world = world;
@@ -349,11 +360,19 @@ export class AmbientTraffic {
     this.signals.dispose();
     this.signals = this.makeSignals();
     this.priorAspect = "";
-    const network = this.setPopulation(config, hour);
+    const network = this.setPopulation(config, hour, ego?.x, ego?.z, ego);
     if (previous) {
       const to = frame(world.center);
-      network?.continueFrom(previous, (x, z) => to.toLocal(from.toGeo(x, z)));
+      network?.continueFrom(
+        previous,
+        (x, z) => to.toLocal(from.toGeo(x, z)),
+        ego,
+      );
     }
+  }
+  clearPlacement(ego: MobileObstacle) {
+    this.network?.clearPlacement(ego);
+    this.dirty = true;
   }
   step(dt: number, ego?: MobileObstacle) {
     if (!Number.isFinite(dt) || dt <= 0) return;

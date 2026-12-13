@@ -17,6 +17,7 @@ import { cellAt } from "./city-scenes";
 import { detailRadius, insideDetail } from "./detail-scene";
 import { OfflinePack } from "./offline-pack";
 import { insidePack, type OfflineNetwork } from "./offline-network";
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useWorkspaceGeography, useWorkspacePath } from "@/components/workspace/context";
@@ -123,6 +124,58 @@ export default function Simulator() {
     />
   );
 }
+const diagnostics = {
+  depth: {
+    width: 504,
+    height: 378,
+    alt: "Relative depth of the Main Street photograph. Near pavement is darker.",
+  },
+  points: {
+    width: 480,
+    height: 360,
+    alt: "Point cloud from the same photograph, in the camera frame.",
+  },
+  semantic: {
+    width: 384,
+    height: 288,
+    alt: "SAM 3 classes for the same photograph. Cars and people are marked for removal from permanent geometry.",
+  },
+  confidence: {
+    width: 504,
+    height: 378,
+    alt: "Model confidence for the same photograph.",
+  },
+};
+
+function ReconstructionPreview({ view }: { view: keyof typeof diagnostics }) {
+  const [missing, setMissing] = useState(false);
+  const { width, height, alt } = diagnostics[view];
+  if (missing)
+    return (
+      <p className="rw-diagnostic">
+        This installation has no saved reconstruction preview.
+      </p>
+    );
+  return (
+    <figure className="rw-diagnostic">
+      <Image
+        src={`/realworld/da3-pilot/${view}.png`}
+        width={width}
+        height={height}
+        alt={alt}
+        unoptimized
+        loading="eager"
+        onError={() => setMissing(true)}
+      />
+      <small>
+        DA3-BASE, one photograph at 42.27964, -83.74851. Relative depth 0.24
+        to 4.24, median 0.95. Values are unitless. Frame time stays in Data
+        &amp; performance.
+      </small>
+    </figure>
+  );
+}
+
 function FlorenceNotes() {
   const [text, setText] = useState("Loading cached Florence-2 notes…");
   useEffect(() => {
@@ -1425,25 +1478,10 @@ function SimulationDesk({
               {reconstructionView === "florence" ? (
                 <FlorenceNotes />
               ) : reconstructionView !== "off" ? (
-                <figure className="rw-diagnostic">
-                  <img
-                    src={`/realworld/da3-pilot/${reconstructionView}.png`}
-                    alt={
-                      reconstructionView === "depth"
-                        ? "Relative depth of the Main Street photograph. Near pavement is darker."
-                        : reconstructionView === "points"
-                          ? "Point cloud from the same photograph, in the camera frame."
-                          : reconstructionView === "semantic"
-                            ? "SAM 3 classes for the same photograph. Cars and people are marked for removal from permanent geometry."
-                            : "Model confidence for the same photograph."
-                    }
-                  />
-                  <small>
-                    DA3-BASE, one photograph at 42.27964, -83.74851. Relative
-                    depth 0.24 to 4.24, median 0.95. Not metres, and not placed
-                    on the street. Frame time stays in Data &amp; performance.
-                  </small>
-                </figure>
+                <ReconstructionPreview
+                  key={reconstructionView}
+                  view={reconstructionView}
+                />
               ) : null}
               <label>
                 <input

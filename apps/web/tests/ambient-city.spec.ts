@@ -12,6 +12,7 @@ import { ObservedTraffic } from "../src/features/realworld/observed-traffic";
 import { loadedSemitrailer } from "../src/features/realworld/player-vehicle";
 import {
   intersectsTraffic,
+  bodySeparation,
   playbackCorridor,
 } from "../src/features/realworld/mobility-contact";
 
@@ -295,58 +296,92 @@ test("an authorized-feed fixture occupies one visible bus slot and clears on tog
   await expect(status).toHaveAttribute("data-vehicles", "0");
 });
 
-test("fixed playback reserves its body width for synthetic traffic and releases the road on exit", () => {
-  const network = new TrafficNetwork(
-    [
-      {
-        id: "route",
-        drive: true,
-        kind: "primary",
-        aadt: 26000,
-        lanes: 1,
-        oneway: 1,
-        points: [
-          [-100, 0],
-          [100, 0],
-        ],
-      },
-      {
-        id: "adjacent",
-        drive: true,
-        kind: "primary",
-        aadt: 26000,
-        lanes: 1,
-        oneway: 1,
-        points: [
-          [-100, 6],
-          [100, 6],
-        ],
-      },
-      {
-        id: "overpass",
-        drive: true,
-        kind: "primary",
-        aadt: 26000,
-        deck: 8,
-        layer: 1,
-        lanes: 1,
-        oneway: 1,
-        points: [
-          [0, -100],
-          [0, 100],
-        ],
-      },
-    ],
-    [],
-  );
+test("playback reserves its lane against parking and preserves moving traffic", () => {
+  const roads: ConstructorParameters<typeof TrafficNetwork>[0] = [
+    {
+      id: "route",
+      drive: true,
+      kind: "primary",
+      aadt: 26000,
+      lanes: 1,
+      oneway: 1,
+      points: [
+        [-100, 0],
+        [100, 0],
+      ],
+    },
+    {
+      id: "adjacent",
+      drive: true,
+      kind: "primary",
+      aadt: 26000,
+      lanes: 1,
+      oneway: 1,
+      points: [
+        [-100, 6],
+        [100, 6],
+      ],
+    },
+    {
+      id: "overpass",
+      drive: true,
+      kind: "primary",
+      aadt: 26000,
+      deck: 8,
+      layer: 1,
+      lanes: 1,
+      oneway: 1,
+      points: [
+        [0, -100],
+        [0, 100],
+      ],
+    },
+  ];
+  const layout = new TrafficNetwork(roads, []).layout();
+  layout.sites = [
+    {
+      id: "in-route",
+      x: -60,
+      z: 0,
+      dx: 1,
+      dz: 0,
+      deck: 0,
+      source: "tagged curb",
+    },
+    {
+      id: "beside-route",
+      x: 0,
+      z: 14,
+      dx: 1,
+      dz: 0,
+      deck: 0,
+      source: "parking area",
+    },
+    {
+      id: "above-route",
+      x: 60,
+      z: 0,
+      dx: 1,
+      dz: 0,
+      deck: 8,
+      source: "parking area",
+    },
+  ];
+  const network = new TrafficNetwork(roads, [], [], [], undefined, layout);
   const populate = () =>
     network.setPopulation(
-      { ...defaultPopulation, parking: 0, pedestrians: 0, vehicles: 2 },
+      { ...defaultPopulation, parking: 3, pedestrians: 0, vehicles: 1 },
       14,
     );
-  const streets = () => new Set(network.actors.map((a) => a.edge.source));
+  const parking = () =>
+    new Set(network.actors.filter((a) => a.stall).map((a) => a.edge.sequence));
+  const movingOnRoute = () =>
+    network.actors.some((a) => !a.parked && a.edge.source === "route");
   populate();
-  expect(streets().has("route")).toBe(true);
+  expect(parking()).toEqual(
+    new Set(["in-route", "beside-route", "above-route"]),
+  );
+  expect(movingOnRoute()).toBe(true);
   network.reservePlayback(
     playbackCorridor([
       [
@@ -356,11 +391,12 @@ test("fixed playback reserves its body width for synthetic traffic and releases 
     ]),
   );
   populate();
-  expect(streets()).toEqual(new Set(["adjacent", "overpass"]));
+  expect(parking()).toEqual(new Set(["beside-route", "above-route"]));
+  expect(movingOnRoute()).toBe(true);
   network.reservePlayback();
   network.setPopulation({ ...defaultPopulation, enabled: false }, 14);
   populate();
-  expect(streets().has("route")).toBe(true);
+  expect(parking().has("in-route")).toBe(true);
 });
 
 test("semitrailer playback reserves extra width without blocking another deck", () => {
@@ -372,4 +408,82 @@ test("semitrailer playback reserves extra width without blocking another deck", 
   expect(truck.blocked(0, 2, 0, 1, 0.3)).toBe(true);
   expect(truck.blocked(0, 3, 0, 1, 0.3)).toBe(false);
   expect(truck.blocked(0, 2, 8, 9, 0.3)).toBe(false);
+});
+
+test("a scene handoff avoids initial overlaps and keeps traffic ahead", () => {
+  const roads: ConstructorParameters<typeof TrafficNetwork>[0] = [
+    {
+      id: "through",
+      drive: true,
+      kind: "primary",
+      aadt: 26000,
+      lanes: 1,
+      oneway: 1,
+      points: [
+        [-240, 0],
+        [240, 0],
+      ],
+    },
+  ];
+  const population = { ...defaultPopulation, parking: 0, pedestrians: 0 };
+  const earlier = new TrafficNetwork(roads, []);
+  earlier.setPopulation(population, 14);
+  const occupied = earlier.actors[Math.floor(earlier.actors.length / 2)];
+  expect(occupied).toBeDefined();
+  const ego = {
+    x: occupied.x,
+    z: occupied.z,
+    yaw: occupied.yaw,
+    radius: 0.91,
+    halfSegment: 1.365,
+    deck: 0,
+  };
+  const next = new TrafficNetwork(roads, []);
+  next.setPopulation(population, 14, 0, 0, ego);
+  next.continueFrom(earlier, (x, z) => [x, z], ego);
+
+  expect(
+    next.actors.every(
+      (actor) =>
+        bodySeparation(
+          { ...actor, radius: 0.91, halfSegment: 1.365, deck: 0 },
+          ego,
+        ) >= 0,
+    ),
+  ).toBe(true);
+  expect(next.actors.some((actor) => actor.x > ego.x + 10)).toBe(true);
+  expect(next.actors.some((actor) => actor.id === occupied.id)).toBe(false);
+});
+
+test("crossing vehicles resolve a low-speed standoff without contact", () => {
+  const roads: ConstructorParameters<typeof TrafficNetwork>[0] = [
+    { id: "east", drive: true, lanes: 1, oneway: 1, points: [[-100, 0], [100, 0]] },
+    { id: "south", drive: true, lanes: 1, oneway: 1, points: [[0, -100], [0, 100]] },
+  ];
+  const network = new TrafficNetwork(roads, []);
+  network.setDensity(1);
+  const east = network.actors.find((actor) => actor.edge.source === "east" && actor.edge.drive)!;
+  const south = network.actors.find((actor) => actor.edge.source === "south" && actor.edge.drive)!;
+  const configure = (actor: typeof east, x: number, z: number, yaw: number) =>
+    Object.assign(actor, {
+      model: "motorcycle",
+      speed: 0,
+      along: 98,
+      laneOffset: 0,
+      x,
+      z,
+      yaw,
+    });
+  configure(east, -2, 0, Math.PI / 2);
+  configure(south, 0, -2, Math.PI);
+  network.actors.splice(0, network.actors.length, east, south);
+  const body = (actor: typeof east) => ({
+    ...actor, radius: 0.41, halfSegment: 0.675, deck: 0,
+  });
+  for (let step = 0; step < 360; step++) {
+    network.step(1 / 60);
+    expect(bodySeparation(body(east), body(south))).toBeGreaterThanOrEqual(0);
+  }
+  expect(east.x).toBeGreaterThan(4);
+  expect(south.z).toBeGreaterThan(4);
 });
