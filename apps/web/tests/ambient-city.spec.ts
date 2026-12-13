@@ -932,7 +932,7 @@ test("opposing pickups retain their through lanes at a T junction with a stop si
   expect(west.z).toBeGreaterThanOrEqual(12);
 });
 
-test("a committed crossing queue can pass a stopped sedan inside the mapped crossing", () => {
+function setupFifthCrossing(positions: readonly [direction: number, along: number][]) {
   const network = new TrafficNetwork(
     [
       { id: "crossing", drive: false, kind: "crossing", width: 2.6, points: [[2.27245, 4.76656], [2.60441, -6.03474]] },
@@ -941,10 +941,10 @@ test("a committed crossing queue can pass a stopped sedan inside the mapped cros
     [],
   );
   network.setDensity(2);
-  const crossing = network.edges.find((edge) => edge.source === "crossing" && edge.dz < 0)!;
-  network.actors.splice(3);
+  network.actors.splice(positions.length);
   for (const [index, walker] of network.actors.entries()) {
-    const along = 3.27523 - index * 0.67;
+    const [direction, along] = positions[index];
+    const crossing = network.edges.find((edge) => edge.source === "crossing" && edge.dz * direction > 0)!;
     Object.assign(walker, {
       edge: crossing,
       along,
@@ -956,6 +956,11 @@ test("a committed crossing queue can pass a stopped sedan inside the mapped cros
     });
   }
   const sedan = { x: 0, z: 0, yaw: 1.60831, radius: 0.91, halfSegment: 1.365, deck: 0 };
+  return { network, sedan };
+}
+
+test("a committed crossing queue can pass a stopped sedan inside the mapped crossing", () => {
+  const { network, sedan } = setupFifthCrossing([[-1, 3.27523], [-1, 2.60523], [-1, 1.93523]]);
   const first = network.actors[0];
   for (let tick = 0; tick < 2 * 60; tick++) network.step(1 / 60, sedan);
   expect(first.z).toBeGreaterThan(1.4);
@@ -969,4 +974,25 @@ test("a committed crossing queue can pass a stopped sedan inside the mapped cros
   }
   expect(network.actors).toHaveLength(3);
   expect(network.actors.every((walker) => walker.z < -2.5 && Math.abs(walker.walkDetour ?? 0) < 0.01)).toBe(true);
+});
+
+test("opposing pedestrians can pass each other while clearing a stopped sedan", () => {
+  const { network, sedan } = setupFifthCrossing([[-1, 3.32464], [1, 4.64322]]);
+  const [north, south] = network.actors;
+  let cleared = false;
+  let widest = 0;
+  for (let tick = 0; tick < 12 * 60; tick++) {
+    network.step(1 / 60, { ...sedan, stationary: true });
+    for (const walker of network.actors) {
+      expect(bodyDistanceSq(walker.x, walker.z, sedan)).toBeGreaterThan((sedan.radius + 0.3) ** 2);
+      widest = Math.max(widest, Math.abs(walker.walkDetour ?? 0));
+    }
+    expect(Math.hypot(north.x - south.x, north.z - south.z)).toBeGreaterThan(0.6);
+    cleared = north.z < -2.5 && south.z > 2.5 &&
+      network.actors.every((walker) => Math.abs(walker.walkDetour ?? 0) < 0.01);
+    if (cleared) break;
+  }
+  expect(cleared).toBe(true);
+  expect(widest).toBeGreaterThan(0.8);
+  expect(widest).toBeLessThanOrEqual(1);
 });

@@ -1599,6 +1599,17 @@ export class TrafficNetwork {
       const ordinary = e.crossing ? 0 : 0.29;
       const side = (actor.z - stopped.z) * e.dx - (actor.x - stopped.x) * e.dz;
       goal = side > 0 ? Math.max(0, Math.min(0.35, limit - ordinary)) : -Math.min(0.35, limit);
+      if (e.crossing && goal && limit - Math.abs(goal) >= 0.64 && nearby.some((other) => {
+        if (other.id >= actor.id || !other.walkDetour ||
+          other.edge.from !== e.to || other.edge.to !== e.from)
+          return false;
+        const ahead = (other.x - actor.x) * e.dx + (other.z - actor.z) * e.dz;
+        return ahead > -0.75 && ahead < 1.8;
+      })) {
+        // Give the walkers separate paths around the same stationary nose,
+        // using the outer part of the marked crossing for only one of them.
+        goal = Math.sign(goal) * limit;
+      }
       if (!goal || !this.walkPathClear(actor, stopped, goal)) return false;
     }
     const delta = goal - current;
@@ -1627,15 +1638,15 @@ export class TrafficNetwork {
   ) {
     const before = this.vehicleBody(actor, priorX, priorZ);
     const after = this.vehicleBody(actor);
-    const overlaps = (other: MobileObstacle) => {
+    const overlaps = (other: MobileObstacle, margin: number) => {
       if (Math.abs(other.deck - after.deck) >= 2.4) return false;
-      const gap = bodySeparation(after, other, 0.06);
-      return gap < 0 && gap < bodySeparation(before, other, 0.06) - 1e-6;
+      const gap = bodySeparation(after, other, margin);
+      return gap < 0 && gap < bodySeparation(before, other, margin) - 1e-6;
     };
-    return !bodies.some(overlaps) &&
+    return !bodies.some((body) => overlaps(body, 0.06)) &&
       !nearby.some((other) => other !== actor &&
         Math.abs(other.x - actor.x) < 9 && Math.abs(other.z - actor.z) < 9 &&
-        overlaps(this.vehicleBody(other))) && this.bodyFits(actor);
+        overlaps(this.vehicleBody(other), other.edge.drive ? 0.06 : 0.04)) && this.bodyFits(actor);
   }
   step(
     dt: number,
