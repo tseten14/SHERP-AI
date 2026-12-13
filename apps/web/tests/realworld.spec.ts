@@ -601,6 +601,9 @@ for (const scenario of ["solo", "lead-stop"] as const)
       " playback loads an off-scene origin and crosses scene windows without resetting",
     async ({ page }) => {
       test.setTimeout(310_000);
+      await page.addInitScript(() => {
+        localStorage.setItem("sherpai.realworld.graphics", "Low");
+      });
       // East Liberty Street from South Main to South State. A straight line
       // across these blocks would run through storefronts and should stop.
       const points: Journey["points"] = [
