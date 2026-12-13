@@ -139,14 +139,14 @@ export const propertyTitle = (p: Property) =>
     : "Mapped building");
 export const validId = (value: unknown): value is string =>
   typeof value === "string" && /^(?:a|b|p)-[1-9]\d{0,11}$/.test(value);
-export const currency = (n: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(n);
-export const number = (n: number) =>
-  new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(n);
+const dollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+export const currency = (n: number) => dollars.format(n);
+export const number = (n: number) => decimal.format(n);
 export const workspacePlaces: { name: string; coordinate: Coordinate }[] = [
   { name: "Downtown", coordinate: downtown },
   { name: "Central Campus", coordinate: [-83.7382, 42.2769] },

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import type { Feature, LineString } from "geojson";
 import type { CameraOptions } from "maplibre-gl";
@@ -83,6 +84,45 @@ const modesLabel: Record<View, string> = {
   Property: "Property",
   Aerial: "Aerial",
 };
+function Disclosure({
+  title,
+  className,
+  children,
+}: {
+  title: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function dismiss(event: Event) {
+      if (panel.current?.open && !panel.current.contains(event.target as Node))
+        panel.current.open = false;
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
+  return (
+    <details
+      className={className}
+      ref={panel}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}
+    >
+      <summary>{title}</summary>
+      {children}
+    </details>
+  );
+}
+
 function FilterBar({
   value,
   onChange,
@@ -92,6 +132,13 @@ function FilterBar({
   onChange: (f: Filters) => void;
   market: boolean;
 }) {
+  const count = Object.entries(value).filter(
+    ([name, field]) =>
+      name !== "sort" &&
+      field &&
+      (market || ["year", "lot", "area", "category"].includes(name)),
+  ).length;
+  const clear = () => onChange({ ...initialFilters, sort: value.sort });
   const set = <K extends keyof Filters>(field: K, next: Filters[K]) =>
     onChange({ ...value, [field]: next });
   const numeric = (
@@ -138,8 +185,7 @@ function FilterBar({
           ))}
         </select>
       </label>
-      <details>
-        <summary>Filters</summary>
+      <Disclosure title="Filters">
         <div className="re-filter-form">
           {numeric("area", "Minimum building sq ft")}
           {numeric("lot", "Minimum lot sq ft")}
@@ -183,7 +229,7 @@ function FilterBar({
             Reset filters
           </button>
         </div>
-      </details>
+      </Disclosure>
       <label className="re-sort">
         <span>Sort</span>
         <select
@@ -196,6 +242,16 @@ function FilterBar({
           {market && <option value="price">Price, lowest</option>}
         </select>
       </label>
+      {count > 0 && (
+        <div className="re-filter-state">
+          <span>
+            {count} active {count === 1 ? "filter" : "filters"}
+          </span>
+          <button type="button" onClick={clear}>
+            Clear filters
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -213,8 +269,7 @@ function LayerPicker({
   onTerrain: () => void;
 }) {
   return (
-    <details className="re-layer-picker">
-      <summary>Layers</summary>
+    <Disclosure title="Layers" className="re-layer-picker">
       <div className="re-layer-sheet">
         <h2>Map layers</h2>
         {keys.map((k) => {
@@ -262,7 +317,7 @@ function LayerPicker({
           Aerial imagery · USDA NAIP 2022 · central Ann Arbor coverage
         </p>
       </div>
-    </details>
+    </Disclosure>
   );
 }
 export default function RealEstate({ active }: { active: boolean }) {
@@ -357,7 +412,9 @@ export default function RealEstate({ active }: { active: boolean }) {
       `/api/real-estate/properties?${params}`,
       stop.signal,
     )
-      .then(setResults)
+      .then((result) => {
+        if (!stop.signal.aborted) setResults(result);
+      })
       .catch((e) => {
         if (!stop.signal.aborted) {
           setResults(null);
@@ -369,10 +426,28 @@ export default function RealEstate({ active }: { active: boolean }) {
       });
     return () => stop.abort();
   }, [active, scope, submitted, retry]);
+  // A visibility change only starts or stops requests for affected layers.
+  // Keep the other in-flight requests for this viewport intact.
+  const requests = useRef(new Map<Layer, AbortController>());
+  useEffect(() => {
+    const layers = requests.current;
+    return () => {
+      for (const request of layers.values()) request.abort();
+      layers.clear();
+    };
+  }, [active, box, retry]);
   useEffect(() => {
     if (!active) return;
-    const stop = new AbortController();
+    const requestsByLayer = requests.current;
+    for (const [name, stop] of requestsByLayer) {
+      if (visible.has(name)) continue;
+      stop.abort();
+      requestsByLayer.delete(name);
+    }
     for (const name of visible) {
+      if (requestsByLayer.has(name)) continue;
+      const stop = new AbortController();
+      requestsByLayer.set(name, stop);
       const params = new URLSearchParams({ layer: name, bounds: box });
       void json<LayerData>(`/api/real-estate/layer?${params}`, stop.signal)
         .then((result) => {
@@ -392,7 +467,6 @@ export default function RealEstate({ active }: { active: boolean }) {
             }));
         });
     }
-    return () => stop.abort();
   }, [box, visible, active, retry]);
   useEffect(() => {
     if (!active || !selected) return;
@@ -457,10 +531,13 @@ export default function RealEstate({ active }: { active: boolean }) {
       ? { kind: marketKind, min: Math.min(...prices), max: Math.max(...prices) }
       : null;
   }, [tab, matches, marketKind]);
-  const savedRows = saved.flatMap(
-    (id) =>
-      stored[id]?.property ?? results?.records.find((p) => p.id === id) ?? [],
-  );
+  const savedRows = useMemo(() => {
+    if (tab !== "Saved" || !saved.length) return [];
+    const records = new Map(
+      results?.records.map((record) => [record.id, record]),
+    );
+    return saved.flatMap((id) => stored[id]?.property ?? records.get(id) ?? []);
+  }, [saved, stored, results, tab]);
   function updateLink(property: string | null, items: string[], push = false) {
     if (!incoming.current) return;
     const p = new URLSearchParams();
@@ -569,6 +646,7 @@ export default function RealEstate({ active }: { active: boolean }) {
       setStatus("Enter at least two characters.");
       return;
     }
+    setStatus("");
     setTab("Discover");
     if (next === submitted) setRetry((n) => n + 1);
     setSubmitted(next);
@@ -582,7 +660,7 @@ export default function RealEstate({ active }: { active: boolean }) {
     >
       <header className="re-toolbar">
         <div className="re-brand">
-          <span>ANN ARBOR, MI</span>
+          <span>Ann Arbor, MI</span>
           <h1>Real Estate Explorer</h1>
         </div>
         <form className="re-search" onSubmit={search}>
@@ -591,6 +669,7 @@ export default function RealEstate({ active }: { active: boolean }) {
           </label>
           <input
             id="re-search"
+            minLength={2}
             maxLength={80}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -659,7 +738,7 @@ export default function RealEstate({ active }: { active: boolean }) {
                       ? "Search results"
                       : "Properties in this area"}
                 </h2>
-                <p>
+                <p role="status">
                   {tab === "Saved"
                     ? `${saved.length} saved on this browser`
                     : loading
@@ -914,9 +993,18 @@ export default function RealEstate({ active }: { active: boolean }) {
             </section>
           ))}
       </div>
-      <div className="re-sr" role="status">
-        {status}
-      </div>
+      {status && (
+        <div className="re-feedback" role="status">
+          {status}
+          <button
+            type="button"
+            onClick={() => setStatus("")}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -25,6 +25,7 @@ export const initialFilters: Filters = {
   year: "",
   sort: "address",
 };
+const addressCollator = new Intl.Collator(undefined, { numeric: true });
 export const displayArea = (p: Property) => p.listing?.area ?? p.recordedArea;
 const minimum = (actual: number | null, input: string) =>
   !input || (actual !== null && actual >= Number(input));
@@ -61,11 +62,26 @@ export function filterRecords(
       return (
         diff ||
         Number(!a.address) - Number(!b.address) ||
-        (a.address ?? a.name ?? "").localeCompare(
+        addressCollator.compare(
+          a.address ?? a.name ?? "",
           b.address ?? b.name ?? "",
-          undefined,
-          { numeric: true },
         )
       );
     });
+}
+
+/** A parcel may have multiple addresses. Only auto-select unambiguous matches. */
+export function propertyIndex(records: Property[]) {
+  const direct = new Map<string, Property>();
+  const parcels = new Map<string, Property | undefined>();
+  for (const record of records) {
+    direct.set(record.id, record);
+    if (record.address && record.parcelId)
+      parcels.set(
+        record.parcelId,
+        parcels.has(record.parcelId) ? undefined : record,
+      );
+  }
+  return (id: string, parcelId?: string) =>
+    direct.get(id) ?? (parcelId ? parcels.get(parcelId) : undefined);
 }

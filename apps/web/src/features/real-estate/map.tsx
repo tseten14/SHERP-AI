@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as ml from "maplibre-gl";
 import type { Feature, FeatureCollection, LineString } from "geojson";
+import { propertyIndex } from "./filters";
 import { cityStyle } from "@/components/navigation/style";
 import {
+  currency,
   cityBounds,
   collection,
   downtown,
@@ -312,6 +314,8 @@ export default function EstateMap(props: Props) {
     ref = useRef<ml.Map | null>(null),
     current = useRef(props),
     readyRef = useRef(false);
+  const lookup = useMemo(() => propertyIndex(props.records), [props.records]);
+  const index = useRef(lookup);
   const previousView = useRef<View | null>(null);
   const loadedLayers = useRef(new Map<Layer, FeatureCollection>());
   const [ready, setReady] = useState(false),
@@ -324,7 +328,8 @@ export default function EstateMap(props: Props) {
     } | null>(null);
   useEffect(() => {
     current.current = props;
-  }, [props]);
+    index.current = lookup;
+  }, [props, lookup]);
   useEffect(() => {
     if (!container.current) return;
     let map: ml.Map;
@@ -377,15 +382,10 @@ export default function EstateMap(props: Props) {
     });
     map.on("moveend", motion);
     function propertyFor(hit: ml.MapGeoJSONFeature) {
-      const { records } = current.current;
-      const direct = records.find((record) => record.id === hit.properties.id);
-      if (direct) return direct;
-      const parcelId = hit.properties.parcelId ?? hit.properties.pin;
-      if (!parcelId) return undefined;
-      const matches = records.filter(
-        (record) => record.address && record.parcelId === parcelId,
+      return index.current(
+        hit.properties.id,
+        hit.properties.parcelId ?? hit.properties.pin,
       );
-      return matches.length === 1 ? matches[0] : undefined;
     }
     map.on("click", (e) => {
       if (!readyRef.current) return;
@@ -412,13 +412,7 @@ export default function EstateMap(props: Props) {
       if (hit && id) {
         const record = propertyFor(hit);
         const listing = record?.listing;
-        const price = listing?.price
-          ? new Intl.NumberFormat("en-US", {
-              style: "currency",
-              currency: "USD",
-              maximumFractionDigits: 0,
-            }).format(listing.price)
-          : null;
+        const price = listing?.price != null ? currency(listing.price) : null;
         setTip({
           x: e.point.x,
           y: e.point.y,
@@ -540,21 +534,22 @@ export default function EstateMap(props: Props) {
         })),
       ),
     );
+  }, [props.records, props.market, props.selected, ready]);
+  useEffect(() => {
+    const map = ref.current;
+    if (!map || !ready) return;
     const features: Feature[] = [];
     if (props.detail?.parcel)
       features.push({ ...props.detail.parcel, properties: { role: "parcel" } });
     for (const b of props.detail?.buildings ?? [])
       features.push({ ...b, properties: { role: "building" } });
     setData(map, "re-selected", collection(features));
+  }, [props.detail, ready]);
+  useEffect(() => {
+    const map = ref.current;
+    if (!map || !ready) return;
     setData(map, "re-route", props.route ? collection([props.route]) : empty);
-  }, [
-    props.detail,
-    props.records,
-    props.market,
-    props.route,
-    props.selected,
-    ready,
-  ]);
+  }, [props.route, ready]);
   const view = props.view,
     selected = props.detail?.property;
   useEffect(() => {
