@@ -176,7 +176,7 @@ A submitted job returns HTTP 200 with `status` set to `completed` or `failed`. T
 
 ### PySpark execution
 
-The GeoJSON and CSV adapters parse the bounded input and establish its source CRS and row order. PySpark distributes the rows to Python worker partitions. Each partition reuses a PROJ transformer and performs geometry, coverage and attribute checks. A DataFrame holds number and positions as integers and feature_id, payload, code and message as strings. The payload is sorted-key JSON for a typed MapFeature. A window counts non-null payloads per ID in one-based source order and compares each repeat to the first valid payload. A persisted frame feeds grouped category counts and an ordered local iterator. Only the grouped categories use collect. The frame is unpersisted after each job. The driver orders the bounded results, applies the submission-wide coordinate budget and hands a validated batch to the PostGIS transaction.
+The GeoJSON and CSV adapters parse the bounded input and establish its source CRS and row order. PySpark distributes the rows to Python worker partitions. Each partition reuses a PROJ transformer and performs geometry, coverage and attribute checks. A DataFrame holds number and positions as integers and feature_id, payload, code and message as strings. The payload is sorted-key JSON for a typed MapFeature. A window counts non-null payloads per ID in one-based source order and compares each repeat to the first valid payload. The driver reads the results into at most 2,000 slots indexed by source row number. It counts categories and applies the submission-wide coordinate budget in a linear pass over those slots before handing the validated batch to PostGIS.
 
 One GeoData process owns a reusable local Spark driver. The default is two CPU threads and 1 GiB of driver memory, with Spark sockets bound to loopback and the Spark UI disabled. Set `SHERPAI_GEODATA_SPARK_THREADS` to an integer from 1 to 8 to change local parallelism. The service initializes the Spark gateway during startup and reuses it across requests. A missing or failing driver returns HTTP 503 with code `spark_unavailable`. Committed ingestion results remain retrievable by their existing IDs, and the same request may be retried after restoring Spark.
 
@@ -208,7 +208,7 @@ Proposal batches reference an existing observation and exact base version. Stagi
 
 ## Storage and verification
 
-The `geodata` schema contains separate datasets, ingestions, maps, versions, observations, proposals and feature sets. A feature stores its normalized JSON geometry and a generated PostGIS geometry with SRID 4326. The GiST index serves exact `ST_Intersects` windows, including polygon holes. The runtime role can insert features and revisions and update only map head and proposal review fields. Ingestion digests, source names, source version, license and submitted quality are available through the API. Map versions preserve parent and operation references.
+The `geodata` schema contains separate datasets, ingestions, maps, versions, observations, proposals and feature sets. A feature stores its normalized JSON geometry and a generated PostGIS geometry with SRID 4326. The GiST index serves exact `ST_Intersects` windows, including polygon holes. The version comparison query shares its feature join and change classification across totals and paginated results. Exact geometry matches skip PostGIS topology and line-direction checks. The runtime role can insert features and revisions and update only map head and proposal review fields. Ingestion digests, source names, source version, license and submitted quality are available through the API. Map versions preserve parent and operation references.
 
 The current implementation uses bounded synchronous file ingestion and complete immutable map snapshots. Road direction and lane counts remain source attributes. Lane graph reconstruction, topology auditing beyond per-feature geometry, background ingestion, object storage and automatic source refresh are future work.
 
@@ -223,7 +223,7 @@ The runner creates its own cluster and limited app role in a temporary directory
 
 ## Diagnostics and limits
 
-Quality totals satisfy input = valid + duplicate + rejected for the counted batch. Duplicates count identical extra rows. Conflicts count as rejected. Repaired is a subset of valid. The issue list carries severity, code, message, correction and available ID or source ordinal. issue_count includes batch warnings and errors beyond the first 100. Some malformed documents fail before counting any records. Over-limit CSV parsing stops at 2,001 rows. Metrics include rule revision, metadata, elapsed milliseconds and, when Spark completes, version, partitions, category totals before the global position limit, parsing, validation and batch timings. Processing duration excludes database writes. Legacy reports can omit these fields.
+Quality totals satisfy input = valid + duplicate + rejected for the counted batch. Duplicates count identical extra rows. Conflicts count as rejected. Repaired is a subset of valid. The issue list carries severity, code, message, correction and available ID or source ordinal. issue_count includes batch warnings and errors beyond the first 100. Some malformed documents fail before counting any records. Over-limit CSV parsing stops at 2,001 rows. Metrics include rule revision, metadata, elapsed milliseconds and, when Spark completes, version, partitions, category totals before the global position limit, parsing time and a combined `pipeline_ms` for worker validation and batch assembly. Processing duration excludes database writes. Historical reports may contain separate `validation_ms` and `batch_ms` measurements.
 
 - 401 or 403 signals a missing session, incorrect private token, failed origin check or insufficient access. Keep credentials out of diagnostics.
 - 409 means review identity or head conflict. Refresh and validate the intended replacement again. For ambiguous network failures first retry the exact confirmation or look up the matching receipt in History.
@@ -254,3 +254,17 @@ Single local process measurements on Darwin arm64, Python 3.14, JDK 17, PySpark 
 | 2000 | 36925 | 122 | 218 | 1 / 156 / 60 | 122486784 / 153468928 |
 
 The DataFrame implementation used more time and memory here. It adds distributed category aggregation and deterministic typed processing. The bounded source, normalized transaction batch and stored review still consume driver memory. These results do not establish large-file throughput, end-to-end publication latency or concurrent service capacity.
+
+### Engineering branch comparison
+
+The same CSV generator, 2 partitions, PySpark 4.1.2, JDK 17 and Python 3.14 were used to compare `71d95ed` with the single-pass driver aggregation. Each local process ran a cold 10-row batch followed by 12 warm batches of each size. The small sample makes p95 and p99 equal to the maximum. Values are milliseconds.
+
+| Rows | p50 before | p50 after | p95 before | p95 after |
+| --- | ---: | ---: | ---: | ---: |
+| 10 | 136.967 | 98.678 | 234.465 | 156.951 |
+| 500 | 132.688 | 91.920 | 145.709 | 112.306 |
+| 2,000 | 147.124 | 131.602 | 176.973 | 149.119 |
+
+The first cold batch took 5.68 and 5.81 seconds. Cumulative Python driver peak RSS reached 155.37 and 156.47 MB. Driver ordering now uses a linear pass and O(n) bounded slots. Spark still orders rows within each feature-ID group to resolve duplicates. Regression checks cover matching category counts across partitions, source ordering, coordinate limits and empty observations.
+
+A disposable PostgreSQL 17 cluster compared two versions of 2,000 synthetic 50-vertex road lines with 20 property edits. Sixty timed store calls included connection setup and alternated requests with and without geometry. The p50, p95 and p99 changed from 110.143, 117.601 and 135.374 ms to 23.244, 26.238 and 29.565 ms. A separate `EXPLAIN (ANALYZE, BUFFERS)` run showed two feature hash joins and 1,980 line-direction checks per baseline query. The new plan used one feature hash join and skipped those checks on the unchanged lines. Both implementations visit each feature, and the optimized query keeps classified rows available until counts and the requested page are read. Test coverage includes reordered polygon rings, reversed lines, added and removed features, geometry selection and offsets beyond the result set. The road fixture favors snapshots with substantial unchanged geometry. [PostgreSQL CTE materialization](https://www.postgresql.org/docs/17/queries-with.html#QUERIES-WITH-CTE-MATERIALIZATION)

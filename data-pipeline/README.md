@@ -28,7 +28,9 @@ npm --prefix data-pipeline test
 
 The pilot stages OSM building geometry reconstructed from zoom-16 fragments. It estimates heights with screened lidar roof returns and nearby bare-earth cells. The inventory stage carries those values forward by stable OSM ID. It normalizes archive features within the buffered extent into the catalog tables. The source archive is treated as read-only. For the local web app, the base inventory preserves the bundled sources and road geometry. Selecting a normalized revision built from the same archive makes its validated heights available to the existing tile endpoint by stable building ID.
 
-Repeated staging with identical inputs returns the existing release. EPT downloads and LAZ conversion cache completed nodes. Failures surface as a nonzero exit and leave the selected revision available. Each release loads in one transaction, so rerunning an interrupted database write can start again from the cached inputs.
+Repeated staging with identical inputs returns the existing release and writes its manifest to the requested output directory. Extraction runs only when an eligible release needs fresh input. EPT downloads and LAZ conversion cache completed nodes. Failures surface as a nonzero exit and leave the selected revision available. Each release loads in one transaction, so rerunning an interrupted database write can start again from the cached inputs.
+
+In a disposable PostgreSQL 17 benchmark, restaging the same Ann Arbor archive into a clean output directory took 3.868 seconds on `71d95ed` and 0.140 seconds after checking the release before extraction. The earlier run wrote an 81.4 MB GDAL extraction. Both runs returned the same manifest with 109,142 normalized objects. Database checksums matched for buildings, roads and points of interest. A streaming COPY prototype was slower on the full archive, so first-time staging continues to use batched inserts.
 
 Fetch the City of Ann Arbor legal boundary as EPSG:4326 GeoJSON for the city-only coverage tabulation. The reporting script prints JSON, including the boundary checksum.
 

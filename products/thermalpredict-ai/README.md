@@ -52,26 +52,33 @@ First inference can take minutes while weights load.
 
 | Variable | Purpose |
 |----------|---------|
-| `THERMALGEN_CHECKPOINT` | Optional explicit path to `save_pretrained` (overrides everything below). |
+| `THERMALGEN_CHECKPOINT` | Optional explicit path to a `save_pretrained` directory or a supported notebook `.pt` checkpoint. |
 | *(auto)* | If unset, loads **`backend/ml/checkpoints/thermalgen_finetuned`** if present, else legacy `ML/checkpoints/...`, else the hub. |
 | `THERMALGEN_IGNORE_LOCAL_CHECKPOINT` | Set to **`1`** to always use the hub model and ignore local checkpoint folders. |
 | `THERMALGEN_MODEL_ID` | Hugging Face id when no env checkpoint and no usable local folder (default **`xjh19972/ThermalGen-L-2-concat`**). |
 | `THERMALGEN_DATASET_IDX` | Class / dataset index for conditioning (default **`7`**). |
 | `THERMALGEN_COLORMAP` | Demo PNG palette: **`inferno`** (default), `jet`, `turbo`, `magma`, `plasma`, `viridis`. |
 | `THERMALGEN_DEVICE` | `cpu`, `cuda`, or `mps`. |
+| `THERMALGEN_PT_ENSEMBLE` | Notebook checkpoints use compatible folds from the training summary by default. Set to `0` to use one checkpoint. |
 | `THERMALGEN_ROOT` | Path to `backend/ml/ThermalGen` if not default. |
 | `THERMALGEN_ODE_METHOD_MPS` | On Apple GPU, non–fixed-step ODE paths may be swapped for **`rk4`** (MPS float64 limits). |
 
-If MPS hits a float64 error, the server **retries once on CPU** after clearing the model cache.
+The first valid prediction loads the model. Later requests reuse the loaded model. If MPS hits a float64 error during prediction, the server retries once on CPU and subsequent predictions reuse the CPU runtime. Forcing an unavailable device returns HTTP 503. Load failures wait 30 seconds before retrying.
 
-**Fine-tuned weights:** With **`CFG["AUTO_EXPORT_DEMO_CHECKPOINT"] = True`** (default in the notebook), a full **Run All** runs Section 12 **`run_finetune_api()`** + **`save_pretrained`** into **`backend/ml/checkpoints/thermalgen_finetuned`**. **Restart the backend** so it reloads weights (log line `[thermalpredict] ThermalGen load source: ...`). Set the flag to **`False`** to skip that long step. **CV `fold_*.pt` files are not loaded by the API** — only this `save_pretrained` folder (or the hub).
+With `CFG["AUTO_EXPORT_DEMO_CHECKPOINT"] = True`, a full notebook run exports the fine-tuned model to `backend/ml/checkpoints/thermalgen_finetuned`. Set the flag to `False` to skip the export. Restart the backend when changing checkpoint files after loading a model. Use `GET /api/model-info` to check which model the next prediction will use or which runtime is already loaded.
 
 ## API (implemented)
 
-- **`GET /api/health`** → `{ "status": "ok" }`  
-- **`POST /api/predict`** → JSON with **`image`** (base64 RGB), optional **`metadata`**, optional **`ground_truth_thermal`** (base64). Response: **`thermal_image`** (base64 PNG, **RGB false-color**), **`psnr` / `ssim` / `lpips`** (numbers or `null` if no ground truth).
+- **`GET /api/health`** reports API liveness with `{ "status": "ok" }`.
+- **`GET /api/model-info`** reports `loaded`, `kind`, `device` and an artifact name or Hugging Face model ID.
+- **`POST /api/predict`** accepts `image` (base64 RGB), optional `metadata`, and optional `ground_truth_thermal` (base64). The response includes a colorized `thermal_image`, the grayscale `intensity_png`, raster metadata and optional `psnr`, `ssim` and `lpips` scores. Model load failures return HTTP 503 with `Retry-After`.
+- **`POST /api/evaluate`** accepts `predicted_image` and `ground_truth_image` as matching-size images encoded in base64. Use intensity images for meaningful comparisons. It computes reference metrics independently of ThermalGen. The LPIPS network is reused across evaluations, and per-request scores are cleared after each use. [TorchMetrics state lifecycle](https://lightning.ai/docs/torchmetrics/stable/user-guide/overview)
 
 See **`frontend/src/pages/ApiReference.tsx`** for example payloads.
+
+## Runtime verification
+
+On the engineering branch, a 192 × 128 RGB image and a local trained notebook checkpoint produced the same intensity PNG digest as `71d95ed` on CPU. On the same machine, one process per version measured warm CPU prediction p50 of 112 ms before and 117 ms after, with five timed predictions after the cold request. A reference comparison with local AlexNet weights measured warm evaluation p50 of 139 ms before and 10 ms after, with six timed evaluations after the cold request. PSNR, SSIM and LPIPS were identical. The optimized run on Apple Metal produced the same intensity digest, with warm prediction p50 of 11 ms and warm evaluation p50 of 6 ms. These samples check a single trained fold, cached weights and generated images.
 
 ## Frontend scripts
 

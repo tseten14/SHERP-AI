@@ -557,46 +557,44 @@ class PostgisStore:
     def compare(
         self, map_id, before_id, after_id, limit, offset, *, include_geometry=False
     ):
-        before_cte = """
+        feature_set = """
             SELECT feature_id, feature_type, geom, geometry, properties FROM geodata.features WHERE set_id = %s
         """
         with self.read() as conn:
             self._version(conn, map_id, before_id)
             self._version(conn, map_id, after_id)
+            geometry = ", coalesce(b.geometry,a.geometry) AS geometry" if include_geometry else ""
             query = f"""
-                SELECT coalesce(a.feature_id,b.feature_id) AS feature_id, coalesce(b.geometry,a.geometry) AS geometry,
-                CASE WHEN a.feature_id IS NULL THEN 'added'
-                     WHEN b.feature_id IS NULL THEN 'removed'
-                     WHEN a.feature_type <> b.feature_type OR a.properties <> b.properties
-                       OR GeometryType(a.geom) <> GeometryType(b.geom)
-                       OR NOT ST_Equals(a.geom,b.geom)
-                       OR (GeometryType(a.geom) IN ('LINESTRING','MULTILINESTRING')
-                           AND ARRAY(SELECT ST_AsBinary(ST_SimplifyPreserveTopology(d.geom,0))
-                                     FROM ST_Dump(a.geom) d ORDER BY 1)
-                            <> ARRAY(SELECT ST_AsBinary(ST_SimplifyPreserveTopology(d.geom,0))
-                                     FROM ST_Dump(b.geom) d ORDER BY 1))
-                     THEN 'modified' ELSE 'unchanged' END AS change_type
-                FROM ({before_cte}) a FULL JOIN ({before_cte}) b USING (feature_id)
+                WITH compared AS MATERIALIZED (
+                    SELECT coalesce(a.feature_id,b.feature_id) AS feature_id {geometry},
+                    CASE WHEN a.feature_id IS NULL THEN 'added'
+                         WHEN b.feature_id IS NULL THEN 'removed'
+                         WHEN a.feature_type <> b.feature_type OR a.properties <> b.properties THEN 'modified'
+                         WHEN a.geometry = b.geometry THEN 'unchanged'
+                         WHEN GeometryType(a.geom) <> GeometryType(b.geom)
+                           OR NOT ST_Equals(a.geom,b.geom)
+                           OR (GeometryType(a.geom) IN ('LINESTRING','MULTILINESTRING')
+                               AND ARRAY(SELECT ST_AsBinary(ST_SimplifyPreserveTopology(d.geom,0))
+                                         FROM ST_Dump(a.geom) d ORDER BY 1)
+                                <> ARRAY(SELECT ST_AsBinary(ST_SimplifyPreserveTopology(d.geom,0))
+                                         FROM ST_Dump(b.geom) d ORDER BY 1))
+                         THEN 'modified' ELSE 'unchanged' END AS change_type
+                    FROM ({feature_set}) a FULL JOIN ({feature_set}) b USING (feature_id)
+                ), totals AS (
+                    SELECT change_type, count(*) AS n FROM compared GROUP BY change_type
+                ), page AS (
+                    SELECT * FROM compared WHERE change_type <> 'unchanged'
+                    ORDER BY feature_id LIMIT %s OFFSET %s
+                )
+                SELECT coalesce((SELECT jsonb_object_agg(change_type, n) FROM totals), '{{}}') AS counts,
+                       coalesce((SELECT jsonb_agg(to_jsonb(page) ORDER BY feature_id) FROM page), '[]') AS items
             """
-            params = (before_id, after_id)
+            # Counts and page share one comparison. Exact geometry matches skip spatial work.
+            result = conn.execute(query, (before_id, after_id, limit, offset)).fetchone()
             counts = dict.fromkeys(("added", "removed", "modified", "unchanged"), 0)
-            for row in conn.execute(
-                f"SELECT change_type,count(*) AS n FROM ({query}) q GROUP BY change_type",
-                params,
-            ):
-                counts[row["change_type"]] = row["n"]
-            fields = (
-                "feature_id, change_type, geometry"
-                if include_geometry
-                else "feature_id, change_type"
-            )
-            items = conn.execute(
-                f"""SELECT {fields} FROM ({query}) q WHERE change_type <> 'unchanged'
-                ORDER BY feature_id LIMIT %s OFFSET %s""",
-                (*params, limit, offset),
-            ).fetchall()
+            counts.update(result["counts"])
             return dict(
-                items=items,
+                items=result["items"],
                 counts=counts,
                 total=sum(counts.values()) - counts["unchanged"],
                 limit=limit,

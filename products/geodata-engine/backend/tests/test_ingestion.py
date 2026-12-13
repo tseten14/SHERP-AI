@@ -152,6 +152,7 @@ def test_coordinate_budget_applies_across_spark_partitions(monkeypatch):
     ]
     result = process(make_request(*features))
     assert [feature.id for feature in result.features] == ["0", "1", "2"]
+    assert result.metrics["categories"] == {"valid": 4}
     assert [(issue["code"], issue["row"]) for issue in result.issues] == [
         ("position_limit", 4),
     ]
@@ -165,6 +166,8 @@ def test_dataframe_parity_and_partial_report():
     a, b = [process(request, partitions=n) for n in (1, 4)]
     assert a.features == b.features and a.source_rows == b.source_rows == [1]
     assert a.metrics["categories"] == b.metrics["categories"]
+    assert a.metrics["categories"]["duplicate_feature"] == 1997
+    assert a.metrics["categories"]["valid"] == 1
     assert a.issues == b.issues and len(a.issues) == 100
     assert a.issue_count == b.issue_count == 1999
     assert a.report()["rejected_count"] == 2 and a.duplicate_count == 1997

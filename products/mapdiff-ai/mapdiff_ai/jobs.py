@@ -44,6 +44,10 @@ class PredictionJobs:
             database.execute("""
                 CREATE INDEX IF NOT EXISTS mapdiff_jobs_status ON mapdiff_jobs (status, created_at)
             """)
+            database.execute("""
+                CREATE INDEX IF NOT EXISTS mapdiff_jobs_expiry ON mapdiff_jobs (updated_at)
+                WHERE status IN ('succeeded', 'failed')
+            """)
         self.thread.start()
 
     def _connect(self) -> sqlite3.Connection:
@@ -77,8 +81,10 @@ class PredictionJobs:
             ).fetchone()[0]
             if active >= MAX_ACTIVE_JOBS:
                 raise HTTPException(429, "MapDiff prediction queue is full")
+            # SQLite can otherwise favor the status index and visit every terminal job.
             database.execute(
-                "DELETE FROM mapdiff_jobs WHERE updated_at < ? AND status IN ('succeeded', 'failed')",
+                "DELETE FROM mapdiff_jobs INDEXED BY mapdiff_jobs_expiry "
+                "WHERE updated_at < ? AND status IN ('succeeded', 'failed')",
                 (timestamp - JOB_RETENTION_SECONDS,),
             )
             job_id = f"mapdiff-job-{uuid4().hex}"
@@ -100,19 +106,22 @@ class PredictionJobs:
 
     def _claim(self) -> sqlite3.Row | None:
         timestamp = time()
-        lease_token = uuid4().hex
         with closing(self._connect()) as database, database:
-            database.execute("BEGIN IMMEDIATE")
+            # An idle poll is a read. Recheck the candidate in the atomic update
+            # because another worker can claim it before this connection writes.
+            candidate = database.execute("""
+                SELECT job_id FROM mapdiff_jobs
+                WHERE status = 'queued' OR (status = 'running' AND lease_until < ?)
+                ORDER BY created_at, job_id LIMIT 1
+            """, (timestamp,)).fetchone()
+            if candidate is None:
+                return None
             return database.execute("""
                 UPDATE mapdiff_jobs
                 SET status = 'running', updated_at = ?, lease_until = ?, lease_token = ?
-                WHERE job_id = (
-                    SELECT job_id FROM mapdiff_jobs
-                    WHERE status = 'queued' OR (status = 'running' AND lease_until < ?)
-                    ORDER BY created_at, job_id LIMIT 1
-                )
+                WHERE job_id = ? AND (status = 'queued' OR (status = 'running' AND lease_until < ?))
                 RETURNING job_id, request_json, lease_token
-            """, (timestamp, timestamp + JOB_LEASE_SECONDS, lease_token, timestamp)).fetchone()
+            """, (timestamp, timestamp + JOB_LEASE_SECONDS, uuid4().hex, candidate["job_id"], timestamp)).fetchone()
 
     def _work(self) -> None:
         while not self.stop.is_set():

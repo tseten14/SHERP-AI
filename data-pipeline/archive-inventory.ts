@@ -114,7 +114,7 @@ async function extract(archive: string, path: string) {
     )
   )
     return;
-  const temporary = path + ".part";
+  const temporary = path + "." + process.pid + ".part";
   const [west, south, east, north] = extent;
   execFileSync(
     "ogr2ogr",
@@ -154,7 +154,6 @@ async function stageArchive(
   await mkdir(output, { recursive: true });
   const { hash, metadata } = await readArchive(archive);
   const path = join(output, hash.slice(0, 16) + "-osm.geojsonl");
-  await extract(archive, path);
   const revision = createHash("sha256")
     .update(JSON.stringify({ method, hash, heightRevision }))
     .digest("hex")
@@ -178,6 +177,8 @@ async function stageArchive(
             "Height revision must be a pilot derived from the same archive.",
           );
       }
+      // Existing releases and invalid height revisions need no new extraction.
+      await extract(archive, path);
       await tx`CREATE TEMP TABLE archive_fragments (layer text NOT NULL, id text NOT NULL, feature text NOT NULL) ON COMMIT DROP`;
       const reader = createInterface({
         input: createReadStream(path),
@@ -277,8 +278,9 @@ async function stageArchive(
       return manifest;
     });
     const file = join(output, "archive-inventory-manifest.json");
-    await writeFile(file + ".part", JSON.stringify(manifest, null, 2) + "\n");
-    await rename(file + ".part", file);
+    const temporary = file + "." + process.pid + ".part";
+    await writeFile(temporary, JSON.stringify(manifest, null, 2) + "\n");
+    await rename(temporary, file);
     return manifest;
   } finally {
     await sql.end();

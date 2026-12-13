@@ -6,6 +6,7 @@ import io
 import json
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from functools import partial
 from time import perf_counter
@@ -607,69 +608,60 @@ def _run_pipeline(context, rows, validator, processed, partitions):
     # Invalid rows cannot displace the first valid occurrence.
     first = fn.first("payload", ignorenulls=True).over(window)
     repeated = fn.col("payload").isNotNull() & (fn.count("payload").over(window) > 1)
-    frame = (
-        frame.withColumn(
-            "duplicate",
-            fn.when(
-                repeated,
-                fn.when(fn.col("payload") == first, "duplicate_feature").otherwise(
-                    "conflicting_feature_id"
-                ),
+    frame = frame.withColumn(
+        "duplicate",
+        fn.when(
+            repeated,
+            fn.when(fn.col("payload") == first, "duplicate_feature").otherwise(
+                "conflicting_feature_id"
             ),
-        )
-        .withColumn("payload", fn.when(fn.col("duplicate").isNull(), fn.col("payload")))
-        .persist()
-    )
-    try:
-        counts = (
-            frame.groupBy(
-                fn.coalesce("duplicate", "code", fn.lit("valid")).alias("category")
+        ),
+    ).withColumn("payload", fn.when(fn.col("duplicate").isNull(), fn.col("payload")))
+    # A submission has at most MAX_FEATURES rows. Restore source order by
+    # ordinal as results arrive and count categories during the existing batch pass.
+    ordered = [None] * len(rows)
+    for row in frame.toLocalIterator():
+        ordered[row.number - 1] = row
+
+    categories = Counter()
+    positions = 0
+    for row in ordered:
+        categories[row.duplicate or row.code or "valid"] += 1
+        positions += row.positions
+        code, message = row.code, row.message
+        if row.positions and positions > MAX_POSITIONS:
+            code, message = (
+                "position_limit",
+                "The source exceeds the coordinate limit.",
             )
-            .count()
-            .collect()
-        )
-        processed.metrics.update(
-            spark_version=context.version,
-            partitions=partitions,
-            categories={row.category: row["count"] for row in counts},
-            validation_ms=round((perf_counter() - start) * 1000),
-        )
-        processed.input_count = sum(processed.metrics["categories"].values())
-        order_start = perf_counter()
-        positions = 0
-        for row in frame.orderBy("number").toLocalIterator():
-            positions += row.positions
-            code, message = row.code, row.message
-            if row.positions and positions > MAX_POSITIONS:
-                code, message = (
-                    "position_limit",
-                    "The source exceeds the coordinate limit.",
-                )
-            elif row.duplicate:
-                code = row.duplicate
-                message = (
-                    "Identical feature skipped."
-                    if code == "duplicate_feature"
-                    else "This ID represents different features in the source."
-                )
-                processed.duplicate_count += int(code == "duplicate_feature")
-            elif row.payload:
-                processed.features.append(MapFeature.model_validate_json(row.payload))
-                processed.source_rows.append(row.number)
-                processed.repaired_count += int(code == "geometry_repaired")
-            if code:
-                processed.issue(
-                    code,
-                    message,
-                    row=row.number,
-                    feature_id=row.feature_id,
-                    severity="warning"
-                    if code in {"duplicate_feature", "geometry_repaired"}
-                    else "error",
-                )
-        processed.metrics["batch_ms"] = round((perf_counter() - order_start) * 1000)
-    finally:
-        frame.unpersist()
+        elif row.duplicate:
+            code = row.duplicate
+            message = (
+                "Identical feature skipped."
+                if code == "duplicate_feature"
+                else "This ID represents different features in the source."
+            )
+            processed.duplicate_count += int(code == "duplicate_feature")
+        elif row.payload:
+            processed.features.append(MapFeature.model_validate_json(row.payload))
+            processed.source_rows.append(row.number)
+            processed.repaired_count += int(code == "geometry_repaired")
+        if code:
+            processed.issue(
+                code,
+                message,
+                row=row.number,
+                feature_id=row.feature_id,
+                severity="warning"
+                if code in {"duplicate_feature", "geometry_repaired"}
+                else "error",
+            )
+    processed.metrics.update(
+        spark_version=context.version,
+        partitions=partitions,
+        categories=dict(categories),
+        pipeline_ms=round((perf_counter() - start) * 1000),
+    )
 
 
 def process(request, *, partitions=None, report_unavailable=False):

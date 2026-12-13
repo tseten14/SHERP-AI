@@ -464,10 +464,24 @@ def test_change_counts_and_direction(client):
     v1 = snapshot([a, b, c, a], [a, b], "removed")
     v2 = snapshot([b, a, c, b], [b, a], "added", v1)
     base = PREFIX + "/maps/changes"
-    result = client.get(
-        base + "/compare", params=dict(before_version_id=v1, after_version_id=v2)
+    versions = dict(before_version_id=v1, after_version_id=v2)
+    result = client.get(base + "/compare", params=versions).json()
+    counts = dict(added=1, removed=1, modified=1, unchanged=1)
+    assert result["counts"] == counts
+    assert result["items"] == [
+        dict(feature_id="added", change_type="added"),
+        dict(feature_id="line", change_type="modified"),
+        dict(feature_id="removed", change_type="removed"),
+    ]
+    paged = client.get(
+        base + "/compare", params=dict(versions, limit=1, offset=2, include_geometry="true"),
     ).json()
-    assert result["counts"] == dict(added=1, removed=1, modified=1, unchanged=1)
+    assert paged["counts"] == counts and paged["total"] == 3
+    assert paged["items"] == [
+        dict(feature_id="removed", change_type="removed", geometry=dict(type="Point", coordinates=[1, 1])),
+    ]
+    empty = client.get(base + "/compare", params=dict(versions, offset=3)).json()
+    assert empty["counts"] == counts and empty["total"] == 3 and empty["items"] == []
     assert (
         client.post(
             base + "/rollback", json=dict(version_id=v2, expected_version_id=v1)

@@ -11,13 +11,17 @@ from __future__ import annotations
 import base64
 import csv
 import io
+import logging
 import math
 import os
 import re
 import sys
 import threading
+from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
+from time import monotonic
 
 import torch
 import torch.nn as nn
@@ -79,15 +83,18 @@ THERMALGEN_ROOT = Path(os.environ.get("THERMALGEN_ROOT", _tg_default)).resolve()
 if str(THERMALGEN_ROOT) not in sys.path:
     sys.path.insert(0, str(THERMALGEN_ROOT))
 
-_model = None
-_device: str | None = None
+logger = logging.getLogger(__name__)
 _lock = threading.Lock()
+_lpips_lock = threading.Lock()
 _logged_hub_fallback_reason = False
+_retry_model_at = 0.0
+_force_cpu = False
 
 DATA_URL_RE = re.compile(r"^data:image/[^;]+;base64,", re.I)
 MAX_IMAGE_BYTES = 15_000_000
 MAX_BASE64_LENGTH = 4 * ((MAX_IMAGE_BYTES + 2) // 3)
 MAX_IMAGE_PIXELS = 16_000_000
+MODEL_RETRY_SECONDS = 30
 IMAGE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF")
 
 
@@ -109,6 +116,10 @@ def _strip_data_url(b64: str) -> str:
 
 class InvalidImage(ValueError):
     """Client input cannot be decoded or aligned."""
+
+
+class ModelUnavailable(RuntimeError):
+    """The ThermalGen checkpoint is temporarily unavailable."""
 
 
 def _decode_pil(b64: str) -> Image.Image:
@@ -333,8 +344,6 @@ def _resolve_pretrained_source() -> tuple[str, str]:
     return hub, "hub"
 
 
-_model_kind: str | None = None
-_pt_runtime = None
 _meta_scaler_cache: dict | None = None
 _lat_lng_norm_stats_cache: tuple[float, float, float, float] | None = None
 
@@ -757,41 +766,67 @@ def _load_notebook_pt_runtime(checkpoint_path: Path, device: str) -> _NotebookPT
     return _NotebookPTRuntime(members=members, meta_dim=meta_dim, emb_dim=emb_dim, device=device)
 
 
-def _get_model():
-    global _model, _device, _model_kind, _pt_runtime
+@dataclass(frozen=True)
+class _LoadedModel:
+    source: str
+    kind: str
+    device: str
+    network: nn.Module | None = None
+    notebook: _NotebookPTRuntime | None = None
+
+
+_model: _LoadedModel | None = None
+
+
+def _load_model(source: str, kind: str, device: str) -> _LoadedModel:
+    if device == "mps" and not torch.backends.mps.is_available():
+        raise RuntimeError("The requested MPS device is unavailable")
+    if device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("The requested CUDA device is unavailable")
+    if kind in ("local_pt", "env_pt"):
+        notebook = _load_notebook_pt_runtime(Path(source), device)
+        return _LoadedModel(source, kind, device, notebook=notebook)
+    from thermalgen_demo import ThermalGenSIT
+
+    network = ThermalGenSIT.from_pretrained(source).to(device).eval()
+    return _LoadedModel(source, kind, device, network=network)
+
+
+def _get_model(*, after_mps_error: _LoadedModel | None = None) -> _LoadedModel:
+    global _model, _retry_model_at, _force_cpu
     with _lock:
-        if _model is None:
-            _device = _pick_device()
+        # Replace only the failed runtime. Concurrent requests may have already loaded CPU.
+        if after_mps_error is not None and _model is after_mps_error:
+            _force_cpu = True
+            _model = None
+        if _model is not None:
+            return _model
+        if monotonic() < _retry_model_at:
+            raise ModelUnavailable
+        device = "cpu" if _force_cpu else _pick_device()
+        try:
             source, kind = _resolve_pretrained_source()
-            _model_kind = kind
-            if kind == "local":
-                print(f"[thermalpredict] Loading YOUR trained model from: {source}")
-            elif kind == "env":
-                print(f"[thermalpredict] Loading model from THERMALGEN_CHECKPOINT env: {source}")
-            elif kind in ("local_pt", "env_pt"):
-                print(f"[thermalpredict] Loading notebook checkpoint model from: {source}")
-            else:
-                print(f"[thermalpredict] No local trained model found — downloading from Hugging Face: {source}")
-                print("[thermalpredict] Run the notebook (thermalgen_end_to_end.ipynb) to train and save a local model.")
-            if kind in ("local_pt", "env_pt"):
-                _pt_runtime = _load_notebook_pt_runtime(Path(source), _device)
-                _model = _pt_runtime.members[0].model
-            else:
-                from thermalgen_demo import ThermalGenSIT
-                _model = ThermalGenSIT.from_pretrained(source).to(_device)
-                _model.eval()
-            print(f"[thermalpredict] Model ready on {_device} (source: {kind})")
-        return _model, _device
+            _model = _load_model(source, kind, device)
+        except Exception as exc:
+            _retry_model_at = monotonic() + MODEL_RETRY_SECONDS
+            logger.warning("ThermalGen model load failed on %s (%s)", device, type(exc).__name__)
+            raise ModelUnavailable from exc
+        _retry_model_at = 0.0
+        logger.info("ThermalGen model ready on %s (source: %s)", device, kind)
+        return _model
 
 
 def get_model_info() -> dict:
     """Return status information about the currently loaded model."""
+    model = _model
+    if model is not None:
+        return {"loaded": True, "source": model.source, "kind": model.kind, "device": model.device}
     source, kind = _resolve_pretrained_source()
     return {
-        "loaded": _model is not None,
+        "loaded": False,
         "source": source,
         "kind": kind,
-        "device": _device or _pick_device(),
+        "device": "cpu" if _force_cpu else _pick_device(),
     }
 
 
@@ -800,6 +835,13 @@ def _tensor_from_grayscale_pil(pil_l: Image.Image, size: tuple[int, int], device
     t = TF.pil_to_tensor(pil_l).float() / 255.0
     t = TF.resize(t, list(size), interpolation=InterpolationMode.BILINEAR, antialias=True)
     return t.unsqueeze(0).to(device)
+
+
+@lru_cache(maxsize=3)
+def _lpips_metric(device: str):
+    from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
+
+    return LearnedPerceptualImagePatchSimilarity(net_type="alex", normalize=True).to(device).eval()
 
 
 def _maybe_metrics(
@@ -813,7 +855,6 @@ def _maybe_metrics(
         raise InvalidImage(f"Reference must match the source image dimensions ({w} × {h} pixels).")
     gt_l = gt_rgb.convert("L")
     from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
-    from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 
     target = _tensor_from_grayscale_pil(gt_l, (h, w), device)
 
@@ -841,10 +882,16 @@ def _maybe_metrics(
 
     lpips_v = None
     if min(h, w) >= 64:
-        lpips_m = LearnedPerceptualImagePatchSimilarity(net_type="alex", normalize=True).to(device)
         rgb_pred = p.expand(-1, 3, -1, -1)
         rgb_target = target.expand(-1, 3, -1, -1)
-        lpips_v = float(lpips_m(rgb_pred, rgb_target))
+        # TorchMetrics accumulates state. Serialize use of the cached network
+        # and clear scores between requests.
+        with _lpips_lock, torch.no_grad():
+            metric = _lpips_metric(device)
+            try:
+                lpips_v = float(metric(rgb_pred, rgb_target))
+            finally:
+                metric.reset()
 
     return tuple(value if value is not None and math.isfinite(value) else None
                  for value in (psnr_v, ssim_v, lpips_v))
@@ -885,19 +932,20 @@ def _is_mps_float64_error(exc: BaseException) -> bool:
     return "float64" in msg and ("mps" in msg or "metal" in msg)
 
 
-def _predict_once(image_b64: str, ground_truth_thermal_b64: str | None, metadata: dict | None = None) -> dict:
-    model, device = _get_model()
-    pil_rgb = _decode_pil(image_b64)
+def _predict_once(
+    model: _LoadedModel, pil_rgb: Image.Image, ground_truth_thermal_b64: str | None, metadata: dict | None,
+) -> dict:
+    device = model.device
     rgb_chw, ow, oh, pad_x, pad_y, cw, ch = _letterbox_rgb_tensor(pil_rgb)
     rgb = rgb_chw.unsqueeze(0).to(device)
-    dataset_idx = int(os.environ.get("THERMALGEN_DATASET_IDX", "7"))
-    ds_t = torch.ones(1, dtype=torch.long, device=device) * dataset_idx
 
     with torch.no_grad():
-        if _model_kind in ("local_pt", "env_pt") and _pt_runtime is not None:
-            pred = _pt_runtime.predict(rgb, metadata=metadata)
+        if model.notebook is not None:
+            pred = model.notebook.predict(rgb, metadata=metadata)
         else:
-            pred = model(rgb, ds_t)
+            dataset_idx = int(os.environ.get("THERMALGEN_DATASET_IDX", "7"))
+            ds_t = torch.full((1,), dataset_idx, dtype=torch.long, device=device)
+            pred = model.network(rgb, ds_t)
             pred = pred * 0.5 + 0.5
             pred = torch.clamp(pred, 0, 1)
 
@@ -909,13 +957,14 @@ def _predict_once(image_b64: str, ground_truth_thermal_b64: str | None, metadata
     if cmap not in ("inferno", "jet", "turbo", "magma", "plasma", "viridis"):
         cmap = "inferno"
 
-    use_normalize = _model_kind in ("local_pt", "env_pt")
+    use_normalize = model.notebook is not None
+    cpu_prediction = pred[0].detach().cpu()
     buf = io.BytesIO()
-    thermal_pil = _grayscale_01_to_rgb_pil(pred[0].cpu(), cmap, normalize=use_normalize)
+    thermal_pil = _grayscale_01_to_rgb_pil(cpu_prediction, cmap, normalize=use_normalize)
     thermal_pil.save(buf, format="PNG")
     out_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
-    intensity = pred[0].detach().float().cpu().mean(dim=0).clamp(0, 1)
+    intensity = cpu_prediction.float().mean(dim=0).clamp(0, 1)
     raw_buf = io.BytesIO()
     Image.fromarray((intensity * 255).round().to(torch.uint8).numpy()).save(raw_buf, format="PNG")
     return {
@@ -925,7 +974,7 @@ def _predict_once(image_b64: str, ground_truth_thermal_b64: str | None, metadata
             "width": ow, "height": oh, "kind": "predicted", "units": "relative intensity",
             "grid_size": 256, "colormap": cmap,
             "display_stretch": "1st–99th percentile" if use_normalize else "fixed 0–1",
-            "model": Path(get_model_info()["source"]).name, "temperature_calibration": None,
+            "model": Path(model.source).name, "temperature_calibration": None,
         },
         "psnr": psnr_v,
         "ssim": ssim_v,
@@ -936,14 +985,12 @@ def _predict_once(image_b64: str, ground_truth_thermal_b64: str | None, metadata
 def predict_rgb_to_thermal(
     image_b64: str, ground_truth_thermal_b64: str | None = None, metadata: dict | None = None
 ) -> dict:
-    global _model, _device
+    pil_rgb = _decode_pil(image_b64)
+    model = _get_model()
     try:
-        return _predict_once(image_b64, ground_truth_thermal_b64, metadata=metadata)
+        return _predict_once(model, pil_rgb, ground_truth_thermal_b64, metadata)
     except RuntimeError as e:
-        if _device == "mps" and _is_mps_float64_error(e):
-            with _lock:
-                _model = None
-                _device = None
-            os.environ["THERMALGEN_DEVICE"] = "cpu"
-            return _predict_once(image_b64, ground_truth_thermal_b64, metadata=metadata)
+        if model.device == "mps" and _is_mps_float64_error(e):
+            cpu_model = _get_model(after_mps_error=model)
+            return _predict_once(cpu_model, pil_rgb, ground_truth_thermal_b64, metadata)
         raise

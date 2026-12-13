@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import os
-from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -11,35 +10,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from inference import MAX_BASE64_LENGTH, InvalidImage, evaluate_images, get_model_info, predict_rgb_to_thermal
+from inference import (
+    MAX_BASE64_LENGTH,
+    MODEL_RETRY_SECONDS,
+    InvalidImage,
+    ModelUnavailable,
+    evaluate_images,
+    get_model_info,
+    predict_rgb_to_thermal,
+)
 
 logger = logging.getLogger(__name__)
 MAX_IMAGE_FIELD_LENGTH = MAX_BASE64_LENGTH + 128  # Allow a standard image data URL prefix.
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    info = get_model_info()
-    if info["kind"] in ("local", "local_pt"):
-        print(f"\n{'='*60}")
-        print(f"  Trained model found: {info['source']}")
-        if info["kind"] == "local_pt":
-            print("  Format: notebook .pt checkpoint")
-        print(f"  Device: {info['device']}")
-        print(f"{'='*60}\n")
-    elif info["kind"] in ("env", "env_pt"):
-        print(f"\n  Model from THERMALGEN_CHECKPOINT: {info['source']}\n")
-    else:
-        print(f"\n{'='*60}")
-        print(f"  No trained model found — will download from Hugging Face")
-        print(f"  Run thermalgen_end_to_end.ipynb to train on your dataset.")
-        print(f"{'='*60}\n")
-    from inference import _get_model
-    _get_model()
-    yield
-
-
-app = FastAPI(title="GEO-Heat-AI API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="GEO-Heat-AI API", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -133,6 +118,12 @@ def predict_endpoint(body: PredictBody):
         return predict_rgb_to_thermal(body.image, body.ground_truth_thermal, metadata=body.metadata)
     except InvalidImage as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ModelUnavailable as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Thermal prediction model is unavailable. Try again shortly.",
+            headers={"Retry-After": str(MODEL_RETRY_SECONDS)},
+        ) from exc
     except Exception as exc:
         logger.exception("Thermal prediction failed")
         raise HTTPException(status_code=500, detail="Thermal prediction failed. Please try again.") from exc
