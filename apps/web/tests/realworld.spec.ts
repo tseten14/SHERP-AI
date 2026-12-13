@@ -892,14 +892,16 @@ test("a simulated pedestrian crosses the reserved route and the car resumes at 8
   await button("Calculate route").click({ timeout: 30000 });
   await page.getByLabel("Playback speed").selectOption("8");
   await button("Start route").click();
-  await button("Resume simulation").click();
-  // At 8× the guidance may be visible for a single HUD update. Check
-  // every animation frame so retry backoff cannot miss the crossing.
-  await page.waitForFunction(
-    () => document.querySelector(".rw-next")?.textContent?.includes("Yielding"),
-    undefined,
-    { polling: "raf", timeout: 10000 },
-  );
+  // At 8× the entire yield can occur before Playwright returns from click().
+  // Start polling before resuming so even a single guidance frame counts.
+  await Promise.all([
+    page.waitForFunction(
+      () => document.querySelector(".rw-next")?.textContent?.includes("Yielding"),
+      undefined,
+      { polling: "raf", timeout: 20_000 },
+    ),
+    button("Resume simulation").click(),
+  ]);
   await expect(page.locator(".rw-next")).toContainText("Destination reached", {
     timeout: 18000,
   });
