@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import VenueMap from "@/components/VenueMap";
 import VenueCard from "@/components/VenueCard";
 import EntranceDetail from "@/components/EntranceDetail";
@@ -28,48 +28,51 @@ const VenuesPage = () => {
   const activeVenue = MOCK_VENUES.find((v) => v.id === selectedVenueId) ?? MOCK_VENUES[0];
   const hasDataFile = !!activeVenue.dataFile;
 
-  const handleVenueSelect = (venueId: string) => {
-    setSelectedVenueId(venueId);
+  const [revision, reload] = useState(0);
+  const [query, setQuery] = useState("");
+  const counts = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const { stationName } of cityEntrances) {
+      totals.set(stationName, (totals.get(stationName) ?? 0) + 1);
+    }
+    return [...totals];
+  }, [cityEntrances]);
+  const matches = counts.filter(([name]) => name.toLowerCase().includes(query.trim().toLowerCase()));
+
+  function handleVenueSelect(id: string) {
+    if (id === selectedVenueId) return;
+    setSelectedVenueId(id);
     setSelectedEntrance(null);
     setCityEntrances([]);
     setExtraLayers([]);
-    setCityError(null);
-  };
+    setQuery("");
+  }
 
-  const loadCityData = async () => {
-    if (!activeVenue.dataFile || !activeVenue.sourceLabel) return;
-    setCityLoading(true);
-    setCityError(null);
-    try {
-      const entrances = await loadTransitData(activeVenue.dataFile, activeVenue.sourceLabel);
-      setCityEntrances(entrances);
-
-      // Load extra data files (e.g. Metra for Chicago)
-      if (activeVenue.extraDataFiles) {
-        const extras = await Promise.all(
-          activeVenue.extraDataFiles.map(async (extra) => {
-            const data = await loadTransitData(extra.file, extra.label);
-            return { entrances: data, color: extra.color, label: extra.label };
-          })
-        );
-        setExtraLayers(extras);
-      } else {
-        setExtraLayers([]);
-      }
-    } catch (e) {
-      setCityError(e instanceof Error ? e.message : "Failed to load data");
-      setCityEntrances([]);
-      setExtraLayers([]);
-    } finally {
-      setCityLoading(false);
-    }
-  };
-
-  // Auto-load transit data when a venue with a data file is selected
   useEffect(() => {
-    if (!activeVenue.dataFile) return;
-    if (cityEntrances.length === 0 && !cityLoading) loadCityData();
-  }, [selectedVenueId]);
+    const { dataFile, sourceLabel, extraDataFiles = [] } = activeVenue;
+    setCityError(null);
+    setCityLoading(!!dataFile && !!sourceLabel);
+    if (!dataFile || !sourceLabel) return;
+    // Publish one coherent set of layers even when users quickly switch cities.
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.all([
+      loadTransitData(dataFile, sourceLabel, signal),
+      Promise.all(extraDataFiles.map(async extra => ({
+        entrances: await loadTransitData(extra.file, extra.label, signal),
+        color: extra.color, label: extra.label,
+      }))),
+    ]).then(([primary, extra]) => {
+      if (signal.aborted) return;
+      setCityEntrances(primary);
+      setExtraLayers(extra);
+    }).catch(error => {
+      if (!signal.aborted) setCityError(error instanceof Error ? error.message : "Could not load entrances");
+    }).finally(() => {
+      if (!signal.aborted) setCityLoading(false);
+    });
+    return () => controller.abort();
+  }, [activeVenue, revision]);
 
   // Prefetch entrance totals for city cards (same sources as the map)
   useEffect(() => {
@@ -121,7 +124,11 @@ const VenuesPage = () => {
               <h3 className="text-xs font-mono text-muted-foreground uppercase tracking-wider mb-3">
                 Select City
               </h3>
-              <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+              <select aria-label="City" className="w-full rounded border border-border bg-card p-2 lg:hidden"
+                value={selectedVenueId} onChange={event => handleVenueSelect(event.target.value)}>
+                {MOCK_VENUES.map(venue => <option key={venue.id} value={venue.id}>{venue.name}</option>)}
+              </select>
+              <div className="hidden max-h-[600px] overflow-y-auto pr-1 lg:block">
                 {MOCK_VENUES.map((venue) => (
                   <VenueCard
                     key={venue.id}
@@ -177,7 +184,7 @@ const VenuesPage = () => {
                   <>
                     <button
                       type="button"
-                      onClick={loadCityData}
+                      onClick={() => reload(value => value + 1)}
                       disabled={cityLoading}
                       className="w-full px-3 py-2 text-xs font-mono rounded border border-primary/50 bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 flex items-center justify-center gap-1.5"
                       style={{
@@ -194,13 +201,14 @@ const VenuesPage = () => {
                     )}
                     {cityEntrances.length > 0 && (
                       <div className="space-y-1.5 max-h-52 overflow-y-auto">
-                        <p className="text-xs text-muted-foreground">
-                          {cityEntrances.length} entrance point(s) — unique stations:{" "}
-                          {[...new Set(cityEntrances.map((e) => e.stationName))].length}
+                        <input type="search" aria-label="Find station" placeholder="Find station"
+                          className="w-full rounded border border-border bg-card p-2 text-sm" value={query}
+                          onChange={event => setQuery(event.target.value)} />
+                        <p className="text-xs text-muted-foreground" role="status">
+                          {matches.length} of {counts.length} stations · {cityEntrances.length} entrances
                         </p>
                         <ul className="text-xs font-mono space-y-1">
-                          {[...new Set(cityEntrances.map((e) => e.stationName))].slice(0, 25).map((name) => {
-                            const count = cityEntrances.filter((e) => e.stationName === name).length;
+                          {matches.slice(0, 25).map(([name, count]) => {
                             return (
                               <li key={name} className="flex justify-between py-0.5 border-b border-border/50 last:border-0">
                                 <span className="text-foreground truncate">{name}</span>
@@ -209,8 +217,8 @@ const VenuesPage = () => {
                             );
                           })}
                         </ul>
-                        {[...new Set(cityEntrances.map((e) => e.stationName))].length > 25 && (
-                          <p className="text-xs text-muted-foreground">+ more stations on map</p>
+                        {matches.length > 25 && (
+                          <p className="text-xs text-muted-foreground">Showing 25 matches. Refine the search for more.</p>
                         )}
                       </div>
                     )}

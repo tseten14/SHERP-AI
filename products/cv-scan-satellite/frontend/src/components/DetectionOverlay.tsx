@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import type { Detection, DetectionResult } from "@/types/detection";
 
@@ -45,7 +45,12 @@ const DetectionOverlay = ({
           ? "sam3"
           : "smp";
 
-  const filteredDetections = result.detections;
+  const [threshold, setThreshold] = useState(0);
+  const filteredDetections = useMemo(
+    () => threshold === 0 ? result.detections :
+      result.detections.filter(d => d.confidence >= threshold / 100),
+    [result.detections, threshold],
+  );
   const selected = filteredDetections.find(det => det.id === activeTooltip);
 
   const LABEL_COLORS: Record<string, string> = {
@@ -101,7 +106,7 @@ const DetectionOverlay = ({
   };
 
   return (
-    <div className="flex h-full min-h-[24rem] flex-col">
+    <div className="flex h-full min-h-[32rem] flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
         <h2 className="text-sm font-semibold">Image inspection</h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -176,6 +181,22 @@ const DetectionOverlay = ({
       </div>
 
 
+      {result.detections.length > 0 && (
+        <div className="border-b border-border px-4 py-2 text-xs">
+          <label className="flex items-center gap-3">
+            Min. score
+            <input type="range" min={0} max={100} step={5}
+              aria-label="Minimum model score" aria-valuetext={threshold + "%"}
+              className="min-w-0 flex-1 accent-primary" value={threshold}
+              onChange={event => { setThreshold(Number(event.target.value)); setActiveTooltip(null); }} />
+            <span className="w-10 text-right font-mono">{threshold}%</span>
+          </label>
+          <p className="mt-1 text-muted-foreground" role="status">
+            {filteredDetections.length} of {result.detections.length} shown
+            {satelliteMode && " · Exports include all results"}
+          </p>
+        </div>
+      )}
       {/* Image with overlays - SVG viewBox matches image so polygons stay within bounds */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-background">
         <div className="relative h-full w-full">
@@ -264,7 +285,7 @@ const DetectionOverlay = ({
                 </button>
               ) : null}
             </div>
-          ) : null
+          ) : <p className="text-sm text-muted-foreground">No buildings detected. Try a closer image.</p>
         ) : filteredDetections.length > 0 ? (
           <>
           <p className="mb-2 text-xs font-semibold text-muted-foreground">Select a detection to inspect its model score</p>
@@ -292,7 +313,7 @@ const DetectionOverlay = ({
             ))}
           </div>
           </>
-        ) : <p className="text-sm text-muted-foreground">No detections returned.</p>}
+        ) : <p className="text-sm text-muted-foreground">{threshold ? "Lower the minimum score to see results." : "No detections returned."}</p>}
       </div>
     </div>
   );

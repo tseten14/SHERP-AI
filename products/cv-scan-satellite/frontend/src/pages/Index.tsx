@@ -382,7 +382,7 @@ const Index = () => {
         </div>
 
         {showAnalysisPanel && (
-        <div className="relative z-20 flex min-h-0 w-full min-w-0 shrink-0 flex-col bg-card md:w-[clamp(300px,36%,520px)] md:overflow-hidden">
+        <div className="relative z-20 flex min-h-0 w-full min-w-0 shrink-0 flex-col bg-card max-md:max-h-[48dvh] md:w-[clamp(300px,36%,520px)] md:overflow-hidden">
           <div className="shrink-0 border-b border-border px-4 py-2.5">
             <h2 className="text-sm font-semibold text-foreground">
               Detection results
@@ -413,7 +413,7 @@ const Index = () => {
                   alt="Uploaded image for analysis"
                   className="max-h-64 rounded-[var(--radius)] border border-border/70 bg-background/20 object-contain shadow-[0_14px_30px_-22px_rgba(0,0,0,0.75)]"
                 />
-                <p className="font-mono text-sm text-destructive">{statusMessage}</p>
+                <p role="alert" className="text-sm text-destructive">{statusMessage}</p>
                 <div className="flex gap-3">
                   <button
                     type="button"

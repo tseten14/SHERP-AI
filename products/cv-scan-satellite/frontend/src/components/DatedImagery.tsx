@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import L from "leaflet";
 import { fetchDatedTile, FIRST_MODIS_DATE, MODIS_PRODUCT_URL, utcDate, validComparisonDates } from "@/lib/datedImagery";
 
@@ -41,6 +41,8 @@ class CompositeLayer extends L.GridLayer {
 }
 
 export function DatedImagery({ map }: { map: L.Map }) {
+  const imagery = useRef<CompositeLayer | null>(null);
+  const [opacity, setOpacity] = useState(100);
   const [before, setBefore] = useState(() => utcDate(8));
   const [after, setAfter] = useState(() => utcDate(1));
   const [active, setActive] = useState<"before" | "after">("before");
@@ -71,6 +73,7 @@ export function DatedImagery({ map }: { map: L.Map }) {
     setCoverage("Loading dated imagery…");
     const tiles = new WeakMap<HTMLElement, AbortController>();
     const layer = new CompositeLayer(date, tiles);
+    imagery.current = layer;
     const report = () => {
       const container = layer.getContainer();
       if (!container) return;
@@ -89,8 +92,11 @@ export function DatedImagery({ map }: { map: L.Map }) {
     layer.on("loading", () => setCoverage("Loading dated imagery…"));
     layer.addTo(map);
     map.on("moveend", report);
-    return () => { map.off("moveend", report); layer.remove(); layer.off(); };
+    return () => { imagery.current = null; map.off("moveend", report); layer.remove(); layer.off(); };
   }, [map, date, valid]);
+
+  // Opacity changes reuse decoded tiles, avoiding a new request per slider step.
+  useEffect(() => { imagery.current?.setOpacity(opacity / 100); }, [opacity, date, valid, map]);
 
   return <section aria-label="Imagery comparison" className="space-y-2 border-t border-border pt-2 text-xs">
     <div className="flex flex-wrap items-end gap-2">
@@ -107,6 +113,12 @@ export function DatedImagery({ map }: { map: L.Map }) {
         </button>)}
       </div>
     </div>
+    <label className="flex items-center gap-2">
+      Imagery opacity
+      <input type="range" className="w-32 accent-primary" value={opacity} disabled={!valid}
+        min="0" max="100" step="5" onChange={event => setOpacity(Number(event.target.value))} />
+      <span className="font-mono">{opacity}%</span>
+    </label>
     <p><a href={MODIS_PRODUCT_URL} className="underline">NASA GIBS · Terra MODIS true color</a> · Daily composite · 250 m display pixels at the equator. Building footprints are below this scale.</p>
     <p role="status">{valid ? `${date} · ${status.date === date ? status.message : "Loading dated imagery…"}` : "Choose two valid dates with Before earlier than After."}</p>
   </section>;

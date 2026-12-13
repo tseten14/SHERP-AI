@@ -384,7 +384,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
       {/* Header bar */}
       <div className="absolute top-0 left-0 right-0 z-[1000] flex flex-col gap-1.5 border-b border-border/80 bg-card/95 px-2 py-2 sm:px-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.26em] text-primary">
+          <span className="hidden text-sm font-semibold text-foreground sm:block">
             {activeView === "streetview" && selectedPin
               ? "Street View"
               : activeView === "satellite"
@@ -392,11 +392,11 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
               : activeView === "compare" ? "Imagery comparison" : "Spatial selection"}
           </span>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:ml-auto">
             <div className="flex rounded-lg border border-border/70 overflow-hidden bg-background/20">
               <button
                 type="button"
-                onClick={() => setActiveView("map")}
+                onClick={() => setActiveView("map")} aria-pressed={activeView === "map"}
                 className={`flex items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] tracking-wide transition-colors ${
                   activeView === "map"
                     ? "bg-primary/20 text-primary"
@@ -412,7 +412,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
               </button>
               <button
                 type="button"
-                onClick={() => setActiveView("satellite")}
+                onClick={() => setActiveView("satellite")} aria-pressed={activeView === "satellite"}
                 className={`flex items-center gap-1.5 border-l border-border/70 px-3 py-1.5 font-mono text-[10px] tracking-wide transition-colors ${
                   activeView === "satellite"
                     ? "bg-primary/20 text-primary"
@@ -425,7 +425,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
               {selectedPin && (
                 <button
                   type="button"
-                  onClick={() => setActiveView("streetview")}
+                  onClick={() => setActiveView("streetview")} aria-pressed={activeView === "streetview"}
                   className={`flex items-center gap-1.5 border-l border-border/70 px-3 py-1.5 font-mono text-[10px] tracking-wide transition-colors ${
                     activeView === "streetview"
                       ? "bg-primary/20 text-primary"

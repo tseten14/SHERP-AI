@@ -38,9 +38,10 @@ function parseCSVLine(line: string): string[] {
  */
 export async function loadTransitData(
   filename: string,
-  sourceLabel: string
+  sourceLabel: string,
+  signal?: AbortSignal,
 ): Promise<TransitEntrance[]> {
-  const res = await fetch(`${import.meta.env.BASE_URL}data/entrances/${filename}`);
+  const res = await fetch(`${import.meta.env.BASE_URL}data/entrances/${filename}`, { signal });
   if (!res.ok)
     throw new Error(`Failed to load ${filename}: ${res.status}`);
   const text = await res.text();
