@@ -152,13 +152,14 @@ def test_coordinate_budget_applies_across_spark_partitions(monkeypatch):
     ]
     result = process(make_request(*features))
     assert [feature.id for feature in result.features] == ["0", "1", "2"]
-    assert result.metrics["categories"] == {"valid": 4}
+    assert result.metrics["categories"] == {"valid": 3, "position_limit": 1}
+    assert result.metrics["profile"]["bounds"] == [0, 0, 2, 0]
     assert [(issue["code"], issue["row"]) for issue in result.issues] == [
         ("position_limit", 4),
     ]
 
 
-def test_dataframe_parity_and_partial_report():
+def test_partition_parity_and_partial_report():
     good = item("001", {"type": "Point", "coordinates": [-83, 42]})
     request = make_request(
         *([good] * 1998), item("", good["geometry"]), item("bad", None)
@@ -172,6 +173,42 @@ def test_dataframe_parity_and_partial_report():
     assert a.issue_count == b.issue_count == 1999
     assert a.report()["rejected_count"] == 2 and a.duplicate_count == 1997
     assert a.error_count == 2
+    assert [issue["row"] for issue in a.issues if issue["severity"] == "error"] == [
+        1999,
+        2000,
+    ]
+
+
+def test_partition_routing_uses_the_first_valid_normalized_id_and_exact_attributes():
+    point = {"type": "Point", "coordinates": [-83, 42]}
+    fallback = item("ignored", point, a=True, b="test")
+    del fallback["id"]
+    fallback["properties"]["id"] = " 1 "
+    request = make_request(
+        item(1, None),
+        item("001", point),
+        fallback,
+        item("two", {"type": "LineString", "coordinates": [[1, 1], [2, 2]]}),
+        item(1, point, b="test", a=True),
+        item("1", point, b="test", a=1),
+        item([], point),
+    )
+    a, b = [process(request, partitions=n) for n in (1, 4)]
+    assert a.metrics["partitions"] == 1 and b.metrics["partitions"] > 1
+    assert a.issues == b.issues
+    assert a.source_rows == b.source_rows == [2, 3, 4]
+    assert [r.id for r in b.features] == ["001", "1", "two"]
+    assert [(i["row"], i["code"]) for i in b.issues] == [
+        (1, "missing_coordinates"),
+        (5, "duplicate_feature"),
+        (6, "conflicting_feature_id"),
+        (7, "missing_feature_id"),
+    ]
+    assert "row 3" in b.issues[1]["message"]
+    assert a.metrics["profile"] == b.metrics["profile"]
+    assert b.metrics["profile"]["geometry_counts"] == {"Point": 2, "LineString": 1}
+    assert b.metrics["profile"]["bounds"] == [-83, 1, 2, 42]
+    assert b.metrics["profile"]["feature_types"] == {"test_feature": 3}
 
 
 def test_csv_row_failures_are_local():

@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/site";
 export const metadata = pageMetadata(
   "/tools/geodata-engine",
   "GeoData Engine",
-  "Ingest, validate and version geospatial datasets.",
+  "Check CSV and GeoJSON files for invalid locations and duplicate IDs, then publish a map or save survey observations.",
   { noIndex: true },
 );
 

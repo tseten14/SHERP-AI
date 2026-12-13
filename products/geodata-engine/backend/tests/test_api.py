@@ -401,6 +401,10 @@ def test_review_recovery(client, monkeypatch):
     with ThreadPoolExecutor(2) as pool:
         first, second = pool.map(lambda _: client.post(url, json=body).json(), range(2))
     assert first == second and first["version_id"]
+    metrics = first["quality"]["metrics"]
+    assert metrics["validation_id"] == result["id"]
+    assert metrics["profile"] == result["quality"]["metrics"]["profile"]
+    assert metrics["load_ms"] >= 0
     restarted = TestClient(
         create_app(
             PostgisStore(os.environ["SHERPAI_GEODATA_TEST_DATABASE_URL"]),
@@ -423,6 +427,24 @@ def test_review_recovery(client, monkeypatch):
         dict(payload, expected_version_id=first["version_id"], description="different"),
     )
     assert client.post(url, json=body).status_code == 409
+
+
+def test_bulk_load_round_trip(client):
+    features = [feature(f"{i:05}", -83, 42) for i in range(2000)]
+    features[-1]["properties"]["description"] = "A\tB\nCafé \\N"
+    payload = request("bulk", features, map_id="bulk-map")
+    report, url, body = review(client, payload)
+    assert len(report["preview"]) == 25
+    assert report["quality"]["metrics"]["profile"]["feature_types"] == {
+        "crosswalk": 2000
+    }
+    assert client.post(url, json=body).json()["status"] == "completed"
+    snapshot = client.get(PREFIX + "/maps/bulk-map/snapshot").json()["features"]
+    assert len(snapshot) == 2000
+    assert (
+        snapshot[-1]["properties"]["description"]
+        == features[-1]["properties"]["description"]
+    )
 
 
 def test_observation_review(client):
@@ -474,11 +496,16 @@ def test_change_counts_and_direction(client):
         dict(feature_id="removed", change_type="removed"),
     ]
     paged = client.get(
-        base + "/compare", params=dict(versions, limit=1, offset=2, include_geometry="true"),
+        base + "/compare",
+        params=dict(versions, limit=1, offset=2, include_geometry="true"),
     ).json()
     assert paged["counts"] == counts and paged["total"] == 3
     assert paged["items"] == [
-        dict(feature_id="removed", change_type="removed", geometry=dict(type="Point", coordinates=[1, 1])),
+        dict(
+            feature_id="removed",
+            change_type="removed",
+            geometry=dict(type="Point", coordinates=[1, 1]),
+        ),
     ]
     empty = client.get(base + "/compare", params=dict(versions, offset=3)).json()
     assert empty["counts"] == counts and empty["total"] == 3 and empty["items"] == []

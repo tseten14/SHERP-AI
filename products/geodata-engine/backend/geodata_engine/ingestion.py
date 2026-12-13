@@ -9,6 +9,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import partial
+from itertools import chain
 from time import perf_counter
 from typing import Annotated, Literal
 
@@ -153,6 +154,12 @@ class Processed:
         self.issue_count += 1
         if severity == "error":
             self.error_count += 1
+            # A long run of duplicates must not hide the row blocking the import.
+            if len(self.issues) == MAX_ISSUES:
+                for index in range(MAX_ISSUES - 1, -1, -1):
+                    if self.issues[index]["severity"] == "warning":
+                        self.issues.pop(index)
+                        break
         if len(self.issues) < MAX_ISSUES:
             self.issues.append(
                 {
@@ -164,6 +171,11 @@ class Processed:
                         "coverage_mismatch": "Check the CRS and declared survey bounds.",
                         "incomplete_provenance": "Add the provider URL and license if known.",
                         "geometry_repaired": "Check the corrected shape against the original.",
+                        "invalid_coordinates": "Check longitude first (−180 to 180), then latitude (−90 to 90), or specify the projected CRS for x and y.",
+                        "invalid_csv_row": "Match the number of fields in the header and quote text containing commas.",
+                        "invalid_geometry": "Check for intersecting edges. For polygons, try the repair option and inspect the result.",
+                        "position_limit": "Simplify the shapes or split the source into smaller datasets.",
+                        "missing_feature_id": "Give each feature a stable, nonempty ID.",
                     }.get(code, "Check this source record and validate again."),
                     "row": row,
                     "feature_id": feature_id,
@@ -460,6 +472,23 @@ def normalize_geometry(
     return result, geometry.bounds, original_error
 
 
+def _source_id(row, source_format):
+    if source_format == "csv":
+        raw = row[0].get("id")
+    elif isinstance(row, dict):
+        properties = row.get("properties")
+        raw = row.get(
+            "id", properties.get("id") if isinstance(properties, dict) else None
+        )
+    else:
+        return None
+    if type(raw) is int:
+        raw = str(raw)
+    if isinstance(raw, str) and 0 < len(raw.strip()) <= 128:
+        return raw.strip()
+    return None
+
+
 def _draft(row, source_format):
     if source_format == "csv":
         fields, (x_field, y_field) = row
@@ -475,7 +504,6 @@ def _draft(row, source_format):
                 "invalid_coordinates", "The CSV coordinates must be numeric."
             ) from error
         return (
-            fields["id"],
             fields["feature_type"],
             {"type": "Point", "coordinates": coordinates},
             {key: value for key, value in fields.items() if key not in CSV_FIELDS},
@@ -488,7 +516,6 @@ def _draft(row, source_format):
             "missing_attributes", "Provide a properties object containing feature_type."
         )
     return (
-        row.get("id", properties.get("id")),
         properties.get("feature_type"),
         row.get("geometry"),
         {
@@ -506,27 +533,32 @@ class _RowResult:
     feature_id: str | None
     feature: MapFeature | None = None
     issue: tuple[str, str] | None = None
+    bounds: tuple[float, float, float, float] | None = None
 
 
-def _validate_partition(rows, source_format, source_crs, repair, coverage):
+def _canonical(feature):
+    return json.dumps(
+        feature.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
+    )
+
+
+def _validate_partition(buckets, source_format, source_crs, repair, coverage):
     projector = (
         Transformer.from_crs(source_crs, CRS84, always_xy=True)
         if source_crs != CRS84
         else None
     )
-    for number, row in rows:
+    first = {}
+    for number, feature_id, row in chain.from_iterable(buckets):
         remaining = [MAX_POSITIONS]
-        feature_id = None
+        bbox = None
         try:
-            raw_id, feature_type, document, properties = _draft(row, source_format)
-            if type(raw_id) is int:
-                raw_id = str(raw_id)
-            if not isinstance(raw_id, str) or not 0 < len(raw_id.strip()) <= 128:
+            feature_type, document, properties = _draft(row, source_format)
+            if feature_id is None:
                 raise InputError(
                     "missing_feature_id",
                     "Provide a stable feature ID up to 128 characters.",
                 )
-            feature_id = raw_id.strip()
             if document is None:
                 raise InputError(
                     "missing_coordinates", "Provide geometry for every feature."
@@ -562,6 +594,26 @@ def _validate_partition(rows, source_format, source_crs, repair, coverage):
                 if repaired
                 else None
             )
+            # Only serialize for a repeat. Comparing typed objects directly would
+            # treat JSON true and 1 as the same attribute.
+            if feature_id in first:
+                original_row, original = first[feature_id]
+                if isinstance(original, MapFeature):
+                    original = _canonical(original)
+                    first[feature_id] = (original_row, original)
+                if _canonical(feature) == original:
+                    issue = (
+                        "duplicate_feature",
+                        f"Identical to row {original_row}. Skipped.",
+                    )
+                else:
+                    issue = (
+                        "conflicting_feature_id",
+                        f"This ID differs from row {original_row}.",
+                    )
+                feature = None
+            else:
+                first[feature_id] = (number, feature)
         except InputError as error:
             feature = None
             issue = (error.code, str(error))
@@ -572,80 +624,72 @@ def _validate_partition(rows, source_format, source_crs, repair, coverage):
                 "Feature ID, type or properties do not meet the MapFeature contract.",
             )
         yield _RowResult(
-            number, MAX_POSITIONS - remaining[0], feature_id, feature, issue
+            number, MAX_POSITIONS - remaining[0], feature_id, feature, issue, bbox
         )
 
 
-def _columns(results):
-    for row in results:
-        yield (
-            row.number,
-            row.positions,
-            row.feature_id,
-            json.dumps(row.feature.model_dump(mode="json"), sort_keys=True)
-            if row.feature
-            else None,
-            *(row.issue or (None, None)),
+def _buckets(rows, source_format, partitions):
+    """Route each ID once, before sending the bounded upload to Spark.
+
+    The source is already in memory. Round-robin distinct IDs across tasks,
+    keeping repeats in source order without shuffling normalized geometry.
+    """
+    buckets = [[] for _ in range(partitions)]
+    routes = {}
+    for number, row in enumerate(rows, 1):
+        feature_id = _source_id(row, source_format)
+        index = (
+            number % partitions
+            if feature_id is None
+            else routes.setdefault(feature_id, len(routes) % partitions)
         )
+        buckets[index].append((number, feature_id, row))
+    return [bucket for bucket in buckets if bucket] or [[]]
 
 
-def _run_pipeline(context, rows, validator, processed, partitions):
-    from pyspark.sql import SparkSession, Window
-    from pyspark.sql import functions as fn
-
+def _run_pipeline(context, rows, validator, processed, partitions, source_format):
     start = perf_counter()
-    partitions = partitions or context.defaultParallelism
-    session = SparkSession.builder.getOrCreate()
-    session.conf.set("spark.sql.shuffle.partitions", str(partitions))
-    raw = context.parallelize(list(enumerate(rows, 1)), partitions).mapPartitions(
-        validator
-    )
-    frame = session.createDataFrame(
-        raw.mapPartitions(_columns),
-        "number int, positions int, feature_id string, payload string, code string, message string",
-    )
-    window = Window.partitionBy("feature_id").orderBy("number")
-    # Invalid rows cannot displace the first valid occurrence.
-    first = fn.first("payload", ignorenulls=True).over(window)
-    repeated = fn.col("payload").isNotNull() & (fn.count("payload").over(window) > 1)
-    frame = frame.withColumn(
-        "duplicate",
-        fn.when(
-            repeated,
-            fn.when(fn.col("payload") == first, "duplicate_feature").otherwise(
-                "conflicting_feature_id"
-            ),
-        ),
-    ).withColumn("payload", fn.when(fn.col("duplicate").isNull(), fn.col("payload")))
-    # A submission has at most MAX_FEATURES rows. Restore source order by
-    # ordinal as results arrive and count categories during the existing batch pass.
+    buckets = _buckets(rows, source_format, partitions or context.defaultParallelism)
+    # One PySpark action. Only typed rows and compact findings cross back to
+    # the driver. Source ordinals, not worker completion, decide the global cap.
     ordered = [None] * len(rows)
-    for row in frame.toLocalIterator():
+    results = context.parallelize(buckets, len(buckets)).mapPartitions(validator)
+    for row in results.collect():
         ordered[row.number - 1] = row
+    transformed = perf_counter()
 
     categories = Counter()
+    geometry_counts = Counter()
+    types = Counter()
     positions = 0
+    extent = None
     for row in ordered:
-        categories[row.duplicate or row.code or "valid"] += 1
         positions += row.positions
-        code, message = row.code, row.message
+        code, message = row.issue or (None, None)
         if row.positions and positions > MAX_POSITIONS:
             code, message = (
                 "position_limit",
                 "The source exceeds the coordinate limit.",
             )
-        elif row.duplicate:
-            code = row.duplicate
-            message = (
-                "Identical feature skipped."
-                if code == "duplicate_feature"
-                else "This ID represents different features in the source."
-            )
-            processed.duplicate_count += int(code == "duplicate_feature")
-        elif row.payload:
-            processed.features.append(MapFeature.model_validate_json(row.payload))
+        elif code == "duplicate_feature":
+            processed.duplicate_count += 1
+        elif row.feature:
+            processed.features.append(row.feature)
             processed.source_rows.append(row.number)
             processed.repaired_count += int(code == "geometry_repaired")
+            geometry_counts[row.feature.geometry.type] += 1
+            types[row.feature.feature_type] += 1
+            west, south, east, north = row.bounds
+            if extent is None:
+                extent = [west, south, east, north]
+            else:
+                extent = [
+                    min(extent[0], west),
+                    min(extent[1], south),
+                    max(extent[2], east),
+                    max(extent[3], north),
+                ]
+        categories[code or "valid"] += 1
         if code:
             processed.issue(
                 code,
@@ -658,15 +702,24 @@ def _run_pipeline(context, rows, validator, processed, partitions):
             )
     processed.metrics.update(
         spark_version=context.version,
-        partitions=partitions,
+        partitions=len(buckets),
         categories=dict(categories),
+        profile={
+            "output_crs": CRS84,
+            "bounds": extent,
+            "geometry_counts": dict(geometry_counts),
+            "feature_types": dict(types.most_common(10)),
+            "distinct_types": len(types),
+            "positions_checked": positions,
+        },
+        transform_ms=round((transformed - start) * 1000),
         pipeline_ms=round((perf_counter() - start) * 1000),
     )
 
 
 def process(request, *, partitions=None, report_unavailable=False):
     started = perf_counter()
-    processed = Processed(metrics={"rules": "2"})
+    processed = Processed(metrics={"rules": "3"})
     try:
         return _process(request, processed, started, partitions)
     except spark.SparkUnavailable:
@@ -726,6 +779,7 @@ def _process(request, processed, started, partitions):
             validator=validate,
             processed=processed,
             partitions=partitions,
+            source_format=request.format,
         )
     )
     return processed

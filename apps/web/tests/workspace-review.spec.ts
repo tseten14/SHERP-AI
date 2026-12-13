@@ -99,6 +99,7 @@ test("the source overlay is opt-in and input stage never shows processed geometr
     });
   });
   await page.goto("/tools/geodata-engine");
+  await expect(page.getByLabel("Source file")).toBeEnabled();
   await page.getByLabel("Source file").setInputFiles({
     name: "survey.csv",
     mimeType: "text/csv",
@@ -106,9 +107,9 @@ test("the source overlay is opt-in and input stage never shows processed geometr
       "id,feature_type,longitude,latitude\n01,bridge,-83.74,42.28",
     ),
   });
-  await expect(page.getByRole("region", { name: "Input map" })).toContainText(
-    "1 features",
-  );
+  const input = page.getByRole("region", { name: "Input map" });
+  await expect(input.getByRole("status")).toHaveText("1 feature");
+  await expect(input).toContainText("survey.csv");
   await page.getByRole("button", { name: "Validate dataset" }).click();
   const overlay = page.getByLabel("Overlay input");
   await expect(overlay).not.toBeChecked();

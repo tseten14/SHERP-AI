@@ -13,6 +13,8 @@ import {
 import styles from "./geodata-workspace.module.css";
 
 import { QualityDetails } from "./geodata-records";
+import { crossings, exampleRequest, exampleSource } from "./geodata-example";
+import { downloadJson } from "./download";
 import type { SourcePreview } from "./geodata-preview";
 
 export type Validation = {
@@ -39,6 +41,8 @@ export function IngestForm({
   onSource,
   onReview,
   loading,
+  pending,
+  setPending,
 }: {
   maps: MapRow[];
   refresh: () => void;
@@ -48,9 +52,11 @@ export function IngestForm({
   onSource: (source?: SourcePreview) => void;
   onReview: (review?: Review) => void;
   loading: boolean;
+  pending: boolean;
+  setPending: (pending: boolean) => void;
 }) {
   const [purpose, setPurpose] = useState("map");
-  const [pending, setPending] = useState(false);
+  const [example, setExample] = useState(false);
   const [error, setError] = useState("");
   const [review, setReview] = useState<Review>();
   const [saved, setSaved] = useState(false);
@@ -110,13 +116,16 @@ export function IngestForm({
     if (review || pending) return;
     const form = new FormData(event.currentTarget);
     const file = form.get("data");
-    if (!(file instanceof File) || !file.size || file.size > 2_000_000) {
+    if (
+      !example &&
+      (!(file instanceof File) || !file.size || file.size > 2_000_000)
+    ) {
       setError("Choose a UTF-8 source file between 1 byte and 2 MB.");
       return;
     }
     const get = (name: string) =>
       String(form.get(name) ?? "").trim() || undefined;
-    const coverage = get("coverage");
+    const coverage = example ? undefined : get("coverage");
     if (
       coverage &&
       (coverage.split(",").length !== 4 ||
@@ -134,48 +143,50 @@ export function IngestForm({
     setStage("processing");
     try {
       const current = maps.find((item) => item.map_id === get("map"));
-      if (purpose === "update" && !current)
+      if (!example && purpose === "update" && !current)
         throw new Error("Choose a published map from the list.");
-      if (purpose === "map" && current)
+      if (!example && purpose === "map" && current)
         throw new Error("This map exists. Choose Update existing map.");
       const result = await mappingPost<Review>(
         geodata + "/validations",
-        {
-          dataset_id: get("dataset"),
-          format: get("format"),
-          attribution: get("attribution"),
-          description: get("description"),
-          source_date: get("date"),
-          purpose: purpose === "update" ? "map" : purpose,
-          content: new TextDecoder("utf-8", {
-            fatal: true,
-            ignoreBOM: true,
-          }).decode(await file.arrayBuffer()),
-          map_id: get("map"),
-          source_crs: get("crs"),
-          captured_at: get("captured"),
-          expected_version_id: current?.version_id,
-          repair_invalid: form.has("repair"),
-          coverage: coverage?.split(",").map(Number),
-          ...(purpose === "observation" && {
-            quality: {
-              registration_error_m:
-                get("registration") === undefined
-                  ? undefined
-                  : Number(get("registration")),
-              complete_feature_types: get("types")
-                ?.split(",")
-                .map((item) => item.trim())
-                .filter(Boolean),
+        example
+          ? exampleRequest
+          : {
+              dataset_id: get("dataset"),
+              format: get("format"),
+              attribution: get("attribution"),
+              description: get("description"),
+              source_date: get("date"),
+              purpose: purpose === "update" ? "map" : purpose,
+              content: new TextDecoder("utf-8", {
+                fatal: true,
+                ignoreBOM: true,
+              }).decode(await (file as File).arrayBuffer()),
+              map_id: get("map"),
+              source_crs: get("crs"),
+              captured_at: get("captured"),
+              expected_version_id: current?.version_id,
+              repair_invalid: form.has("repair"),
+              coverage: coverage?.split(",").map(Number),
+              ...(purpose === "observation" && {
+                quality: {
+                  registration_error_m:
+                    get("registration") === undefined
+                      ? undefined
+                      : Number(get("registration")),
+                  complete_feature_types: get("types")
+                    ?.split(",")
+                    .map((item) => item.trim())
+                    .filter(Boolean),
+                },
+              }),
+              provenance: {
+                source: get("source"),
+                source_url: get("url"),
+                license: get("license"),
+                source_version: get("sourceVersion"),
+              },
             },
-          }),
-          provenance: {
-            source: get("source"),
-            source_url: get("url"),
-            license: get("license"),
-            source_version: get("sourceVersion"),
-          },
-        },
         AbortSignal.timeout(40000),
       );
       setReview(result);
@@ -201,10 +212,32 @@ export function IngestForm({
           updatePreview(event.currentTarget);
       }}
     >
+      {stage === "input" && !source && (
+        <div className={styles.tryExample}>
+          <p>
+            {example
+              ? "Check all " +
+                crossings.length +
+                " crossings as a survey. Saving the observation is optional."
+              : "Try " + crossings.length + " crossings from Ann Arbor."}
+          </p>
+          <button
+            type="button"
+            disabled={pending || !!review}
+            onClick={() => {
+              setError("");
+              setExample(!example);
+              onSource(example ? undefined : exampleSource);
+            }}
+          >
+            {example ? "Use my own file" : "Use bridge example"}
+          </button>
+        </div>
+      )}
       <fieldset
         className={styles.inputs}
-        disabled={loading || pending || !!review}
-        hidden={stage !== "input"}
+        disabled={example || loading || pending || !!review}
+        hidden={example || stage !== "input"}
       >
         <fieldset className={styles.formGroup}>
           <div className="mapping-fields">
@@ -219,7 +252,13 @@ export function IngestForm({
                   onSource();
                   setEstimate(undefined);
                   setSource("");
+                  setError("");
                   if (!file) return;
+                  onSource({ name: file.name, text: "", format: "", crs: "" });
+                  if (!file.size || file.size > 2_000_000)
+                    setError(
+                      "Choose a UTF-8 source file between 1 byte and 2 MB.",
+                    );
                   if (file.size <= 2000000) {
                     const input = event.target;
                     void file
@@ -245,10 +284,12 @@ export function IngestForm({
                   const dataset = form.elements.namedItem(
                     "dataset",
                   ) as HTMLInputElement;
-                  const filenameId = file.name
-                    .replace(/\.[^.]+$/, "")
-                    .replace(/[^a-zA-Z0-9_.-]/g, "-")
-                    .slice(0, 120);
+                  const filenameId =
+                    file.name
+                      .replace(/\.[^.]+$/, "")
+                      .replace(/[^a-zA-Z0-9_.-]/g, "-")
+                      .replace(/^[^a-zA-Z0-9]+/, "")
+                      .slice(0, 120) || "dataset";
                   if (!dataset.value) dataset.value = filenameId;
                   const destination = form.elements.namedItem(
                     "map",
@@ -276,26 +317,34 @@ export function IngestForm({
                     "GeoJSON or spatial CSV · up to 2 MB · 2,000 records"}
               </span>
             </label>
+            <details className={`mapping-wide ${styles.fileGuide}`}>
+              <summary>What should my file contain?</summary>
+              <p>For CSV points, use these headers and one row per location.</p>
+              <code>
+                id,feature_type,longitude,latitude
+                <br />
+                001,bridge,-83.74,42.28
+              </code>
+              <p>
+                For GeoJSON, use a FeatureCollection. Give each feature a unique
+                ID, geometry and a <code>properties.feature_type</code> such as{" "}
+                <code>road</code>.
+              </p>
+              <p>
+                Use longitude first. For projected coordinates in meters, use x
+                and y with EPSG:3857 in Advanced options.
+              </p>
+            </details>
+          </div>
+        </fieldset>
+        <fieldset className={styles.formGroup}>
+          <div className="mapping-fields">
             <label>
               Format
               <select name="format">
                 <option value="geojson">GeoJSON</option>
                 <option value="csv">Spatial CSV</option>
               </select>
-            </label>
-          </div>
-        </fieldset>
-        <fieldset className={styles.formGroup}>
-          <legend>Destination</legend>
-          <div className="mapping-fields">
-            <label>
-              Dataset ID
-              <input
-                required
-                name="dataset"
-                placeholder="ann-arbor-roads"
-                maxLength={120}
-              />
             </label>
             <label>
               Purpose
@@ -309,6 +358,19 @@ export function IngestForm({
                 <option value="observation">Observation</option>
               </select>
             </label>
+            <label
+              className={purpose === "observation" ? "mapping-wide" : undefined}
+            >
+              Dataset ID
+              <input
+                required
+                name="dataset"
+                pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*"
+                title="Start with a letter or number. Use letters, numbers, dots, underscores or hyphens."
+                placeholder="ann-arbor-roads"
+                maxLength={120}
+              />
+            </label>
             {purpose !== "observation" && (
               <>
                 <label>
@@ -317,6 +379,8 @@ export function IngestForm({
                     required
                     list={purpose === "update" ? "map-heads" : undefined}
                     name="map"
+                    pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]*"
+                    title="Start with a letter or number. Use letters, numbers, dots, underscores or hyphens."
                     placeholder="ann-arbor"
                     maxLength={120}
                   />
@@ -326,13 +390,15 @@ export function IngestForm({
                     <option key={item.map_id} value={item.map_id} />
                   ))}
                 </datalist>
-                {purpose === "update" && (
-                  <p className={styles.hint}>
-                    Search by map ID. Publishing replaces the complete snapshot.
-                  </p>
-                )}
               </>
             )}
+            <p className={`mapping-wide ${styles.hint}`}>
+              {purpose === "observation"
+                ? "Save field evidence for comparison without changing a published map."
+                : purpose === "update"
+                  ? "Select the map ID to replace its entire contents. Earlier versions stay in history."
+                  : "Dataset ID groups imports. Map ID groups versions of the same map."}
+            </p>
           </div>
         </fieldset>
         <details
@@ -436,27 +502,40 @@ export function IngestForm({
           </p>
           <QualityDetails quality={review.quality} />
           {!!review.preview.length && (
-            <>
-              <p>
-                Preview of {review.preview.length} of{" "}
-                {review.quality.valid_count} valid features
-              </p>
-              <details>
-                <summary>Preview rows</summary>
-                {review.preview.map((f, i) => (
-                  <details key={f.id}>
-                    <summary>
-                      Row {review.rows[i]} · {f.id} · {f.geometry.type}
-                    </summary>
-                    <pre>{JSON.stringify(f.properties, null, 2)}</pre>
-                  </details>
-                ))}
-              </details>
-            </>
+            <details>
+              <summary>
+                Preview rows · {review.preview.length} of{" "}
+                {review.quality.valid_count} valid
+              </summary>
+              {review.preview.map((f, i) => (
+                <details key={f.id}>
+                  <summary>
+                    Row {review.rows[i]} · {f.id} · {f.geometry.type}
+                  </summary>
+                  <pre>{JSON.stringify(f.properties, null, 2)}</pre>
+                </details>
+              ))}
+            </details>
           )}
-          <button type="button" disabled={pending} onClick={edit}>
-            Edit import
-          </button>
+          <div className={styles.reviewActions}>
+            <button
+              type="button"
+              onClick={() =>
+                downloadJson(review.dataset_id + "-quality.json", {
+                  validation_id: review.id,
+                  dataset_id: review.dataset_id,
+                  status: review.status,
+                  source_crs: review.source_crs,
+                  quality: review.quality,
+                })
+              }
+            >
+              Download quality report
+            </button>
+            <button type="button" disabled={pending} onClick={edit}>
+              Edit import
+            </button>
+          </div>
         </section>
       )}
       {error && (
@@ -477,13 +556,19 @@ export function IngestForm({
             Edit input
           </button>
         ) : (
-          <button
-            type="submit"
-            className="mapping-primary"
-            disabled={loading || pending}
-          >
-            Validate dataset
-          </button>
+          <>
+            <p className={styles.hint}>
+              Validation stores the file and shares the report with signed-in
+              users. Publishing requires confirmation.
+            </p>
+            <button
+              type="submit"
+              className="mapping-primary"
+              disabled={loading || pending}
+            >
+              Validate dataset
+            </button>
+          </>
         )
       ) : (
         stage === "processing" &&

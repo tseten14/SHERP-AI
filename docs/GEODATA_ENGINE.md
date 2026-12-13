@@ -1,6 +1,6 @@
 # SherpAI GeoData Engine
 
-GeoData runs road map and spatial observation ingestion in PySpark and publishes validated results into the existing SherpAI PostGIS database. Operators can inspect source metadata, quality findings and immutable revisions in the GeoData Engine workspace. MapDiff reads the same snapshots and observations and stages change proposals for human review.
+GeoData helps map editors catch misplaced coordinates, invalid shapes and conflicting IDs before they publish. Preview a CSV or GeoJSON file, inspect the PySpark report and choose whether to publish a complete map or save observations separately. Download the saved data as GeoJSON, compare revisions or open a published overlay in Driving Simulation. The [bridge example](GEODATA_GUIDE.md#try-the-ann-arbor-bridge-example) lets operators try validation on 91 historical crossings without bringing their own file.
 
 [User guide](GEODATA_GUIDE.md) · [Baseline audit](GEODATA_AUDIT.md) · [MapDiff](MAPDIFF_AI.md)
 
@@ -8,9 +8,9 @@ GeoData runs road map and spatial observation ingestion in PySpark and publishes
 
 ```mermaid
 flowchart LR
-  Browser[Explore / Import / History] --> Gateway[Next.js mapping gateway]
+  Browser[Input / Processing / Results] --> Gateway[Next.js mapping gateway]
   Gateway --> API[GeoData FastAPI v1]
-  API --> Driver[Local Spark SQL and Python workers]
+  API --> Driver[Local PySpark driver and Python workers]
   Driver --> API
   API --> Store[PostgisStore]
   Store --> DB[(PostgreSQL and PostGIS)]
@@ -170,13 +170,17 @@ Feature types use lowercase letters, digits and underscores. GeoData accepts 2D 
 
 An optional `coverage` is `[west,south,east,north]` in the wire CRS. The pipeline checks containment of each feature. Published snapshots preserve declared coverage through reviews and rollback. Without a declaration, coverage is the extent of the stored features. Observations can include an ISO 8601 `captured_at` with timezone and a `quality` object with `registration_error_m` and `complete_feature_types`. A completeness declaration requires a declared coverage and a source-reported registration error. Only declare completeness when the source warrants absence inference. A complete observation can have zero detected features.
 
-The pipeline checks missing geometry, invalid coordinates, CRS conflicts, invalid polygon topology, duplicate IDs, conflicting records, unsupported feature types and incomplete provenance. Optional `repair_invalid: true` applies polygon repair when it produces valid polygonal output and logs its result. It collapses identical repeated IDs and rejects a batch with conflicting IDs or invalid records. The quality report retains the first 100 issues and counts all errors. The input limit is 2,000 rows and 100,000 coordinate positions.
+The pipeline checks missing geometry, invalid coordinates, CRS conflicts, invalid polygon topology, duplicate IDs, conflicting records, unsupported feature types and incomplete provenance. Optional `repair_invalid: true` applies polygon repair when it produces valid polygonal output and logs its result. It collapses identical repeated IDs and rejects a batch with conflicting IDs or invalid records. The quality report counts all issues and retains up to 100, giving blocking errors priority over warnings. The input limit is 2,000 rows and 100,000 coordinate positions.
 
 A submitted job returns HTTP 200 with `status` set to `completed` or `failed`. The failed result has a readable report and publishes no partial data. Syntactically invalid requests receive a validation response before an ingestion exists. Identical input bytes and metadata reproduce the original ingestion and result, including concurrent retries. Transport and database failures can be retried using the same request.
 
 ### PySpark execution
 
-The GeoJSON and CSV adapters parse the bounded input and establish its source CRS and row order. PySpark distributes the rows to Python worker partitions. Each partition reuses a PROJ transformer and performs geometry, coverage and attribute checks. A DataFrame holds number and positions as integers and feature_id, payload, code and message as strings. The payload is sorted-key JSON for a typed MapFeature. A window counts non-null payloads per ID in one-based source order and compares each repeat to the first valid payload. The driver reads the results into at most 2,000 slots indexed by source row number. It counts categories and applies the submission-wide coordinate budget in a linear pass over those slots before handing the validated batch to PostGIS.
+The CSV and GeoJSON adapters parse the bounded input, establish the coordinate system and assign source ordinals. The driver assigns distinct trimmed IDs to buckets in round-robin order. Numeric GeoJSON IDs match their text equivalents. String IDs keep leading zeros. Each ID stays in one bucket in source order. A file dominated by one ID can use only one worker for that group.
+
+PySpark distributes the buckets in one RDD job. Each partition reuses a PROJ transformer, validates coordinates, geometry, coverage and attributes, and compares repeated IDs with the first valid row. Only repeated IDs need canonical JSON comparison. The findings include the original row number. Invalid rows cannot claim an ID. This avoids shuffling entire geometries through a SQL window.
+
+The driver collects the bounded results, restores source order and applies the submission-wide coordinate budget before counting final outcomes. Review stores the normalized features, source ordinals and profile. Confirmation streams the reviewed rows into PostGIS with COPY in the same transaction as the revision or observation and receipt. PostGIS still checks spatial validity. A failed transaction leaves no partial publication. The upload, review and transaction remain bounded in memory. Large files need a separate ingestion design.
 
 One GeoData process owns a reusable local Spark driver. The default is two CPU threads and 1 GiB of driver memory, with Spark sockets bound to loopback and the Spark UI disabled. Set `SHERPAI_GEODATA_SPARK_THREADS` to an integer from 1 to 8 to change local parallelism. The service initializes the Spark gateway during startup and reuses it across requests. A missing or failing driver returns HTTP 503 with code `spark_unavailable`. Committed ingestion results remain retrievable by their existing IDs, and the same request may be retried after restoring Spark.
 
@@ -223,7 +227,9 @@ The runner creates its own cluster and limited app role in a temporary directory
 
 ## Diagnostics and limits
 
-Quality totals satisfy input = valid + duplicate + rejected for the counted batch. Duplicates count identical extra rows. Conflicts count as rejected. Repaired is a subset of valid. The issue list carries severity, code, message, correction and available ID or source ordinal. issue_count includes batch warnings and errors beyond the first 100. Some malformed documents fail before counting any records. Over-limit CSV parsing stops at 2,001 rows. Metrics include rule revision, metadata, elapsed milliseconds and, when Spark completes, version, partitions, category totals before the global position limit, parsing time and a combined `pipeline_ms` for worker validation and batch assembly. Processing duration excludes database writes. Historical reports may contain separate `validation_ms` and `batch_ms` measurements.
+Quality totals satisfy input = valid + duplicate + rejected for the counted batch. Duplicates count identical extra rows. Conflicts count as rejected. Repaired is a subset of valid. Each finding includes its severity, code, message, correction and available ID or source ordinal. The total includes batch warnings and errors outside the 100 displayed findings. Some malformed documents fail before counting any records. Over-limit CSV parsing stops at 2,001 rows.
+
+Rule revision 3 reports final categories after the global position limit. Its profile includes positions checked, the valid feature extent, geometry counts and the ten most common feature types. The extent describes valid geometry. Survey coverage is a separate declaration. `parse_ms` includes initial metadata checks. `transform_ms` includes routing, Spark execution and result transfer. `pipeline_ms` also includes ordered assembly. `duration_ms` covers validation including time waiting for the driver. Successful ingestion receipts separately report `load_ms` from dataset insertion through the map or observation writes, before the receipt insert and final commit. Older reports may lack these fields.
 
 - 401 or 403 signals a missing session, incorrect private token, failed origin check or insufficient access. Keep credentials out of diagnostics.
 - 409 means review identity or head conflict. Refresh and validate the intended replacement again. For ambiguous network failures first retry the exact confirmation or look up the matching receipt in History.
@@ -240,6 +246,7 @@ npm run typecheck --workspace=@sherpai/web
 npm run lint
 python products/geodata-engine/scripts/test-postgis.py -q
 python products/geodata-engine/scripts/test-postgis.py --web
+PYTHONPATH=packages/mapping-contracts/python:products/geodata-engine/backend python products/geodata-engine/scripts/benchmark_ingestion.py
 PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai python -m pytest -q -rs packages/mapping-contracts/python products/mapdiff-ai/tests
 git diff --check
 ```
@@ -255,7 +262,20 @@ Single local process measurements on Darwin arm64, Python 3.14, JDK 17, PySpark 
 
 The DataFrame implementation used more time and memory here. It adds distributed category aggregation and deterministic typed processing. The bounded source, normalized transaction batch and stored review still consume driver memory. These results do not establish large-file throughput, end-to-end publication latency or concurrent service capacity.
 
-### Engineering branch comparison
+### Local PySpark validation benchmark
+
+On the same machine with Python 3.14, OpenJDK 17, PySpark 4.1.2 and two local threads, the benchmark ran the bridge inventory once after driver initialization, then discarded the first run of each case and took the median of five warm validations. The first inventory run dropped from 2,731 ms to 773 ms. These measurements exclude web requests and PostGIS writes.
+
+| Input | Rows | d151fd0 | Rule revision 3 |
+| --- | ---: | ---: | ---: |
+| Single CSV point | 1 | 73 ms | 15 ms |
+| FHWA bridges and culverts | 91 | 64 ms | 15 ms |
+| Downtown road lines | 154 | 61 ms | 18 ms |
+| Synthetic CSV points | 2,000 | 90 ms | 42 ms |
+
+A second run of the new pipeline measured 18, 19, 21 and 44 ms respectively. Expect variation with load and worker startup. These timings apply to local, bounded uploads.
+
+### Earlier engineering branch comparison
 
 The same CSV generator, 2 partitions, PySpark 4.1.2, JDK 17 and Python 3.14 were used to compare `71d95ed` with the single-pass driver aggregation. Each local process ran a cold 10-row batch followed by 12 warm batches of each size. The small sample makes p95 and p99 equal to the maximum. Values are milliseconds.
 

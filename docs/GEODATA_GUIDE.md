@@ -2,16 +2,22 @@
 
 GeoData Engine turns location files into maps you can check, share and revisit. A survey team can save what it saw on a particular day. A map editor can publish a complete replacement after checking it. A reviewer can inspect both and decide whether a proposed change belongs on the map.
 
-Sign in and open **Tools → GeoData Engine**. Readers can explore the shared catalog. A mapping operator can import, publish and restore. Ask your administrator for access if you only see the reader view. Use data approved for this shared workspace. Even a validation saves a copy on the server, and signed-in readers can see the report and its source information.
+Sign in and open **Workspaces → Mapping → GeoData Engine**. Readers can explore the shared catalog. A mapping operator can import, publish and restore. Ask your administrator for access if you only see the reader view. Use data approved for this shared workspace. Even a validation saves a copy on the server, and signed-in readers can see the report and its source information.
+
+## Try the Ann Arbor bridge example
+
+Select a point on the example map or choose a road in **Inspect a crossing**. The 2025 Federal Highway Administration inventory includes 82 bridges and nine culverts. You can explore these historical records without uploading anything.
+
+Choose **Use bridge example** and **Validate dataset**. PySpark checks the same CSV columns as a file you supply. The report covers all 91 crossings, while the preview shows up to 25. **Download quality report** saves a JSON report with the source metadata, counts, timings and findings. To finish without adding an observation, select **Edit import** and **Use my own file**. To keep the inventory in the shared catalog, select **Save observation** and download its GeoJSON under **Results**. These crossings demonstrate data preparation. MapDiff currently compares crosswalks and lane boundaries.
 
 ## Try a small map
 
-1. With an empty catalog, click **Download synthetic survey CSV**. You can also save the following two lines as `survey.csv` in a plain text editor. The point is made up for practice.
-2. Choose **Import** and select the file. Check the suggested format and dataset ID. The record estimate can be inaccurate for CSV fields containing line breaks.
+1. Save the following two lines as `survey.csv` in a plain text editor. The point is made up for practice.
+2. Under **Input**, select the file. Check the suggested format and dataset ID. The record estimate can be inaccurate for CSV fields containing line breaks.
 3. Choose **Create new map** and give it an unused map ID such as `survey-demo`. A dataset ID groups related imports. A map ID identifies the map whose versions you want to keep together. Start each ID with a letter or digit. Use letters, numbers, periods, underscores or hyphens.
 4. Enter **Synthetic practice survey** as the source. Leave unknown details blank. Use **Advanced options** for the source link, license, version, coordinate system or declared survey area.
 5. Choose **Validate dataset**. Check the point, ID `001`, source and destination. Expect a warning about missing license or URL. No map changes yet.
-6. Choose **Publish map version**. In **Explore**, select the map and click the point or choose it in **Inspect feature**. Open **History** to find the import and its report.
+6. Choose **Publish map version**. Under **Results**, open **Published maps and history**. Select the map and click the point or choose it in **Inspect feature**. Open **History** to find the import and its report.
 
 ```csv
 id,feature_type,longitude,latitude

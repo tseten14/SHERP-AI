@@ -1,7 +1,15 @@
 /** Trigger a local download without sending map geometry to another service. */
 export function downloadGeoJson(filename: string, payload: unknown) {
+  downloadJson(filename, payload, "application/geo+json");
+}
+
+export function downloadJson(
+  filename: string,
+  payload: unknown,
+  type = "application/json",
+) {
   const file = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/geo+json",
+    type,
   });
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");

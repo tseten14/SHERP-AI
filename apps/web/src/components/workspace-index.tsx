@@ -12,7 +12,7 @@ const terms: Record<string, string> = {
   "/maps/realworld-simulation": "route traffic car truck offline ann arbor",
   "/maps/gaming-simulation": "earth 3d camera",
   "/maps/real-estate": "property parcels",
-  "/tools/geodata-engine": "import datasets etl csv pipeline geojson",
+  "/tools/geodata-engine": "import datasets etl csv pipeline geojson pyspark validate clean duplicates coordinates publish versioned map observation",
   "/tools/mapdiff-ai": "compare changes review proposals",
   "/tools/thermalpredict-ai": "heat temperature",
   "/tools/cv-scan-satellite": "imagery detections",

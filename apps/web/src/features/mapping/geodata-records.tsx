@@ -180,7 +180,54 @@ export function RunLog({
   );
 }
 
+export function PipelineProfile({ quality }: { quality: Quality }) {
+  const metrics = quality.metrics;
+  const profile = metrics?.profile;
+  if (!metrics || !profile) return null;
+  const types = Object.entries(profile.feature_types).sort(
+    (a, b) => b[1] - a[1],
+  );
+  const extra = profile.distinct_types - types.length;
+  const ms = (value: number | undefined) =>
+    value === 0 ? "<1 ms" : value + " ms";
+  return (
+    <section className={styles.profile} aria-label="Processing summary">
+      <strong>
+        PySpark · {metrics.partitions}{" "}
+        {metrics.partitions === 1 ? "partition" : "partitions"}
+      </strong>
+      <p>
+        Read {ms(metrics.parse_ms)} · Transform {ms(metrics.transform_ms)}
+        {metrics.load_ms !== undefined && <> · Load {ms(metrics.load_ms)}</>}
+      </p>
+      {!!types.length && (
+        <p>
+          Valid features by type ·{" "}
+          {types
+            .map(
+              ([name, count]) =>
+                displayWord(name) + " (" + count.toLocaleString() + ")",
+            )
+            .join(", ")}
+          {extra > 0 && " and " + extra + " more types"}
+        </p>
+      )}
+      {!!quality.rejected_count && (
+        <p>
+          Resolve the errors and validate again. No features from this batch
+          were published.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function QualityDetails({ quality }: { quality: Quality }) {
+  const priority = (issue: unknown) =>
+    isIssue(issue) && issue.severity === "error" ? 0 : 1;
+  const findings = [...quality.issues].sort(
+    (a, b) => priority(a) - priority(b),
+  );
   const errorCount =
     "error_count" in quality && typeof quality.error_count === "number"
       ? quality.error_count
@@ -207,24 +254,25 @@ export function QualityDetails({ quality }: { quality: Quality }) {
           </div>
         )}
       </dl>
-      {quality.issue_count !== undefined && (
+      <PipelineProfile quality={quality} />
+      {!!quality.issue_count && (
         <p className={styles.hint}>
           Rejected {quality.rejected_count} · Repaired {quality.repaired_count}{" "}
           ·{" "}
           {quality.issues.length < quality.issue_count
-            ? "Partial findings"
+            ? "Limited report · Findings"
             : "Findings"}{" "}
           {quality.issues.length} of {quality.issue_count}
         </p>
       )}
       {quality.metrics && (
-        <details className={styles.review}>
+        <details className={styles.metadata}>
           <summary>Processing and source metadata</summary>
           <pre>{JSON.stringify(quality.metrics, null, 2)}</pre>
         </details>
       )}
       {quality.issues.length ? (
-        <div className={styles.tableWrap}>
+        <div className={`${styles.tableWrap} ${styles.findings}`}>
           <table className={styles.table} aria-label="Quality findings">
             <thead>
               <tr>
@@ -233,7 +281,7 @@ export function QualityDetails({ quality }: { quality: Quality }) {
               </tr>
             </thead>
             <tbody>
-              {quality.issues.map((issue, index) =>
+              {findings.map((issue, index) =>
                 isIssue(issue) ? (
                   <tr key={index}>
                     <td>
@@ -270,7 +318,7 @@ export function QualityDetails({ quality }: { quality: Quality }) {
           </table>
         </div>
       ) : (
-        <p className="mapping-message">No quality issues reported.</p>
+        <p className={styles.hint}>No quality issues reported.</p>
       )}
     </>
   );

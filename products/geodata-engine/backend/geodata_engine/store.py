@@ -1,6 +1,7 @@
 """Durable GeoData catalog and append-only PostGIS map revisions."""
 
 from contextlib import contextmanager
+from time import perf_counter
 from uuid import uuid4
 
 import psycopg
@@ -119,13 +120,16 @@ class PostgisStore:
     def _add_feature_set(self, conn, set_id, features):
         conn.execute("INSERT INTO geodata.feature_sets (set_id) VALUES (%s)", (set_id,))
         if features:
-            with conn.cursor() as cursor:
-                cursor.executemany(
-                    """
-                    INSERT INTO geodata.features (set_id, feature_id, feature_type, geometry, properties)
-                    VALUES (%s, %s, %s, %s, %s)
-                    """,
-                    [
+            # Stream adapted values in the publication transaction. PostgreSQL
+            # still generates and validates each spatial column before commit.
+            with (
+                conn.cursor() as cursor,
+                cursor.copy(
+                    "COPY geodata.features (set_id, feature_id, feature_type, geometry, properties) FROM STDIN"
+                ) as stream,
+            ):
+                for feature in features:
+                    stream.write_row(
                         (
                             set_id,
                             feature.id,
@@ -133,9 +137,7 @@ class PostgisStore:
                             Jsonb(feature.geometry.model_dump(mode="json")),
                             Jsonb(feature.properties),
                         )
-                        for feature in features
-                    ],
-                )
+                    )
 
     def _extent(self, conn, set_id):
         row = conn.execute(
@@ -329,6 +331,7 @@ class PostgisStore:
             ).fetchone()
             if existing is not None:
                 return existing
+            load_start = perf_counter()
             conn.execute(
                 "INSERT INTO geodata.datasets (dataset_id) VALUES (%s) ON CONFLICT DO NOTHING",
                 (request.dataset_id,),
@@ -390,6 +393,10 @@ class PostgisStore:
                         Jsonb(provenance),
                         Jsonb(quality),
                     ),
+                )
+            if not processed.error_count:
+                processed.metrics["load_ms"] = round(
+                    (perf_counter() - load_start) * 1000
                 )
             return conn.execute(
                 f"""
@@ -563,7 +570,11 @@ class PostgisStore:
         with self.read() as conn:
             self._version(conn, map_id, before_id)
             self._version(conn, map_id, after_id)
-            geometry = ", coalesce(b.geometry,a.geometry) AS geometry" if include_geometry else ""
+            geometry = (
+                ", coalesce(b.geometry,a.geometry) AS geometry"
+                if include_geometry
+                else ""
+            )
             query = f"""
                 WITH compared AS MATERIALIZED (
                     SELECT coalesce(a.feature_id,b.feature_id) AS feature_id {geometry},
@@ -590,7 +601,9 @@ class PostgisStore:
                        coalesce((SELECT jsonb_agg(to_jsonb(page) ORDER BY feature_id) FROM page), '[]') AS items
             """
             # Counts and page share one comparison. Exact geometry matches skip spatial work.
-            result = conn.execute(query, (before_id, after_id, limit, offset)).fetchone()
+            result = conn.execute(
+                query, (before_id, after_id, limit, offset)
+            ).fetchone()
             counts = dict.fromkeys(("added", "removed", "modified", "unchanged"), 0)
             counts.update(result["counts"])
             return dict(

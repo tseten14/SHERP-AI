@@ -77,7 +77,22 @@ export type Quality = {
   valid_count: number;
   duplicate_count: number;
   issues: unknown[];
-  metrics?: Record<string, unknown>;
+  metrics?: Record<string, unknown> & {
+    spark_version?: string;
+    partitions?: number;
+    parse_ms?: number;
+    transform_ms?: number;
+    load_ms?: number;
+    categories?: Record<string, number>;
+    profile?: {
+      output_crs: string;
+      bounds: BBox | null;
+      geometry_counts: Record<string, number>;
+      feature_types: Record<string, number>;
+      distinct_types: number;
+      positions_checked: number;
+    };
+  };
   issue_count?: number;
   rejected_count?: number;
   repaired_count?: number;
