@@ -31,6 +31,7 @@ export async function GET(req: Request) {
   }
   const a = point("from"),
     b = point("to"),
+    avoid = point("avoid"),
     travel = (q.get("mode") ?? "auto") as RouteTravelMode,
     vehicle = (q.get("vehicle") ?? "car") as RouteVehicle;
   if (!a || !b || !["auto", "bicycle", "pedestrian"].includes(travel))
@@ -43,6 +44,8 @@ export async function GET(req: Request) {
       { error: "Driving routes need a car or truck profile." },
       { status: 400 },
     );
+  if (q.has("avoid") && (!avoid || travel !== "auto"))
+    return Response.json({ error: "Invalid driving exclusion." }, { status: 400 });
   const costing = routeCosting(travel, vehicle);
   const truck = costing.costing === "truck";
   try {
@@ -65,6 +68,7 @@ export async function GET(req: Request) {
               }
             : { lon, lat },
         ),
+        ...(avoid && { exclude_locations: [{ lon: avoid[0], lat: avoid[1] }] }),
         alternates: truck ? 2 : 1,
         units: "kilometers",
         ...costing,

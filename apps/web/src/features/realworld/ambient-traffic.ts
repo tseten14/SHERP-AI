@@ -380,9 +380,12 @@ export class AmbientTraffic {
     this.network?.clearPlacement(ego);
     this.dirty = true;
   }
-  step(dt: number, ego?: MobileObstacle, traction = 1) {
+  step(dt: number, ego?: MobileObstacle, traction = 1, hazards: readonly MobileObstacle[] = []) {
     if (!Number.isFinite(dt) || dt <= 0) return;
-    if (this.network) this.network.traction = traction;
+    if (this.network) {
+      this.network.traction = traction;
+      this.network.hazards = hazards;
+    }
     this.network?.step(dt, ego, this.observed);
     this.seconds = this.network?.seconds ?? this.seconds + dt;
     if (

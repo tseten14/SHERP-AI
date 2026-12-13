@@ -50,3 +50,20 @@ export function crossesClosure(a: XY, b: XY, notice?: LocalClosure) {
     t = project(b);
   return Math.min(length, Math.max(s, t)) - Math.max(0, Math.min(s, t)) > 0.6;
 }
+
+/** Exclude a short section of road, even when its endpoints are far from a
+ * mapped obstruction. This is a planner veto, never a collision exemption. */
+export function obstacleFilter(point: Coord, radius = 5) {
+  const project = frame(point);
+  return (a: Coord, b: Coord) => {
+    const [x, z] = project.toLocal(a), [u, v] = project.toLocal(b);
+    const dx = u - x, dz = v - z;
+    const t = Math.min(1, Math.max(0, -(x * dx + z * dz) / (dx * dx + dz * dz || 1)));
+    return (x + dx * t) ** 2 + (z + dz * t) ** 2 <= radius * radius;
+  };
+}
+
+export function avoidsPoint(points: Coord[], point: Coord) {
+  const blocked = obstacleFilter(point);
+  return !points.some((p, i) => i > 0 && blocked(points[i - 1], p));
+}

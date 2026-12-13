@@ -17,6 +17,7 @@ import { cellAt } from "./city-scenes";
 import { detailRadius, insideDetail } from "./detail-scene";
 import { OfflinePack } from "./offline-pack";
 import { insidePack, type OfflineNetwork } from "./offline-network";
+import { avoidsPoint } from "./traffic-advisories";
 import { unmappedRouteStart } from "./route-coverage";
 import Image from "next/image";
 import Link from "next/link";
@@ -304,7 +305,8 @@ function SimulationDesk({
   const [inspect, setInspect] = useState(false);
   const session = useSessionTrace();
   const capture = session.capture;
-  const [leadStop, setLeadStop] = useState(false);
+  const [scenario, setScenario] = useState("solo");
+  const leadStop = scenario === "lead-stop";
   const shell = useRef<HTMLElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<Explorer | null>(null),
@@ -408,6 +410,7 @@ function SimulationDesk({
       );
   }, [audioState, hud, vehicleId, weather]);
   const trip = routes[choice];
+  const detour = useRef<{ installed?: Journey; tried: boolean; abort?: AbortController }>({ tried: false });
   const truckArrivalOffset =
     vehicleId === "truck" && trip && to
       ? Math.round(distance(trip.points.at(-1)!, to.at))
@@ -646,12 +649,67 @@ function SimulationDesk({
     engine.current?.setStreetDetail(detailedStreet);
   }, [detailedStreet, world]);
   useEffect(() => {
-    engine.current?.setJourney(trip, leadStop, !offline);
-  }, [trip, leadStop, offline]);
+    if (trip && detour.current.installed === trip) {
+      detour.current.installed = undefined;
+    } else {
+      detour.current = { tried: false };
+      engine.current?.setJourney(trip, leadStop, !offline, scenario === "roadworks");
+    }
+    const session = detour.current;
+    return () => session.abort?.abort();
+  }, [trip, leadStop, offline, scenario]);
+
   useEffect(() => {
     engine.current?.setPlayback(playing, rate);
   }, [playing, rate]);
 
+  // A persistent mapped obstacle gets at most one automatic search per
+  // journey. Moving traffic, bus stops and pedestrians never call the API.
+  const obstruction = hud?.obstruction;
+  useEffect(() => {
+    const session = detour.current, driver = engine.current;
+    if (!trip || !world || !playing || paused || !driver || !obstruction ||
+        !driver.hasObstruction || leadStop || session.tried) return;
+    session.tried = true;
+    const request = new AbortController();
+    session.abort = request;
+    const origin = trip.points[0], destination = trip.points.at(-1)!;
+    setRouteNote("Checking for a route around a mapped obstruction…");
+    const usable = (candidate: Journey) =>
+      avoidsPoint(candidate.points, obstruction) &&
+      (prepared !== "detail" || candidate.points.every(insideDetail)) &&
+      (offline || unmappedRouteStart(candidate, world) === undefined);
+    const install = (candidate: Journey) => {
+      if (request.signal.aborted || driver !== engine.current ||
+          !usable(candidate) || !driver.tryDetour(candidate)) return false;
+      session.installed = candidate;
+      setChoice(0);
+      setRoutes([candidate]);
+      setRouteNote("Rerouted around a mapped obstruction.");
+      return true;
+    };
+    async function search() {
+      if (routes.some(candidate => candidate !== trip && install(candidate))) return;
+      if (offline) {
+        if (network && vehicleId === "car" && install(network.route(origin, destination, obstruction))) return;
+      } else {
+        const params = new URLSearchParams({
+          from: origin.join(","), to: destination.join(","), mode: "auto",
+          vehicle: vehicleId, avoid: obstruction!.join(","),
+        });
+        const response = await fetch("/api/map/route?" + params, {
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(16000)]),
+        });
+        if (!response.ok) throw Error("Route service unavailable");
+        const result = await response.json();
+        if (result.routes?.some(install)) return;
+      }
+      if (!request.signal.aborted) setRouteNote("No compatible detour. The original route is still selected.");
+    }
+    void search().catch(() => {
+      if (!request.signal.aborted) setRouteNote("Detour unavailable. The original route is still selected.");
+    });
+  }, [trip, world, playing, paused, obstruction, leadStop, routes, offline, network, vehicleId, prepared]);
   function selectMapSource(nextOffline: boolean) {
     if (nextOffline === offline) return;
     // Stop the outgoing scene before the URL changes. React unmounts it later.
@@ -1395,16 +1453,22 @@ function SimulationDesk({
                   Scenario
                   <select
                     aria-label="Traffic scenario"
-                    value={leadStop ? "lead-stop" : "solo"}
+                    value={scenario}
                     onChange={(e) => {
                       setPlaying(false);
-                      setLeadStop(e.target.value === "lead-stop");
+                      setScenario(e.target.value);
                     }}
                   >
                     <option value="solo">Solo route</option>
                     <option value="lead-stop">Lead vehicle stop</option>
+                    <option value="roadworks">Road closure</option>
                   </select>
                 </label>
+              )}
+              {scenario === "roadworks" && (
+                <small role="status">{hud?.obstruction
+                  ? "Simulated roadworks · checks for a detour during playback."
+                  : "No clear space to place roadworks in this scene."}</small>
               )}
               {leadStop && trip.offsets.at(-1)! >= 60 && (
                 <div

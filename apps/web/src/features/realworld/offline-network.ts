@@ -1,4 +1,5 @@
 import { distance, type Journey } from "@/components/navigation/routes";
+import { crossesClosure, localAdvisories, obstacleFilter } from "./traffic-advisories";
 import { frame, type Coord } from "./geo";
 
 export const coverage = [-83.835, 42.205, -83.645, 42.345] as const;
@@ -201,7 +202,10 @@ export class OfflineNetwork {
     return id;
   }
 
-  route(from: Coord, to: Coord): Journey {
+  route(from: Coord, to: Coord, avoid?: Coord, now = Date.now()): Journey {
+    const notices = localAdvisories(from, now);
+    const blocked = avoid && obstacleFilter(avoid);
+    const local = frame(from);
     const start = this.snap(from),
       end = this.snap(to);
     if (start === end)
@@ -225,6 +229,9 @@ export class OfflineNetwork {
         const next = cost[at] + edge.metres,
           v = edge.to;
         if (next >= cost[v]) continue;
+        const closure = notices.get(edge.name);
+        if ((closure && crossesClosure(local.toLocal(this.nodes[at]), local.toLocal(this.nodes[v]), closure)) ||
+            blocked?.(this.nodes[at], this.nodes[v])) continue;
         // Do not bypass a turn rule by reversing at the next shape point.
         if (this.nodes[prev[at]] === this.nodes[v]) continue;
         cost[v] = next;

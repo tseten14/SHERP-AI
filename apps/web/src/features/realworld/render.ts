@@ -24,13 +24,13 @@ import type { Paving } from "./ground-mesh";
 import { TreeLayer } from "./vegetation";
 import { ScannerView } from "./scanner-view";
 import { Orthophoto } from "./orthophoto";
-import { grip } from "./driving-decisions";
+import { dimensions, grip } from "./driving-decisions";
 import { PerceptionOverlay } from "./perception";
 import { defaultPopulation, type Population } from "./population";
 import { ObservedTraffic } from "./observed-traffic";
 import { emptyTransit, type TransitSnapshot } from "./transit-observations";
 import { AmbientTraffic } from "./ambient-traffic";
-import type { MobileObstacle } from "./mobility-contact";
+import type { MobileActor, MobileObstacle } from "./mobility-contact";
 import { streetLayers, type StreetLayer } from "./street-inventory";
 import { PlayerModel } from "./player-model";
 import type { PlayerProfile } from "./player-vehicle";
@@ -1243,14 +1243,29 @@ export class SceneView {
   }
 
   get signalSeconds() { return this.traffic?.signalSeconds ?? this.elapsed; }
-  get trafficActors() {
-    return this.traffic?.actors ?? [];
+  private hazards: readonly MobileActor[] = [];
+  private bodies: MobileObstacle[] = [];
+
+  /** External scenario objects are already in local metres. No inference. */
+  setHazards(actors: readonly MobileActor[]) {
+    this.hazards = actors;
+    this.bodies = actors.map(a => {
+      const [length, width] = dimensions(a);
+      return { x: a.x, z: a.z, deck: a.edge.deck, stationary: !a.speed, speed: a.speed,
+        yaw: a.yaw + (width > length ? Math.PI / 2 : 0),
+        radius: Math.min(width, length) / 2, halfSegment: Math.abs(length - width) / 2 };
+    });
+  }
+
+  get trafficActors(): readonly MobileActor[] {
+    const live = this.traffic?.actors ?? [];
+    return this.hazards.length ? [...live, ...this.hazards] : live;
   }
 
   stepTraffic(dt: number, ego?: MobileObstacle) {
     this.elapsed += dt;
     this.trafficEgo = ego;
-    this.traffic?.step(dt, ego, grip(this.environment.weather));
+    this.traffic?.step(dt, ego, grip(this.environment.weather), this.bodies);
   }
 
   placeTrafficEgo(ego: MobileObstacle) {
@@ -1401,6 +1416,9 @@ export class SceneView {
         }
       }
       this.traffic?.forEachActor(this.perception.actor);
+      for (const h of this.hazards)
+        this.perception.actor("vehicle", h.x, h.elevation ?? this.vehicle.position.y + h.edge.deck, h.z,
+          -h.yaw, h.speed ?? 0, dimensions(h));
       this.perception.end();
     }
     const now = performance.now();

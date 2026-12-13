@@ -62,7 +62,7 @@ export function routeCrossings(points: readonly XY[], offsets: readonly number[]
 }
 
 type Probe = {
-  mappedHit?: () => void;
+  mappedHit?: (at: Coord) => void;
   actorHit?: (actor: MobileActor) => void;
   speed?: number;
   rate?: number;
@@ -158,7 +158,7 @@ export function routeTrafficBlocker({
     trailer = followHitch(vehicle, prior, x, z, yaw, trailer);
     if (!vehicleFits(obstacleSpace, x, z, yaw, vehicle, trailer)) {
       if (mappedHit && !vehicleFits(space, x, z, yaw, vehicle, trailer))
-        mappedHit();
+        mappedHit(sample(route, Math.min(1, (d + front) / length)).at);
       const stoppingPoint = d - trafficStopMargin;
       for (const crossing of approaching) {
         const stopBefore = crossing.start - front - crossingGap;
@@ -224,6 +224,7 @@ export function routeTrafficAdvance({
     return {
       clock: deadline,
       speed: next.speed,
+      target: next.speed,
       yielding: false,
       recovering: false,
     };
@@ -234,6 +235,7 @@ export function routeTrafficAdvance({
     return {
       clock: deadline,
       speed: next.speed,
+      target: next.speed,
       yielding: false,
       recovering: false,
     };
@@ -253,12 +255,13 @@ export function routeTrafficAdvance({
     return {
       clock: deadline,
       speed: next.speed,
+      target: next.speed,
       yielding,
       recovering: yielding,
     };
   // Binary search quantizes the route clock. Settle sub-millimetre residuals.
   if (available < 0.001 || allowed <= 1e-6)
-    return { clock, speed: 0, yielding, recovering: true };
+    return { clock, speed: 0, target, yielding, recovering: true };
 
   const goal = before + allowed;
   let low = clock;
@@ -270,6 +273,7 @@ export function routeTrafficAdvance({
   }
   return {
     clock: low,
+    target,
     speed: Math.min(limitedSpeed, (2 * allowed) / dt),
     yielding,
     recovering: true,

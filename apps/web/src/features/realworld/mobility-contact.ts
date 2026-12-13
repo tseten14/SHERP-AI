@@ -47,6 +47,7 @@ export function playbackCorridor(paths: XY[][], vehicle: PlayerProfile = sedan) 
 export type MobileObstacle = {
   trailer?: MobileObstacle;
   stationary?: boolean;
+  speed?: number;
   junctionRequest?: JunctionRequest;
   /** The first live body in a stopped player's swept route, for junction priority. */
   blockedBy?: MobileActor;
@@ -96,6 +97,7 @@ export type MobileActor = {
   kind: "car" | "van" | "pedestrian";
   speed?: number;
   parked?: boolean;
+  elevation?: number;
   category?: "cyclist" | "emergency vehicle" | "roadblock" | "cone" | "construction";
   dimensions?: readonly [length: number, width: number, height: number];
   model?: FleetClass;
@@ -113,18 +115,20 @@ export function intersectsTraffic(
 ) {
   for (const actor of actors) {
     const shape = dimensions(actor);
-    const bodyRadius = shape[1] / 2;
-    const reach = Math.max(bodyRadius, shape[0] / 2) + radius;
+    const bodyRadius = Math.min(shape[0], shape[1]) / 2;
+    const reach = Math.max(shape[1], shape[0]) / 2 + radius;
     if (Math.abs(actor.x - x) > reach || Math.abs(actor.z - z) > reach)
       continue;
     const deck = edgeDeck(actor.edge, actor.x, actor.z, ground);
     const base = ground(actor.x, actor.z) + deck;
     if (bottom >= base + shape[2] || top <= base) continue;
     const distance = bodyDistanceSq(x, z, {
-      ...actor,
+      x: actor.x,
+      z: actor.z,
       deck,
       radius: bodyRadius,
-      halfSegment: Math.max(0, shape[0] / 2 - bodyRadius),
+      yaw: actor.yaw + (shape[1] > shape[0] ? Math.PI / 2 : 0),
+      halfSegment: Math.abs(shape[0] - shape[1]) / 2,
     });
     if (distance < (radius + bodyRadius) ** 2) {
       hit?.(actor);

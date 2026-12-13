@@ -33,6 +33,7 @@ import { Physics, roadSpawn } from "./physics";
 import { SceneView, type Layers, type Quality } from "./render";
 import { clipRoute, nextWindow } from "./streaming";
 import { leadStopScenario } from "./traffic-scenario";
+import { Roadworks } from "./roadworks";
 import { RouteGuidance } from "./route-guidance";
 import { routeProfile } from "./route-profile";
 import {
@@ -72,6 +73,7 @@ export type Snapshot = {
   routeMissingRoad: boolean;
   yieldingToTraffic: boolean;
   decision?: Decision;
+  obstruction?: Coord;
   stoppingAtSign: boolean;
   progress: number;
   timeline: number;
@@ -171,6 +173,9 @@ export class Explorer {
   private stoppingAtSign = false;
   private recoveringFromTraffic = false;
   private mappedHit = false;
+  private obstruction?: Coord;
+  private works?: Roadworks;
+  private obstructionSince = 0;
   private trafficBlocker = Infinity;
   private blockingActor?: MobileObstacle["blockedBy"];
   private trafficProbeAt = 0;
@@ -499,6 +504,7 @@ export class Explorer {
     journey: Journey | undefined,
     leadStop = false,
     requireRoadCoverage = false,
+    roadworks = false,
   ) {
     this.requireRoadCoverage = requireRoadCoverage;
     this.routeOrigin = journey?.points[0];
@@ -506,6 +512,21 @@ export class Explorer {
     if (journey && this.world && !this.matchWindow) {
       const lanes = routeLanes(journey, this.world.center, this.world.trafficLayout.edges);
       journey = lanes === journey ? downtownLanes(journey) : lanes;
+    }
+    this.works?.dispose();
+    this.works = undefined;
+    this.view.setHazards([]);
+    if (roadworks && journey) {
+      const length = journey.offsets.at(-1)!;
+      for (let d = Math.min(290, length * 0.65); d >= 32; d -= 8) {
+        const p = sample(journey, d / length);
+        const [x, z] = this.local.toLocal(p.at);
+        if (!this.inWorld(x, z) ||
+            this.view.trafficActors.some(a => Math.hypot(x - a.x, z - a.z) < 12)) continue;
+        this.works = new Roadworks(p.at, p.bearing * rad);
+        this.view.scene.add(this.works.group);
+        break;
+      }
     }
     this.journey = journey;
     this.traffic =
@@ -524,11 +545,61 @@ export class Explorer {
     this.reset();
   }
 
+  get hasObstruction() { return Boolean(this.obstruction || this.works); }
+
+  /** Replan only onto a common lane prefix. Preserve the rig, trailer, live
+   * traffic and elapsed distance. A late response cannot jump a missed turn. */
+  tryDetour(route: Journey) {
+    if (!this.world || !this.journey || this.traffic || !this.playing || !this.hasObstruction) return false;
+    const match = this.requireRoadCoverage ? streamedLanes(route) : undefined;
+    const center = this.world.center, edges = this.world.trafficLayout.edges;
+    const lanes = match ? match(center, edges) : routeLanes(route, center, edges);
+    const next = !match && lanes === route ? downtownLanes(route) : lanes;
+    const old = this.journey;
+    const length = old.offsets.at(-1)!;
+    const d = this.progressAt(this.routeClock) * length;
+    const total = next.offsets.at(-1)!;
+    if (total <= d + this.player.bodyLength) return false;
+    // Validate the traversed path as well as the current tangent. Reject
+    // branches which happen to cross or rejoin behind the vehicle.
+    for (let s = d; s >= 0; s -= 5) {
+      const before = sample(old, s / length), after = sample(next, s / total);
+      const [x, z] = this.local.toLocal(before.at), [u, v] = this.local.toLocal(after.at);
+      if (Math.hypot(x - u, z - v) > 0.05 ||
+          Math.abs(angle(before.bearing * rad, after.bearing * rad)) > 0.02) return false;
+    }
+    const profile = routeProfile(next, this.player);
+    if (!profile) return false;
+    let low = 0, high = profile.duration;
+    for (let i = 0; i < 32; i++) {
+      const t = (low + high) / 2;
+      if (profile.at(t).progress * total > d) high = t;
+      else low = t;
+    }
+    this.matchWindow = match;
+    this.journey = next;
+    this.profile = profile;
+    this.routeClock = this.previousRouteClock = low;
+    this.recoveringFromTraffic = true;
+    this.contact = this.mappedHit = false;
+    this.updateRouteContext();
+    return true;
+  }
+
   private updateRouteContext() {
     if (!this.world) return;
+    if (this.works) {
+      const [x, z] = this.local.toLocal(this.works.at);
+      this.works.group.visible = this.inWorld(x, z);
+      if (this.works.group.visible)
+        this.works.place([x, z], this.spawnGround(x, z, this.works.body.yaw), this.floor(x, z));
+      this.view.setHazards(this.works.group.visible ? [this.works.body] : []);
+    }
     if (this.matchWindow)
       this.journey = this.matchWindow(this.world.center, this.world.trafficLayout.edges);
     this.trafficProbeAt = 0;
+    this.obstruction = undefined;
+    this.trafficBlocker = Infinity;
     this.blockingActor = undefined;
     this.unmappedRouteDistance =
       this.requireRoadCoverage && this.journey
@@ -578,6 +649,7 @@ export class Explorer {
     this.speed = 0;
     this.trafficBlocker = Infinity;
     this.contact = this.mappedHit = false;
+    this.obstruction = undefined;
     this.trafficProbeAt = 0;
     this.stoppingAtSign = false;
     this.yieldingToTraffic = this.recoveringFromTraffic = false;
@@ -775,6 +847,7 @@ export class Explorer {
           }
         : undefined,
       stationary,
+      speed: this.speed * this.rate,
       blockedBy: stationary && this.playing && this.yieldingToTraffic
         ? this.blockingActor : undefined,
       x: this.pose.x,
@@ -842,7 +915,9 @@ export class Explorer {
         actorHit: (actor) => {
           this.blockingActor = actor;
         },
-        mappedHit: () => {
+        mappedHit: (at) => {
+          if (!this.obstruction) this.obstructionSince = this.elapsed;
+          this.obstruction = at;
           this.mappedHit = true;
         },
         route,
@@ -860,6 +935,7 @@ export class Explorer {
         space: this.mappedDriveSpace,
         terrain: this.floor,
       });
+      if (!this.mappedHit) this.obstruction = undefined;
     }
     const stopping = stopLimit < this.trafficBlocker;
     const obstacle = Math.min(stopLimit, this.trafficBlocker);
@@ -892,10 +968,11 @@ export class Explorer {
         this.routeMissingRoad ? "Road unavailable" : this.contact ? "Obstacle ahead" :
         stopping ? signal === "red" ? "Red light" : signal === "amber" ? "Amber light" :
           this.junctions.atSign ? "Stop sign" : "Waiting for intersection" :
+        actor?.category === "roadblock" ? "Road closure" :
         actor?.kind === "pedestrian" ? "Yielding to pedestrian" :
         actor ? (actor.speed ?? 0) < 0.1 ? "Stopped vehicle ahead" : "Following traffic" :
         step.recovering ? "Resuming" : "Following route";
-      this.decision = { behavior, object, signal, braking, target: step.speed,
+      this.decision = { behavior, object, signal, braking, target: step.target,
         stopping: stoppingDistance(this.speed, brake), gap: Number.isFinite(gap) ? gap : undefined,
         relative: actor ? relative : undefined,
         ttc: actor && relative > 0.1 ? (gap + trafficStopMargin) / relative : undefined };
@@ -1233,6 +1310,8 @@ export class Explorer {
       routeMissingRoad: this.routeMissingRoad,
       yieldingToTraffic: this.yieldingToTraffic,
       decision: this.diagnostics && this.playing ? this.decision : undefined,
+      obstruction: this.works?.at ?? (this.playing && this.elapsed - this.obstructionSince >= 0.5
+        ? this.obstruction : undefined),
       stoppingAtSign: this.stoppingAtSign,
       fps:
         1000 /
@@ -1365,6 +1444,7 @@ export class Explorer {
   }
 
   close() {
+    this.works?.dispose();
     this.guidance.dispose();
     cancelAnimationFrame(this.loop);
     this.input.close();

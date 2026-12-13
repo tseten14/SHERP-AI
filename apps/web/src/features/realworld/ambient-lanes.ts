@@ -151,16 +151,26 @@ export function joinLanes<E extends Segment>(
   }
 }
 
-export function positionInLane(a: Vehicle, entrance?: XY, exit?: XY) {
+export function positionInLane(a: Vehicle, entrance?: XY, exit?: XY, exitSpan = 7) {
   const e = a.edge,
     side = a.laneOffset ?? e.offset;
   const ne = -e.dz,
     ns = e.dx;
   let ox = ne,
     oz = ns;
+  // A small connector between two junctions can be shorter than the car.
+  // Interpolate its actual endpoints. Reaching full offset halfway and then
+  // tapering twice could steer a truck sideways across a waiting queue.
+  const start = entrance ?? e.entrance, end = exit ?? e.exit;
+  if (e.length > 0 && e.length < 4 && start && end && !start[0] && !start[1]) {
+    const t = Math.min(1, Math.max(0, a.along / e.length));
+    a.x = e.a[0] + a.along * e.dx + side * t * end[0];
+    a.z = e.a[1] + a.along * e.dz + side * t * end[1];
+    return;
+  }
   // Share the end position between connected edges and blend the last few metres.
-  const span = Math.min(7, e.length * 0.5);
-  const nearStart = a.along < span;
+  const nearStart = a.along < e.length * 0.5;
+  const span = Math.min(nearStart ? 7 : exitSpan, e.length * 0.5);
   const joint = nearStart ? (entrance ?? e.entrance) : (exit ?? e.exit);
   if (joint && span > 0) {
     const t = Math.min(

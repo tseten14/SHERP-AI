@@ -164,7 +164,8 @@ type Agent = {
   egoBlockedSince?: number;
   egoContactAt?: number;
   conflictSince?: number;
-  givingWay?: { x: number; z: number; until: number; target: number };
+  walkBlocked?: { by: number; since: number };
+  givingWay?: { x: number; z: number; until: number; target: number; forWalker?: boolean };
   yieldingToEgo?: { along: number; retryAt: number };
   stopSeconds?: number;
   stopServed?: Edge;
@@ -208,6 +209,7 @@ export class TrafficNetwork {
   private outgoing = new Map<string, Edge[]>();
   private elapsed = 0;
   traction = 1;
+  hazards: readonly MobileObstacle[] = [];
 
   private stopForLight(actor: Agent) {
     const e = actor.edge;
@@ -560,7 +562,6 @@ export class TrafficNetwork {
 
   private junctionLaneJoint(from: Edge, to: Edge): LaneJoint | undefined {
     if (
-      !this.unsignalizedTJunctions.has(from.to) ||
       from.to !== to.from ||
       from.level !== to.level ||
       from.offset < 1 ||
@@ -570,7 +571,9 @@ export class TrafficNetwork {
       return;
     const alignment = from.dx * to.dx + from.dz * to.dz;
     // Bound the miter at sharp bends and keep U-turns on the regular taper.
-    if (alignment < -0.2) return;
+    // Through lanes do not merge into a single centre point at a crossroads.
+    // Keep the existing taper on incompatible forks and sharp turns.
+    if (alignment < -0.2 || (alignment < 0.95 && !this.unsignalizedTJunctions.has(from.to))) return;
     const normal = laneMiter(from, to, alignment);
     const span = Math.min(5, from.length / 2, to.length / 2);
     if (from.stop && from.lane?.count === 1 && span >= 4 &&
@@ -1441,6 +1444,10 @@ export class TrafficNetwork {
     }
   }
   private bodyFits(a: Agent) {
+    for (const hazard of this.hazards) {
+      const body = this.vehicleBody(a);
+      if (Math.abs(body.deck - hazard.deck) < 2 && bodySeparation(body, hazard, 0.2) < 0) return false;
+    }
     const structures =
       a.edge.nearBuilding || a.stall ? this.structures : undefined;
     const replay = a.parked ? this.playbackSpace : undefined;
@@ -1527,20 +1534,22 @@ export class TrafficNetwork {
     for (const other of nearby) {
       if (
         other === actor ||
-        !other.edge.drive ||
         Math.abs(actor.x - other.x) > reach ||
         Math.abs(actor.z - other.z) > reach
       )
         continue;
-      current ??= this.vehicleBody(actor);
+      if (!current) {
+        current = this.vehicleBody(actor);
+        current.yaw = yaw;
+      }
       const body = this.vehicleBody(other);
       if (Math.abs(current.deck - body.deck) > 2) continue;
-      const separation = bodySeparation({ ...current, yaw }, body, 0.35);
+      const separation = bodySeparation(current, body, other.edge.drive ? 0.35 : 0.12);
       if (separation >= 0) continue;
-      previous ??= { ...current, x: priorX, z: priorZ };
+      previous ??= { ...current, x: priorX, z: priorZ, yaw: actor.yaw };
       // An actor can appear already overlapping after a scene handoff. Allow
       // motions that increase separation so the vehicles can move apart.
-      if (separation < bodySeparation(previous, body, 0.35) - 1e-6) return other;
+      if (separation < bodySeparation(previous, body, other.edge.drive ? 0.35 : 0.12) - 1e-6) return other;
     }
   }
 
@@ -1569,7 +1578,11 @@ export class TrafficNetwork {
           Math.abs(
             edgeDeck(other.edge, other.x, other.z, this.ground) - body.deck,
           ) < 2 &&
-          bodyDistanceSq(other.x, other.z, body) < (body.radius + 0.65) ** 2,
+          bodyDistanceSq(other.x, other.z, body) < (body.radius + 0.65) ** 2 &&
+          // A walker already inside the buffer at the nose must not
+          // prevent retreat. Require strictly increasing separation.
+          (!actor.givingWay?.forWalker ||
+            bodyDistanceSq(other.x, other.z, body) <= bodyDistanceSq(other.x, other.z, { ...body, x, z })),
       ) ||
       (Math.abs(body.deck) < 2 &&
         buses.some(
@@ -1587,7 +1600,7 @@ export class TrafficNetwork {
       // stationary follower in this lane. Its own reverse step runs the same
       // clearance checks, including people, scenery and the player.
       const wait = actor.givingWay;
-      if (wait && rear && !rear.parked && !rear.shuttle && !rear.givingWay &&
+      if (wait && rear?.edge.drive && !rear.parked && !rear.shuttle && !rear.givingWay &&
           !rear.yieldingToEgo && rear.speed < 0.1 && rear.along > 0 &&
           actor.edge.dx * rear.edge.dx + actor.edge.dz * rear.edge.dz > 0.95 &&
           (x - rear.x) * actor.edge.dx + (z - rear.z) * actor.edge.dz > 0 &&
@@ -1610,8 +1623,8 @@ export class TrafficNetwork {
   private clearBlockedTurn(actor: Agent, ego?: MobileObstacle) {
     const waiting = actor.givingWay;
     if (waiting) {
-      if (ego && this.elapsed < waiting.until &&
-          Math.hypot(ego.x - waiting.x, ego.z - waiting.z) < 7) {
+      if (this.elapsed < waiting.until && (waiting.forWalker ||
+          (ego && Math.hypot(ego.x - waiting.x, ego.z - waiting.z) < 7))) {
         actor.backingMetres = Math.max(0, actor.along - waiting.target);
         return true;
       }
@@ -1715,7 +1728,12 @@ export class TrafficNetwork {
         }
         return;
       }
-      positionInLane(actor, entrance?.normal, this.motorwaySplit(e) ? [-e.dz, e.dx] : exit?.normal);
+      // A sharp left into an angled branch used to put the nose across
+      // the opposing lane while still queued behind the stop line.
+      const sharpLeft = onward && e.dx * onward.dx + e.dz * onward.dz < 0 &&
+        e.dx * onward.dz - e.dz * onward.dx < -0.2;
+      positionInLane(actor, entrance?.normal, this.motorwaySplit(e) ? [-e.dz, e.dx] : exit?.normal,
+        sharpLeft ? stopSetback : undefined);
       if (actor.forkEntrance) {
         // Blend from the actual approach lane, even for a single-lane ramp
         // whose nominal offset is zero. Retain collision checks at each step.
@@ -1896,6 +1914,7 @@ export class TrafficNetwork {
     this.elapsed += dt;
     if (!this.actors.length && !ego?.junctionRequest) return;
     const bodies = ego?.trailer ? [ego, ego.trailer] : ego ? [ego] : [];
+    for (const hazard of this.hazards) bodies.push(hazard);
     const nearbyAt = this.neighborhoods();
     const requests = this.junctions.size
       ? new Map<string, { actor: Agent; score: number }>()
@@ -1914,17 +1933,47 @@ export class TrafficNetwork {
         this.reservations.delete(node);
         continue;
       }
+      actorsById ??= new Map(this.actors.map((actor) => [actor.id, actor]));
+      const owner = actorsById.get(reservation.id);
+      // Do not let the far claim lapse halfway across a short connector.
+      // A slow truck may still occupy the first box when its timer expires.
+      if (!reservation.crossing && owner && !owner.parked && owner.edge.to === node &&
+          !owner.edge.stop && !owner.edge.signal && this.elapsed - reservation.until < 5) {
+        const near = this.reservations.get(owner.edge.from);
+        if (near?.crossing && near.id === owner.id) continue;
+      }
       if (reservation.crossing) {
-        actorsById ??= new Map(this.actors.map((actor) => [actor.id, actor]));
-        const owner = actorsById.get(reservation.id);
         // Keep conflicting approaches out until the rear has cleared a lane's
         // width beyond the junction, even when the owner queues at its exit.
         if (owner && !owner.parked) {
           const [x, z] = reservation.crossing;
-          if (
-            Math.hypot(owner.x - x, owner.z - z) < this.halfLength(owner) + crossingClearance
-          )
+          if (Math.hypot(owner.x - x, owner.z - z) < this.halfLength(owner) + crossingClearance) {
+            // Two already occupied boxes can survive a scene handoff. Only a
+            // parallel through movement may use the free opposing lane while
+            // the first driver's tail is still inside the clearance buffer.
+            const link = owner.edge;
+            if (link.from === node && owner.speed < 0.1 && !owner.givingWay &&
+                owner.along > this.halfLength(owner) + 1 &&
+                link.length - owner.along <= this.halfLength(owner) + stopSetback + 0.2 &&
+                this.elapsed - reservation.until > 1 && this.reservations.has(link.to)) {
+              const nearby = nearbyAt?.(x, z) ?? this.actors;
+              const through = nearby.find((car) => {
+                const e = car.edge, next = car.planned?.to;
+                return e.drive && !car.parked && !car.shuttle && !car.givingWay &&
+                  !car.yieldingToEgo && car.speed < 0.1 && e.to === node && e.from === link.to &&
+                  e.length - car.along <= this.halfLength(car) + stopSetback + 0.2 &&
+                  (!e.stop || car.stopServed === e) && !this.stopForLight(car) &&
+                  car.planned?.from === e && next && e.dx * next.dx + e.dz * next.dz > 0.95 &&
+                  this.junctionLaneJoint(e, next) &&
+                  Math.abs((car.x - owner.x) * e.dz - (car.z - owner.z) * e.dx) >
+                    this.vehicleBody(car).radius + this.vehicleBody(owner).radius + 0.35 &&
+                  !this.exitOccupied(car, nearby);
+              });
+              if (through)
+                this.reservations.set(node, { id: through.id, until: this.elapsed + 2.5, crossing: link.a });
+            }
             continue;
+          }
         }
       }
       this.reservations.delete(node);
@@ -2266,6 +2315,13 @@ export class TrafficNetwork {
           ahead = dx * e.dx + dz * e.dz;
         const sx = Math.sin(body.yaw),
           sz = -Math.cos(body.yaw);
+        if (e.drive && body.speed && actor.speed > 0 && ahead > 0 && ahead < 32) {
+          const sin = e.dx * sz - e.dz * sx, cos = e.dx * sx + e.dz * sz;
+          const threat = predictConflict(ahead, dz * e.dx - dx * e.dz, body.speed * cos,
+            body.speed * sin, actor.speed, half, fleet[actor.model ?? "sedan"][1],
+            (body.radius + body.halfSegment) * 2, body.radius * 2, sin, cos);
+          if (threat) clearance = Math.min(clearance, threat.gap - 0.85);
+        }
         const longitudinal =
           body.radius + body.halfSegment * Math.abs(sx * e.dx + sz * e.dz);
         const lateral =
@@ -2465,7 +2521,32 @@ export class TrafficNetwork {
       }
       if (actor.edge !== priorEdge) actor.walkDetour = undefined;
       this.position(actor);
-      if (priorWalkDetour && !this.walkDetourFits(actor, priorX, priorZ, bodies, nearby)) {
+      // Check either update order. A walker must also see a vehicle that
+      // has just turned into the next step on a footway.
+      const entersVehicle = !priorRoad && nearby.find((other) => {
+        if (!other.edge.drive || Math.abs(other.x - actor.x) > 9 || Math.abs(other.z - actor.z) > 9)
+          return false;
+        const body = this.vehicleBody(other);
+        const separation = bodyDistanceSq(actor.x, actor.z, body);
+        return separation < (body.radius + 0.32) ** 2 &&
+          separation < bodyDistanceSq(priorX, priorZ, body) &&
+          Math.abs(body.deck - edgeDeck(actor.edge, actor.x, actor.z, this.ground)) < 2;
+      });
+      // A stopped nose can trap a walker at a curb. Ask for space only
+      // after sustained contact and only from a stationary driver facing
+      // the walker. backAway checks every centimetre against rear traffic.
+      if (entersVehicle && !entersVehicle.parked && !entersVehicle.shuttle &&
+          entersVehicle.speed < 0.1 && !entersVehicle.givingWay && !entersVehicle.yieldingToEgo &&
+          (actor.x - entersVehicle.x) * Math.sin(entersVehicle.yaw) -
+          (actor.z - entersVehicle.z) * Math.cos(entersVehicle.yaw) > 0) {
+        if (actor.walkBlocked?.by !== entersVehicle.id)
+          actor.walkBlocked = { by: entersVehicle.id, since: this.elapsed };
+        else if (this.elapsed - actor.walkBlocked.since >= 1.5) {
+          entersVehicle.givingWay = { x: actor.x, z: actor.z, forWalker: true,
+            until: this.elapsed + 5, target: Math.max(0, entersVehicle.along - 1.5) };
+        }
+      } else if (actor.walkBlocked) actor.walkBlocked = undefined;
+      if (entersVehicle || (priorWalkDetour && !this.walkDetourFits(actor, priorX, priorZ, bodies, nearby))) {
         if (actor.walk && actor.edge !== priorEdge)
           actor.walk.index = Math.max(0, actor.walk.index - 1);
         actor.edge = priorEdge;
@@ -2549,7 +2630,7 @@ export class TrafficNetwork {
         }
         // A pair of vehicles can approach until their next forward steps
         // conflict. After waiting, give the actor room to yield in reverse.
-        if (this.elapsed - actor.blockedSince > 2.5) {
+        if (blocker.edge.drive && this.elapsed - actor.blockedSince > 2.5) {
           const approach = blocker.edge;
           const claim = this.reservations.get(approach.to);
           const ownsJunction = claim?.id === actor.id && (
