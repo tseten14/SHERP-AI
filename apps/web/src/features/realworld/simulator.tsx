@@ -398,6 +398,7 @@ function SimulationDesk({
   useEffect(() => {
     let currentCell = -1;
     let instance: Explorer;
+    let arrived = false;
     const element = canvas.current!;
     const reportFailure = (reason: string) =>
       queueMicrotask(() => {
@@ -427,9 +428,16 @@ function SimulationDesk({
       instance = new Explorer(
         element,
         (snapshot) => {
-          startTransition(() => setHud(snapshot));
+          const atDestination = snapshot.progress === 1;
+          if (atDestination && !arrived) {
+            // Commit arrival with the stopped playback state in the same batch.
+            setHud(snapshot);
+            setPlaying(false);
+          } else {
+            startTransition(() => setHud(snapshot));
+          }
+          arrived = atDestination;
           capture(snapshot);
-          if (snapshot.progress === 1) setPlaying(false);
         },
         setCamera,
         setLabels,

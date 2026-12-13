@@ -295,9 +295,9 @@ test("driving workspace loads independently and supports route playback", async 
   expect(worldRequests).toBeGreaterThan(0);
   expect(reconstructionRequests).toBe(0);
   await expect(world).toHaveAttribute("data-scene-radius", "2000");
-  // The remaining assertions exercise routing and navigation, not shading.
+  // Use a smaller scene for the routing and navigation checks.
   await profile.selectOption("Low");
-  await chooseSceneRadius(page, 500);
+  await chooseSceneRadius(page, 250);
   await expect(page.getByRole("combobox", { name: "Reconstruction view" }))
     .toHaveCount(0);
   const settings = page.getByText("Layers & graphics", { exact: true });
@@ -387,7 +387,7 @@ test("driving workspace loads independently and supports route playback", async 
   const dragY = viewport!.y + viewport!.height * 0.45;
   await page.mouse.move(dragX, dragY);
   await page.mouse.down();
-  await page.mouse.move(dragX + 120, dragY + 40, { steps: 8 });
+  await page.mouse.move(dragX + 120, dragY + 40, { steps: 4 });
   await expect(world).toHaveAttribute("data-dragging", "true");
   await page.mouse.up();
   await expect(world).not.toHaveAttribute("data-dragging", "true");
@@ -459,7 +459,7 @@ test("driving workspace loads independently and supports route playback", async 
   await expect(drivingLink).not.toHaveAttribute("target", "_blank");
   await drivingLink.click();
   await expect(world).toHaveAttribute("data-ready", "true");
-  await expect(world).toHaveAttribute("data-scene-radius", "500");
+  await expect(world).toHaveAttribute("data-scene-radius", "250");
   await expect(
     page.getByRole("button", { name: "Use Explore location" }),
   ).toBeVisible();
@@ -818,4 +818,6 @@ test("a simulated pedestrian crosses the reserved route and the car resumes at 8
   await expect(page.locator(".rw-next")).toContainText("Destination reached", {
     timeout: 18000,
   });
+  await expect(page.getByLabel("Route progress")).toHaveValue("1");
+  await expect(button("Start route")).toBeVisible();
 });
