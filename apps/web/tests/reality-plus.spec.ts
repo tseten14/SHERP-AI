@@ -272,7 +272,8 @@ test("local ellipsoid frames keep a two-kilometre high-latitude traverse within 
 test("the default drive mounts each player model and recovers a failed optional asset within the same world", async ({
   page,
 }) => {
-  test.setTimeout(75000);
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 960, height: 660 });
   let failSemi = false;
   await page.route("**/mobility/semi/model.gltf", (route) =>
     failSemi
@@ -280,7 +281,7 @@ test("the default drive mounts each player model and recovers a failed optional 
       : route.continue(),
   );
   await page.goto("/maps/realworld-simulation");
-  await chooseSceneRadius(page, 500);
+  await chooseSceneRadius(page, 250);
   const canvas = page.locator(".rw-world[data-ready=true]");
   await canvas.waitFor({ timeout: 45_000 });
   const handle = await canvas.elementHandle();

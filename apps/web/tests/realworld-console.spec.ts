@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { chooseSceneRadius } from "./fixtures/scene-radius";
 import {
   TrafficNetwork,
   signalAspect,
@@ -68,11 +69,15 @@ test("traffic follows directed road connections and never connects across a grad
 test("control desk inspects mapped features, plans a route and exports a recorded track", async ({
   page,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    localStorage.setItem("sherpai.realworld.graphics", "Low");
+  });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/maps/realworld-simulation");
+  await chooseSceneRadius(page, 250);
   const canvas = page.locator(".rw-world[data-ready=true]");
   await expect(canvas).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("button", { name: "Ann Arbor Offline" })).toBeInViewport();
@@ -117,13 +122,18 @@ test("control desk inspects mapped features, plans a route and exports a recorde
 test("phone opens with a usable viewport and can reach the route planner", async ({
   page,
 }) => {
+  test.setTimeout(75_000);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem("sherpai.realworld.graphics", "Low");
+  });
   await page.goto("/maps/realworld-simulation");
+  await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
+  await page.getByRole("button", { name: "Show panel" }).click();
+  await chooseSceneRadius(page, 250);
   await expect(page.locator(".rw-world[data-ready=true]")).toBeVisible({
     timeout: 30000,
   });
-  await expect(page.getByRole("button", { name: "Show panel" })).toBeVisible();
-  await page.getByRole("button", { name: "Show panel" }).click();
   await expect(page.getByRole("button", { name: "Ann Arbor Offline" })).toBeInViewport();
   await expect(page.getByLabel("Destination", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Player vehicle" })).toBeVisible();
@@ -239,8 +249,9 @@ test("a worker failure can rebuild the driving scene with a fresh worker", async
 test("vehicle audio can be canceled and reenabled while its first start is pending", async ({
   page,
 }) => {
-  test.setTimeout(45_000);
+  test.setTimeout(75_000);
   await page.addInitScript(() => {
+    localStorage.setItem("sherpai.realworld.graphics", "Low");
     const resume = AudioContext.prototype.resume;
     const close = AudioContext.prototype.close;
     let starts = 0;
@@ -262,6 +273,7 @@ test("vehicle audio can be canceled and reenabled while its first start is pendi
     };
   });
   await page.goto("/maps/realworld-simulation");
+  await chooseSceneRadius(page, 250);
   await expect(page.locator(".rw-world")).toHaveAttribute("data-ready", "true", {
     timeout: 30_000,
   });

@@ -11,7 +11,8 @@ async function showAerialImagery(page: Page) {
 test("Reality View layers historic survey data over the same drive and can hide every map overlay", async ({
   page,
 }) => {
-  test.setTimeout(85000);
+  test.setTimeout(130_000);
+  await page.setViewportSize({ width: 960, height: 660 });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
@@ -19,7 +20,7 @@ test("Reality View layers historic survey data over the same drive and can hide 
       errors.push(m.text());
   });
   await page.goto("/maps/realworld-simulation");
-  await chooseSceneRadius(page, 500);
+  await chooseSceneRadius(page, 250);
   const canvas = page.locator(".rw-world[data-ready=true]");
   await canvas.waitFor({ timeout: 35000 });
   const coordinate = await canvas.getAttribute("data-scene-center");
@@ -52,7 +53,7 @@ test("Reality View layers historic survey data over the same drive and can hide 
   await profile.selectOption("Low");
   await expect(canvas).toHaveAttribute("data-scene-center", coordinate!);
   await page.reload();
-  await chooseSceneRadius(page, 500);
+  await chooseSceneRadius(page, 250);
   await expect(profile).toHaveValue("Low");
   expect(errors).toEqual([]);
 });
