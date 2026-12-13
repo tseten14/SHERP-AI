@@ -1359,7 +1359,9 @@ function SimulationDesk({
                 </p>
               )}
               {hud?.yieldingToTraffic && (
-                <p role="status" className="rw-selection">Yielding to traffic.</p>
+                <p role="status" className="rw-selection">
+                  {hud.stoppingAtSign ? "Stop sign. Waiting for a clear exit." : "Yielding to traffic."}
+                </p>
               )}
               <p className="rw-maneuver">
                 {fraction >= 1
@@ -1611,7 +1613,9 @@ function SimulationDesk({
                     : hud.contact
                       ? "Blocked · choose another route"
                       : hud.yieldingToTraffic
-                        ? "Yielding · resumes automatically"
+                        ? hud.stoppingAtSign
+                          ? "Stop sign · resumes automatically"
+                          : "Yielding · resumes automatically"
                         : hud.turnMetres != null
                           ? `In ${hud.turnMetres} m`
                           : `${Math.round(trip.km * 1000 * (1 - fraction))} m remaining`}
@@ -1681,7 +1685,7 @@ function SimulationDesk({
                     : hud?.contact
                       ? "Blocked"
                       : hud?.yieldingToTraffic
-                        ? "Yielding"
+                        ? hud.stoppingAtSign ? "Stop sign" : "Yielding"
                         : "Driving"}
         </span>
         {hud && (

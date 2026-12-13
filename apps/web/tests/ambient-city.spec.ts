@@ -11,6 +11,7 @@ import { frame, type Coord, type WorldFeature, type XY } from "../src/features/r
 import { geometry } from "../src/features/realworld/geometry";
 import { ObservedTraffic } from "../src/features/realworld/observed-traffic";
 import { loadedSemitrailer, sedan } from "../src/features/realworld/player-vehicle";
+import { RouteJunctionQueue, routeJunctions } from "../src/features/realworld/route-junctions";
 import { routeTrafficBlocker } from "../src/features/realworld/route-traffic";
 import {
   intersectsTraffic,
@@ -1350,4 +1351,178 @@ test("a queued vehicle makes space for a blocked turn only with a clear rear pat
   network.actors.splice(1);
   for (let i = 0; i < 12 * 60; i++) network.step(1 / 60, ego);
   expect(suv.along).toBeLessThan(start - 1);
+});
+
+test("South University keeps the cross street open and serves the first car to stop", () => {
+  const network = new TrafficNetwork([
+    { id: "west", kind: "tertiary", drive: true, lanes: 2, points: [[-60, 0], [-11.52, 0], [0, 0]] },
+    { id: "east", kind: "tertiary", drive: true, lanes: 2, points: [[0, 0], [9.45, 0], [60, 0]] },
+    { id: "south", kind: "residential", drive: true, lanes: 2, points: [[0, 0], [0, 8.95], [0, 60]] },
+  ], [{ x: 0, z: 0, category: "stop" }]);
+  network.setDensity(2);
+  const cars = network.actors.slice(0, 3);
+  network.actors.splice(3);
+  const arrivals = ["south", "west", "east"];
+  const exits = ["west", "east", "south"];
+  const stopped = new Set<number>();
+  const entered: number[] = [];
+  for (const [i, car] of cars.entries()) {
+    const edge = network.edges.find((e) => e.source === arrivals[i] && !e.b[0] && !e.b[1])!;
+    const to = network.edges.find((e) => e.source === exits[i] && !e.a[0] && !e.a[1])!;
+    const d = 6.3 + i;
+    Object.assign(car, {
+      edge, id: 3 - i, model: "sedan", along: edge.length - d, speed: 0,
+      yaw: Math.atan2(edge.dx, -edge.dz), planned: { from: edge, to },
+      laneIndex: 0, laneGoal: 0, laneOffset: 1.6, parked: false, stall: false,
+      x: -d * edge.dx - 1.6 * edge.dz, z: -d * edge.dz + 1.6 * edge.dx,
+    });
+  }
+  let leastGap = Infinity;
+  for (let tick = 0; tick < 20 * 60 && entered.length < 3; tick++) {
+    network.step(1 / 60);
+    for (const [i, car] of cars.entries()) {
+      if (car.edge.source !== arrivals[i]) {
+        if (!entered.includes(i)) entered.push(i);
+      } else if (car.stopServed !== car.edge) {
+        const front = car.edge.length - car.along - 4.55 / 2;
+        leastGap = Math.min(leastGap, front);
+        if (car.stopSeconds) stopped.add(i);
+      }
+    }
+  }
+  expect(leastGap).toBeGreaterThanOrEqual(3.9);
+  expect(stopped.size).toBe(3);
+  expect(entered).toEqual([0, 1, 2]);
+});
+
+test("a stopped queue beyond a junction holds the next car behind the stop line", () => {
+  const network = new TrafficNetwork([
+    { id: "main", drive: true, lanes: 2, points: [[-40, 0], [0, 0], [50, 0]] },
+    { id: "side", drive: true, lanes: 2, points: [[0, 0], [0, 50]] },
+  ], [{ x: 0, z: 0, category: "stop" }]);
+  network.setDensity(2);
+  const [car, queue] = network.actors;
+  const edge = network.edges.find((e) => e.a[0] === -40)!;
+  const to = network.edges.find((e) => e.b[0] === 50)!;
+  Object.assign(car, {
+    edge, planned: { from: edge, to }, model: "sedan", x: -10, z: 1.6, along: 30,
+    yaw: Math.PI / 2, speed: 3, parked: false, stall: false,
+  });
+  Object.assign(queue, {
+    edge: to, model: "sedan", x: 8.4, z: 1.6, along: 8.4,
+    yaw: Math.PI / 2, speed: 0, parked: true, stall: true,
+  });
+  network.actors.splice(0, network.actors.length, car, queue);
+  for (let i = 0; i < 360; i++) network.step(1 / 60);
+  expect(car.x).toBeLessThanOrEqual(-6.2);
+  network.actors.splice(1);
+  for (let i = 0; i < 360; i++) network.step(1 / 60);
+  expect(car.x).toBeGreaterThan(8);
+});
+
+test("route playback stops on its own approach and shares the stop with cross traffic", () => {
+  const network = new TrafficNetwork([
+    { id: "main", drive: true, lanes: 2, points: [[-40, 0], [0, 0], [50, 0]] },
+    { id: "side", drive: true, lanes: 2, points: [[0, 0], [0, 50]] },
+  ], [{ x: 0, z: 0, category: "stop" }]);
+  const layout = network.layout();
+  const stops = routeJunctions([[-20, 1.6], [20, 1.6]], [0, 40], layout, 2.3);
+  expect(stops).toHaveLength(1);
+  expect(stops[0].distance).toBeCloseTo(13.7);
+  expect(routeJunctions([[-20, -1.6], [20, -1.6]], [0, 40], layout, 2.3)).toHaveLength(0);
+  const queue = new RouteJunctionQueue(stops);
+  const d = stops[0].distance;
+  expect(queue.request(d - 4, 0, 5)).toBeUndefined();
+  expect(queue.request(d, 1, 2)).toBeUndefined();
+  expect(queue.request(d, 0, 0.8)).toBeUndefined();
+  expect(queue.limit()).toBe(d);
+
+  network.setDensity(2);
+  const [car] = network.actors;
+  network.actors.splice(1);
+  const edge = network.edges.find((e) => e.a[1] === 50)!;
+  const to = network.edges.find((e) => e.b[0] === -40)!;
+  Object.assign(car, {
+    edge, planned: { from: edge, to }, model: "sedan", x: 1.6, z: 6.3, along: 43.7,
+    yaw: 0, speed: 0, parked: false, stall: false,
+  });
+  // The side street stopped before our car. It owns the turn until its tail clears.
+  for (let i = 0; i < 61; i++) network.step(1 / 60);
+  const ego = { x: -6.3, z: 1.6, yaw: Math.PI / 2, radius: 0.9, halfSegment: 1.4, deck: 0, stationary: true };
+  const request = queue.request(d, 0, 0.15)!;
+  network.step(1 / 60, { ...ego, junctionRequest: request });
+  expect(request.held).toBe(true);
+  expect(queue.limit(request)).toBe(d);
+  let admitted = false;
+  for (let i = 0; i < 600; i++) {
+    const junctionRequest = queue.request(d, 0, 1 / 60)!;
+    network.step(1 / 60, { ...ego, junctionRequest });
+    if (queue.limit(junctionRequest) === Infinity) {
+      admitted = true;
+      break;
+    }
+  }
+  expect(admitted).toBe(true);
+  expect(car.x).toBeLessThan(-5);
+  queue.seek(0);
+  expect(queue.limit()).toBe(d);
+  queue.seek(d + 1);
+  expect(queue.limit()).toBe(Infinity);
+});
+
+test("a right turn follows a rounded path on the inside of the South University corner", () => {
+  const network = new TrafficNetwork([
+    { id: "main", drive: true, lanes: 2, points: [[-60, 0], [-11.52, 0], [0, 0], [60, 0]] },
+    { id: "side", drive: true, lanes: 2, points: [[0, 0], [0, 8.95], [0, 60]] },
+  ], [{ x: 0, z: 0, category: "stop" }]);
+  network.setDensity(2);
+  const [car] = network.actors;
+  network.actors.splice(1);
+  const edge = network.edges.find((e) => e.a[0] === -11.52 && e.b[0] === 0)!;
+  const to = network.edges.find((e) => e.b[1] === 8.95 && e.a[1] === 0)!;
+  Object.assign(car, {
+    edge, planned: { from: edge, to }, model: "sedan", x: -7.5, z: 1.6, along: edge.length - 7.5,
+    yaw: Math.PI / 2, speed: 0, laneOffset: 1.6, parked: false, stall: false,
+  });
+  let midpoint: XY | undefined;
+  for (let tick = 0; tick < 600 && car.z < 7; tick++) {
+    network.step(1 / 60);
+    expect(car.x).toBeLessThan(-1.5);
+    expect(car.z).toBeGreaterThan(1.5);
+    if (!midpoint && car.edge === to) midpoint = [car.x, car.z];
+  }
+  expect(midpoint?.[0]).toBeLessThan(-1.8);
+  expect(midpoint?.[1]).toBeGreaterThan(1.8);
+  expect(car.z).toBeGreaterThanOrEqual(7);
+});
+
+test("uncontrolled approaches give a moving route car and cross traffic one shared turn", () => {
+  const network = new TrafficNetwork([
+    { id: "main", kind: "primary", drive: true, lanes: 2, points: [[-40, 0], [0, 0], [50, 0]] },
+    { id: "side", drive: true, lanes: 2, points: [[0, 0], [0, 50]] },
+  ], []);
+  const queue = new RouteJunctionQueue(routeJunctions([[-20, 1.6], [20, 1.6]], [0, 40], network.layout(), 2.3));
+  network.setDensity(2);
+  const [car] = network.actors;
+  network.actors.splice(1);
+  const edge = network.edges.find((e) => e.a[1] === 50)!;
+  const to = network.edges.find((e) => e.b[0] === -40)!;
+  Object.assign(car, {
+    edge, planned: { from: edge, to }, model: "sedan", x: 1.6, z: 10, along: 40,
+    yaw: 0, speed: 3, parked: false, stall: false,
+  });
+  const blocked = queue.request(10, 6, 1 / 60, 22)!;
+  expect(blocked.held).toBe(true);
+  expect(queue.limit(blocked, 10)).toBeCloseTo(13.7);
+  for (let tick = 0; tick < 120; tick++) {
+    const distance = 10 + tick / 10;
+    const junctionRequest = queue.request(distance, 6, 1 / 60);
+    network.step(1 / 60, {
+      x: distance - 20, z: 1.6, yaw: Math.PI / 2, radius: 0.9, halfSegment: 1.4, deck: 0, junctionRequest,
+    });
+    expect(queue.limit(junctionRequest, distance)).toBe(Infinity);
+  }
+  expect(car.z).toBeGreaterThan(6.2);
+  for (let i = 0; i < 360; i++) network.step(1 / 60);
+  expect(car.x).toBeLessThan(-5);
 });

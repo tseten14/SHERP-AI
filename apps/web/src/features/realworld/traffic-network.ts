@@ -1,3 +1,4 @@
+import { approachScore, stopDwell, stopSetback } from "./route-junctions";
 import { edgeDeck, roadOffset } from "./driving-surface";
 import { streetActivity, type StreetUse } from "./street-activity";
 import { crossesClosure } from "./traffic-advisories";
@@ -38,6 +39,9 @@ import {
   type FleetClass,
   type Population,
 } from "./population";
+
+// Ambient vehicle IDs are non-negative, including the shuttle.
+const playerReservation = -1;
 
 type Edge = {
   nearBuilding?: boolean;
@@ -102,6 +106,11 @@ function junctionDegrees(edges: readonly Edge[], subset?: ReadonlySet<string>) {
   return degrees;
 }
 
+type LaneJoint = {
+  normal: XY;
+  corner?: { entry: XY; exit: XY; span: number };
+};
+
 type Agent = {
   clearance?: {
     x: number;
@@ -114,7 +123,7 @@ type Agent = {
   laneIndex?: number;
   laneGoal?: number;
   laneOffset?: number;
-  laneEntrance?: XY;
+  laneEntrance?: LaneJoint;
   forkEntrance?: XY;
   walkDetour?: number;
   nextLaneCheck?: number;
@@ -529,7 +538,7 @@ export class TrafficNetwork {
     return this.shortJunctionApproaches.get(edge.from)?.has(edge.to);
   }
 
-  private junctionLaneJoint(from: Edge, to: Edge): XY | undefined {
+  private junctionLaneJoint(from: Edge, to: Edge): LaneJoint | undefined {
     if (
       !this.unsignalizedTJunctions.has(from.to) ||
       from.to !== to.from ||
@@ -541,11 +550,40 @@ export class TrafficNetwork {
       return;
     const alignment = from.dx * to.dx + from.dz * to.dz;
     // Bound the miter at sharp bends and keep U-turns on the regular taper.
-    if (alignment >= -0.2) return laneMiter(from, to, alignment);
+    if (alignment < -0.2) return;
+    const normal = laneMiter(from, to, alignment);
+    const span = Math.min(5, from.length / 2, to.length / 2);
+    if (from.stop && from.lane?.count === 1 && span >= 4 &&
+        from.dx * to.dz - from.dz * to.dx > 0.5) {
+      // Offsets are relative to the junction so they survive a world rebase.
+      return { normal, corner: {
+        entry: [-span * from.dx - from.dz * from.offset, -span * from.dz + from.dx * from.offset],
+        exit: [span * to.dx - to.dz * to.offset, span * to.dz + to.dx * to.offset],
+        span,
+      } };
+    }
+    return { normal };
+  }
+
+  /** A queued exit must fit the whole car beyond the crossing before we enter. */
+  private exitOccupied(actor: Agent, nearby: readonly Agent[]) {
+    const edge = actor.edge;
+    const next = actor.planned?.from === edge ? actor.planned.to : undefined;
+    if (!next) return false;
+    const required = stopSetback + 2 * this.halfLength(actor) + 1.1;
+    return nearby.some((other) => {
+      if (other === actor || !other.edge.drive || other.speed > 0.5 ||
+          other.edge.level !== next.level ||
+          next.dx * other.edge.dx + next.dz * other.edge.dz < 0.85) return false;
+      const x = other.x - edge.b[0], z = other.z - edge.b[1];
+      const along = x * next.dx + z * next.dz;
+      return along > 0 && along < required + this.halfLength(other) &&
+        Math.abs(z * next.dx - x * next.dz - next.offset) < 2.15;
+    });
   }
 
   private waitingLeftTurns() {
-    const through = new Map<string, Edge[]>();
+    const through = new Map<string, Agent[]>();
     const left: Agent[] = [];
     for (const actor of this.actors) {
       const edge = actor.edge;
@@ -559,13 +597,16 @@ export class TrafficNetwork {
         edge.length - actor.along < 8
       ) {
         const contenders = through.get(edge.to);
-        if (contenders) contenders.push(edge);
-        else through.set(edge.to, [edge]);
+        if (contenders) contenders.push(actor);
+        else through.set(edge.to, [actor]);
       }
     }
     if (!left.length || !through.size) return;
-    return new Set(left.filter(({ edge }) =>
-      through.get(edge.to)?.some((other) => edge.dx * other.dx + edge.dz * other.dz < -0.9),
+    return new Set(left.filter(({ edge, stopSeconds }) =>
+      through.get(edge.to)?.some(({ edge: other, stopSeconds: waited, along }) =>
+        edge.dx * other.dx + edge.dz * other.dz < -0.9 &&
+        (!edge.stop || !other.stop || other.length - along < stopSetback ||
+          (stopSeconds ?? 0) <= (waited ?? 0) + 0.1)),
     ));
   }
 
@@ -1602,10 +1643,28 @@ export class TrafficNetwork {
       const onward = actor.planned?.from === e ? actor.planned.to : undefined;
       // Keep the selected approach and exit on their own lane ribbons. A
       // turning vehicle only crosses an opposing lane after it enters the junction.
-      const exit: XY | undefined = this.motorwaySplit(e)
-        ? [-e.dz, e.dx]
-        : onward ? this.junctionLaneJoint(e, onward) : undefined;
-      positionInLane(actor, actor.laneEntrance, exit);
+      const entrance = actor.laneEntrance;
+      const exit = onward ? this.junctionLaneJoint(e, onward) : undefined;
+      const entering = actor.along < e.length / 2;
+      const joint = entering ? entrance : exit;
+      if (joint?.corner) {
+        // Use one tangent-continuous right turn across the two road segments.
+        // A sharp miter made cars rotate on the spot beside the opposing queue.
+        const { entry, exit: end, span } = joint.corner;
+        const distance = entering ? actor.along : actor.along - e.length;
+        if (Math.abs(distance) <= span) {
+          const t = (1 + distance / span) / 2, u = 1 - t;
+          const center = entering ? e.a : e.b;
+          const mid = 2 * u * t * e.offset;
+          actor.x = center[0] + u * u * entry[0] + mid * joint.normal[0] + t * t * end[0];
+          actor.z = center[1] + u * u * entry[1] + mid * joint.normal[1] + t * t * end[1];
+        } else {
+          actor.x = e.a[0] + e.dx * actor.along - e.dz * e.offset;
+          actor.z = e.a[1] + e.dz * actor.along + e.dx * e.offset;
+        }
+        return;
+      }
+      positionInLane(actor, entrance?.normal, this.motorwaySplit(e) ? [-e.dz, e.dx] : exit?.normal);
       if (actor.forkEntrance) {
         // Blend from the actual approach lane, even for a single-lane ramp
         // whose nominal offset is zero. Retain collision checks at each step.
@@ -1750,6 +1809,34 @@ export class TrafficNetwork {
       this.advance(tick, ego, buses);
     }
   }
+  /** Reuse the same 40 m neighborhoods for exit queues, following and collision checks. */
+  private neighborhoods() {
+    if (this.actors.length <= 55) return;
+    const grid = new Map<number, Agent[]>();
+    const gridId = (x: number, z: number) =>
+      Math.floor(x / 40) * 65537 + Math.floor(z / 40);
+    for (const a of this.actors) {
+      const k = gridId(a.x, a.z);
+      const group = grid.get(k);
+      if (group) group.push(a);
+      else grid.set(k, [a]);
+    }
+    const neighborhoods = new Map<number, Agent[]>();
+    return (x: number, z: number) => {
+      const cell = gridId(x, z);
+      const cached = neighborhoods.get(cell);
+      if (cached) return cached;
+      const nearby: Agent[] = [];
+      for (const dx of [-40, 0, 40])
+        for (const dz of [-40, 0, 40]) {
+          const group = grid.get(gridId(x + dx, z + dz));
+          if (group) nearby.push(...group);
+        }
+      neighborhoods.set(cell, nearby);
+      return nearby;
+    };
+  }
+
   private advance(
     dt: number,
     ego: MobileObstacle | undefined,
@@ -1758,6 +1845,7 @@ export class TrafficNetwork {
     this.elapsed += dt;
     if (!this.actors.length) return;
     const bodies = ego?.trailer ? [ego, ego.trailer] : ego ? [ego] : [];
+    const nearbyAt = this.neighborhoods();
     const requests = this.junctions.size
       ? new Map<string, { actor: Agent; score: number }>()
       : undefined;
@@ -1767,6 +1855,14 @@ export class TrafficNetwork {
     let actorsById: Map<number, Agent> | undefined;
     for (const [node, reservation] of this.reservations) {
       if (reservation.until > this.elapsed) continue;
+      if (reservation.crossing && reservation.id === playerReservation) {
+        const [x, z] = reservation.crossing;
+        if (ego && [ego, ego.trailer].some((body) => body &&
+          Math.hypot(body.x - x, body.z - z) <
+            body.radius + body.halfSegment + stopSetback)) continue;
+        this.reservations.delete(node);
+        continue;
+      }
       if (reservation.crossing) {
         actorsById ??= new Map(this.actors.map((actor) => [actor.id, actor]));
         const owner = actorsById.get(reservation.id);
@@ -1791,12 +1887,11 @@ export class TrafficNetwork {
       const remaining = e.length - a.along;
       if (
         e.stop &&
-        a.stopServed !== e &&
-        remaining <= this.halfLength(a) + 1.8 &&
+        remaining <= this.halfLength(a) + (this.junctions.has(e.to) ? stopSetback : 1) + 0.35 &&
         a.speed < 0.25
       ) {
         a.stopSeconds = (a.stopSeconds ?? 0) + dt;
-        if (a.stopSeconds >= 0.9) a.stopServed = e;
+        if (a.stopSeconds >= stopDwell) a.stopServed = e;
       }
       if (waitingLeftTurns?.has(a) || a.yieldingToEgo || a.givingWay) {
         const reservation = this.reservations.get(e.to);
@@ -1813,13 +1908,17 @@ export class TrafficNetwork {
         !this.junctions.has(e.to) ||
         this.reservations.has(e.to) ||
         (e.stop && a.stopServed !== e) ||
+        // Once across the line, finish the movement even if the exit has
+        // just filled. Abandoning the claim here would admit cross traffic.
+        (!e.signal && remaining >= this.halfLength(a) + stopSetback - 0.1 &&
+          this.exitOccupied(a, nearbyAt?.(...e.b) ?? this.actors)) ||
         (e.signal && signalAspect(this.elapsed, e.dx, e.dz) !== "green")
       )
         continue;
-      const score =
-        (e.roundabout ? 4 : e.yield ? 0 : e.priority) * 1.2 -
-        remaining / Math.max(2, a.speed) +
-        Math.min(8, a.stopSeconds ?? 0);
+      // Once stopped, order by time at the line instead of road class.
+      const score = e.stop
+        ? a.stopSeconds ?? 0
+        : approachScore(e.roundabout ? 4 : e.yield ? 0 : e.priority, remaining, a.speed);
       const contender = requests.get(e.to);
       if (
         !contender ||
@@ -1828,41 +1927,29 @@ export class TrafficNetwork {
       )
         requests.set(e.to, { actor: a, score });
     }
+    const player = ego?.junctionRequest;
+    if (player && requests) {
+      const prior = this.reservations.get(player.node);
+      const first = requests.get(player.node);
+      player.held = prior ? prior.id !== playerReservation : !!first && first.score >= player.score;
+      if (!player.held && !prior) {
+        requests.delete(player.node);
+        this.reservations.set(player.node, {
+          id: playerReservation, until: this.elapsed + 2.5, crossing: player.point,
+        });
+      }
+    }
     if (requests)
       for (const [node, { actor }] of requests)
         this.reservations.set(node, {
           id: actor.id,
           until: this.elapsed + 2.5,
+          // A car accelerating from rest can still be inside the box when
+          // its initial claim expires, before it switches to the outgoing edge.
+          crossing: actor.edge.stop ? actor.edge.b : undefined,
         });
 
-    // The broad phase keeps the following and crosswalk rules local as density grows.
-    const grid =
-      this.actors.length > 55 ? new Map<number, Agent[]>() : undefined;
-    const gridId = (x: number, z: number) =>
-      Math.floor(x / 40) * 65537 + Math.floor(z / 40);
-    if (grid)
-      for (const a of this.actors) {
-        const k = gridId(a.x, a.z),
-          group = grid.get(k);
-        if (group) group.push(a);
-        else grid.set(k, [a]);
-      }
-    const neighborhoods = new Map<number, Agent[]>();
-    const localActors =
-      grid &&
-      this.actors.map((actor) => {
-        const cell = gridId(actor.x, actor.z);
-        const cached = neighborhoods.get(cell);
-        if (cached) return cached;
-        const nearby: Agent[] = [];
-        for (const dx of [-40, 0, 40])
-          for (const dz of [-40, 0, 40]) {
-            const group = grid.get(gridId(actor.x + dx, actor.z + dz));
-            if (group) nearby.push(...group);
-          }
-        neighborhoods.set(cell, nearby);
-        return nearby;
-      });
+    const localActors = nearbyAt && this.actors.map((actor) => nearbyAt(actor.x, actor.z));
     const travelLimits: number[] = [];
     const targets = this.actors.map((actor, i) => {
       const e = actor.edge;
@@ -1902,10 +1989,10 @@ export class TrafficNetwork {
         if (stop || occupied || (remaining > half + 0.25 && (red || yielding))) {
           // Leave room for the tail of a vehicle turning across this approach.
           const crossesTraffic = yielding || (red && this.junctions.has(e.to));
-          const setback = crossesTraffic && !stop ? 4 : 1;
+          const setback = crossesTraffic || (stop && this.junctions.has(e.to)) ? stopSetback : 1;
           clearance = Math.min(clearance, remaining - half - setback);
         }
-        if (waitingLeftTurns?.has(actor))
+        if (waitingLeftTurns?.has(actor) && !(reservation?.id === actor.id && reservation.crossing))
           clearance = Math.min(clearance, remaining - half - 4);
         const connector =
           actor.planned?.from === e ? actor.planned.to : undefined;
@@ -2133,8 +2220,11 @@ export class TrafficNetwork {
       travelLimits[i] = Math.max(0, clearance);
       let speed = e.speed;
       if (!e.drive) speed *= 0.87 + (actor.id % 11) * 0.025;
-      if (e.drive && this.junctions.has(e.to) && remaining < 14)
-        speed = Math.min(speed, 6);
+      if (e.drive && this.junctions.has(e.to) && remaining < 14) {
+        const next = actor.planned?.to;
+        const turning = e.stop && next && e.dx * next.dx + e.dz * next.dz < 0.8;
+        speed = Math.min(speed, turning ? 3.2 : 6);
+      }
       return Math.min(
         creeping ? Math.min(speed, 1.6) : speed,
         following,

@@ -1,3 +1,4 @@
+import { RouteJunctionQueue, routeJunctions, stopSetback } from "./route-junctions";
 import { downtownLanes } from "./downtown-lanes";
 import { routeLanes, streamedLanes } from "./route-lanes";
 import { unmappedRouteStart } from "./route-coverage";
@@ -69,6 +70,7 @@ export type Snapshot = {
   contact: boolean;
   routeMissingRoad: boolean;
   yieldingToTraffic: boolean;
+  stoppingAtSign: boolean;
   progress: number;
   timeline: number;
   duration: number;
@@ -161,12 +163,14 @@ export class Explorer {
   private unmappedRouteDistance = Infinity;
   private routeMissingRoad = false;
   private yieldingToTraffic = false;
+  private stoppingAtSign = false;
   private recoveringFromTraffic = false;
   private mappedHit = false;
   private trafficBlocker = Infinity;
   private blockingActor?: MobileObstacle["blockedBy"];
   private trafficProbeAt = 0;
   private crossings: ReturnType<typeof routeCrossings> = [];
+  private junctions = new RouteJunctionQueue();
   private distanceM = 0;
   private speed = 0;
   private journey?: Journey;
@@ -526,6 +530,10 @@ export class Explorer {
     this.routeMissingRoad = false;
     const points = this.journey?.points.map(this.local.toLocal) ?? [];
     this.crossings = this.journey ? routeCrossings(points, this.journey.offsets, this.world.roads) : [];
+    this.junctions = new RouteJunctionQueue(this.journey
+      ? routeJunctions(points, this.journey.offsets, this.world.trafficLayout, this.player.bodyLength / 2)
+      : []);
+    this.junctions.seek(this.progressAt(this.routeClock) * (this.journey?.offsets.at(-1) ?? 0));
     const chunks = clipRoute(points, this.world.radius);
     this.view.reserveRoute(chunks, this.player);
     this.routeLabels = chunks.flatMap((chunk, index) => [
@@ -559,10 +567,12 @@ export class Explorer {
     }
     this.previousRouteClock = this.routeClock = clock;
     const progress = this.progressAt(this.routeClock);
+    this.junctions.seek(progress * length);
     this.speed = 0;
     this.trafficBlocker = Infinity;
     this.contact = this.mappedHit = false;
     this.trafficProbeAt = 0;
+    this.stoppingAtSign = false;
     this.yieldingToTraffic = this.recoveringFromTraffic = false;
     this.tracking = false;
     const point = sample(this.journey, progress);
@@ -665,6 +675,7 @@ export class Explorer {
     this.clock.reset();
     this.distanceM = 0;
     this.contact = false;
+    this.stoppingAtSign = false;
     this.yieldingToTraffic = this.recoveringFromTraffic = false;
     this.speed = 0;
     this.routedSteer = this.routedAcceleration = this.routeSignal = 0;
@@ -774,11 +785,21 @@ export class Explorer {
   private tick = (dt: number) => {
     if (!this.world || this.paused || !this.view.preparedReady) return;
     this.elapsed += dt;
-    this.view.stepTraffic(dt, this.trafficBody());
+    const ego = this.trafficBody();
+    const routeDistance = this.journey
+      ? this.progressAt(this.routeClock) * this.journey.offsets.at(-1)!
+      : 0;
+    const request = this.playing && this.journey && !this.waitingStart
+      ? this.junctions.request(routeDistance, this.speed, dt, this.trafficBlocker)
+      : undefined;
+    if (request && !request.held) ego.junctionRequest = request;
+    this.view.stepTraffic(dt, ego);
+    const stopLimit = this.junctions.limit(request, routeDistance) + trafficStopMargin;
     this.previous = { ...this.pose };
     this.previousTrailerYaw = this.trailerYaw;
     this.previousRouteClock = this.routeClock;
     this.contact = false;
+    this.stoppingAtSign = false;
     this.yieldingToTraffic = false;
     const route = this.journey;
     if (
@@ -812,9 +833,9 @@ export class Explorer {
           this.mappedHit = true;
         },
         route,
-        distance: at(this.routeClock).progress * length,
+        distance: routeDistance,
         lookAhead:
-          10 +
+          (this.junctions.nextDistance - routeDistance < 16 ? this.player.bodyLength + 2 * stopSetback : 10) +
           speed * (0.2 + 0.066 * this.rate) +
           (speed * speed) / (2 * trafficBraking(this.player)),
         pose: this.pose,
@@ -827,21 +848,25 @@ export class Explorer {
         terrain: this.floor,
       });
     }
-    const mapLimitsRoute = this.unmappedRouteDistance < this.trafficBlocker;
+    const stopping = stopLimit < this.trafficBlocker;
+    const obstacle = Math.min(stopLimit, this.trafficBlocker);
+    const mapLimitsRoute = this.unmappedRouteDistance < obstacle;
     const step = routeTrafficAdvance({
       at,
       length,
       clock: this.routeClock,
       deadline,
-      blocker: Math.min(this.unmappedRouteDistance, this.trafficBlocker),
+      blocker: Math.min(this.unmappedRouteDistance, obstacle),
       speed: this.speed,
       dt: routeDt,
       recovering: this.recoveringFromTraffic,
       vehicle: this.player,
     });
     this.routeMissingRoad = mapLimitsRoute && step.yielding;
-    this.contact = !mapLimitsRoute && this.mappedHit && step.yielding;
-    this.yieldingToTraffic = !mapLimitsRoute && !this.mappedHit && step.yielding;
+    this.contact = !mapLimitsRoute && !stopping && this.mappedHit && step.yielding;
+    this.yieldingToTraffic = !mapLimitsRoute && !this.contact && step.yielding;
+    this.stoppingAtSign = stopping && this.junctions.atSign && this.yieldingToTraffic;
+    if (this.stoppingAtSign) this.blockingActor = undefined;
     this.recoveringFromTraffic = step.recovering;
     if (step.clock === this.routeClock) {
       this.routedAcceleration = clamp(-this.speed / routeDt, -8, 0);
@@ -1169,6 +1194,7 @@ export class Explorer {
       contact: this.contact,
       routeMissingRoad: this.routeMissingRoad,
       yieldingToTraffic: this.yieldingToTraffic,
+      stoppingAtSign: this.stoppingAtSign,
       fps:
         1000 /
         (frames.reduce((a, b) => a + b, 0) / (frames.length || 1) || 16.7),

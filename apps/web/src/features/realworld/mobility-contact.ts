@@ -1,3 +1,4 @@
+import type { JunctionRequest } from "./route-junctions";
 import { edgeDeck } from "./driving-surface";
 import { fleet, type FleetClass } from "./population";
 import type { Collider } from "./geometry";
@@ -45,6 +46,7 @@ export function playbackCorridor(paths: XY[][], vehicle: PlayerProfile = sedan) 
 export type MobileObstacle = {
   trailer?: MobileObstacle;
   stationary?: boolean;
+  junctionRequest?: JunctionRequest;
   /** The first live body in a stopped player's swept route, for junction priority. */
   blockedBy?: MobileActor;
   x: number;
