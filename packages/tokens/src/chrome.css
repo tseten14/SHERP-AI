@@ -112,17 +112,17 @@
 .workspace-switcher nav p {
   margin: 0.3rem 0.45rem;
   font: 0.71rem/1.4 var(--font-data);
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.07em;
   color: var(--color-muted);
 }
 .workspace-switcher-beta {
   margin-inline-start: 0.4rem;
-  color: #6438a0;
+  color: var(--ui-action);
   font: 700 0.71rem/1.4 var(--font-data);
 }
 html.dark .workspace-switcher-beta {
-  color: #cba7ff;
+  color: var(--ui-action);
 }
 .workspace-switcher.workspace-switcher nav a {
   display: flex;
