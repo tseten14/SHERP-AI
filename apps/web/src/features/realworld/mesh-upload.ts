@@ -24,7 +24,13 @@ export function prepareRenderMesh(mesh: MeshData): RenderMesh {
   const count = mesh.positions.length / 3;
   if (count < 96) return base;
 
-  const attributes = [mesh.positions, mesh.colors, normals, mesh.uvs, mesh.depth];
+  const attributes = [
+    mesh.positions,
+    mesh.colors,
+    normals,
+    mesh.uvs,
+    mesh.depth,
+  ];
   const sizes = attributes.map((array) => array.length / count);
   if (sizes.some((size) => !Number.isInteger(size))) return base;
   const views = attributes.map(
@@ -87,5 +93,86 @@ export function prepareRenderMesh(mesh: MeshData): RenderMesh {
     uvs,
     depth,
     indices: new Index(indices),
+  };
+}
+
+// Preserve independent layer toggles, asset replacements and transparent sorting.
+// Join only small nearby buffers. Large streets and pavements benefit more from
+// the original fine-grained frustum culling than from fewer submissions.
+export function batchStaticMeshes(meshes: RenderMesh[]): RenderMesh[] {
+  const cells = new Map<string, RenderMesh[]>();
+  const output: RenderMesh[] = [];
+  for (const mesh of meshes) {
+    const [x, , z, radius] = mesh.bounds;
+    if (
+      mesh.detailKey ||
+      mesh.kind === "water" ||
+      mesh.kind.startsWith("landmark") ||
+      mesh.positions.length > 3 * 1800 ||
+      radius > 190
+    ) {
+      output.push(mesh);
+      continue;
+    }
+    const key = [
+      mesh.kind,
+      Math.floor(x / 400),
+      Math.floor(z / 400),
+      !!mesh.uvs.length,
+      !!mesh.depth.length,
+    ].join("/");
+    let batch = cells.get(key);
+    if (!batch) cells.set(key, (batch = []));
+    batch.push(mesh);
+  }
+  for (const batch of cells.values()) {
+    output.push(batch.length === 1 ? batch[0] : joinMeshes(batch));
+  }
+  return output;
+}
+
+function joinMeshes(batch: RenderMesh[]): RenderMesh {
+  const count = batch.reduce((sum, mesh) => sum + mesh.positions.length / 3, 0);
+  const Index = count <= 65535 ? Uint16Array : Uint32Array;
+  const indices = new Index(
+    batch.reduce(
+      (sum, mesh) => sum + (mesh.indices?.length ?? mesh.positions.length / 3),
+      0,
+    ),
+  );
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const normals = new Float32Array(count * 3);
+  const uvs = new Float32Array(batch[0].uvs.length ? count * 2 : 0);
+  const depth = new Float32Array(batch[0].depth.length ? count : 0);
+  let vertex = 0,
+    index = 0;
+  for (const mesh of batch) {
+    positions.set(mesh.positions, vertex * 3);
+    colors.set(mesh.colors, vertex * 3);
+    normals.set(mesh.normals, vertex * 3);
+    if (uvs.length) uvs.set(mesh.uvs, vertex * 2);
+    if (depth.length) depth.set(mesh.depth, vertex);
+    const size = mesh.positions.length / 3;
+    if (mesh.indices) {
+      for (const i of mesh.indices) indices[index++] = vertex + i;
+    } else {
+      for (let i = 0; i < size; i++) indices[index++] = vertex + i;
+    }
+    vertex += size;
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.computeBoundingSphere();
+  const { center, radius } = geometry.boundingSphere!;
+  return {
+    kind: batch[0].kind,
+    positions,
+    colors,
+    normals,
+    uvs,
+    depth,
+    indices,
+    bounds: [center.x, center.y, center.z, radius],
   };
 }

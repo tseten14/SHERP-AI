@@ -12,7 +12,7 @@ import {
   type Point3,
 } from "../src/features/realworld/ground-mesh";
 import { geometry } from "../src/features/realworld/geometry";
-import { prepareRenderMesh } from "../src/features/realworld/mesh-upload";
+import { batchStaticMeshes, prepareRenderMesh } from "../src/features/realworld/mesh-upload";
 import { Physics, roadSpawn } from "../src/features/realworld/physics";
 import { depotRailServiceWay } from "../src/features/realworld/street-inventory";
 import { roof } from "../src/features/realworld/roof";
@@ -47,6 +47,34 @@ test("Depot Street stays driveable beside rendered rail service gravel", () => {
     ambientClosed: true,
   });
   expect(roadSpawn(scene.roads, [0, 0], true).at[1]).toBeCloseTo(30);
+});
+
+test("worker batching preserves surface attributes, local bounds and independently toggled meshes", () => {
+  const triangle = (x: number) => prepareRenderMesh({
+    kind: "walls",
+    positions: Float32Array.of(x, 0, 1, x + 1, 0, 1, x, 2, 1),
+    colors: new Float32Array(9).fill(x / 255),
+    depth: new Float32Array(3).fill(x * 1e-6),
+    uvs: Float32Array.of(0, 0, 1, 0, 0, 1),
+  });
+  const left = triangle(5);
+  const right = { ...triangle(205), indices: Uint32Array.of(2, 0, 1) };
+  const separate = [
+    { ...left, detailKey: "replacement" },
+    { ...left, kind: "walls-civic" as const },
+    { ...left, uvs: new Float32Array() },
+    triangle(1000),
+  ];
+  const result = batchStaticMeshes([left, right, ...separate]);
+  expect(result).toHaveLength(5);
+  for (const mesh of separate) expect(result).toContain(mesh);
+  const joined = result.find((mesh) => mesh.indices?.length === 6)!;
+  expect(Array.from(joined.indices!)).toEqual([0, 1, 2, 5, 3, 4]);
+  for (const key of ["positions", "colors", "normals", "depth", "uvs"] as const)
+    expect([...joined[key]]).toEqual([...left[key], ...right[key]]);
+  const [x, y, z, radius] = joined.bounds;
+  for (let i = 0; i < joined.positions.length; i += 3)
+    expect(Math.hypot(x - joined.positions[i], y - joined.positions[i+1], z - joined.positions[i+2])).toBeLessThanOrEqual(radius + 1e-6);
 });
 
 test("worker mesh indices preserve triangle order and surface seams", () => {

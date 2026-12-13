@@ -16,7 +16,7 @@ import type { InventoryQuality } from "./validate-inventory";
 import { sceneObjects, type SceneObject } from "./scene-object";
 import { elevation, surfaceAt } from "./terrain";
 import { geometry } from "./geometry";
-import { prepareRenderMesh, type RenderMesh } from "./mesh-upload";
+import { batchStaticMeshes, prepareRenderMesh, type RenderMesh } from "./mesh-upload";
 import { TrafficNetwork, type TrafficLayout } from "./traffic-network";
 import { inventory, type Source } from "./sources";
 import type { Coord, Radius } from "./geo";
@@ -184,6 +184,9 @@ scope.onmessage = async ({
 };
 
 function send(id: number, world: World) {
+  const start = performance.now();
+  world.meshes = batchStaticMeshes(world.meshes);
+  world.meshMs += performance.now() - start;
   scope.postMessage({ id, world }, [
     world.grid.heights.buffer,
     ...world.colliders.flatMap((c) =>
