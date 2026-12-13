@@ -222,6 +222,32 @@ test("a higher-priority driver with a blocked exit lets cross traffic claim the 
   expect(claims.get(link.to)?.id).toBe(999);
 });
 
+test("streaming a new local origin preserves the active turn but drops absent claimants", () => {
+  function scene(offset: number) {
+    const network = new TrafficNetwork([
+      { drive: true, lanes: 2, points: [[offset - 80, 0], [offset, 0], [offset + 80, 0]] },
+      { drive: true, lanes: 2, points: [[offset, -80], [offset, 0], [offset, 80]] },
+    ], []);
+    network.setDensity(2);
+    return network;
+  }
+  const prior = scene(0), next = scene(30);
+  const car = prior.actors[0];
+  prior.actors.splice(1);
+  const edge = prior.edges.find(e => e.a[0] === 0 && e.dx === 1)!;
+  Object.assign(car, { edge, along: 1, x: 1, z: 1.6, laneOffset: 1.6, speed: 0,
+    yaw: Math.PI / 2, parked: false, stall: false,
+    givingWay: { x: 4, z: 5, until: 5, target: 0.5 } });
+  prior["reservations"].set(edge.from, { id: car.id, until: 2, crossing: edge.a });
+  prior["reservations"].set(edge.to, { id: 999, until: 3, crossing: edge.b });
+  next.continueFrom(prior, (x, z) => [x + 30, z]);
+  const moved = next.actors.find(a => a.id === car.id)!;
+  expect(next["reservations"].size).toBe(1);
+  expect(next["reservations"].get(moved.edge.from)).toEqual({ id: car.id, until: 2, crossing: [30, 0] });
+  expect(moved.givingWay?.x).toBe(34);
+  expect(car.givingWay?.x).toBe(4);
+});
+
 test("a narrow median shares both conflict points with a turning player", () => {
   const network = new TrafficNetwork([
     { drive: true, lanes: 2, points: [[0, -50], [0, 0], [0, 1.95], [0, 50]] },

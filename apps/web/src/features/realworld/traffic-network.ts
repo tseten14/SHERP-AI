@@ -1350,6 +1350,10 @@ export class TrafficNetwork {
           (prior.along * edge.length) / prior.edge.length,
         ),
       };
+      if (prior.givingWay) {
+        const [x, z] = rebase(prior.givingWay.x, prior.givingWay.z);
+        actor.givingWay = { ...prior.givingWay, x, z };
+      }
       this.position(actor);
       if (!this.bodyFits(actor) || this.overlapsEgo(actor, ego)) continue;
       if (!actor.edge.drive && prior.walk) {
@@ -1361,6 +1365,19 @@ export class TrafficNetwork {
       if (actor.edge.drive) retainedCars++;
       else retainedPeople++;
       this.actors.push(actor);
+    }
+    // A streamed scene can arrive halfway through a turn. Carry physical
+    // occupancy into the new coordinate frame before accepting new bids.
+    // Drivers still waiting outside the box can bid again on the next tick.
+    const retained = new Map(this.actors.map(actor => [actor.id, actor]));
+    for (const { id, until, crossing } of old.reservations.values()) {
+      if (!crossing) continue;
+      const owner = retained.get(id);
+      if (id === playerReservation ? !ego : !owner || owner.parked) continue;
+      const point = rebase(...crossing);
+      const node = key(point, true, owner?.edge.level ?? 0);
+      if (this.junctions.has(node))
+        this.reservations.set(node, { id, until, crossing: point });
     }
     // Only seed newly admitted geometry. Repeatedly streaming the same street
     // must not spawn another set behind the actors that already moved along it.
