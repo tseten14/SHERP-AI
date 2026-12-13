@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { gunzipSync } from "node:zlib";
-import { VectorTile } from "@mapbox/vector-tile";
+import { VectorTile, type VectorTileFeature } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import { bbox } from "@turf/turf";
 import {
@@ -24,6 +24,82 @@ const general = new Set([
   "buildings",
   "heritage",
 ]);
+
+type SceneTile = {
+  bounds: Bounds;
+  bytes: number;
+  items: {
+    feature: VectorTileFeature;
+    geometry?: { record: WorldFeature; bounds: Bounds };
+  }[];
+};
+
+// Keep a bounded working set for neighboring windows over the read-only archive.
+// Weight retained tile bytes conservatively for the decoded feature objects.
+const tileBudget = 64 * 1024 * 1024;
+const maxTiles = 128;
+const maxAdmissionWindowTiles = 64;
+const tileCaches = new WeakMap<
+  DatabaseSync,
+  { tiles: Map<string, SceneTile>; bytes: number }
+>();
+
+function readSceneTile(
+  db: DatabaseSync,
+  readTile: ReturnType<DatabaseSync["prepare"]>,
+  z: number,
+  x: number,
+  y: number,
+  admit: boolean,
+) {
+  let cache = tileCaches.get(db);
+  if (!cache) {
+    cache = { tiles: new Map(), bytes: 0 };
+    tileCaches.set(db, cache);
+  }
+  const key = `${z}/${x}/${y}`;
+  const hit = cache.tiles.get(key);
+  if (hit) {
+    cache.tiles.delete(key);
+    cache.tiles.set(key, hit);
+    return hit;
+  }
+  const cell = readTile.get(z, x, 2 ** z - 1 - y);
+  const source = cell ? gunzipSync(cell.tile_data as Uint8Array) : undefined;
+  const layer = source
+    ? new VectorTile(new PbfReader(source)).layers.objects
+    : undefined;
+  const tile: SceneTile = {
+    bounds: tileBounds([z, x, y]),
+    bytes: (source?.byteLength ?? 0) * 12 + 256,
+    items: [],
+  };
+  if (layer) {
+    for (let i = 0; i < layer.length; i++) {
+      const feature = layer.feature(i);
+      const { id, class: category, subclass } = feature.properties;
+      if (
+        id &&
+        typeof category === "string" &&
+        (general.has(category) || extra.has(category + "/" + subclass))
+      )
+        tile.items.push({ feature });
+    }
+  }
+  if (!admit || tile.bytes > tileBudget) return tile;
+  while (
+    cache.tiles.size >= maxTiles ||
+    cache.bytes + tile.bytes > tileBudget
+  ) {
+    const first = cache.tiles.entries().next().value!;
+    cache.tiles.delete(first[0]);
+    cache.bytes -= first[1].bytes;
+  }
+  cache.tiles.set(key, tile);
+  cache.bytes += tile.bytes;
+  return tile;
+}
+
 function sceneBudget(records: WorldFeature[], limit: number) {
   if (records.length <= limit) return records;
   // Preserve navigation and collision geometry first. Rotate through remaining
@@ -95,43 +171,49 @@ export function archiveWorldFeatures(
   const readTile = db.prepare(
     "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
   );
-  for (const [z, x, y] of tilesFor(bounds, 16)) {
-    const cell = readTile.get(z, x, 2 ** z - 1 - y);
-    if (!cell) continue;
-    const bytes = gunzipSync(cell.tile_data as Uint8Array);
-    const layer = new VectorTile(new PbfReader(bytes)).layers.objects;
-    if (!layer) continue;
-    const tile = tileBounds([z, x, y]);
-    for (let i = 0; i < layer.length; i++) {
-      const item = layer.feature(i),
-        p = item.properties as WorldFeature["properties"];
-      if (
-        !p.id ||
-        !p.class ||
-        exact.has(p.id) ||
-        (!general.has(p.class) && !extra.has(p.class + "/" + p.subclass))
-      )
-        continue;
+  const tiles = tilesFor(bounds, 16);
+  // A full-scene scan can exceed the tile budget on its own. It can reuse
+  // cached tiles without replacing the working set for nearby windows.
+  const admit = tiles.length <= maxAdmissionWindowTiles;
+  for (const [z, x, y] of tiles) {
+    const tile = readSceneTile(db, readTile, z, x, y, admit);
+    for (const item of tile.items) {
+      const p = item.feature.properties as WorldFeature["properties"];
+      if (!p.id || exact.has(p.id)) continue;
       const original = output.get(p.id);
-      if (item.type === 1 && original) {
-        original.properties = { ...p, ...original.properties };
+      if (item.feature.type === 1 && original) {
+        output.set(p.id, {
+          ...original,
+          properties: { ...p, ...original.properties },
+        });
         continue;
       }
-      const record: WorldFeature = {
-        ...item.toGeoJSON(x, y, z),
-        properties: p,
-      };
-      const [w, s, e, n] = bbox(record);
+      if (!item.geometry) {
+        const record: WorldFeature = {
+          ...item.feature.toGeoJSON(x, y, z),
+          properties: p,
+        };
+        const [west, south, east, north] = bbox(record);
+        item.geometry = { record, bounds: [west, south, east, north] };
+      }
+      const {
+        record,
+        bounds: [w, s, e, n],
+      } = item.geometry;
       if (w > east || e < west || s > north || n < south) continue;
-      if (item.type === 1) {
+      if (item.feature.type === 1) {
         output.set(p.id, record);
         continue;
       }
       const parts = fragments.get(p.id) ?? [];
       parts.push({
         record,
-        tile,
-        complete: w > tile[0] && e < tile[2] && s > tile[1] && n < tile[3],
+        tile: tile.bounds,
+        complete:
+          w > tile.bounds[0] &&
+          e < tile.bounds[2] &&
+          s > tile.bounds[1] &&
+          n < tile.bounds[3],
       });
       fragments.set(p.id, parts);
     }
