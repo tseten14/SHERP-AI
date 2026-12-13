@@ -46,3 +46,17 @@ The scene benchmark uses the existing laptop download at `apps/web/map-data/ann-
 node docs/performance/offline-detail.mjs 71d95ed
 node docs/performance/offline-detail.mjs
 ```
+
+## Restoring crossing controls and respecting turn restrictions
+
+The legacy `detail2` scene stores OSM way identifiers but omits explicit pedestrian signal controls. The worker restores missing controls in memory from [the matching derived table](../../apps/web/src/features/realworld/legacy-crossings.json). The lookup only applies to that revision and skips layouts with controls already bound. Its source is the 2026-11-23 OSM snapshot, © OpenStreetMap contributors under ODbL. On an extracted copy of the original city archive, run the following check from the repository root.
+
+```sh
+node apps/web/scripts/legacy-crossings.mjs --check
+```
+
+The script checks the archive SHA-256 and reads the original zoom-16 way tags. The 21,380-byte table covers 2,075 citywide ways. The laptop scene matched 763 distinct ways across 775 road records. Of 1,738 ground-level directed walking edges with explicit controls, 454 had missed a signal and four had a spurious signal. After hydration both the edge list and the per-junction adjacency lists had zero mismatches. The lookup took 1.20 ms in one local sample. The scene file and GPU buffers stay unchanged. These are mapped crossing controls. Phase timing is simulated.
+
+The street endpoint now includes optional way IDs only for streets referenced by the [turn restriction snapshot](../ambient-traffic/sources.md). This changes the street digest and automatically refreshes the small routing cache. The planner splits an affected junction into distinct arrival states so that a short path facing a prohibited turn cannot suppress a longer legal approach. The spatial index still holds 95,605 physical vertices. With S extra arrival states, route initialization uses O(V + S) array space and the frontier retains logarithmic operations. The earlier 85-route parity benchmark measures the heap and grid optimization with the same unrestricted three-field rows on both sides.
+
+The saved street regression uses the southbound Washtenaw approach at Geddes Avenue. The old route crossed the prohibited left turn in 25.8 m. The corrected route takes 212.0 m between the same endpoints. Originating or ending at the junction remains possible. The Munger-to-Hadley route stayed at 1.270 km. The updated local pack completed playback on the M5 Pro with no live-map requests, late asset loads, page errors or WebGL errors. Conditional and multi-way restrictions, live closures and truck clearance remain outside the local car planner.
