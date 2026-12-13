@@ -597,7 +597,7 @@ for (const scenario of ["solo", "lead-stop"] as const)
     scenario +
       " playback loads an off-scene origin and crosses scene windows without resetting",
     async ({ page }) => {
-      test.setTimeout(155_000);
+      test.setTimeout(215_000);
       // East Liberty Street from South Main to South State. A straight line
       // across these blocks would run through storefronts and should stop.
       const points: Journey["points"] = [
@@ -665,9 +665,9 @@ for (const scenario of ["solo", "lead-stop"] as const)
             previous = value;
             return { arrived: value === 1, streamed: center.size >= 2 };
           },
-          // The route accelerates at 8×. The surrounding traffic runs in real
-          // time and may still need to clear a turn or signal before we arrive.
-          { timeout: 110_000, intervals: [250] },
+          // Surrounding traffic runs in real time even at 8× route speed.
+          // Allow two 48-second signal cycles plus traversal between junctions.
+          { timeout: 165_000, intervals: [250] },
         )
         .toEqual({ arrived: true, streamed: true });
       await expect(page.getByText("Arrived", { exact: true })).toBeVisible();
