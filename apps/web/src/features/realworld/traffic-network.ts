@@ -170,6 +170,7 @@ export type TrafficLayout = {
   junctions: Set<string>;
   matchedRoads: number;
   trafficLightsBound?: true;
+  crossingSignalsBound?: true;
 };
 
 const key = (p: XY, drive: boolean, level: number) =>
@@ -235,6 +236,7 @@ export class TrafficNetwork {
       this.junctions = layout.junctions;
       this.matchedRoads = layout.matchedRoads;
       if (!layout.trafficLightsBound) this.bindTrafficLights(signals, true);
+      if (!layout.crossingSignalsBound) this.bindCrossingSignals(roads);
       // Existing downloads can have lane joints built from the full road graph.
       // Refresh only junctions that include a connector this traffic cannot use.
       const affectedNodes = new Set<string>();
@@ -294,9 +296,9 @@ export class TrafficNetwork {
         continue;
       const crossingSignal =
         road.kind === "crossing" &&
-        road.points.some((point) =>
+        (road.crossingSignal ?? road.points.some((point) =>
           /signal|traffic light/i.test(controlAt(...point)),
-        );
+        ));
       for (let i = 1; i < road.points.length; i++) {
         for (const reverse of [false, true]) {
           if (road.drive && road.oneway === (reverse ? 1 : -1)) continue;
@@ -530,6 +532,21 @@ export class TrafficNetwork {
     }
   }
 
+  private bindCrossingSignals(roads: readonly Road[]) {
+    const crossingSignals = new Map<string, boolean>();
+    for (const road of roads)
+      if (road.id && road.kind === "crossing" && road.crossingSignal !== undefined)
+        crossingSignals.set(road.id, road.crossingSignal);
+    if (!crossingSignals.size) return;
+    const apply = (edge: Edge) => {
+      if (!edge.crossing || edge.level !== 0) return;
+      const signal = crossingSignals.get(edge.source);
+      if (signal !== undefined) edge.signal = signal;
+    };
+    this.edges.forEach(apply);
+    for (const edges of this.outgoing.values()) edges.forEach(apply);
+  }
+
   private indexJunctionApproaches(degrees: ReadonlyMap<string, ReadonlySet<string>>) {
     for (const node of this.junctions)
       if (degrees.get(node)?.size === 3) this.unsignalizedTJunctions.add(node);
@@ -605,6 +622,7 @@ export class TrafficNetwork {
       junctions: this.junctions,
       matchedRoads: this.matchedRoads,
       trafficLightsBound: true,
+      crossingSignalsBound: true,
     };
   }
 

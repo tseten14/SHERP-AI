@@ -7,7 +7,8 @@ import {
   crossesClosure,
   localAdvisories,
 } from "../src/features/realworld/traffic-advisories";
-import { frame, type Coord, type XY } from "../src/features/realworld/geo";
+import { frame, type Coord, type WorldFeature, type XY } from "../src/features/realworld/geo";
+import { geometry } from "../src/features/realworld/geometry";
 import { ObservedTraffic } from "../src/features/realworld/observed-traffic";
 import { loadedSemitrailer } from "../src/features/realworld/player-vehicle";
 import {
@@ -205,6 +206,7 @@ test("a fresh scene populates, survives camera and toggle cycles, and falls back
   page,
 }) => {
   test.setTimeout(90000);
+  await page.setViewportSize({ width: 900, height: 650 });
   await page.addInitScript(() => {
     localStorage.setItem("sherpai.realworld.graphics", "Low");
   });
@@ -214,7 +216,7 @@ test("a fresh scene populates, survives camera and toggle cycles, and falls back
     route.fulfill({ status: 503, body: "unavailable" }),
   );
   await page.goto("/maps/realworld-simulation");
-  await chooseSceneRadius(page, 500);
+  await chooseSceneRadius(page, 250);
   const toggle = page.getByRole("button", {
       name: "Traffic & Pedestrians",
       exact: true,
@@ -958,6 +960,62 @@ function setupFifthCrossing(positions: readonly [direction: number, along: numbe
   const sedan = { x: 0, z: 0, yaw: 1.60831, radius: 0.91, halfSegment: 1.365, deck: 0 };
   return { network, sedan };
 }
+
+test("mapped crossing signals apply beyond the vehicle signal snap radius", () => {
+  const center: Coord = [-83.7440528, 42.279437];
+  const projection = frame(center);
+  const features: WorldFeature[] = [
+    {
+      type: "Feature",
+      properties: { id: "signalized", class: "ground", subclass: "crossing", tags: { crossing: "traffic_signals" } },
+      geometry: {
+        type: "LineString",
+        coordinates: [projection.toGeo(-10, -8), projection.toGeo(-10, 9)],
+      },
+    },
+    {
+      type: "Feature",
+      properties: { id: "uncontrolled", class: "ground", subclass: "crossing", tags: { "crossing:signals": "no" } },
+      geometry: {
+        type: "LineString",
+        coordinates: [projection.toGeo(-4, -1), projection.toGeo(-4, 5)],
+      },
+    },
+  ];
+  const { roads } = geometry(center, 250, features, () => 0, false);
+  const controls = [{ x: 0, z: 0, category: "traffic_signals" }];
+  const fresh = new TrafficNetwork(roads, controls);
+  const layout = fresh.layout();
+  delete layout.crossingSignalsBound;
+  layout.edges = layout.edges.map((edge) => ({ ...edge, signal: !edge.signal }));
+  layout.outgoing = new Map([...layout.outgoing].map(([node, edges]) => [
+    node,
+    edges.map((edge) => ({ ...edge, signal: !edge.signal })),
+  ]));
+  const restored = new TrafficNetwork(roads, controls, [], [], undefined, layout);
+  for (const network of [fresh, restored]) {
+    const graphEdges = [...network.layout().outgoing.values()].flat();
+    expect(network.edges.filter((edge) => edge.source === "signalized").map((edge) => edge.signal)).toEqual([true, true]);
+    expect(graphEdges.filter((edge) => edge.source === "uncontrolled").map((edge) => edge.signal)).toEqual([false, false]);
+    network.setDensity(1);
+    const crossing = network.edges.find((edge) => edge.source === "signalized" && edge.dz > 0)!;
+    const walker = network.actors[0];
+    Object.assign(walker, {
+      edge: crossing,
+      along: 0.1,
+      x: crossing.a[0],
+      z: crossing.a[1] + 0.1,
+      speed: 0,
+      crossingCommitted: false,
+    });
+    network.actors.splice(1);
+    for (let tick = 0; tick < 2 * 60; tick++) network.step(1 / 60);
+    expect(walker.along).toBeCloseTo(0.1);
+    network.setSeconds(24);
+    for (let tick = 0; tick < 2 * 60; tick++) network.step(1 / 60);
+    expect(walker.along).toBeGreaterThan(1);
+  }
+});
 
 test("a committed crossing queue can pass a stopped sedan inside the mapped crossing", () => {
   const { network, sedan } = setupFifthCrossing([[-1, 3.27523], [-1, 2.60523], [-1, 1.93523]]);
