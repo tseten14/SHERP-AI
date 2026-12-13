@@ -18,6 +18,8 @@ if (
         "world",
         "offline-busy",
         "offline-interactions",
+        "offline-clock",
+        "streets",
       ].includes(mode),
   ) ||
   !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)
@@ -42,7 +44,7 @@ function install({ profile, replay }) {
   localStorage.setItem("openworld.time", "day");
   localStorage.setItem("openworld.weather", "clear");
   // Bind before the first scene is ready. For comparison replays the physics
-  // clock waits for recording, then takes exactly one step per frame. The
+  // clock waits for recording, then takes 1/60 wall second per frame. The
   // ordinary route and endurance probes use the unmodified wall clock.
   if (profile) {
     function bindClock() {
@@ -240,19 +242,28 @@ function interactions(trials) {
     engine.playing = false;
     for (let i = 0; i < (119 * trial) % 660; i++) engine.tick(1 / 60);
     engine.playing = true;
-    let wait = 0, longest = 0, braking = 0, emergency = false;
-    let contacts = 0, near = 0, inContact = false, close = false;
+    let wait = 0,
+      longest = 0,
+      braking = 0,
+      emergency = false;
+    let contacts = 0,
+      near = 0,
+      inContact = false,
+      close = false;
     for (let frame = 0; frame < 400 * 60; frame++) {
-      const before = engine.routeClock, speed = engine.speed;
+      const before = engine.routeClock,
+        speed = engine.speed;
       engine.tick(1 / 60);
       engine.view.focusPopulation(engine.pose.x, engine.pose.z);
       const body = engine.trafficBody();
       // overlapsEgo includes 25 cm of clearance. Remove that padding to
       // distinguish actual capsule overlap from entering the near zone.
       const bare = { ...body, radius: body.radius - 0.25 };
-      let touching = false, nearby = false;
+      let touching = false,
+        nearby = false;
       for (const actor of network.actors) {
-        if (Math.abs(actor.x - body.x) > 16 || Math.abs(actor.z - body.z) > 16) continue;
+        if (Math.abs(actor.x - body.x) > 16 || Math.abs(actor.z - body.z) > 16)
+          continue;
         if (network.overlapsEgo(actor, body)) {
           nearby = true;
           if (network.overlapsEgo(actor, bare)) touching = true;
@@ -270,13 +281,32 @@ function interactions(trials) {
       if (wait > 3600 || engine.routeClock >= engine.duration) break;
     }
     results.push({
-      trial, arrived: engine.routeClock >= engine.duration,
-      metres: Math.round(engine.distanceM), longestWait: +(longest / 60).toFixed(2),
-      contacts, near, braking,
+      trial,
+      arrived: engine.routeClock >= engine.duration,
+      metres: Math.round(engine.distanceM),
+      longestWait: +(longest / 60).toFixed(2),
+      contacts,
+      near,
+      braking,
     });
   }
   return results;
 }
+
+// Fixed target, heading, camera height and window radius for repeatable
+// captures. The override exists only in the headless browser's isolated page.
+const viewpoints = [
+  ["university", -83.73576, 42.27499, 89, 7, 2000],
+  ["church", -83.73461, 42.27501, 89, 14, 2000],
+  ["state", -83.74091, 42.27561, 177, 36, 2000],
+  ["i94", -83.7393, 42.23825, 90, 136, 2000],
+  ["corridor", -83.73615, 42.27497, 89, 5, 2000],
+  ["campus", -83.73665, 42.27503, 89, 13, 500],
+  ["liberty", -83.7428, 42.2795, 91, 25, 500],
+  ["residential", -83.7311, 42.2706, 0, 42, 500],
+  ["freeway", -83.76, 42.2425, 80, 125, 500],
+  ["bend", -83.737, 42.291, 50, 100, 500],
+];
 
 async function run(mode) {
   const world = mode === "world",
@@ -317,7 +347,8 @@ async function run(mode) {
       )
         errors.push(m.text());
     });
-    const replay = mode === "offline-replay";
+    const clockTest = mode === "offline-clock";
+    const replay = mode === "offline-replay" || clockTest;
     await page.addInitScript(install, {
       profile: world
         ? null
@@ -326,12 +357,29 @@ async function run(mode) {
           : "Balanced",
       replay,
     });
-    for (let i = 0; i < Number(process.env.RUNS || 1); i++) {
+    const streets = mode === "streets";
+    if (streets)
+      await page.addInitScript((views) => {
+        const [, lon, lat, , , radius] = views[Number(location.hash.slice(1))];
+        const post = Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function (message, ...args) {
+          if (message?.radius && message.center)
+            message = { ...message, center: [lon, lat], radius };
+          return post.call(this, message, ...args);
+        };
+      }, viewpoints);
+    const runs = streets ? viewpoints.length : Number(process.env.RUNS || 1);
+    for (let i = 0; i < runs; i++) {
       const start = performance.now();
       await page.goto(
         world
           ? "/gaming-simulation/index.html?test&product=realworld&at=42.27467,-83.743153,180"
-          : "/maps/realworld-simulation" + (offline ? "?driving=offline" : ""),
+          : "/maps/realworld-simulation" +
+              (offline
+                ? "?driving=offline"
+                : streets
+                  ? "?view=" + i + "#" + i
+                  : ""),
         { waitUntil: "domcontentloaded" },
       );
       if (world) {
@@ -368,8 +416,35 @@ async function run(mode) {
       console.log(mode, i, "readyMs", Math.round(performance.now() - start));
       await page.waitForTimeout(2400);
       if (!world) await page.waitForFunction(() => Boolean(window.drive));
+      if (streets) {
+        const [name, lon, lat, , , radius] = viewpoints[i];
+        const scene = await page.evaluate(([, lon, lat, angle, height]) => {
+          const d = window.drive;
+          d.setPaused(true);
+          d.setLabelsEnabled(false);
+          d.perspective = "Free orbit";
+          d.orbit = (-angle * Math.PI) / 180;
+          d.tilt = height > 60 ? 1.2 : 0.52;
+          d.distance = height / Math.sin(d.tilt);
+          d.target = d.local.toLocal([lon, lat]);
+          d.tracking = false;
+          return { center: d.world.center, radius: d.world.radius };
+        }, viewpoints[i]);
+        expect(scene).toEqual({ center: [lon, lat], radius });
+        await page.waitForTimeout(1100);
+        await page
+          .locator("canvas.rw-world")
+          .screenshot({ path: join(out, name + ".png") });
+        console.log(name, scene);
+        continue;
+      }
       const stress = mode === "offline-interactions";
-      if (stress || replay || mode === "offline-route" || mode === "offline-busy") {
+      if (
+        stress ||
+        replay ||
+        mode === "offline-route" ||
+        mode === "offline-busy"
+      ) {
         const button = (name) =>
           page.getByRole("button", { name, exact: true });
         await button("Show panel").click();
@@ -392,6 +467,66 @@ async function run(mode) {
           .selectOption(stress ? "1" : process.env.SPEED || "1");
         recordingDrive = true;
         await button("Start route").click();
+        if (clockTest) {
+          // Release exactly 60 synthetic wall frames at each UI speed. The
+          // real engine still chooses how many physics ticks to run per frame.
+          const results = [];
+          for (const rate of [1, 2, 4, 8, 1]) {
+            await page.getByLabel("Playback speed").selectOption(String(rate));
+            await page.waitForFunction(
+              (r) => drive.rate === r && drive.playing,
+              rate,
+            );
+            const result = await page.evaluate(async (rate) => {
+              const network = drive.view.traffic.network;
+              const state = () => [
+                drive.elapsed,
+                network.seconds,
+                drive.view.signalSeconds,
+                drive.routeClock,
+              ];
+              const start = state();
+              const initial = new Map(
+                network.actors.map((a) => [a, [a.x, a.z]]),
+              );
+              window.samples = { rows: [], gpu: [], updates: [], route: [] };
+              while (window.samples.updates.length < 60)
+                await new Promise(requestAnimationFrame);
+              const frames = window.samples.updates.length;
+              window.samples = null;
+              const moved = network.actors.filter((a) => {
+                const p = initial.get(a);
+                return p && Math.hypot(a.x - p[0], a.z - p[1]) > 0.1;
+              });
+              const [world, traffic, signals, route] = state().map(
+                (v, i) => v - start[i],
+              );
+              return {
+                rate,
+                frames,
+                world,
+                traffic,
+                signals,
+                route,
+                vehicles: moved.filter((a) => a.edge.drive).length,
+                walkers: moved.filter((a) => a.kind === "pedestrian").length,
+              };
+            }, rate);
+            results.push(result);
+            for (const value of [result.world, result.traffic, result.signals])
+              expect(value).toBeCloseTo((rate * result.frames) / 60, 6);
+            expect(result.route).toBeLessThanOrEqual(result.world + 1e-6);
+            expect(result.vehicles).toBeGreaterThan(0);
+            expect(result.walkers).toBeGreaterThan(0);
+          }
+          console.table(results);
+          await writeFile(
+            join(out, mode + i + ".json"),
+            JSON.stringify(results),
+          );
+          recordingDrive = false;
+          continue;
+        }
         await button("Hide panel").click();
         if (stress) {
           const trials = Number(process.env.DRIVE_TRIALS || 6);

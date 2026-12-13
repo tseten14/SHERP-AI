@@ -1,7 +1,7 @@
 import type { Road } from "./geometry";
 import type { XY } from "./geo";
 
-type Approach = { ux: number; uz: number; half: number };
+type Approach = { ux: number; uz: number; half: number; length: number };
 type Junction = {
   at: XY;
   approaches: Approach[];
@@ -32,12 +32,14 @@ function convexHull(points: XY[]): XY[] {
 export function pavedJunctions(
   roads: Road[],
   openings?: Map<Road, Map<number, number>>,
+  taperWidths = false,
 ) {
   const nodes = new Map<string, Junction>();
   for (const road of roads) {
     if (
       !road.drive ||
       road.bridge ||
+      road.layer ||
       /unpaved|dirt|earth|sand|gravel|grass/.test(road.surface ?? "")
     )
       continue;
@@ -60,15 +62,47 @@ export function pavedJunctions(
           uz = dz / len;
         if (node.approaches.some((a) => a.ux * ux + a.uz * uz > 0.998))
           continue;
-        node.approaches.push({ ux, uz, half: (road.width ?? 5) / 2 });
+        node.approaches.push({
+          ux,
+          uz,
+          length: len,
+          half: (road.width ?? 5) / 2,
+        });
       }
       nodes.set(key, node);
     }
   }
   const polygons: XY[][] = [];
   for (const { at, approaches, roads } of nodes.values()) {
-    if (approaches.length < 3) continue;
-    if (openings) {
+    // Two distinct ways ending at a bend have square end caps. Close the
+    // outer wedge, but keep the curb continuous through ordinary way splits.
+    const bend = approaches.length === 2 && roads.length > 1;
+    if (!bend && approaches.length < 3) continue;
+    // At a ramp fork the through lanes can change width at the same node
+    // as the slip lane. Follow only the straightest continuation.
+    let taper: Approach | undefined;
+    let span = 0;
+    let alignment = -0.96;
+    if (
+      bend ||
+      (approaches.length === 3 &&
+        roads.some(({ road }) => road.kind?.endsWith("_link")))
+    ) {
+      for (let i = 0; i < approaches.length; i++)
+        for (let j = i + 1; j < approaches.length; j++) {
+          const a = approaches[i],
+            b = approaches[j];
+          const dot = a.ux * b.ux + a.uz * b.uz;
+          if (dot >= alignment) continue;
+          alignment = dot;
+          const change = Math.abs(a.half - b.half);
+          taper =
+            taperWidths && change > 0.1 ? (a.half < b.half ? a : b) : undefined;
+          span = Math.min(24, change * 8);
+        }
+      if (bend && !taper && alignment < -0.999999) continue;
+    }
+    if (openings && !bend) {
       const radius = Math.max(...approaches.map(({ half }) => half)) + 0.45;
       for (const { road, point } of roads) {
         const cut = openings.get(road) ?? new Map<number, number>();
@@ -80,6 +114,15 @@ export function pavedJunctions(
     for (const { ux, uz, half } of approaches)
       for (const side of [-1, 1])
         corners.push([at[0] - side * uz * half, at[1] + side * ux * half]);
+    if (taper) {
+      const { ux, uz, length, half } = taper;
+      const d = Math.min(length, span);
+      for (const side of [-1, 1])
+        corners.push([
+          at[0] + d * ux - side * uz * half,
+          at[1] + d * uz + side * ux * half,
+        ]);
+    }
     const hull = convexHull(corners);
     if (hull.length >= 3) polygons.push(hull);
   }

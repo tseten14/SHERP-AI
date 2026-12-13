@@ -26,6 +26,10 @@ async function postgisInventory(
   remaining: number,
 ) {
   const [west, south, east, north] = bounds;
+  // The 2 km window often exceeds the inventory budget. Complete the nearby
+  // walking network before sampling distant details from each category.
+  const lon = (west + east) / 2,
+    lat = (south + north) / 2;
   const [rows, manifest] = await Promise.all([
     connection<
       { feature: WorldFeature }[]
@@ -39,7 +43,10 @@ async function postgisInventory(
       OR class IN ('ground', 'greenery', 'places', 'heritage')
       OR (class || '/' || subclass) = ANY(${inspectionKeys}::text[])
     )
-    ORDER BY CASE WHEN properties->>'drive'='true' THEN 0 WHEN class='buildings' THEN 1 ELSE 2 END,
+    ORDER BY CASE WHEN properties->>'drive'='true' THEN 0 WHEN class='buildings' THEN 1
+      WHEN ${east - west > 0.025} AND class='ground' AND subclass IN ('sidewalk','footway','pedestrian','crossing','path','cycleway')
+        AND geom && ST_MakeEnvelope(${lon - 0.0048},${lat - 0.0036},${lon + 0.0048},${lat + 0.0036},4326)
+      THEN 2 ELSE 3 END,
       ROW_NUMBER() OVER (PARTITION BY class,(subclass='tree') ORDER BY md5(id)), id LIMIT ${remaining + 1}`,
     connection<
       { snapshot: string | null }[]

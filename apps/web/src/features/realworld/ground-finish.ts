@@ -1,3 +1,4 @@
+import { rasterUV } from "./raster-projection";
 import * as THREE from "three";
 import { frame, campus, type Coord } from "./geo";
 import { orthoWindow } from "./orthophoto";
@@ -41,7 +42,8 @@ export class GroundFinish {
   private readonly cover = { value: null as THREE.Texture | null };
   private readonly detailReady = { value: 0 };
   private readonly coverReady = { value: 0 };
-  private readonly bounds = { value: new THREE.Vector4() };
+  private readonly u = { value: new THREE.Vector3() };
+  private readonly v = { value: new THREE.Vector4() };
   private readonly phase = { value: new THREE.Vector2() };
   private readonly atlas: THREE.Texture;
   private coverAsset?: THREE.Texture;
@@ -56,28 +58,20 @@ export class GroundFinish {
     anisotropy: number,
     private readonly loader = new THREE.TextureLoader(),
   ) {
-    this.atlas = loadStudioSurface(
-      loader,
-      "ground-detail.webp",
-      (texture) => {
-        if (this.closed) return;
-        this.detail.value = texture;
-        this.detailReady.value = 1;
-        this.redraw();
-      },
-    );
+    this.atlas = loadStudioSurface(loader, "ground-detail.webp", (texture) => {
+      if (this.closed) return;
+      this.detail.value = texture;
+      this.detailReady.value = 1;
+      this.redraw();
+    });
     this.atlas.wrapS = this.atlas.wrapT = THREE.RepeatWrapping;
     this.atlas.anisotropy = Math.min(8, anisotropy);
   }
 
   setWindow(center: Coord, radius: number) {
-    const { sw, ne } = orthoWindow(center);
-    this.bounds.value.set(
-      sw[0],
-      sw[1],
-      1 / (ne[0] - sw[0]),
-      1 / (ne[1] - sw[1]),
-    );
+    const { sw, ne, u, v } = orthoWindow(center);
+    this.u.value.fromArray(u);
+    this.v.value.fromArray(v);
     this.intersects =
       sw[0] < radius && ne[0] > -radius && sw[1] > -radius && ne[1] < radius;
     // Local tangent metres retain precision and keep material coordinates stable through streaming.
@@ -140,16 +134,13 @@ export class GroundFinish {
       ["map", "brick-pavers.webp"],
       ["normalMap", "brick-pavers-normal.webp"],
     ] as const) {
-      const result = this.loader.load(
-        "/realworld/" + name,
-        (texture) => {
-          if (this.closed) return;
-          material[field] = texture;
-          if (field === "map") material.color.setRGB(1.15, 0.96, 0.9);
-          material.needsUpdate = true;
-          this.redraw();
-        },
-      );
+      const result = this.loader.load("/realworld/" + name, (texture) => {
+        if (this.closed) return;
+        material[field] = texture;
+        if (field === "map") material.color.setRGB(1.15, 0.96, 0.9);
+        material.needsUpdate = true;
+        this.redraw();
+      });
       if (field === "map") Object.assign(result, { colorSpace: "srgb" });
       result.wrapS = result.wrapT = THREE.RepeatWrapping;
       result.anisotropy = this.atlas.anisotropy;
@@ -172,7 +163,8 @@ export class GroundFinish {
         detailReady: this.detailReady,
         groundCover: this.cover,
         coverReady: this.coverReady,
-        coverBounds: this.bounds,
+        coverU: this.u,
+        coverV: this.v,
         groundPhase: this.phase,
       });
       s.vertexShader =
@@ -184,7 +176,9 @@ export class GroundFinish {
       const ground = kind === "terrain" || kind === "lawn";
       const body = ground
         ? `
-        float mixNear=1.-smoothstep(42.,175.,distance(cameraPosition,groundPosition));
+        float altitude=abs(cameraPosition.y-groundPosition.y);
+        float mixNear=(1.-smoothstep(36.,148.,distance(cameraPosition,groundPosition)))
+          *(1.-.9*smoothstep(10.,65.,altitude)*coverReady);
         if(mixNear>.001){
           vec2 p=groundMeters();
           vec3 grain=textureGrain(p);
@@ -195,7 +189,7 @@ export class GroundFinish {
               ? "1."
               : `smoothstep(-.012,.028,green);
           if(coverReady>.5){
-            vec2 uv=(groundPosition.xz-coverBounds.xy)*coverBounds.zw;
+            vec2 uv=${rasterUV("groundPosition.xz", "cover")};
             vec2 edge=min(uv,1.-uv);
             float inside=smoothstep(0.,.002,min(edge.x,edge.y));
             plant=mix(plant,texture2D(groundCover,uv).r,inside);
@@ -208,15 +202,17 @@ export class GroundFinish {
           vec3 sod=mix(vec3(.043,.058,.028),vec3(.115,.137,.067),grain.r);
           sod*=1.+blade*.62+patches*.94;
           sod+=vec3(.021,.013,.003)*smoothstep(.018,.079,patches);
-          vec3 mineral=vec3(.184,.169,.147)*(.74+.54*grain.g);
-          vec3 local=mix(mineral,sod,smoothstep(.12,.88,plant));
+          vec3 mineral=vec3(.105,.092,.073)*(.57+.82*grain.g+.64*patches);
+          // Break up the coarse cover mask at ground level with metre-scale grit.
+          plant=clamp(plant+.34*patches+.12*blade,0.,1.);
+          vec3 local=mix(mineral,sod,smoothstep(.15,.65,plant));
           float tone=.81+.33*smoothstep(.025,.43,brightness);
           diffuseColor.rgb=mix(diffuseColor.rgb,local*tone,mixNear);
         }`
         : this.pavement(kind);
       s.fragmentShader =
         fragment +
-        "uniform sampler2D groundCover; uniform float coverReady; uniform vec4 coverBounds;\n" +
+        "uniform sampler2D groundCover; uniform float coverReady; uniform vec3 coverU; uniform vec4 coverV;\n" +
         s.fragmentShader.replace(
           "#include <alphatest_fragment>",
           "#include <alphatest_fragment>\n" + body,
@@ -225,6 +221,16 @@ export class GroundFinish {
   }
 
   private pavement(kind: Exclude<Paving, "brick-paving">) {
+    if (kind === "road-concrete")
+      return `
+      // Traffic-worn Portland cement has large expansion panels and exposed
+      // aggregate. Keep the smaller, warmer slab grid on pedestrian surfaces.
+      vec2 p=groundMeters();
+      vec3 grain=textureGrain(p);
+      vec2 panel=mat2(.99985,.01745,-.01745,.99985)*p/vec2(4.7,4.7);
+      float seam=joint(panel,vec2(.0017));
+      float binder=textureGrain(p*.094).g;
+      diffuseColor.rgb=vec3(.102,.103,.099)*(.55+.56*grain.g+.34*binder)*(1.-.38*seam);`;
     if (kind === "gravel")
       return `
       vec3 grain=textureGrain(groundMeters());
@@ -240,8 +246,8 @@ export class GroundFinish {
       vec2 index=floor(cell);
       float variation=fract(sin(dot(mod(index,256.),vec2(12.7,37.1)))*4375.1);
       variation=mix(variation,.5,smoothstep(.22,1.1,max(fwidth(cell.x),fwidth(cell.y))));
-      vec3 face=${kind === "pavers" ? "mix(vec3(.145,.126,.101),vec3(.232,.209,.177),variation)" : "vec3(.265,.253,.233)*(.97+.06*variation)"};
-      face*=.72+.57*grain.g;
+      vec3 face=${kind === "pavers" ? "mix(vec3(.145,.126,.101),vec3(.232,.209,.177),variation)" : "vec3(.192,.183,.165)*(.94+.12*variation)"};
+      face*=.65+.68*grain.g;
       diffuseColor.rgb=mix(face,vec3(.104,.096,.081),seam*.78);
     `;
   }

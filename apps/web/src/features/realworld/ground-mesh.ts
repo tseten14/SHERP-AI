@@ -118,7 +118,8 @@ export function drapeTriangle(
   }
 }
 
-export type Paving = "concrete" | "pavers" | "brick-paving" | "gravel";
+export type Paving =
+  "road-concrete" | "concrete" | "pavers" | "brick-paving" | "gravel";
 export type WalkFinish = Paving | "road" | "path";
 
 export function walkFinish(
@@ -134,7 +135,8 @@ export function walkFinish(
     return "gravel";
   if (surface === "brick" || surface === "sett:brick") return "brick-paving";
   if (/^(paving_stones|sett|cobblestone)(:|$)/.test(surface)) return "pavers";
-  if (/^concrete(:|$)/.test(surface)) return "concrete";
+  if (/^concrete(:|$)/.test(surface))
+    return drive ? "road-concrete" : "concrete";
   if (surface === "asphalt" || drive) return "road";
   return /^(sidewalk|footway|pedestrian)$/.test(kind) ? "concrete" : "path";
 }

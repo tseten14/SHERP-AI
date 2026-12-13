@@ -1,3 +1,4 @@
+import { rasterProjection, rasterUV } from "./raster-projection";
 import * as THREE from "three";
 import { frame, type Coord, type XY } from "./geo";
 
@@ -22,9 +23,7 @@ export function orthoWindow(center: Coord) {
   return {
     sw,
     ne,
-    uv(x: number, z: number): XY {
-      return [(x - sw[0]) / (ne[0] - sw[0]), (z - sw[1]) / (ne[1] - sw[1])];
-    },
+    ...rasterProjection(center, orthoBounds),
   };
 }
 
@@ -33,7 +32,8 @@ export function orthoWindow(center: Coord) {
  */
 export class Orthophoto {
   private readonly texture = { value: null as THREE.Texture | null };
-  private readonly bounds = { value: new THREE.Vector4() };
+  private readonly u = { value: new THREE.Vector3() };
+  private readonly v = { value: new THREE.Vector4() };
   private readonly strength = { value: 0 };
   private image?: THREE.Texture;
   private enabled = true;
@@ -50,7 +50,8 @@ export class Orthophoto {
     material.onBeforeCompile = (shader, renderer) => {
       previous(shader, renderer);
       shader.uniforms.orthoImage = this.texture;
-      shader.uniforms.orthoBounds = this.bounds;
+      shader.uniforms.orthoU = this.u;
+      shader.uniforms.orthoV = this.v;
       shader.uniforms.orthoAmount = this.strength;
       shader.vertexShader =
         "varying vec2 orthoXZ;\n" +
@@ -59,27 +60,23 @@ export class Orthophoto {
           "#include <begin_vertex>\n orthoXZ = (modelMatrix * vec4(position,1.)).xz;",
         );
       shader.fragmentShader =
-        "varying vec2 orthoXZ; uniform sampler2D orthoImage; uniform vec4 orthoBounds; uniform float orthoAmount;\n" +
+        "varying vec2 orthoXZ; uniform sampler2D orthoImage; uniform vec3 orthoU; uniform vec4 orthoV; uniform float orthoAmount;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",
           `#include <color_fragment>
         if (orthoAmount > 0.) {
-          vec2 p = (orthoXZ - orthoBounds.xy) * orthoBounds.zw;
+          vec2 p = ${rasterUV("orthoXZ", "ortho")};
           vec2 margin = min(p, 1.-p);
-          float edge = smoothstep(0.,.001,min(margin.x,margin.y));
+          float edge = smoothstep(0.,.008,min(margin.x,margin.y));
           diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(orthoImage,p).rgb, orthoAmount*edge);
         }`,
         );
     };
   }
   setWindow(center: Coord, radius: number) {
-    const { sw, ne } = orthoWindow(center);
-    this.bounds.value.set(
-      sw[0],
-      sw[1],
-      1 / (ne[0] - sw[0]),
-      1 / (ne[1] - sw[1]),
-    );
+    const { sw, ne, u, v } = orthoWindow(center);
+    this.u.value.fromArray(u);
+    this.v.value.fromArray(v);
     this.overlaps =
       sw[0] < radius && ne[0] > -radius && sw[1] > -radius && ne[1] < radius;
     this.setEnabled(this.enabled);
@@ -100,6 +97,11 @@ export class Orthophoto {
           this.texture.value = texture;
           this.setEnabled(this.enabled);
           this.redraw();
+        },
+        undefined,
+        () => {
+          this.image?.dispose();
+          this.image = undefined;
         },
       );
     }

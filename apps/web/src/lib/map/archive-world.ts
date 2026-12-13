@@ -100,16 +100,37 @@ function readSceneTile(
   return tile;
 }
 
-function sceneBudget(records: WorldFeature[], limit: number) {
+function sceneBudget(records: WorldFeature[], limit: number, bounds: Bounds) {
   if (records.length <= limit) return records;
   // Preserve navigation and collision geometry first. Rotate through remaining
   // categories so dense street trees or thousands of entrances cannot starve the others.
+  const lon = (bounds[0] + bounds[2]) / 2,
+    lat = (bounds[1] + bounds[3]) / 2;
+  const paths: WorldFeature[] = [];
   const mandatory: WorldFeature[] = [];
   const groups = new Map<string, WorldFeature[]>();
   for (const row of records) {
     const p = row.properties;
     if (p.drive || p.class === "buildings") mandatory.push(row);
     else {
+      if (
+        bounds[2] - bounds[0] > 0.025 &&
+        p.class === "ground" &&
+        /^(sidewalk|footway|pedestrian|crossing|path|cycleway)$/.test(
+          p.subclass ?? "",
+        )
+      ) {
+        const [w, s, e, n] = row.bbox ?? bbox(row);
+        if (
+          w <= lon + 0.0048 &&
+          e >= lon - 0.0048 &&
+          s <= lat + 0.0036 &&
+          n >= lat - 0.0036
+        ) {
+          paths.push(row);
+          continue;
+        }
+      }
       const key = p.subclass === "tree" ? "trees" : (p.class ?? "unknown");
       const group = groups.get(key) ?? [];
       group.push(row);
@@ -118,14 +139,16 @@ function sceneBudget(records: WorldFeature[], limit: number) {
   }
   if (mandatory.length > limit) {
     // Keep the original order when all mandatory geometry fits the window.
-    const roads = mandatory.filter((row) => row.properties.drive).slice(0, limit);
+    const roads = mandatory
+      .filter((row) => row.properties.drive)
+      .slice(0, limit);
     for (const row of mandatory) {
       if (roads.length >= limit) break;
       if (!row.properties.drive) roads.push(row);
     }
     return roads;
   }
-  const output = mandatory;
+  const output = mandatory.concat(paths.slice(0, limit - mandatory.length));
   // Sample the whole group instead of retaining one end of its archive order.
   const counts = new Map<string, number>();
   let slots = limit - output.length;
@@ -240,7 +263,7 @@ export function archiveWorldFeatures(
     String(db.prepare("SELECT manifest FROM city_metadata").get()?.manifest),
   );
   return {
-    features: sceneBudget([...output.values()], limit),
+    features: sceneBudget([...output.values()], limit, bounds),
     truncated:
       rows.length > limit || points.length > limit || output.size > limit,
     source: "ann-arbor-archive" as const,

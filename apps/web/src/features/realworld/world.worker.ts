@@ -1,3 +1,4 @@
+import { trimSavedPavement } from "./legacy-pavement";
 import { readScene } from "./city-scenes";
 import {
   detailCache,
@@ -75,11 +76,13 @@ scope.onmessage = async ({
           prepared === "detail" ? await readDetail(signal) : await readScene(center);
         signal.throwIfAborted();
         if (prepared === "detail") restoreCrossingControls(world, detailRevision);
+        const loaded = performance.now();
+        trimSavedPavement(world);
         send(id, {
           ...world,
           requestedCenter: center,
-          acquireMs: performance.now() - readStart,
-          meshMs: 0,
+          acquireMs: loaded - readStart,
+          meshMs: performance.now() - loaded,
         });
         return;
       } catch (error) {

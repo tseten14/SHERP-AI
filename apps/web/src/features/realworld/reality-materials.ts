@@ -88,6 +88,7 @@ function facadeMaterial(
       // Material photos are horizontally continuous. Only the glazing layout repeats by bay.
       vec2 grid=frontage*vec2(${glass ? 1.36 : industrial ? 0.68 : retail ? 0.88 : 1.07}, ${industrial ? 0.72 : 1.0});
       grid.x *= mix(.88,1.10,identity);
+      float bayFade=smoothstep(.14,.6,max(fwidth(grid.x),fwidth(grid.y)));
       vec2 p=fract(grid)-.5, aa=clamp(fwidth(grid),vec2(.002),vec2(.13));
       float bayId=roomHash(floor(grid)+identity*9.);
       vec2 opening=vec2(${munger ? 0.33 : glass ? 0.46 : retail ? 0.44 : industrial ? 0.29 : stone ? 0.23 : 0.26},${glass || munger ? 0.38 : retail ? 0.36 : industrial ? 0.13 : 0.28});
@@ -168,7 +169,13 @@ function facadeMaterial(
       float mullion=(1.-smoothstep(.008,.018+aa.x,abs(p.x)))*${industrial ? 0.3 : 0.75};
       windowPane*=1.-mullion;
       diffuseColor.rgb=mix(diffuseColor.rgb,glassColor,windowPane);
-      float lamp=windowPane * smoothstep(.59,.62,bayId)*night;
+      // Replace unresolved bays with their mean coverage instead of shimmering
+      // between lit windows and brick. A soft contact band anchors the facade.
+      float coverage=4.*opening.x*opening.y*groundMask;
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(masonry,vec3(.107,.144,.159),coverage),bayFade);
+      diffuseColor.rgb*=mix(.69,1.,smoothstep(-.07,.23,frontage.y));
+      windowPane=mix(windowPane,coverage,bayFade);
+      float lamp=windowPane * mix(smoothstep(.59,.62,bayId),.4,bayFade)*night;
     `,
         )
         .replace("#include <color_fragment>", "")

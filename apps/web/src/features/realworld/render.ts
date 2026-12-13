@@ -64,7 +64,7 @@ export const defaultLayers: Layers = {
   buildings: true,
   roads: true,
   vegetation: true,
-  imagery: false,
+  imagery: true,
   furniture: true,
   transit: true,
   traffic: false,
@@ -454,7 +454,7 @@ export class SceneView {
       this.capture.attachGround(surface);
       this.groundFinish.attach(surface, kind);
     }
-    for (const kind of ["concrete", "pavers", "gravel"] satisfies Paving[]) {
+    for (const kind of ["concrete", "road-concrete", "pavers", "gravel"] satisfies Paving[]) {
       const surface = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
       this.groundFinish.attach(surface, kind);
       this.paving.set(kind, surface);
@@ -646,7 +646,10 @@ export class SceneView {
         this.details &&
         this.sceneOverlays;
     this.capture.canopy.visible = layers.vegetation;
-    this.capture.setEnabled(realityProfile(this.graphics) && layers.imagery);
+    this.capture.setEnabled(
+      this.graphics !== "Low" && layers.imagery,
+      realityProfile(this.graphics),
+    );
     this.ortho.setEnabled(layers.imagery);
     this.groundFinish.setImagery(layers.imagery);
     this.terrainContext.setImagery(layers.imagery);
@@ -725,6 +728,7 @@ export class SceneView {
         break;
       case "road":
       case "concrete":
+      case "road-concrete":
       case "brick-paving":
       case "pavers":
       case "gravel":
@@ -1361,6 +1365,7 @@ export class SceneView {
     else this.skyline.advance();
     if (this.retiring && this.pendingMeshes.length <= this.handoffRemaining)
       this.finishHandoff();
+    this.capture.updateCamera(this.camera.position);
     this.treeLayer?.animate(this.elapsed);
     const relief = this.frame.relief();
     this.tripoStreet.update(

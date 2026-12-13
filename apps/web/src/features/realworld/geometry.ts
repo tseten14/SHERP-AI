@@ -25,6 +25,9 @@ import {
 import { placeSigns } from "./place-signs";
 import { bridgeDeck, supportedDeckWidth } from "./bridge-decks";
 import { curbSections, pavedJunctions } from "./street-junctions";
+import { offsetLine, sectionNormal, StreetFootprint } from "./street-footprint";
+import { expandSidewalks } from "./population-sites";
+import { Physics } from "./physics";
 import { clipRoute } from "./streaming";
 import { scenePlaces } from "./places";
 import {
@@ -195,27 +198,23 @@ function stableNumber(s: string) {
 }
 
 function roadWidth(feature: WorldFeature, tags: Record<string, string>) {
-  const width = Number(tags.width?.replace(/ *m$/, ""));
+  const value = tags.width?.trim().match(/^([0-9.]+)\s*(m|ft|'|feet)?$/i);
+  const width = value
+    ? Number(value[1]) * (/^(ft|'|feet)$/i.test(value[2]) ? 0.3048 : 1)
+    : 0;
   if (width >= 0.7 && width <= 40) return width;
   const lanes = Number(tags.lanes) || feature.properties.lanes || 0;
   const cls = tags.highway || feature.properties.subclass || "";
   if (feature.properties.drive) {
-    if (lanes > 0 && lanes <= 10) return lanes * 3.25 + 0.8;
-    if (/motorway|trunk|primary|secondary/.test(cls)) return 10.4;
+    const highway = /^(motorway|trunk)/.test(cls);
+    if (Number.isInteger(lanes) && lanes > 0 && lanes <= 12)
+      return lanes * (highway ? 3.65 : 3.25) + (highway ? 1.6 : 0.8);
+    if (/_link$/.test(cls)) return 5;
+    if (highway) return 8.9;
+    if (/primary|secondary/.test(cls)) return 10.4;
     return /service/.test(cls) ? 4.9 : 7.4;
   }
   return /cycleway|crossing|pedestrian/.test(cls) ? 2.6 : 1.8;
-}
-
-function offsetLine(points: XY[], meters: number): XY[] {
-  return points.map(([x, z], i) => {
-    const from = points[Math.max(0, i - 1)],
-      to = points[Math.min(points.length - 1, i + 1)];
-    const dx = to[0] - from[0],
-      dz = to[1] - from[1];
-    const offset = meters / Math.max(0.001, Math.hypot(dx, dz));
-    return [x - dz * offset, z + dx * offset];
-  });
 }
 
 function densify(points: XY[]) {
@@ -239,25 +238,23 @@ function curbAndGutter(
   width: number,
   elevation: (x: number, z: number) => number,
   batch: (p: XY) => Builder,
+  cap: Triangle,
+  face: Triangle,
 ) {
-  const gutter = 0.42;
+  const gutter = 0.28;
   const road = 0.075;
   const top = 0.15;
   const concrete = new Color("#c4bfb2");
   const section = (index: number) => {
     const [x, z] = points[index];
-    const from = points[Math.max(0, index - 1)];
-    const to = points[Math.min(points.length - 1, index + 1)];
-    const dx = to[0] - from[0];
-    const dz = to[1] - from[1];
-    const span = Math.max(1e-5, Math.hypot(dx, dz));
-    const across = (width * 0.5) / span;
-    const out = gutter / span;
+    const [dx, dz] = sectionNormal(points, index);
+    const across = width * 0.5;
+    const out = gutter;
     return {
-      left: [x - dz * across, z + dx * across] as XY,
-      right: [x + dz * across, z - dx * across] as XY,
-      leftOuter: [x - dz * (across + out), z + dx * (across + out)] as XY,
-      rightOuter: [x + dz * (across + out), z - dx * (across + out)] as XY,
+      left: [x + dx * across, z + dz * across] as XY,
+      right: [x - dx * across, z - dz * across] as XY,
+      leftOuter: [x + dx * (across + out), z + dz * (across + out)] as XY,
+      rightOuter: [x - dx * (across + out), z - dz * (across + out)] as XY,
     };
   };
   let previous = section(0);
@@ -273,10 +270,22 @@ function curbAndGutter(
       [previous.left, next.left, previous.leftOuter, next.leftOuter],
       [previous.right, next.right, previous.rightOuter, next.rightOuter],
     ] as const) {
-      tri(builder, at(innerA, top), at(outerA, top), at(innerB, top), concrete);
-      tri(builder, at(innerB, top), at(outerA, top), at(outerB, top), concrete);
-      tri(builder, at(innerA, road), at(innerB, road), at(innerA, top), concrete);
-      tri(builder, at(innerB, road), at(innerB, top), at(innerA, top), concrete);
+      cap(builder, at(innerA, top), at(outerA, top), at(innerB, top), concrete);
+      cap(builder, at(innerB, top), at(outerA, top), at(outerB, top), concrete);
+      face(
+        builder,
+        at(innerA, road),
+        at(innerB, road),
+        at(innerA, top),
+        concrete,
+      );
+      face(
+        builder,
+        at(innerB, road),
+        at(innerB, top),
+        at(innerA, top),
+        concrete,
+      );
     }
     previous = next;
   }
@@ -296,13 +305,10 @@ function ribbon(
   let distance = 0;
   for (let i = 0; i < points.length; i++) {
     const [x, z] = points[i],
-      from = points[Math.max(0, i - 1)],
-      to = points[Math.min(points.length - 1, i + 1)];
-    const dx = to[0] - from[0],
-      dz = to[1] - from[1];
-    const factor = (width * 0.5) / Math.max(1e-5, Math.hypot(dx, dz));
-    const a: XY = [x - dz * factor, z + dx * factor],
-      b: XY = [x + dz * factor, z - dx * factor];
+      from = points[Math.max(0, i - 1)];
+    const [nx, nz] = sectionNormal(points, i);
+    const a: XY = [x + (nx * width) / 2, z + (nz * width) / 2],
+      b: XY = [x - (nx * width) / 2, z - (nz * width) / 2];
     const cross: [Point, Point] = [
       [a[0], height(a), a[1]],
       [b[0], height(b), b[1]],
@@ -327,19 +333,23 @@ function ribbon(
       if (dashed && length > 1e-5) {
         // Phase is based on distance, independent of the spacing of mapped vertices.
         const period = 9;
-        for (let dash = Math.floor(distance / period) * period;
+        for (
+          let dash = Math.floor(distance / period) * period;
           dash < distance + length;
-          dash += period) {
+          dash += period
+        ) {
           const first = Math.max(0, dash - distance);
           const last = Math.min(length, dash + 3 - distance);
-          if (last > first) strip(section(first / length), section(last / length));
+          if (last > first)
+            strip(section(first / length), section(last / length));
         }
       } else if (!dashed) strip(previous, cross);
       distance += length;
       if (lanes && builder.roadUV) {
         // A draped vertex's cross-section coordinate controls the road wear texture.
-        const sx = (b[0] - a[0]) / width,
-          sz = (b[1] - a[1]) / width;
+        const span2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+        const sx = ((b[0] - a[0]) * width) / span2,
+          sz = ((b[1] - a[1]) * width) / span2;
         for (let j = start; j < builder.position.length; j += 3) {
           const across = clamp(
             (builder.position[j] - a[0]) * sx +
@@ -366,7 +376,9 @@ export function geometry(
   const project = frame(center);
   const closures = localAdvisories(center, Date.now());
   const centerPaint = new Set<Road>();
-  const noPaint = new Set<Road>();
+  const groundStrips: Array<() => void> = [];
+  const separators = new Map<Road, Array<(line: XY[]) => void>>();
+  const foundations: Collider[] = [];
   const shoppingStreets = new Set<Road>();
   const frontages = new MappedFrontages(features, project.toLocal);
   const entrances = new MappedEntrances(features, project.toLocal, radius);
@@ -377,7 +389,10 @@ export function geometry(
     steps,
     heights: new Float32Array((steps + 1) ** 2),
   };
-  const batches = new Map<string, { kind: Kind; detailKey?: string; data: Builder }>();
+  const batches = new Map<
+    string,
+    { kind: Kind; detailKey?: string; data: Builder }
+  >();
   const tripo: Record<string, TripoPlacement[]> = {};
   const buildingAsset = tripoAsset("building");
   const colliders: Collider[] = [],
@@ -432,10 +447,21 @@ export function geometry(
       drapeTriangle(grid, a, b, c, offset, (pa, pb, pc) =>
         tri(builder, pa, pb, pc, color),
       );
-  const roadSurface = drape(0.075),
+  // Draw ground strips only once all street widths and ground-floor footprints are known.
+  const outside =
+    (draw: Triangle, buildingsOnly = false): Triangle =>
+    (builder, a, b, c, color) =>
+      exclusion.clip(
+        a,
+        b,
+        c,
+        (p, q, r) => draw(builder, p, q, r, color),
+        buildingsOnly,
+      );
+  const roadSurface = outside(drape(0.075), true),
     lanePaint = drape(0.097),
-    walkSurface = drape(0.15),
-    plazaSurface = drape(0.135);
+    walkSurface = outside(drape(0.15)),
+    plazaSurface = outside(drape(0.135));
   // Paint sits just above the asphalt. The previous 8.5 cm gap read as a floating stripe.
   const markings = drape(0.09),
     waterSurface = drape(0.035),
@@ -527,7 +553,11 @@ export function geometry(
       );
       const origin = new Vector3(x, y, z);
       onSurface = (p) =>
-        new Vector3(...p).sub(origin).applyQuaternion(tilt).add(origin).toArray();
+        new Vector3(...p)
+          .sub(origin)
+          .applyQuaternion(tilt)
+          .add(origin)
+          .toArray();
     }
     const rendered = streetModel(kind, [x, y, z], (a, b, c, hex) => {
       let color = modelPaint.get(hex);
@@ -535,7 +565,8 @@ export function geometry(
         color = new Color(hex);
         modelPaint.set(hex, color);
       }
-      if (onSurface) tri(batch, onSurface(a), onSurface(b), onSurface(c), color);
+      if (onSurface)
+        tri(batch, onSurface(a), onSurface(b), onSurface(c), color);
       else tri(batch, a, b, c, color);
     });
     if (rendered) {
@@ -553,10 +584,17 @@ export function geometry(
         const yaw =
           orient && Number.isFinite(bearing)
             ? Math.PI - (bearing * Math.PI) / 180
-            : slot === "stop" ? Math.PI : 0;
+            : slot === "stop"
+              ? Math.PI
+              : 0;
         (tripo[detailKey] ??= []).push({
-          slot, layer, x, z, y,
-          dimensions: [width, height, depth], yaw,
+          slot,
+          layer,
+          x,
+          z,
+          y,
+          dimensions: [width, height, depth],
+          yaw,
           ...(contact && { up: contact.up }),
         });
       }
@@ -680,7 +718,7 @@ export function geometry(
               gravel,
               (pt) => get("transit", pt),
               false,
-              walkSurface,
+              drape(0.15),
             );
             for (const side of [-1, 1])
               ribbon(
@@ -735,29 +773,42 @@ export function geometry(
               ? bridgeDeck(p.id, project.toLocal, yAt, radius, retained)
               : undefined;
           const pavementHeight = (at: XY) => (deck ? deck(at) : yAt(...at));
-          const crossing = cls === "crossing";
+          const crossing = cls === "crossing" || tags.footway === "crossing";
+          const paint: Array<(line: XY[]) => void> = [];
           const surface = (at: XY) =>
             pavementHeight(at) + (crossing ? 0.14 : drive ? 0.075 : 0.12);
           const finish = walkFinish(tags.surface ?? "", cls, drive);
+          const paved = finish === "road" || finish === "road-concrete";
           const junctionPaint =
             inAnnArbor &&
             !deck &&
-            finish === "road" &&
+            paved &&
             lanes === 2 &&
-            (p.name === "East Liberty Street" || p.name === "South State Street");
+            (p.name === "East Liberty Street" ||
+              p.name === "South State Street");
           // A crossing centreline is a walking link. Its mapped width alone
           // does not imply a solid band of paint across the asphalt.
-          if (!crossing)
-            ribbon(
-              points,
-              width,
-              surface,
-              finish === "gravel" ? gravel : drive ? pavement : sidewalk,
-              (at) => get(finish, at),
-              false,
-              deck ? tri : drive ? roadSurface : walkSurface,
-              drive && finish === "road" ? lanes : 0,
-            );
+          if (!crossing) {
+            const surfaceStrip = () =>
+              ribbon(
+                drive && !deck ? retained : points,
+                width,
+                surface,
+                finish === "gravel" ? gravel : drive ? pavement : sidewalk,
+                (at) => get(finish, at),
+                false,
+                deck
+                  ? tri
+                  : bridge || Number(tags.layer)
+                    ? drape(drive ? 0.075 : 0.15)
+                    : drive
+                      ? roadSurface
+                      : walkSurface,
+                drive && finish === "road" ? lanes : 0,
+              );
+            if (deck) surfaceStrip();
+            else groundStrips.push(surfaceStrip);
+          }
           if (deck) {
             // Exposed edge and underside are illustrative structural thickness.
             const girder = new Color("#828784");
@@ -802,7 +853,11 @@ export function geometry(
           }
           if (crossing) {
             streetCounts.traffic++;
-            if (/^zebra(?:$|:)/.test(tags["crossing:markings"] ?? "")) {
+            if (
+              /^(zebra|ladder|continental)(?:$|:)/.test(
+                tags["crossing:markings"] ?? tags.crossing ?? "",
+              )
+            ) {
               // The crossing centerline is mapped. Stripe dimensions are a rendering convention.
               let offset = 0;
               for (let i = 1; i < points.length; i++) {
@@ -852,16 +907,18 @@ export function geometry(
               const centerline = !oneway && lane === division;
               // Local center paint is clipped at junctions after all roads are known.
               if (centerline && junctionPaint) continue;
-              const marking = offsetLine(points, width * (lane / lanes - 0.5));
-              ribbon(
-                marking,
-                centerline ? 0.16 : 0.13,
-                (pt) => surface(pt) + 0.022,
-                centerline && inAnnArbor ? centerStripe : crossStripe,
-                (at) => get("marking", at),
-                !centerline,
-                deck ? tri : lanePaint,
-              );
+              const stripe = (line: XY[]) =>
+                ribbon(
+                  offsetLine(line, width * (lane / lanes - 0.5)),
+                  centerline ? 0.16 : 0.13,
+                  (pt) => surface(pt) + 0.022,
+                  centerline && inAnnArbor ? centerStripe : crossStripe,
+                  (at) => get("marking", at),
+                  !centerline,
+                  deck ? tri : lanePaint,
+                );
+              if (deck) stripe(points);
+              else paint.push(stripe);
             }
           }
           if (
@@ -942,7 +999,7 @@ export function geometry(
               ? { deckProfile: points.map((at) => deck(at) - yAt(...at)) }
               : {}),
             drive: drive && p.id !== depotRailServiceWay,
-            kind: cls,
+            kind: crossing ? "crossing" : cls,
             crossingSignal: crossing ? crossingControl(tags) : undefined,
             width,
             lanes,
@@ -953,10 +1010,11 @@ export function geometry(
             bridge,
           };
           roads.push(road);
-          if (drive && !crossing && !deck && finish === "road") {
+          if (paint.length) separators.set(road, paint);
+          if (drive && !crossing && !deck && paved) {
             curbed.push(road);
-            if (junctionPaint) centerPaint.add(road);
-            if (tags.lane_markings === "no") noPaint.add(road);
+            if (junctionPaint && tags.lane_markings !== "no" && !oneway)
+              centerPaint.add(road);
             if (
               inAnnArbor &&
               /^(East Liberty|South State|South Main|South University|East William) (Street|Avenue)$/.test(
@@ -1004,13 +1062,15 @@ export function geometry(
             cls,
             Boolean(p.drive) || cls === "service",
           );
-          flatPolygon(
-            get(kind, centerLocal),
-            rings,
-            (at) => yAt(...at),
-            sidewalk,
-            undefined,
-            plazaSurface,
+          groundStrips.push(() =>
+            flatPolygon(
+              get(kind, centerLocal),
+              rings,
+              (at) => yAt(...at),
+              sidewalk,
+              undefined,
+              plazaSurface,
+            ),
           );
           continue;
         }
@@ -1053,7 +1113,13 @@ export function geometry(
       }
       const footprint = Math.abs(area(outer));
       if (footprint < 2) continue;
-      const base = clamp(Number(p.base_m) || 0, 0, 450);
+      const base = clamp(Number(p.base_m ?? tags.min_height) || 0, 0, 450);
+      const levels = Number(tags["building:levels"]);
+      const explicitHeight = Number(tags.height?.replace(/ *m$/, ""));
+      const levelHeight =
+        Number.isInteger(levels) && levels > 0 && levels <= 100
+          ? levels * 3.1
+          : 0;
       let landmarkPaint:
         ((a: Point, b: Point, c: Point, hex: string) => void) | undefined;
       let photo: PhotoQuad | undefined;
@@ -1087,6 +1153,7 @@ export function geometry(
             bottom: bottom - 5,
             top: bottom + burtonHeight,
           });
+          foundations.push(colliders.at(-1)!);
           mappedHeights++;
           buildings++;
           continue;
@@ -1103,12 +1170,33 @@ export function geometry(
       const total = clamp(
         surveyedHeight ||
           Number(p.height_m) ||
+          (explicitHeight > 0 ? explicitHeight : levelHeight) ||
           3 + Math.min(19, Math.sqrt(footprint) * 0.13),
         base + 0.5,
         560,
       );
-      const height = total - base,
-        reference = yAt(...centerLocal);
+      // A vertex average is biased toward finely traced corners and can
+      // land in a courtyard. Use a boundary-length weighted terrain datum
+      // for unsurveyed ground floors, stable under edge subdivision.
+      let reference = yAt(...centerLocal);
+      if (
+        !base &&
+        !p.landmark &&
+        !surveyedHeight &&
+        !/lidar/i.test(p.height_basis ?? "")
+      ) {
+        let sum = 0,
+          perimeter = 0;
+        for (let i = 0; i < outer.length; i++) {
+          const [x, z] = outer[i],
+            [u, v] = outer[(i + 1) % outer.length];
+          const length = Math.hypot(u - x, v - z);
+          sum += length * yAt((x + u) / 2, (z + v) / 2);
+          perimeter += length;
+        }
+        if (perimeter) reference = sum / perimeter;
+      }
+      const height = total - base;
       const bottom = reference + base;
       const house =
         /^(house|detached|semidetached_house|bungalow|terrace)$/.test(cls);
@@ -1134,7 +1222,6 @@ export function geometry(
               parseFloat(tags["roof:height"] ?? ""),
             ));
       const eaves = bottom + height - profile.rise;
-      const levels = Number(tags["building:levels"]);
       const floorHeight =
         Number.isInteger(levels) && levels > 0 && levels <= 100
           ? clamp((height - profile.rise) / levels, 2.5, 5.5)
@@ -1146,23 +1233,23 @@ export function geometry(
         p.id === "osm/way/382245086"
           ? "walls-munger"
           : /^(industrial|warehouse|hangar|manufacture|factory)$/.test(cls) ||
-        /^(metal|metal_sheet|steel)$/.test(material)
-          ? "walls-industrial"
-          : /^(retail|supermarket|kiosk)$/.test(cls) && !material
-            ? "walls-retail"
-            : /stone|limestone|sandstone|granite/.test(material) ||
-                /^(tower|church|cathedral|chapel)$/.test(cls)
-              ? "walls-stone"
-              : /glass/.test(material) ||
-                  (!material &&
-                    height >= 22 &&
-                    /office|commercial|apartments|hotel/.test(cls))
-                ? "walls-urban"
-                : house && !material
-                  ? "walls-house"
-                  : civic
-                    ? "walls-civic"
-                    : "walls";
+              /^(metal|metal_sheet|steel)$/.test(material)
+            ? "walls-industrial"
+            : /^(retail|supermarket|kiosk)$/.test(cls) && !material
+              ? "walls-retail"
+              : /stone|limestone|sandstone|granite/.test(material) ||
+                  /^(tower|church|cathedral|chapel)$/.test(cls)
+                ? "walls-stone"
+                : /glass/.test(material) ||
+                    (!material &&
+                      height >= 22 &&
+                      /office|commercial|apartments|hotel/.test(cls))
+                  ? "walls-urban"
+                  : house && !material
+                    ? "walls-house"
+                    : civic
+                      ? "walls-civic"
+                      : "walls";
       const retailFront =
         !base &&
         !tags["building:part"] &&
@@ -1180,16 +1267,25 @@ export function geometry(
       ) {
         const xs = outer.map(([x]) => x);
         const zs = outer.map(([, z]) => z);
-        const west = Math.min(...xs), east = Math.max(...xs);
-        const north = Math.min(...zs), south = Math.max(...zs);
-        const width = east - west, depth = south - north;
+        const west = Math.min(...xs),
+          east = Math.max(...xs);
+        const north = Math.min(...zs),
+          south = Math.max(...zs);
+        const width = east - west,
+          depth = south - north;
         if (width > 0 && depth > 0 && footprint / (width * depth) >= 0.9) {
           detailKey = "building";
-          tripo[detailKey] = [{
-            slot: "building", layer: "buildings",
-            x: (west + east) / 2, y: bottom, z: (north + south) / 2,
-            dimensions: [width, height, depth], yaw: 0,
-          }];
+          tripo[detailKey] = [
+            {
+              slot: "building",
+              layer: "buildings",
+              x: (west + east) / 2,
+              y: bottom,
+              z: (north + south) / 2,
+              dimensions: [width, height, depth],
+              yaw: 0,
+            },
+          ];
         }
       }
       const walls = get(face, centerLocal, detailKey),
@@ -1293,7 +1389,9 @@ export function geometry(
             retailFront &&
             ringIndex === 0 &&
             frontages.fronts(a, b, tags["addr:street"]);
-          const wallBatch = fronting ? get("walls-retail", centerLocal, detailKey) : walls;
+          const wallBatch = fronting
+            ? get("walls-retail", centerLocal, detailKey)
+            : walls;
           if (theaterFront || fronting) {
             if (theaterFront) theaterFrontage = [a, b];
             const trim = theaterFront
@@ -1350,8 +1448,13 @@ export function geometry(
               yAt,
             );
           const split = profile.split(a, b);
+          const edge = measured?.edge(a, b) ?? (split ? [a, split, b] : [a, b]);
+          // Extend foundations down to the same DEM as the adjacent pavement.
+          // Long walls can cross a depression between two high endpoints.
           const points =
-            measured?.edge(a, b) ?? (split ? [a, split, b] : [a, b]);
+            !base && !portico && Math.hypot(b[0] - a[0], b[1] - a[1]) > step
+              ? densify(edge)
+              : edge;
           let u = 0;
           for (let j = 1; j < points.length; j++) {
             const [x, z] = points[j - 1],
@@ -1424,6 +1527,7 @@ export function geometry(
         top: bottom + height,
         ...(measured ? { roofField: measured.field } : {}),
       });
+      if (!base) foundations.push(colliders.at(-1)!);
       buildings++;
       if (surveyedHeight !== undefined || /lidar/i.test(p.height_basis ?? ""))
         lidarHeights++;
@@ -1432,6 +1536,27 @@ export function geometry(
       else estimatedHeights++;
     }
     if (parkingDrawn) streetCounts.parking++;
+  }
+  const openings = new Map<Road, Map<number, number>>();
+  const junctions = pavedJunctions(roads, openings, true);
+  const exclusion = new StreetFootprint(roads, junctions, foundations);
+  for (const draw of groundStrips) draw();
+  for (const [road, paint] of separators)
+    for (const line of curbSections(road.points, openings.get(road)))
+      for (const stripe of paint) stripe(line);
+  // Render the same inferred walks used by the pedestrian graph, only where
+  // an explicit sidewalk tag exists and no mapped walking path is nearby.
+  for (const walk of expandSidewalks(roads, new Physics(colliders))) {
+    if (walk.deckProfile || walk.layer) continue;
+    ribbon(
+      walk.points,
+      1.8,
+      (p) => yAt(...p) + 0.15,
+      sidewalk,
+      (p) => get("concrete", p),
+      false,
+      walkSurface,
+    );
   }
   if (theaterFrontage) {
     const street = roads.find((road) => road.id === "osm/way/936995560");
@@ -1458,57 +1583,59 @@ export function geometry(
     tri(batch, a, b, c, paint);
     tri(batch, a, c, d, paint);
   });
-  const openings = new Map<Road, Map<number, number>>();
-  const junctions = pavedJunctions(roads, openings);
-  for (const road of curbed)
-    for (const chunk of curbSections(road.points, openings.get(road))) {
-      const line = densify(chunk);
-      const concrete = (at: XY) => get("concrete", at);
-      curbAndGutter(line, road.width!, yAt, concrete);
-      if (!shoppingStreets.has(road)) continue;
-      // Reconstruct the downtown curb strip below surveyed walks and the theater apron.
-      const [lon, lat] = project.toGeo(...chunk[0]);
-      if (lon < -83.75 || lon > -83.73 || lat < 42.274 || lat > 42.282)
+  const concrete = (at: XY) => get("concrete", at);
+  const curbFace = outside(tri),
+    walkBase = outside(drape(0.116)),
+    paverBase = outside(drape(0.125));
+  for (const road of curbed) {
+    // A circular opening removes both sides at a T intersection. Cut only the
+    // side occupied by the joining road, using the same mask as mapped walks.
+    const line = densify(road.points);
+    if (!/^(motorway|trunk|track|service)/.test(road.kind ?? ""))
+      curbAndGutter(line, road.width!, yAt, concrete, walkSurface, curbFace);
+    if (!shoppingStreets.has(road)) continue;
+    const [lon, lat] = project.toGeo(...line[0]);
+    if (lon < -83.75 || lon > -83.73 || lat < 42.274 || lat > 42.282) continue;
+    for (const side of [-1, 1]) {
+      if (
+        road.sidewalk === "no" ||
+        (road.sidewalk === "left" && side > 0) ||
+        (road.sidewalk === "right" && side < 0)
+      )
         continue;
-      for (const side of [-1, 1]) {
-        if (road.sidewalk !== "no") {
-          const edge = road.width! / 2 + 0.4;
-          ribbon(
-            offsetLine(line, side * (edge + 1.9)),
-            3.8,
-            (p) => yAt(...p) + 0.116,
-            sidewalk,
-            concrete,
-            false,
-            drape(0.116),
-          );
-          ribbon(
-            offsetLine(line, side * (edge + 0.35)),
-            0.66,
-            (p) => yAt(...p) + 0.125,
-            sidewalk,
-            (at) => get("pavers", at),
-            false,
-            drape(0.125),
-          );
-        }
-        if (
-          centerPaint.has(road) &&
-          road.lanes === 2 &&
-          !road.oneway &&
-          !noPaint.has(road)
-        )
-          ribbon(
-            offsetLine(line, side * 0.115),
-            0.095,
-            (p) => yAt(...p) + 0.097,
-            centerStripe,
-            (at) => get("marking", at),
-            false,
-            lanePaint,
-          );
-      }
+      const edge = road.width! / 2 + 0.27;
+      ribbon(
+        offsetLine(line, side * (edge + 1.9)),
+        3.8,
+        (p) => yAt(...p) + 0.116,
+        sidewalk,
+        concrete,
+        false,
+        walkBase,
+      );
+      ribbon(
+        offsetLine(line, side * (edge + 0.35)),
+        0.66,
+        (p) => yAt(...p) + 0.125,
+        sidewalk,
+        (at) => get("pavers", at),
+        false,
+        paverBase,
+      );
     }
+  }
+  for (const road of centerPaint)
+    for (const line of curbSections(road.points, openings.get(road)))
+      for (const side of [-1, 1])
+        ribbon(
+          offsetLine(line, side * 0.115),
+          0.095,
+          (p) => yAt(...p) + 0.097,
+          centerStripe,
+          (at) => get("marking", at),
+          false,
+          lanePaint,
+        );
   const junctionSurface = drape(0.056);
   for (const ring of junctions)
     flatPolygon(
@@ -1523,6 +1650,7 @@ export function geometry(
     const paved = new Set<Kind>([
       "road",
       "concrete",
+      "road-concrete",
       "pavers",
       "brick-paving",
       "gravel",
@@ -1542,6 +1670,10 @@ export function geometry(
       );
     }
   }
+  for (let i = trees.length - 1; i >= 0; i--) {
+    const [x, z] = trees[i];
+    if (exclusion.occupied(x, z)) trees.splice(i, 1);
+  }
   const places = scenePlaces(features, project.toLocal, yAt, radius);
   const meshes: MeshData[] = [];
   for (const { kind, data, detailKey } of batches.values()) {
@@ -1557,6 +1689,7 @@ export function geometry(
   }
   return {
     places,
+    pavementVersion: 2,
     signs: placeSigns(places, colliders, roads, yAt),
     grid,
     meshes,

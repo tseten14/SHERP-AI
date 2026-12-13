@@ -1,4 +1,5 @@
 import RBush from "rbush";
+import { offsetLine } from "./street-footprint";
 import type { ParkingArea, Road } from "./geometry";
 import type { XY } from "./geo";
 import { Physics, closest } from "./physics";
@@ -19,17 +20,6 @@ export type ContextPoint = {
   category: string;
   id?: string;
 };
-
-function offsetPath(points: XY[], distance: number): XY[] {
-  return points.map(([x, z], i) => {
-    const a = points[Math.max(0, i - 1)],
-      b = points[Math.min(points.length - 1, i + 1)];
-    const dx = b[0] - a[0],
-      dz = b[1] - a[1],
-      l = Math.hypot(dx, dz) || 1;
-    return [x - (dz / l) * distance, z + (dx / l) * distance];
-  });
-}
 
 function inside([x, z]: XY, ring: XY[]) {
   let result = false;
@@ -89,7 +79,7 @@ export function expandSidewalks(roads: Road[], physics: Physics) {
           ? [1]
           : [-1, 1];
     for (const side of sides) {
-      const points = offsetPath(
+      const points = offsetLine(
         road.points,
         side * ((road.width ?? 6) / 2 + 1.2),
       );

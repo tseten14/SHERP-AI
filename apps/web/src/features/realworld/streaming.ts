@@ -12,6 +12,7 @@ export function uploadRank(kind: string, x: number, z: number, radius = 0) {
     kind === "park" ||
     kind === "lawn" ||
     kind === "concrete" ||
+    kind === "road-concrete" ||
     kind === "pavers" ||
     kind === "gravel" ||
     kind === "brick-paving" ||

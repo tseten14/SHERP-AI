@@ -1,3 +1,4 @@
+import { rasterProjection, rasterUV } from "./raster-projection";
 import * as THREE from "three";
 import {
   canopyBounds,
@@ -45,7 +46,13 @@ export class RealityCapture {
   private mapped: Tree[] = [];
   private floor?: (x: number, z: number) => number;
   private buildings: Collider[] = [];
-  private readonly geoWindow = { value: new THREE.Vector4() };
+  private readonly u = { value: new THREE.Vector3() };
+  private readonly v = { value: new THREE.Vector4() };
+  private readonly imageArea = new THREE.Box2();
+  private readonly eye = new THREE.Vector2();
+  private survey = false;
+  private nearby = false;
+  private photoReadyAt = 0;
   private readonly amount = { value: 0 };
   private readonly normalAmount = { value: 0 };
   private readonly photo = { value: null as THREE.Texture | null };
@@ -108,7 +115,8 @@ export class RealityCapture {
       Object.assign(shader.uniforms, {
         captureImage: this.photo,
         captureNormals: this.normals,
-        captureGeo: this.geoWindow,
+        captureU: this.u,
+        captureV: this.v,
         captureAmount: this.amount,
         captureNormalAmount: this.normalAmount,
       });
@@ -121,11 +129,11 @@ export class RealityCapture {
       // Project from world coordinates at the end of the base material's
       // color stage, after its original maps and low-resolution orthophoto.
       shader.fragmentShader =
-        `varying vec2 captureXZ; uniform vec4 captureGeo;
+        `varying vec2 captureXZ; uniform vec3 captureU; uniform vec4 captureV;
       uniform sampler2D captureImage; uniform sampler2D captureNormals;
       uniform float captureAmount; uniform float captureNormalAmount;
-      vec2 surveyUv(){return vec2((captureXZ.x-captureGeo.x)*captureGeo.z,1.-(captureXZ.y-captureGeo.y)*captureGeo.w);}
-      float surveyEdge(vec2 uv){ vec2 margin=min(uv,1.-uv);return smoothstep(0.,.002,min(margin.x,margin.y));}
+      vec2 surveyUv(){return ${rasterUV("captureXZ", "capture")};}
+      float surveyEdge(vec2 uv){ vec2 margin=min(uv,1.-uv);return smoothstep(0.,.014,min(margin.x,margin.y));}
       ` +
         shader.fragmentShader.replace(
           "#include <alphamap_fragment>",
@@ -161,15 +169,38 @@ export class RealityCapture {
     this.floor = undefined;
     this.clearCanopy();
     const w = captureWindow(center, captureBounds);
-    this.geoWindow.value.set(w.x, w.z, 1 / w.width, 1 / w.depth);
+    this.imageArea.min.set(w.x, w.z);
+    this.imageArea.max.set(w.x + w.width, w.z + w.depth);
+    const projection = rasterProjection(center, captureBounds);
+    this.u.value.fromArray(projection.u);
+    this.v.value.fromArray(projection.v);
+    this.nearby = false;
     this.updateSurface();
   }
-  setEnabled(enabled: boolean) {
-    if (this.enabled === enabled) return;
+  // One shared, bounded detail tile for terrain and roofs. Keep the texture
+  // across streamed windows and profile changes. The wider crop fills misses.
+  updateCamera(position: THREE.Vector3) {
+    if (!this.enabled || !this.center) return;
+    if (
+      !this.nearby &&
+      this.imageArea.distanceToPoint(this.eye.set(position.x, position.z)) < 650
+    ) {
+      this.nearby = true;
+      this.updateSurface();
+    }
+    if (this.photo.value && this.amount.value < 1 && this.nearby)
+      this.amount.value = Math.min(
+        1,
+        (performance.now() - this.photoReadyAt) / 420,
+      );
+  }
+  setEnabled(enabled: boolean, survey = true) {
+    if (this.enabled === enabled && this.survey === survey) return;
+    this.survey = survey;
     if (enabled) this.allowRetry();
     this.enabled = enabled;
     this.updateSurface();
-    if (enabled) this.buildCanopy();
+    if (enabled && survey) this.buildCanopy();
     else this.clearCanopy();
   }
   private allowRetry() {
@@ -184,15 +215,20 @@ export class RealityCapture {
       this.enabled &&
       !!this.center &&
       captureCoverage(this.center, this.radius) !== "outside";
-    this.amount.value = active && this.photo.value ? 1 : 0;
-    this.normalAmount.value = active && this.normals.value ? 1 : 0;
-    if (!active) return;
+    this.amount.value =
+      active && this.photo.value
+        ? Math.min(1, (performance.now() - this.photoReadyAt) / 420)
+        : 0;
+    this.normalAmount.value =
+      active && this.survey && this.normals.value ? 1 : 0;
+    if (!active || (!this.nearby && !this.survey)) return;
     const loader = new THREE.TextureLoader();
     for (const [name, slot, key] of [
       ["naip.webp", this.photo, "imagery"],
       ["roof-slope.png", this.normals, "slope"],
     ] as const) {
-      if (this.state[key] !== "idle") continue;
+      if (this.state[key] !== "idle" || (key === "slope" && !this.survey))
+        continue;
       this.state[key] = "loading";
       const retry = this.retries[key];
       const texture = loader.load(
@@ -204,6 +240,7 @@ export class RealityCapture {
           }
           this.state[key] = "ready";
           slot.value = loaded;
+          if (slot === this.photo) this.photoReadyAt = performance.now();
           this.updateSurface();
           this.redraw();
         },
@@ -215,7 +252,8 @@ export class RealityCapture {
         },
       );
       if (slot === this.photo) Object.assign(texture, { colorSpace: "srgb" });
-      texture.anisotropy = 4;
+      texture.anisotropy = slot === this.photo ? 8 : 4;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
     }
   }
   setTrees(
@@ -242,6 +280,7 @@ export class RealityCapture {
     if (
       !this.center ||
       !this.enabled ||
+      !this.survey ||
       !this.floor ||
       captureCoverage(this.center, this.radius, canopyBounds) === "outside"
     )
