@@ -1246,3 +1246,35 @@ test("opposing pedestrians can pass each other while clearing a stopped sedan", 
   expect(widest).toBeGreaterThan(0.8);
   expect(widest).toBeLessThanOrEqual(1);
 });
+test("Madison van clears the Thompson lane taper beside a stopped player", () => {
+  const node: XY = [0.84969, 53.14001];
+  const north: XY = [0.816691, 45.06459];
+  const network = new TrafficNetwork([
+    { id: "Thompson", drive: true, lanes: 2, width: 6.4,
+      points: [[1.3529, 61.9152], node, north, [-1.6086, -101.9813]] },
+    { id: "Madison", drive: true, lanes: 2, points: [[-97, 53], node, [97, 53]] },
+  ], []);
+  network.setDensity(1);
+  const exit = network.edges.find(e => e.a === node && e.b === north)!;
+  const onward = network.edges.find(e => e.a === north && e.b[1] < 0)!;
+  const van = network.actors[0];
+  Object.assign(van, {
+    edge: exit, planned: { from: exit, to: onward }, model: "van",
+    x: 1.370348, z: 51.586653, along: 1.551216, laneOffset: 1.6,
+    yaw: 0.436426, speed: 0, parked: false,
+  });
+  network.actors.splice(1);
+  const ego = { x: -0.769009, z: 48.567442, yaw: 3.137521, stationary: true,
+    radius: 0.91, halfSegment: 1.365, deck: 0 };
+  // With the opposite car encroaching, the lane is genuinely blocked.
+  for (let i = 0; i < 120; i++) network.step(1 / 60, { ...ego, x: 0.55 });
+  expect(van.z).toBeCloseTo(51.586653, 4);
+  let minimum = Infinity;
+  for (let i = 0; i < 360; i++) {
+    network.step(1 / 60, ego);
+    minimum = Math.min(minimum, bodySeparation(
+      { ...van, radius: 1.02, halfSegment: 1.805, deck: 0 }, ego, 0.15));
+  }
+  expect(minimum).toBeGreaterThan(0);
+  expect(van.z).toBeLessThan(ego.z - 4);
+});

@@ -2031,6 +2031,24 @@ export class TrafficNetwork {
           Math.abs(dx * e.dz - dz * e.dx) < lateral + actorRadius + 0.25
         ) {
           const gap = ahead - longitudinal - (e.drive ? half + 0.75 : 0.5);
+          // A turn starts near the junction centre and fans out into its
+          // lane. A straight-ahead box can pin a van beside a stopped car
+          // even when the exit opens to its right. Only crawl if the full
+          // lane clears the car. The per-step body check below still applies.
+          if (
+            e.drive && body.stationary && gap < 0.1 &&
+            sx * e.dx + sz * e.dz < -0.95 &&
+            actor.along < Math.min(7, e.length / 2) &&
+            dx * e.dz - dz * e.dx > 0
+          ) {
+            const side = actor.laneOffset ?? e.offset;
+            const laneGap = (body.x - e.a[0]) * e.dz - (body.z - e.a[1]) * e.dx + side;
+            if (laneGap > lateral + actorRadius + 0.25 &&
+                bodySeparation(this.vehicleBody(actor), body, 0.15) > 0) {
+              creeping = true;
+              continue;
+            }
+          }
           clearance = Math.min(clearance, gap);
           if (body === ego && e.drive && gap < 0.1) pinnedByEgo = true;
         }
