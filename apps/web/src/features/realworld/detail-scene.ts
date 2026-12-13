@@ -1,24 +1,43 @@
-import { frame, type Coord } from "./geo";
+import { frame, type Coord, type Radius } from "./geo";
 import { defaultRoutePlaces } from "./places";
 import type { World } from "./world.worker";
 
 export const detailRadius = 2000;
+export const detailRadii = [detailRadius, 5000] as const;
+export type DetailRadius = (typeof detailRadii)[number];
+export function isDetailRadius(radius: number): radius is DetailRadius {
+  return detailRadii.some((value) => value === radius);
+}
 export const detailCenter = defaultRoutePlaces[0].at;
-export const detailFile = "ann-arbor-reality-plus-2km.scene.gz";
+export function detailFile(radius: DetailRadius) {
+  return `ann-arbor-reality-plus-${radius / 1000}km.scene.gz`;
+}
 export const detailEndpoint = "/api/realworld/offline?detail";
-const revision = "47367b58ca079b91-detail2";
+// Keep the original URL so existing 2 km caches still work.
+export function detailUrl(radius: DetailRadius) {
+  return radius === detailRadius
+    ? detailEndpoint
+    : detailEndpoint + "&radius=" + radius;
+}
+// The original scene format predates the explicit archive field. Its cache
+// key is also used when restoring crossing controls from older downloads.
+const legacyArchive = "47367b58ca079b91297e2db258665e85b125cea396f90f8da69bcc9d2ccd380d";
+const revision = legacyArchive.slice(0, 16) + "-detail2";
 export const detailCacheName = "sherpai-driving-" + revision;
 export { revision as detailRevision };
 const arrays = { Float32Array, Uint16Array, Uint32Array };
 const projection = frame(detailCenter);
-// The shipped 2 km scene uses 114 MiB of metadata and 217 MiB of geometry.
-// Leave room for updated snapshots while bounding allocations from damaged packs.
-const maxMetadataBytes = 256 * 1024 ** 2;
-const maxGeometryBytes = 512 * 1024 ** 2;
+// Bound allocations before decoding untrusted sizes. The 5 km release uses
+// 441 MiB of metadata and 728 MiB of geometry. Keep smaller pack limits intact.
+const limits = {
+  2000: { metadata: 256, geometry: 512 },
+  5000: { metadata: 480, geometry: 896 },
+} as const;
+const MiB = 1024 ** 2;
 
 function validGeometry(world: World) {
   if (
-    world.grid.size !== detailRadius ||
+    world.grid.size !== world.radius ||
     !(world.grid.heights instanceof Float32Array) ||
     world.grid.heights.length !== (world.grid.steps + 1) ** 2 ||
     !world.grid.heights.every(Number.isFinite)
@@ -41,15 +60,16 @@ function validGeometry(world: World) {
   });
 }
 
-export function insideDetail(at: Coord) {
+export function insideDetail(at: Coord, radius: Radius = detailRadius) {
   const [x, z] = projection.toLocal(at);
-  return Math.max(Math.abs(x), Math.abs(z)) <= detailRadius - 40;
+  return Math.max(Math.abs(x), Math.abs(z)) <= radius - 40;
 }
 
 // WebKit can fail to stream a large multipart Blob. Pack on demand into
 // bounded chunks, preserving the byte offsets of even empty mesh attributes.
 function sceneBytes(parts: Uint8Array<ArrayBuffer>[]) {
-  let index = 0, offset = 0;
+  let index = 0,
+    offset = 0;
   return new ReadableStream<Uint8Array<ArrayBuffer>>({
     pull(controller) {
       const chunk = new Uint8Array(256 * 1024);
@@ -108,14 +128,21 @@ export async function encodeDetail(world: World, signal?: AbortSignal) {
   ).blob();
 }
 
-function decodeMetadata(bytes: Uint8Array) {
+function decodeMetadata(bytes: Uint8Array, radius: DetailRadius, archive?: string) {
   const targets: Uint8Array[] = [];
   let offset = 0;
   const { revision: version, world } = JSON.parse(
     new TextDecoder().decode(bytes),
-  ) as { revision: string; world: object };
-  if (version !== revision)
-    throw Error("The 2 km scene is from another version.");
+  ) as { revision: string; world: World };
+  if (
+    version !== revision ||
+    world.radius !== radius ||
+    world.grid.size !== radius ||
+    (archive && (world.offlineArchiveSha256 ?? legacyArchive) !== archive)
+  )
+    throw Error(
+      `The saved scene does not match the requested ${radius / 1000} km release.`,
+    );
 
   // Parsing without a reviver keeps primitives on the native parser's fast path.
   // Restore the format's object markers in serialized order.
@@ -141,7 +168,7 @@ function decodeMetadata(bytes: Uint8Array) {
         !Number.isSafeInteger(length) ||
         length < 0 ||
         length % width !== 0 ||
-        offset + length > maxGeometryBytes
+        offset + length > limits[radius].geometry * MiB
       )
         throw Error("Incomplete scene geometry.");
       offset += length;
@@ -165,7 +192,9 @@ function decodeMetadata(bytes: Uint8Array) {
 
 async function decodeDetailStream(
   stream: ReadableStream<BufferSource>,
+  radius: DetailRadius,
   signal?: AbortSignal,
+  archive?: string,
 ) {
   signal?.throwIfAborted();
   const reader = stream
@@ -193,10 +222,11 @@ async function decodeDetailStream(
     const header = new Uint8Array(4);
     await copy(header, "Incomplete scene metadata.");
     const size = new DataView(header.buffer).getUint32(0);
-    if (size > maxMetadataBytes) throw Error("Scene metadata is too large.");
+    if (size > limits[radius].metadata * MiB)
+      throw Error("Scene metadata is too large.");
     const metadata = new Uint8Array(size);
     await copy(metadata, "Incomplete scene metadata.");
-    const { world, targets } = decodeMetadata(metadata);
+    const { world, targets } = decodeMetadata(metadata, radius, archive);
 
     // Fill the original layout's buffers directly. Each remains individually
     // transferable to the renderer without making another scene-sized copy.
@@ -212,7 +242,6 @@ async function decodeDetailStream(
       cursor = 0;
     }
     if (
-      world.radius !== detailRadius ||
       world.center.length !== detailCenter.length ||
       world.center.some((value, index) => value !== detailCenter[index]) ||
       !world.meshes.length ||
@@ -221,40 +250,53 @@ async function decodeDetailStream(
       world.truncated ||
       !validGeometry(world)
     )
-      throw Error("The 2 km scene is incomplete or from another version.");
+      throw Error(
+        `The ${radius / 1000} km scene is incomplete or from another version.`,
+      );
     return world;
   } finally {
     await reader.cancel().catch(() => {});
   }
 }
 
-export function decodeDetail(file: Blob, signal?: AbortSignal) {
-  return decodeDetailStream(file.stream(), signal);
+export function decodeDetail(
+  file: Blob,
+  signal?: AbortSignal,
+  radius: DetailRadius = detailRadius,
+  archive?: string,
+) {
+  return decodeDetailStream(file.stream(), radius, signal, archive);
 }
 
 export async function detailCache() {
   return caches.open(detailCacheName);
 }
 
-export async function readDetail(signal?: AbortSignal) {
+export async function readDetail(radius: DetailRadius, signal?: AbortSignal) {
+  const endpoint = detailUrl(radius);
   signal?.throwIfAborted();
-  const cache = await detailCache().catch(() => undefined);
-  const local = await cache?.match(detailEndpoint).catch(() => undefined);
-  if (local?.body) {
-    try {
-      return await decodeDetailStream(local.body, signal);
-    } catch {
-      signal?.throwIfAborted();
-      await cache?.delete(detailEndpoint).catch(() => {});
-    }
-  }
+  // Prefer a newly installed laptop scene over an earlier browser build.
+  // A missing file still supplies the current street archive revision.
+  let archive: string | undefined;
   try {
-    const file = await fetch(detailEndpoint, { signal });
+    const file = await fetch(endpoint, { signal });
+    archive = file.headers.get("X-Driving-Archive") ?? undefined;
     if (file.ok && file.body)
-      return await decodeDetailStream(file.body, signal);
+      return await decodeDetailStream(file.body, radius, signal, archive);
   } catch {
     signal?.throwIfAborted();
-    /* A damaged or older laptop copy can be replaced from the source panel. */
   }
-  throw Error("The saved 2 km scene is missing or needs an update.");
+  const cache = await detailCache().catch(() => undefined);
+  const local = await cache?.match(endpoint).catch(() => undefined);
+  if (local?.body) {
+    try {
+      return await decodeDetailStream(local.body, radius, signal, archive);
+    } catch {
+      signal?.throwIfAborted();
+      await cache?.delete(endpoint).catch(() => {});
+    }
+  }
+  throw Error(
+    `The saved ${radius / 1000} km scene is missing or needs an update.`,
+  );
 }

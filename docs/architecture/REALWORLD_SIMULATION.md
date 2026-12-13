@@ -8,7 +8,7 @@ See the [Driving and World rendering comparison](../performance/driving-renderin
 
 `geo.ts` builds a local tangent frame at the window origin. X is east, Y is up, Z is south. The worker in `world.worker.ts` builds one window. Roads and vehicles sample the same `SurfaceGrid` through `surfaceAt`. `streaming.ts` prepares the next window and rebases the origin. The retiring window stays until the new ground is uploaded.
 
-Elevation inside the bundled Ann Arbor box prefers USGS 3DEP. Outside it, Terrarium comes through `/api/realworld/tiles/dem`. Flat ground is the fallback when neither loads. The central aerial image is one 2022 NAIP crop.
+Elevation inside the bundled Ann Arbor box prefers USGS 3DEP. Outside it, Terrarium comes through `/api/realworld/tiles/dem`. Flat ground is the fallback when neither loads. Central Ann Arbor uses two registered [USDA NAIP 2024](../../apps/web/public/realworld/NAIP_2024.txt) crops.
 
 ## What the loop owns
 
@@ -43,7 +43,7 @@ TripoSR produced one chair from the official example image. It is not a vehicle 
 
 Mapped roads drape on the grid. A concrete gutter and curb face sit along drive roads. The Driving worker skips yellow roadway centerlines. Route guidance appears on the minimap and in the route planner. The 3D scene still reserves the route corridor for ambient traffic placement.
 
-Driving Simulation opens in Balanced unless the user has saved a profile. Performance uses the existing `Low` preference value. It reduces pixel and decorative work, limits the cost of visible traffic, and regularizes geometry and instance uploads. The worker transfers completed groups, and the renderer presents the incoming window after its nearby road and ground batches are prepared. Higher profiles can load additional assets. Reality View uses Poly Haven asphalt and concrete materials and can optionally display registered 2022 aerial imagery.
+Driving Simulation opens in Balanced unless the user has saved a profile. Performance uses the existing `Low` preference value. It reduces pixel and decorative work, limits the cost of visible traffic, and regularizes geometry and instance uploads. The worker transfers completed groups, and the renderer presents the incoming window after its nearby road and ground batches are prepared. Higher profiles can load additional assets. Reality View uses Poly Haven asphalt and concrete materials and can optionally display registered 2024 aerial imagery.
 
 Vehicle collision geometry stays on the authored GLBs and the mapped surface. A generated mesh must not become a collider.
 

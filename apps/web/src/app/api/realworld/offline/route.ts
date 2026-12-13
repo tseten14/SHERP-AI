@@ -3,25 +3,21 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { readCityArchive } from "@/lib/map/city-store";
+import { drivingArchive, drivingRevision } from "@/lib/map/driving-archive";
 import { coverage, type Street } from "@/features/realworld/offline-network";
 import restrictions from "@/features/realworld/turn-rules.json";
-import { detailFile } from "@/features/realworld/detail-scene";
+import {
+  detailFile,
+  detailRadius,
+  isDetailRadius,
+} from "@/features/realworld/detail-scene";
 import { tagsOf, type WorldFeature } from "@/features/realworld/geo";
 import { depotRailServiceWay } from "@/features/realworld/street-inventory";
 
 export const runtime = "nodejs";
-const revision =
-  "47367b58ca079b91297e2db258665e85b125cea396f90f8da69bcc9d2ccd380d";
 
 async function prepare() {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(
-    join(process.cwd(), "map-data", "ann-arbor.mbtiles"),
-  ))
-    hash.update(chunk);
-  if (hash.digest("hex") !== revision) throw Error("Archive revision mismatch");
-  const db = readCityArchive();
+  const { db, revision, bytes, date } = await drivingArchive();
   const streets: Street[] = [];
   const turnWays = new Set(Object.keys(restrictions.ways));
   for (const rules of Object.values(restrictions.ways))
@@ -63,27 +59,30 @@ async function prepare() {
     bytes: Buffer.byteLength(payload),
     sha256: createHash("sha256").update(payload).digest("hex"),
     archiveSha256: revision,
-    archiveBytes: 93925376,
-    source:
-      "2026-11-23 · © OpenStreetMap contributors (ODbL), City of Ann Arbor",
+    archiveBytes: bytes,
+    source: date + " · © OpenStreetMap contributors (ODbL), City of Ann Arbor",
     memoryEstimateBytes: Buffer.byteLength(payload) * 24,
   };
   return { manifest, payload };
 }
 let building: ReturnType<typeof prepare> | undefined;
 
-async function detailDownload(head: boolean) {
-  const path = join(process.cwd(), "map-data", detailFile);
+async function detailDownload(url: URL, head: boolean) {
+  const radius = Number(url.searchParams.get("radius") ?? detailRadius);
+  if (!isDetailRadius(radius)) return new Response(null, { status: 400 });
+  const filename = detailFile(radius);
+  const path = join(process.cwd(), "map-data", filename);
   const file = await stat(path).catch(() => undefined);
-  if (!file?.isFile() || !file.size) return new Response(null, { status: 404 });
+  const headers = { "X-Driving-Archive": drivingRevision, "Cache-Control": "private, no-store" };
+  if (!file?.isFile() || !file.size) return new Response(null, { status: 404, headers });
   return new Response(
     head ? null : (Readable.toWeb(createReadStream(path)) as ReadableStream),
     {
       headers: {
         "Content-Type": "application/gzip",
         "Content-Length": String(file.size),
-        "Content-Disposition": 'attachment; filename="' + detailFile + '"',
-        "Cache-Control": "private, no-store",
+        "Content-Disposition": 'attachment; filename="' + filename + '"',
+        ...headers,
       },
     },
   );
@@ -96,14 +95,14 @@ function local(url: URL) {
 export async function HEAD(request: Request) {
   const url = new URL(request.url);
   return local(url) && url.searchParams.has("detail")
-    ? detailDownload(true)
+    ? detailDownload(url, true)
     : new Response(null, { status: 404 });
 }
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   if (!local(url)) return new Response(null, { status: 404 });
-  if (url.searchParams.has("detail")) return detailDownload(false);
+  if (url.searchParams.has("detail")) return detailDownload(url, false);
   try {
     const pack = await (building ??= prepare());
     const headers = { "Cache-Control": "private, no-store" };

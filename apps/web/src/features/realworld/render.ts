@@ -1,3 +1,5 @@
+import { facadeInventory, fitFacades } from "./facade-layout";
+import { FacadeRelief } from "./facade-relief";
 import { contactShadows } from "./contact-shadows";
 import * as THREE from "three";
 import {
@@ -20,7 +22,7 @@ import { validationLines, type ValidationLayer } from "./spatial-diagnostics";
 import { facadeNames } from "./sign-atlas";
 import { Skyline } from "./skyline";
 import { TerrainContext } from "./terrain-context";
-import type { Paving } from "./ground-mesh";
+import { roadLift, type Paving } from "./ground-mesh";
 import { TreeLayer } from "./vegetation";
 import { ScannerView } from "./scanner-view";
 import { Orthophoto } from "./orthophoto";
@@ -37,6 +39,7 @@ import type { PlayerProfile } from "./player-vehicle";
 import { uploadRank } from "./streaming";
 import { surfaceAt } from "./terrain";
 import { TripoStreet } from "./tripo-street";
+import { addStreetFixture, isStreetBatch, planStreetBatches } from "./street-batches";
 import { enhancedAssetsEnabled } from "./tripo-assets";
 import type { World } from "./world.worker";
 
@@ -140,13 +143,14 @@ function buildingSurface(
   return material;
 }
 
-function groundSurface(textureSize: number, amount: number) {
+// Bias by fixed depth units only. Slope-scaled offsets at street level can
+// pull the terrain in front of the kerb or a painted line through a wheel.
+function groundSurface(textureSize: number, amount: number, bias: number) {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetUnits: bias,
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.groundScale = { value: textureSize };
@@ -178,8 +182,7 @@ function asphaltSurface() {
     side: THREE.DoubleSide,
     roughness: 0.92,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetUnits: 2,
   });
   material.normalScale.setScalar(0.34);
   material.onBeforeCompile = (shader) => {
@@ -214,7 +217,7 @@ function asphaltSurface() {
   return material;
 }
 
-/** Drawing-buffer controller. Starts near 2.4 million pixels and steps with frame time, the same budget World Simulation uses. */
+/** Give prepared Reality+ scenes a sharper starting buffer. Both budgets adapt to frame time. */
 class FrameQuality {
   ratio = 1;
   maxRatio = 1;
@@ -225,13 +228,14 @@ class FrameQuality {
   private cooldown = 2;
   private ready = false;
 
-  fit(width: number, height: number, ceiling: number, reset: boolean) {
+  fit(width: number, height: number, ceiling: number, reset: boolean, offline = false) {
     const pixels = Math.max(1, width * height);
     this.maxRatio = Math.min(ceiling, globalThis.devicePixelRatio || 1);
     this.minRatio = Math.min(0.72, this.maxRatio);
+    const budget = offline ? 5_200_000 : 2_400_000;
     const start = Math.max(
       this.minRatio,
-      Math.min(this.maxRatio, 1.5, Math.sqrt(2_400_000 / pixels)),
+      Math.min(this.maxRatio, offline ? 2 : 1.5, Math.sqrt(budget / pixels)),
       Math.min(1, this.maxRatio),
     );
     if (!this.ready || reset) {
@@ -309,7 +313,6 @@ export class SceneView {
     vertexColors: true,
     side: THREE.DoubleSide,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
     polygonOffsetUnits: -4,
   });
   private readonly road = asphaltSurface();
@@ -352,15 +355,16 @@ export class SceneView {
   private readonly shadowEye = new THREE.Vector3(Infinity, Infinity, Infinity);
   private readonly hardwareShadows: boolean;
   private renderingFrames = true;
+  private resizePending = false;
   private readonly frame = new FrameQuality();
-  private readonly path = groundSurface(11, 0.14);
-  private readonly grass = groundSurface(9, 0.12);
+  private readonly path = groundSurface(11, 0.14, 1);
+  private readonly grass = groundSurface(9, 0.12, 9);
   private readonly lighting = new MappedLighting();
   private readonly capture = new RealityCapture(
     () => this.redrawWhenIdle(),
     () => this.configureTrees(),
   );
-  private readonly lawn = groundSurface(9, 0.12);
+  private readonly lawn = groundSurface(9, 0.12, 6);
   private readonly groundFinish: GroundFinish;
   private validation?: ReturnType<typeof validationLines>;
   private signage?: ReturnType<typeof facadeNames>;
@@ -388,6 +392,7 @@ export class SceneView {
   private handoffRemaining = 0;
   private treeLayer?: TreeLayer;
   private pendingMeshes: World["meshes"] = [];
+  private streetBatches?: ReturnType<typeof planStreetBatches>;
   private preload: "assets" | "upload" | "ready" | null = null;
   private texturesLoading = false;
   private readonly textureManager = new THREE.LoadingManager(() => {
@@ -411,6 +416,7 @@ export class SceneView {
     const context = canvas.getContext("webgl2", {
       antialias: true,
       alpha: false,
+      powerPreference: "high-performance",
     });
     if (!context)
       throw Error("This browser needs WebGL 2 to render the simulation.");
@@ -427,6 +433,7 @@ export class SceneView {
       antialias: true,
       powerPreference: "high-performance",
     });
+    this.scene.add(this.relief.mesh);
     this.textureManager.onStart = () => {
       this.texturesLoading = true;
     };
@@ -461,6 +468,8 @@ export class SceneView {
     }
     this.terrainContext = new TerrainContext(this.grass, () => this.redrawWhenIdle());
     this.scene.add(this.terrainContext.mesh, this.skyline.group);
+    // Keep roof photography continuous beyond the downtown detail crop.
+    this.ortho.attach(this.roofs);
     this.capture.attachRoof(this.roofs);
     this.scene.add(this.capture.canopy, this.lighting.group);
     for (const obj of [
@@ -480,6 +489,7 @@ export class SceneView {
       this.atmosphere.sun.target,
       this.atmosphere.sky,
       this.precipitation.points,
+      this.precipitation.rain,
       this.perception.lines,
       this.scanner.group,
       this.landscape,
@@ -532,7 +542,11 @@ export class SceneView {
     });
     this.setEnvironment(this.environment);
     this.resize = new ResizeObserver(() => {
-      if (this.size()) this.draw();
+      // ResizeObserver can run just after the animation callback. Defer
+      // clearing the buffer until we can present the next frame at its new
+      // size, instead of running a second full city and reflection pass.
+      if (this.renderingFrames) this.resizePending = true;
+      else if (this.size()) this.draw();
     });
     this.resize.observe(canvas);
     this.size();
@@ -541,11 +555,13 @@ export class SceneView {
   private size(resetQuality = false) {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return false;
+    const offline = this.preload !== null && this.graphics === "Reality+" && this.hardwareShadows;
     const ratio = this.frame.fit(
       w,
       h,
-      quality[this.graphics].scale,
+      offline ? 2 : quality[this.graphics].scale,
       resetQuality,
+      offline,
     );
     if (
       this.viewportWidth === w &&
@@ -577,6 +593,7 @@ export class SceneView {
           this.asphaltNormal,
           () => this.refreshReality(),
           enhancedAssetsEnabled,
+          this.textureManager,
         );
       if (this.reality)
         this.reality.streetDetail.value = this.detailedStreet ? 1 : 0;
@@ -625,10 +642,13 @@ export class SceneView {
     this.setLayers(this.layers);
   }
 
+  private readonly relief = new FacadeRelief();
+  private facadeStyles = facadeInventory([]);
   private readonly tripoStreet = new TripoStreet();
 
   setLayers(layers: Layers) {
     this.layers = layers;
+    this.relief.mesh.visible = this.usesStreetMaterials() && this.details && layers.buildings;
     this.tripoStreet.invalidate();
     if (
       this.graphics === "Reality+" &&
@@ -753,13 +773,17 @@ export class SceneView {
     group.removeFromParent();
     for (const child of group.children) {
       if (child instanceof TreeLayer) child.dispose();
+      else if (isStreetBatch(child)) child.dispose();
       else (child as THREE.Mesh).geometry.dispose();
     }
   }
 
   setWorld(world: World, shift?: THREE.Vector3, ego?: MobileObstacle) {
+    this.streetBatches = undefined;
     this.preload = null;
     this.tripoStreet.clearWindow();
+    this.relief.setWorld(world.meshes);
+    this.facadeStyles = facadeInventory(world.objects);
     this.signage?.dispose();
     this.signage = undefined;
     this.signs = world.signs;
@@ -857,7 +881,10 @@ export class SceneView {
 
   prepareDownloadedScene() {
     const landscape = this.landscape;
+    if (this.renderer.extensions.has("WEBGL_multi_draw"))
+      this.streetBatches = planStreetBatches(this.pendingMeshes);
     this.preload = "assets";
+    this.size(true);
     void Promise.allSettled([
       this.tripoStreet.preload(),
       this.traffic?.preloadAssets(),
@@ -870,19 +897,25 @@ export class SceneView {
     const target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
     const previous = this.renderer.getRenderTarget();
     const objects: [THREE.Object3D, boolean, boolean][] = [];
-    this.landscape.traverse((object) => {
+    const include = (object: THREE.Object3D) => {
       objects.push([object, object.visible, object.frustumCulled]);
       object.visible = true;
       object.frustumCulled = false;
-    });
+    };
+    this.landscape.traverse(include);
+    this.traffic?.group.traverse(include);
     const shadowUpdate = this.renderer.shadowMap.needsUpdate;
     const shadowAutomatic = this.renderer.shadowMap.autoUpdate;
     try {
       this.renderer.shadowMap.needsUpdate = false;
       this.renderer.shadowMap.autoUpdate = false;
+      // The upload target uses linear output. Compile the screen's distinct
+      // tone-mapped variants too, including models outside the starting view.
+      this.renderer.compile(this.scene, this.camera);
       this.renderer.setRenderTarget(target);
       this.renderer.render(this.scene, this.camera);
       this.renderer.getContext().finish();
+      this.tripoStreet.finishUpload();
       this.preload = "ready";
     } finally {
       this.renderer.setRenderTarget(previous);
@@ -1057,14 +1090,17 @@ export class SceneView {
       this.camera.position.x,
       this.camera.position.z,
     );
-    const clearance = Math.max(
-      0.4,
-      Math.abs(this.camera.position.y - ground),
+    const clearance = Math.abs(this.camera.position.y - ground);
+    // Keep a stable near plane at normal driving heights. At 100 m, 0.6 m
+    // gives five times the depth precision of the low orbit minimum.
+    const street = THREE.MathUtils.clamp(clearance * 0.45, 0.12, 0.6);
+    const near = THREE.MathUtils.clamp(clearance * 0.02, street, 6);
+    if (Math.abs(this.camera.near - near) <= 0.004) return;
+    // Immediately restore close visibility on a cut from overhead to driver.
+    this.camera.near = Math.min(
+      near,
+      this.camera.near + (near - this.camera.near) * 0.35,
     );
-    const near = Math.min(6, Math.max(0.12, clearance * 0.02));
-    const next = this.camera.near + (near - this.camera.near) * 0.35;
-    if (Math.abs(this.camera.near - next) <= 0.004) return;
-    this.camera.near = next;
     this.camera.updateProjectionMatrix();
   }
 
@@ -1092,6 +1128,10 @@ export class SceneView {
       );
       if (entry.uvs.length)
         geometry.setAttribute("uv", new THREE.BufferAttribute(entry.uvs, 2));
+      if (entry.kind.startsWith("walls")) {
+        const layout = fitFacades(entry, this.facadeStyles, this.relief.add);
+        geometry.setAttribute("facadeLayout", new THREE.BufferAttribute(layout, 4));
+      }
       if (entry.depth.length)
         geometry.setAttribute(
           "buildingDepth",
@@ -1109,7 +1149,14 @@ export class SceneView {
         radius,
       );
       const material = this.surface(entry.kind);
-      const mesh = new THREE.Mesh(geometry, material);
+      const plan = this.streetBatches?.get(entry);
+      const fixture = plan && plan.count > 1
+        ? addStreetFixture(plan, geometry, material)
+        : undefined;
+      const mesh = fixture?.batch ?? new THREE.Mesh(geometry, material);
+      if (fixture && entry.detailKey)
+        this.tripoStreet.registerFallback(entry.detailKey, fixture);
+      if (mesh.parent) continue;
       if (
         entry.kind.startsWith("walls") ||
         entry.kind === "roofs" ||
@@ -1125,11 +1172,15 @@ export class SceneView {
         (entry.kind.startsWith("walls") || entry.kind === "roofs");
       mesh.receiveShadow = true;
       this.setVisible(mesh);
-      if (entry.detailKey) this.tripoStreet.registerFallback(entry.detailKey, mesh);
+      if (entry.detailKey && !fixture)
+        this.tripoStreet.registerFallback(entry.detailKey, mesh);
       this.landscape.add(mesh);
       if (performance.now() - start > budgetMs) break;
     }
-    if (!this.pendingMeshes.length) this.renderer.shadowMap.needsUpdate = true;
+    if (!this.pendingMeshes.length) {
+      this.streetBatches = undefined;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
   }
 
   get solarHeight() {
@@ -1356,6 +1407,10 @@ export class SceneView {
 
   draw(interpolation = 1) {
     if (this.closed) return;
+    if (this.resizePending) {
+      this.resizePending = false;
+      this.size();
+    }
     if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 125)
       this.applyObserved();
     if (this.pendingMeshes.length) {
@@ -1367,6 +1422,7 @@ export class SceneView {
       this.finishHandoff();
     this.capture.updateCamera(this.camera.position);
     this.treeLayer?.animate(this.elapsed);
+    this.relief.update(this.camera.position.x, this.camera.position.z);
     const relief = this.frame.relief();
     this.tripoStreet.update(
       this.camera.position.x,
@@ -1429,7 +1485,8 @@ export class SceneView {
     const now = performance.now();
     const delta = now - this.lastDraw;
     this.lastDraw = now;
-    if (delta > 4 && delta < 220 && this.frame.update(delta / 1000)) this.size();
+    if (this.preparedReady && delta > 4 && delta < 220 && this.frame.update(delta / 1000))
+      this.size();
     // Resizing WebGL clears its drawing buffer. Present only after the final size is set.
     this.lighting.update(
       this.camera.position,
@@ -1437,17 +1494,22 @@ export class SceneView {
       realityProfile(this.graphics) && this.layers.furniture,
       this.atmosphere.solarHeight,
     );
-    if (this.reality && this.grid)
+    if (this.reality && this.grid) {
+      this.reality.rearStrength.value = this.environment.weather === "rain" && this.details
+        ? this.playerModel.sampleTailLights(this.reality.rearLights.value)
+        : 0;
       this.reality.reflection.update(
         this.renderer,
         this.scene,
         this.camera,
         surfaceAt(this.grid, this.camera.position.x, this.camera.position.z) +
-          0.075,
+          roadLift,
         realityProfile(this.graphics) &&
+          this.details &&
           this.environment.weather === "rain" &&
           this.layers.roads,
       );
+    }
     const balanced = this.graphics === "Balanced";
     const shadowInterval = balanced ? 88 : 32;
     // Keep moving actors and wind-driven foliage in sync at a stopped light.
@@ -1478,6 +1540,7 @@ export class SceneView {
     this.closed = true;
     this.pendingMeshes = [];
     this.resize.disconnect();
+    this.relief.dispose();
     this.traffic?.dispose();
     this.traffic?.group.removeFromParent();
     this.atmosphere.dispose();

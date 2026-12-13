@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 async function showAerialImagery(page: Page) {
   await page.getByText("Layers & graphics", { exact: true }).click();
   await page
-    .getByRole("checkbox", { name: "2022 aerial imagery · central Ann Arbor" })
+    .getByRole("checkbox", { name: "2024 aerial imagery · central Ann Arbor" })
     .check();
 }
 
@@ -68,7 +68,7 @@ test("a missing aerial capture keeps the viewport drivable", async ({
   await page.addInitScript(() => {
     localStorage.setItem("sherpai.realworld.graphics", "Low");
   });
-  await page.route("**/capture/naip.webp", (r) => r.abort());
+  await page.route("**/capture/naip-2024.webp", (r) => r.abort());
   await page.goto("/maps/realworld-simulation");
   await chooseSceneRadius(page, 250);
   const canvas = page.locator(".rw-world[data-ready=true]");

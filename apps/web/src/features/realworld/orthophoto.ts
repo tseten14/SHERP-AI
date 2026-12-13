@@ -1,4 +1,4 @@
-import { rasterProjection, rasterUV } from "./raster-projection";
+import { aerialSample, rasterProjection, rasterUV } from "./raster-projection";
 import * as THREE from "three";
 import { frame, type Coord, type XY } from "./geo";
 
@@ -27,7 +27,7 @@ export function orthoWindow(center: Coord) {
   };
 }
 
-/** Static public-domain 2022 NAIP crop. Each world has its own metric origin.
+/** Static public-domain 2024 NAIP crop. Each world has its own metric origin.
  * World-position coordinates keep the previous streamed mesh registered during handoff.
  */
 export class Orthophoto {
@@ -46,7 +46,8 @@ export class Orthophoto {
   ) {}
   attach(material: THREE.Material) {
     const previous = material.onBeforeCompile.bind(material);
-    material.customProgramCacheKey = () => "orthophoto-ground-v1";
+    const key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => key + "/orthophoto-2024";
     material.onBeforeCompile = (shader, renderer) => {
       previous(shader, renderer);
       shader.uniforms.orthoImage = this.texture;
@@ -68,7 +69,7 @@ export class Orthophoto {
           vec2 p = ${rasterUV("orthoXZ", "ortho")};
           vec2 margin = min(p, 1.-p);
           float edge = smoothstep(0.,.008,min(margin.x,margin.y));
-          diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(orthoImage,p).rgb, orthoAmount*edge);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${aerialSample("orthoImage", "p")}, orthoAmount*edge);
         }`,
         );
     };
@@ -85,7 +86,7 @@ export class Orthophoto {
     this.enabled = enabled;
     if (this.overlaps && enabled && !this.image) {
       this.image = new THREE.TextureLoader().load(
-        "/realworld/ann-arbor-naip-2022.webp",
+        "/realworld/ann-arbor-naip-2024.webp",
         (texture) => {
           if (this.closed) return;
           this.ready = true;
@@ -106,7 +107,7 @@ export class Orthophoto {
       );
     }
     this.strength.value =
-      this.enabled && this.overlaps && this.ready ? 0.83 : 0;
+      this.enabled && this.overlaps && this.ready ? 0.92 : 0;
   }
   dispose() {
     this.closed = true;

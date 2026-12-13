@@ -42,6 +42,8 @@ Building heights can come from surveys, mapped tags, or estimates. Read the sour
 3. Drag across the scene to look around during the drive. The vehicle continues along its route. Use the control next to the speed readout to change camera presets, or select **Recenter** to restore the preset's angle.
 4. Pause, move the progress slider, or select **Restart** to revisit part of the route. Open **Traffic & Pedestrians** to change how busy the scene is. The defaults are **Balanced** rendering and a **2 km** scene radius. If your device struggles, try a smaller radius or the **Performance** profile.
 
+On your local server, select **Ann Arbor Offline** and set **Scene radius** to **5 km** for a larger drive, or [open the 5 km scene directly](/maps/realworld-simulation?driving=offline&radius=5000). The 2 km and 5 km scenes are saved separately. Both start with **Reality+** graphics and **High** actor detail. Use 2 km for a smaller memory footprint. Choose the radius before planning a route. Changing it reloads the scene and clears the current route.
+
 The minimap shows your selected route, and the route planner shows upcoming turns. Pavement details such as stop bars and crossing markings appear where supported by the mapped features. In **Truck**, the planner uses a loaded semitrailer and mapped access, clearance and weight limits. It may end on a nearby road if the destination cannot be reached by the truck. Check the route note for the remaining distance.
 
 After calculating a route, choose **Lead vehicle stop** to see a scripted braking and restart sequence. **Simulated perception** is a debug view of actor positions and mapped walls. Use **Session recorder** to capture your own drive and export a GeoJSON track.

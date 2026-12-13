@@ -1,4 +1,5 @@
 import RBush from "rbush";
+import { PopulationIndex, type PopulationCandidate } from "./population-index";
 import { approachSpeed, heavy, predictConflict, stoppingDistance } from "./driving-decisions";
 import { approachScore, stopDwell, stopSetback } from "./route-junctions";
 import { edgeDeck, roadOffset } from "./driving-surface";
@@ -46,6 +47,8 @@ import {
 const playerReservation = -1;
 // The tail must clear a lane beyond the crossing before its claim expires.
 const crossingClearance = 3.2;
+const trafficCellId = (x: number, z: number) =>
+  Math.floor(x / 40) * 65537 + Math.floor(z / 40);
 
 type Edge = {
   crosswalkSetback?: number;
@@ -243,7 +246,8 @@ export class TrafficNetwork {
   private matchedRoads = 0;
   private readonly structures?: Physics;
   private playbackSpace?: Physics;
-  private arrivals: { edge: Edge; along: number; token: string }[] = [];
+  private populationIndex?: PopulationIndex;
+  private arrivals: PopulationCandidate[] = [];
   private arrivalCursor = 0;
   private populationUpdate = 0;
   private focus?: { x: number; z: number; radius: number };
@@ -867,7 +871,6 @@ export class TrafficNetwork {
     focusZ = 0,
     ego?: MobileObstacle,
   ) {
-    const center: XY = [focusX, focusZ];
     const radius = Math.max(0, config.radius);
     this.focus = { x: focusX, z: focusZ, radius };
     const time = activity(hour, config.day);
@@ -898,17 +901,17 @@ export class TrafficNetwork {
       this.arrivals = [];
       return;
     }
-    const candidates: {
-      edge: Edge;
-      along: number;
-      score: number;
-      distance: number;
-      token: string;
-    }[] = [];
+    const index = (this.populationIndex ??= new PopulationIndex(
+      this.edges,
+      this.sites,
+      allowsAmbientTraffic,
+    ));
+    const { edges, sites } = index.nearby(focusX, focusZ, radius);
+    const candidates: PopulationCandidate[] = [];
     let drivableMetres = 0,
       walkMetres = 0;
-    for (const e of this.edges) {
-      if (!allowsAmbientTraffic(e)) continue;
+    for (const id of edges) {
+      const e = this.edges[id];
       const length = e.length;
       const dx = focusX - e.a[0],
         dz = focusZ - e.a[1],
@@ -917,7 +920,7 @@ export class TrafficNetwork {
         e.a[0] + e.dx * t - focusX,
         e.a[1] + e.dz * t - focusZ,
       );
-      if (d > radius || length < (e.drive ? 4 : 2)) continue;
+      if (d > radius) continue;
       const footDemand =
         e.use === "industrial"
           ? 0.45
@@ -937,37 +940,12 @@ export class TrafficNetwork {
           (this.goals.has(e.to) ? 1.6 : 1);
       // Seed on the feeder, where a new vehicle can still respect the setback.
       if (this.isShortJunctionApproach(e)) continue;
-      const slots = Math.max(
-        1,
-        Math.min(24, Math.floor(length / (e.drive ? 25 : 15))),
-      );
-      for (let i = 0; i < slots; i++) {
-        const token = e.sequence + "/" + i;
-        const along = (length * (i + 0.25 + 0.5 * seed(token + "s"))) / slots;
-        const localDistance = Math.hypot(
-          e.a[0] + along * e.dx - center[0],
-          e.a[1] + along * e.dz - center[1],
-        );
-        if (localDistance > radius) continue;
-        // Weighted deterministic sampling favors nearby active streets and walking destinations.
-        const weight =
-          (e.drive ? volume : footDemand * (this.goals.has(e.to) ? 2 : 1)) /
-          (1 + 4 * (localDistance / Math.max(1, radius)) ** 2);
-        candidates.push({
-          edge: e,
-          along,
-          distance: localDistance,
-          score: -Math.log(0.0001 + 0.9999 * seed(token + "d")) / weight,
-          token,
-        });
-      }
+      const demand = e.drive ? volume : footDemand * (this.goals.has(e.to) ? 2 : 1);
+      index.addSlots(id, focusX, focusZ, radius, demand, candidates);
     }
     const vcap = Math.min(
       vehicleLimit,
       Math.max(0, Math.floor(config.maxVehicles)),
-    );
-    const sites = this.sites.filter(
-      (s) => Math.hypot(s.x - focusX, s.z - focusZ) <= radius,
     );
     const parked = Math.min(
       vcap,
@@ -1069,7 +1047,7 @@ export class TrafficNetwork {
         ? vehicleClass(
             e.kind,
             e.freight,
-            seed(c.token + "f"),
+            seed(e.sequence + "/" + c.slot + "f"),
             e.priority < 4,
             e.use,
           )
@@ -1105,7 +1083,6 @@ export class TrafficNetwork {
       else people++;
       if (vehicles === cars && people === walkers) break;
     }
-    sites.sort((a, b) => seed(a.id) - seed(b.id));
     for (const site of sites) {
       if (occupied >= parked) break;
       if (
@@ -1990,32 +1967,55 @@ export class TrafficNetwork {
       this.advance(tick, ego, buses);
     }
   }
-  /** Reuse the same 40 m neighborhoods for exit queues, following and collision checks. */
+  // Multiple physics ticks often share one frame. Cache membership only.
+  // References expose live positions and speeds to every collision check.
+  private neighborhoodCache?: {
+    actors: Agent[];
+    cells: number[];
+    at: (x: number, z: number) => Agent[];
+    local: Agent[][];
+  };
+
   private neighborhoods() {
-    if (this.actors.length <= 24) return;
+    if (this.actors.length <= 24) {
+      this.neighborhoodCache = undefined;
+      return;
+    }
+    const prior = this.neighborhoodCache;
+    if (prior && prior.actors.length === this.actors.length &&
+        this.actors.every((a, i) => prior.actors[i] === a &&
+          prior.cells[i] === trafficCellId(a.x, a.z))) return prior;
+
     const grid = new Map<number, Agent[]>();
-    const gridId = (x: number, z: number) =>
-      Math.floor(x / 40) * 65537 + Math.floor(z / 40);
+    const cells: number[] = [];
     for (const a of this.actors) {
-      const k = gridId(a.x, a.z);
+      const k = trafficCellId(a.x, a.z);
+      cells.push(k);
       const group = grid.get(k);
       if (group) group.push(a);
       else grid.set(k, [a]);
     }
     const neighborhoods = new Map<number, Agent[]>();
-    return (x: number, z: number) => {
-      const cell = gridId(x, z);
+    const at = (x: number, z: number) => {
+      const cell = trafficCellId(x, z);
       const cached = neighborhoods.get(cell);
       if (cached) return cached;
       const nearby: Agent[] = [];
-      for (const dx of [-40, 0, 40])
-        for (const dz of [-40, 0, 40]) {
-          const group = grid.get(gridId(x + dx, z + dz));
+      for (let dx = -1; dx <= 1; dx++)
+        for (let dz = -1; dz <= 1; dz++) {
+          const group = grid.get(cell + dx * 65537 + dz);
           if (group) nearby.push(...group);
         }
       neighborhoods.set(cell, nearby);
       return nearby;
     };
+    this.neighborhoodCache = {
+      actors: this.actors.slice(),
+      cells,
+      at,
+      local: this.actors.map((a) => at(a.x, a.z)),
+    };
+    return this.neighborhoodCache;
   }
 
   private advance(
@@ -2027,7 +2027,8 @@ export class TrafficNetwork {
     if (!this.actors.length && !ego?.junctionRequest) return;
     const bodies = ego?.trailer ? [ego, ego.trailer] : ego ? [ego] : [];
     for (const hazard of this.hazards) bodies.push(hazard);
-    const nearbyAt = this.neighborhoods();
+    const neighborhoods = this.neighborhoods();
+    const nearbyAt = neighborhoods?.at;
     const requests = this.junctions.size
       ? new Map<string, { actor: Agent; score: number }>()
       : undefined;
@@ -2184,7 +2185,7 @@ export class TrafficNetwork {
           crossing: actor.edge.stop ? actor.edge.b : undefined,
         });
 
-    const localActors = nearbyAt && this.actors.map((actor) => nearbyAt(actor.x, actor.z));
+    const localActors = neighborhoods?.local;
     const travelLimits: number[] = [];
     const targets = this.actors.map((actor, i) => {
       const e = actor.edge;
@@ -2900,7 +2901,7 @@ export class TrafficNetwork {
         ? vehicleClass(
             e.kind,
             e.freight,
-            seed(c.token + "/" + this.nextId),
+            seed(e.sequence + "/" + c.slot + "/" + this.nextId),
             e.priority < 4,
             e.use,
           )

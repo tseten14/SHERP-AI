@@ -75,6 +75,15 @@ test("worker batching preserves surface attributes, local bounds and independent
   const [x, y, z, radius] = joined.bounds;
   for (let i = 0; i < joined.positions.length; i += 3)
     expect(Math.hypot(x - joined.positions[i], y - joined.positions[i+1], z - joined.positions[i+2])).toBeLessThanOrEqual(radius + 1e-6);
+
+  const large = batchStaticMeshes(Array(601).fill(left))[0];
+  expect(batchStaticMeshes([large, right])).toHaveLength(2);
+  const saved = batchStaticMeshes([large, right, ...separate], true);
+  expect(saved).toHaveLength(5);
+  for (const mesh of separate) expect(saved).toContain(mesh);
+  const combined = saved.find((mesh) => mesh.indices?.length === 1806)!;
+  expect([...combined.indices!.slice(-3)]).toEqual([1805, 1803, 1804]);
+  expect([...combined.uvs.slice(-6)]).toEqual([...right.uvs]);
 });
 
 test("worker mesh indices preserve triangle order and surface seams", () => {
@@ -320,6 +329,7 @@ test("driving workspace loads independently and supports route playback", async 
   await expect(world).toHaveAttribute("data-guidance-arrows", "0");
   const profile = page.getByRole("combobox", { name: "Rendering profile" });
   await expect(profile).toHaveValue("Balanced");
+  await expect(page.getByLabel("Actor detail")).toHaveValue("adaptive");
   expect(worldRequests).toBeGreaterThan(0);
   expect(reconstructionRequests).toBe(0);
   await expect(world).toHaveAttribute("data-scene-radius", "2000");

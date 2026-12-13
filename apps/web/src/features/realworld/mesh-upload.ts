@@ -97,9 +97,11 @@ export function prepareRenderMesh(mesh: MeshData): RenderMesh {
 }
 
 // Preserve independent layer toggles, asset replacements and transparent sorting.
-// Join only small nearby buffers. Large streets and pavements benefit more from
-// the original fine-grained frustum culling than from fewer submissions.
-export function batchStaticMeshes(meshes: RenderMesh[]): RenderMesh[] {
+// In large saved scenes group neighboring 180 m tiles before transfer.
+// Keep long features separate so they retain their own frustum tests.
+export function batchStaticMeshes(meshes: RenderMesh[], saved = false): RenderMesh[] {
+  const span = saved ? 540 : 400;
+  const maxVertices = saved ? 24_000 : 1800;
   const cells = new Map<string, RenderMesh[]>();
   const output: RenderMesh[] = [];
   for (const mesh of meshes) {
@@ -108,7 +110,7 @@ export function batchStaticMeshes(meshes: RenderMesh[]): RenderMesh[] {
       mesh.detailKey ||
       mesh.kind === "water" ||
       mesh.kind.startsWith("landmark") ||
-      mesh.positions.length > 3 * 1800 ||
+      mesh.positions.length > 3 * maxVertices ||
       radius > 190
     ) {
       output.push(mesh);
@@ -116,8 +118,8 @@ export function batchStaticMeshes(meshes: RenderMesh[]): RenderMesh[] {
     }
     const key = [
       mesh.kind,
-      Math.floor(x / 400),
-      Math.floor(z / 400),
+      Math.floor(x / span),
+      Math.floor(z / span),
       !!mesh.uvs.length,
       !!mesh.depth.length,
     ].join("/");

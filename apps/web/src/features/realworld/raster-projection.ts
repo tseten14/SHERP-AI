@@ -37,6 +37,12 @@ export function rasterProjection(
   };
 }
 
+// A daylight photograph already includes skylight. Reduce its black pedestal
+// and exposure in linear space before the scene lights it again. Both crops
+// need the same response where they crossfade on roofs and terrain.
+export const aerialSample = (image: string, uv: string) =>
+  `max(texture2D(${image},${uv}).rgb - vec3(.009,.013,.017),vec3(.003)) * .65`;
+
 export const rasterUV = (point: string, prefix: string) =>
   `vec2(${prefix}U.x + ${point}.x*(${prefix}U.y + ${point}.y*${prefix}U.z),
         ${prefix}V.x + ${point}.y*${prefix}V.y + dot(${point}*${point},${prefix}V.zw))`;

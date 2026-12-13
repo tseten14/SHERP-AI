@@ -184,6 +184,11 @@ export type ScreenPlace = {
 };
 type Rect = { l: number; t: number; r: number; b: number };
 
+export const labelHalfHeight = 16;
+export function labelHalfWidth(item: ScenePlace) {
+  return Math.min(98, item.name.length * 3.65 + 15);
+}
+
 export function declutter(
   items: ScreenPlace[],
   width: number,
@@ -195,12 +200,12 @@ export function declutter(
   const occupied = [...blocked];
   const result: ScreenPlace[] = [];
   for (const label of items) {
-    const half = Math.min(98, label.item.name.length * 3.65 + 15);
+    const half = labelHalfWidth(label.item);
     const box = {
       l: label.x - half,
       r: label.x + half,
-      t: label.y - 16,
-      b: label.y + 16,
+      t: label.y - labelHalfHeight,
+      b: label.y + labelHalfHeight,
     };
     if (box.l < 0 || box.t < 0 || box.r > width || box.b > height) continue;
     if (

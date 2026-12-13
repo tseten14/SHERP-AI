@@ -9,6 +9,8 @@ export class PavementReflection {
   private target?: THREE.WebGLRenderTarget;
   private readonly mirror = new THREE.PerspectiveCamera();
   private readonly direction = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
+  private readonly rotation = new THREE.Quaternion();
   private last = -Infinity;
   private hardware?: boolean;
 
@@ -39,11 +41,22 @@ export class PavementReflection {
     }
     if (!this.hardware) return;
     const now = performance.now();
-    if (now - this.last < 160) return;
-    this.last = now;
+    // A previous projection is only reusable while the eye is still. At 8x
+    // the old 160 ms interval could leave reflections a whole block behind.
+    if (
+      now - this.last < 120 &&
+      this.eye.distanceToSquared(camera.position) < 0.000001 &&
+      1 - Math.abs(this.rotation.dot(camera.quaternion)) < 1e-9 &&
+      Math.abs(this.mirror.fov - camera.fov) < 0.001 &&
+      this.mirror.aspect === camera.aspect &&
+      this.level.value === ground &&
+      !renderer.shadowMap.needsUpdate
+    )
+      return;
     if (!this.target)
-      this.target = new THREE.WebGLRenderTarget(320, 180, {
-        minFilter: THREE.LinearFilter,
+      this.target = new THREE.WebGLRenderTarget(384, 216, {
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
         magFilter: THREE.LinearFilter,
         stencilBuffer: false,
       });
@@ -52,6 +65,11 @@ export class PavementReflection {
       needsShadow = renderer.shadowMap.needsUpdate;
     const m = this.mirror;
     m.copy(camera, false);
+    // Only nearby walls and trees contribute to the wet street. Keep the sky
+    // and a little overscan around the edges for the roughness filter.
+    m.far = Math.min(camera.far, 180);
+    m.zoom *= 0.91;
+    m.updateProjectionMatrix();
     m.layers.set(reflectionLayer);
     camera.getWorldDirection(this.direction);
     this.direction.y *= -1;
@@ -59,16 +77,19 @@ export class PavementReflection {
     m.up.set(0, -1, 0);
     m.lookAt(this.direction.add(m.position));
     m.updateMatrixWorld();
-    this.projection.value.multiplyMatrices(
-      m.projectionMatrix,
-      m.matrixWorldInverse,
-    );
-    this.level.value = ground;
     try {
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = false;
       renderer.setRenderTarget(this.target);
       renderer.render(scene, m);
+      this.last = now;
+      this.eye.copy(camera.position);
+      this.rotation.copy(camera.quaternion);
+      this.projection.value.multiplyMatrices(
+        m.projectionMatrix,
+        m.matrixWorldInverse,
+      );
+      this.level.value = ground;
       this.image.value = this.target.texture;
       this.strength.value = 1;
     } finally {

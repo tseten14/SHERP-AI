@@ -4,9 +4,13 @@ import {
   detailCacheName,
   detailCenter,
   detailEndpoint,
+  detailFile,
   detailRadius,
   detailRevision,
+  detailUrl,
   encodeDetail,
+  insideDetail,
+  type DetailRadius,
 } from "../src/features/realworld/detail-scene";
 import { restoreCrossingControls } from "../src/features/realworld/legacy-crossings";
 import {
@@ -20,13 +24,13 @@ import { prepareRenderMesh } from "../src/features/realworld/mesh-upload";
 import { TrafficNetwork } from "../src/features/realworld/traffic-network";
 import type { World } from "../src/features/realworld/world.worker";
 
-function detailFixture() {
+function detailFixture(radius: DetailRadius = detailRadius) {
   return {
     center: detailCenter,
-    radius: detailRadius,
+    radius,
     originElevation: 260,
     grid: {
-      size: detailRadius,
+      size: radius,
       steps: 1,
       heights: Float32Array.of(0, 1.5, 1, 2),
     },
@@ -60,6 +64,47 @@ test("downloaded scene retains GPU buffers and the traffic graph", async () => {
   expect(decoded.trafficLayout.junctions).toEqual(
     world.trafficLayout.junctions,
   );
+});
+
+test("saved geometry must match the active street archive", async () => {
+  const world = detailFixture();
+  const legacy = await encodeDetail(world);
+  const archive = "a".repeat(64);
+  await expect(decodeDetail(legacy, undefined, 2000, archive)).rejects.toThrow("release");
+  world.offlineArchiveSha256 = archive;
+  const updated = await encodeDetail(world);
+  const restored = await decodeDetail(updated, undefined, 2000, archive);
+  expect(restored.offlineArchiveSha256).toBe(archive);
+  await expect(decodeDetail(updated, undefined, 2000, "b".repeat(64))).rejects.toThrow("release");
+});
+
+test("2 km and 5 km saves have separate files, caches and route boundaries", async () => {
+  expect(detailUrl(2000)).toBe("/api/realworld/offline?detail");
+  expect(detailUrl(5000)).toBe("/api/realworld/offline?detail&radius=5000");
+  expect(detailFile(2000)).toBe("ann-arbor-reality-plus-2km.scene.gz");
+  expect(detailFile(5000)).toBe("ann-arbor-reality-plus-5km.scene.gz");
+  const eisenhower: Coord = [-83.7405708, 42.2448655];
+  expect(insideDetail(eisenhower, 2000)).toBe(false);
+  expect(insideDetail(eisenhower, 5000)).toBe(true);
+  expect(insideDetail([-83.74, 42.22], 5000)).toBe(false);
+
+  const world = detailFixture(5000);
+  const file = await encodeDetail(world);
+  expect((await decodeDetail(file, undefined, 5000)).grid.size).toBe(5000);
+  await expect(decodeDetail(file)).rejects.toThrow("2 km");
+  world.grid.size = 2000;
+  await expect(decodeDetail(await encodeDetail(world), undefined, 5000))
+    .rejects.toThrow("5 km");
+});
+
+test("the 5 km download accepts only the saved Ann Arbor origin and supported radii", async ({
+  request,
+}) => {
+  const invalid = await request.head(detailEndpoint + "&radius=3500");
+  expect(invalid.status()).toBe(400);
+  const world = "/api/realworld/world?radius=5000&center=";
+  expect((await request.get(world + "-83.74,42.28&detail=1")).status()).toBe(400);
+  expect((await request.get(world + "12,14")).status()).toBe(404);
 });
 
 test("legacy Reality+ restores explicit controls in both copies of walking edges", async () => {
@@ -306,6 +351,26 @@ test("offline A* updates queued candidates and keeps the original equal-cost rou
   expect(tied.route(origin, north).points).toEqual([origin, east, north]);
 });
 
+// Small valid packs keep browser checks independent of laptop-specific files.
+async function sampleScene(radius: DetailRadius) {
+  const built = geometry(detailCenter, radius, [], () => 0);
+  return encodeDetail({
+    ...built,
+    meshes: built.meshes.map(prepareRenderMesh),
+    trafficLayout: new TrafficNetwork([], []).layout(),
+    objects: [],
+    center: detailCenter,
+    radius,
+    source: "ann-arbor-archive",
+    originElevation: 250,
+    quality: { rejected: 0, duplicates: 0 },
+    truncated: false,
+    missing: 0,
+    acquireMs: 0,
+    meshMs: 0,
+  });
+}
+
 test("Ann Arbor Offline drives from saved data and repairs damaged caches", async ({
   page,
   baseURL,
@@ -315,23 +380,7 @@ test("Ann Arbor Offline drives from saved data and repairs damaged caches", asyn
   await page.addInitScript(() => {
     localStorage.setItem("sherpai.realworld.graphics", "Low");
   });
-  // A small, valid pack keeps this independent of laptop-specific files.
-  const built = geometry(detailCenter, detailRadius, [], () => 0);
-  const file = await encodeDetail({
-    ...built,
-    meshes: built.meshes.map(prepareRenderMesh),
-    trafficLayout: new TrafficNetwork([], []).layout(),
-    objects: [],
-    center: detailCenter,
-    radius: detailRadius,
-    source: "ann-arbor-archive",
-    originElevation: 250,
-    quality: { rejected: 0, duplicates: 0 },
-    truncated: false,
-    missing: 0,
-    acquireMs: 0,
-    meshMs: 0,
-  });
+  const file = await sampleScene(2000);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const blocked: string[] = [];
@@ -372,6 +421,8 @@ test("Ann Arbor Offline drives from saved data and repairs damaged caches", asyn
     { timeout: 45000 },
   );
   await expect(button("Calculate route")).toBeEnabled({ timeout: 35000 });
+  await expect(page.getByLabel("Actor detail")).toHaveValue("full");
+  await expect(page.getByLabel("Rendering profile")).toHaveValue("Reality+");
   for (const [name, coord] of [
     ["Origin", "-83.7486026,42.2795872"],
     ["Destination", "-83.7406986,42.2751609"],
@@ -410,6 +461,29 @@ test("Ann Arbor Offline drives from saved data and repairs damaged caches", asyn
   );
   await expect(button("Calculate route")).toBeEnabled({ timeout: 45000 });
   expect(detailRequests).toBe(2);
+  expect(blocked).toEqual([]);
+
+  const large = await sampleScene(5000);
+  await page.route("**" + detailUrl(5000), async (route) => {
+    await route.fulfill({
+      body: Buffer.from(await large.arrayBuffer()),
+      contentType: "application/gzip",
+    });
+  });
+  const radius = page.getByLabel("Scene radius");
+  await expect(radius).toHaveValue("2000");
+  await radius.selectOption("5000");
+  await expect(page).toHaveURL(/radius=5000/);
+  await expect(page.locator(".rw-world")).toHaveAttribute(
+    "data-scene-radius", "5000", { timeout: 45000 },
+  );
+  await expect(button("Calculate route")).toBeEnabled({ timeout: 45000 });
+  await radius.selectOption("2000");
+  await expect(page).not.toHaveURL(/radius=5000/);
+  await expect(page.locator(".rw-world")).toHaveAttribute(
+    "data-scene-radius", "2000", { timeout: 45000 },
+  );
+  expect(detailRequests).toBe(3);
   expect(blocked).toEqual([]);
 
   verifyNetwork = false;

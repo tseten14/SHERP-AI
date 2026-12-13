@@ -1406,8 +1406,10 @@ export class Explorer {
     };
     const candidates: ScreenPlace[] = [];
     for (const item of world.places) {
+      const squared = (item.x - x) ** 2 + (item.z - z) ** 2;
+      if (squared > 187 ** 2) continue;
       if (this.hiddenUntil.has(item.id)) continue;
-      const distance = Math.hypot(item.x - x, item.z - z);
+      const distance = Math.sqrt(squared);
       const minor =
         item.kind === "food" ||
         item.kind === "cafe" ||

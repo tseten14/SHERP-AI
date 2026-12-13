@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { frame, type Coord } from "./geo";
 import { PlaceLabels } from "./place-labels";
-import { declutter, type ScenePlace } from "./places";
+import {
+  declutter, labelHalfHeight, labelHalfWidth, type ScenePlace, type ScreenPlace,
+} from "./places";
 import type { TraceSample } from "./session-trace";
 import type { Snapshot } from "./explorer";
 import type { World } from "./world.worker";
@@ -173,47 +175,40 @@ export function Minimap({
     replayIndex,
   ]);
 
-  const mini = ([u, v]: [number, number]): [number, number] => {
-    const dx = u - x,
-      dz = v - z,
-      factor = (scale * width) / pixels;
-    return [
-      width / 2 + (dx * Math.cos(theta) - dz * Math.sin(theta)) * factor,
-      width / 2 + (dx * Math.sin(theta) + dz * Math.cos(theta)) * factor,
-    ];
-  };
-  const labels = declutter(
-    world.places
-      .filter((item) => item.kind !== "street" && (expanded || item.rank >= 28))
-      .map((item) => {
-        const [px, py] = mini([item.x, item.z]);
-        return {
-          item,
-          x: px,
-          y: py,
-          distance: Math.hypot(item.x - x, item.z - z),
-        };
-      })
-      .filter(({ x, y }) => x >= 0 && y >= 0 && x <= width && y <= width)
-      .sort(
-        (a, b) =>
-          b.item.rank - b.distance / 10 - (a.item.rank - a.distance / 10),
-      ),
-    width,
-    width,
-    expanded ? 10 : 4,
-    [
-      { l: 0, t: 0, r: width, b: 31 },
-      { l: width - 88, t: width - 31, r: width, b: width },
-      {
-        l: width / 2 - 8,
-        t: width / 2 - 8,
-        r: width / 2 + 8,
-        b: width / 2 + 8,
-      },
-    ],
-    track.map(mini),
-  );
+  const labels = useMemo(() => {
+    const mid = width / 2;
+    const compassHeight = 31;
+    const cos = Math.cos(theta) * scale * width / pixels;
+    const sin = Math.sin(theta) * scale * width / pixels;
+    const candidates: ScreenPlace[] = [];
+    // Reject labels outside the canvas or under the compass before allocating
+    // and sorting candidates. A 5 km pack can have over 13,000 places.
+    for (const item of world.places) {
+      if (item.kind === "street" || (!expanded && item.rank < 28)) continue;
+      const dx = item.x - x, dz = item.z - z;
+      const py = mid + dx * sin + dz * cos;
+      if (py < compassHeight + labelHalfHeight || py > width - labelHalfHeight) continue;
+      const px = mid + dx * cos - dz * sin;
+      const half = labelHalfWidth(item);
+      if (px < half || px > width - half) continue;
+      candidates.push({ item, x: px, y: py, distance: Math.sqrt(dx * dx + dz * dz) });
+    }
+    candidates.sort((a, b) =>
+      b.item.rank - b.distance / 10 - (a.item.rank - a.distance / 10),
+    );
+    return declutter(
+      candidates, width, width, expanded ? 10 : 4,
+      [
+        { l: 0, t: 0, r: width, b: compassHeight },
+        { l: width - 88, t: width - 31, r: width, b: width },
+        { l: mid - 8, t: mid - 8, r: mid + 8, b: mid + 8 },
+      ],
+      track.map(([u, v]) => [
+        mid + (u - x) * cos - (v - z) * sin,
+        mid + (u - x) * sin + (v - z) * cos,
+      ]),
+    );
+  }, [world.places, width, theta, scale, expanded, x, z, track]);
   return (
     <aside
       className={"rw-minimap" + (expanded ? " rw-minimap-expanded" : "")}

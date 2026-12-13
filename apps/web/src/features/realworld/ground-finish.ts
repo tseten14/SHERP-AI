@@ -88,7 +88,7 @@ export class GroundFinish {
       this.intersects && enabled && this.cover.value ? 1 : 0;
     if (this.coverAsset || !this.intersects || !enabled) return;
     this.coverAsset = this.loader.load(
-      "/realworld/ground-cover.webp",
+      "/realworld/ground-cover-2024.webp",
       (texture) => {
         if (this.closed) return;
         texture.format = THREE.RedFormat;
@@ -176,9 +176,17 @@ export class GroundFinish {
       const ground = kind === "terrain" || kind === "lawn";
       const body = ground
         ? `
-        float altitude=abs(cameraPosition.y-groundPosition.y);
-        float mixNear=(1.-smoothstep(36.,148.,distance(cameraPosition,groundPosition)))
-          *(1.-.9*smoothstep(10.,65.,altitude)*coverReady);
+        vec3 sight=cameraPosition-groundPosition;
+        float rangeM=length(sight);
+        float altitude=abs(sight.y);
+        // At shallow angles a photo pixel stretches across the verge. Keep
+        // street materials into the middle distance, including on hills.
+        vec2 coverUv=${rasterUV("groundPosition.xz", "cover")};
+        vec2 edge=min(coverUv,1.-coverUv);
+        float inside=coverReady*smoothstep(0.,.008,min(edge.x,edge.y));
+        float overhead=smoothstep(12.,80.,altitude)*smoothstep(.08,.52,altitude/max(rangeM,.01));
+        float mixNear=mix(1.-smoothstep(36.,148.,rangeM),
+          (1.-overhead)*(1.-smoothstep(115.,345.,rangeM)),inside);
         if(mixNear>.001){
           vec2 p=groundMeters();
           vec3 grain=textureGrain(p);
@@ -189,10 +197,7 @@ export class GroundFinish {
               ? "1."
               : `smoothstep(-.012,.028,green);
           if(coverReady>.5){
-            vec2 uv=${rasterUV("groundPosition.xz", "cover")};
-            vec2 edge=min(uv,1.-uv);
-            float inside=smoothstep(0.,.002,min(edge.x,edge.y));
-            plant=mix(plant,texture2D(groundCover,uv).r,inside);
+            plant=mix(plant,texture2D(groundCover,coverUv).r,inside);
           }`
           };
           // Airborne colors include car roofs, crowns and cast shadows. Use their low-frequency
@@ -202,11 +207,12 @@ export class GroundFinish {
           vec3 sod=mix(vec3(.043,.058,.028),vec3(.115,.137,.067),grain.r);
           sod*=1.+blade*.62+patches*.94;
           sod+=vec3(.021,.013,.003)*smoothstep(.018,.079,patches);
-          vec3 mineral=vec3(.105,.092,.073)*(.57+.82*grain.g+.64*patches);
+          vec3 mineral=mix(vec3(.105,.092,.073),vec3(.112,.108,.096),inside)*(.57+.82*grain.g+.64*patches);
           // Break up the coarse cover mask at ground level with metre-scale grit.
           plant=clamp(plant+.34*patches+.12*blade,0.,1.);
           vec3 local=mix(mineral,sod,smoothstep(.15,.65,plant));
           float tone=.81+.33*smoothstep(.025,.43,brightness);
+          tone=mix(tone,.88+.24*smoothstep(.025,.43,brightness),inside);
           diffuseColor.rgb=mix(diffuseColor.rgb,local*tone,mixNear);
         }`
         : this.pavement(kind);

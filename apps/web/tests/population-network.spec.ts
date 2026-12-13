@@ -5,7 +5,11 @@ import {
   parkingSites,
   expandSidewalks,
 } from "../src/features/realworld/population-sites";
-import { defaultPopulation } from "../src/features/realworld/population";
+import { defaultPopulation, seed } from "../src/features/realworld/population";
+import {
+  PopulationIndex,
+  type PopulationCandidate,
+} from "../src/features/realworld/population-index";
 import { Physics } from "../src/features/realworld/physics";
 
 const physics = new Physics([]);
@@ -28,6 +32,98 @@ const setup = (hour: number) => {
   n.setPopulation({ ...defaultPopulation, radius: 330 }, hour);
   return n;
 };
+
+test("local traffic sampling matches a full scan across cell boundaries and long approaches", () => {
+  const network = new TrafficNetwork(
+    [
+      ...roads,
+      {
+        drive: true,
+        id: "long",
+        points: [
+          [-1200, -40],
+          [1300, -40],
+        ],
+      },
+      {
+        drive: true,
+        id: "remote",
+        points: [
+          [4000, 0],
+          [4300, 0],
+        ],
+      },
+    ],
+    [],
+  );
+  const sites = [-421, -420, -100, 0, 100, 420, 421, 4000].map((x) => ({
+    id: "stall" + x,
+    x,
+    z: 0,
+    dx: 1,
+    dz: 0,
+    deck: 0,
+    source: "tagged curb" as const,
+  }));
+  const { edges } = network;
+  const index = new PopulationIndex(edges, sites, () => true);
+  for (const [x, z, radius] of [
+    [0, 0, 420],
+    [-100, -40, 100],
+    [150, 40, 700],
+  ]) {
+    const nearby = index.nearby(x, z, radius);
+    expect(nearby.edges.length).toBeLessThan(edges.length);
+    expect(nearby.sites).toEqual(
+      sites
+        .filter((s) => Math.hypot(s.x - x, s.z - z) <= radius)
+        .sort((a, b) => seed(a.id) - seed(b.id)),
+    );
+    const actual: PopulationCandidate[] = [],
+      expected: PopulationCandidate[] = [];
+    for (const id of nearby.edges) index.addSlots(id, x, z, radius, 1, actual);
+    for (const edge of edges) {
+      if (edge.length < (edge.drive ? 4 : 2)) continue;
+      const count = Math.max(
+        1,
+        Math.min(24, Math.floor(edge.length / (edge.drive ? 25 : 15))),
+      );
+      for (let slot = 0; slot < count; slot++) {
+        const token = edge.sequence + "/" + slot;
+        const along =
+          (edge.length * (slot + 0.25 + 0.5 * seed(token + "s"))) / count;
+        const distance = Math.hypot(
+          edge.a[0] + edge.dx * along - x,
+          edge.a[1] + edge.dz * along - z,
+        );
+        if (distance > radius) continue;
+        const weight = 1 / (1 + 4 * (distance / radius) ** 2);
+        const score = -Math.log(0.0001 + 0.9999 * seed(token + "d")) / weight;
+        expected.push({ edge, slot, along, distance, score });
+      }
+    }
+    expect(actual.some((c) => c.edge.source === "long")).toBe(true);
+    expect(actual).toEqual(expected);
+  }
+});
+
+test("cached neighbors follow cell crossings and replacements even when the actor count stays fixed", () => {
+  const network = setup(12);
+  expect(network.actors.length).toBeGreaterThan(24);
+  const first = network.actors[0];
+  const index = network["neighborhoods"]()!;
+  expect(index.at(first.x, first.z)).toContain(first);
+  first.x += 160;
+  const moved = network["neighborhoods"]()!;
+  expect(moved.at(first.x - 160, first.z)).not.toContain(first);
+  expect(moved.local[0]).toContain(first);
+  const replacement = { ...first };
+  network.actors[0] = replacement;
+  const current = network["neighborhoods"]()!;
+  expect(current.local[0]).toContain(replacement);
+  expect(current.local[0]).not.toContain(first);
+  expect(network["neighborhoods"]()).toBe(current);
+});
 
 test("regional demand respects scenario caps, activity profile and mapped density", () => {
   const noon = setup(12),

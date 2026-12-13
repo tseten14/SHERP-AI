@@ -20,7 +20,7 @@ type Cell = {
   placements: TripoPlacement[];
   x: number;
   z: number;
-  fallback: Mesh[];
+  fallback: { visible: boolean }[];
   detail?: Group;
   visible: boolean;
 };
@@ -96,6 +96,7 @@ export class TripoStreet {
   private lastZ = Infinity;
   private economical?: boolean;
   private retained = false;
+  private uploaded = false;
 
   setWindow(parent: Group, placements: Record<string, TripoPlacement[]>) {
     this.clearWindow();
@@ -117,7 +118,7 @@ export class TripoStreet {
     this.invalidated = true;
   }
 
-  registerFallback(key: string, mesh: Mesh) {
+  registerFallback(key: string, mesh: { visible: boolean }) {
     const cell = this.cells.get(key);
     if (!cell) return;
     cell.fallback.push(mesh);
@@ -139,19 +140,28 @@ export class TripoStreet {
     this.economical = economical;
     this.lastX = x;
     this.lastZ = z;
+    const refreshLayers = this.invalidated;
     this.invalidated = false;
     const distance = (cell: Cell) => (x - cell.x) ** 2 + (z - cell.z) ** 2;
-    this.ordered.sort((a, b) => distance(a) - distance(b));
+    // Only nearby cells can win a place in the detailed model budget.
+    // Include the previous winners so their fallback can be restored.
+    const radius = economical ? 56 : 105;
+    const nearby = this.ordered.filter((cell) => {
+      if (cell.visible || distance(cell) < radius * radius) return true;
+      if (refreshLayers)
+        for (const mesh of cell.fallback) mesh.visible = layers[cell.placements[0].layer];
+      return false;
+    });
+    nearby.sort((a, b) => distance(a) - distance(b));
     let trianglesLeft = economical ? 9000 : 24000;
     let callsLeft = economical ? 5 : 12;
     let built = false;
     this.visibleInstances = 0;
-    for (const cell of this.ordered) {
+    for (const cell of nearby) {
       const { slot, layer } = cell.placements[0];
       const asset = tripoAsset(slot);
       if (!asset) continue;
       const inLayer = layers[layer];
-      const radius = economical ? 56 : 105;
       const cost = asset.triangles * cell.placements.length;
       const eligible =
         inLayer &&
@@ -177,7 +187,13 @@ export class TripoStreet {
         cell.detail = undefined;
       }
       cell.visible = visible;
-      if (cell.detail) cell.detail.visible = visible;
+      if (cell.detail) {
+        cell.detail.visible = visible;
+        if (this.uploaded) {
+          if (visible && !cell.detail.parent) this.group.add(cell.detail);
+          if (!visible) cell.detail.removeFromParent();
+        }
+      }
       for (const mesh of cell.fallback) mesh.visible = inLayer && !visible;
     }
   }
@@ -195,6 +211,15 @@ export class TripoStreet {
       cell.detail.visible = false;
     }
     this.invalidate();
+  }
+
+  // Keep the uploaded buffers and instances for instant reuse. Only neighborhood
+  // models need to participate in the scene graph's per-frame matrix traversal.
+  finishUpload() {
+    this.uploaded = true;
+    for (const cell of this.ordered) {
+      if (!cell.visible) cell.detail?.removeFromParent();
+    }
   }
 
   private request(slot: TripoSlot) {
@@ -221,6 +246,7 @@ export class TripoStreet {
     placements: TripoPlacement[],
   ) {
     const group = new Group();
+    group.matrixAutoUpdate = false;
     const transform = new Matrix4();
     const tiltMatrix = new Matrix4();
     const tilt = new Quaternion();
@@ -236,6 +262,7 @@ export class TripoStreet {
         placements.length,
       );
       mesh.name = layer === "buildings" ? "walls" : layer;
+      mesh.matrixAutoUpdate = false;
       for (const [index, place] of placements.entries()) {
         const [width, height, depth] = place.dimensions;
         scale.set(width / size.x, height / size.y, depth / size.z);
@@ -267,6 +294,7 @@ export class TripoStreet {
 
   clearWindow() {
     this.retained = false;
+    this.uploaded = false;
     for (const cell of this.ordered) {
       if (cell.visible) for (const mesh of cell.fallback) mesh.visible = true;
       if (cell.detail) this.releaseBatch(cell.detail);

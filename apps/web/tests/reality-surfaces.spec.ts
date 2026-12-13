@@ -16,7 +16,19 @@ test("sliced tree views have bounded UVs and use measured crown dimensions", () 
     const g = foliageSlices(detail);
     const axes = g.getAttribute("sliceAxis");
     expect(new Set(axes.array)).toEqual(new Set([0, 1, 2]));
-    expect(axes.count / 3).toBe(detail ? 36 : 6);
+    expect(axes.count / 3).toBe(detail ? 40 : 6);
+    if (detail) {
+      // A single front/side panel touches the ground through the mapped stem.
+      const p = g.getAttribute("position");
+      for (const axis of [0, 1]) {
+        const foot = Array.from({ length: axes.count }, (_, i) => i).filter(
+          (i) => axes.getX(i) === axis && p.getY(i) === -0.5,
+        );
+        expect(foot).toHaveLength(3);
+        for (const i of foot)
+          expect(axis === 0 ? p.getZ(i) : p.getX(i)).toBeCloseTo(0, 6);
+      }
+    }
     expect(
       Array.from(g.getAttribute("uv").array).every((x) => x >= 0 && x <= 1),
     ).toBe(true);

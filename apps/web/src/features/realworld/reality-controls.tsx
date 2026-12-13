@@ -66,7 +66,7 @@ export function RealityControls({
       )}
       {realityProfile(profile) && (
         <small className="rw-surface-note">
-          {surveyImage ? "2022 aerial imagery" : "Mapped surfaces"} ·
+          {surveyImage ? "2024 aerial imagery" : "Mapped surfaces"} ·
           Illustrative façades
         </small>
       )}

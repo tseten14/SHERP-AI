@@ -1,8 +1,11 @@
+import { settleRoadWear } from "./road-wear";
 import { trimSavedPavement } from "./legacy-pavement";
 import { readScene } from "./city-scenes";
 import {
   detailCache,
-  detailEndpoint,
+  detailCenter,
+  detailUrl,
+  isDetailRadius,
   detailRevision,
   encodeDetail,
   readDetail,
@@ -38,6 +41,7 @@ export type World = Omit<ReturnType<typeof geometry>, "meshes"> & {
   center: Coord;
   radius: Radius;
   source: Source;
+  offlineArchiveSha256?: string;
   originElevation: number | null;
   elevationSource?: string;
   truncated: boolean;
@@ -63,19 +67,23 @@ scope.onmessage = async ({
   pending?.abort();
   const request = new AbortController();
   pending = request;
-  const signal = AbortSignal.any([
-    request.signal,
-    AbortSignal.timeout(prepared === "detail" ? 60000 : 15000),
-  ]);
+  const timeout = radius === 5000 ? 120_000 : prepared === "detail" ? 60_000 : 15_000;
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]);
   try {
     let detailBake = false;
-    if (offline && prepared) {
+    // The laptop pack also supplies full detail at the default 5 km origin
+    // online. Other centers and online stream handoffs use live inventory.
+    const usePack = !offline && radius === 5000 && center.every((v, i) => v === detailCenter[i]);
+    const useDetail = isDetailRadius(radius) && (prepared === "detail" || usePack);
+    if (prepared === "detail" && !useDetail) throw Error("Unsupported saved scene radius.");
+    if (useDetail || (offline && prepared === "local")) {
       const readStart = performance.now();
       try {
-        const world =
-          prepared === "detail" ? await readDetail(signal) : await readScene(center);
+        const world = useDetail
+          ? await readDetail(radius, signal)
+          : await readScene(center);
         signal.throwIfAborted();
-        if (prepared === "detail") restoreCrossingControls(world, detailRevision);
+        if (useDetail) restoreCrossingControls(world, detailRevision);
         const loaded = performance.now();
         trimSavedPavement(world);
         send(id, {
@@ -83,12 +91,12 @@ scope.onmessage = async ({
           requestedCenter: center,
           acquireMs: loaded - readStart,
           meshMs: performance.now() - loaded,
-        });
+        }, useDetail);
         return;
       } catch (error) {
-        if (prepared !== "detail") throw error;
         signal.throwIfAborted();
-        detailBake = true;
+        if (prepared === "local") throw error;
+        detailBake = prepared === "detail";
       }
     }
     const start = performance.now();
@@ -132,6 +140,7 @@ scope.onmessage = async ({
       features,
       ground.at,
       ground.origin !== null,
+      detailBake,
     );
     const groundAt = (x: number, z: number) => surfaceAt(result.grid, x, z);
     const objects = sceneObjects(
@@ -160,6 +169,7 @@ scope.onmessage = async ({
       center,
       radius,
       source: data.source,
+      offlineArchiveSha256: data.offlineArchiveSha256,
       quality: data.quality ?? { rejected: 0, duplicates: 0 },
       originElevation: ground.origin,
       elevationSource: ground.source,
@@ -168,13 +178,13 @@ scope.onmessage = async ({
       acquireMs: acquired - start,
       meshMs: performance.now() - acquired,
     };
-    if (detailBake) {
+    if (detailBake && isDetailRadius(radius)) {
       scope.postMessage({ id, progress: "Saving the Reality+ scene…" });
       const file = await encodeDetail(world, signal);
       signal.throwIfAborted();
-      await detailCache().then((cache) => cache.put(detailEndpoint, new Response(file)));
+      await detailCache().then((cache) => cache.put(detailUrl(radius), new Response(file)));
     }
-    send(id, world);
+    send(id, world, detailBake);
   } catch (error) {
     if (!request.signal.aborted)
       scope.postMessage({
@@ -187,9 +197,10 @@ scope.onmessage = async ({
   }
 };
 
-function send(id: number, world: World) {
+function send(id: number, world: World, saved = false) {
   const start = performance.now();
-  world.meshes = batchStaticMeshes(world.meshes);
+  settleRoadWear(world.meshes, world.grid);
+  world.meshes = batchStaticMeshes(world.meshes, saved);
   world.meshMs += performance.now() - start;
   scope.postMessage({ id, world }, [
     world.grid.heights.buffer,

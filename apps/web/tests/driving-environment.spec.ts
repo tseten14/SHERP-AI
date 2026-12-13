@@ -309,24 +309,30 @@ test("fresh Balanced sessions enable aerial imagery and fetch the campus detail 
   await page.addInitScript(() =>
     localStorage.setItem("sherpai.realworld.graphics", "Balanced"),
   );
-  const detail = "/realworld/capture/naip.webp";
-  const photos: number[] = [];
+  const assets = [
+    "/realworld/ann-arbor-naip-2024.webp",
+    "/realworld/capture/naip-2024.webp",
+    "/realworld/ground-cover-2024.webp",
+  ];
+  const photos: string[] = [];
   page.on("response", (r) => {
-    if (r.url().endsWith(detail)) photos.push(r.status());
+    const path = new URL(r.url()).pathname;
+    if (/^\/realworld\/.*(naip|ground-cover).*\.webp$/.test(path))
+      photos.push(r.ok() ? path : path + " " + r.status());
   });
   await page.goto("/maps/realworld-simulation");
   await page
     .locator("canvas.rw-world[data-ready=true]")
     .waitFor({ timeout: 30000 });
   await page.getByText("Layers & graphics", { exact: true }).click();
-  const toggle = page.getByRole("checkbox", { name: /2022 aerial imagery/ });
+  const toggle = page.getByRole("checkbox", { name: /2024 aerial imagery/ });
   await expect(toggle).toBeChecked();
-  await expect.poll(() => photos).toEqual([200]);
+  await expect.poll(() => photos.slice().sort()).toEqual(assets);
   await toggle.uncheck();
   await expect(toggle).not.toBeChecked();
   await toggle.check();
   await expect(toggle).toBeChecked();
-  expect(photos).toEqual([200]);
+  expect(photos.slice().sort()).toEqual(assets);
 });
 
 test("a change of lane count tapers within the narrower approach without moving either road", () => {

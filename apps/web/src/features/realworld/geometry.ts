@@ -1,3 +1,4 @@
+import { stableNumber } from "./facade-layout";
 import { crossingControl } from "./crossing-control";
 import { feature, pointOnFeature } from "@turf/turf";
 import {
@@ -13,6 +14,7 @@ import { parseSpeedLimit } from "./population";
 import {
   drapeTriangle,
   pavedContact,
+  roadLift,
   walkFinish,
   type Paving,
 } from "./ground-mesh";
@@ -190,13 +192,6 @@ function flatPolygon(
   }
 }
 
-function stableNumber(s: string) {
-  let n = 2166136261;
-  for (let i = 0; i < s.length; i++)
-    n = Math.imul(n ^ s.charCodeAt(i), 16777619);
-  return (n >>> 0) / 4294967296;
-}
-
 function roadWidth(feature: WorldFeature, tags: Record<string, string>) {
   const value = tags.width?.trim().match(/^([0-9.]+)\s*(m|ft|'|feet)?$/i);
   const width = value
@@ -242,7 +237,7 @@ function curbAndGutter(
   face: Triangle,
 ) {
   const gutter = 0.28;
-  const road = 0.075;
+  const road = roadLift;
   const top = 0.15;
   const concrete = new Color("#c4bfb2");
   const section = (index: number) => {
@@ -372,6 +367,7 @@ export function geometry(
   features: WorldFeature[],
   dem: (x: number, z: number) => number,
   hasTerrain = true,
+  detailed = false,
 ) {
   const project = frame(center);
   const closures = localAdvisories(center, Date.now());
@@ -383,7 +379,8 @@ export function geometry(
   const frontages = new MappedFrontages(features, project.toLocal);
   const entrances = new MappedEntrances(features, project.toLocal, radius);
   const inAnnArbor = annArbor(project.bounds(radius));
-  const steps = Math.min(160, Math.ceil((radius * 2) / 7));
+  // Keep the 2 km scene's 25 m terrain spacing across the larger window.
+  const steps = Math.min(radius === 5000 ? 400 : 160, Math.ceil((radius * 2) / 7));
   const grid: SurfaceGrid = {
     size: radius,
     steps,
@@ -458,7 +455,7 @@ export function geometry(
         (p, q, r) => draw(builder, p, q, r, color),
         buildingsOnly,
       );
-  const roadSurface = outside(drape(0.075), true),
+  const roadSurface = outside(drape(roadLift), true),
     lanePaint = drape(0.097),
     walkSurface = outside(drape(0.15)),
     plazaSurface = outside(drape(0.135));
@@ -617,7 +614,9 @@ export function geometry(
         [x, z] = point;
       if (!near(point)) continue;
       if (cls === "tree" && !/vacant|stump|removed|dead/i.test(p.name ?? "")) {
-        if (trees.length >= 9500) continue;
+        // A saved scene has the full inventory. Limiting it to the first
+        // records by ID leaves entire neighborhoods without street trees.
+        if (!detailed && trees.length >= 9500) continue;
         const h = clamp(Number(tags.height) || 5.5 + hash * 6.5, 2.5, 32);
         trees.push([x, z, h]);
       }
@@ -776,7 +775,7 @@ export function geometry(
           const crossing = cls === "crossing" || tags.footway === "crossing";
           const paint: Array<(line: XY[]) => void> = [];
           const surface = (at: XY) =>
-            pavementHeight(at) + (crossing ? 0.14 : drive ? 0.075 : 0.12);
+            pavementHeight(at) + (crossing ? 0.14 : drive ? roadLift : 0.12);
           const finish = walkFinish(tags.surface ?? "", cls, drive);
           const paved = finish === "road" || finish === "road-concrete";
           const junctionPaint =
@@ -800,7 +799,7 @@ export function geometry(
                 deck
                   ? tri
                   : bridge || Number(tags.layer)
-                    ? drape(drive ? 0.075 : 0.15)
+                    ? drape(drive ? roadLift : 0.15)
                     : drive
                       ? roadSurface
                       : walkSurface,
@@ -1670,13 +1669,15 @@ export function geometry(
       );
     }
   }
-  for (let i = trees.length - 1; i >= 0; i--) {
-    const [x, z] = trees[i];
-    if (exclusion.occupied(x, z)) trees.splice(i, 1);
+  let retained = 0;
+  for (const tree of trees) {
+    if (!exclusion.occupied(tree[0], tree[1])) trees[retained++] = tree;
   }
+  trees.length = retained;
   const places = scenePlaces(features, project.toLocal, yAt, radius);
   const meshes: MeshData[] = [];
-  for (const { kind, data, detailKey } of batches.values()) {
+  for (const [key, { kind, data, detailKey }] of batches) {
+    batches.delete(key);
     if (!data.position.length) continue;
     meshes.push({
       kind,

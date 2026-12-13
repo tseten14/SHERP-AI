@@ -691,6 +691,16 @@ export class DetailedMobility {
     await Promise.allSettled(models.map(async (model) => {
       this.install(model, await load(model));
     }));
+    if (this.closed) return;
+    // Prime one reusable rig per skeleton for the offline upload pass.
+    // Later actors can take it without cloning or binding clips mid-drive.
+    for (const [kind, template] of this.templates) {
+      if (this.walkers.get(kind)?.length) continue;
+      const walker = new Walker(template);
+      walker.group.visible = false;
+      this.walkers.set(kind, [walker]);
+      this.group.add(walker.group);
+    }
   }
   private install(model: Model, template: Template) {
     if (this.closed) return;

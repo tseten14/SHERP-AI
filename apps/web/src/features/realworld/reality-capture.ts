@@ -1,4 +1,4 @@
-import { rasterProjection, rasterUV } from "./raster-projection";
+import { aerialSample, rasterProjection, rasterUV } from "./raster-projection";
 import * as THREE from "three";
 import {
   canopyBounds,
@@ -141,7 +141,7 @@ export class RealityCapture {
       #include <alphamap_fragment>
       if(captureAmount>.0){
         vec2 suv=surveyUv();float weight=surveyEdge(suv);
-        if(weight>.0)diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(captureImage,suv).rgb,weight*captureAmount*${roof ? ".94" : ".97"});
+        if(weight>.0)diffuseColor.rgb=mix(diffuseColor.rgb,${aerialSample("captureImage", "suv")},weight*captureAmount*${roof ? ".94" : ".97"});
       }`,
         );
       if (roof)
@@ -224,7 +224,7 @@ export class RealityCapture {
     if (!active || (!this.nearby && !this.survey)) return;
     const loader = new THREE.TextureLoader();
     for (const [name, slot, key] of [
-      ["naip.webp", this.photo, "imagery"],
+      ["naip-2024.webp", this.photo, "imagery"],
       ["roof-slope.png", this.normals, "slope"],
     ] as const) {
       if (this.state[key] !== "idle" || (key === "slope" && !this.survey))

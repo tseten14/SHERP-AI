@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { Box3, Group, Mesh } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial } from "three";
+import { prepareRenderMesh } from "../src/features/realworld/mesh-upload";
+import { addStreetFixture, planStreetBatches } from "../src/features/realworld/street-batches";
 import catalog from "../public/realworld/studio/manifest.json";
 import finishes from "../public/realworld/higgsfield/manifest.json";
 import {
@@ -30,6 +32,38 @@ function webpSize(file: Buffer) {
       throw Error("Unknown WebP encoding.");
   }
 }
+
+test("multi-draw street fixtures hide independently during model swaps", () => {
+  const left = prepareRenderMesh({
+    kind: "furniture", detailKey: "bench-a",
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 1, 1, 0),
+    colors: new Float32Array(9),
+    depth: new Float32Array(),
+    uvs: new Float32Array(),
+  });
+  const right = { ...left, detailKey: "bench-b" };
+  const transit = { ...left, kind: "transit" as const };
+  const indexed = { ...left, indices: Uint16Array.of(0, 1, 2) };
+  const plans = planStreetBatches([left, right, transit, indexed]);
+  const plan = plans.get(left)!;
+  expect(plans.get(right)).toBe(plan);
+  expect(plans.get(transit)).not.toBe(plan);
+  expect(plans.get(indexed)).not.toBe(plan);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(left.positions, 3));
+  const material = new MeshBasicMaterial();
+  const first = addStreetFixture(plan, geometry, material);
+  const second = addStreetFixture(plan, geometry, material);
+  expect(second.batch).toBe(first.batch);
+  first.visible = false;
+  expect(first.batch.getVisibleAt(0)).toBe(false);
+  expect(first.batch.getVisibleAt(1)).toBe(true);
+  first.visible = true;
+  expect(first.batch.getVisibleAt(0)).toBe(true);
+  first.batch.dispose();
+  geometry.dispose();
+  material.dispose();
+});
 
 test("Blender street assets keep their declared bounds, budgets and embedded data", async () => {
   expect(Object.keys(catalog.assets)).toHaveLength(6);

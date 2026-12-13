@@ -20,6 +20,7 @@ import {
 
 export type Source = "local-postgis" | "ann-arbor-archive" | "openfreemap";
 export type Inventory = {
+  offlineArchiveSha256?: string;
   features: WorldFeature[];
   source: Source;
   truncated: boolean;

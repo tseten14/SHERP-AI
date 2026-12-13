@@ -52,6 +52,7 @@ export class PlayerModel {
   private chassis?: Object3D;
   private wheels: { part: Object3D; steers: boolean; radius: number }[] = [];
   private lamps: MeshStandardMaterial[] = [];
+  private braking = false;
   private lights: {
     mesh: Mesh;
     side: number;
@@ -227,6 +228,17 @@ export class PlayerModel {
       }
     });
   }
+  /** Use the visible lamp pair, including the articulated trailer's transform. */
+  sampleTailLights(pair: Vector3[]) {
+    if (!this.root.visible) return 0;
+    let count = 0;
+    for (const { mesh, type } of this.lights) {
+      if (type !== "tail" || !mesh.visible) continue;
+      mesh.getWorldPosition(pair[count++]);
+    }
+    return count === 2 ? (this.braking ? 1 : 0.38) : 0;
+  }
+
   animate(
     steer: number,
     travel: number,
@@ -254,6 +266,7 @@ export class PlayerModel {
           .multiply(this.orientation.setFromEuler(this.rotation));
       } else this.joint.rotation.y = swing;
     }
+    this.braking = braking;
     const blink = Math.floor(seconds * 2.8) % 2 === 0;
     for (const { mesh, type, side } of this.lights)
       mesh.visible =

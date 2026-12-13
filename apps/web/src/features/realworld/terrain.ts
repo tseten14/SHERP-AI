@@ -79,10 +79,12 @@ export async function elevation(
     : undefined;
   const bounds = local.bounds(radius + 20);
   let zoom = radius > 1000 ? 14 : 15;
-  while (tilesFor(bounds, zoom).length > 32) zoom--;
+  // The full Ann Arbor pack spans 42 tiles at zoom 14.
+  const tileBudget = detailed && radius === 5000 ? 64 : 32;
+  while (tilesFor(bounds, zoom).length > tileBudget) zoom--;
   const tiles = new Map<string, Float32Array>();
   const pending = tilesFor(bounds, zoom);
-  const deadline = performance.now() + 14_000;
+  const deadline = performance.now() + (detailed && radius === 5000 ? 45_000 : 14_000);
   for (let i = 0; i < pending.length; i += 8) {
     if (signal.aborted || performance.now() > deadline) break;
     await Promise.all(

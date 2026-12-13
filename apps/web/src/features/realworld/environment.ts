@@ -141,6 +141,14 @@ export class Atmosphere {
       .set("#0d192b")
       .lerp(new THREE.Color("#407fba"), illumination)
       .lerp(this.cloud, cover * illumination);
+    if (weather === "rain") {
+      // Diffuse the low sun through cloud even after direct sunlight fades.
+      this.horizon.lerp(new THREE.Color("#647789"), 0.47 * warmth);
+      this.skyMaterial.uniforms.zenith.value.lerp(
+        new THREE.Color("#44566d"),
+        0.4 * warmth,
+      );
+    }
     this.sun.color.set("#fff2da").lerp(this.warm, warmth);
     this.skyMaterial.uniforms.lightColor.value.copy(this.sun.color);
     this.skyMaterial.uniforms.sunStrength.value = (1 - cover) * illumination;
@@ -155,6 +163,8 @@ export class Atmosphere {
     this.hemisphere.groundColor.set("#51483c");
     // Keep silhouettes and the unlit side of a crossing readable at dusk.
     this.hemisphere.intensity = 0.98 + illumination * (0.68 + cover * 0.42);
+    if (weather === "rain")
+      this.hemisphere.intensity += 0.4 * (1 - illumination);
     fog.color.copy(this.horizon);
     const visibility = { clear: 1, overcast: 0.88, rain: 0.49, snow: 0.35 }[
       weather
@@ -186,36 +196,88 @@ export class Atmosphere {
   }
 }
 
-/** A camera-local precipitation volume animated on the GPU, allocated once. */
+// One draw for all rain. Wrap the volume around the eye, keeping individual
+// drops in the world as the car moves. Expand strokes in the view plane so
+// they remain visible on high-DPI displays without turning into large dots.
+function rainStreaks(sample: () => number) {
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0],
+      3,
+    ),
+  );
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const drops = new Float32Array(4200 * 4);
+  for (let i = 0; i < drops.length; i++) drops[i] = sample();
+  geometry.setAttribute("drop", new THREE.InstancedBufferAttribute(drops, 4));
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { elapsed: { value: 0 } },
+    vertexShader: `
+      attribute vec4 drop;
+      uniform float elapsed;
+      varying vec2 stroke;
+      varying float opacity;
+      void main(){
+        vec3 size=vec3(36.,24.,36.);
+        vec3 velocity=vec3(1.15,-mix(9.,14.,drop.w),.38);
+        vec3 p=mod(drop.xyz*size+velocity*elapsed-cameraPosition,size)-.5*size;
+        float range=length(p);
+        opacity=(.16+.16*drop.w)*smoothstep(1.4,4.,range)*(1.-smoothstep(10.,18.,range));
+        opacity*=1.-smoothstep(9.,12.,abs(p.y));
+        vec3 eye=mat3(viewMatrix)*p;
+        vec3 motion=mat3(viewMatrix)*velocity;
+        vec2 axis=motion.xy+eye.xy*motion.z/max(.1,-eye.z);
+        vec2 across=normalize(vec2(axis.y,-axis.x)+vec2(.0001,0.));
+        eye.xy+=across*position.x*max(.003,-eye.z*.00105);
+        eye.xy+=axis*position.y*min(.006,max(0.,-eye.z)*.0014);
+        gl_Position=projectionMatrix*vec4(eye,1.);
+        stroke=position.xy;
+      }`,
+    fragmentShader: `
+      varying vec2 stroke;
+      varying float opacity;
+      void main(){
+        float a=(1.-smoothstep(.05,1.,abs(stroke.x)))*(1.-smoothstep(.25,1.,abs(stroke.y)));
+        gl_FragColor=vec4(.69,.78,.86,opacity*a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  return mesh;
+}
+
 export class Precipitation {
   private readonly material = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: {
       elapsed: { value: 0 },
-      snow: { value: 0 },
-      alpha: { value: 0.32 },
     },
     vertexShader: `
-      uniform float elapsed, snow;
+      uniform float elapsed;
       void main() {
-        float fall = mix(15.,1.5,snow);
         vec3 p = position;
-        p.y = mod(p.y - elapsed * fall, 24.) - 12.;
-        p.x += sin(position.y + elapsed * .9) * snow * .55;
+        p.y = mod(p.y - elapsed * 1.5, 24.) - 12.;
+        p.x += sin(position.y + elapsed * .9) * .55;
         vec4 mv = modelViewMatrix * vec4(p,1.);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(mix(12.,28.,snow) / max(1.,-mv.z), 1., mix(3.,4.,snow));
+        gl_PointSize = clamp(28. / max(1.,-mv.z), 1., 4.);
       }`,
     fragmentShader: `
-      uniform float alpha;
       void main() {
         float a = 1. - smoothstep(.2,.5,length(gl_PointCoord - .5));
-        gl_FragColor = vec4(.82,.89,.93, alpha * a);
+        gl_FragColor = vec4(.82,.89,.93, .78 * a);
         #include <colorspace_fragment>
       }`,
   });
   readonly points: THREE.Points;
+  readonly rain: ReturnType<typeof rainStreaks>;
   constructor() {
     let seed = 1907;
     const sample = () =>
@@ -231,14 +293,17 @@ export class Precipitation {
     this.points = new THREE.Points(geometry, this.material);
     this.points.frustumCulled = false;
     this.points.visible = false;
+    this.rain = rainStreaks(sample);
   }
   set(weather: Weather, low: boolean) {
-    this.points.visible = weather === "rain" || weather === "snow";
-    this.material.uniforms.snow.value = Number(weather === "snow");
-    this.material.uniforms.alpha.value = weather === "snow" ? 0.78 : 0.34;
+    this.rain.visible = weather === "rain";
+    this.rain.geometry.instanceCount = low ? 1400 : 4200;
+    this.points.visible = weather === "snow";
     this.points.geometry.setDrawRange(0, low ? 360 : 1200);
   }
   update(camera: THREE.Camera, elapsed: number) {
+    if (this.rain.visible) this.rain.material.uniforms.elapsed.value = elapsed;
+    if (!this.points.visible) return;
     this.points.position.copy(camera.position);
     this.material.uniforms.elapsed.value = elapsed;
   }

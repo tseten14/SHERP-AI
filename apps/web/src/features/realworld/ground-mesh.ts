@@ -1,6 +1,8 @@
 import { surfaceAt, type SurfaceGrid } from "./terrain";
 import type { XY } from "./geo";
 
+export const roadLift = 0.075;
+
 export type Point3 = [number, number, number];
 
 export function pavedContact(

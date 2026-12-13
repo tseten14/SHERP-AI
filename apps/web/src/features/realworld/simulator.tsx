@@ -14,7 +14,7 @@ import {
   type Place,
 } from "@/components/navigation/routes";
 import { cellAt } from "./city-scenes";
-import { detailRadius, insideDetail } from "./detail-scene";
+import { detailRadii, detailRadius, insideDetail, isDetailRadius } from "./detail-scene";
 import { OfflinePack } from "./offline-pack";
 import { insidePack, type OfflineNetwork } from "./offline-network";
 import { avoidsPoint } from "./traffic-advisories";
@@ -87,6 +87,8 @@ export default function Simulator() {
     : query.get("scenes") === "local"
       ? "local"
       : "detail";
+  const requestedRadius = Number(query.get("radius"));
+  const savedRadius = isDetailRadius(requestedRadius) ? requestedRadius : detailRadius;
   const [boot, setBoot] = useState<SceneStart & { attempt: number }>(() => {
     const at = overlayLocation(query);
     return { location: at ? { at, name: "GeoData map coverage" } : start, radius: 2000, attempt: 0 };
@@ -97,25 +99,26 @@ export default function Simulator() {
         ? {
             ...boot,
             location: start,
-            radius:
-              prepared === "detail" ? detailRadius : prepared ? 1000 : 500,
+            radius: prepared === "detail" ? savedRadius : 1000,
           }
         : boot,
-    [offline, prepared, boot],
+    [offline, prepared, savedRadius, boot],
   );
   return (
     <SimulationDesk
-      key={boot.attempt + String(offline)}
+      key={`${boot.attempt}-${prepared}-${initial.radius}`}
       offline={offline}
       prepared={prepared}
       network={network}
-      changeMode={(nextOffline) => {
-        if (nextOffline === offline) return;
+      changeMode={(nextOffline, radius) => {
         const next = new URL(window.location.href);
         if (nextOffline) next.searchParams.set("driving", "offline");
         else next.searchParams.delete("driving");
         next.searchParams.delete("scenes");
-        setNetwork(undefined);
+        if (nextOffline && isDetailRadius(radius) && radius !== detailRadius)
+          next.searchParams.set("radius", String(radius));
+        else next.searchParams.delete("radius");
+        if (nextOffline !== offline) setNetwork(undefined);
         setBoot({ location: start, radius: detailRadius, attempt: 0 });
         window.history.replaceState(null, "", next);
       }}
@@ -243,7 +246,7 @@ function SimulationDesk({
   offline: boolean;
   prepared: "local" | "detail" | null;
   network?: OfflineNetwork;
-  changeMode: (offline: boolean) => void;
+  changeMode: (offline: boolean, radius: Radius) => void;
   changeNetwork: (network: OfflineNetwork) => void;
   initial: SceneStart;
   onRecover: (scene: SceneStart) => void;
@@ -299,7 +302,11 @@ function SimulationDesk({
   const [rigHeight, setRigHeight] = useState(4);
   const [rigAngle, setRigAngle] = useState(18);
   const [perception, setPerception] = useState(false);
-  const [population, setPopulation] = useState(defaultPopulation);
+  const [population, setPopulation] = useState(() =>
+    prepared === "detail" && !initial.attempt
+      ? { ...defaultPopulation, animation: "full" as const }
+      : defaultPopulation,
+  );
   const [labelsOn, setLabelsOn] = useState(true);
   const [object, setObject] = useState<SceneObject>();
   const [inspect, setInspect] = useState(false);
@@ -677,7 +684,7 @@ function SimulationDesk({
     setRouteNote("Checking for a route around a mapped obstruction…");
     const usable = (candidate: Journey) =>
       avoidsPoint(candidate.points, obstruction) &&
-      (prepared !== "detail" || candidate.points.every(insideDetail)) &&
+      (prepared !== "detail" || candidate.points.every((at) => insideDetail(at, world.radius))) &&
       (offline || unmappedRouteStart(candidate, world) === undefined);
     const install = (candidate: Journey) => {
       if (request.signal.aborted || driver !== engine.current ||
@@ -710,22 +717,22 @@ function SimulationDesk({
       if (!request.signal.aborted) setRouteNote("Detour unavailable. The original route is still selected.");
     });
   }, [trip, world, playing, paused, obstruction, leadStop, routes, offline, network, vehicleId, prepared]);
-  function selectMapSource(nextOffline: boolean) {
-    if (nextOffline === offline) return;
+  function selectMapSource(nextOffline: boolean, nextRadius = radius) {
+    if (nextOffline === offline && nextRadius === radius) return;
     // Stop the outgoing scene before the URL changes. React unmounts it later.
     ++sequence.current;
     worker.current?.terminate();
     worker.current = null;
     query.current?.abort();
     engine.current?.setActive(false);
-    changeMode(nextOffline);
+    changeMode(nextOffline, nextRadius);
   }
 
   function generate(p: Place, range = radius) {
     if (!worker.current) return;
     if (prepared === "detail" && p !== start) {
       setFault(
-        "Choose a route within the saved 2 km scene, or switch to Online.",
+        `Choose a route within the saved ${radiusLabel(radius)} scene, or switch to Online.`,
       );
       return;
     }
@@ -818,10 +825,10 @@ function SimulationDesk({
         const route = network.route(origin.at, to.at);
         if (
           prepared === "detail" &&
-          ![origin.at, to.at, ...route.points].every(insideDetail)
+          ![origin.at, to.at, ...route.points].every((at) => insideDetail(at, radius))
         )
           throw Error(
-            "This route leaves the saved 2 km scene. Choose a closer route or switch to Online.",
+            `This route leaves the saved ${radiusLabel(radius)} scene. Choose a closer route or switch to Online.`,
           );
         setRoutes([route]);
         setRouteNote(
@@ -1311,13 +1318,15 @@ function SimulationDesk({
           <label className="rw-select-row">
             Scene radius
             <select
-              disabled={Boolean(prepared)}
+              disabled={prepared === "local"}
               value={radius}
-              onChange={(e) =>
-                generate(location, Number(e.target.value) as Radius)
-              }
+              onChange={(e) => {
+                const next = Number(e.target.value) as Radius;
+                if (prepared === "detail") selectMapSource(true, next);
+                else generate(location, next);
+              }}
             >
-              {radii.map((r) => (
+              {(prepared === "detail" ? detailRadii : radii).map((r) => (
                 <option key={r} value={r}>
                   {radiusLabel(r)}
                 </option>
@@ -1568,7 +1577,7 @@ function SimulationDesk({
                     }
                   />{" "}
                   {key === "imagery"
-                    ? "2022 aerial imagery · central Ann Arbor"
+                    ? "2024 aerial imagery · central Ann Arbor"
                     : (streetLayers[key as StreetLayer] ?? key)}
                   {world && Object.hasOwn(streetLayers, key) && (
                     <small aria-hidden="true">
@@ -2040,11 +2049,11 @@ function SimulationDesk({
               . Weather, daylight, road users, signal timing and perception
               overlays are simulated.{" "}
               <a href="https://polyhaven.com/a/asphalt_04">Poly Haven asphalt</a>{" "}
-              (CC0). Central Ann Arbor imagery is a historical{" "}
-              <a href="https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer">
-                USDA NAIP 2022
+              (CC0). Central Ann Arbor imagery comes from{" "}
+              <a href="https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer">
+                USDA NAIP
               </a>{" "}
-              aerial photograph.
+              flights on October 2–3, 2024.
             </p>
             <p>
               Façades, sign designs and street markings are illustrative. Signs

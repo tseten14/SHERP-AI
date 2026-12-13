@@ -1,5 +1,6 @@
 import { archiveWorldFeatures } from "@/lib/map/archive-world";
 import { readCityArchive } from "@/lib/map/city-store";
+import { drivingArchive, hasDrivingUpdate } from "@/lib/map/driving-archive";
 import { bridgeReferencePoints } from "@/lib/map/bridge-inventory";
 import {
   annArbor,
@@ -9,12 +10,15 @@ import {
   type Radius,
 } from "@/features/realworld/geo";
 import { realWorldFeatures } from "@/lib/map/realworld-store";
-import { detailCenter, detailRadius } from "@/features/realworld/detail-scene";
+import {
+  detailCenter,
+  isDetailRadius,
+} from "@/features/realworld/detail-scene";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const params = new URL(request.url).searchParams;
+  const { searchParams: params, hostname } = new URL(request.url);
   const value = params.get("center")?.split(",");
   const center = value?.map(Number);
   const radius = Number(params.get("radius"));
@@ -31,7 +35,7 @@ export async function GET(request: Request) {
   const detailed = params.get("detail") === "1";
   if (
     detailed &&
-    (radius !== detailRadius ||
+    (!isDetailRadius(radius) ||
       center.some((part, index) => part !== detailCenter[index]))
   )
     return Response.json(
@@ -44,12 +48,32 @@ export async function GET(request: Request) {
       { status: 404 },
     );
   try {
-    if (params.get("offline") === "1") {
-      const result = archiveWorldFeatures(readCityArchive(), bounds, 22000);
-      return Response.json({
-        ...result,
-        features: [...result.features, ...bridgeReferencePoints(bounds)],
-      });
+    // Full-size preparation is local-only and restricted to the pack origin.
+    // Keep the regular world endpoint's feature budget for arbitrary queries.
+    const largeDetail = detailed && radius === 5000;
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+    if (largeDetail && !local)
+      return new Response(null, { status: 404 });
+    const saved = detailed && local && (largeDetail || hasDrivingUpdate);
+    if (saved || params.get("offline") === "1") {
+      const archive = saved ? await drivingArchive() : undefined;
+      const result = archiveWorldFeatures(
+        archive?.db ?? readCityArchive(),
+        bounds,
+        largeDetail ? 250_000 : saved ? 64_000 : 22_000,
+      );
+      return Response.json(
+        {
+          ...result,
+          offlineArchiveSha256: archive?.revision,
+          features: [...result.features, ...bridgeReferencePoints(bounds)],
+          sourceDates: {
+            ...result.sourceDates,
+            fhwa_nbi: "2025 annual inventory",
+          },
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     }
     const world = await realWorldFeatures(bounds, detailed ? 64000 : undefined);
     return Response.json(world, {

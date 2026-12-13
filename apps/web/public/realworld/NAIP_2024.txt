@@ -1,0 +1,36 @@
+Driving Simulation | Central Ann Arbor | USDA NAIP 2024
+Public-domain US federal imagery retrieved 2026-12-13.
+https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery
+https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer
+
+The USDA mosaic query for the overview envelope returned two primary scenes
+(Category=1, ST=MI, year_ts=2024). Source sampling is 60 cm. The rendered
+3D geometry, dated LiDAR and simulated lighting can differ from these photos.
+m_4208343_sw_17_060_20241002   2024-10-02
+m_4208342_se_17_060_20241003   2024-10-03
+
+To reproduce, verify the same scene names before requesting /exportImage
+from the service above. Its default mosaic changes with new acquisitions.
+Common parameters are bboxSR=4326, imageSR=4326, adjustAspectRatio=false,
+format=tiff, interpolation=RSP_BilinearInterpolation and f=image.
+File        bbox (west,south,east,north)     size        bandIds
+broad.tif   -83.767,42.260,-83.721,42.294    3072,3072   0,1,2
+nir.tif     -83.767,42.260,-83.721,42.294    3072,3072   3,0,1
+core.tif    -83.753,42.272,-83.733,42.285    3072,2688   0,1,2
+
+From the repository root run node data-pipeline/driving-aerial.mjs <folder>
+with GDAL's gdalinfo and sharp installed. The overview has about 1.24 m
+spacing and the downtown and campus export has 0.54 m spacing. Resampling
+does not increase native detail. The 2048-square ground material mask uses
+2024 infrared and red samples. In shadow or dense vegetation the previous
+ground-cover.webp contributes up to 55% as a LiDAR-informed prior. The mask
+estimates visual appearance only. No imagery service runs during playback.
+
+SHA-256
+707170e4fdb064acf73ea6e364e4fdf18586e93f9943d640fd5057305a82a392  broad.tif
+2cd4fa9df6306a3a1dbddedbc7cbc50aaf307032ed0ccf2d6bc67adb63b3a037  core.tif
+0f000313e3c2ff5bc45aa394d1657f8df49a605f4d342e1ec4ce102cd29d160b  nir.tif
+30b0d51e3471f5913ee991e031aa2bea93b22c43f54ff94f437cf3a9c736ae64  ann-arbor-naip-2024.webp
+a8fcf6015521cd5cfe6fde42cca7581846b650e48f9e13b6c6759af0edc63618  capture/naip-2024.webp
+fddba95eb50a3abfeed591688b65a408c1025e6899dd4377ba6407e29a37cd3c  ground-cover-2024.webp
+2ad6067867bfcae6c3f053adf475efae1c4c7f8d4543afed4c96e28886d36dd2  ground-cover.webp

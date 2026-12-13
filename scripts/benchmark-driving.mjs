@@ -4,6 +4,10 @@ import { join } from "node:path";
 
 const [out, ...modes] = process.argv.slice(2);
 const origin = process.env.PLATFORM_PROBE_ORIGIN || "http://127.0.0.1:3280";
+const radius = Number(process.env.OFFLINE_RADIUS || 2000);
+const weather = process.env.BENCH_WEATHER;
+const hour = process.env.BENCH_HOUR;
+if (![2000, 5000].includes(radius)) throw Error("Use OFFLINE_RADIUS=2000 or 5000");
 if (
   !out ||
   !modes.length ||
@@ -31,6 +35,10 @@ await mkdir(out, { recursive: true });
 const browser = await chromium.launch({
   headless: true,
   args: [
+    // Optional throughput test only. Normal runs keep the display's refresh cap.
+    ...(process.env.BENCH_UNCAPPED === "1"
+      ? ["--disable-frame-rate-limit", "--disable-gpu-vsync"]
+      : []),
     "--enable-gpu",
     "--use-gl=angle",
     "--use-angle=metal",
@@ -59,7 +67,18 @@ function install({ profile, replay }) {
           if (!engine?.clock?.advance || !engine.view?.renderer) continue;
           const clock = engine.clock,
             advance = clock.advance;
+          const view = engine.view, focus = view.focusPopulation;
+          view.focusPopulation = function (...args) {
+            const start = performance.now();
+            const result = focus.apply(this, args);
+            window.samples?.focusMs?.push(performance.now() - start);
+            return result;
+          };
           clock.advance = function (...args) {
+            // Use the animation timestamp supplied by the browser, before
+            // replay overrides the physics step. Render calls can occur at
+            // different points within a frame or a second time on resize.
+            window.samples?.frameMs?.push(args[0] * 1000);
             if (replay) {
               if (!window.samples) return 0;
               args[0] = 1 / 60;
@@ -130,6 +149,7 @@ function install({ profile, replay }) {
       const start = performance.now();
       const result = render.apply(this, arguments);
       const elapsed = performance.now() - start;
+      s.finalSize = [gl.drawingBufferWidth, gl.drawingBufferHeight];
       if (q) {
         gl.endQuery(timer.TIME_ELAPSED_EXT);
         pending.push({ q, target: s });
@@ -162,8 +182,15 @@ function summary(s) {
     low: +(1000 / avg(slow)).toFixed(2),
     meanMs: +avg(frames).toFixed(3),
     p95: p(frames, 0.95),
+    p99: p(frames, 0.99),
     max: p(frames, 1),
     hitches: frames.filter((t) => t > 33.5).length,
+    // 1.5 refresh intervals on the normal 60 Hz headless display.
+    animationGapsOver25ms: s.frameMs.length
+      ? s.frameMs.filter((t) => t > 25).length
+      : undefined,
+    maxAnimationMs: p(s.frameMs, 1),
+    maxFocusMs: p(s.focusMs, 1),
     renderMedian: p(s.rows.map((x) => x[1])),
     renderP95: p(
       s.rows.map((x) => x[1]),
@@ -186,7 +213,7 @@ async function measure(page, cdp, label, ms, action) {
     );
   const before = await cpu();
   await page.evaluate(
-    () => (window.samples = { rows: [], gpu: [], updates: [], route: [] }),
+    () => (window.samples = { rows: [], gpu: [], updates: [], route: [], frameMs: [], focusMs: [] }),
   );
   if (action) await action();
   else await page.waitForTimeout(ms);
@@ -194,6 +221,7 @@ async function measure(page, cdp, label, ms, action) {
   const s = await page.evaluate(() => {
     const result = window.samples;
     window.samples = null;
+    result.actorDetail = window.drive?.view.population?.animation;
     result.heap = performance.memory?.usedJSHeapSize;
     result.assets = performance
       .getEntriesByType("resource")
@@ -216,9 +244,16 @@ async function measure(page, cdp, label, ms, action) {
   }
   const result = {
     label,
+    weather,
+    hour: hour ? Number(hour) : undefined,
+    radius: label.startsWith("offline") ? radius : undefined,
+    speed: label.startsWith("offline") ? Number(process.env.SPEED || 1) : undefined,
+    actorDetail: s.actorDetail,
+    uncapped: process.env.BENCH_UNCAPPED === "1",
     retainedMiB: s.retained ? Math.round(s.retained / 1048576) : undefined,
     device: s.device,
     size: s.size,
+    finalSize: s.finalSize,
     ...summary(s),
     heapMiB: Math.round(s.heap / 1048576),
     mainBusy: +(
@@ -312,7 +347,11 @@ async function run(mode) {
   const world = mode === "world",
     offline = mode.startsWith("offline");
   const context = await browser.newContext({
-    viewport: { width: 1280, height: world ? 678 : 800 },
+    viewport: {
+      width: Number(process.env.BENCH_WIDTH || 1280),
+      height: Number(process.env.BENCH_HEIGHT || (world ? 678 : 800)),
+    },
+    deviceScaleFactor: Number(process.env.BENCH_DPR || 1),
     baseURL: origin,
   });
   try {
@@ -329,6 +368,24 @@ async function run(mode) {
     await cdp.send("Performance.enable");
     const errors = [];
     let recordingDrive = false;
+    if (offline && process.env.BENCH_LOCAL_ONLY === "1") {
+      // Apply before navigation so a missing scene cannot silently fetch
+      // live inventory, terrain, transit, routing or external textures.
+      await context.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin ||
+            /^\/api\/(map\/route|realworld\/(world|tiles|transit))/.test(url.pathname)) {
+          errors.push("Unexpected network request " + url.pathname);
+          return route.abort();
+        }
+        return route.continue();
+      });
+      page.on("response", (response) => {
+        const { pathname } = new URL(response.url());
+        if (response.status() >= 400 && /^\/(api\/)?realworld\//.test(pathname))
+          errors.push(response.status() + " " + pathname);
+      });
+    }
     page.on("request", (request) => {
       if (!recordingDrive) return;
       const { pathname } = new URL(request.url());
@@ -376,7 +433,7 @@ async function run(mode) {
           ? "/gaming-simulation/index.html?test&product=realworld&at=42.27467,-83.743153,180"
           : "/maps/realworld-simulation" +
               (offline
-                ? "?driving=offline"
+                ? "?driving=offline&radius=" + radius
                 : streets
                   ? "?view=" + i + "#" + i
                   : ""),
@@ -405,10 +462,25 @@ async function run(mode) {
         await page
           .locator("canvas.rw-world[data-ready=true]")
           .waitFor({ timeout: 90000 });
-        if (offline)
+        if (offline) {
           await page
             .locator("[data-prepared-ready=true]")
             .waitFor({ timeout: 120000 });
+          await expect(page.locator("canvas.rw-world")).toHaveAttribute(
+            "data-scene-radius", String(radius),
+          );
+          await expect(page.getByLabel("Rendering profile")).toHaveValue("Reality+");
+        }
+        if (weather)
+          await page.getByLabel("Weather", { exact: true }).selectOption(weather);
+        if (hour)
+          await page.getByLabel("Time of day", { exact: true }).fill(hour);
+        if (weather || hour)
+          await page.waitForFunction(({ weather, hour }) => {
+            const env = window.drive?.view.environment;
+            return env && (!weather || env.weather === weather) &&
+              (!hour || env.hour === Number(hour));
+          }, { weather, hour });
         await page
           .getByRole("button", { name: "Hide panel", exact: true })
           .click();

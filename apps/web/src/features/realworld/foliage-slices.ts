@@ -7,19 +7,18 @@ export function foliageSlices(detailed: boolean) {
     uvs: number[] = [],
     axes: number[] = [];
   for (let axis = 0; axis < 3; axis++) {
-    const slices = detailed ? [0, 1, 2, 3, 4, 5] : [6];
-    for (const slice of slices) {
-      const depth = slice === 6 ? 0 : (slice + 0.5) / 6 - 0.5;
+    function panel(slice: number, bottom: number, top: number, start: number, end: number) {
       for (const [u, v] of [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [1, 0],
-        [1, 1],
-        [0, 1],
+        [0, bottom],
+        [1, bottom],
+        [0, top],
+        [1, bottom],
+        [1, top],
+        [0, top],
       ]) {
         const x = u - 0.5,
-          y = v - 0.5;
+          y = v - 0.5,
+          depth = v === bottom ? start : end;
         positions.push(
           ...(axis === 0
             ? [x, y, depth]
@@ -30,6 +29,23 @@ export function foliageSlices(detailed: boolean) {
         uvs.push((slice + u) / 7, 1 - (axis + 1 - v) / 3);
         axes.push(axis);
       }
+    }
+    if (!detailed) {
+      panel(6, 0, 1, 0, 0);
+      continue;
+    }
+    // The photographed stem straddles two depth slices. Drawing both down
+    // to ground level splits it at oblique angles. Use the merged atlas
+    // column up to the first fork and join the two slices at its centre.
+    const fork = axis === 2 ? 0 : 0.32;
+    const baseDepth = axis === 0 ? -0.158 : -0.031;
+    const forkDepth = axis === 0 ? -0.12 : 0.005;
+    if (fork) panel(6, 0, fork, baseDepth, forkDepth);
+    for (let slice = 0; slice < 6; slice++) {
+      const depth = (slice + 0.5) / 6 - 0.5;
+      const stem = axis === 0 ? slice === 1 || slice === 2
+        : axis === 1 && (slice === 2 || slice === 3);
+      panel(slice, fork, 1, stem ? forkDepth : depth, depth);
     }
   }
   const geo = new THREE.BufferGeometry();

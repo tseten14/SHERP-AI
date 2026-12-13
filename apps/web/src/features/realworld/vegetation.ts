@@ -42,8 +42,12 @@ type Tree = {
   yaw: number;
   tint: THREE.Color;
   near: boolean;
+  // Static trunk position, yaw and surveyed dimensions survive camera motion.
+  matrix?: THREE.Matrix4;
+  leaf?: THREE.Color;
 };
 type Cell = { bounds: THREE.Box3; trees: Tree[] };
+type Block = { bounds: THREE.Box3; cells: Cell[] };
 
 function distantTree() {
   const crown = new THREE.OctahedronGeometry(1);
@@ -97,11 +101,10 @@ export class TreeLayer extends THREE.Group {
     z: number,
   ) => { height: number; diameter: number } | undefined;
   private readonly wind = { value: 0 };
-  private readonly cells = new Map<string, Cell>();
+  private readonly blocks: Block[] = [];
   readonly nearCanopies: THREE.InstancedMesh;
   readonly farCanopies: THREE.InstancedMesh;
   readonly trunks: THREE.InstancedMesh;
-  private readonly leafTint = new THREE.Color();
   private readonly transform = new THREE.Object3D();
   private readonly lastPosition = new THREE.Vector3(
     Infinity,
@@ -149,6 +152,7 @@ export class TreeLayer extends THREE.Group {
       this.add(mesh);
     }
     this.nearCanopies.castShadow = true;
+    const cells = new Map<string, Cell>();
     for (let i = 0; i < mapped.length; i++) {
       const [x, z, size] = mapped[i],
         y = floor(x, z);
@@ -158,10 +162,10 @@ export class TreeLayer extends THREE.Group {
           Math.imul(Math.round(at[1] * 100000), 3812015801)) >>>
         0;
       const key = Math.floor(x / 48) + "/" + Math.floor(z / 48);
-      let cell = this.cells.get(key);
+      let cell = cells.get(key);
       if (!cell) {
         cell = { bounds: new THREE.Box3(), trees: [] };
-        this.cells.set(key, cell);
+        cells.set(key, cell);
       }
       cell.bounds.expandByPoint(
         new THREE.Vector3(x - size * 0.8, y, z - size * 0.8),
@@ -183,6 +187,20 @@ export class TreeLayer extends THREE.Group {
         ),
       });
     }
+    // Reject whole neighborhoods before testing individual 48 m cells.
+    const blocks = new Map<string, Block>();
+    for (const cell of cells.values()) {
+      const { x, z } = cell.trees[0];
+      const key = Math.floor(x / 384) + "/" + Math.floor(z / 384);
+      let block = blocks.get(key);
+      if (!block) {
+        block = { bounds: new THREE.Box3(), cells: [] };
+        blocks.set(key, block);
+        this.blocks.push(block);
+      }
+      block.bounds.union(cell.bounds);
+      block.cells.push(cell);
+    }
   }
   configure(
     texture: THREE.Texture | null,
@@ -201,13 +219,22 @@ export class TreeLayer extends THREE.Group {
       ];
     this.reality = !!texture;
     this.texturedDistance = this.reality && texturedDistance;
+    if (surveyShape !== this.surveyShape) {
+      for (const block of this.blocks)
+        for (const cell of block.cells)
+          for (const tree of cell.trees) tree.matrix = undefined;
+    }
     this.surveyShape = surveyShape;
     const assets =
       this.reality && this.detailedLeaves ? this.detailedLeaves : this.original;
     this.nearCanopies.geometry = assets[0];
     this.nearCanopies.material = assets[2];
-    this.farCanopies.geometry = this.texturedDistance ? assets[1] : this.original[1];
-    this.farCanopies.material = this.texturedDistance ? assets[2] : this.original[2];
+    this.farCanopies.geometry = this.texturedDistance
+      ? assets[1]
+      : this.original[1];
+    this.farCanopies.material = this.texturedDistance
+      ? assets[2]
+      : this.original[2];
     Object.assign(this.nearCanopies, {
       customDepthMaterial: this.reality ? this.detailedLeaves?.[3] : undefined,
     });
@@ -257,60 +284,74 @@ export class TreeLayer extends THREE.Group {
     const limit = far * far,
       detail = near * near,
       retainedDetail = (near + 5) ** 2;
-    for (const cell of this.cells.values()) {
+    for (const block of this.blocks) {
       if (
-        !this.frustum.intersectsBox(cell.bounds) ||
-        cell.bounds.distanceToPoint(camera.position) > far
+        !this.frustum.intersectsBox(block.bounds) ||
+        block.bounds.distanceToPoint(camera.position) > far
       )
         continue;
-      for (const tree of cell.trees) {
-        const { x, y, z, size, yaw, tint } = tree;
-        const d =
-          (x - camera.position.x) ** 2 +
-          (z - camera.position.z) ** 2 +
-          (y + size * 0.7 - camera.position.y) ** 2;
-        if (d > limit) continue;
-        const t = this.transform;
-        t.rotation.y = yaw;
-        const detailed = d < (tree.near && near > 0 ? retainedDetail : detail);
-        tree.near = detailed;
-        const textured = this.reality && (detailed || this.texturedDistance);
-        if (detailed && !textured) {
-          t.position.set(x, y + size * 0.27, z);
-          t.scale.set(size * 0.2, size * 0.58, size * 0.2);
-          t.updateMatrix();
-          this.trunks.setMatrixAt(trunks++, t.matrix);
-        }
+      for (const cell of block.cells) {
+        if (
+          !this.frustum.intersectsBox(cell.bounds) ||
+          cell.bounds.distanceToPoint(camera.position) > far
+        )
+          continue;
+        for (const tree of cell.trees) {
+          const { x, y, z, size, yaw, tint } = tree;
+          const d =
+            (x - camera.position.x) ** 2 +
+            (z - camera.position.z) ** 2 +
+            (y + size * 0.7 - camera.position.y) ** 2;
+          if (d > limit) continue;
+          const detailed =
+            d < (tree.near && near > 0 ? retainedDetail : detail);
+          tree.near = detailed;
+          const textured = this.reality && (detailed || this.texturedDistance);
+          const mesh = detailed ? this.nearCanopies : this.farCanopies;
+          const ix = detailed ? close++ : distant++;
+          if (textured && tree.matrix && tree.leaf) {
+            mesh.setMatrixAt(ix, tree.matrix);
+            mesh.setColorAt(ix, tree.leaf);
+            continue;
+          }
+          const t = this.transform;
+          t.rotation.y = yaw;
+          if (detailed && !textured) {
+            t.position.set(x, y + size * 0.27, z);
+            t.scale.set(size * 0.2, size * 0.58, size * 0.2);
+            t.updateMatrix();
+            this.trunks.setMatrixAt(trunks++, t.matrix);
+          }
 
-        t.position.set(x, y + size * 0.69, z);
-        t.scale.set(size * 0.24, size * 0.37, size * 0.25);
-        if (textured) {
-          const surveyed = this.surveyShape?.(x, z);
-          const height = surveyed?.height ?? size;
-          const width = surveyed?.diameter
-            ? surveyed.diameter / 0.6
-            : size * 1.17;
-          t.position.y = y + height * 0.5;
-          t.scale.set(
-            width,
-            height / 0.94,
-            surveyed ? surveyed.diameter / 0.885 : width,
-          );
+          t.position.set(x, y + size * 0.69, z);
+          t.scale.set(size * 0.24, size * 0.37, size * 0.25);
+          if (textured) {
+            const surveyed = this.surveyShape?.(x, z);
+            const height = surveyed?.height ?? size;
+            const width = surveyed?.diameter
+              ? surveyed.diameter / 0.6
+              : size * 1.17;
+            t.position.y = y + height * 0.5;
+            t.scale.set(
+              width,
+              height / 0.94,
+              surveyed ? surveyed.diameter / 0.885 : width,
+            );
+          }
+          t.updateMatrix();
+          mesh.setMatrixAt(ix, t.matrix);
+          if (textured) {
+            // Photographed albedo is already dark foliage. A small per-tree tint
+            // preserves the variation without multiplying by the proxy's leaf colour.
+            tree.matrix = t.matrix.clone();
+            tree.leaf = new THREE.Color(
+              1.03 + tint.r * 1.9,
+              1.14 + tint.g * 1.65,
+              0.94 + tint.b * 1.4,
+            );
+            mesh.setColorAt(ix, tree.leaf);
+          } else mesh.setColorAt(ix, tint);
         }
-        t.updateMatrix();
-        const mesh = detailed ? this.nearCanopies : this.farCanopies;
-        const ix = detailed ? close++ : distant++;
-        mesh.setMatrixAt(ix, t.matrix);
-        if (textured) {
-          // Photographed albedo is already dark foliage. A small per-tree tint
-          // preserves the variation without multiplying by the proxy's leaf colour.
-          this.leafTint.setRGB(
-            1.03 + tint.r * 1.9,
-            1.14 + tint.g * 1.65,
-            0.94 + tint.b * 1.4,
-          );
-          mesh.setColorAt(ix, this.leafTint);
-        } else mesh.setColorAt(ix, tint);
       }
     }
     this.nearCanopies.count = close;

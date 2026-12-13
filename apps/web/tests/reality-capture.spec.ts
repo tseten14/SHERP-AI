@@ -195,7 +195,7 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
   await page.addInitScript(() =>
     localStorage.setItem("sherpai.realworld.graphics", "Low"),
   );
-  const asset = /\/realworld\/capture\/naip\.webp(?:\?|$)/;
+  const asset = /\/realworld\/capture\/naip-2024\.webp(?:\?|$)/;
   await page.route(asset, (r) => r.abort());
   await page.goto("/maps/realworld-simulation");
   // This campus window has registered imagery and point returns. Keep the
@@ -206,7 +206,7 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
   const quality = page.getByLabel("Rendering profile");
   await page.getByText("Layers & graphics", { exact: true }).click();
   await page
-    .getByRole("checkbox", { name: "2022 aerial imagery · central Ann Arbor" })
+    .getByRole("checkbox", { name: "2024 aerial imagery · central Ann Arbor" })
     .check();
   for (let attempt = 0; attempt < 3; attempt++) {
     await Promise.all([
