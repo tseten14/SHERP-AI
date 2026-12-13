@@ -1,3 +1,4 @@
+import RBush from "rbush";
 import { approachSpeed, heavy, predictConflict, stoppingDistance } from "./driving-decisions";
 import { approachScore, stopDwell, stopSetback } from "./route-junctions";
 import { edgeDeck, roadOffset } from "./driving-surface";
@@ -47,6 +48,7 @@ const playerReservation = -1;
 const crossingClearance = 3.2;
 
 type Edge = {
+  crosswalkSetback?: number;
   nearBuilding?: boolean;
   use?: StreetUse;
   lane?: Lane;
@@ -216,7 +218,7 @@ export class TrafficNetwork {
     if (!e.signal) return false;
     const aspect = signalAspect(this.elapsed, e.dx, e.dz);
     if (aspect !== "amber") return aspect === "red";
-    const gap = e.length - actor.along - this.halfLength(actor) - stopSetback;
+    const gap = e.length - actor.along - this.halfLength(actor) - (e.crosswalkSetback ?? stopSetback);
     return actor.speed < 0.1 ||
       gap >= stoppingDistance(actor.speed, (heavy(actor.model) ? 2.4 : 3.5) * this.traction);
   }
@@ -535,7 +537,37 @@ export class TrafficNetwork {
     for (const edges of this.outgoing.values()) edges.forEach(apply);
   }
 
+  /** A fixed four-metre setback can put a waiting car right across a
+   * crosswalk. Project near-side crossings onto the approaching lane once,
+   * including on older saved layouts that duplicate edge objects. */
+  private bindStopLines() {
+    const walks = this.edges.filter(e => e.crossing && e.level === 0).map(e => ({
+      e, minX: Math.min(e.a[0], e.b[0]), minY: Math.min(e.a[1], e.b[1]),
+      maxX: Math.max(e.a[0], e.b[0]), maxY: Math.max(e.a[1], e.b[1]),
+    }));
+    if (!walks.length) return;
+    const index = new RBush<(typeof walks)[number]>().load(walks);
+    const bind = (e: Edge) => {
+      if (!e.drive || !e.signal || e.level !== 0 || e.crosswalkSetback) return;
+      const x = e.b[0] - e.dz * e.offset, z = e.b[1] + e.dx * e.offset;
+      for (const { e: w } of index.search({ minX: x - 12, minY: z - 12, maxX: x + 12, maxY: z + 12 })) {
+        const cross = e.dx * w.dz - e.dz * w.dx;
+        if (Math.abs(cross) < 0.55) continue;
+        const dx = x - w.a[0], dz = z - w.a[1];
+        const along = (dx * w.dz - dz * w.dx) / cross;
+        const across = (e.dx * dz - e.dz * dx) / cross;
+        if (along <= 0 || along > 12 || across < 0 || across > w.length) continue;
+        const width = this.footwayWidths.get(w.source) ?? 2.6;
+        const offset = along + 0.3 + width / (2 * Math.abs(cross));
+        if (offset > (e.crosswalkSetback ?? stopSetback)) e.crosswalkSetback = offset;
+      }
+    };
+    this.edges.forEach(bind);
+    for (const group of this.outgoing.values()) group.forEach(bind);
+  }
+
   private indexJunctionApproaches(degrees: ReadonlyMap<string, ReadonlySet<string>>) {
+    this.bindStopLines();
     for (const node of this.junctions)
       if (degrees.get(node)?.size === 3) this.unsignalizedTJunctions.add(node);
     for (const edge of this.edges) {
@@ -1987,7 +2019,7 @@ export class TrafficNetwork {
       const remaining = e.length - a.along;
       if (
         e.stop &&
-        remaining <= this.halfLength(a) + (this.junctions.has(e.to) ? stopSetback : 1) + 0.35 &&
+        remaining <= this.halfLength(a) + (e.crosswalkSetback ?? (this.junctions.has(e.to) ? stopSetback : 1)) + 0.35 &&
         a.speed < 0.25
       ) {
         a.stopSeconds = (a.stopSeconds ?? 0) + dt;
@@ -2088,7 +2120,8 @@ export class TrafficNetwork {
         if (stop || occupied || (remaining > half + 0.25 && (red || yielding))) {
           // Leave room for the tail of a vehicle turning across this approach.
           const crossesTraffic = yielding || (red && this.junctions.has(e.to));
-          const setback = crossesTraffic || (stop && this.junctions.has(e.to)) ? stopSetback : 1;
+          const setback = e.crosswalkSetback ??
+            (crossesTraffic || (stop && this.junctions.has(e.to)) ? stopSetback : 1);
           clearance = Math.min(clearance, remaining - half - setback);
         }
         if (waitingLeftTurns?.has(actor) && !(reservation?.id === actor.id && reservation.crossing))
@@ -2116,7 +2149,8 @@ export class TrafficNetwork {
         }
         if (
           connector &&
-          this.isShortJunctionApproach(connector) &&
+          (this.isShortJunctionApproach(connector) ||
+            (connector.crosswalkSetback && connector.length < half + connector.crosswalkSetback)) &&
           e.dx * connector.dx + e.dz * connector.dz > 0.9
         ) {
           // The stop buffer can extend beyond the last mapped segment. Queue
@@ -2129,7 +2163,7 @@ export class TrafficNetwork {
           if (reserved || downstreamRed)
             clearance = Math.min(
               clearance,
-              remaining + connector.length - half - 4,
+              remaining + connector.length - half - (connector.crosswalkSetback ?? stopSetback),
             );
         }
       }
