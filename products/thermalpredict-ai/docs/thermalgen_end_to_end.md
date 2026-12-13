@@ -1,6 +1,6 @@
-# Running `backend/ml/thermalgen_end_to_end.ipynb`
+# Running the ThermalGen end-to-end notebook
 
-The notebook lives at **`backend/ml/thermalgen_end_to_end.ipynb`**. It is a **full competition-style pipeline** (manifests, CV folds, ThermalGen backbone + conditioning, losses, optional test predictions) plus **Section 12** (SiT flow-matching fine-tune + `save_pretrained` to `backend/ml/checkpoints/thermalgen_finetuned` for the FastAPI backend). It expects data and JSON files at the **repository root** (`ROOT` auto-detected).
+The notebook covers manifests, cross-validation folds, the ThermalGen backbone and conditioning, losses, and optional test predictions. Section 12 fine-tunes SiT with flow matching and saves the checkpoint to `backend/ml/checkpoints/thermalgen_finetuned` for the FastAPI backend. The notebook detects the ThermalPredict product root and expects the input data and JSON files there. [Notebook](../backend/ml/ThermalGen/thermalgen_end_to_end.ipynb)
 
 Training **`CFG`** lists **`backend/Dataset/RGB`** and **`.../Thermal`** first, with fallbacks to `backend/ml/data/Train_2 2/Data/` and legacy `ML/data/` paths.
 
@@ -36,7 +36,7 @@ Replace with your real competition JSON when available.
 
 ## 3. Python environment
 
-Use the same stack as `backend/ml/ThermalGen` (PyTorch, diffusers, timm, etc.). From the repo root (one venv is enough):
+Use the same Python environment as `backend/ml/ThermalGen`. Run these commands from `products/thermalpredict-ai`.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -58,11 +58,12 @@ The checked-in notebook may use **short-run** settings in `CFG` (e.g. `MAX_TRAIN
 
 ## 6. Execute
 
-From repo root:
+From `products/thermalpredict-ai`, execute the notebook and save a separate copy.
 
 ```bash
-jupyter nbconvert --to notebook --execute backend/ml/thermalgen_end_to_end.ipynb \
-  --output backend/ml/thermalgen_end_to_end_executed.ipynb \
+jupyter nbconvert --to notebook --execute backend/ml/ThermalGen/thermalgen_end_to_end.ipynb \
+  --output thermalgen_end_to_end_executed.ipynb \
+  --output-dir backend/ml \
   --ExecutePreprocessor.timeout=7200
 ```
 

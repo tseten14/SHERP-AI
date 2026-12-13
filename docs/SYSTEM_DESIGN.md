@@ -1,6 +1,6 @@
 # SherpAI developer guide
 
-SherpAI is an npm monorepo with a Next.js host, native map, simulation, Real Estate and Mapping workspaces, and six companion apps. This guide covers local setup, ownership, request flow, and release checks. Start with the [user guide](/settings/user-guide) for the workspace workflows.
+SherpAI is an npm monorepo with a Next.js host, native map, simulation, Real Estate and Mapping workspaces, and six companion apps. This guide covers local setup, ownership, request flow, and release checks. The user guide describes each workspace. [User guide](USER_GUIDE.md)
 
 ## Local setup
 

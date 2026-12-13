@@ -9,12 +9,12 @@ Full-stack project for **RGB → thermal** drone imagery: **React** demo site, *
 | **`frontend/`** | Vite + React app: landing, **live demo**, dataset explorer, architecture, results, **API docs** page, documentation. |
 | **`backend/`** | **FastAPI**: `POST /api/predict` runs ThermalGen; optional reference thermal for **PSNR / SSIM / LPIPS**; **`GET /api/health`**. |
 | **`backend/ml/ThermalGen/`** | Model code (`thermalgen_demo`), configs, SiT + flow transport (from [ThermalGen](https://github.com/arplaboratory/ThermalGen)). |
-| **`backend/ml/thermalgen_end_to_end.ipynb`** | **Main** workflow: competition pipeline (Sections 1–11) + **Section 12** (API-aligned SiT fine-tune, `save_pretrained` to `backend/ml/checkpoints/thermalgen_finetuned`). |
+| **`backend/ml/ThermalGen/thermalgen_end_to_end.ipynb`** | Sections 1–11 cover the competition pipeline. Section 12 fine-tunes SiT and exports the model to `backend/ml/checkpoints/thermalgen_finetuned` for the API. |
 | **`backend/Dataset/`** | Primary paired **RGB** / **Thermal** training data. Fallbacks: `backend/ml/data/Train_2 2/Data/`, repo-root `Train_2 2/`. |
 
 Longer technical detail: **[DOCUMENTATION.md](DOCUMENTATION.md)**.
 
-**End-to-end notebook:** [`backend/ml/thermalgen_end_to_end.ipynb`](backend/ml/thermalgen_end_to_end.ipynb) — see **[docs/thermalgen_end_to_end.md](docs/thermalgen_end_to_end.md)** for data setup, JSON generation, and execution.
+The end-to-end notebook and its guide cover data setup, JSON generation, and execution. [Notebook](backend/ml/ThermalGen/thermalgen_end_to_end.ipynb) · [Setup and execution](docs/thermalgen_end_to_end.md)
 
 ## Prerequisites
 

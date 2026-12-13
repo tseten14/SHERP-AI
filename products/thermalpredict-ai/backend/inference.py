@@ -1,6 +1,7 @@
 """ThermalGen inference for the FastAPI demo.
 
-Aligned with **backend/ml/thermalgen_end_to_end.ipynb** preprocessing/postprocessing.
+Uses the preprocessing and postprocessing from
+``backend/ml/ThermalGen/thermalgen_end_to_end.ipynb``.
 Supports both:
 1) Hugging Face ``save_pretrained`` folders (``thermalgen_finetuned`` style), and
 2) Notebook fold checkpoints (``backend/ml/checkpoints/fold_*_best*.pt`` + optional ``refiner_fold_*.pt``).
