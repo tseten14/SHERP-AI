@@ -115,6 +115,7 @@ type Agent = {
   laneGoal?: number;
   laneOffset?: number;
   laneEntrance?: XY;
+  forkEntrance?: XY;
   walkDetour?: number;
   nextLaneCheck?: number;
   indicator?: number;
@@ -1294,6 +1295,25 @@ export class TrafficNetwork {
     return overlaps(ego) || (!!ego.trailer && overlaps(ego.trailer));
   }
 
+  // At a lane drop onto an exit ramp the lane ribbons stay separate.
+  // Only infer an exit lane when both branches account for every lane.
+  private motorwaySplit(e: Edge) {
+    if (e.kind !== "motorway" || !e.lane || e.lane.count < 2 || e.turns) return;
+    const branches = this.outgoing.get(e.to);
+    if (branches?.length !== 2) return;
+    const [a, b] = branches;
+    const through = a.kind === "motorway" ? a : b;
+    const ramp = through === a ? b : a;
+    if (through.kind !== "motorway" || ramp.kind !== "motorway_link" ||
+        !through.lane || !ramp.lane || ramp.lane.count !== 1 ||
+        through.lane.count + 1 !== e.lane.count ||
+        e.dx * through.dx + e.dz * through.dz < 0.94 ||
+        e.dx * ramp.dx + e.dz * ramp.dz < 0.75) return;
+    const bend = through.dx * ramp.dz - through.dz * ramp.dx;
+    if (Math.abs(bend) < 0.01) return;
+    return { through, ramp, exitIndex: bend > 0 ? 0 : e.lane.count - 1 };
+  }
+
   private nextConnection(actor: Agent): Edge | undefined {
     const e = actor.edge;
     const adjacent = (this.outgoing.get(e.to) ?? []).filter(
@@ -1328,6 +1348,12 @@ export class TrafficNetwork {
     }
     if (actor.model === "semi" && choices.some((next) => next.priority >= 2))
       choices = choices.filter((next) => next.priority >= 2);
+    const split = this.motorwaySplit(e);
+    if (split) {
+      const lane = Math.round(actor.laneIndex ?? 0);
+      const preferred = lane === split.exitIndex ? split.ramp : split.through;
+      if (choices.includes(preferred)) return preferred;
+    }
     return choices[
       (actor.id + Math.floor(actor.distance / 70)) % choices.length
     ];
@@ -1576,8 +1602,21 @@ export class TrafficNetwork {
       const onward = actor.planned?.from === e ? actor.planned.to : undefined;
       // Keep the selected approach and exit on their own lane ribbons. A
       // turning vehicle only crosses an opposing lane after it enters the junction.
-      const exit = onward ? this.junctionLaneJoint(e, onward) : undefined;
+      const exit: XY | undefined = this.motorwaySplit(e)
+        ? [-e.dz, e.dx]
+        : onward ? this.junctionLaneJoint(e, onward) : undefined;
       positionInLane(actor, actor.laneEntrance, exit);
+      if (actor.forkEntrance) {
+        // Blend from the actual approach lane, even for a single-lane ramp
+        // whose nominal offset is zero. Retain collision checks at each step.
+        const span = Math.min(24, e.length * 0.5);
+        if (actor.along < span) {
+          const t = actor.along / span;
+          const w = 1 - t * t * (3 - 2 * t);
+          actor.x += w * (e.a[0] + e.dx * actor.along + actor.forkEntrance[0] - actor.x);
+          actor.z += w * (e.a[1] + e.dz * actor.along + actor.forkEntrance[1] - actor.z);
+        }
+      }
       return;
     }
     // Opposing walkers converge at mapped crossing and path junctions.
@@ -2128,6 +2167,7 @@ export class TrafficNetwork {
             laneIndex: actor.laneIndex,
             laneOffset: actor.laneOffset,
             laneEntrance: actor.laneEntrance,
+            forkEntrance: actor.forkEntrance,
             indicator: actor.indicator,
             planned: actor.planned,
             stopServed: actor.stopServed,
@@ -2189,7 +2229,16 @@ export class TrafficNetwork {
         actor.along -= e.length;
         actor.edge = next;
         actor.laneEntrance = this.junctionLaneJoint(e, next);
-        if (e.drive && next.lane && e.source !== next.source) {
+        const split = this.motorwaySplit(e);
+        actor.forkEntrance = undefined;
+        if (split) {
+          const offset = actor.laneOffset ?? e.offset;
+          actor.forkEntrance = [-e.dz * offset, e.dx * offset];
+          const lane = Math.round(actor.laneIndex ?? 0);
+          actor.laneIndex = actor.laneGoal = next === split.ramp
+            ? 0
+            : Math.max(0, lane - (split.exitIndex === 0 ? 1 : 0));
+        } else if (e.drive && next.lane && e.source !== next.source) {
           const bend = e.dx * next.dz - e.dz * next.dx;
           // Enter a cross street in the lane nearest the turn. Crossing
           // several receiving lanes during the turn can pin opposing traffic.

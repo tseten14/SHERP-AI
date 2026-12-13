@@ -598,6 +598,42 @@ test("opposing pickups keep their lanes across unavailable service turns", () =>
   expect(west.x).toBeLessThanOrEqual(0);
 });
 
+test("parallel lanes remain separate at the I-94 exit near State Street", () => {
+  // Rounded local geometry at the split. The outer lane becomes the ramp.
+  for (const start of [4, 8, 15]) {
+    const network = new TrafficNetwork([
+      { id: "approach", kind: "motorway", drive: true, oneway: 1, lanes: 3, width: 10.5, points: [[-39, -4.5], [0, 0]] },
+      { id: "main", kind: "motorway", drive: true, oneway: 1, lanes: 2, width: 7, points: [[0, 0], [63, 4]] },
+      { id: "ramp", kind: "motorway_link", drive: true, oneway: 1, lanes: 1, width: 4, points: [[0, 0], [55, 10.75]] },
+    ], []);
+    network.setDensity(1);
+    const edge = network.edges.find((e) => e.source === "approach")!;
+    const cars = [0, 1, 2].map((laneIndex) => {
+      const laneOffset = 3.2 * (1 - laneIndex);
+      return {
+        ...network.actors[0], id: laneIndex + 1, model: "sedan" as const, edge,
+        x: -edge.dx * start - edge.dz * laneOffset,
+        z: -edge.dz * start + edge.dx * laneOffset,
+        yaw: Math.atan2(edge.dx, -edge.dz), along: edge.length - start,
+        speed: 0, parked: false, stall: false,
+        laneOffset, laneIndex, laneGoal: laneIndex,
+      };
+    });
+    network.actors.splice(0, network.actors.length, ...cars);
+    let clearance = Infinity;
+    for (let i = 0; i < 1200 && cars.some((car) => car.x < 15); i++) {
+      network.step(1 / 60);
+      const bodies = cars.map(({ x, z, yaw }) => ({ x, z, yaw, radius: 0.91, halfSegment: 1.365, deck: 0 }));
+      for (let j = 0; j < bodies.length; j++)
+        for (let k = 0; k < j; k++)
+          clearance = Math.min(clearance, bodySeparation(bodies[j], bodies[k]));
+    }
+    expect(clearance).toBeGreaterThan(0);
+    expect(cars.map((car) => car.edge.source)).toEqual(["ramp", "main", "main"]);
+    for (const car of cars) expect(car.x).toBeGreaterThanOrEqual(15);
+  }
+});
+
 test("a vehicle can yield backward without crossing the contact margin", () => {
   const network = new TrafficNetwork([
     { id: "east", drive: true, lanes: 1, oneway: 1, points: [[-100, 0], [100, 0]] },
