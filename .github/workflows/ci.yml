@@ -40,8 +40,13 @@ jobs:
             echo "SHERPAI_ACCOUNTS_DB=$RUNNER_TEMP/accounts.sqlite"
           } >> "$GITHUB_ENV"
       - run: npm run lint --workspace=@sherpai/web -- --max-warnings=0
-      - run: node --test apps/web/src/lib/*.test.mjs scripts/local-mongo.test.mjs
+      - run: node --test apps/web/src/lib/*.test.mjs scripts/*.test.mjs
       - run: npm run typecheck
       - run: npm run build
+      - name: Verify unconfigured accounts and archive compatibility
+        if: matrix.shard == 1
+        run: |
+          node --test scripts/check-account-outage.mjs
+          node apps/web/scripts/legacy-crossings.mjs --check
       # Keep one software renderer per runner while distributing the full suite.
       - run: npm run test:e2e --workspace=@sherpai/web -- --workers=1 --retries=1 --shard=${{ matrix.shard }}/3

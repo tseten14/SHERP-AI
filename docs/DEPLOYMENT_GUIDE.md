@@ -84,3 +84,25 @@ For a production-mode local check, run `npm run build` and `npm run start --work
 Provision a separate database runtime login, keep both Python services private to the gateway, and use HTTPS for non-loopback upstream URLs. Apply the database migration and install the licensed checkpoint before enabling the gateway. Provide a durable account store before opening registration. Confirm the deployment has the managed origin, both service URLs and the corresponding mapping token in server-side settings.
 
 Verify login and session persistence across requests before exercising the signed-in GeoData and MapDiff health endpoints. In staging, run a known ingest-to-review workflow with a disposable dataset. Match the deployed commit to the release SHA and record the health and workflow results separately from the frontend build status.
+
+### Run the readiness check
+
+Run the configuration check in the web process environment, or inject the same settings through the deployment's approved secret store.
+
+```sh
+node scripts/check-deployment.mjs
+```
+
+The default command checks the managed HTTPS origin, account secret and configured account store location separately from both private mapping service URLs and the shared service token. It reports variable names and validation results. It sends no network requests. A present setting confirms its shape or presence. Verify storage durability, account provisioning, proxy settings and database grants in the deployment environment.
+
+Run the live check from an authorized network. Set `SHERPAI_CHECK_ORIGIN` to the trusted deployment's exact HTTPS origin. Supply the value of an existing `sherpai_gate` cookie from that origin as `SHERPAI_CHECK_SESSION` through your approved secret mechanism. Keep the session value out of command arguments, shell history and logs. Unset it when finished.
+
+```sh
+node scripts/check-deployment.mjs --live
+```
+
+The live check reports the sign-in page, GeoData and MapDiff independently. Without a session secret the account pages display an availability notice and preserve the requested return path. The check reports `accounts_unavailable` for this state, even when HTTP returns 200. A reachable form alone cannot confirm a working login. With no session supplied it reports the sign-in page and marks mapping checks as skipped. With a session, it first checks that each health endpoint denies anonymous access, then sends the cookie to those paths on the same origin. It uses GET requests, stops on redirects and reports status codes and known failure categories without echoing response bodies. The private service token stays behind the gateway.
+
+GeoData readiness verifies the PostGIS schema and PySpark version reported by the health endpoint. MapDiff readiness verifies the configured model artifact reported by its health endpoint. Run the staged import and comparison workflow separately to verify cross-service permissions, durable state and job execution. Verify the deployed commit using your hosting platform's release record.
+
+Both modes exit 0 when all requested readiness checks pass, 1 when a check fails or is skipped, and 2 for invalid command usage. To test the CLI against local fixtures, run `node --test scripts/check-deployment.test.mjs`.
