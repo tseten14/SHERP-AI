@@ -41,3 +41,20 @@ test("clears the destination preview for invalid and empty coordinates", () => {
   fireEvent.change(longitude, { target: { value: "0" } });
   expect(onDestinationPreviewChange).toHaveBeenLastCalledWith([40.758, 0]);
 });
+
+test("previews presets and committed valid edits without running an analysis", () => {
+  const onSubmit = vi.fn();
+  const onOriginPreviewChange = vi.fn();
+  render(<CoordinateInput mode="radius" isLoading={false} onModeChange={() => {}}
+    onSubmit={onSubmit} onOriginPreviewChange={onOriginPreviewChange} />);
+  fireEvent.click(screen.getByRole("button", { name: "Chicago" }));
+  expect(onOriginPreviewChange).toHaveBeenCalledExactlyOnceWith(41.8781, -87.6298, 0.1);
+  const latitude = screen.getByRole("spinbutton", { name: "Latitude" });
+  fireEvent.change(latitude, { target: { value: "" } });
+  fireEvent.blur(latitude);
+  fireEvent.change(latitude, { target: { value: "41.25" } });
+  expect(onOriginPreviewChange).toHaveBeenCalledTimes(1);
+  fireEvent.blur(latitude);
+  expect(onOriginPreviewChange).toHaveBeenLastCalledWith(41.25, -87.6298, 0.1);
+  expect(onSubmit).not.toHaveBeenCalled();
+});

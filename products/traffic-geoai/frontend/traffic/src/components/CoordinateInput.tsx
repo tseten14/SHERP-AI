@@ -16,6 +16,7 @@ interface CoordinateInputProps {
   mode: 'radius' | 'route';
   onModeChange: (mode: 'radius' | 'route') => void;
   /** Updates the map preview as the destination fields change. */
+  onOriginPreviewChange?: (lat: number, lon: number, radius?: number) => void;
   onDestinationPreviewChange?: (destination: [number, number] | null) => void;
 }
 
@@ -32,6 +33,7 @@ export function CoordinateInput({
   initialRadius = 0.1,
   mode,
   onModeChange,
+  onOriginPreviewChange,
   onDestinationPreviewChange,
 }: CoordinateInputProps) {
   const formatRadiusMi = (r: number) =>
@@ -44,6 +46,14 @@ export function CoordinateInput({
   const [destLon, setDestLon] = useState('-73.9855');
   
   const [radius, setRadius] = useState(initialRadius);
+  const [locationError, setLocationError] = useState("");
+
+  // Commit valid edits on blur so the map stays still during partial input.
+  const previewOrigin = (nextLat: number, nextLon: number, nextRadius = radius) => {
+    if (!validCoordinates(nextLat, nextLon)) return;
+    if (nextLat === initialLat && nextLon === initialLon && nextRadius === initialRadius) return;
+    onOriginPreviewChange?.(nextLat, nextLon, mode === 'radius' ? nextRadius : undefined);
+  };
 
   // Sync with parent when center changes (e.g. from map click)
   useEffect(() => {
@@ -80,21 +90,24 @@ export function CoordinateInput({
   };
 
   const handleGetCurrentLocation = (target: 'origin' | 'destination' = 'origin') => {
-    if ('geolocation' in navigator) {
+    setLocationError("");
+    if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           if (target === 'origin') {
             setLat(position.coords.latitude.toFixed(6));
             setLon(position.coords.longitude.toFixed(6));
+            previewOrigin(Number(position.coords.latitude.toFixed(6)), Number(position.coords.longitude.toFixed(6)));
           } else {
             setDestLat(position.coords.latitude.toFixed(6));
             setDestLon(position.coords.longitude.toFixed(6));
           }
         },
-        (error) => {
-          console.error('Error getting location:', error);
-        }
+        () => setLocationError("Location unavailable. Enter coordinates or select a point on the map."),
+        { timeout: 10000 }
       );
+    } else {
+      setLocationError("Location unavailable. Enter coordinates or select a point on the map.");
     }
   };
 
@@ -136,7 +149,9 @@ export function CoordinateInput({
         </button>
       </div>
 
+      {locationError && <p role="alert" className="text-sm text-destructive">{locationError}</p>}
       <form onSubmit={handleSubmit} className="space-y-4">
+        <fieldset disabled={isLoading} className="min-w-0 space-y-4">
         
         {/* Origin Inputs */}
         <div className="space-y-3">
@@ -148,7 +163,8 @@ export function CoordinateInput({
               <Label htmlFor="latitude" className="text-xs">Latitude</Label>
               <Input
                 id="latitude" type="number" step="any" min={-90} max={90} required
-                value={lat} onChange={(e) => setLat(e.target.value)}
+                value={lat} onBlur={() => previewOrigin(parseFloat(lat), parseFloat(lon))}
+                onChange={(e) => setLat(e.target.value)}
                 placeholder="40.7128"
                 className="font-mono text-sm bg-secondary/50 border-border/60 h-10"
               />
@@ -157,7 +173,8 @@ export function CoordinateInput({
               <Label htmlFor="longitude" className="text-xs">Longitude</Label>
               <Input
                 id="longitude" type="number" step="any" min={-180} max={180} required
-                value={lon} onChange={(e) => setLon(e.target.value)}
+                value={lon} onBlur={() => previewOrigin(parseFloat(lat), parseFloat(lon))}
+                onChange={(e) => setLon(e.target.value)}
                 placeholder="-74.006"
                 className="font-mono text-sm bg-secondary/50 border-border/60 h-10"
               />
@@ -190,6 +207,8 @@ export function CoordinateInput({
                 aria-valuetext={`${formatRadiusMi(radius)} miles`}
                 value={[radius]}
                 onValueChange={(value) => setRadius(value[0])}
+                disabled={isLoading}
+                onValueCommit={([next]) => previewOrigin(parseFloat(lat), parseFloat(lon), next)}
                 min={0.1} max={1} step={0.1} className="py-2"
               />
               <div className="flex justify-between text-xs text-muted-foreground font-light">
@@ -253,7 +272,12 @@ export function CoordinateInput({
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   key={loc.name} type="button" 
-                  onClick={() => { setLat(loc.lat.toString()); setLon(loc.lon.toString()); }}
+                  onClick={() => {
+                    setLocationError("");
+                    setLat(loc.lat.toString());
+                    setLon(loc.lon.toString());
+                    previewOrigin(loc.lat, loc.lon);
+                  }}
                   className="text-xs h-8 font-medium px-3 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 transition-colors"
                 >
                   {loc.name}
@@ -285,6 +309,7 @@ export function CoordinateInput({
             )}
           </Button>
         </motion.div>
+        </fieldset>
       </form>
     </motion.div>
   );

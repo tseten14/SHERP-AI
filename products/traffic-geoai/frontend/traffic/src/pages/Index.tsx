@@ -189,9 +189,10 @@ export default function Index() {
     }
   }, []);
 
-  const handleMapClick = useCallback((lat: number, lon: number) => {
+  const handleMapClick = useCallback((lat: number, lon: number, previewRadius?: number) => {
     if (isLoading) return;
     setCenter([lat, lon]);
+    if (previewRadius != null) setRadius(previewRadius);
     // Invalidate prior results so the radius circle cannot drift away from where POIs were computed.
     setAnalysis(null);
     setMetadata(null);
@@ -249,6 +250,7 @@ export default function Index() {
               initialRadius={radius}
               mode={formMode}
               onModeChange={handleFormModeChange}
+              onOriginPreviewChange={handleMapClick}
               onDestinationPreviewChange={setRouteDestPreview}
             />
 
