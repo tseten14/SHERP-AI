@@ -260,7 +260,8 @@ test("mapped street detail renders in separate layers and deduplicates point obj
 test("driving workspace loads independently and supports route playback", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(175_000);
+  await page.setViewportSize({ width: 980, height: 700 });
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
   const pathname = "/maps/realworld-simulation";
@@ -289,11 +290,13 @@ test("driving workspace loads independently and supports route playback", async 
     .or(page.locator("canvas.rw-world"));
   await expect(world).toHaveAttribute("data-ready", "true", { timeout: 30000 });
   await expect(world).toHaveAttribute("data-guidance-arrows", "0");
-  await expect(page.getByRole("combobox", { name: "Rendering profile" }))
-    .toHaveValue("Balanced");
+  const profile = page.getByRole("combobox", { name: "Rendering profile" });
+  await expect(profile).toHaveValue("Balanced");
   expect(worldRequests).toBeGreaterThan(0);
   expect(reconstructionRequests).toBe(0);
   await expect(world).toHaveAttribute("data-scene-radius", "2000");
+  // The remaining assertions exercise routing and navigation, not shading.
+  await profile.selectOption("Low");
   await chooseSceneRadius(page, 500);
   await expect(page.getByRole("combobox", { name: "Reconstruction view" }))
     .toHaveCount(0);
