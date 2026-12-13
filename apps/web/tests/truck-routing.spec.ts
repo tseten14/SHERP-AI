@@ -51,6 +51,31 @@ function providerTrip(points: Coord[], travelType = "truck") {
   };
 }
 
+test("a road closure preserves truck costing and rejects invalid exclusions before routing", async () => {
+  const original = globalThis.fetch;
+  const calls: unknown[] = [];
+  const url = `http://localhost/api/map/route?from=${origin}&to=${destination}&vehicle=truck`;
+  try {
+    globalThis.fetch = async (input) => {
+      calls.push(JSON.parse(new URL(input as URL).searchParams.get("json")!));
+      return Response.json(providerTrip([origin, destination]));
+    };
+    for (const avoid of ["", "0,0", "-83.74,", "-83.74,42.27&mode=bicycle"]) {
+      expect((await GET(new Request(`${url}&avoid=${avoid}`))).status).toBe(400);
+    }
+    expect(calls).toHaveLength(0);
+    expect((await GET(new Request(`${url}&avoid=-83.74,42.27`))).status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      costing: "truck",
+      costing_options: { truck: { height: loadedSemitrailer.height, axle_count: 5 } },
+      exclude_locations: [{ lon: -83.74, lat: 42.27 }],
+    });
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test("truck routing sends loaded semitrailer limits and only returns nearby truck routes", async () => {
   const fetchOriginal = globalThis.fetch;
   const calls: Record<string, unknown>[] = [];
