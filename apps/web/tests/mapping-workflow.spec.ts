@@ -85,10 +85,11 @@ test.describe("mapping services and review", () => {
     const upload = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
-        new URL(response.url()).pathname === `${geodata}/ingestions`,
+        new URL(response.url()).pathname.endsWith("/confirm"),
     );
+    await ingestForm.getByRole("button", { name: "Validate dataset" }).click();
     await ingestForm
-      .getByRole("button", { name: "Validate and ingest" })
+      .getByRole("button", { name: "Publish map version" })
       .click();
     const ingested = await upload;
     expect(ingested.ok()).toBe(true);

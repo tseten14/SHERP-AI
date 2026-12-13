@@ -2,6 +2,89 @@
 
 GeoData runs road map and spatial observation ingestion in PySpark and publishes validated results into the existing SherpAI PostGIS database. Operators can inspect source metadata, quality findings and immutable revisions in the GeoData Engine workspace. MapDiff reads the same snapshots and observations and stages change proposals for human review.
 
+[User guide](GEODATA_GUIDE.md) · [Baseline audit](GEODATA_AUDIT.md) · [MapDiff](MAPDIFF_AI.md)
+
+## System and trust boundaries
+
+```mermaid
+flowchart LR
+  Browser[Explore / Import / History] --> Gateway[Next.js mapping gateway]
+  Gateway --> API[GeoData FastAPI v1]
+  API --> Driver[Local Spark SQL and Python workers]
+  Driver --> API
+  API --> Store[PostgisStore]
+  Store --> DB[(PostgreSQL and PostGIS)]
+  Gateway --> Diff[MapDiff]
+  Diff -->|Pinned reads and pending proposals| API
+  Simulation[Driving Simulation] -->|Pinned snapshot| Gateway
+```
+
+The signed-in route is `/tools/geodata-engine`. Under `apps/web/src/features/mapping`, geodata-workspace owns selection and paging, geodata-ingest freezes the form during review, geodata-records presents history, and feature-map uses MapLibre. The gateway in `apps/web/src/lib/mapping-gateway.ts` allowlists paths, checks the session, bounds JSON bodies, restricts POST to same-origin operators and supplies the private bearer and actor. All signed-in readers share this catalog, including validation metadata. There is no per-dataset tenancy. The configured gate user and comma-separated SHERPAI_MAPPING_OPERATORS are operators. Set SHERPAI_GEODATA_URL, SHERPAI_MAPDIFF_URL and SHERPAI_MAPPING_TOKEN server-side. Use the [application setup](../README.md) for login and root npm run dev. The integrated launcher provisions the local schema. Do not run the standalone service simultaneously on its port.
+
+The service requires the bearer independently. Treat holders as trusted writers who can set the actor header. Keep the backend private and restrict database credentials. Never distribute the bearer to browsers. A missing forwarded actor defaults to service for legacy clients. Review confirmation is actor-bound. The same service trust model still permits direct v1 ingestion and review. There is no independent end-user role lookup in FastAPI.
+
+## Review protocol
+
+```mermaid
+sequenceDiagram
+  participant U as Operator
+  participant G as Gateway
+  participant A as GeoData
+  participant S as Spark
+  participant D as PostGIS
+  U->>G: Validate source and destination
+  G->>A: POST validations
+  A->>S: Parsed source rows and CRS
+  S-->>A: Counters and ordered bounded batch
+  A->>D: Insert validation only
+  A-->>U: Report, fingerprint, up to 25 features
+  U->>G: Confirm reviewed ID and fingerprint
+  G->>A: Reauthorize POST confirm
+  A->>D: Read actor-owned review and check digest
+  A->>D: Lock fingerprint, check prior result and head
+  D-->>A: Commit ingestion and version or observation
+  A-->>U: Existing or new ingestion receipt
+```
+
+```mermaid
+flowchart LR
+  Source --> Validate
+  Validate -->|Errors| Failed
+  Failed --> Edit
+  Validate -->|No errors| Review
+  Review --> Edit
+  Edit --> Validate
+  Review --> Confirm
+  Confirm -->|Head changed| Edit
+  Confirm -->|Commit| Receipt
+  Confirm -->|Response lost| Retry
+  Retry --> Confirm
+```
+
+Use the same request as ingestion, including the current expected_version_id from GET maps for an update. For example, with the environment below and a fresh local database, run the first block and inspect the output before deciding whether to run the second.
+
+```sh
+review=$(python products/geodata-engine/scripts/sample_ingestion.py roads |
+  curl -fsS -H "Authorization: Bearer $SHERPAI_MAPPING_TOKEN" -H 'Content-Type: application/json' --data-binary @- "$GEODATA_ENDPOINT/validations")
+printf '%s' "$review" | python -m json.tool
+```
+
+```sh
+run=$(printf '%s' "$review" | python -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+printf '%s' "$review" | python -c 'import json,sys; print(json.dumps({"fingerprint":json.load(sys.stdin)["fingerprint"]}))' |
+  curl --fail-with-body -H "Authorization: Bearer $SHERPAI_MAPPING_TOKEN" -H 'Content-Type: application/json' --data-binary @- "$GEODATA_ENDPOINT/validations/$run/confirm"
+```
+
+POST validations accepts optional attribution, description and source_date strings alongside provenance and captured_at. The last is timezone aware. Missing optional additions preserve v1 fingerprints. The SHA-256 of UTF-8 content and canonical request metadata produce the ingestion ID. The validation run ID is unique per attempt. Review returns ready or failed, the source digest, proposed destination, normalized geometry types, quality and parallel preview and rows arrays. GET validations returns paged summaries with matching receipt IDs by fingerprint, so even an equivalent prior submission can appear. POST validations/{id}/confirm accepts only fingerprint. It reloads the append-only request, recomputes identity, rejects failed reviews and uses stored normalized features without rerunning Spark. Review is explicit in the UI. The API cannot certify that a person actually inspected the preview.
+
+Reapply schema.sql and runtime-role.sql together before upgrading an existing installation. The additive geodata.validations table stores actor, timestamp, ingestion ID and JSONB request, normalized items with source ordinals, and summary. Its index orders history. Only SELECT and INSERT are granted to the app. Validation saves raw input including failed submissions indefinitely. Restrict database access and plan retention, backups and disk capacity before production. No source paths or uploaded executable files are used. No automatic pruning or distributed job queue exists.
+
+An advisory transaction lock serializes retries of the same fingerprint. A second receipt lookup under lock handles races. The map row is locked before comparing its head, including during first creation. Feature set, generated spatial records, version, head and ingestion receipt commit together. Observations use the same receipt mechanism without a map update. Version ingestion_id links to dataset, digest and quality. Rollback copies the target into a fresh set, records restored_from_version_id and parents it to the previous head. An immediate retry returns the same restoration while that head remains current. Approval and restore create separate version events. Historical snapshots remain queryable.
+
+GET features accepts exact feature_id in addition to the spatial filters. Explore requests 500 rows per page or 100 in bounds. Selectors show the latest 500 maps and versions. Earlier comparison context is limited to 500 features. GET compare adds counts across both full versions. include_geometry=true adds changed geometry to each paged result, taking the earlier geometry for removals. The default items remain compatible. A full join matches IDs, JSONB and type changes count, and ST_Equals handles equivalent shapes. For lines, ordered binary parts after zero-tolerance simplification preserve direction while ignoring multipart order. This is exact comparison without a positional noise tolerance.
+
+MapDiff fetches a pinned MapSnapshot and ObservationPackage, stages evidence and leaves approval to the reviewer. The gateway does not expose proposal staging to browsers. Recompute after a stale approval. Driving Simulation receives geodataMap, geodataVersion and optionally geodataAt from simulationLink. The existing realworld/geodata-overlay consumer requests the exact version and projects its CRS84 geometry for display. A missing map or version returns 404. No simulation changes are required.
+
 ## Run locally
 
 GeoData requires Python 3.10+, a JDK 17 or 21 and a PostGIS database. Install JDK 17 on macOS with `brew install openjdk@17`, then set `JAVA_HOME` to the JDK directory. PySpark 4.1.2 and OpenJDK 17 were verified locally. [Apache Spark runtime requirements](https://spark.apache.org/docs/4.1.4/index.html#downloading)
@@ -49,7 +132,7 @@ curl --fail-with-body -H "Authorization: Bearer $SHERPAI_MAPPING_TOKEN" \
 
 ## Ingest both historical samples
 
-The script reads the bundled sources and emits the exact ingestion request. It finds the expanded MBTiles archive or expands the bundled gzip into a temporary directory. Run these commands from the repository root.
+These legacy commands immediately publish or save. Use the review protocol above to preview first. The script reads the bundled sources and emits the exact ingestion request. It finds the expanded MBTiles archive or expands the bundled gzip into a temporary directory. Run these commands from the repository root.
 
 ```sh
 for sample in roads bridges; do
@@ -93,7 +176,7 @@ A submitted job returns HTTP 200 with `status` set to `completed` or `failed`. T
 
 ### PySpark execution
 
-The GeoJSON and CSV adapters parse the bounded input and establish its source CRS and row order. PySpark distributes the rows to Python worker partitions. Each partition reuses a PROJ transformer and performs geometry, coverage and attribute checks. Spark shuffles validated rows by feature ID to consolidate duplicates and find conflicts across partitions. The driver orders the bounded results, applies the submission-wide coordinate budget and hands a validated batch to the PostGIS transaction.
+The GeoJSON and CSV adapters parse the bounded input and establish its source CRS and row order. PySpark distributes the rows to Python worker partitions. Each partition reuses a PROJ transformer and performs geometry, coverage and attribute checks. A DataFrame holds number and positions as integers and feature_id, payload, code and message as strings. The payload is sorted-key JSON for a typed MapFeature. A window counts non-null payloads per ID in one-based source order and compares each repeat to the first valid payload. A persisted frame feeds grouped category counts and an ordered local iterator. Only the grouped categories use collect. The frame is unpersisted after each job. The driver orders the bounded results, applies the submission-wide coordinate budget and hands a validated batch to the PostGIS transaction.
 
 One GeoData process owns a reusable local Spark driver. The default is two CPU threads and 1 GiB of driver memory, with Spark sockets bound to loopback and the Spark UI disabled. Set `SHERPAI_GEODATA_SPARK_THREADS` to an integer from 1 to 8 to change local parallelism. The service initializes the Spark gateway during startup and reuses it across requests. A missing or failing driver returns HTTP 503 with code `spark_unavailable`. Committed ingestion results remain retrievable by their existing IDs, and the same request may be retried after restoring Spark.
 
@@ -137,3 +220,37 @@ python products/geodata-engine/scripts/test-postgis.py -q
 ```
 
 The runner creates its own cluster and limited app role in a temporary directory. It starts on a private Unix socket and stops after running the Spark reprojection, historical data, ingestion, review, versioning and spatial query tests.
+
+## Diagnostics and limits
+
+Quality totals satisfy input = valid + duplicate + rejected for the counted batch. Duplicates count identical extra rows. Conflicts count as rejected. Repaired is a subset of valid. The issue list carries severity, code, message, correction and available ID or source ordinal. issue_count includes batch warnings and errors beyond the first 100. Some malformed documents fail before counting any records. Over-limit CSV parsing stops at 2,001 rows. Metrics include rule revision, metadata, elapsed milliseconds and, when Spark completes, version, partitions, category totals before the global position limit, parsing, validation and batch timings. Processing duration excludes database writes. Legacy reports can omit these fields.
+
+- 401 or 403 signals a missing session, incorrect private token, failed origin check or insufficient access. Keep credentials out of diagnostics.
+- 409 means review identity or head conflict. Refresh and validate the intended replacement again. For ambiguous network failures first retry the exact confirmation or look up the matching receipt in History.
+- 413 or 422 indicates request size, syntax or schema errors. Fix the request. These can occur before a run exists.
+- For a Spark failure, check Java, Python worker imports and service startup, then restart the process if the driver died. Reviewed validation records a failed report when storage works. Legacy ingestion returns 503. For storage failures check PostGIS, runtime grants and migration state. Transactions roll back. Outages can prevent writing any report. The gateway timeout is 35 seconds and import requests have a 40-second client deadline.
+
+### Verification and measured processing cost
+
+After dependency installation, with Java and the project Python environment active, use the commands below. The web runner starts a disposable database, Uvicorn, temporary local accounts and a headless Playwright server with isolated ports. Install the project's Playwright Chromium binary first. For MapDiff tests install the additional product requirements in a compatible environment. The integration test uses synthetic vectors and deterministic test scores. The optional TbV test requires a separate verified subset.
+
+```sh
+npm run build
+npm run typecheck --workspace=@sherpai/web
+npm run lint
+python products/geodata-engine/scripts/test-postgis.py -q
+python products/geodata-engine/scripts/test-postgis.py --web
+PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai python -m pytest -q -rs packages/mapping-contracts/python products/mapdiff-ai/tests
+git diff --check
+```
+
+Single local process measurements on Darwin arm64, Python 3.14, JDK 17, PySpark 4.1.2, two partitions. Baseline 35adbbd and DataFrame implementation each ran the following sequence once. Each generated CSV used header id,feature_type,longitude,latitude and zero-based IDs followed by bridge,-83,42 with LF endings. Times cover process(request), including initial JVM startup on the first call. Peak RSS is cumulative Python driver memory from getrusage in bytes, excluding JVM and workers. Batch includes ordered iteration. These are small point batches near the row limit only.
+
+| Rows | Bytes | Baseline ms | DataFrame ms | Parse / validate / batch ms | Baseline / new peak RSS |
+|---|---|---|---|---|---|
+| 10 cold | 195 | 3234 | 4875 | 0 / 3433 / 110 | 116555776 / 147750912 |
+| 10 warm | 195 | 59 | 210 | 0 / 154 / 55 | 116654080 / 148062208 |
+| 500 | 8925 | 69 | 206 | 0 / 149 / 55 | 117833728 / 149225472 |
+| 2000 | 36925 | 122 | 218 | 1 / 156 / 60 | 122486784 / 153468928 |
+
+The DataFrame implementation used more time and memory here. It adds distributed category aggregation and deterministic typed processing. The bounded source, normalized transaction batch and stored review still consume driver memory. These results do not establish large-file throughput, end-to-end publication latency or concurrent service capacity.

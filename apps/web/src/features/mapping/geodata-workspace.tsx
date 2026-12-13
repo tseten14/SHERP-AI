@@ -22,10 +22,11 @@ import {
   type Snapshot,
 } from "./data";
 import type { MapLayer } from "./feature-map";
-import { IngestForm } from "./geodata-ingest";
+import { IngestForm, type Validation } from "./geodata-ingest";
 import {
   DatasetCatalog,
   RunDetails,
+  QualityDetails,
   RunLog,
   type Dataset,
 } from "./geodata-records";
@@ -34,6 +35,9 @@ import { mapFeatures, MapView } from "./map-view";
 
 type Version = {
   version_id: string;
+  ingestion_id?: string;
+  coverage: Snapshot["coverage"];
+  restored_from_version_id?: string;
   parent_version_id: string | null;
   feature_count: number;
   created_at: string;
@@ -51,33 +55,14 @@ type Runtime = {
   postgis?: string;
 };
 
-function versionMarkers(
-  changes: VersionChange[] | undefined,
-  before: Snapshot | undefined,
-  after: Snapshot | undefined,
-) {
-  if (!changes || !before || !after) return [];
-  const beforeGeometry = new Map(
-    before.features.map((feature) => [feature.id, feature.geometry]),
-  );
-  const afterGeometry = new Map(
-    after.features.map((feature) => [feature.id, feature.geometry]),
-  );
-  const markers: ChangeMarker[] = [];
-  for (const change of changes) {
-    const geometry = (
-      change.change_type === "removed" ? beforeGeometry : afterGeometry
-    ).get(change.feature_id);
-    if (geometry) markers.push({ ...change, geometry });
-  }
-  return markers;
-}
-
 function versionLabel(version: Version, head?: string) {
   return `${compactId(version.version_id)} · ${displayWord(version.operation)}${version.version_id === head ? " · Current" : ""}`;
 }
 
 export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
+  const [identified, identify] = useState("");
+  const [viewport, setViewport] = useState("");
+  const [validationOffset, setValidationOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [mapId, setMapId] = useState("");
   const [versionId, setVersionId] = useState("");
@@ -101,6 +86,15 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
   const [fault, setFault] = useState("");
   const [rollingBack, setRollingBack] = useState(false);
 
+  const validations = useMappingResource<
+    Page<{
+      id: string;
+      created_at: string;
+      summary: Validation;
+      version_id?: string;
+      observation_id?: string;
+    }>
+  >(`${geodata}/validations?${pageQuery(validationOffset)}`, refresh);
   const runtime = useMappingResource<Runtime>(`${geodata}/health`, refresh);
   const datasets = useMappingResource<Page<Dataset>>(
     `${geodata}/datasets?${pageQuery(datasetOffset)}`,
@@ -111,7 +105,7 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
     refresh,
   );
   const maps = useMappingResource<Page<MapRow>>(
-    `${geodata}/maps?limit=100`,
+    `${geodata}/maps?limit=500`,
     refresh,
   );
   const head =
@@ -120,14 +114,8 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
   const selection =
     head?.map_id === mapId && versionId ? versionId : head?.version_id;
   const mapPath = head ? `${geodata}/maps/${pathId(head.map_id)}` : null;
-  const snapshot = useMappingResource<Snapshot>(
-    mapPath && selection
-      ? `${mapPath}/snapshot?version_id=${pathId(selection)}`
-      : null,
-    refresh,
-  );
   const versions = useMappingResource<Page<Version>>(
-    mapPath ? `${mapPath}/versions?limit=100` : null,
+    mapPath ? `${mapPath}/versions?limit=500` : null,
     refresh,
   );
   const selectedVersion = versions.data?.items.find(
@@ -136,38 +124,44 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
   const comparisonActive = Boolean(
     mapPath && selection && compareId && selection !== compareId,
   );
-  const comparisonSnapshot = useMappingResource<Snapshot>(
+  const comparisonSnapshot = useMappingResource<Page<Feature>>(
     comparisonActive
-      ? `${mapPath}/snapshot?version_id=${pathId(compareId)}`
+      ? `${geodata}/features?map_id=${pathId(head!.map_id)}&version_id=${pathId(compareId)}&limit=500`
       : null,
     refresh,
   );
-  const comparison = useMappingResource<Page<VersionChange>>(
+  const comparison = useMappingResource<
+    Page<ChangeMarker> & { counts?: Record<string, number> }
+  >(
     comparisonActive && selection
-      ? `${mapPath}/compare?${new URLSearchParams({ before_version_id: compareId, after_version_id: selection })}&${pageQuery(changeOffset)}`
+      ? `${mapPath}/compare?include_geometry=true&${new URLSearchParams({ before_version_id: compareId, after_version_id: selection })}&${pageQuery(changeOffset)}`
       : null,
     refresh,
   );
+  const [featurePage, setFeaturePage] = useState({ key: "", offset: 0 });
+  const pageKey = JSON.stringify([selection, spatialQuery]);
+  const featureOffset = featurePage.key === pageKey ? featurePage.offset : 0;
   const search = useMappingResource<Page<Feature>>(
-    spatialQuery && head && selection
-      ? `${geodata}/features?${new URLSearchParams({ map_id: head.map_id, version_id: selection, bbox: spatialQuery, limit: "100" })}`
+    head && selection
+      ? `${geodata}/features?${new URLSearchParams({ map_id: head.map_id, version_id: selection, ...(spatialQuery ? { bbox: spatialQuery } : {}), offset: String(featureOffset), limit: spatialQuery ? "100" : "500" })}`
       : null,
     refresh,
   );
-  const features = spatialQuery ? search.data?.items : snapshot.data?.features;
+  const features = search.data?.items;
+  const inspected = features?.find((f) => f.id === identified);
+  const versionRun = useMappingResource<Ingestion>(
+    selectedVersion?.ingestion_id
+      ? geodata + "/ingestions/" + pathId(selectedVersion.ingestion_id)
+      : null,
+  );
   const collection = useMemo(() => mapFeatures(features), [features]);
   const earlier = useMemo(
-    () => mapFeatures(comparisonSnapshot.data?.features),
+    () => mapFeatures(comparisonSnapshot.data?.items),
     [comparisonSnapshot.data],
   );
   const markers = useMemo(
-    () =>
-      versionMarkers(
-        comparison.data?.items,
-        comparisonSnapshot.data,
-        snapshot.data,
-      ),
-    [comparison.data?.items, comparisonSnapshot.data, snapshot.data],
+    () => comparison.data?.items ?? [],
+    [comparison.data],
   );
   const changed = useMemo<FeatureCollection>(
     () => ({
@@ -252,6 +246,18 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
   async function restore() {
     if (!mapPath || !head || !selection) return;
     setFault("");
+    if (
+      !window.confirm(
+        "Restore " +
+          selection +
+          " as a new version of " +
+          head.map_id +
+          "? Current head " +
+          head.version_id +
+          " will remain in history.",
+      )
+    )
+      return;
     setRollingBack(true);
     try {
       await mappingPost(`${mapPath}/rollback`, {
@@ -263,6 +269,7 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
       setMessage("Restored the selected contents as a new map version.");
       changeRefresh();
     } catch (reason) {
+      changeRefresh();
       setFault(reason instanceof Error ? reason.message : "Rollback failed.");
     } finally {
       setRollingBack(false);
@@ -292,10 +299,9 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
       </header>
       <div className={styles.toolbar}>
         <nav className={styles.sectionLinks} aria-label="GeoData sections">
-          <a href="#geodata-map">Map &amp; versions</a>
-          <a href="#geodata-ingest">Ingest</a>
-          <a href="#geodata-datasets">Datasets</a>
-          <a href="#geodata-runs">Runs &amp; quality</a>
+          <a href="#geodata-map">Explore</a>
+          <a href="#geodata-ingest">Import</a>
+          <a href="#geodata-runs">History</a>
         </nav>
         <dl className={styles.totals}>
           <div>
@@ -391,9 +397,28 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                 </select>
               </label>
             </div>
+            {!head && maps.data?.total === 0 && (
+              <div className={styles.review}>
+                <h4>Start a versioned map</h4>
+                <p>
+                  Import GeoJSON or spatial CSV, review checks and publish when
+                  ready. Observations stay separate.
+                </p>
+                {operator && <a href="#geodata-ingest">Import a dataset</a>}
+                <a
+                  download="survey.csv"
+                  href="data:text/csv,id%2Cfeature_type%2Clongitude%2Clatitude%0A001%2Cbridge%2C-83.74%2C42.28"
+                >
+                  Download synthetic survey CSV
+                </a>
+              </div>
+            )}
             <div ref={mapFrame} className={styles.mapViewport}>
               <MapView
                 label="Map snapshot"
+                onIdentify={identify}
+                onBounds={setViewport}
+                selection={{ original: inspected?.id }}
                 layers={mapLayers}
                 focus={focus}
                 cityContext={cityContext}
@@ -401,10 +426,10 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
             </div>
             <div className={`mapping-map-footer ${styles.mapFooter}`}>
               <span role="status">
-                {maps.loading || snapshot.loading
+                {maps.loading || search.loading
                   ? "Loading map data…"
-                  : snapshot.data
-                    ? `${features?.length ?? 0} features shown`
+                  : head
+                    ? `${features?.length ?? 0}${search.data && search.data.total > search.data.items.length ? " of " + search.data.total : ""} feature${(search.data?.total ?? 0) === 1 ? "" : "s"} shown`
                     : "Basemap preview"}
               </span>
               <div className={styles.mapActions}>
@@ -416,12 +441,12 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                   />
                   City details
                 </label>
-                {snapshot.data && (
+                {head && selectedVersion && (
                   <Link
                     href={simulationLink(
-                      snapshot.data.map_id,
-                      snapshot.data.version_id,
-                      snapshot.data.coverage,
+                      head.map_id,
+                      selectedVersion.version_id,
+                      selectedVersion.coverage,
                     )}
                   >
                     Open in Driving Simulation →
@@ -429,16 +454,25 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                 )}
               </div>
             </div>
-            {(snapshot.error ||
-              versions.error ||
+            {(versions.error ||
               (maps.error && maps.error !== runtime.error)) && (
-              <Activity
-                error={snapshot.error || versions.error || maps.error}
-              />
+              <Activity error={versions.error || maps.error} />
             )}
-            {!head && maps.data?.total === 0 && (
+            <Pager
+              page={search.data}
+              change={(offset) => setFeaturePage({ offset, key: pageKey })}
+            />
+            {comparisonSnapshot.data && (
               <p className={styles.hint}>
-                Import a map to start its version history.
+                Earlier layer · {comparisonSnapshot.data.items.length} of{" "}
+                {comparisonSnapshot.data.total} features. Change counts cover
+                both full versions.
+              </p>
+            )}
+            {search.error && <p role="alert">{search.error}</p>}
+            {head && !search.loading && features?.length === 0 && (
+              <p className={styles.hint}>
+                No features match this view. Try clearing bounds.
               </p>
             )}
             {comparisonActive && (
@@ -516,6 +550,16 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                 <button type="submit">Apply bounds</button>
                 <button
                   type="button"
+                  disabled={!viewport}
+                  onClick={() => {
+                    setBounds(viewport);
+                    setSpatialQuery(viewport);
+                  }}
+                >
+                  Use visible area
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setBounds("");
                     setSpatialQuery("");
@@ -525,18 +569,65 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                 </button>
               </form>
             )}
+            {selectedVersion && (
+              <div className={styles.review}>
+                <p>
+                  Active version · {selectedVersion.version_id} ·{" "}
+                  {selectedVersion.feature_count} total
+                </p>
+                <label>
+                  Inspect feature
+                  <select
+                    value={inspected?.id ?? ""}
+                    onChange={(e) => identify(e.target.value)}
+                  >
+                    <option value="">Choose a feature or click the map</option>
+                    {features?.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.id} · {f.feature_type}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {inspected && (
+                  <>
+                    <p>
+                      {versionRun.data?.dataset_id ?? head?.map_id} ·{" "}
+                      {inspected.id} · {inspected.geometry.type} ·{" "}
+                      {selectedVersion.provenance.source}
+                    </p>
+                    {versionRun.data && (
+                      <p>
+                        {versionRun.data.quality.valid_count} valid ·{" "}
+                        {versionRun.data.quality.issue_count ??
+                          versionRun.data.quality.issues.length}{" "}
+                        run findings ·{" "}
+                        <a
+                          href="#geodata-runs"
+                          onClick={() => setIngestionId(versionRun.data!.id)}
+                        >
+                          Inspect run
+                        </a>
+                      </p>
+                    )}
+                    <pre>{JSON.stringify(inspected.properties, null, 2)}</pre>
+                  </>
+                )}
+              </div>
+            )}
             {spatialQuery && (
               <Activity loading={search.loading} error={search.error}>
                 {search.data && (
                   <p className="mapping-message">
                     Showing {search.data.items.length} of {search.data.total}{" "}
-                    features in bounds.
+                    {search.data.total === 1 ? "feature" : "features"} in
+                    bounds.
                   </p>
                 )}
               </Activity>
             )}
           </section>
-          {snapshot.data && (
+          {head && selectedVersion && (
             <section className={styles.panel} aria-label="Map version history">
               <div className={`mapping-card-heading ${styles.panelHeading}`}>
                 <h3>Map version history</h3>
@@ -561,7 +652,7 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                 </p>
               )}
               <div className={styles.versionMeta}>
-                <ProvenanceDetails value={snapshot.data.provenance} />
+                <ProvenanceDetails value={selectedVersion.provenance} />
                 {selectedVersion?.parent_version_id && (
                   <p>
                     Parent{" "}
@@ -593,6 +684,15 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                     loading={comparison.loading || comparisonSnapshot.loading}
                     error={comparison.error || comparisonSnapshot.error}
                   >
+                    {comparison.data?.counts && (
+                      <p className={styles.hint}>
+                        {Object.entries(comparison.data.counts)
+                          .map(([key, n]) => n + " " + key)
+                          .join(" · ")}
+                        . Changes include type, attributes, shape or line
+                        direction. Polygon ring order is ignored.
+                      </p>
+                    )}
                     {comparison.data?.total === 0 && (
                       <p className="mapping-message">
                         No feature changes between these versions.
@@ -699,7 +799,26 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                             <span className={styles.cellDetail}>Current</span>
                           )}
                         </th>
-                        <td>{displayWord(item.operation)}</td>
+                        <td>
+                          {displayWord(item.operation)}
+                          <span className={styles.cellDetail}>
+                            {item.provenance.source}
+                          </span>
+                          {item.ingestion_id && (
+                            <a
+                              href="#geodata-runs"
+                              onClick={() => setIngestionId(item.ingestion_id!)}
+                            >
+                              View import
+                            </a>
+                          )}
+                          {item.restored_from_version_id && (
+                            <span>
+                              {" "}
+                              from {compactId(item.restored_from_version_id)}
+                            </span>
+                          )}
+                        </td>
                         <td className={styles.number}>
                           {item.feature_count.toLocaleString()}
                         </td>
@@ -723,10 +842,14 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
             id="geodata-ingest"
           >
             <div className={`mapping-card-heading ${styles.panelHeading}`}>
-              <h3>New ingestion</h3>
+              <h3>Import dataset</h3>
             </div>
             {operator ? (
-              <IngestForm completed={afterIngest} />
+              <IngestForm
+                maps={maps.data?.items ?? []}
+                refresh={changeRefresh}
+                completed={afterIngest}
+              />
             ) : (
               <p className={styles.hint}>
                 A mapping operator account can create ingestion runs.
@@ -735,6 +858,9 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
             {lastIngestion && (
               <div className={styles.ingestResult} role="status">
                 <span>Ingestion {lastIngestion.status}.</span>
+                <span className="mapping-code">
+                  {lastIngestion.observation_id || lastIngestion.version_id}
+                </span>
                 <a
                   href="#geodata-runs"
                   onClick={() => setIngestionId(lastIngestion.id)}
@@ -758,8 +884,32 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
           id="geodata-runs"
         >
           <div className={`mapping-card-heading ${styles.panelHeading}`}>
-            <h3>Runs &amp; quality</h3>
+            <h3>History</h3>
           </div>
+          <details className={styles.review}>
+            <summary>
+              Validation reports ({validations.data?.total ?? "…"})
+            </summary>
+            <Activity loading={validations.loading} error={validations.error}>
+              {validations.data?.items.map((item) => (
+                <details key={item.id}>
+                  <summary>
+                    {item.summary.dataset_id} · {item.summary.status} ·{" "}
+                    {displayTime(item.created_at)}
+                  </summary>
+                  <p>
+                    {item.id} ·{" "}
+                    {item.version_id ||
+                      item.observation_id ||
+                      "No matching publication"}
+                  </p>
+                  <QualityDetails quality={item.summary.quality} />
+                </details>
+              ))}
+              <Pager page={validations.data} change={setValidationOffset} />
+            </Activity>
+          </details>
+          <h4>Published imports, observations and failed runs</h4>
           <RunLog
             {...runs}
             selection={selectedRunId}

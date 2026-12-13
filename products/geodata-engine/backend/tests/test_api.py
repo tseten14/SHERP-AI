@@ -5,7 +5,6 @@ from concurrent.futures import ThreadPoolExecutor
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-
 from geodata_engine import spark
 from geodata_engine.api import MAX_BODY, create_app
 from geodata_engine.store import PostgisStore
@@ -358,3 +357,223 @@ def test_runtime_role_cannot_rewrite_versions_or_features(client):
             assert not conn.execute(
                 "SELECT has_table_privilege(%s, 'DELETE')", (relation,)
             ).fetchone()[0]
+
+
+def review(client, payload):
+    response = client.post(PREFIX + "/validations", json=payload)
+    assert response.status_code == 200, response.text
+    value = response.json()
+    return (
+        value,
+        PREFIX + "/validations/" + value["id"] + "/confirm",
+        {"fingerprint": value["fingerprint"]},
+    )
+
+
+def test_review_recovery(client, monkeypatch):
+    payload = request(
+        "draft", [feature("001", 1, 2)], map_id="draft", attribution="team"
+    )
+    result, url, body = review(client, payload)
+    base = PREFIX + "/maps/draft"
+    assert client.get(base + "/snapshot").status_code == 404
+    assert result["preview"][0]["id"] == "001"
+    assert (
+        client.post(
+            url, json=body, headers={"Authorization": "Bearer invalid"}
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(url, json=body, headers={"X-Sherpai-Actor": "other"}).status_code
+        == 404
+    )
+    assert client.post(url, json={"fingerprint": "other"}).status_code == 409
+
+    def fail(*args, **kwargs):
+        raise psycopg.OperationalError("private detail")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(PostgisStore, "_publish", fail)
+        failure = client.post(url, json=body)
+        assert failure.status_code == 503 and "private detail" not in failure.text
+    assert client.get(base + "/snapshot").status_code == 404
+    with ThreadPoolExecutor(2) as pool:
+        first, second = pool.map(lambda _: client.post(url, json=body).json(), range(2))
+    assert first == second and first["version_id"]
+    restarted = TestClient(
+        create_app(
+            PostgisStore(os.environ["SHERPAI_GEODATA_TEST_DATABASE_URL"]),
+            "disposable-test-token",
+        ),
+        headers=HEADERS,
+    )
+    assert restarted.post(url, json=body).json() == first
+    assert client.get(base + "/versions").json()["total"] == 1
+    assert (
+        client.get(PREFIX + "/features?map_id=draft&feature_id=missing").json()["total"]
+        == 0
+    )
+    assert client.get(PREFIX + "/validations").json()["total"] >= 1
+    _, url, body = review(
+        client, dict(payload, expected_version_id=first["version_id"])
+    )
+    submit(
+        client,
+        dict(payload, expected_version_id=first["version_id"], description="different"),
+    )
+    assert client.post(url, json=body).status_code == 409
+
+
+def test_observation_review(client):
+    payload = request("survey", [feature("missing", 999, 1)])
+    report, url, body = review(client, payload)
+    assert (
+        report["status"] == "failed" and client.post(url, json=body).status_code == 409
+    )
+    before = client.get(PREFIX + "/observations").json()["total"]
+    report, url, body = review(
+        client,
+        dict(
+            payload,
+            format="csv",
+            content="id,feature_type,longitude,latitude\n001,bridge,1,2",
+        ),
+    )
+    assert client.get(PREFIX + "/observations").json()["total"] == before
+    saved = client.post(url, json=body).json()
+    assert saved["observation_id"] and client.post(url, json=body).json() == saved
+    assert client.get(PREFIX + "/observations").json()["total"] == before + 1
+
+
+def test_change_counts_and_direction(client):
+    def snapshot(ring, line, extra, parent=None):
+        features = [
+            feature("polygon", 1, 1),
+            feature("line", 1, 1),
+            feature(extra, 1, 1),
+        ]
+        features[0]["geometry"] = dict(type="Polygon", coordinates=[ring])
+        features[1]["geometry"] = dict(type="LineString", coordinates=line)
+        return submit(
+            client,
+            request("changes", features, map_id="changes", expected_version_id=parent),
+        )["version_id"]
+
+    a, b, c = [0, 0], [1, 1], [1, 0]
+    v1 = snapshot([a, b, c, a], [a, b], "removed")
+    v2 = snapshot([b, a, c, b], [b, a], "added", v1)
+    base = PREFIX + "/maps/changes"
+    result = client.get(
+        base + "/compare", params=dict(before_version_id=v1, after_version_id=v2)
+    ).json()
+    assert result["counts"] == dict(added=1, removed=1, modified=1, unchanged=1)
+    assert (
+        client.post(
+            base + "/rollback", json=dict(version_id=v2, expected_version_id=v1)
+        ).status_code
+        == 409
+    )
+
+
+def test_bundled_sources_match_published_records(client):
+    import csv
+    import io
+
+    from shapely import total_bounds
+    from shapely.geometry import shape
+
+    for payload in (roads(), bridges()):
+        saved = submit(client, payload)
+        if payload["format"] == "geojson":
+            data = client.get(
+                PREFIX + f"/maps/{saved['map_id']}/snapshot",
+                params={"version_id": saved["version_id"]},
+            ).json()
+            expected = {
+                item["id"]: (item["geometry"], item["properties"])
+                for item in json.loads(payload["content"])["features"]
+            }
+        else:
+            data = client.get(
+                PREFIX + f"/observations/{saved['observation_id']}"
+            ).json()
+            expected = {}
+            for row in csv.DictReader(io.StringIO(payload["content"])):
+                fid = row.pop("id")
+                expected[fid] = (
+                    {
+                        "type": "Point",
+                        "coordinates": [
+                            float(row.pop("longitude")),
+                            float(row.pop("latitude")),
+                        ],
+                    },
+                    row,
+                )
+        assert data["coverage"] == pytest.approx(
+            total_bounds([shape(g) for g, _ in expected.values()])
+        )
+        assert data["provenance"] == payload["provenance"]
+        assert len(data["features"]) == len(expected)
+        for actual in data["features"]:
+            geometry, attributes = expected[actual["id"]]
+            assert actual["geometry"] == geometry
+            assert (
+                dict(actual["properties"], feature_type=actual["feature_type"])
+                == attributes
+            )
+
+
+def test_mapdiff_pending_batch_against_postgis(client, monkeypatch):
+    """Use MapDiff's synthetic vectors and deterministic scores without research data."""
+    from contextlib import nullcontext
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    pytest.importorskip("torch")
+    product = Path(__file__).resolve().parents[3] / "mapdiff-ai"
+    monkeypatch.syspath_prepend(str(product))
+    monkeypatch.syspath_prepend(str(product / "tests"))
+    from test_mapdiff import packages, vector_classifier, prediction
+    from mapdiff_ai import api
+
+    original, observed = packages()
+
+    def publish(package, **kwargs):
+        items = [
+            {
+                "type": "Feature",
+                "id": f.id,
+                "geometry": f.geometry.model_dump(),
+                "properties": dict(f.properties, feature_type=f.feature_type),
+            }
+            for f in package.features
+        ]
+        _, url, body = review(
+            client, request("paired", items, coverage=package.coverage, **kwargs)
+        )
+        return client.post(url, json=body).json()
+
+    base = publish(original, map_id="paired")["version_id"]
+    survey = publish(observed, quality=observed.quality)["observation_id"]
+    monkeypatch.setattr(api, "geodata_client", lambda: nullcontext(client))
+    monkeypatch.setattr(
+        api,
+        "require_artifact",
+        lambda: SimpleNamespace(network=None, version="test-model"),
+    )
+    monkeypatch.setattr(prediction, "probabilities", vector_classifier)
+    result = api.execute_prediction(
+        api.PredictionRequest(map_id="paired", version_id=base, observation_id=survey)
+    )
+    assert {p.change_type for p in result["proposals"]} == {
+        "added",
+        "modified",
+        "removed",
+    }
+    assert all(
+        p.map_version_id == base and p.review_status == "pending_review" and p.evidence
+        for p in result["proposals"]
+    )
+    assert client.get(PREFIX + "/maps/paired/versions").json()["total"] == 1

@@ -114,6 +114,8 @@ export default function FeatureMap({
   focusRequest,
   selection,
   cityContext,
+  onIdentify,
+  onBounds,
 }: {
   layers: MapLayer[];
   label: string;
@@ -121,6 +123,8 @@ export default function FeatureMap({
   focusRequest?: number;
   selection?: MapSelection;
   cityContext?: boolean;
+  onIdentify?: (id: string) => void;
+  onBounds?: (bounds: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
@@ -187,6 +191,38 @@ export default function FeatureMap({
       selected.current = {};
     };
   }, []);
+
+  useEffect(() => {
+    const view = map.current;
+    if (!view || !ready || (!onIdentify && !onBounds)) return;
+    function moved() {
+      const bounds = view!.getBounds();
+      onBounds?.(
+        [
+          Math.max(-180, bounds.getWest()),
+          Math.max(-90, bounds.getSouth()),
+          Math.min(180, bounds.getEast()),
+          Math.min(90, bounds.getNorth()),
+        ]
+          .map((n) => n.toFixed(7))
+          .join(","),
+      );
+    }
+    const click = (event: maplibregl.MapMouseEvent) => {
+      const match = view.queryRenderedFeatures(event.point, {
+        layers: ["original-fill", "original-line", "original-point"],
+      })[0];
+      if (match?.properties.id != null)
+        onIdentify?.(String(match.properties.id));
+    };
+    moved();
+    view.on("moveend", moved);
+    view.on("click", click);
+    return () => {
+      view.off("moveend", moved);
+      view.off("click", click);
+    };
+  }, [ready, onIdentify, onBounds]);
 
   useEffect(() => {
     const view = map.current;

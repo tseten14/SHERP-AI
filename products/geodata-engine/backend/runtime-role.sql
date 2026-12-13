@@ -6,3 +6,4 @@ GRANT INSERT ON geodata.datasets, geodata.feature_sets, geodata.features, geodat
 GRANT UPDATE (head_version_id) ON geodata.maps TO :"runtime_role";
 GRANT UPDATE (review_status, reviewed_at, reviewed_by, result_version_id)
   ON geodata.proposals TO :"runtime_role";
+GRANT INSERT ON geodata.validations TO :"runtime_role";

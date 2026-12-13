@@ -1,6 +1,10 @@
 """Start an isolated Unix-socket PostgreSQL cluster and run GeoData tests."""
 
 import os
+import secrets
+import socket
+import time
+import urllib.request
 import subprocess
 import sys
 import tempfile
@@ -9,6 +13,72 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 PRODUCT = ROOT / "products/geodata-engine"
 BACKEND = PRODUCT / "backend"
+
+
+def web_checks(env, local):
+    """Run real signed gateway requests against this cluster only."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    env.update(
+        SHERPAI_GEODATA_DATABASE_URL=env["SHERPAI_GEODATA_TEST_DATABASE_URL"],
+        SHERPAI_MAPPING_TOKEN=secrets.token_hex(32),
+        SHERPAI_GEODATA_URL=url,
+        SHERPAI_ACCOUNTS_DB=str(local / "accounts.sqlite"),
+        SHERPAI_GATE_USER="geo_operator",
+        SHERPAI_GATE_PASSWORD=secrets.token_hex(16),
+        SHERPAI_GATE_SECRET=secrets.token_hex(32),
+        SHERPAI_GEODATA_E2E="1",
+    )
+    with subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "geodata_engine.api:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        cwd=ROOT,
+        env=env,
+    ) as server:
+        try:
+            req = urllib.request.Request(
+                url + "/api/geodata/v1/health",
+                headers={"Authorization": "Bearer " + env["SHERPAI_MAPPING_TOKEN"]},
+            )
+            for _ in range(60):
+                if server.poll() is not None:
+                    raise RuntimeError("GeoData failed to start")
+                try:
+                    with urllib.request.urlopen(req, timeout=2):
+                        break
+                except OSError:
+                    time.sleep(0.5)
+            else:
+                raise RuntimeError("GeoData readiness timed out")
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                env["SHERPAI_GEODATA_WEB_PORT"] = str(sock.getsockname()[1])
+            return subprocess.run(
+                [
+                    "npm",
+                    "run",
+                    "test:e2e",
+                    "--",
+                    "--config=playwright.geodata.config.ts",
+                    "mapping-gateway",
+                    "geodata-review",
+                    "--workers=1",
+                ],
+                cwd=ROOT,
+                env=env,
+            ).returncode
+        finally:
+            server.terminate()
 
 
 def main():
@@ -96,6 +166,8 @@ def main():
                     ]
                 ),
             }
+            if sys.argv[1:] == ["--web"]:
+                return web_checks(env, local)
             completed = subprocess.run(
                 [sys.executable, "-m", "pytest", str(BACKEND / "tests"), *sys.argv[1:]],
                 cwd=ROOT,

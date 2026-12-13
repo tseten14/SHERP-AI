@@ -1,11 +1,9 @@
 import json
 
 import pytest
-from pyproj import Transformer
-
 from geodata_engine import ingestion
 from geodata_engine.ingestion import IngestionRequest, process
-
+from pyproj import Transformer
 
 PROVENANCE = {
     "source": "Test survey",
@@ -157,3 +155,47 @@ def test_coordinate_budget_applies_across_spark_partitions(monkeypatch):
     assert [(issue["code"], issue["row"]) for issue in result.issues] == [
         ("position_limit", 4),
     ]
+
+
+def test_dataframe_parity_and_partial_report():
+    good = item("001", {"type": "Point", "coordinates": [-83, 42]})
+    request = make_request(
+        *([good] * 1998), item("", good["geometry"]), item("bad", None)
+    )
+    a, b = [process(request, partitions=n) for n in (1, 4)]
+    assert a.features == b.features and a.source_rows == b.source_rows == [1]
+    assert a.metrics["categories"] == b.metrics["categories"]
+    assert a.issues == b.issues and len(a.issues) == 100
+    assert a.issue_count == b.issue_count == 1999
+    assert a.report()["rejected_count"] == 2 and a.duplicate_count == 1997
+    assert a.error_count == 2
+
+
+def test_csv_row_failures_are_local():
+    result = process(
+        make_request(
+            format="csv",
+            content="id,feature_type,longitude,latitude\n001,bridge,1,2\n002,bridge,1\n003,,1,2\n004,bridge,nan,1",
+        )
+    )
+    assert result.source_rows == [1]
+    assert [i["row"] for i in result.issues] == [2, 3, 4]
+    assert result.report()["rejected_count"] == 3
+
+
+def test_source_limits_and_invalid_documents():
+    from pydantic import ValidationError
+
+    for content in ("", "é" * 1000001):
+        with pytest.raises(ValidationError):
+            make_request(content=content)
+    for content, code in [
+        ("bad", "invalid_geojson"),
+        (collection(), "empty_dataset"),
+        (collection(*([{}] * 2001)), "feature_limit"),
+    ]:
+        assert process(make_request(content=content)).issues[0]["code"] == code
+    assert (
+        process(make_request(source_crs="EPSG:1234")).issues[0]["code"]
+        == "unsupported_crs"
+    )

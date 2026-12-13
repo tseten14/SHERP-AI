@@ -22,6 +22,7 @@ type Issue = {
   severity: string;
   code: string;
   message: string;
+  correction?: string;
   row?: number | null;
   feature_id?: string | null;
 };
@@ -179,7 +180,7 @@ export function RunLog({
   );
 }
 
-function QualityDetails({ quality }: { quality: Quality }) {
+export function QualityDetails({ quality }: { quality: Quality }) {
   const errorCount =
     "error_count" in quality && typeof quality.error_count === "number"
       ? quality.error_count
@@ -206,6 +207,22 @@ function QualityDetails({ quality }: { quality: Quality }) {
           </div>
         )}
       </dl>
+      {quality.issue_count !== undefined && (
+        <p className={styles.hint}>
+          Rejected {quality.rejected_count} · Repaired {quality.repaired_count}{" "}
+          ·{" "}
+          {quality.issues.length < quality.issue_count
+            ? "Partial findings"
+            : "Findings"}{" "}
+          {quality.issues.length} of {quality.issue_count}
+        </p>
+      )}
+      {quality.metrics && (
+        <details className={styles.review}>
+          <summary>Processing and source metadata</summary>
+          <pre>{JSON.stringify(quality.metrics, null, 2)}</pre>
+        </details>
+      )}
       {quality.issues.length ? (
         <div className={styles.tableWrap}>
           <table className={styles.table} aria-label="Quality findings">
@@ -235,7 +252,9 @@ function QualityDetails({ quality }: { quality: Quality }) {
                         {issue.severity}
                       </span>{" "}
                       <code>{issue.code}</code>
-                      <span className={styles.cellDetail}>{issue.message}</span>
+                      <span className={styles.cellDetail}>
+                        {issue.message} {issue.correction}
+                      </span>
                     </td>
                   </tr>
                 ) : (

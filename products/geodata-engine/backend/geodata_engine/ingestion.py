@@ -6,8 +6,9 @@ import io
 import json
 import math
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import partial
+from time import perf_counter
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -79,6 +80,9 @@ def contains_bounds(outer, inner):
 class IngestionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    attribution: str | None = Field(None, max_length=500)
+    description: str | None = Field(None, max_length=2000)
+    source_date: str | None = Field(None, max_length=100)
     dataset_id: MAP_ID
     format: Literal["geojson", "csv"]
     purpose: Literal["map", "observation"]
@@ -94,6 +98,8 @@ class IngestionRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_purpose(self):
+        if not self.provenance.source.strip():
+            raise ValueError("Provide a source name.")
         if self.purpose == "map":
             if self.map_id is None:
                 raise ValueError("map_id is required for a map ingestion.")
@@ -137,8 +143,13 @@ class Processed:
     input_count: int = 0
     duplicate_count: int = 0
     error_count: int = 0
+    issue_count: int = 0
+    repaired_count: int = 0
+    metrics: dict = field(default_factory=dict)
+    source_rows: list[int] = field(default_factory=list)
 
     def issue(self, code, message, *, row=None, feature_id=None, severity="error"):
+        self.issue_count += 1
         if severity == "error":
             self.error_count += 1
         if len(self.issues) < MAX_ISSUES:
@@ -146,6 +157,13 @@ class Processed:
                 {
                     "code": code,
                     "message": message,
+                    "correction": {
+                        "duplicate_feature": "Keep one copy per ID.",
+                        "conflicting_feature_id": "Assign distinct IDs or reconcile the records.",
+                        "coverage_mismatch": "Check the CRS and declared survey bounds.",
+                        "incomplete_provenance": "Add the provider URL and license if known.",
+                        "geometry_repaired": "Check the corrected shape against the original.",
+                    }.get(code, "Check this source record and validate again."),
                     "row": row,
                     "feature_id": feature_id,
                     "severity": severity,
@@ -158,6 +176,12 @@ class Processed:
             "valid_count": len(self.features),
             "duplicate_count": self.duplicate_count,
             "error_count": self.error_count,
+            "issue_count": self.issue_count,
+            "repaired_count": self.repaired_count,
+            "rejected_count": self.input_count
+            - len(self.features)
+            - self.duplicate_count,
+            "metrics": self.metrics,
             "issues": self.issues,
         }
 
@@ -203,6 +227,9 @@ def ensure_json_values(document):
 def ingestion_fingerprint(request):
     raw_hash = hashlib.sha256(request.content.encode("utf-8")).hexdigest()
     metadata = request.model_dump(mode="json", exclude={"content"})
+    for name in ("attribution", "description", "source_date"):
+        if metadata[name] is None:
+            del metadata[name]  # keep historical v1 fingerprints stable
     key = json.dumps(
         [raw_hash, metadata], sort_keys=True, allow_nan=False, separators=(",", ":")
     )
@@ -299,11 +326,6 @@ def _csv(request):
             )
         rows = []
         for row in reader:
-            if None in row or any(value is None for value in row.values()):
-                raise InputError(
-                    "invalid_csv_row",
-                    f"The CSV record ending at line {reader.line_num} has a wrong column count.",
-                )
             rows.append((row, columns))
             if len(rows) > MAX_FEATURES:
                 break
@@ -440,6 +462,11 @@ def normalize_geometry(
 def _draft(row, source_format):
     if source_format == "csv":
         fields, (x_field, y_field) = row
+        if None in fields or any(value is None for value in fields.values()):
+            raise InputError(
+                "invalid_csv_row",
+                "The CSV record does not match the header column count.",
+            )
         try:
             coordinates = [float(fields[x_field]), float(fields[y_field])]
         except ValueError as error:
@@ -548,44 +575,126 @@ def _validate_partition(rows, source_format, source_crs, repair, coverage):
         )
 
 
-def _row_group(result):
-    # Route failed rows to independent keys and keep normalized duplicates together.
-    return (
-        result.feature is not None,
-        result.feature_id if result.feature is not None else result.number,
-    ), result
-
-
-def _resolve_duplicates(group):
-    rows = sorted(group[1], key=lambda result: result.number)
-    first = rows[0]
-    yield first
-    for row in rows[1:]:
-        issue = (
-            ("duplicate_feature", "Identical feature skipped.")
-            if row.feature == first.feature
-            else (
-                "conflicting_feature_id",
-                "This ID represents different features in the source.",
-            )
+def _columns(results):
+    for row in results:
+        yield (
+            row.number,
+            row.positions,
+            row.feature_id,
+            json.dumps(row.feature.model_dump(mode="json"), sort_keys=True)
+            if row.feature
+            else None,
+            *(row.issue or (None, None)),
         )
-        yield replace(row, feature=None, issue=issue)
 
 
-def _run_pipeline(context, rows, validator):
-    partitions = context.defaultParallelism
-    return (
-        context.parallelize(list(enumerate(rows, 1)), partitions)
-        .mapPartitions(validator)
-        .map(_row_group)
-        .groupByKey(partitions)
-        .flatMap(_resolve_duplicates)
-        .collect()
+def _run_pipeline(context, rows, validator, processed, partitions):
+    from pyspark.sql import SparkSession, Window
+    from pyspark.sql import functions as fn
+
+    start = perf_counter()
+    partitions = partitions or context.defaultParallelism
+    session = SparkSession.builder.getOrCreate()
+    session.conf.set("spark.sql.shuffle.partitions", str(partitions))
+    raw = context.parallelize(list(enumerate(rows, 1)), partitions).mapPartitions(
+        validator
     )
+    frame = session.createDataFrame(
+        raw.mapPartitions(_columns),
+        "number int, positions int, feature_id string, payload string, code string, message string",
+    )
+    window = Window.partitionBy("feature_id").orderBy("number")
+    # Invalid rows cannot displace the first valid occurrence.
+    first = fn.first("payload", ignorenulls=True).over(window)
+    repeated = fn.col("payload").isNotNull() & (fn.count("payload").over(window) > 1)
+    frame = (
+        frame.withColumn(
+            "duplicate",
+            fn.when(
+                repeated,
+                fn.when(fn.col("payload") == first, "duplicate_feature").otherwise(
+                    "conflicting_feature_id"
+                ),
+            ),
+        )
+        .withColumn("payload", fn.when(fn.col("duplicate").isNull(), fn.col("payload")))
+        .persist()
+    )
+    try:
+        counts = (
+            frame.groupBy(
+                fn.coalesce("duplicate", "code", fn.lit("valid")).alias("category")
+            )
+            .count()
+            .collect()
+        )
+        processed.metrics.update(
+            spark_version=context.version,
+            partitions=partitions,
+            categories={row.category: row["count"] for row in counts},
+            validation_ms=round((perf_counter() - start) * 1000),
+        )
+        processed.input_count = sum(processed.metrics["categories"].values())
+        order_start = perf_counter()
+        positions = 0
+        for row in frame.orderBy("number").toLocalIterator():
+            positions += row.positions
+            code, message = row.code, row.message
+            if row.positions and positions > MAX_POSITIONS:
+                code, message = (
+                    "position_limit",
+                    "The source exceeds the coordinate limit.",
+                )
+            elif row.duplicate:
+                code = row.duplicate
+                message = (
+                    "Identical feature skipped."
+                    if code == "duplicate_feature"
+                    else "This ID represents different features in the source."
+                )
+                processed.duplicate_count += int(code == "duplicate_feature")
+            elif row.payload:
+                processed.features.append(MapFeature.model_validate_json(row.payload))
+                processed.source_rows.append(row.number)
+                processed.repaired_count += int(code == "geometry_repaired")
+            if code:
+                processed.issue(
+                    code,
+                    message,
+                    row=row.number,
+                    feature_id=row.feature_id,
+                    severity="warning"
+                    if code in {"duplicate_feature", "geometry_repaired"}
+                    else "error",
+                )
+        processed.metrics["batch_ms"] = round((perf_counter() - order_start) * 1000)
+    finally:
+        frame.unpersist()
 
 
-def process(request):
-    processed = Processed()
+def process(request, *, partitions=None, report_unavailable=False):
+    started = perf_counter()
+    processed = Processed(metrics={"rules": "2"})
+    try:
+        return _process(request, processed, started, partitions)
+    except spark.SparkUnavailable:
+        if not report_unavailable:
+            raise
+        processed.features.clear()
+        processed.source_rows.clear()
+        processed.duplicate_count = processed.repaired_count = 0
+        processed.issue(
+            "spark_unavailable", "Spark unavailable. Retry validation after recovery."
+        )
+        return processed
+    finally:
+        processed.metrics["duration_ms"] = round((perf_counter() - started) * 1000)
+        processed.metrics["metadata"] = request.model_dump(
+            mode="json", exclude={"content"}, exclude_none=True
+        )
+
+
+def _process(request, processed, started, partitions):
     if not request.provenance.license or not request.provenance.source_url:
         processed.issue(
             "incomplete_provenance",
@@ -606,6 +715,7 @@ def process(request):
                 "Provide at least one feature or a complete empty observation.",
             )
     except InputError as error:
+        processed.metrics["parse_ms"] = round((perf_counter() - started) * 1000)
         processed.issue(error.code, str(error))
         return processed
 
@@ -616,34 +726,14 @@ def process(request):
         repair=request.repair_invalid,
         coverage=request.coverage,
     )
-    results = spark.run(partial(_run_pipeline, rows=rows, validator=validate))
-    positions = 0
-    for result in sorted(results, key=lambda row: row.number):
-        positions += result.positions
-        if result.positions and positions > MAX_POSITIONS:
-            processed.issue(
-                "position_limit",
-                "The source exceeds the coordinate limit.",
-                row=result.number,
-                feature_id=result.feature_id,
-            )
-            continue
-        if result.feature is not None:
-            processed.features.append(result.feature)
-        if result.issue is not None:
-            code, message = result.issue
-            if code == "duplicate_feature":
-                processed.duplicate_count += 1
-            severity = (
-                "warning"
-                if code in {"duplicate_feature", "geometry_repaired"}
-                else "error"
-            )
-            processed.issue(
-                code,
-                message,
-                row=result.number,
-                feature_id=result.feature_id,
-                severity=severity,
-            )
+    processed.metrics["parse_ms"] = round((perf_counter() - started) * 1000)
+    spark.run(
+        partial(
+            _run_pipeline,
+            rows=rows,
+            validator=validate,
+            processed=processed,
+            partitions=partitions,
+        )
+    )
     return processed

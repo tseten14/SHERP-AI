@@ -115,3 +115,15 @@ CREATE TABLE IF NOT EXISTS geodata.proposals (
 );
 CREATE INDEX IF NOT EXISTS geodata_proposals_map ON geodata.proposals (map_id, created_at DESC, proposal_id DESC);
 CREATE INDEX IF NOT EXISTS geodata_proposals_status ON geodata.proposals (review_status, created_at DESC, proposal_id DESC);
+
+-- Immutable review inputs and normalized output. Only summaries leave the service.
+CREATE TABLE IF NOT EXISTS geodata.validations (
+  id text PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  actor text NOT NULL,
+  ingestion_id text NOT NULL,
+  request jsonb NOT NULL,
+  features jsonb NOT NULL,
+  summary jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS validation_history ON geodata.validations(created_at DESC, id DESC);

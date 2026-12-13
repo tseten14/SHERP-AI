@@ -2,6 +2,12 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 const products = [
+  { read: "/api/geodata/v1/validations", write: "/api/geodata/v1/validations" },
+  {
+    read: "/api/geodata/v1/maps",
+    write: "/api/geodata/v1/validations/val_test/confirm",
+  },
+  { read: "/api/geodata/v1/maps", write: "/api/geodata/v1/maps/test/rollback" },
   { read: "/api/geodata/v1/datasets", write: "/api/geodata/v1/ingestions" },
   { read: "/api/mapdiff/v1/models", write: "/api/mapdiff/v1/predict" },
 ];

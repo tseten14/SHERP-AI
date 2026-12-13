@@ -23,8 +23,8 @@ from . import spark
 from .ingestion import (
     MAP_ID,
     RESOURCE_ID_PATTERN,
-    InputError,
     IngestionRequest,
+    InputError,
     checked_bounds,
     read_json,
 )
@@ -125,6 +125,11 @@ class ReviewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     decision: ReviewDecision
+
+
+class Confirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fingerprint: MAP_ID
 
 
 class RollbackRequest(BaseModel):
@@ -286,6 +291,20 @@ def create_app(store=None, token=None):
     def datasets(page: Annotated[tuple[int, int], Depends(pagination)]):
         return store.datasets(*page)
 
+    @router.post("/validations")
+    def validate(request: IngestionRequest, username: Annotated[str, Depends(actor)]):
+        return store.validate(request, username)
+
+    @router.get("/validations")
+    def validations(page: Annotated[tuple[int, int], Depends(pagination)]):
+        return store.validations(*page)
+
+    @router.post("/validations/{run_id}/confirm")
+    def confirm(
+        run_id: MAP_ID, request: Confirmation, username: Annotated[str, Depends(actor)]
+    ):
+        return store.confirm(run_id, request.fingerprint, username)
+
     @router.get("/ingestions")
     def ingestions(page: Annotated[tuple[int, int], Depends(pagination)]):
         return store.ingestions(*page)
@@ -320,8 +339,15 @@ def create_app(store=None, token=None):
         before_version_id: MAP_ID,
         after_version_id: MAP_ID,
         page: Annotated[tuple[int, int], Depends(pagination)],
+        include_geometry: bool = False,
     ):
-        return store.compare(map_id, before_version_id, after_version_id, *page)
+        return store.compare(
+            map_id,
+            before_version_id,
+            after_version_id,
+            *page,
+            include_geometry=include_geometry,
+        )
 
     @router.get("/maps/{map_id}/history")
     def history(
@@ -342,8 +368,16 @@ def create_app(store=None, token=None):
         version_id: MAP_ID | None = None,
         bbox: Annotated[str | None, Query(max_length=140)] = None,
         feature_type: Annotated[str | None, Query(max_length=200)] = None,
+        feature_id: Annotated[str | None, Query(max_length=128)] = None,
     ):
-        return store.features(map_id, version_id, parse_bbox(bbox), feature_type, *page)
+        return store.features(
+            map_id,
+            version_id,
+            parse_bbox(bbox),
+            feature_type,
+            *page,
+            feature_id=feature_id,
+        )
 
     @router.get("/observations")
     def observations(page: Annotated[tuple[int, int], Depends(pagination)]):

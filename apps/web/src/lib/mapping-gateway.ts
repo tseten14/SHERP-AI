@@ -26,7 +26,7 @@ function supported(product: Product, method: string, segments: string[]) {
   }
   if (method === "GET") {
     return (
-      /^(health|datasets|ingestions|maps|features|quality\/reports|observations|proposals)$/.test(
+      /^(health|validations|datasets|ingestions|maps|features|quality\/reports|observations|proposals)$/.test(
         path,
       ) ||
       /^(ingestions|observations|proposals)\/[^/]+$/.test(path) ||
@@ -35,7 +35,9 @@ function supported(product: Product, method: string, segments: string[]) {
   }
   return (
     method === "POST" &&
-    (path === "ingestions" ||
+    (path === "validations" ||
+      /^validations\/[^/]+\/confirm$/.test(path) ||
+      path === "ingestions" ||
       /^maps\/[^/]+\/rollback$/.test(path) ||
       /^proposals\/[^/]+\/review$/.test(path))
   );

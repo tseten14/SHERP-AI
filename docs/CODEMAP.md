@@ -9,6 +9,7 @@ Use this document to go from a **URL or feature** to the **folder and files** th
 | Run the public site locally | [README.md](../README.md) → `npm run dev` |
 | Change marketing copy, case studies, or SEO | [apps/web/README.md](../apps/web/README.md) → `packages/content`, `src/lib/case-studies.ts` |
 | Work on the Ann Arbor map (drive, navigate, game) | [docs/MAP.md](MAP.md), `apps/web/src/components/navigation/` |
+| Import, validate and version maps | [GeoData user guide](GEODATA_GUIDE.md) · [Architecture and operations](GEODATA_ENGINE.md) |
 | Work on 3D RealWorld Simulation | [docs/REALWORLD_SIMULATION.md](REALWORLD_SIMULATION.md), `apps/web/src/features/realworld/` |
 | Embed or debug a companion tool | [products/README.md](../products/README.md), `apps/web/src/lib/companion-apps.ts` |
 | Stage map inventory / PostGIS locally | [data-pipeline/README.md](../data-pipeline/README.md) |

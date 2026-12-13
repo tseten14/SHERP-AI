@@ -77,6 +77,10 @@ export type Quality = {
   valid_count: number;
   duplicate_count: number;
   issues: unknown[];
+  metrics?: Record<string, unknown>;
+  issue_count?: number;
+  rejected_count?: number;
+  repaired_count?: number;
 };
 export type Ingestion = {
   id: string;

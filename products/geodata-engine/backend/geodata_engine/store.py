@@ -6,9 +6,16 @@ from uuid import uuid4
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from sherpai_mapping_contracts import ChangeProposal, MapSnapshot, ObservationPackage
+from sherpai_mapping_contracts import (
+    ChangeProposal,
+    MapFeature,
+    MapSnapshot,
+    ObservationPackage,
+)
 
 from .ingestion import (
+    IngestionRequest,
+    Processed,
     contains_bounds,
     ensure_json_values,
     ingestion_fingerprint,
@@ -209,7 +216,97 @@ class PostgisStore:
             ).fetchone()
         return _found(row, "ingestion_not_found", "Ingestion not found.")
 
-    def ingest(self, request, actor):
+    def validate(self, request, actor):
+        fingerprint, checksum = ingestion_fingerprint(request)
+        run_id = "val_" + uuid4().hex
+        batch = process(request, report_unavailable=True)
+        features = [feature.model_dump(mode="json") for feature in batch.features]
+        summary = dict(
+            id=run_id,
+            dataset_id=request.dataset_id,
+            map_id=request.map_id,
+            expected_version_id=request.expected_version_id,
+            purpose=request.purpose,
+            provenance=request.provenance.model_dump(mode="json"),
+            sha256=checksum,
+            status="failed" if batch.error_count else "ready",
+            fingerprint=fingerprint,
+            source_crs=batch.source_crs,
+            geometry_types=sorted({f["geometry"]["type"] for f in features}),
+            quality=batch.report(),
+        )
+        payload = request.model_dump(mode="json", exclude_unset=True)
+        with self.connect() as conn:
+            conn.execute(
+                """INSERT INTO geodata.validations
+                (id, actor, ingestion_id, request, features, summary)
+                VALUES (%s,%s,%s,%s,%s,%s)""",
+                (
+                    run_id,
+                    actor,
+                    fingerprint,
+                    Jsonb(payload),
+                    Jsonb(dict(items=features, rows=batch.source_rows)),
+                    Jsonb(summary),
+                ),
+            )
+        return dict(summary, preview=features[:25], rows=batch.source_rows[:25])
+
+    def validations(self, limit, offset):
+        with self.read() as conn:
+            return _page(
+                conn,
+                """SELECT v.id,v.created_at,v.summary,
+                i.version_id,i.observation_id FROM geodata.validations v
+                LEFT JOIN geodata.ingestions i ON i.id=v.ingestion_id""",
+                (),
+                "created_at DESC, id DESC",
+                limit,
+                offset,
+            )
+
+    def confirm(self, run_id, fingerprint, actor):
+        with self.read() as conn:
+            row = _found(
+                conn.execute(
+                    """SELECT * FROM geodata.validations
+                WHERE id=%s AND actor=%s""",
+                    (run_id, actor),
+                ).fetchone(),
+                "unknown_validation",
+                "Review unavailable for this operator.",
+            )
+        request = IngestionRequest.model_validate(row["request"])
+        summary = row["summary"]
+        if (
+            summary["status"] != "ready"
+            or fingerprint != row["ingestion_id"]
+            or ingestion_fingerprint(request)[0] != fingerprint
+        ):
+            raise StoreError(
+                409, "invalid_review", "Validate the source and review it again."
+            )
+        quality = summary["quality"]
+        batch = Processed(
+            source_crs=summary["source_crs"],
+            features=[
+                MapFeature.model_validate(item) for item in row["features"]["items"]
+            ],
+            metrics=dict(quality["metrics"], validation_id=run_id),
+            **{
+                key: quality[key]
+                for key in (
+                    "input_count",
+                    "duplicate_count",
+                    "issue_count",
+                    "issues",
+                    "repaired_count",
+                )
+            },
+        )
+        return self.ingest(request, actor, batch)
+
+    def ingest(self, request, actor, processed=None):
         ingestion_id, checksum = ingestion_fingerprint(request)
         with self.read() as conn:
             committed = conn.execute(
@@ -218,7 +315,8 @@ class PostgisStore:
             ).fetchone()
         if committed is not None:
             return committed
-        processed = process(request)
+        if processed is None:
+            processed = process(request)
         provenance = request.provenance.model_dump(mode="json")
         version_id = observation_id = None
         with self.connect() as conn:
@@ -402,11 +500,16 @@ class PostgisStore:
                 features=self._package_features(conn, version["version_id"]),
             )
 
-    def features(self, map_id, version_id, bounds, feature_type, limit, offset):
+    def features(
+        self, map_id, version_id, bounds, feature_type, limit, offset, feature_id=None
+    ):
         with self.read() as conn:
             version = self._version(conn, map_id, version_id)
             query = f"SELECT {FEATURE} FROM geodata.features WHERE set_id = %s"
             parameters = [version["version_id"]]
+            if feature_id is not None:
+                query += " AND feature_id = %s"
+                parameters.append(feature_id)
             if feature_type is not None:
                 query += " AND feature_type = %s"
                 parameters.append(feature_type)
@@ -451,27 +554,53 @@ class PostgisStore:
                 features=self._package_features(conn, observation_id),
             )
 
-    def compare(self, map_id, before_id, after_id, limit, offset):
+    def compare(
+        self, map_id, before_id, after_id, limit, offset, *, include_geometry=False
+    ):
         before_cte = """
-            SELECT feature_id, feature_type, geom, properties FROM geodata.features WHERE set_id = %s
+            SELECT feature_id, feature_type, geom, geometry, properties FROM geodata.features WHERE set_id = %s
         """
         with self.read() as conn:
             self._version(conn, map_id, before_id)
             self._version(conn, map_id, after_id)
-            return _page(
-                conn,
-                f"""
-                SELECT coalesce(a.feature_id, b.feature_id) AS feature_id,
-                  CASE WHEN a.feature_id IS NULL THEN 'added'
-                       WHEN b.feature_id IS NULL THEN 'removed' ELSE 'modified' END AS change_type
-                FROM ({before_cte}) AS a FULL OUTER JOIN ({before_cte}) AS b USING (feature_id)
-                WHERE a.feature_id IS NULL OR b.feature_id IS NULL OR a.feature_type <> b.feature_type
-                  OR a.properties <> b.properties OR NOT ST_OrderingEquals(a.geom, b.geom)
-                """,
-                (before_id, after_id),
-                "feature_id",
-                limit,
-                offset,
+            query = f"""
+                SELECT coalesce(a.feature_id,b.feature_id) AS feature_id, coalesce(b.geometry,a.geometry) AS geometry,
+                CASE WHEN a.feature_id IS NULL THEN 'added'
+                     WHEN b.feature_id IS NULL THEN 'removed'
+                     WHEN a.feature_type <> b.feature_type OR a.properties <> b.properties
+                       OR GeometryType(a.geom) <> GeometryType(b.geom)
+                       OR NOT ST_Equals(a.geom,b.geom)
+                       OR (GeometryType(a.geom) IN ('LINESTRING','MULTILINESTRING')
+                           AND ARRAY(SELECT ST_AsBinary(ST_SimplifyPreserveTopology(d.geom,0))
+                                     FROM ST_Dump(a.geom) d ORDER BY 1)
+                            <> ARRAY(SELECT ST_AsBinary(ST_SimplifyPreserveTopology(d.geom,0))
+                                     FROM ST_Dump(b.geom) d ORDER BY 1))
+                     THEN 'modified' ELSE 'unchanged' END AS change_type
+                FROM ({before_cte}) a FULL JOIN ({before_cte}) b USING (feature_id)
+            """
+            params = (before_id, after_id)
+            counts = dict.fromkeys(("added", "removed", "modified", "unchanged"), 0)
+            for row in conn.execute(
+                f"SELECT change_type,count(*) AS n FROM ({query}) q GROUP BY change_type",
+                params,
+            ):
+                counts[row["change_type"]] = row["n"]
+            fields = (
+                "feature_id, change_type, geometry"
+                if include_geometry
+                else "feature_id, change_type"
+            )
+            items = conn.execute(
+                f"""SELECT {fields} FROM ({query}) q WHERE change_type <> 'unchanged'
+                ORDER BY feature_id LIMIT %s OFFSET %s""",
+                (*params, limit, offset),
+            ).fetchall()
+            return dict(
+                items=items,
+                counts=counts,
+                total=sum(counts.values()) - counts["unchanged"],
+                limit=limit,
+                offset=offset,
             )
 
     def history(self, map_id, feature_id, limit, offset):
