@@ -37,6 +37,7 @@ export class RouteGuidance {
   private route?: Journey;
   private local?: (at: Coord) => XY;
   private first = -1;
+  private end = Infinity;
 
   constructor() {
     this.mesh.name = "Simulated route guidance";
@@ -51,6 +52,7 @@ export class RouteGuidance {
     toLocal: (at: Coord) => XY,
     contains: (x: number, z: number) => boolean,
     ground: (x: number, z: number, yaw: number) => number,
+    end = Infinity,
   ) {
     if (!route) {
       this.mesh.count = 0;
@@ -58,16 +60,17 @@ export class RouteGuidance {
       return;
     }
     const first = Math.ceil((distance + 7) / spacing);
-    if (route === this.route && toLocal === this.local && first === this.first)
+    if (route === this.route && toLocal === this.local && first === this.first && end === this.end)
       return;
     this.route = route;
     this.local = toLocal;
     this.first = first;
+    this.end = end;
     const length = route.offsets.at(-1) ?? 0;
     let count = 0;
     for (let i = 0; i < maxArrows; i++) {
       const at = (first + i) * spacing;
-      if (at >= length - 1) break;
+      if (at >= Math.min(length - 1, end)) break;
       const point = sample(route, at / length);
       const [x, z] = toLocal(point.at);
       if (!contains(x, z)) break;

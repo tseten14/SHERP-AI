@@ -177,6 +177,20 @@ test("the truck planner shows a roadside arrival and clears the route on vehicle
   page,
 }) => {
   const arrival = frame(destination).toGeo(45, 0);
+  const points = [origin, arrival];
+  await page.route("**/api/realworld/world?*", (request) =>
+    request.fulfill({
+      json: {
+        source: "ann-arbor-archive",
+        truncated: false,
+        features: [{
+          type: "Feature",
+          properties: { id: "truck-route", source: "fixture", class: "ground", subclass: "primary", drive: true },
+          geometry: { type: "LineString", coordinates: points },
+        }],
+      },
+    }),
+  );
   await page.route("**/api/map/route?*", async (route) => {
     expect(new URL(route.request().url()).searchParams.get("vehicle")).toBe(
       "truck",
@@ -186,7 +200,7 @@ test("the truck planner shows a roadside arrival and clears the route on vehicle
         vehicle: "truck",
         routes: [
           {
-            points: [origin, arrival],
+            points,
             offsets: [0, distance(origin, arrival)],
             turns: [],
             seconds: 90,

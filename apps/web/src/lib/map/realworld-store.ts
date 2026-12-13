@@ -39,7 +39,7 @@ async function postgisInventory(
       OR class IN ('ground', 'greenery', 'places', 'heritage')
       OR (class || '/' || subclass) = ANY(${inspectionKeys}::text[])
     )
-    ORDER BY CASE WHEN class='buildings' OR properties->>'drive'='true' THEN 0 ELSE 1 END,
+    ORDER BY CASE WHEN properties->>'drive'='true' THEN 0 WHEN class='buildings' THEN 1 ELSE 2 END,
       ROW_NUMBER() OVER (PARTITION BY class,(subclass='tree') ORDER BY md5(id)), id LIMIT ${remaining + 1}`,
     connection<
       { snapshot: string | null }[]

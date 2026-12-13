@@ -17,6 +17,7 @@ import { cellAt } from "./city-scenes";
 import { detailRadius, insideDetail } from "./detail-scene";
 import { OfflinePack } from "./offline-pack";
 import { insidePack, type OfflineNetwork } from "./offline-network";
+import { unmappedRouteStart } from "./route-coverage";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -618,8 +619,8 @@ function SimulationDesk({
     engine.current?.setStreetDetail(detailedStreet);
   }, [detailedStreet, world]);
   useEffect(() => {
-    engine.current?.setJourney(trip, leadStop);
-  }, [trip, leadStop]);
+    engine.current?.setJourney(trip, leadStop, !offline);
+  }, [trip, leadStop, offline]);
   useEffect(() => {
     engine.current?.setPlayback(playing, rate);
   }, [playing, rate]);
@@ -741,11 +742,22 @@ function SimulationDesk({
         setRouteNote("The routing service returned no routes.");
         return;
       }
-      setRoutes(options);
+      const mapped = options.filter(
+        (route) => unmappedRouteStart(route, world) === undefined,
+      );
+      if (!mapped.length) {
+        setRouteNote(
+          "The routing service returned roads missing from this map. Choose another destination or try a different route.",
+        );
+        return;
+      }
+      setRoutes(mapped);
       setRouteNote(
-        vehicleId === "truck"
-          ? "Truck route uses mapped access, clearance and weight limits."
-          : "",
+        mapped.length !== options.length
+          ? "Showing routes supported by the loaded map."
+          : vehicleId === "truck"
+            ? "Truck route uses mapped access, clearance and weight limits."
+            : "",
       );
     } catch (e) {
       if (!request.signal.aborted)
@@ -1321,6 +1333,11 @@ function SimulationDesk({
                   another route.
                 </p>
               )}
+              {hud?.routeMissingRoad && (
+                <p role="status" className="rw-selection">
+                  A road on this route is missing from the loaded map.
+                </p>
+              )}
               {hud?.yieldingToTraffic && (
                 <p role="status" className="rw-selection">Yielding to traffic.</p>
               )}
@@ -1351,9 +1368,9 @@ function SimulationDesk({
                 onChange={(event) => {
                   const next = event.currentTarget.valueAsNumber;
                   setPlaying(false);
-                  engine.current?.seekRoute(next);
+                  const timeline = engine.current?.seekRoute(next) ?? next;
                   setHud(
-                    (current) => current && { ...current, timeline: next },
+                    (current) => current && { ...current, timeline },
                   );
                 }}
               />
@@ -1565,7 +1582,9 @@ function SimulationDesk({
               <strong>
                 {fraction >= 1
                   ? "Destination reached"
-                  : paused || !playing
+                  : hud.routeMissingRoad
+                    ? "Road unavailable · choose another route"
+                    : paused || !playing
                     ? fraction
                       ? "Route paused"
                       : "Route preview"

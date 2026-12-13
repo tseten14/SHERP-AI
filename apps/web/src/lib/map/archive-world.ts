@@ -108,7 +108,7 @@ function sceneBudget(records: WorldFeature[], limit: number) {
   const groups = new Map<string, WorldFeature[]>();
   for (const row of records) {
     const p = row.properties;
-    if (p.class === "buildings" || p.drive) mandatory.push(row);
+    if (p.drive || p.class === "buildings") mandatory.push(row);
     else {
       const key = p.subclass === "tree" ? "trees" : (p.class ?? "unknown");
       const group = groups.get(key) ?? [];
@@ -116,7 +116,16 @@ function sceneBudget(records: WorldFeature[], limit: number) {
       groups.set(key, group);
     }
   }
-  const output = mandatory.slice(0, limit);
+  if (mandatory.length > limit) {
+    // Keep the original order when all mandatory geometry fits the window.
+    const roads = mandatory.filter((row) => row.properties.drive).slice(0, limit);
+    for (const row of mandatory) {
+      if (roads.length >= limit) break;
+      if (!row.properties.drive) roads.push(row);
+    }
+    return roads;
+  }
+  const output = mandatory;
   // Sample the whole group instead of retaining one end of its archive order.
   const counts = new Map<string, number>();
   let slots = limit - output.length;
