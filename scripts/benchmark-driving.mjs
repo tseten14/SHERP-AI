@@ -7,6 +7,17 @@ const origin = process.env.PLATFORM_PROBE_ORIGIN || "http://127.0.0.1:3280";
 if (
   !out ||
   !modes.length ||
+  modes.some(
+    (mode) =>
+      ![
+        "offline",
+        "offline-route",
+        "balanced",
+        "plus",
+        "world",
+        "offline-busy",
+      ].includes(mode),
+  ) ||
   !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)
 )
   throw Error(
@@ -153,8 +164,13 @@ async function measure(page, cdp, label, ms, action) {
     return result;
   });
   if (s.rows.length < 2) throw Error("No perspective draws for " + label);
+  if (process.env.COLLECT_HEAP === "1") {
+    await cdp.send("HeapProfiler.collectGarbage");
+    s.retained = (await cpu()).JSHeapUsedSize;
+  }
   const result = {
     label,
+    retainedMiB: s.retained ? Math.round(s.retained / 1048576) : undefined,
     device: s.device,
     size: s.size,
     ...summary(s),
@@ -189,6 +205,16 @@ async function run(mode) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Performance.enable");
     const errors = [];
+    let recordingDrive = false;
+    page.on("request", (request) => {
+      if (!recordingDrive) return;
+      const { pathname } = new URL(request.url());
+      if (
+        pathname.startsWith("/realworld/") ||
+        /^\/api\/(map\/route|realworld\/)/.test(pathname)
+      )
+        errors.push("Late asset or routing request " + pathname);
+    });
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (
@@ -246,7 +272,7 @@ async function run(mode) {
       await page.evaluate(() => {
         if (window.game) return;
         const canvas = document.querySelector("canvas.rw-world");
-        // Read-only access to the existing clock from a test browser, with no
+        // Time the existing clock from a test browser, with no
         // public debug endpoint or production instrumentation.
         const key = Object.keys(canvas).find((k) =>
           k.startsWith("__reactFiber$"),
@@ -264,20 +290,34 @@ async function run(mode) {
               return result;
             };
             window.attach(engine.view.renderer);
+            window.drive = engine;
             return;
           }
         }
         throw Error("Clock not found");
       });
-      if (mode === "offline-route") {
+      if (mode === "offline-route" || mode === "offline-busy") {
         const button = (name) =>
           page.getByRole("button", { name, exact: true });
         await button("Show panel").click();
+        if (mode === "offline-busy") {
+          await page.evaluate(() =>
+            drive.setPopulation({
+              ...drive.view.population,
+              maxVehicles: 96,
+              maxPeople: 80,
+              vehicles: 2,
+              pedestrians: 2,
+              parking: 2,
+            }),
+          );
+        }
         await button("Calculate route").click();
         await expect(button("Start route")).toBeEnabled({ timeout: 30000 });
         await page
           .getByLabel("Playback speed")
           .selectOption(process.env.SPEED || "1");
+        recordingDrive = true;
         await button("Start route").click();
         await button("Hide panel").click();
         const arrived = page
@@ -286,9 +326,30 @@ async function run(mode) {
         const duration = Number(process.env.DRIVE_SECONDS || 60) * 1000;
         await measure(page, cdp, mode + i, duration, async () => {
           const start = performance.now();
-          let laps = 0;
+          let laps = 0,
+            reportAt = 0,
+            lastClock = -1,
+            lastMotion = start;
           while (performance.now() - start < duration) {
             await page.waitForTimeout(1000);
+            const elapsed = Math.floor((performance.now() - start) / 1000);
+            const snapshot = await page.evaluate(() => ({
+              routeTime: +drive.routeClock.toFixed(1),
+              distance: Math.round(drive.distanceM),
+              heapMiB: Math.round(performance.memory.usedJSHeapSize / 1048576),
+              ...drive.view.renderer.info.memory,
+              ...drive.view.traffic.counts,
+              frames: window.samples.rows.length,
+            }));
+            if (elapsed >= reportAt) {
+              console.log(elapsed, JSON.stringify(snapshot));
+              reportAt += 30;
+            }
+            if (snapshot.routeTime !== lastClock)
+              lastMotion = performance.now();
+            lastClock = snapshot.routeTime;
+            if (performance.now() - lastMotion > 90000)
+              throw Error("No route progress for 90s");
             if (await arrived.isVisible()) {
               console.log(
                 "arrived",
@@ -297,12 +358,12 @@ async function run(mode) {
               );
               await button("Show panel").click();
               await button("Restart").click();
-              if (await button("Start route").isVisible())
-                await button("Start route").click();
+              await button("Start route").click({ timeout: 10000 });
               await button("Hide panel").click();
             }
           }
         });
+        recordingDrive = false;
       } else
         await measure(
           page,
