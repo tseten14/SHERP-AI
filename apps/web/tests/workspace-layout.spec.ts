@@ -134,3 +134,14 @@ test("a native workspace link keeps keyboard focus when scripts arrive late", as
     true,
   );
 });
+
+test("a full page load from another tool leaves focus outside the switcher", async ({
+  page, baseURL,
+}) => {
+  await page.goto("/map", {
+    referer: new URL("/maps/realworld-simulation", baseURL).href,
+  });
+  // Wait for the hydrated menu before asserting that focus stayed put.
+  await expect(page.locator('.workspace-switcher a[href="/tools/mapdiff-ai"]')).toHaveCount(1);
+  await expect(page.locator(".workspace-switcher summary")).not.toBeFocused();
+});

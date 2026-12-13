@@ -1,6 +1,6 @@
 "use client";
 
-import { WorkspaceIndex } from "./workspace-index";
+import { switcherId, WorkspaceIndex } from "./workspace-index";
 import { useEffect, useRef } from "react";
 import type { WorkspaceCompanion } from "@/lib/companion-apps";
 import { workspaceGroups } from "@/lib/workspace-directory";
@@ -14,26 +14,12 @@ export function WorkspaceSwitcher({
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    // The native menu works before hydration. A link followed that early
-    // loads a new document, so Next's onNavigate cannot restore focus.
-    const navigation = performance.getEntriesByType("navigation")[0] as
-      PerformanceNavigationTiming | undefined;
-    if (
-      document.referrer &&
-      navigation?.type === "navigate" &&
-      document.activeElement === document.body &&
-      !location.hash
-    ) {
-      const from = new URL(document.referrer);
-      const switched =
-        from.origin === location.origin &&
-        from.pathname !== "/" &&
-        from.pathname !== location.pathname &&
-        Array.from(menu.current?.querySelectorAll("nav a") ?? []).some(
-          (link) => link.getAttribute("href") === from.pathname,
-        );
-      if (switched)
+    // A link used before hydration carries the native summary target.
+    // Consume only that fragment, leaving other navigation and focus alone.
+    if (location.hash === `#${switcherId}`) {
+      if (document.activeElement === document.body)
         menu.current?.querySelector("summary")?.focus({ preventScroll: true });
+      window.history.replaceState(null, "", location.pathname + location.search);
     }
     const closeOutside = (event: PointerEvent) => {
       if (menu.current && !menu.current.contains(event.target as Node))
@@ -53,7 +39,7 @@ export function WorkspaceSwitcher({
         }
       }}
     >
-      <summary>Workspaces</summary>
+      <summary id={switcherId}>Workspaces</summary>
       <nav className="workspace-menu" aria-label="Project workspace">
         <WorkspaceIndex
           active={active}
