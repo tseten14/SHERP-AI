@@ -100,17 +100,28 @@ const half = (a: Vehicle) => (a.model ? fleet[a.model][0] / 2 : 2.3);
 export function joinLanes<E extends Segment>(
   edges: E[],
   outgoing: Map<string, E[]>,
+  canUse: (edge: E) => boolean,
+  affectedNodes?: ReadonlySet<string>,
 ) {
+  const driveEdges = edges.filter(
+    (edge) =>
+      edge.drive &&
+      canUse(edge) &&
+      (!affectedNodes ||
+        affectedNodes.has(edge.from) ||
+        affectedNodes.has(edge.to)),
+  );
   const incoming = new Map<string, E[]>();
-  for (const e of edges)
-    if (e.drive) {
-      const list = incoming.get(e.to);
-      if (list) list.push(e);
-      else incoming.set(e.to, [e]);
-    }
+  for (const e of driveEdges) {
+    if (affectedNodes && !affectedNodes.has(e.to)) continue;
+    const list = incoming.get(e.to);
+    if (list) list.push(e);
+    else incoming.set(e.to, [e]);
+  }
   function joint(e: E, candidates: E[], adjacent: string, start: boolean): XY {
+    // A connector unavailable to this traffic does not change the through lanes.
     const valid = candidates.filter(
-      (n) => (start ? n.from : n.to) !== adjacent,
+      (n) => (start ? n.from : n.to) !== adjacent && canUse(n),
     );
     if (!valid.length) return [-e.dz, e.dx];
     if (valid.length !== 1) return [0, 0];
@@ -119,11 +130,12 @@ export function joinLanes<E extends Segment>(
     if (dot < 0.6 || Math.abs(e.offset - other.offset) > 0.4) return [0, 0];
     return [-(e.dz + other.dz) / (1 + dot), (e.dx + other.dx) / (1 + dot)];
   }
-  for (const e of edges)
-    if (e.drive) {
+  for (const e of driveEdges) {
+    if (!affectedNodes || affectedNodes.has(e.from))
       e.entrance = joint(e, incoming.get(e.from) ?? [], e.to, true);
+    if (!affectedNodes || affectedNodes.has(e.to))
       e.exit = joint(e, outgoing.get(e.to) ?? [], e.from, false);
-    }
+  }
 }
 
 export function positionInLane(a: Vehicle) {

@@ -504,6 +504,88 @@ test("a turning car enters the nearest receiving lane", () => {
   }
 });
 
+test("opposing pickups keep their lanes across unavailable service turns", () => {
+  const initial = new TrafficNetwork(
+    [
+      {
+        id: "street",
+        kind: "tertiary",
+        drive: true,
+        lanes: 2,
+        width: 6.4,
+        points: [[-60, 0], [0, 0], [9.5, 0], [69.5, 0]],
+      },
+      ...[0, 9.5].map(
+        (x): ConstructorParameters<typeof TrafficNetwork>[0][number] => ({
+          id: `drive-${x}`,
+          kind: "service",
+          drive: true,
+          width: 4.9,
+          points: [[x, 0], [x, -30]],
+        }),
+      ),
+    ],
+    [],
+  );
+  const layout = initial.layout();
+  const atService = (x: number) => x === 0 || x === 9.5;
+  for (const edge of layout.edges) {
+    if (edge.source !== "street") continue;
+    if (atService(edge.a[0])) {
+      expect(Math.abs(edge.entrance![1])).toBeCloseTo(1);
+      edge.entrance = [0, 0];
+    }
+    if (atService(edge.b[0])) {
+      expect(Math.abs(edge.exit![1])).toBeCloseTo(1);
+      edge.exit = [0, 0];
+    }
+  }
+  const unrelatedJoin = layout.edges.find(
+    (edge) => edge.source === "street" && edge.a[0] === -60,
+  )?.entrance;
+  // Simulate a previously downloaded layout with the older centerline tapers.
+  const network = new TrafficNetwork([], [], [], [], undefined, layout);
+  network.setDensity(2);
+  const [east, west] = network.actors;
+  const eastApproach = network.edges.find((edge) => edge.a[0] === -60 && edge.b[0] === 0)!;
+  expect(eastApproach.entrance).toBe(unrelatedJoin);
+  const westApproach = network.edges.find((edge) => edge.a[0] === 69.5 && edge.b[0] === 9.5)!;
+  expect(network.edges.filter((edge) => edge.kind === "service")).toHaveLength(4);
+  Object.assign(east, {
+    edge: eastApproach,
+    along: 48,
+    x: -12,
+    z: 1.6,
+    speed: 4,
+    yaw: Math.PI / 2,
+    model: "pickup",
+  });
+  Object.assign(west, {
+    edge: westApproach,
+    along: 48,
+    x: 21.5,
+    z: -1.6,
+    speed: 4,
+    yaw: -Math.PI / 2,
+    model: "pickup",
+  });
+  network.actors.splice(0, network.actors.length, east, west);
+  for (let tick = 0; tick < 720 && (east.x < 9.5 || west.x > 0); tick++) {
+    network.step(1 / 60);
+    expect(east.z).toBeGreaterThan(1.5);
+    expect(west.z).toBeLessThan(-1.5);
+    expect(
+      bodySeparation(
+        { ...east, radius: 1, halfSegment: 1.775, deck: 0 },
+        { ...west, radius: 1, halfSegment: 1.775, deck: 0 },
+        0.35,
+      ),
+    ).toBeGreaterThan(0);
+  }
+  expect(east.x).toBeGreaterThanOrEqual(9.5);
+  expect(west.x).toBeLessThanOrEqual(0);
+});
+
 test("a vehicle can yield backward without crossing the contact margin", () => {
   const network = new TrafficNetwork([
     { id: "east", drive: true, lanes: 1, oneway: 1, points: [[-100, 0], [100, 0]] },

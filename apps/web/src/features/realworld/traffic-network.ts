@@ -205,6 +205,16 @@ export class TrafficNetwork {
       this.goals = layout.goals;
       this.junctions = layout.junctions;
       this.matchedRoads = layout.matchedRoads;
+      // Existing downloads can have lane joints built from the full road graph.
+      // Refresh only junctions that include a connector this traffic cannot use.
+      const affectedNodes = new Set<string>();
+      for (const edge of this.edges) {
+        if (!edge.drive || allowsAmbientTraffic(edge)) continue;
+        affectedNodes.add(edge.from);
+        affectedNodes.add(edge.to);
+      }
+      if (affectedNodes.size)
+        joinLanes(this.edges, this.outgoing, allowsAmbientTraffic, affectedNodes);
       return;
     }
     this.sites = parkingSites(areas, roads, physics);
@@ -393,7 +403,7 @@ export class TrafficNetwork {
         }
       }
     }
-    joinLanes(this.edges, this.outgoing);
+    joinLanes(this.edges, this.outgoing, allowsAmbientTraffic);
     const walkNodes = new Map<string, Edge[]>();
     for (const e of this.edges.filter((e) => !e.drive)) {
       const b = bucket(...e.a);
