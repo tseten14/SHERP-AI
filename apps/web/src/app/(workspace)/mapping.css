@@ -1,4 +1,9 @@
 .mapping-workspace {
+  --color-raised: var(--ui-raised);
+  --color-ink: var(--ui-text);
+  --color-line: var(--ui-line);
+  --color-muted: var(--ui-muted);
+  --color-surface: var(--ui-surface);
   --mapping-original: #1484d8;
   --mapping-observation: #7928cf;
   --mapping-added: #008261;
@@ -6,7 +11,7 @@
   --mapping-modified: #bd5c16;
   height: 100%;
   overflow: auto;
-  padding: clamp(1rem, 2.5vw, 2.4rem) max(1rem, calc((100% - 1460px) / 2));
+  padding: clamp(0.75rem, 1.4vw, 1.25rem) max(1rem, calc((100% - 1480px) / 2));
   background: var(--color-surface);
   color: var(--color-ink);
   scrollbar-gutter: stable;
@@ -26,11 +31,11 @@
 }
 .mapping-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem 2rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.85rem;
 }
 .mapping-heading-actions {
   display: flex;
@@ -39,12 +44,13 @@
   gap: 0.5rem 0.8rem;
 }
 .mapping-heading h2 {
-  font-size: clamp(1.55rem, 3vw, 2.45rem);
+  font-size: clamp(1.1rem, 1.6vw, 1.42rem);
   line-height: 1.1;
   letter-spacing: -0.04em;
 }
 .mapping-heading p {
-  margin-top: 0.35rem;
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
   color: var(--color-muted);
 }
 .mapping-stats {
@@ -52,7 +58,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   border: 1px solid var(--color-line);
-  border-radius: 12px;
+  border-radius: 5px;
   overflow: hidden;
   background: var(--color-line);
   margin-bottom: 1rem;
@@ -82,9 +88,9 @@
 }
 .mapping-card {
   min-width: 0;
-  padding: clamp(0.8rem, 1.5vw, 1.2rem);
+  padding: clamp(0.7rem, 1.25vw, 1rem);
   border: 1px solid var(--color-line);
-  border-radius: 12px;
+  border-radius: 5px;
   background: var(--color-raised);
 }
 .mapping-card-heading {
@@ -96,7 +102,7 @@
   margin-bottom: 0.85rem;
 }
 .mapping-card h3 {
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   letter-spacing: -0.015em;
 }
 .mapping-card h4 {
@@ -108,7 +114,7 @@
   height: clamp(280px, 45vh, 510px);
   overflow: hidden;
   border: 1px solid var(--color-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background-color: #dfe6e0;
 }
 .mapping-map-loading {
@@ -211,13 +217,13 @@
 .mapping-workspace input {
   min-width: 0;
   border: 1px solid var(--color-line);
-  border-radius: 6px;
+  border-radius: 5px;
   color: var(--color-ink);
   font: inherit;
   background: var(--color-surface);
 }
 .mapping-workspace :is(button, select, input):focus-visible {
-  outline: 2px solid var(--color-signal);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .mapping-workspace select,
@@ -225,6 +231,7 @@
   width: 100%;
   min-height: 36px;
   padding: 0.4rem 0.48rem;
+  border-color: var(--color-control-line);
 }
 .mapping-workspace button {
   min-height: 34px;
@@ -245,6 +252,8 @@
 .mapping-workspace .mapping-primary {
   min-height: 38px;
   padding-inline: 0.85rem;
+  background: var(--color-signal);
+  color: var(--color-on-signal);
 }
 .mapping-workspace .maplibregl-ctrl-group button {
   min-height: 29px;
@@ -293,7 +302,7 @@
   margin-block: 0.45rem !important;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 6px;
+  border-radius: 5px;
   font-size: 0.85rem;
 }
 .mapping-message[role="alert"] {
@@ -318,6 +327,7 @@
 }
 .mapping-tag {
   font: 0.72rem var(--font-data);
+  font-variant-numeric: tabular-nums;
   padding: 0.18rem 0.35rem;
   border: 1px solid var(--color-line);
   border-radius: 4px;
@@ -362,7 +372,7 @@
   max-height: 18rem;
   background: var(--color-surface);
   padding: 0.7rem;
-  border-radius: 6px;
+  border-radius: 5px;
 }
 .mapping-quality {
   display: flex;
@@ -414,21 +424,30 @@
   }
 }
 
-/* Native mapping tools use an instrument frame around the map and flat data sections. */
-.mapping-workspace { padding-block: clamp(0.8rem, 2vw, 1.5rem); }
-.mapping-heading { align-items: center; margin-bottom: 0.95rem; }
-.mapping-heading h2 { font-size: clamp(1.4rem, 2.4vw, 2.05rem); line-height: 1.14; }
-.mapping-heading p { font-size: 0.9rem; }
-.mapping-stats,
-.mapping-card,
-.mapping-map-frame { border-radius: var(--radius-panel); }
-.mapping-card-heading { min-height: 2.15rem; }
-.mapping-card-heading h3 { letter-spacing: -0.01em; }
-.mapping-workspace select,
-.mapping-workspace input:not([type="checkbox"]) { border-color: var(--color-control-line); }
-.mapping-workspace :is(button, select, input):focus-visible { outline-color: var(--color-focus); }
-.mapping-workspace button { transition: border-color var(--motion-feedback) ease, background-color var(--motion-feedback) ease; }
-.mapping-workspace button:not(:disabled):hover { border-color: var(--color-signal); }
-.mapping-workspace .mapping-primary { background: var(--color-signal); color: var(--color-on-signal); }
-.mapping-workspace button[aria-pressed="true"] { background: var(--color-selection); }
-.mapping-workspace .mapping-tag { font-variant-numeric: tabular-nums; border-radius: var(--radius-control); }
+.mapping-workspace button[aria-pressed="true"] {
+  background: var(--color-selection);
+}
+.mapping-workspace button:not(:disabled):hover {
+  border-color: var(--ui-accent);
+}
+.mapping-workspace summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.mapping-check {
+  accent-color: var(--ui-accent);
+}
+.mapping-card-heading h3 {
+  letter-spacing: -0.01em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mapping-workspace button {
+    transition: border-color var(--ui-fast) ease, background-color var(--ui-fast) ease;
+  }
+  .mapping-workspace details[open] > :not(summary) {
+    animation: mapping-reveal var(--ui-fast) ease-out;
+  }
+}
+@keyframes mapping-reveal {
+  from { opacity: 0; transform: translateY(-2px); }
+}

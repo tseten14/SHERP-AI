@@ -13,6 +13,7 @@ import {
   type Page,
   type Snapshot,
 } from "./data";
+import { downloadGeoJson } from "./download";
 import { IngestForm, type EtlStage, type Review } from "./geodata-ingest";
 import { GeoDataLibrary } from "./geodata-library";
 import { sourceFeatures, type SourcePreview } from "./geodata-preview";
@@ -46,23 +47,17 @@ function downloadGeoJSON(result: Ingestion, output: Snapshot | Observation) {
       }),
     ),
   };
-  const file = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/geo+json",
-  });
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = result.dataset_id + "-processed.geojson";
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadGeoJson(result.dataset_id + "-processed.geojson", payload);
 }
 
 export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
+  const [showSource, setShowSource] = useState(false);
   const [stage, setStage] = useState<EtlStage>(operator ? "input" : "results");
   const [source, setSource] = useState<SourcePreview>();
   const [review, setReview] = useState<Review>();
   const [result, setResult] = useState<Ingestion>();
   const [library, setLibrary] = useState(false);
+  const [cityContext, setCityContext] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [formKey, setFormKey] = useState(0);
   const reload = () => setRefresh((value) => value + 1);
@@ -87,10 +82,16 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
   const current = stages.find(({ id }) => id === stage)!;
   const features =
     stage === "input" ? input : stage === "processing" ? processed : published;
-  const layers = useMemo<MapLayer[]>(
-    () => [{ id: current.layer, data: features, visible: true }],
-    [current.layer, features],
-  );
+  const comparable =
+    stage !== "input" &&
+    input.features.length > 0 &&
+    features.features.length > 0;
+  const layers = useMemo<MapLayer[]>(() => {
+    const currentLayer = { id: current.layer, data: features, visible: true };
+    return comparable
+      ? [{ id: "original", data: input, visible: showSource }, currentLayer]
+      : [currentLayer];
+  }, [current.layer, features, comparable, input, showSource]);
 
   return (
     <section
@@ -108,6 +109,13 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                 : id === "processing" && !review && stage !== "processing"
             }
             aria-current={stage === id ? "step" : undefined}
+            data-complete={
+              id === "input"
+                ? !!source
+                : id === "processing"
+                  ? review?.status === "ready"
+                  : !!output.data
+            }
             onClick={() => setStage(id)}
           >
             <span aria-hidden="true">{i + 1}</span>
@@ -130,22 +138,64 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
         <section className={styles.stageMap} aria-label={current.name + " map"}>
           <div className={styles.stageMapHeading}>
             <h2>{current.name} map</h2>
-            <span>{features.features.length.toLocaleString()} features</span>
+            <span role="status">
+              {features.features.length.toLocaleString()} features
+            </span>
+            {comparable && (
+              <label className="mapping-check">
+                <input
+                  type="checkbox"
+                  checked={showSource}
+                  onChange={(event) => setShowSource(event.target.checked)}
+                />
+                Overlay input
+              </label>
+            )}
           </div>
-          <MapView label={current.name + " geometry"} layers={layers} />
-          <p className={styles.caption}>
-            {stage === "input"
-              ? source
-                ? "Geometry in the uploaded file"
-                : "Add a dataset to preview its geometry."
-              : stage === "processing"
-                ? review
-                  ? "Normalized geometry preview"
-                  : "The preview appears after validation."
-                : output.data
-                  ? "Geometry saved by the ETL pipeline"
-                  : "The saved output appears here."}
-          </p>
+          <MapView
+            cityContext={cityContext}
+            label={current.name + " geometry"}
+            layers={layers}
+          />
+          <div className={styles.caption}>
+            {comparable && showSource && (
+              <div className="mapping-legend" aria-label="Stage colors">
+                <span className="mapping-key-original">Input</span>
+                <span
+                  className={
+                    stage === "results"
+                      ? "mapping-key-added"
+                      : "mapping-key-observation"
+                  }
+                >
+                  {current.name}
+                </span>
+              </div>
+            )}
+            <p>
+              {stage === "input"
+                ? source
+                  ? input.features.length
+                    ? source.name + " · Geometry in the uploaded file"
+                    : "No geometry to preview. Check coordinates and the source CRS, then validate for details."
+                  : "Add a dataset to preview its geometry."
+                : stage === "processing"
+                  ? review
+                    ? "Normalized geometry preview"
+                    : "The preview appears after validation."
+                  : output.data
+                    ? "Geometry saved by the ETL pipeline"
+                    : "The saved output appears here."}
+            </p>
+            <label className="mapping-check">
+              <input
+                type="checkbox"
+                checked={cityContext}
+                onChange={(event) => setCityContext(event.target.checked)}
+              />
+              City objects
+            </label>
+          </div>
         </section>
         <section
           className={styles.stageActions}
@@ -222,6 +272,7 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                 <button
                   type="button"
                   onClick={() => {
+                    setShowSource(false);
                     setSource(undefined);
                     setReview(undefined);
                     setResult(undefined);

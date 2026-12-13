@@ -85,16 +85,53 @@
 }
 
 .layers {
+  gap: 0;
   margin-block: 0.6rem;
 }
 
 .workspace .layers button {
   min-height: 2.15rem;
-  padding-inline: 0.7rem;
+  padding-inline: 0.55rem;
+  flex: 1 1 auto;
+  border-radius: 0;
+  margin: 0 -1px -1px 0;
+}
+
+.workspace .layers button:is(:focus-visible, [aria-pressed="true"]) {
+  position: relative;
+  z-index: 1;
 }
 
 .legend {
   min-height: 1.7rem;
+}
+
+.legend label {
+  margin-inline-start: auto;
+}
+
+.pageTools,
+.sequence {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pageTools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-bottom: 0.48rem;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.sequence span {
+  font: 0.78rem var(--font-data);
+}
+
+.workspace .sequence button {
+  padding-inline: 0.56rem;
+  font-size: 1rem;
 }
 
 .inputDetail,

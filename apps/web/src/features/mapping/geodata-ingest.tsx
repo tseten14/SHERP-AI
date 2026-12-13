@@ -180,7 +180,6 @@ export function IngestForm({
       );
       setReview(result);
       onReview(result);
-      refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Ingestion failed.");
     } finally {

@@ -116,6 +116,7 @@ export default function FeatureMap({
   selection,
   cityContext,
   onIdentify,
+  onProposal,
   onBounds,
 }: {
   layers: MapLayer[];
@@ -125,6 +126,7 @@ export default function FeatureMap({
   selection?: MapSelection;
   cityContext?: boolean;
   onIdentify?: (id: string) => void;
+  onProposal?: (id: string) => void;
   onBounds?: (bounds: string) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -195,7 +197,7 @@ export default function FeatureMap({
 
   useEffect(() => {
     const view = map.current;
-    if (!view || !ready || (!onIdentify && !onBounds)) return;
+    if (!view || !ready || (!onIdentify && !onProposal && !onBounds)) return;
     function moved() {
       const bounds = view!.getBounds();
       onBounds?.(
@@ -210,6 +212,22 @@ export default function FeatureMap({
       );
     }
     const click = (event: maplibregl.MapMouseEvent) => {
+      if (onProposal) {
+        const { x, y } = event.point;
+        // A small hit area makes narrow change lines selectable by touch.
+        const change = view.queryRenderedFeatures(
+          [
+            [x - 5, y - 5],
+            [x + 5, y + 5],
+          ],
+          {
+            layers: ["changes-fill", "changes-line", "changes-point"],
+          },
+        )[0];
+        if (change?.properties.proposal_id)
+          onProposal(String(change.properties.proposal_id));
+        return;
+      }
       const match = view.queryRenderedFeatures(event.point, {
         layers: ["original-fill", "original-line", "original-point"],
       })[0];
@@ -223,7 +241,7 @@ export default function FeatureMap({
       view.off("moveend", moved);
       view.off("click", click);
     };
-  }, [ready, onIdentify, onBounds]);
+  }, [ready, onIdentify, onProposal, onBounds]);
 
   useEffect(() => {
     const view = map.current;
@@ -247,6 +265,14 @@ export default function FeatureMap({
     if (!ready || !view) return;
     let inputsChanged = false;
     let displayChanged = false;
+    // ETL steps share one map. Retire the old layer when the next step
+    // omits it, including transitions to an empty validation result.
+    for (const id of applied.current.keys()) {
+      if (layers.some((layer) => layer.id === id)) continue;
+      view.getSource<GeoJSONSource>(id)?.setData(empty);
+      applied.current.delete(id);
+      displayChanged = true;
+    }
     for (const layer of layers) {
       const previous = applied.current.get(layer.id);
       if (previous?.data !== layer.data) {

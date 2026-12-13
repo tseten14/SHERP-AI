@@ -41,7 +41,7 @@ export function proposalFeatures(items: Proposal[]): FeatureCollection {
       type: "Feature",
       id: proposal_id,
       geometry,
-      properties: { change_type },
+      properties: { proposal_id, change_type },
     })),
   };
 }

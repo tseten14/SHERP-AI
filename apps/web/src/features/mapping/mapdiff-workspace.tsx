@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import type { Geometry } from "geojson";
+import { downloadGeoJson } from "./download";
 import { Activity, pageQuery, Pager, ProvenanceDetails } from "./controls";
 import {
   compactId,
@@ -276,7 +284,11 @@ function EvaluationTable({ results }: { results: Evaluation }) {
 }
 
 export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
+  const [cityContext, setCityContext] = useState(false);
+  // Decisions change the queue and possibly the published head, not the
+  // pinned vectors, observation or model report. Retry reloads everything.
   const [refresh, setRefresh] = useState(0);
+  const [revision, setRevision] = useState(0);
   const predictionRequest = useRef<AbortController | null>(null);
   useEffect(() => () => predictionRequest.current?.abort(), []);
   const [comparison, setComparison] = useState<Comparison>({
@@ -291,6 +303,7 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
     "selection",
   );
   const [focusRequest, setFocusRequest] = useState(0);
+  const [changeType, setChangeType] = useState<ChangeType | "">("");
   const [selected, setSelected] = useState("");
   const [pending, setPending] = useState(false);
   const [fault, setFault] = useState("");
@@ -301,7 +314,7 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
   }>();
   const maps = useMappingResource<Page<MapRow>>(
     `${geodata}/maps?limit=100`,
-    refresh,
+    refresh + revision,
   );
   const observations = useMappingResource<Page<ObservationRow>>(
     `${geodata}/observations?limit=100`,
@@ -348,10 +361,10 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
     mapId && observationId && versionId
       ? `${geodata}/proposals?${query}&${pageQuery(offset)}`
       : null,
-    refresh,
+    refresh + revision,
   );
   // Query constraints also keep the displayed overlay bound to the selected pair.
-  const items = useMemo(
+  const pageItems = useMemo(
     () =>
       proposals.data?.items.filter(
         (item) =>
@@ -362,7 +375,17 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
       ) ?? noProposals,
     [proposals.data, mapId, versionId, observationId, filter],
   );
-  const focused = items.find(({ proposal_id }) => proposal_id === selected);
+  const items = useMemo(
+    () =>
+      changeType
+        ? pageItems.filter((item) => item.change_type === changeType)
+        : pageItems,
+    [pageItems, changeType],
+  );
+  const focusedIndex = items.findIndex(
+    ({ proposal_id }) => proposal_id === selected,
+  );
+  const focused = items[focusedIndex];
   const originalLayer = useMemo(
     () => mapFeatures(snapshot.data?.features),
     [snapshot.data?.features],
@@ -407,9 +430,14 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
     }),
     [originalSelection, observationSelection, changeSelection],
   );
-  const originalGeometry = snapshot.data?.features.find(
-    ({ id }) => id === originalSelection,
-  )?.geometry;
+  const originalGeometry = useMemo(
+    () =>
+      originalSelection
+        ? snapshot.data?.features.find(({ id }) => id === originalSelection)
+            ?.geometry
+        : undefined,
+    [snapshot.data, originalSelection],
+  );
   const proposedGeometry = focused?.geometry;
   const proposalFocus = useMemo<Geometry | undefined>(
     () =>
@@ -442,13 +470,28 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
     setFocusRequest((value) => value + 1);
   }
 
-  function focusProposal(proposal: Proposal) {
-    setSelected(proposal.proposal_id);
+  const focusProposal = useCallback((proposalId: string) => {
+    setSelected(proposalId);
     setFocusTarget("selection");
     setFocusRequest((value) => value + 1);
+  }, []);
+
+  function exportPage() {
+    downloadGeoJson("mapdiff-proposals.geojson", {
+      type: "FeatureCollection",
+      features: items.map(
+        ({ proposal_id, geometry, evidence, ...properties }) => ({
+          type: "Feature",
+          id: proposal_id,
+          geometry,
+          properties: { ...properties, evidence },
+        }),
+      ),
+    });
   }
 
   function updatePair(next: Comparison) {
+    setChangeType("");
     setComparison(next);
     setSelected("");
     setFocusTarget("selection");
@@ -470,6 +513,7 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
       version: versionId,
       observation: observationId,
     });
+    setNotice("Comparing the selected map and observation…");
     const controller = new AbortController();
     predictionRequest.current = controller;
     const signal = controller.signal;
@@ -511,9 +555,11 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
         `${result.proposals.length} ${result.proposals.length === 1 ? "proposal" : "proposals"} · ${result.unchanged} unchanged · ${result.skipped_features} skipped.`,
       );
       setFilter("");
+      setChangeType("");
+      setSelected("");
       setOffset(0);
       setView("combined");
-      setRefresh((value) => value + 1);
+      setRevision((value) => value + 1);
     } catch (reason) {
       if (!signal.aborted)
         setFault(
@@ -548,7 +594,7 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
       );
       if (result.version_id)
         setPublished({ mapId: proposal.map_id, versionId: result.version_id });
-      setRefresh((value) => value + 1);
+      setRevision((value) => value + 1);
     } catch (reason) {
       setFault(
         reason instanceof Error ? reason.message : "Review could not be saved.",
@@ -564,6 +610,14 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
   const observationRow = observations.data?.items.find(
     ({ observation_id }) => observation_id === observationId,
   );
+  const loadError =
+    maps.error ||
+    observations.error ||
+    model.error ||
+    snapshot.error ||
+    observation.error ||
+    proposals.error ||
+    metrics.error;
   const canPredict = Boolean(
     snapshot.data && observation.data && currentModel?.available && !pending,
   );
@@ -578,7 +632,18 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
           <h2>Map change review</h2>
           <p>Compare a map version with a registered observation.</p>
         </div>
-        <Link href="/tools/geodata-engine">Open GeoData Engine →</Link>
+        <div className="mapping-heading-actions">
+          {loadError && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => setRefresh((value) => value + 1)}
+            >
+              Retry loading data
+            </button>
+          )}
+          <Link href="/tools/geodata-engine">Open GeoData Engine →</Link>
+        </div>
       </header>
       {(notice || fault) && (
         <p className="mapping-message" role={fault ? "alert" : "status"}>
@@ -657,6 +722,19 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
                 type="button"
                 aria-pressed={view === key}
                 onClick={() => setView(key)}
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                    return;
+                  event.preventDefault();
+                  const order = Object.keys(labels) as View[];
+                  const step = event.key === "ArrowLeft" ? -1 : 1;
+                  const next =
+                    (order.indexOf(key) + step + order.length) % order.length;
+                  setView(order[next]);
+                  event.currentTarget.parentElement
+                    ?.querySelectorAll("button")
+                    [next]?.focus();
+                }}
               >
                 {labels[key]}
               </button>
@@ -667,6 +745,8 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
               label="Comparison of original map, observation, and changes"
               focus={focusTarget === "inputs" ? inputsFocus : proposalFocus}
               focusRequest={focusRequest}
+              cityContext={cityContext}
+              onProposal={focusProposal}
               selection={selection}
               layers={layers}
             />
@@ -694,6 +774,14 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
                   {value}
                 </span>
               ))}
+            <label className="mapping-check">
+              <input
+                type="checkbox"
+                checked={cityContext}
+                onChange={(event) => setCityContext(event.target.checked)}
+              />
+              City objects
+            </label>
           </div>
         </section>
 
@@ -828,7 +916,9 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
           <Activity
             error={maps.error || observations.error}
             empty={
-              !maps.loading && !observations.loading && (!mapId || !observationId)
+              !maps.loading &&
+              !observations.loading &&
+              (!mapId || !observationId)
                 ? "Ingest a map and a registered observation in GeoData Engine."
                 : undefined
             }
@@ -847,6 +937,7 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
                 value={filter}
                 onChange={(event) => {
                   setFilter(event.target.value);
+                  setChangeType("");
                   setOffset(0);
                   setSelected("");
                 }}
@@ -859,7 +950,47 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
               </select>
             </label>
           </div>
-          <Activity {...proposals} empty="No proposals match this comparison.">
+          {!!pageItems.length && (
+            <div className={styles.pageTools}>
+              <label className={styles.filter}>
+                This page
+                <select
+                  value={changeType}
+                  onChange={(event) => {
+                    setChangeType(event.target.value as ChangeType | "");
+                    setSelected("");
+                  }}
+                >
+                  <option value="">All changes ({pageItems.length})</option>
+                  {classes.map((value) => (
+                    <option key={value} value={value}>
+                      {value[0].toUpperCase() + value.slice(1)} (
+                      {
+                        pageItems.filter((item) => item.change_type === value)
+                          .length
+                      }
+                      )
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={!items.length}
+                onClick={exportPage}
+              >
+                Export visible GeoJSON ({items.length})
+              </button>
+            </div>
+          )}
+          <Activity
+            {...proposals}
+            empty={
+              changeType
+                ? "No changes of this type on this page."
+                : "No proposals match this comparison."
+            }
+          >
             {items.length ? (
               <ul className={`mapping-list ${styles.queueList}`}>
                 {items.map((item) => (
@@ -868,7 +999,7 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
                       type="button"
                       className={`mapping-item ${styles.queueRow}`}
                       aria-pressed={selected === item.proposal_id}
-                      onClick={() => focusProposal(item)}
+                      onClick={() => focusProposal(item.proposal_id)}
                     >
                       <span className={styles.queueFeature}>
                         <strong
@@ -904,6 +1035,37 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
         >
           <div className="mapping-card-heading">
             <h3>Proposal evidence</h3>
+            {!!items.length && (
+              <div
+                className={styles.sequence}
+                role="group"
+                aria-label="Review proposals on this page"
+              >
+                <button
+                  type="button"
+                  disabled={focusedIndex <= 0}
+                  onClick={() =>
+                    focusProposal(items[focusedIndex - 1].proposal_id)
+                  }
+                  aria-label="Previous proposal"
+                >
+                  ←
+                </button>
+                <span role="status">
+                  {focusedIndex < 0 ? "—" : focusedIndex + 1} / {items.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={focusedIndex === items.length - 1}
+                  onClick={() =>
+                    focusProposal(items[focusedIndex + 1].proposal_id)
+                  }
+                  aria-label="Next proposal"
+                >
+                  →
+                </button>
+              </div>
+            )}
           </div>
           {focused ? (
             <ProposalEvidence
@@ -915,7 +1077,8 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
             />
           ) : (
             <p className="mapping-muted">
-              Select a proposal to inspect its geometry and review status.
+              Select a change on the map or in the list to inspect its geometry
+              and review status.
             </p>
           )}
         </section>
