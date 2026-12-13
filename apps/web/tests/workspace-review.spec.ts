@@ -19,7 +19,9 @@ test("property filters are reversible without losing the sort or keyboard focus"
   page,
 }) => {
   await page.goto("/maps/real-estate");
-  await page.getByLabel("Sort", { exact: true }).selectOption("area");
+  await page
+    .getByRole("combobox", { name: "Sort", exact: true })
+    .selectOption("area");
   const filters = page.getByText("Filters", { exact: true });
   await filters.press("Enter");
   const field = page.getByLabel("Minimum lot sq ft");
@@ -28,7 +30,9 @@ test("property filters are reversible without losing the sort or keyboard focus"
   await expect(filters).toBeFocused();
   await expect(field).toBeHidden();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.getByLabel("Sort", { exact: true })).toHaveValue("area");
+  await expect(
+    page.getByRole("combobox", { name: "Sort", exact: true }),
+  ).toHaveValue("area");
   await expect(field).toHaveValue("");
 });
 
@@ -121,7 +125,7 @@ test("MapDiff reviews and exports the selected page subset with geometry and pro
     confidence: 0.9,
   }));
   await page.route("**/api/mapdiff/v1/**", (route) =>
-    route.fulfill({ json: { items: [], splits: {} } }),
+    route.fulfill({ json: { items: [], model_version: "qa", splits: {} } }),
   );
   await page.route("**/api/geodata/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -134,18 +138,21 @@ test("MapDiff reviews and exports the selected page subset with geometry and pro
     });
   });
   await page.goto("/tools/mapdiff-ai");
+  const next = page.getByRole("button", { name: "Next proposal" });
+  await expect(next).toBeVisible();
   const layers = page.getByRole("group", { name: "Map layers" });
   await layers.getByRole("button", { name: "Combined" }).press("ArrowRight");
   await expect(
     layers.getByRole("button", { name: "Original map" }),
   ).toHaveAttribute("aria-pressed", "true");
-  const next = page.getByRole("button", { name: "Next proposal" });
   await next.click();
   const evidence = page.getByRole("region", { name: "Proposal evidence" });
   await expect(evidence).toContainText("added bridge");
   await next.click();
   await expect(evidence).toContainText("removed bridge");
-  await page.getByLabel("This page", { exact: true }).selectOption("added");
+  await page
+    .getByRole("combobox", { name: "This page", exact: true })
+    .selectOption("added");
   await expect(next).toBeEnabled();
   const download = page.waitForEvent("download");
   await page
