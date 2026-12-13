@@ -69,7 +69,14 @@ test("mapping workspaces are discoverable and reachable entirely by keyboard", a
   const nav = page.getByRole("navigation", { name: "Project workspace" });
   await summary.press("Enter");
   await expect(nav).toBeVisible();
-  const mapdiff = nav.getByRole("link", { name: "MapDiff AI", exact: true });
+  await expect(nav.getByText("Mapping", { exact: true })).toBeVisible();
+  await expect(
+    nav.getByRole("link", { name: "GeoData Engine", exact: true }),
+  ).toBeVisible();
+  const mapdiff = nav.getByRole("link", {
+    name: "MapDiff AI (BETA)",
+    exact: true,
+  });
   await mapdiff.press("Enter");
   await expect(page).toHaveURL("/tools/mapdiff-ai");
   await expect(summary).toBeFocused();

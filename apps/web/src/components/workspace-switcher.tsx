@@ -36,15 +36,7 @@ export function WorkspaceSwitcher({
       <nav className="workspace-menu" aria-label="Project workspace">
         {workspaceGroups(companions).map((group) => (
           <div className="workspace-menu-group" key={group.title}>
-            <p data-beta={group.beta}>
-              {group.title}
-              {group.beta && (
-                <>
-                  {" "}
-                  <span className="workspace-switcher-beta">(BETA)</span>
-                </>
-              )}
-            </p>
+            <p>{group.title}</p>
             {group.title === "Geography" ? (
               // Return to the studio with its document-level content policy.
               // eslint-disable-next-line @next/next/no-html-link-for-pages
@@ -66,6 +58,12 @@ export function WorkspaceSwitcher({
                 aria-current={item.href === active ? "page" : undefined}
               >
                 {item.label}
+                {item.beta && (
+                  <>
+                    {" "}
+                    <span className="workspace-switcher-beta">(BETA)</span>
+                  </>
+                )}
               </Link>
             ))}
           </div>

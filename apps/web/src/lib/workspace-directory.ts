@@ -4,8 +4,7 @@ import { mappingTools } from "./mapping-tools";
 
 type WorkspaceGroup = {
   title: string;
-  links: readonly { href: string; label: string }[];
-  beta?: boolean;
+  links: readonly { href: string; label: string; beta?: boolean }[];
 };
 
 export function workspaceGroups(
@@ -21,7 +20,7 @@ export function workspaceGroups(
         { href: estatePath, label: "Real Estate" },
       ],
     },
-    { title: "Mapping", links: mappingTools, beta: true },
+    { title: "Mapping", links: mappingTools },
     ...(companions.length ? [{ title: "Analysis", links: companions }] : []),
   ];
 }
