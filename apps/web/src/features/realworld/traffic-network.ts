@@ -634,6 +634,12 @@ export class TrafficNetwork {
     return { normal };
   }
 
+  private pairedExit(edge: Edge, connector: Edge | undefined, half: number): connector is Edge {
+    return !!connector && !connector.stop && !connector.signal &&
+      connector.length < stopSetback + Math.max(fleet.truck[0], 2 * half) + crossingClearance &&
+      this.junctions.has(edge.to) && this.junctions.has(connector.to);
+  }
+
   /** A queued exit must fit the whole car beyond the crossing before we enter. */
   private exitOccupied(actor: Agent, nearby: readonly Agent[]) {
     const edge = actor.edge;
@@ -2099,6 +2105,15 @@ export class TrafficNetwork {
         this.stopForLight(a)
       )
         continue;
+      // A driver unable to acquire the far side would win, immediately
+      // release the first claim and win again next tick. Leave the first
+      // box open for traffic with a usable exit while still behind the line.
+      const connector = a.planned?.from === e ? a.planned.to : undefined;
+      const half = this.halfLength(a);
+      if (remaining >= half + stopSetback - 0.1 && this.pairedExit(e, connector, half)) {
+        const far = this.reservations.get(connector.to);
+        if (far && far.id !== a.id) continue;
+      }
       // Once stopped, order by time at the line instead of road class.
       const score = e.stop
         ? a.stopSeconds ?? 0
@@ -2117,10 +2132,24 @@ export class TrafficNetwork {
       const first = requests.get(player.node);
       player.held = prior ? prior.id !== playerReservation : !!first && first.score >= player.score;
       if (!player.held && !prior) {
-        requests.delete(player.node);
-        this.reservations.set(player.node, {
-          id: playerReservation, until: this.elapsed + 2.5, crossing: player.point,
+        // A narrow median is shorter than a car. A turning route can
+        // intersect both carriageways but match only the first stop line.
+        const links = this.outgoing.get(player.node)?.filter(link =>
+          link.drive && link.length < crossingClearance && !link.stop && !link.signal &&
+          this.junctions.has(link.to) && link.level === 0);
+        player.held = !!links?.some(link => {
+          const owner = this.reservations.get(link.to);
+          const contender = requests.get(link.to);
+          return owner ? owner.id !== playerReservation : !!contender && contender.score >= player.score;
         });
+        if (!player.held) {
+          const claim = (node: string, crossing: XY) => {
+            requests.delete(node);
+            this.reservations.set(node, { id: playerReservation, until: this.elapsed + 2.5, crossing });
+          };
+          claim(player.node, player.point);
+          links?.forEach(link => claim(link.to, link.b));
+        }
       }
     }
     if (requests)
@@ -2184,10 +2213,7 @@ export class TrafficNetwork {
         // needed to clear the first and stop before the second. Reserve
         // the far side too, but never pre-empt a sign or a signal.
         // Allow for an opposing truck, even if this car is shorter.
-        if (connector && !connector.stop && !connector.signal &&
-            connector.length < stopSetback + Math.max(fleet.truck[0], 2 * half) + crossingClearance &&
-            this.junctions.has(e.to) && this.junctions.has(connector.to) &&
-            reservation?.id === actor.id) {
+        if (reservation?.id === actor.id && this.pairedExit(e, connector, half)) {
           const far = this.reservations.get(connector.to);
           if (!far) {
             this.reservations.set(connector.to, { id: actor.id, until: this.elapsed + 2.5 });

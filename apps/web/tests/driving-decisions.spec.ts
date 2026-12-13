@@ -195,6 +195,54 @@ test("opposite queues on a short link release their original boxes without cutti
   expect(truck.x).toBeGreaterThan(20);
 });
 
+test("a higher-priority driver with a blocked exit lets cross traffic claim the free box", () => {
+  const network = new TrafficNetwork([
+    { drive: true, lanes: 2, points: [[-40, 0], [0, 0], [10, 0], [50, 0]] },
+    { drive: true, lanes: 2, points: [[0, -40], [0, 0], [0, 40]] },
+    { drive: true, lanes: 2, points: [[10, -40], [10, 0], [10, 40]] },
+  ], []);
+  network.setDensity(2);
+  const [blocked, through] = network.actors;
+  network.actors.splice(2);
+  const entry = network.edges.find(e => e.a[0] === -40)!;
+  const link = network.edges.find(e => e.from === entry.to && e.dx === 1)!;
+  const side = network.edges.find(e => e.to === entry.to && e.dz === 1)!;
+  const exit = network.edges.find(e => e.from === entry.to && e.dz === 1)!;
+  for (const [actor, edge, to, priority] of [[blocked, entry, link, 3], [through, side, exit, 1]] as const) {
+    edge.priority = priority;
+    Object.assign(actor, { edge, model: "sedan", along: edge.length - 6.275,
+      laneOffset: 1.6, yaw: Math.atan2(edge.dx, -edge.dz), speed: 0, parked: false,
+      stall: false, planned: { from: edge, to } });
+    network["position"](actor);
+  }
+  const claims = network["reservations"];
+  claims.set(link.to, { id: 999, until: 4 });
+  network.step(1 / 60);
+  expect(claims.get(entry.to)?.id).toBe(through.id);
+  expect(claims.get(link.to)?.id).toBe(999);
+});
+
+test("a narrow median shares both conflict points with a turning player", () => {
+  const network = new TrafficNetwork([
+    { drive: true, lanes: 2, points: [[0, -50], [0, 0], [0, 1.95], [0, 50]] },
+    { drive: true, lanes: 1, oneway: true, points: [[40, 0], [0, 0], [-40, 0]] },
+    { drive: true, lanes: 1, oneway: true, points: [[-40, 1.95], [0, 1.95], [40, 1.95]] },
+  ], []);
+  const link = network.edges.find(e => e.dz < 0 && e.length === 1.95)!;
+  const junctionRequest = { node: link.from, point: link.a, distance: 0, front: 2.3,
+    stop: false, priority: 2, held: false, score: 1 };
+  const ego = { x: -6, z: 1.95, yaw: Math.PI / 2, radius: 0.9, halfSegment: 1.4, deck: 0, junctionRequest };
+  const claims = network["reservations"];
+  claims.set(link.to, { id: 100, until: 0.2 });
+  network.step(1 / 60, ego);
+  expect(junctionRequest.held).toBe(true);
+  expect(claims.has(link.from)).toBe(false);
+  network.step(0.3, ego);
+  expect(junctionRequest.held).toBe(false);
+  expect(claims.get(link.from)?.id).toBe(-1);
+  expect(claims.get(link.to)?.id).toBe(-1);
+});
+
 test("a truck does not swerve across the queue on a two-metre connector", () => {
   const network = new TrafficNetwork([
     { drive: true, lanes: 2, width: 6.4, points: [[0, -50], [0, 0], [0, 2], [0, 50]] },
