@@ -193,11 +193,13 @@ test("Ann Arbor Offline drives from saved data and repairs damaged caches", asyn
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const blocked: string[] = [];
+  let verifyNetwork = true;
   await page.route("**/*", (request) => {
     const url = new URL(request.request().url());
     if (
-      url.origin !== new URL(baseURL!).origin ||
-      /api\/(map\/route|realworld\/(transit|tiles|world))/.test(url.pathname)
+      verifyNetwork &&
+      (url.origin !== new URL(baseURL!).origin ||
+        /api\/(map\/route|realworld\/(transit|tiles|world))/.test(url.pathname))
     ) {
       blocked.push(url.pathname);
       return request.abort();
@@ -268,12 +270,20 @@ test("Ann Arbor Offline drives from saved data and repairs damaged caches", asyn
   expect(detailRequests).toBe(2);
   expect(blocked).toEqual([]);
 
+  verifyNetwork = false;
   await button("Online").click();
   await expect(button("Online")).toHaveAttribute("aria-pressed", "true");
   await button("Ann Arbor Offline").click();
   await expect(page).toHaveURL(/driving=offline/);
+  verifyNetwork = true;
   await expect(button("Ann Arbor Offline")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
+  await expect(page.locator("[data-prepared-ready]")).toHaveAttribute(
+    "data-prepared-ready",
+    "true",
+    { timeout: 45000 },
+  );
+  expect(blocked).toEqual([]);
 });

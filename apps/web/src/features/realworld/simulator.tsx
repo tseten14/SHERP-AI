@@ -625,6 +625,17 @@ function SimulationDesk({
     engine.current?.setPlayback(playing, rate);
   }, [playing, rate]);
 
+  function selectMapSource(nextOffline: boolean) {
+    if (nextOffline === offline) return;
+    // Stop the outgoing scene before the URL changes. React unmounts it later.
+    ++sequence.current;
+    worker.current?.terminate();
+    worker.current = null;
+    query.current?.abort();
+    engine.current?.setActive(false);
+    changeMode(nextOffline);
+  }
+
   function generate(p: Place, range = radius) {
     if (!worker.current) return;
     if (prepared === "detail" && p !== start) {
@@ -1058,7 +1069,7 @@ function SimulationDesk({
         <section className="rw-card rw-source" aria-label="Driving map source">
           <OfflinePack
             offline={offline}
-            select={changeMode}
+            select={selectMapSource}
             change={changeNetwork}
           />
         </section>
