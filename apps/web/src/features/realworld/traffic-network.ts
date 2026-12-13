@@ -593,7 +593,7 @@ export class TrafficNetwork {
     return this.shortJunctionApproaches.get(edge.from)?.has(edge.to);
   }
 
-  private junctionLaneJoint(from: Edge, to: Edge): LaneJoint | undefined {
+  private junctionLaneJoint(from: Edge, to: Edge, entrance?: LaneJoint): LaneJoint | undefined {
     if (
       from.to !== to.from ||
       from.level !== to.level ||
@@ -608,6 +608,15 @@ export class TrafficNetwork {
     // Keep the existing taper on incompatible forks and sharp turns.
     if (alignment < -0.2 || (alignment < 0.95 && !this.unsignalizedTJunctions.has(from.to))) return;
     const normal = laneMiter(from, to, alignment);
+    // After a turn into a short median, reaching the full lane offset
+    // within two metres would point a truck's nose into the stopped queue.
+    // Share a partial offset with the exit lane and finish the shift there.
+    const start = entrance?.normal ?? from.entrance;
+    if (from.length < 4 && start && !start[0] && !start[1] && alignment > 0.95 &&
+        this.junctions.has(from.from) && this.junctions.has(from.to)) {
+      const fraction = from.length / 6;
+      return { normal: [normal[0] * fraction, normal[1] * fraction] };
+    }
     const span = Math.min(5, from.length / 2, to.length / 2);
     if (from.stop && from.lane?.count === 1 && span >= 4 &&
         from.dx * to.dz - from.dz * to.dx > 0.5) {
@@ -1769,7 +1778,7 @@ export class TrafficNetwork {
       // Keep the selected approach and exit on their own lane ribbons. A
       // turning vehicle only crosses an opposing lane after it enters the junction.
       const entrance = actor.laneEntrance;
-      const exit = onward ? this.junctionLaneJoint(e, onward) : undefined;
+      const exit = onward ? this.junctionLaneJoint(e, onward, entrance) : undefined;
       const entering = actor.along < e.length / 2;
       const joint = entering ? entrance : exit;
       if (joint?.corner) {
@@ -2025,7 +2034,7 @@ export class TrafficNetwork {
                   e.length - car.along <= this.halfLength(car) + stopSetback + 0.2 &&
                   (!e.stop || car.stopServed === e) && !this.stopForLight(car) &&
                   car.planned?.from === e && next && e.dx * next.dx + e.dz * next.dz > 0.95 &&
-                  this.junctionLaneJoint(e, next) &&
+                  this.junctionLaneJoint(e, next, car.laneEntrance) &&
                   Math.abs((car.x - owner.x) * e.dz - (car.z - owner.z) * e.dx) >
                     this.vehicleBody(car).radius + this.vehicleBody(owner).radius + 0.35 &&
                   !this.exitOccupied(car, nearby);
@@ -2516,7 +2525,7 @@ export class TrafficNetwork {
           actor.shuttle.index++;
           actor.along -= e.length;
           actor.edge = next;
-          actor.laneEntrance = this.junctionLaneJoint(e, next);
+          actor.laneEntrance = this.junctionLaneJoint(e, next, actor.laneEntrance);
           continue;
         }
         if (actor.walk) {
@@ -2549,7 +2558,7 @@ export class TrafficNetwork {
         }
         actor.along -= e.length;
         actor.edge = next;
-        actor.laneEntrance = this.junctionLaneJoint(e, next);
+        actor.laneEntrance = this.junctionLaneJoint(e, next, actor.laneEntrance);
         const split = this.motorwaySplit(e);
         actor.forkEntrance = undefined;
         if (split) {

@@ -182,6 +182,31 @@ test("a truck does not swerve across the queue on a two-metre connector", () => 
   }
 });
 
+test("a turning truck can clear the next stop queue across a divided street", () => {
+  const network = new TrafficNetwork([
+    { drive: true, lanes: 2, width: 6.4, points: [[0, -50], [0, 0], [0, 1.95], [0, 50]] },
+    { drive: true, oneway: true, lanes: 1, points: [[40, 0], [0, 0], [-40, 0]] },
+    { drive: true, oneway: true, lanes: 1, points: [[-40, 1.95], [0, 1.95], [40, 1.95]] },
+  ], []);
+  network.setDensity(2);
+  const [truck, suv] = network.actors;
+  network.actors.splice(2);
+  const edge = network.edges.find(e => e.dz === 1 && e.length === 1.95)!;
+  const onward = network.edges.find(e => e.from === edge.to && e.dz === 1)!;
+  const queue = network.edges.find(e => e.dx === 1 && e.to === edge.to)!;
+  Object.assign(truck, { edge, model: "truck", along: 0, x: 0, z: 0, yaw: -Math.PI / 2,
+    laneOffset: 1.6, speed: 2, parked: false, stall: false, laneEntrance: undefined,
+    planned: { from: edge, to: onward } });
+  Object.assign(suv, { edge: queue, model: "suv", along: queue.length - 6.8, x: -6.8, z: 1.95,
+    laneOffset: 0, speed: 0, yaw: Math.PI / 2, parked: true, stall: false });
+  network["reservations"].set(edge.to, { id: truck.id, until: 4 });
+  for (let i = 0; i < 6 * 60; i++) {
+    network.step(1 / 60);
+    if (truck.edge === edge) expect(Math.abs(truck.x)).toBeLessThan(0.7);
+  }
+  expect(truck.z).toBeGreaterThan(10);
+});
+
 test("a red light queues before the near crosswalk on both sides of a saved-scene reload", () => {
   const network = new TrafficNetwork([
     { drive: true, lanes: 2, width: 6.4, points: [[-80, 0], [0, 0], [80, 0]] },
