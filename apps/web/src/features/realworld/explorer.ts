@@ -65,6 +65,7 @@ export type Snapshot = {
   kmh: number;
   agl: number;
   distanceM: number;
+  simulationSeconds: number;
   contact: boolean;
   routeMissingRoad: boolean;
   yieldingToTraffic: boolean;
@@ -1152,6 +1153,7 @@ export class Explorer {
       kmh: this.paused ? 0 : Math.abs(this.speed) * 3.6,
       agl: Math.max(0, y - this.floor(x, z)),
       distanceM: this.distanceM,
+      simulationSeconds: this.elapsed,
       contact: this.contact,
       routeMissingRoad: this.routeMissingRoad,
       yieldingToTraffic: this.yieldingToTraffic,

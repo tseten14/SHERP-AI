@@ -993,6 +993,7 @@ function SimulationDesk({
         data-player-asset={hud?.vehicle?.asset}
         data-tripo-static={hud?.generatedStreetInstances ?? 0}
         data-step-ms={hud?.stepMs}
+        data-simulation-seconds={hud?.simulationSeconds}
         data-acquire-ms={world?.acquireMs}
         data-mesh-ms={world?.meshMs}
         data-guidance-arrows={hud?.guidanceArrows ?? 0}

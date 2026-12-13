@@ -601,6 +601,7 @@ for (const scenario of ["solo", "lead-stop"] as const)
       " playback loads an off-scene origin and crosses scene windows without resetting",
     async ({ page }) => {
       test.setTimeout(310_000);
+      await page.setViewportSize({ width: 1000, height: 660 });
       await page.addInitScript(() => {
         localStorage.setItem("sherpai.realworld.graphics", "Low");
       });
@@ -659,26 +660,41 @@ for (const scenario of ["solo", "lead-stop"] as const)
       await page.getByRole("button", { name: "Start route" }).click();
       const center = new Set<string>();
       let previous = 0;
-      let lastAdvance = performance.now();
+      let previousSeconds = 0;
+      let lastAdvance: { simulated: number; wall: number } | undefined;
       const progress = page.getByLabel("Route progress");
       await expect
         .poll(
           async () => {
-            center.add((await canvas.getAttribute("data-scene-center"))!);
-            const value = await progress.evaluate(
-              (el: HTMLInputElement) => el.valueAsNumber,
-            );
+            const sample = await progress.evaluate((el: HTMLInputElement) => {
+              const data = document.querySelector<HTMLCanvasElement>("canvas.rw-world")?.dataset;
+              return {
+                value: el.valueAsNumber,
+                center: data?.sceneCenter,
+                at: data?.coordinates,
+                simulated: Number(data?.simulationSeconds),
+              };
+            });
+            if (sample.center) center.add(sample.center);
+            const { value, simulated } = sample;
             expect(value).toBeGreaterThanOrEqual(previous);
-            if (value > previous) lastAdvance = performance.now();
             expect(
-              performance.now() - lastAdvance,
-              `Route remained at ${value} through two signal cycles near ${[...center].at(-1)}`,
-            ).toBeLessThan(105_000);
+              simulated,
+              "The simulation clock advances across streamed scenes",
+            ).toBeGreaterThanOrEqual(previousSeconds);
+            const wall = performance.now();
+            if (!lastAdvance || value > previous) lastAdvance = { simulated, wall };
+            expect(
+              simulated - lastAdvance.simulated,
+              `Route remained at ${value} through two simulated signal cycles at ${sample.at} ` +
+                `(${Math.round((wall - lastAdvance.wall) / 1000)} wall seconds, scene ${sample.center}).`,
+            ).toBeLessThan(105);
             previous = value;
+            previousSeconds = simulated;
             return { arrived: value === 1, streamed: center.size >= 2 };
           },
-          // Traffic runs in real time at 8× route speed. Each stop gets a
-          // watchdog independent of the full trip across several signals.
+          // Count signal cycles in physics time. The whole trip has a
+          // separate wall-clock budget to catch a stopped renderer.
           { timeout: 260_000, intervals: [250] },
         )
         .toEqual({ arrived: true, streamed: true });
