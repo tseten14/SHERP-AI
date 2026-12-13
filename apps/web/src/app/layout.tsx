@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import "@sherpai/tokens/styles.css";
 import "@sherpai/tokens/chrome.css";
@@ -44,6 +45,21 @@ export default function RootLayout({
         <main id="main" tabIndex={-1} aria-label="SherpAI content">
           {children}
         </main>
+        <HomeHeader>
+          <footer className="studio-links wrap">
+            <nav aria-label="Studio resources">
+              <Link prefetch={false} href="/capabilities">Capabilities</Link>
+              <Link prefetch={false} href="/audiences/mapping">GIS teams</Link>
+              <Link prefetch={false} href="/audiences/government">Government</Link>
+              <Link prefetch={false} href="/audiences/development">Development</Link>
+            </nav>
+            <nav aria-label="Site information">
+              <Link prefetch={false} href="/accessibility">Accessibility</Link>
+              <Link prefetch={false} href="/privacy">Privacy</Link>
+              <Link prefetch={false} href="/terms">Terms</Link>
+            </nav>
+          </footer>
+        </HomeHeader>
       </body>
     </html>
   );

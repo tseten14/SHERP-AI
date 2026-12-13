@@ -1,3 +1,4 @@
+import { companions } from "@/lib/companion-apps";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublishedProject, publishedProjects } from "@sherpai/content";
@@ -25,6 +26,11 @@ export default async function CasePage({ params }: Props) {
   const project = getPublishedProject((await params).slug);
   if (!project) notFound();
   const study = caseStudies[project.slug];
+  const tools: Record<string, string> = {
+    "ann-arbor-footprints": "a2-footprints",
+    "traffic-routing": "traffic-geoai",
+  };
+  const workspace = companions.find(app => app.id === (tools[project.slug] ?? project.slug));
   return (
     <article className="case-page wrap">
       <Link className="text-link" href="/work">
@@ -35,6 +41,13 @@ export default async function CasePage({ params }: Props) {
       </p>
       <h1>{project.title}</h1>
       <p className="page-lede">{project.summary}</p>
+      <nav aria-label="Case study" className="case-jumps">
+        <a href="#scope">Scope</a>
+        <a href="#review">Review</a>
+        <a href="#limits">Limits</a>
+        <a href="#sources">Sources</a>
+        {workspace && <a href={workspace.href}>Open {workspace.label} ↗</a>}
+      </nav>
       {project.slug === "molokai-footprints" && (
         <div className="two-column case-visual">
           <FootprintMap />
@@ -63,20 +76,20 @@ export default async function CasePage({ params }: Props) {
       <div className="case-content">
         <div className="case-copy">
           {[
-            ["Geography and scope", study.scope],
-            ["The problem", study.problem],
-            ["Method and contribution", study.method],
-            ["Review process", study.review],
-            ["Output", study.output],
-            ["Limits", study.limits],
-          ].map(([heading, copy]) => (
-            <section key={heading}>
+            ["scope", "Geography and scope", study.scope],
+            ["problem", "The problem", study.problem],
+            ["method", "Method and contribution", study.method],
+            ["review", "Review process", study.review],
+            ["output", "Output", study.output],
+            ["limits", "Limits", study.limits],
+          ].map(([id, heading, copy]) => (
+            <section key={id} id={id}>
               <h2>{heading}</h2>
               <p>{copy}</p>
             </section>
           ))}
         </div>
-        <aside className="source-panel">
+        <aside className="source-panel" id="sources">
           <h2>Sources and data</h2>
           <ul>
             {study.sources.map((source) => (

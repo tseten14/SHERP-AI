@@ -6,7 +6,7 @@ import { ThemeToggle } from "./theme-toggle";
 
 function Wordmark() {
   return (
-    <Link className="wordmark" href="/" aria-label="SherpAI home">
+    <Link prefetch={false} className="wordmark" href="/" aria-label="SherpAI home">
       <span className="sherp-mark" aria-hidden="true" />
       Sherp<span className="wordmark-ai">AI</span>
     </Link>
@@ -22,8 +22,8 @@ export function SiteHeader() {
         <Wordmark />
         {login ? null : (
           <nav aria-label="Primary">
-            <Link href="/" aria-current={path === "/" ? "page" : undefined}>Studio</Link>
-            <Link
+            <Link prefetch={false} href="/" aria-current={path === "/" ? "page" : undefined}>Studio</Link>
+            <Link prefetch={false}
               href="/work"
               aria-current={
                 path === "/work" || path.startsWith("/work/")
@@ -33,14 +33,14 @@ export function SiteHeader() {
             >
               Work
             </Link>
-            <Link href="/platform" aria-current={path === "/platform" ? "page" : undefined}>Review demo</Link>
-            <Link href="/approach" aria-current={path === "/approach" ? "page" : undefined}>Approach</Link>
+            <Link prefetch={false} href="/platform" aria-current={path === "/platform" ? "page" : undefined}>Review demo</Link>
+            <Link prefetch={false} href="/approach" aria-current={path === "/approach" ? "page" : undefined}>Approach</Link>
           </nav>
         )}
         <div className="header-actions">
           {!login && (
             <>
-              <Link
+              <Link prefetch={false}
                 href="/settings"
                 className="header-settings"
                 aria-current={path === "/settings" ? "page" : undefined}

@@ -1,3 +1,4 @@
+import { SignupPasswords } from "@/components/signup-passwords";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -85,34 +86,7 @@ export default async function SignupPage({
             3–32 letters, numbers, or underscores.
           </p>
         </div>
-        <div className="account-field">
-          <label htmlFor="signup-password">Password</label>
-          <input
-            id="signup-password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            aria-describedby="signup-password-hint"
-            required
-            minLength={8}
-            maxLength={200}
-          />
-          <p id="signup-password-hint" className="account-hint">
-            8–200 characters.
-          </p>
-        </div>
-        <div className="account-field">
-          <label htmlFor="signup-confirm">Confirm password</label>
-          <input
-            id="signup-confirm"
-            name="confirm"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={200}
-          />
-        </div>
+        <SignupPasswords />
         <button className="account-submit" type="submit">
           Create account
         </button>

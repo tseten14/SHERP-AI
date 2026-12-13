@@ -13,6 +13,8 @@ export function FootprintReview() {
   const candidate =
     candidates.find((item) => item.id === selected) ?? candidates[0];
   const status = decisions[candidate.id] ?? "Pending";
+  const remaining = candidates.filter(item => !decisions[item.id] || decisions[item.id] === "Pending");
+  const next = remaining.find(item => item.id !== selected);
   const csv = [
     "sample_id,candidate_id,source,review_status",
     ...candidates.map(
@@ -30,8 +32,12 @@ export function FootprintReview() {
       <FootprintMap reveal={reveal} selected={selected} />
       <section className="review-panel" aria-labelledby="review-heading">
         <h2 id="review-heading">Review a candidate</h2>
+        <div className="review-progress">
+          <progress aria-label="Candidates reviewed" max={candidates.length} value={candidates.length - remaining.length} />
+          <span>{remaining.length} pending</span>
+        </div>
         <label>
-          Candidate layer reveal{" "}
+          Candidate layer reveal <span aria-hidden="true">{reveal}%</span>
           <input
             type="range"
             min="0"
@@ -81,6 +87,10 @@ export function FootprintReview() {
             Reset decision
           </button>
         </div>
+        {next && <button className="text-link review-next" onClick={() => {
+          setSelected(next.id);
+          setReveal(100);
+        }}>Next pending outline →</button>}
         <details>
           <summary>Preview review export</summary>
           <p>

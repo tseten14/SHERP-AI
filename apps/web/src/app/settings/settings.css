@@ -219,3 +219,23 @@
 }
 .settings-card h2 { font-weight: 650; }
 .settings-dl dd { overflow-wrap: anywhere; }
+.settings-contents {
+  max-height: min(32rem, 64dvh);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.settings-contents input {
+  width: 100%;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 1px solid var(--color-control-line);
+  padding: .45rem .55rem;
+  margin-bottom: .9rem;
+  border-radius: var(--radius-control);
+}
+.settings-contents a { display: block; padding-block: .25rem; text-decoration: none; }
+.settings-contents a:hover { text-decoration: underline; }
+.settings-guide-body h2:target { color: var(--ui-accent); }
+.settings-guide-body :is(code, pre) { font-family: var(--font-data); }
+.settings-guide-body tr:hover { background-color: var(--color-selection); }
+.settings-dl dt { text-transform: none; }

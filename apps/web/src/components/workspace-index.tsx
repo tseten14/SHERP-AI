@@ -40,6 +40,7 @@ export function WorkspaceIndex({ groups, active, onSelect }: {
   const input = useRef<HTMLInputElement>(null);
   const results = matches(groups, query);
   const filtered = !!query.trim();
+  const count = results.reduce((total, group) => total + group.links.length, 0);
   const Heading = onSelect ? "p" : "h3";
 
   useEffect(() => {
@@ -49,7 +50,11 @@ export function WorkspaceIndex({ groups, active, onSelect }: {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey ||
           event.key.toLowerCase() !== "k" || event.defaultPrevented) return;
       event.preventDefault();
-      if (menu) menu.open = true;
+      // Native toggle events can coalesce across an immediate close and reopen.
+      if (menu && !menu.open) {
+        setQuery("");
+        menu.open = true;
+      }
       field.focus();
       field.select();
     }
@@ -118,7 +123,7 @@ export function WorkspaceIndex({ groups, active, onSelect }: {
         ))}
       </div>
       {filtered && <p role="status" className="index-count">
-        {results.length ? results.reduce((total, group) => total + group.links.length, 0) + " matching tools" : "No matching tools. Try a task like “compare” or “route”."}
+        {results.length ? count === 1 ? "1 matching tool" : count + " matching tools" : "No matching tools. Try a task like “compare” or “route”."}
       </p>}
     </div>
   );

@@ -16,7 +16,11 @@ function subscribe(onStoreChange: () => void) {
 
 function applyTheme(dark: boolean) {
   document.documentElement.classList.toggle("dark", dark);
-  localStorage.setItem(storageKey, dark ? "dark" : "light");
+  try {
+    localStorage.setItem(storageKey, dark ? "dark" : "light");
+  } catch {
+    // Storage can be disabled. Keep the active document and button in sync.
+  }
   window.dispatchEvent(new Event(changeEvent));
 }
 
@@ -40,7 +44,7 @@ export function ThemeToggle() {
         const doc = document as Document & {
           startViewTransition?: (update: () => void) => void;
         };
-        if (doc.startViewTransition && !reduced)
+        if (doc.startViewTransition && !reduced && !document.querySelector(".instrument-shell"))
           doc.startViewTransition(() => applyTheme(next));
         else applyTheme(next);
       }}

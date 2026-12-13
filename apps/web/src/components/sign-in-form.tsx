@@ -20,6 +20,7 @@ export function SignInForm({
   const [error, setError] = useState(initialError);
   const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
+  const [caps, setCaps] = useState(false);
   const password = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
   const invalid = error === "1";
@@ -65,6 +66,7 @@ export function SignInForm({
   return (
     <form
       className="account-form"
+      aria-busy={pending}
       method="post"
       action="/api/login"
       onSubmit={signIn}
@@ -93,6 +95,8 @@ export function SignInForm({
         <div className="account-password">
           <input
             ref={password}
+            onKeyUp={event => setCaps(event.getModifierState("CapsLock"))}
+            onBlur={() => setCaps(false)}
             id="sign-in-password"
             name="password"
             type={visible ? "text" : "password"}
@@ -113,6 +117,7 @@ export function SignInForm({
             {visible ? "Hide" : "Show"}
           </button>
         </div>
+        {caps && <small role="status">Caps Lock is on.</small>}
       </div>
       <button className="account-submit" type="submit" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}

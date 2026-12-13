@@ -228,7 +228,7 @@ export function ProjectGallery({
           <div className="project-feature-copy">
             <p className="data-label">{project.status}</p>
             <Heading>
-              <Link href={`/work/${project.slug}`}>{project.title}</Link>
+              <Link prefetch={false} href={`/work/${project.slug}`}>{project.title}</Link>
             </Heading>
             <p>{project.summary}</p>
           </div>

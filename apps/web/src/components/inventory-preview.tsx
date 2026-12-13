@@ -23,7 +23,7 @@ export function InventoryPreview() {
         <strong>Ann Arbor, Michigan</strong>
         <div className="plate-controls">
           <button disabled={zoom === 1} onClick={() => change(zoom - 0.5)} aria-label="Zoom out of inventory">−</button>
-          <button onClick={() => change(1)} aria-label="Reset inventory view">{zoom * 100}%</button>
+          <button onClick={() => change(1)} aria-label={zoom * 100 + "% · Reset inventory view"}>{zoom * 100}%</button>
           <button disabled={zoom === 2} onClick={() => change(zoom + 0.5)} aria-label="Zoom into inventory">+</button>
         </div>
       </div>

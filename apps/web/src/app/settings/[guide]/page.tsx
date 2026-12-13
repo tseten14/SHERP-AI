@@ -1,3 +1,4 @@
+import { GuideContents } from "@/components/guide-contents";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { docSections, renderDoc } from "@/lib/render-doc";
@@ -66,19 +67,7 @@ export default async function GuidePage({ params }: Props) {
         </Link>
       </nav>
       <div className="settings-guide-layout">
-        <nav
-          className="settings-card settings-contents"
-          aria-labelledby="guide-contents"
-        >
-          <h2 id="guide-contents">On this page</h2>
-          <ul>
-            {docSections(markdown).map(({ id, label }) => (
-              <li key={id}>
-                <a href={"#" + id}>{label}</a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <GuideContents key={guide} sections={docSections(markdown)} />
         <article className="settings-prose settings-guide-body">
           {renderDoc(markdown)}
         </article>

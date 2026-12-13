@@ -28,7 +28,7 @@ export default async function SettingsPage() {
       <p className="eyebrow">Settings</p>
       <h1>Account and documentation</h1>
       <p className="page-lede">
-        Manage your session and find guides for using or developing SherpAI.
+        On the homepage or in a map workspace, press ⌘ K or Ctrl K to find a tool.
       </p>
 
       <div className="settings-grid">

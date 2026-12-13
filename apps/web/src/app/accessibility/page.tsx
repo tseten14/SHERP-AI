@@ -11,6 +11,11 @@ export default function AccessibilityPage() {
     <section className="page wrap">
       <h1>Accessibility</h1>
       <div className="legal-copy">
+        <h2>Find a workspace</h2>
+        <p>On the homepage and in the map header, use ⌘ K or Ctrl K to search
+          by name or task. Use the arrow keys to choose a tool, Enter to open it
+          and Escape to dismiss the workspace menu.</p>
+        <h2>Review a footprint</h2>
         <p>
           The main navigation and preview controls work with a keyboard. Use the
           skip link to move to the page content. In the preview, the slider

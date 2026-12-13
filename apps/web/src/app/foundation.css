@@ -134,3 +134,7 @@
 .case-visual {
   align-items: center;
 }
+.review-progress { display: flex; align-items: center; gap: .75rem; font: .8rem var(--font-data); }
+.review-progress progress { accent-color: var(--ui-accent); flex: 1; height: 8px; min-width: 0; }
+.review-next { color: var(--ui-accent); background: transparent; border: 0; padding: 0; }
+.review-next:hover { text-decoration: underline; }

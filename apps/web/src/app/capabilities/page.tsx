@@ -41,12 +41,12 @@ export default function CapabilitiesPage() {
   return (
     <section className="page wrap">
       <p className="eyebrow">Capabilities</p>
-      <h1>What we can build with you.</h1>
+      <h1>Project inputs and deliverables</h1>
       <p className="page-lede">
         Start with one decision, the evidence available and the person who will
         review it.
       </p>
-      <div className="method-list">
+      <div className="method-list deliverables">
         {offers.map((offer) => (
           <section className="two-column" key={offer.name}>
             <div>

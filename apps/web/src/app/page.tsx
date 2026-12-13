@@ -22,7 +22,7 @@ export default function Home() {
       <section className="wrap section" aria-labelledby="work-title">
         <div className="section-head">
           <h2 id="work-title">Selected work</h2>
-          <Link className="text-link" href="/work">
+          <Link prefetch={false} className="text-link" href="/work">
             All projects
           </Link>
         </div>

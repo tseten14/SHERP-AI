@@ -63,6 +63,7 @@ export default async function AudiencePage({ params }: Props) {
   if (!item) notFound();
   return (
     <section className="page wrap">
+      <Link href="/capabilities" className="text-link">← Capabilities</Link>
       <h1>{item.title}</h1>
       <p className="page-lede">{item.intro}</p>
       <div className="two-column">
