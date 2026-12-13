@@ -18,7 +18,26 @@ test("property lookup prefers exact IDs and refuses ambiguous parcel choices", (
 test("property filters are reversible without losing the sort or keyboard focus", async ({
   page,
 }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname === "/api/real-estate/properties" &&
+      url.searchParams.has("bounds")
+    )
+      requests.push(url.search);
+  });
   await page.goto("/maps/real-estate");
+  await expect(page.locator(".re-workspace")).toHaveAttribute(
+    "data-ready",
+    "true",
+    { timeout: 30000 },
+  );
+  await expect(page.locator(".re-record-list")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  expect(requests).toHaveLength(1);
   await page
     .getByRole("combobox", { name: "Sort", exact: true })
     .selectOption("area");

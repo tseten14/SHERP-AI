@@ -24,7 +24,6 @@ import { filterRecords, initialFilters, type Filters } from "./filters";
 import {
   categories,
   currency,
-  defaultBounds,
   estatePath,
   layers,
   number,
@@ -322,7 +321,7 @@ function LayerPicker({
   );
 }
 export default function RealEstate({ active }: { active: boolean }) {
-  const [bounds, setBounds] = useState<Bounds>(defaultBounds),
+  const [bounds, setBounds] = useState<Bounds | null>(null),
     [view, setView] = useState<View>("3D"),
     [terrain, setTerrain] = useState(false),
     [tab, setTab] = useState<Tab>("Discover");
@@ -395,10 +394,10 @@ export default function RealEstate({ active }: { active: boolean }) {
     };
   }, [active]);
   const [marketKind, setMarketKind] = useState<"sale" | "rent">("sale");
-  const box = bounds.join(",");
+  const box = bounds?.join(",") ?? "";
   const scope = submitted || box;
   useEffect(() => {
-    if (!active) return;
+    if (!active || !scope) return;
     const stop = new AbortController();
     queueMicrotask(() => {
       if (!stop.signal.aborted) {
@@ -438,7 +437,7 @@ export default function RealEstate({ active }: { active: boolean }) {
     };
   }, [active, box, retry]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || !box) return;
     const requestsByLayer = requests.current;
     for (const [name, stop] of requestsByLayer) {
       if (visible.has(name)) continue;
@@ -847,7 +846,7 @@ export default function RealEstate({ active }: { active: boolean }) {
             selected={selected}
             onReady={() => setReady(true)}
             onBounds={(area) =>
-              setBounds((old) => (old.join() === area.join() ? old : area))
+              setBounds((old) => (old?.join() === area.join() ? old : area))
             }
             onPick={pick}
             onExit={(camera) => {

@@ -8,6 +8,7 @@ import { cityStyle } from "@/components/navigation/style";
 import {
   currency,
   cityBounds,
+  defaultBounds,
   collection,
   downtown,
   layers,
@@ -352,10 +353,24 @@ export default function EstateMap(props: Props) {
         canvasContextAttributes: { antialias: true },
       });
     } catch {
-      queueMicrotask(() => setError(true));
+      queueMicrotask(() => {
+        setError(true);
+        current.current.onBounds(defaultBounds);
+      });
       return;
     }
     ref.current = map;
+    // Camera bounds are available before tiles load. Avoid querying an
+    // arbitrary rectangle first and reordering the list when the map loads.
+    const initial = rect(map);
+    queueMicrotask(() => {
+      if (ref.current === map)
+        current.current.onBounds(
+          initial[0] < initial[2] && initial[1] < initial[3]
+            ? initial
+            : defaultBounds,
+        );
+    });
     map
       .getCanvas()
       .setAttribute("aria-label", "Interactive Ann Arbor property map");
