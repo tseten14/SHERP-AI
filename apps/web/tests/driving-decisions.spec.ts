@@ -138,6 +138,33 @@ test("a driver blocking the curb yields space to a walker even at 5 FPS", () => 
   expect(car.x).toBeGreaterThan(1);
 });
 
+test("a walker caught beside the front door can finish crossing while a queue makes space", () => {
+  const network = new TrafficNetwork([
+    { drive: true, id: "street", lanes: 2, width: 6.4, points: [[-60, 0], [60, 0]] },
+    { drive: false, id: "walk", kind: "crossing", points: [[0.6, -15], [0.6, 15]] },
+  ], []);
+  network.setDensity(2);
+  const [template] = network.actors.splice(0);
+  const street = network.edges.find(e => e.dx === 1)!;
+  const footway = network.edges.find(e => e.dz === 1 && !e.drive)!;
+  const car = { ...template, id: 1, edge: street, along: 60, model: "sedan" as const,
+    x: 0, z: 1.6, yaw: Math.PI / 2, speed: 0, parked: false, stall: false, laneOffset: 1.6 };
+  const follower = { ...car, id: 3, along: 54, x: -6 };
+  const walker = { ...template, id: 2, edge: footway, along: 15.36, model: undefined,
+    kind: "pedestrian" as const, x: 0.6, z: 0.36, yaw: Math.PI, speed: 0,
+    crossingCommitted: true, parked: false, stall: false };
+  network.actors.push(car, follower, walker);
+  let minGap = Infinity;
+  for (let i = 0; i < 90; i++) {
+    network.step(0.2);
+    minGap = Math.min(minGap, car.x - follower.x - 4.55,
+      Math.hypot(Math.max(0, Math.abs(walker.x - car.x) - 1.365), walker.z - car.z) - 1.21);
+  }
+  expect(minGap).toBeGreaterThan(0);
+  expect(walker.z).toBeGreaterThan(5);
+  expect(car.x).toBeGreaterThan(1);
+});
+
 test("opposite queues on a short link release their original boxes without cutting across lanes", () => {
   const network = new TrafficNetwork([
     { drive: true, lanes: 2, width: 6.4, points: [[-80, 0], [0, 0], [13.68, 0], [90, 0]] },

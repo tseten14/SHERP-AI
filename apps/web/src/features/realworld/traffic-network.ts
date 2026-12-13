@@ -1600,6 +1600,19 @@ export class TrafficNetwork {
     }
   }
 
+  // Along the straight side of a capsule the lateral distance is
+  // constant until the nose has passed. Permit that plateau only ahead
+  // of the centre, outside the physical footprint and moving away.
+  private separatingFromWalker(actor: Agent, body: MobileObstacle, walker: Agent, x: number, z: number) {
+    if (!actor.givingWay?.independentOfPlayer) return false;
+    const before = bodyDistanceSq(walker.x, walker.z, { ...body, x, z });
+    const after = bodyDistanceSq(walker.x, walker.z, body);
+    if (after > before + 1e-9) return true;
+    const ahead = (walker.x - x) * Math.sin(body.yaw) - (walker.z - z) * Math.cos(body.yaw);
+    return ahead > 0 && after >= (body.radius + 0.32) ** 2 && after >= before - 1e-9 &&
+      (walker.x - x) * (body.x - x) + (walker.z - z) * (body.z - z) < 0;
+  }
+
   private backAway(
     actor: Agent,
     dt: number,
@@ -1646,10 +1659,7 @@ export class TrafficNetwork {
             edgeDeck(other.edge, other.x, other.z, this.ground) - body.deck,
           ) < 2 &&
           bodyDistanceSq(other.x, other.z, body) < (body.radius + 0.65) ** 2 &&
-          // A walker already inside the buffer at the nose must not
-          // prevent retreat. Require strictly increasing separation.
-          (!actor.givingWay?.independentOfPlayer ||
-            bodyDistanceSq(other.x, other.z, body) <= bodyDistanceSq(other.x, other.z, { ...body, x, z })),
+          !this.separatingFromWalker(actor, body, other, x, z),
       ) ||
       (Math.abs(body.deck) < 2 &&
         buses.some(
@@ -2623,15 +2633,16 @@ export class TrafficNetwork {
       // A stopped nose can trap a walker at a curb. Ask for space only
       // after sustained contact and only from a stationary driver facing
       // the walker. backAway checks every centimetre against rear traffic.
-      if (entersVehicle && !entersVehicle.parked && !entersVehicle.shuttle &&
-          entersVehicle.speed < 0.1 && !entersVehicle.givingWay && !entersVehicle.yieldingToEgo &&
-          (actor.x - entersVehicle.x) * Math.sin(entersVehicle.yaw) -
-          (actor.z - entersVehicle.z) * Math.cos(entersVehicle.yaw) > 0) {
+      const ahead = entersVehicle ? (actor.x - entersVehicle.x) * Math.sin(entersVehicle.yaw) -
+        (actor.z - entersVehicle.z) * Math.cos(entersVehicle.yaw) : 0;
+      if (entersVehicle && ahead > 0 && !entersVehicle.parked && !entersVehicle.shuttle &&
+          entersVehicle.speed < 0.1 && !entersVehicle.givingWay && !entersVehicle.yieldingToEgo) {
         if (actor.walkBlocked?.by !== entersVehicle.id)
           actor.walkBlocked = { by: entersVehicle.id, since: this.elapsed };
         else if (this.elapsed - actor.walkBlocked.since >= 1.5) {
+          const retreat = Math.min(3.6, Math.max(1.5, this.halfLength(entersVehicle) + 0.65 - ahead));
           entersVehicle.givingWay = { x: actor.x, z: actor.z, independentOfPlayer: true,
-            until: this.elapsed + 5, target: entersVehicle.along - 1.5 };
+            until: this.elapsed + 5 + retreat, target: entersVehicle.along - retreat };
         }
       } else if (actor.walkBlocked) actor.walkBlocked = undefined;
       if (entersVehicle || (priorWalkDetour && !this.walkDetourFits(actor, priorX, priorZ, bodies, nearby))) {
