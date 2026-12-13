@@ -487,3 +487,47 @@ test("crossing vehicles resolve a low-speed standoff without contact", () => {
   expect(east.x).toBeGreaterThan(4);
   expect(south.z).toBeGreaterThan(4);
 });
+
+test("a turning car enters the nearest receiving lane", () => {
+  for (const side of [-1, 1]) {
+    const network = new TrafficNetwork([
+      { id: "incoming", drive: true, lanes: 1, oneway: 1, points: [[-100, 0], [0, 0]] },
+      { id: "outgoing", drive: true, lanes: 3, oneway: 1, points: [[0, 0], [0, side * 100]] },
+    ], []);
+    network.setDensity(1);
+    const car = network.actors.find((actor) => actor.edge.source === "incoming" && actor.edge.drive)!;
+    network.actors.splice(0, network.actors.length, car);
+    for (let step = 0; step < 1_200 && car.edge.source === "incoming"; step++)
+      network.step(1 / 60);
+    expect(car.edge.source).toBe("outgoing");
+    expect(car.laneIndex).toBe(side === -1 ? 2 : 0);
+  }
+});
+
+test("a vehicle can yield backward without crossing the contact margin", () => {
+  const network = new TrafficNetwork([
+    { id: "east", drive: true, lanes: 1, oneway: 1, points: [[-100, 0], [100, 0]] },
+    { id: "north", drive: true, lanes: 1, oneway: 1, points: [[0, 100], [0, -100]] },
+  ], []);
+  network.setDensity(1);
+  const truck = network.actors.find((actor) => actor.edge.source === "east" && actor.edge.drive)!;
+  const van = network.actors.find((actor) => actor.edge.source === "north" && actor.edge.drive)!;
+  Object.assign(truck, { model: "truck", x: -7, z: 0, yaw: Math.PI / 2, along: 93, laneOffset: 0 });
+  Object.assign(van, { model: "van", x: 0, z: -3.2, yaw: 0, along: 103.2, parked: true });
+  network.actors.splice(0, network.actors.length, truck, van);
+  let furthest = truck.x,
+    backedUp = false;
+  for (let step = 0; step < 720; step++) {
+    network.step(1 / 60);
+    furthest = Math.max(furthest, truck.x);
+    backedUp ||= truck.x < furthest - 0.1;
+    expect(bodySeparation(
+      { ...truck, radius: 1.225, halfSegment: 2.55, deck: 0 },
+      { ...van, radius: 1.02, halfSegment: 1.805, deck: 0 },
+    )).toBeGreaterThan(0);
+  }
+  expect(backedUp).toBe(true);
+  network.actors.splice(1, 1);
+  for (let step = 0; step < 360; step++) network.step(1 / 60);
+  expect(truck.x).toBeGreaterThan(4);
+});

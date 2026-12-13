@@ -120,6 +120,8 @@ type Agent = {
   walk?: { path: Edge[]; index: number; dwell: number };
   crossingCommitted?: boolean;
   endedAt?: number;
+  blockedSince?: number;
+  backingMetres?: number;
   stopSeconds?: number;
   stopServed?: Edge;
   shuttle?: { path: Edge[]; index: number; dwell: number };
@@ -1307,6 +1309,55 @@ export class TrafficNetwork {
     }
     return false;
   }
+
+  private backAway(
+    actor: Agent,
+    dt: number,
+    nearby: readonly Agent[],
+    buses: readonly { x: number; z: number; yaw: number }[],
+    ego?: MobileObstacle,
+  ) {
+    const remaining = actor.backingMetres ?? 0;
+    if (!remaining) return false;
+    const distance = Math.min(remaining, actor.along, dt * 0.65);
+    const { along, x, z } = actor;
+    actor.along -= distance;
+    this.position(actor);
+    const body = this.vehicleBody(actor);
+    if (
+      distance <= 1e-6 ||
+      this.vehicleConflict(actor, x, z, actor.yaw, nearby) ||
+      this.overlapsEgo(actor, ego) ||
+      nearby.some(
+        (other) =>
+          !other.edge.drive &&
+          Math.abs(
+            edgeDeck(other.edge, other.x, other.z, this.ground) - body.deck,
+          ) < 2 &&
+          bodyDistanceSq(other.x, other.z, body) < (body.radius + 0.65) ** 2,
+      ) ||
+      (Math.abs(body.deck) < 2 &&
+        buses.some(
+          (bus) =>
+            bodySeparation(
+              body,
+              { ...bus, deck: 0, radius: 1.25, halfSegment: 4.1 },
+              0.35,
+            ) < 0,
+        )) ||
+      !this.bodyFits(actor)
+    ) {
+      Object.assign(actor, { along, x, z, backingMetres: 0 });
+      return false;
+    }
+    actor.speed = 0;
+    actor.turnRate = 0;
+    actor.acceleration = 0;
+    actor.distance += distance;
+    actor.backingMetres = Math.max(0, remaining - distance);
+    return true;
+  }
+
   private position(actor: Agent) {
     const e = actor.edge;
     if (e.drive) {
@@ -1646,6 +1697,8 @@ export class TrafficNetwork {
     });
     this.actors.forEach((actor, i) => {
       if (actor.parked || (actor.walk && actor.walk.dwell > 0)) return;
+      const nearby = localActors?.[i] ?? this.actors;
+      if (this.backAway(actor, dt, nearby, buses, ego)) return;
       const target = targets[i],
         accel = actor.model ? fleet[actor.model][3] : 1.3;
       const priorSpeed = actor.speed;
@@ -1727,6 +1780,15 @@ export class TrafficNetwork {
         }
         actor.along -= e.length;
         actor.edge = next;
+        if (e.drive && next.lane && e.source !== next.source) {
+          const bend = e.dx * next.dz - e.dz * next.dx;
+          // Enter a cross street in the lane nearest the turn. Crossing
+          // several receiving lanes during the turn can pin opposing traffic.
+          if (Math.abs(bend) > 0.45) {
+            actor.laneGoal = actor.laneIndex =
+              bend < 0 ? next.lane.count - 1 : 0;
+          }
+        }
         actor.crossingCommitted = e.crossing && actor.edge.crossing;
         if (!e.drive && this.signature && this.goals.size && !actor.walk)
           this.assignWalk(actor);
@@ -1807,7 +1869,7 @@ export class TrafficNetwork {
           priorX,
           priorZ,
           actor.yaw + turn,
-          localActors?.[i] ?? this.actors,
+          nearby,
         )
       ) {
         Object.assign(actor, priorRoad);
@@ -1819,7 +1881,16 @@ export class TrafficNetwork {
         actor.z = priorZ;
         actor.speed = 0;
         actor.parked = false;
+        actor.blockedSince ??= this.elapsed;
+        // A pair of vehicles can approach until their next forward steps
+        // conflict. After waiting, give the actor room to yield in reverse.
+        if (this.elapsed - actor.blockedSince > 2.5) {
+          actor.backingMetres = 1.4;
+          actor.blockedSince = this.elapsed;
+        }
         moved = turn = 0;
+      } else if (moved > 0.0001) {
+        actor.blockedSince = undefined;
       }
       actor.turnRate = turn / dt;
       actor.acceleration = (actor.speed - priorSpeed) / dt;
