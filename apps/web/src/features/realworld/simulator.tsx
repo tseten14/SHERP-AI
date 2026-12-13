@@ -62,8 +62,7 @@ import { LocationSearch } from "./search";
 import type { World, WorldMessage } from "./world.worker";
 
 const [start, destination] = defaultRoutePlaces;
-const routeGuide =
-  "Choose a vehicle, a start, and a destination. The route follows mapped roads.";
+const compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const none: Coord[] = [];
 const radiusLabel = (value: number) =>
   value < 1000 ? value + " m" : value / 1000 + " km";
@@ -318,6 +317,26 @@ function SimulationDesk({
   const [inspectorOpen, setInspectorOpen] = useState(
     () => window.innerWidth > 900,
   );
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState("");
+  useEffect(() => {
+    const update = () => {
+      setFullscreen(document.fullscreenElement === shell.current);
+      setFullscreenError("");
+    };
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (shell.current?.requestFullscreen) await shell.current.requestFullscreen();
+      else setFullscreenError("Fullscreen is unavailable in this browser.");
+    } catch {
+      setFullscreenError("Fullscreen was blocked. Check your browser settings.");
+    }
+  }
+
   const [labels, setLabels] = useState<ScreenPlace[]>([]);
   const [selected, setSelected] = useState<ScenePlace>();
   const bindLabel = useCallback((id: string, el: HTMLElement | null) => {
@@ -694,6 +713,17 @@ function SimulationDesk({
     setRouteNote("");
   }
 
+  function reverseTrip() {
+    if (!to) return;
+    // A return trip needs fresh one-way, clearance and vehicle restriction checks.
+    const returnTo = from ?? {
+      at: hud?.at ?? world?.center ?? campus,
+      name: "Previous position",
+    };
+    changeEndpoint(to, true);
+    setTo(returnTo);
+  }
+
   async function planRoute() {
     const origin = from ?? {
       name: "Current position",
@@ -888,6 +918,43 @@ function SimulationDesk({
   const fraction = hud?.progress ?? 0;
   const timeline = hud?.timeline ?? 0;
   const duration = hud?.duration || trip?.seconds || 0;
+  const heading = Math.round(hud?.heading ?? 0) % 360;
+  const speedLimit = hud?.vehicle?.speedLimitKmh;
+  const playback = trip && (
+    <div className="rw-playback">
+      <button
+        className="rw-primary"
+        disabled={preparingGpu}
+        onClick={() => {
+          if (fraction >= 1) engine.current?.reset();
+          setPlaying(!playing);
+        }}
+      >
+        {playing
+          ? "Pause"
+          : fraction > 0 && fraction < 1
+            ? "Resume"
+            : "Start route"}
+      </button>
+      {preparingGpu && (
+        <small role="status">
+          Loading the saved roads, lane markings, and objects into graphics memory.
+        </small>
+      )}
+      <button onClick={resetSimulation}>Restart</button>
+      <select
+        aria-label="Playback speed"
+        value={rate}
+        onChange={(e) => setRate(Number(e.target.value))}
+      >
+        {[1, 2, 4, 8].map((n) => (
+          <option key={n} value={n}>
+            {n}×
+          </option>
+        ))}
+      </select>
+    </div>
+  );
   const fingerprint = hud && hud.at.map((v) => v.toFixed(5)).join(", ");
   return (
     <section
@@ -1056,18 +1123,17 @@ function SimulationDesk({
           >
             Recenter
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (document.fullscreenElement)
-                void document.exitFullscreen().catch(() => {});
-              else void shell.current?.requestFullscreen?.().catch(() => {});
-            }}
-          >
-            Fullscreen
+          <button type="button" aria-pressed={fullscreen} onClick={toggleFullscreen}>
+            {fullscreen ? "Exit fullscreen" : "Fullscreen"}
           </button>
         </div>
       </header>
+      {fullscreenError && (
+        <div className="rw-card rw-fullscreen-error" role="alert">
+          {fullscreenError}
+          <button type="button" onClick={() => setFullscreenError("")}>Dismiss</button>
+        </div>
+      )}
 
       <aside
         className="rw-rail"
@@ -1221,7 +1287,21 @@ function SimulationDesk({
           aria-busy={!world && !fatal}
           inert={!world || fatal}
         >
-          <h2>Route planner</h2>
+          <div className="rw-plan-heading">
+            <h2>Route planner</h2>
+            <button
+              type="button"
+              onClick={reverseTrip}
+              disabled={!to}
+              aria-label="Swap origin and destination"
+              title="Swap origin and destination"
+            >
+              <svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="M2 6 5.5 2.5 9 6M5.5 3v12M9 12l3.5 3.5L16 12m-3.5 3V3" />
+              </svg>
+              Swap
+            </button>
+          </div>
           <label className="rw-select-row">
             Vehicle
             <select
@@ -1261,12 +1341,14 @@ function SimulationDesk({
           </label>
           {audioIssue && <small role="status">{audioIssue}</small>}
           <LocationSearch
+            key={"origin-" + from?.at.join(",")}
             offline={offline}
             label="Origin"
             placeholder={from?.name ?? "Current position"}
             onPick={(p) => changeEndpoint(p, true)}
           />
           <LocationSearch
+            key={"destination-" + to?.at.join(",")}
             offline={offline}
             label="Destination"
             placeholder={to?.name ?? "Search or pick on the minimap"}
@@ -1400,39 +1482,7 @@ function SimulationDesk({
                 {(trip.km * (1 - fraction)).toFixed(2)} km remaining ·{" "}
                 {Math.ceil((duration * (1 - timeline)) / 60)} min
               </small>
-              <div className="rw-playback">
-                <button
-                  className="rw-primary"
-                  disabled={preparingGpu}
-                  onClick={() => {
-                    if (fraction >= 1) engine.current?.reset();
-                    setPlaying(!playing);
-                  }}
-                >
-                  {playing
-                    ? "Pause"
-                    : fraction > 0 && fraction < 1
-                      ? "Resume"
-                      : "Start route"}
-                </button>
-                {preparingGpu && (
-                  <small role="status">
-                    Loading the saved roads, lane markings, and objects into graphics memory.
-                  </small>
-                )}
-                <button onClick={resetSimulation}>Restart</button>
-                <select
-                  aria-label="Playback speed"
-                  value={rate}
-                  onChange={(e) => setRate(Number(e.target.value))}
-                >
-                  {[1, 2, 4, 8].map((n) => (
-                    <option key={n} value={n}>
-                      {n}×
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {(inspectorOpen || !overlays || !world || !hud) && playback}
             </>
           )}
         </section>
@@ -1600,7 +1650,11 @@ function SimulationDesk({
             </section>
           )}
           {trip && hud && (
-            <div className="rw-card rw-next" aria-label="Route guidance">
+            <div
+              className="rw-card rw-next"
+              aria-label="Route guidance"
+              data-attention={hud.contact || hud.routeMissingRoad ? "blocked" : hud.yieldingToTraffic ? "wait" : "route"}
+            >
               <strong>
                 {fraction >= 1
                   ? "Destination reached"
@@ -1623,17 +1677,33 @@ function SimulationDesk({
               {fraction < 1 && (
                 <span>{hud.maneuver || "Continue to destination"}</span>
               )}
+              {!inspectorOpen && (
+                <>
+                  <div className="rw-trip-summary">
+                    <span>{(trip.km * (1 - fraction)).toFixed(2)} km left</span>
+                    <span>{routeTime(duration * timeline)} / {routeTime(duration)}</span>
+                  </div>
+                  <progress value={fraction} max={1} aria-label="Distance completed" />
+                  {playback}
+                </>
+              )}
             </div>
           )}
           {hud && (
-            <div className="rw-card rw-meters">
-              <div>
+            <div className="rw-card rw-meters" role="group" aria-label="Vehicle instruments">
+              <div className="rw-speed">
                 <strong>{Math.round(hud.kmh)}</strong>
-                <span>km/h</span>
+                <span>km/h{hud.vehicle?.gear && " · " + hud.vehicle.gear}</span>
               </div>
+              {speedLimit !== undefined && (
+                <div className="rw-limit" data-over={hud.kmh > speedLimit} title="Mapped speed limit in km/h">
+                  <strong>{Math.round(speedLimit)}</strong>
+                  <span>{hud.kmh > speedLimit ? "over limit" : "limit"}</span>
+                </div>
+              )}
               <div>
-                <strong>{Math.round(hud.heading) % 360}°</strong>
-                <span>heading</span>
+                <strong>{heading}°</strong>
+                <span>heading {compass[Math.round(heading / 45) % 8]}</span>
               </div>
               <div>
                 <strong>{Math.round(hud.distanceM)}</strong>
@@ -1709,7 +1779,10 @@ function SimulationDesk({
               : "Traffic off"}
           </span>
         )}
-        <p className="rw-guide">{routeGuide}</p>
+        <p className="rw-guide">
+          {inspect ? "Select a mapped object to inspect it." :
+            trip ? "Drag to look around · C changes camera" : "Pick a destination on the minimap."}
+        </p>
       </div>
 
       <details

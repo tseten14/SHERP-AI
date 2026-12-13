@@ -396,7 +396,20 @@ test("driving workspace loads independently and supports route playback", async 
   await page
     .getByRole("button", { name: "Michigan Union", exact: true })
     .click();
+  const swap = page.getByRole("button", { name: "Swap origin and destination" });
+  await swap.click();
+  await expect(page.getByLabel("Origin", { exact: true })).toHaveAttribute(
+    "placeholder", "Michigan Union",
+  );
+  await expect(page.getByLabel("Destination", { exact: true })).toHaveAttribute(
+    "placeholder", "Munger Graduate Residences",
+  );
+  await swap.click();
   await page.getByRole("button", { name: "Calculate route" }).click();
+  await page.getByRole("button", { name: "Hide panel" }).click();
+  await expect(page.getByRole("button", { name: "Start route" })).toBeInViewport();
+  await expect(page.getByRole("progressbar", { name: "Distance completed" })).toBeVisible();
+  await page.getByRole("button", { name: "Show panel" }).click();
   await page.getByLabel("Playback speed").selectOption("1");
   await page.getByRole("button", { name: "Start route" }).click();
   await expect(world).toHaveAttribute("data-guidance-arrows", /^[1-5]$/);

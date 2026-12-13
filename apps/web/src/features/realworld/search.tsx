@@ -133,7 +133,10 @@ export function LocationSearch({
           aria-label={"Search " + label.toLowerCase()}
           title="Search"
         >
-          ⌕
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.65" fill="none">
+            <circle cx="6.5" cy="6.5" r="4.75" />
+            <path d="m10 10 4.5 4.5" />
+          </svg>
         </button>
       </span>
       {status && <small role="status">{status}</small>}
