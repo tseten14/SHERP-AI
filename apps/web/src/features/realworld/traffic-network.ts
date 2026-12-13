@@ -7,6 +7,7 @@ import {
   chooseLane,
   joinLanes,
   laneGeometry,
+  laneMiter,
   positionInLane,
   type Lane,
   type TurnRule,
@@ -112,6 +113,7 @@ type Agent = {
   laneIndex?: number;
   laneGoal?: number;
   laneOffset?: number;
+  laneEntrance?: XY;
   nextLaneCheck?: number;
   indicator?: number;
   id: number;
@@ -196,6 +198,7 @@ export class TrafficNetwork {
   private signature = "";
   private hour = 12;
   private junctions = new Set<string>();
+  private throughJunctions = new Set<string>();
   private shortJunctionApproaches = new Map<string, Set<string>>();
   private reservations = new Map<
     string,
@@ -235,14 +238,14 @@ export class TrafficNetwork {
         affectedNodes.add(edge.from);
         affectedNodes.add(edge.to);
       }
+      const degrees = junctionDegrees(this.edges, this.junctions);
       if (affectedNodes.size) {
         joinLanes(this.edges, this.outgoing, allowsAmbientTraffic, affectedNodes);
-        const degrees = junctionDegrees(this.edges, affectedNodes);
         this.junctions = new Set(this.junctions);
         for (const node of affectedNodes)
           if ((degrees.get(node)?.size ?? 0) < 3) this.junctions.delete(node);
       }
-      this.indexShortJunctionApproaches();
+      this.indexJunctionApproaches(degrees);
       return;
     }
     this.sites = parkingSites(areas, roads, physics);
@@ -455,10 +458,11 @@ export class TrafficNetwork {
           }
       if (closest) this.goals.set(closest.from, obj.category);
     }
-    for (const [node, neighbors] of junctionDegrees(this.edges))
+    const degrees = junctionDegrees(this.edges);
+    for (const [node, neighbors] of degrees)
       if (neighbors.size >= 3) this.junctions.add(node);
     this.bindTrafficLights(signals);
-    this.indexShortJunctionApproaches();
+    this.indexJunctionApproaches(degrees);
     this.matchedRoads = new Set(
       this.edges.filter((e) => e.drive && e.aadt != null).map((e) => e.source),
     ).size;
@@ -521,8 +525,12 @@ export class TrafficNetwork {
     }
   }
 
-  private indexShortJunctionApproaches() {
+  private indexJunctionApproaches(degrees: ReadonlyMap<string, ReadonlySet<string>>) {
+    for (const node of this.junctions)
+      if (degrees.get(node)?.size === 3) this.throughJunctions.add(node);
     for (const edge of this.edges) {
+      if (edge.drive && edge.signal)
+        this.throughJunctions.delete(edge.to);
       if (
         !edge.drive ||
         edge.length >= 8 ||
@@ -540,6 +548,20 @@ export class TrafficNetwork {
 
   private isShortJunctionApproach(edge: Edge) {
     return this.shortJunctionApproaches.get(edge.from)?.has(edge.to);
+  }
+
+  private throughLaneJoint(from: Edge, to: Edge): XY | undefined {
+    if (
+      !this.throughJunctions.has(from.to) ||
+      from.to !== to.from ||
+      from.level !== to.level ||
+      from.offset < 1 ||
+      Math.abs(from.offset - to.offset) > 0.2 ||
+      from.lane?.count !== to.lane?.count
+    )
+      return;
+    const alignment = from.dx * to.dx + from.dz * to.dz;
+    if (alignment > 0.95) return laneMiter(from, to, alignment);
   }
 
   layout(): TrafficLayout {
@@ -1180,9 +1202,10 @@ export class TrafficNetwork {
         if (path.some((e) => !e)) continue;
         shuttle = { ...prior.shuttle, path: path as Edge[] };
       }
+      const onward = prior.planned?.to ? match(prior.planned.to) : undefined;
       const actor = {
         ...prior,
-        planned: undefined,
+        planned: onward ? { from: edge, to: onward } : undefined,
         clearance: undefined,
         edge,
         shuttle,
@@ -1469,7 +1492,11 @@ export class TrafficNetwork {
   private position(actor: Agent) {
     const e = actor.edge;
     if (e.drive) {
-      positionInLane(actor);
+      const onward = actor.planned?.from === e ? actor.planned.to : undefined;
+      // Preserve the driving lane for through trips at an unsignalized T.
+      // Vehicles making a turn retain the existing junction taper.
+      const exit = onward ? this.throughLaneJoint(e, onward) : undefined;
+      positionInLane(actor, actor.laneEntrance, exit);
       return;
     }
     // Opposing walkers converge at mapped crossing and path junctions.
@@ -1858,6 +1885,7 @@ export class TrafficNetwork {
             laneGoal: actor.laneGoal,
             laneIndex: actor.laneIndex,
             laneOffset: actor.laneOffset,
+            laneEntrance: actor.laneEntrance,
             indicator: actor.indicator,
             planned: actor.planned,
             stopServed: actor.stopServed,
@@ -1885,6 +1913,7 @@ export class TrafficNetwork {
           actor.shuttle.index++;
           actor.along -= e.length;
           actor.edge = next;
+          actor.laneEntrance = this.throughLaneJoint(e, next);
           continue;
         }
         if (actor.walk) {
@@ -1917,6 +1946,7 @@ export class TrafficNetwork {
         }
         actor.along -= e.length;
         actor.edge = next;
+        actor.laneEntrance = this.throughLaneJoint(e, next);
         if (e.drive && next.lane && e.source !== next.source) {
           const bend = e.dx * next.dz - e.dz * next.dx;
           // Enter a cross street in the lane nearest the turn. Crossing

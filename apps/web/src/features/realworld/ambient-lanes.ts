@@ -96,6 +96,10 @@ type Vehicle = {
 };
 const half = (a: Vehicle) => (a.model ? fleet[a.model][0] / 2 : 2.3);
 
+export function laneMiter(from: Directed, to: Directed, dot: number): XY {
+  return [-(from.dz + to.dz) / (1 + dot), (from.dx + to.dx) / (1 + dot)];
+}
+
 /** Preserve parallel lanes across shape vertices. At junctions the ribbons meet the conflict area. */
 export function joinLanes<E extends Segment>(
   edges: E[],
@@ -128,7 +132,7 @@ export function joinLanes<E extends Segment>(
     const other = valid[0],
       dot = e.dx * other.dx + e.dz * other.dz;
     if (dot < 0.6 || Math.abs(e.offset - other.offset) > 0.4) return [0, 0];
-    return [-(e.dz + other.dz) / (1 + dot), (e.dx + other.dx) / (1 + dot)];
+    return laneMiter(e, other, dot);
   }
   for (const e of driveEdges) {
     if (!affectedNodes || affectedNodes.has(e.from))
@@ -138,7 +142,7 @@ export function joinLanes<E extends Segment>(
   }
 }
 
-export function positionInLane(a: Vehicle) {
+export function positionInLane(a: Vehicle, entrance?: XY, exit?: XY) {
   const e = a.edge,
     side = a.laneOffset ?? e.offset;
   const ne = -e.dz,
@@ -148,7 +152,7 @@ export function positionInLane(a: Vehicle) {
   // Share the end position between connected edges and blend the last few metres.
   const span = Math.min(7, e.length * 0.5);
   const nearStart = a.along < span;
-  const joint = nearStart ? e.entrance : e.exit;
+  const joint = nearStart ? (entrance ?? e.entrance) : (exit ?? e.exit);
   if (joint && span > 0) {
     const t = Math.min(
       1,

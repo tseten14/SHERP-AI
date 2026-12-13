@@ -259,6 +259,9 @@ test("an authorized-feed fixture occupies one visible bus slot and clears on tog
   page,
 }) => {
   test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    localStorage.setItem("sherpai.realworld.graphics", "Low");
+  });
   await page.route("**/api/realworld/transit", (route) => {
     const now = Date.now();
     return route.fulfill({
@@ -793,4 +796,78 @@ test("a mapped signal controls the junction without stopping a turn at the next 
     for (let tick = 0; tick < 6 * 60; tick++) network.step(1 / 60);
     expect(car.z).toBeGreaterThan(12);
   }
+});
+
+test("opposing pickups retain their through lanes at a T junction with a stop sign", () => {
+  const prepared = new TrafficNetwork(
+    [
+      { id: "west", drive: true, lanes: 2, points: [[-60, 0], [-11.5, 0], [0, 0]] },
+      { id: "east", drive: true, lanes: 2, points: [[0, 0], [9.45, 0], [60, 0]] },
+      { id: "south", drive: true, lanes: 2, points: [[0, 0], [0, 8.95], [0, 60]] },
+    ],
+    [{ x: 0, z: 0, category: "stop" }],
+  );
+  const layout = prepared.layout();
+  layout.outgoing = new Map(
+    [...layout.outgoing].map(([node, edges]) => [node, edges.map((edge) => ({ ...edge }))]),
+  );
+  const network = new TrafficNetwork([], [], [], [], undefined, layout);
+  network.setDensity(2);
+  const [east, west] = network.actors;
+  const eastApproach = network.edges.find((edge) => edge.a[0] === -11.5 && edge.b[0] === 0)!;
+  const westApproach = network.edges.find((edge) => edge.a[0] === 9.45 && edge.b[0] === 0)!;
+  const exits = layout.outgoing.get(eastApproach.to)!;
+  const eastExit = exits.find((edge) => edge.b[0] === 9.45)!;
+  const westExit = exits.find((edge) => edge.b[0] === -11.5)!;
+  Object.assign(east, {
+    edge: eastApproach,
+    planned: { from: eastApproach, to: eastExit },
+    along: 8.1,
+    x: -3.4,
+    z: 1.6,
+    speed: 2,
+    yaw: Math.PI / 2,
+    model: "pickup",
+  });
+  Object.assign(west, {
+    edge: westApproach,
+    planned: { from: westApproach, to: westExit },
+    along: 6.05,
+    x: 3.4,
+    z: -1.6,
+    speed: 2,
+    yaw: -Math.PI / 2,
+    model: "pickup",
+  });
+  network.actors.splice(0, network.actors.length, east, west);
+  for (let tick = 0; tick < 480 && (east.x < 9 || west.x > -9); tick++) {
+    network.step(1 / 60);
+    expect(east.z).toBeGreaterThan(1.5);
+    expect(west.z).toBeLessThan(-1.5);
+    expect(bodySeparation(
+      { ...east, radius: 1, halfSegment: 1.775, deck: 0 },
+      { ...west, radius: 1, halfSegment: 1.775, deck: 0 },
+      0.35,
+    )).toBeGreaterThan(0);
+  }
+  expect(east.x).toBeGreaterThanOrEqual(9);
+  expect(west.x).toBeLessThanOrEqual(-9);
+
+  const southExit = exits.find((edge) => edge.b[1] === 8.95)!;
+  Object.assign(east, {
+    edge: eastApproach,
+    planned: { from: eastApproach, to: southExit },
+    laneEntrance: undefined,
+    along: 8.1,
+    x: -3.4,
+    z: 1.6,
+    speed: 2,
+    yaw: Math.PI / 2,
+  });
+  network.actors.splice(1);
+  network.setSeconds(0);
+  network.step(1 / 60);
+  expect(east.z).toBeLessThan(1.4);
+  for (let tick = 0; tick < 480; tick++) network.step(1 / 60);
+  expect(east.z).toBeGreaterThan(12);
 });
