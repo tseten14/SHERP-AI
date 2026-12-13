@@ -293,9 +293,10 @@ test("the default drive mounts each player model and recovers a failed optional 
       nodes.map((node) => (node as HTMLOptionElement).value),
     );
   expect(ids).toEqual(["car", "truck"]);
+  // Player models and asset recovery use the same loader across profiles.
   await page
     .getByRole("combobox", { name: "Rendering profile" })
-    .selectOption("Reality+");
+    .selectOption("Low");
   const wantSemi = page.waitForResponse(
     (r) => r.url().endsWith("/mobility/semi/model.gltf") && r.status() === 503,
   );

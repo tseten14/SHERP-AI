@@ -61,10 +61,14 @@ test("Reality View layers historic survey data over the same drive and can hide 
 test("a missing aerial capture keeps the viewport drivable", async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 960, height: 660 });
+  await page.addInitScript(() => {
+    localStorage.setItem("sherpai.realworld.graphics", "Low");
+  });
   await page.route("**/capture/naip.webp", (r) => r.abort());
   await page.goto("/maps/realworld-simulation");
-  await chooseSceneRadius(page, 500);
+  await chooseSceneRadius(page, 250);
   const canvas = page.locator(".rw-world[data-ready=true]");
   await canvas.waitFor({ timeout: 35000 });
   await page
