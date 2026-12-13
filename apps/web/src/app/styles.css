@@ -101,22 +101,6 @@ svg {
 .wordmark-ai {
   color: var(--color-signal);
 }
-.header-inner nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.45rem;
-}
-.header-inner nav a {
-  color: inherit;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.header-inner nav a:hover {
-  text-decoration: underline;
-}
 .theme-toggle {
   display: inline-grid;
   width: 2.5rem;
@@ -260,11 +244,6 @@ svg {
     padding-block: 0.65rem;
     gap: 0.25rem 0.8rem;
   }
-  .header-inner nav {
-    flex-basis: 100%;
-    order: 1;
-    gap: 0 1rem;
-  }
   .two-column,
   .case-content {
     grid-template-columns: 1fr;
@@ -275,9 +254,6 @@ svg {
     align-items: flex-start;
     flex-direction: column;
     gap: 0;
-  }
-  .header-inner nav a {
-    font-size: 0.91rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

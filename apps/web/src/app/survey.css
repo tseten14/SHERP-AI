@@ -10,23 +10,6 @@
   padding-block: 0;
   gap: clamp(0.65rem, 3vw, 2.5rem);
 }
-.header-inner .wordmark {
-  margin-right: auto;
-}
-.header-inner nav {
-  flex-basis: auto;
-  order: 0;
-  gap: clamp(0.6rem, 2.5vw, 2rem);
-  flex-wrap: nowrap;
-}
-.header-inner nav a {
-  font-size: 0.875rem;
-  font-weight: 550;
-}
-.header-inner nav [aria-current] {
-  text-decoration: underline;
-  text-underline-offset: 0.45rem;
-}
 .wordmark {
   gap: 0;
 }
@@ -233,15 +216,6 @@ h2,
   .header-inner {
     flex-wrap: wrap;
     gap: 0 0.75rem;
-    padding-top: 0.35rem;
-  }
-  .header-inner nav {
-    flex-wrap: wrap;
-    order: 1;
-    flex-basis: 100%;
-  }
-  .header-inner nav a {
-    min-height: 32px;
   }
 }
 @media (max-width: 540px) {

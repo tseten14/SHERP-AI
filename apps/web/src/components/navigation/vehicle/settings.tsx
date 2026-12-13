@@ -51,6 +51,7 @@ export type VehicleSettings = {
 
 export function readVehicleSettings(): VehicleSettings {
   const tuning = { ...defaultTuning };
+  if (typeof window === "undefined") return { tuning, paint: paints[0].color };
   try {
     const saved = JSON.parse(
       localStorage.getItem(storageKey) ?? "null",

@@ -47,6 +47,19 @@ test("the theme button switches the whole studio and keeps the choice", async ({
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
 
+test.describe("Explore Map before hydration", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the homepage opens directly into the map interface", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Open Explore Map" }).click();
+    await expect(page).toHaveURL("/map");
+    await expect(page.getByLabel("Interactive map of Ann Arbor")).toBeVisible();
+    await expect(page.getByLabel("Find a place")).toBeVisible();
+    await expect(page.getByText("Opening the Ann Arbor map…")).toHaveCount(0);
+  });
+});
+
 test("studio navigation gives way to workspace navigation on the map", async ({
   page,
 }) => {
@@ -56,6 +69,7 @@ test("studio navigation gives way to workspace navigation on the map", async ({
   await page.getByRole("link", { name: "Open Explore Map" }).click();
   await expect(page).toHaveURL("/map");
   await expect(header).toHaveCount(0);
+  await expect(page.locator(".nav-map canvas.maplibregl-canvas")).toBeVisible();
   await page.getByText("Workspaces", { exact: true }).click();
   await page
     .getByRole("navigation", { name: "Project workspace" })

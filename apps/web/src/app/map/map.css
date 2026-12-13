@@ -657,17 +657,6 @@ html.dark .game-pedals button {
   }
 }
 
-.nav-app.nav-loading {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: var(--space-8);
-  height: 100%;
-}
-.nav-loading h1 {
-  font: 650 24px/1.15 var(--font-body);
-}
-
 .survey-actions { display: flex; gap: var(--space-4); flex-wrap: wrap; }
 .survey-tools[open] > :not(summary) { margin-block-start: var(--space-8); }
 .nav-panel .layer-opacity { display: grid; grid-template-columns: auto minmax(36px, 1fr) 4ch; align-items: center; gap: var(--space-8); }

@@ -20,23 +20,6 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="wrap header-inner">
         <Wordmark />
-        {login ? null : (
-          <nav aria-label="Primary">
-            <Link prefetch={false} href="/" aria-current={path === "/" ? "page" : undefined}>Studio</Link>
-            <Link prefetch={false}
-              href="/work"
-              aria-current={
-                path === "/work" || path.startsWith("/work/")
-                  ? "page"
-                  : undefined
-              }
-            >
-              Work
-            </Link>
-            <Link prefetch={false} href="/platform" aria-current={path === "/platform" ? "page" : undefined}>Review demo</Link>
-            <Link prefetch={false} href="/approach" aria-current={path === "/approach" ? "page" : undefined}>Approach</Link>
-          </nav>
-        )}
         <div className="header-actions">
           {!login && (
             <>
