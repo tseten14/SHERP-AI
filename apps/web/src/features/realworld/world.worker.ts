@@ -2,9 +2,11 @@ import { readScene } from "./city-scenes";
 import {
   detailCache,
   detailEndpoint,
+  detailRevision,
   encodeDetail,
   readDetail,
 } from "./detail-scene";
+import { restoreCrossingControls } from "./legacy-crossings";
 import { regionalElevation } from "./regional-elevation";
 import {
   loadBuildingEvidence,
@@ -72,6 +74,7 @@ scope.onmessage = async ({
         const world =
           prepared === "detail" ? await readDetail(signal) : await readScene(center);
         signal.throwIfAborted();
+        if (prepared === "detail") restoreCrossingControls(world, detailRevision);
         send(id, {
           ...world,
           requestedCenter: center,

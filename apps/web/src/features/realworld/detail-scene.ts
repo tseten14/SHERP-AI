@@ -8,6 +8,7 @@ export const detailFile = "ann-arbor-reality-plus-2km.scene.gz";
 export const detailEndpoint = "/api/realworld/offline?detail";
 const revision = "47367b58ca079b91-detail2";
 export const detailCacheName = "sherpai-driving-" + revision;
+export { revision as detailRevision };
 const arrays = { Float32Array, Uint16Array, Uint32Array };
 const projection = frame(detailCenter);
 // The shipped 2 km scene uses 114 MiB of metadata and 217 MiB of geometry.

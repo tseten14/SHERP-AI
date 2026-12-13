@@ -5,8 +5,10 @@ import {
   detailCenter,
   detailEndpoint,
   detailRadius,
+  detailRevision,
   encodeDetail,
 } from "../src/features/realworld/detail-scene";
+import { restoreCrossingControls } from "../src/features/realworld/legacy-crossings";
 import { OfflineNetwork } from "../src/features/realworld/offline-network";
 import type { Coord } from "../src/features/realworld/geo";
 import { geometry } from "../src/features/realworld/geometry";
@@ -54,6 +56,66 @@ test("downloaded scene retains GPU buffers and the traffic graph", async () => {
   expect(decoded.trafficLayout.junctions).toEqual(
     world.trafficLayout.junctions,
   );
+});
+
+test("legacy Reality+ restores explicit controls in both copies of walking edges", async () => {
+  const world = detailFixture();
+  world.source = "local-postgis";
+  const signal = "osm/way/1067986450";
+  const uncontrolled = "osm/way/1411195604";
+  world.roads = [signal, uncontrolled, "unknown"].map((id, index) => ({
+    id,
+    drive: false,
+    kind: "crossing",
+    points: [
+      [index * 15, 0],
+      [index * 15, 9],
+    ],
+  }));
+  const lights = [{ category: "traffic_signals", x: 15, z: 0 }];
+  world.trafficLayout = new TrafficNetwork(world.roads, lights).layout();
+  delete world.trafficLayout.crossingSignalsBound;
+  const decoded = await decodeDetail(await encodeDetail(world));
+  const layout = decoded.trafficLayout;
+  const states = (edges: typeof layout.edges) =>
+    [signal, uncontrolled].map((id) =>
+      edges.filter((edge) => edge.source === id).map((edge) => edge.signal),
+    );
+  expect(states(layout.edges)).toEqual([
+    [false, false],
+    [true, true],
+  ]);
+  restoreCrossingControls(decoded, "other-revision");
+  expect(decoded.roads[0].crossingSignal).toBeUndefined();
+  restoreCrossingControls(decoded, detailRevision);
+  expect(decoded.roads.map((road) => road.crossingSignal)).toEqual([
+    true,
+    false,
+    undefined,
+  ]);
+  const network = new TrafficNetwork(
+    decoded.roads,
+    lights,
+    [],
+    [],
+    undefined,
+    layout,
+  );
+  const expected = [
+    [true, true],
+    [false, false],
+  ];
+  expect(states(network.edges)).toEqual(expected);
+  expect(states([...network.layout().outgoing.values()].flat())).toEqual(
+    expected,
+  );
+  decoded.roads[0].crossingSignal = false;
+  restoreCrossingControls(decoded, detailRevision);
+  expect(decoded.roads[0].crossingSignal).toBe(false);
+  decoded.trafficLayout = network.layout();
+  delete decoded.roads[0].crossingSignal;
+  restoreCrossingControls(decoded, detailRevision);
+  expect(decoded.roads[0].crossingSignal).toBeUndefined();
 });
 
 test("downloaded scene rejects damaged buffers and supports cancellation", async () => {

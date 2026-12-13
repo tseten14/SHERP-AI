@@ -1,3 +1,4 @@
+import { crossingControl } from "./crossing-control";
 import { feature, pointOnFeature } from "@turf/turf";
 import {
   depotRailServiceWay,
@@ -735,13 +736,6 @@ export function geometry(
               : undefined;
           const pavementHeight = (at: XY) => (deck ? deck(at) : yAt(...at));
           const crossing = cls === "crossing";
-          let crossingSignal: boolean | undefined;
-          if (crossing) {
-            const signals = tags["crossing:signals"];
-            if (signals === "yes" || signals === "no") crossingSignal = signals === "yes";
-            else if (tags.crossing === "traffic_signals") crossingSignal = true;
-            else if (tags.crossing === "uncontrolled") crossingSignal = false;
-          }
           const surface = (at: XY) =>
             pavementHeight(at) + (crossing ? 0.14 : drive ? 0.075 : 0.12);
           const finish = walkFinish(tags.surface ?? "", cls, drive);
@@ -949,7 +943,7 @@ export function geometry(
               : {}),
             drive: drive && p.id !== depotRailServiceWay,
             kind: cls,
-            crossingSignal,
+            crossingSignal: crossing ? crossingControl(tags) : undefined,
             width,
             lanes,
             oneway,
