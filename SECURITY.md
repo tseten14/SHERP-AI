@@ -42,3 +42,9 @@ Record the affected environment, component, versions and time range. Limit acces
 ## Deployment boundaries
 
 Traffic Contacts currently uses a process-local Express session store. Before hosting it as a scaled private service, configure durable sessions, verify TLS and proxy settings, and qualify the target MongoDB deployment. The updated Contacts driver is tested through the integrated local Unix socket on MongoDB 8.2.6. Run database migrations and review role grants against staging before hosting GeoData or NDC with private data. The source and local checks establish application behavior in the tested environment. Production credentials, hosting controls, provider billing limits and managed database policies need separate release verification.
+
+### Mapping runtime dependency checks
+
+The [mapping workflow](.github/workflows/mapping-dependencies.yml) checks both private services together after manifest changes and weekly. It runs [uv pip compile](https://docs.astral.sh/uv/pip/compile/) for Python 3.14 on Linux x86-64 and macOS 14 arm64, then [pip-audit](https://github.com/pypa/pip-audit) checks the resolved packages, including transitive dependencies. The hash lists are retained for 14 days. Use the exact artifact from the failing run when investigating an advisory. Reproduce the workflow locally with the same target, Python version and macOS deployment target.
+
+This checks a fresh resolution of the supported requirements. Installed environments, JVM libraries, checkpoint provenance and licensed training data need separate checks. An advisory requires review against the deployed version and a tested fix. Keep the runner isolated and free of production credentials because source distributions can run build hooks during resolution.
