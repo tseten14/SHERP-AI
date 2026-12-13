@@ -143,7 +143,7 @@ export class Races {
       route = s.kind === 'sprint'
         ? await fetchRoute(from, toLL(3500, ang))
         : await fetchRoute(from, toLL(750, ang), toLL(750, ang + 2.1), from);
-    } catch (e) {
+    } catch {
       this.flash('No race route here');
       setTimeout(() => { this.busy = false; }, 8000);
       return;
@@ -239,9 +239,9 @@ export class Races {
     const gap = r.s - race.prog;
     if (gap > 120) vt *= 0.82;
     else if (gap < -90) { vt *= 1.12; v.nitro = 1; }
-    const [fx, fz] = v.fwd, [rx, rz] = v.right;
+    const [fx, fz] = v.fwd;
     const dx = target.x - v.x, dz = target.z - v.z, dd = Math.hypot(dx, dz) || 1;
-    const side = (dx * rx + dz * rz) / dd, ahead = (dx * fx + dz * fz) / dd;
+    const ahead = (dx * fx + dz * fz) / dd;
     const path = v.steerToPoint(target.x, target.z);
     vt = Math.min(vt, path.cornerSpeed);
     const ctl = { steer: path.steer, throttle: speed < vt ? 1 : speed > vt + 2 ? -0.7 : 0.2, brake: false, boost: gap < -90 };

@@ -412,7 +412,7 @@ export function mergeSigns(d, L, z, y) {
   }
   const signs = [];
   const groups = new Map();
-  for (const [id, S] of segs) {
+  for (const S of segs.values()) {
     const dests = S.p.destinations && json(S.p.destinations);
     if (!dests) continue;
     const cls = S.p.class, link = S.p.subclass === 'link';

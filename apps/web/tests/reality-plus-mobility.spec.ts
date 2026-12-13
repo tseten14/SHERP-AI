@@ -32,7 +32,6 @@ import {
   edgeDeck,
 } from "../src/features/realworld/driving-surface";
 import type { PlayerClass } from "../src/features/realworld/player-vehicle";
-import { fleet } from "../src/features/realworld/population";
 
 const empty: FlightSpace = {
   ground: () => 0,

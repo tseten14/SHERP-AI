@@ -108,16 +108,11 @@ export default function NavigationApp() {
     [three, setThree] = useState(false),
     [panel, setPanel] = useState(true);
   const ready = loadedStyle?.map ?? null;
-  const [origin, setOrigin] = useState<Place>(places[1]),
-    [dest, setDest] = useState<Place>(places[2]),
-    [target, setTarget] = useState("Destination"),
-    [cost, setCost] = useState("auto"),
-    [vehicle, setVehicle] = useState<"car" | "truck">("car"),
-    [routes, setRoutes] = useState<Journey[]>([]),
-    [idx, setIdx] = useState(0),
-    [busy, setBusy] = useState(false);
-  const [coordinateText, setCoordinateText] = useState("");
-  const [tour, setTour] = useState<Journey | null>(null);
+  const [origin] = useState<Place>(places[1]),
+    [dest] = useState<Place>(places[2]),
+    [routes] = useState<Journey[]>([]),
+    [idx, setIdx] = useState(0);
+  const [tour] = useState<Journey | null>(null);
   const driving = mode === "Drive" || mode === "Autonomous";
   const route = driving && tour ? tour : routes[idx];
   const [vehicleSettings, setVehicleSettings] = useState(readVehicleSettings);
@@ -361,10 +356,8 @@ export default function NavigationApp() {
       cancelled = true;
     };
   }, [loadedStyle, vehicleActive, mode]);
-  const [startPerception, setStartPerception] = useState(false);
   const [layers, setLayers] = useState(initialLayers);
-  const request = useRef<AbortController | null>(null),
-    fraction = useRef(0),
+  const fraction = useRef(0),
     [progress, setProgress] = useState(0),
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(1),
@@ -376,16 +369,6 @@ export default function NavigationApp() {
   const [inspect, setInspect] = useState(""),
     [hover, setHover] = useState("");
 
-  function stopRoute() {
-    request.current?.abort();
-    setBusy(false);
-    setRoutes([]);
-    setIdx(0);
-    setPlaying(false);
-    fraction.current = 0;
-    setProgress(0);
-    setMessage("");
-  }
   function choose(p: Place) {
     selected.current = p.at;
     setCoordinate(p.at);
@@ -521,7 +504,6 @@ export default function NavigationApp() {
     ro.observe(host.current);
     return () => {
       ro.disconnect();
-      request.current?.abort();
       map.current = null;
       car.current = null;
       setLoadedStyle(null);
@@ -865,38 +847,6 @@ export default function NavigationApp() {
       duration: 550,
     });
   }
-  async function calculate() {
-    stopRoute();
-    const ctrl = new AbortController();
-    request.current = ctrl;
-    setBusy(true);
-    try {
-      const res = await fetch(
-        "/api/map/route?" +
-          new URLSearchParams({
-            from: origin.at.join(","),
-            to: dest.at.join(","),
-            mode: cost,
-            ...(cost === "auto" ? { vehicle } : {}),
-          }),
-        { signal: ctrl.signal },
-      );
-      const d = await res.json();
-      if (!res.ok) throw Error(d.error);
-      if (ctrl.signal.aborted) return;
-      setRoutes(d.routes);
-      fit(d.routes[0]);
-      setMessage("");
-    } catch (e) {
-      if (!ctrl.signal.aborted)
-        setMessage(e instanceof Error ? e.message : "Routing unavailable");
-    } finally {
-      if (request.current === ctrl) {
-        request.current = null;
-        setBusy(false);
-      }
-    }
-  }
   const primary = "Explore";
 
   function resetDrive() {
@@ -906,18 +856,6 @@ export default function NavigationApp() {
     setTrip(null);
     sensor.reset();
     setHolding(false);
-  }
-  function startDrive(selectedTour: Journey | null, perception: boolean) {
-    setTour(selectedTour);
-    fraction.current = 0;
-    setProgress(0);
-    resetDrive();
-    setCamera("Chase");
-    setPitch(chaseCamera.pitch);
-    setZoom(chaseCamera.zoom);
-    setThree(true);
-    switchMode(perception ? "Autonomous" : "Drive");
-    setPlaying(true);
   }
   useEffect(() => {
     if (!ready || !vehicleActive || camera === "Orbit") return;

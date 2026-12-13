@@ -1,5 +1,3 @@
-import type { VehicleMotion } from "./motion";
-
 const stepSeconds = 1 / 30;
 
 export const defaultTuning = {

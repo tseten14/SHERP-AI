@@ -9,7 +9,6 @@ import { Character } from './character.js';
 import { loadProfile, saveProfile, NAME_MAX } from './profile.js';
 import { Multiplayer } from './multiplayer.js';
 import { Player, RUN, SPRINT } from './player.js';
-import { angleDelta, clamp } from './util.js';
 import { Labels, CATS, escapeHtml } from './labels.js';
 import { MiniMap } from './minimap.js';
 import { Terrain } from './terrain.js';
