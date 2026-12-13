@@ -8,6 +8,10 @@ permissions:
 jobs:
   web:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       INQUIRY_MODE: test
       MAP_ENABLE_CV: "0"
@@ -39,5 +43,5 @@ jobs:
       - run: node --test apps/web/src/lib/*.test.mjs scripts/local-mongo.test.mjs
       - run: npm run typecheck
       - run: npm run build
-      # Software WebGL makes concurrent simulation tabs contend for the same CPU.
-      - run: npm run test:e2e --workspace=@sherpai/web -- --workers=1 --retries=1
+      # Keep one software renderer per runner while distributing the full suite.
+      - run: npm run test:e2e --workspace=@sherpai/web -- --workers=1 --retries=1 --shard=${{ matrix.shard }}/3
