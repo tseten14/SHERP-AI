@@ -1,8 +1,9 @@
 import type { XY } from "./geo";
 
 /** Lower rank is uploaded first. Terrain and pavement stay ahead of buildings. */
-export function uploadRank(kind: string, x: number, z: number) {
-  const distance = Math.hypot(x, z);
+export function uploadRank(kind: string, x: number, z: number, radius = 0) {
+  // A cell may cover the camera even when its centre is in the next block.
+  const distance = Math.max(0, Math.hypot(x, z) - radius);
   if (kind === "terrain") return distance - 1_000_000;
   if (
     kind === "road" ||

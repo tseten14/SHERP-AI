@@ -599,6 +599,7 @@ test("window planning anticipates travel and clips disconnected route sections",
   expect(nextWindow([-53, 0], [220, 0], 250)).toEqual([52, 0]);
   expect(nextWindow([48, 0], [75, 0], 100)).toEqual([90, 0]);
   expect(nextWindow([41, 0], [50, 0], 100)).toEqual([83, 0]);
+  expect(uploadRank("walls", 270, 0, 190)).toBeLessThan(150);
   expect(uploadRank("terrain", 30, 0)).toBeLessThan(uploadRank("road", 30, 0));
   expect(uploadRank("road", 30, 0)).toBeLessThan(uploadRank("walls", 30, 0));
   expect(

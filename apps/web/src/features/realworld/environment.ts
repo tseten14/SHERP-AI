@@ -77,7 +77,7 @@ export class Atmosphere {
       uniform float sunStrength, photographed, coverage, skyTime, day; uniform sampler2D hdrSky;
       void main() {
         vec3 ray = normalize(skyRay);
-        float altitude = pow(clamp(ray.y, 0., 1.), 0.55);
+        float altitude = pow(clamp(ray.y, 0., 1.), 0.39);
         float align = max(0., dot(ray, direction));
         vec3 sky = mix(horizon, zenith, altitude);
         sky += lightColor * sunStrength * (0.2 * pow(align, 30.) + 0.9 * smoothstep(.9996, .99995, align));
@@ -87,7 +87,7 @@ export class Atmosphere {
           clouds=clamp(clouds*.73,vec3(0.),vec3(2.5));
           float grey=dot(clouds,vec3(.2126,.7152,.0722));
           clouds=mix(clouds,vec3(.63,.66,.68)*(.62+.38*grey),coverage);
-          sky=mix(sky,clouds,day*smoothstep(.12,.35,ray.y)*.81);
+          sky=mix(sky,clouds,day*smoothstep(.045,.31,ray.y)*.73);
         }
         gl_FragColor = vec4(sky, 1.);
         #include <tonemapping_fragment>
@@ -134,12 +134,12 @@ export class Atmosphere {
     this.direction.copy(direction);
     this.horizon
       .set("#25313d")
-      .lerp(new THREE.Color("#c2d3dc"), illumination)
+      .lerp(new THREE.Color("#bfd9eb"), illumination)
       .lerp(this.warm, warmth * 0.53)
       .lerp(this.cloud, cover * illumination);
     this.skyMaterial.uniforms.zenith.value
       .set("#0d192b")
-      .lerp(new THREE.Color("#668eaf"), illumination)
+      .lerp(new THREE.Color("#407fba"), illumination)
       .lerp(this.cloud, cover * illumination);
     this.sun.color.set("#fff2da").lerp(this.warm, warmth);
     this.skyMaterial.uniforms.lightColor.value.copy(this.sun.color);
@@ -159,7 +159,8 @@ export class Atmosphere {
     const visibility = { clear: 1, overcast: 0.88, rain: 0.49, snow: 0.35 }[
       weather
     ];
-    fog.near = range * 0.52 * visibility;
+    // Start aerial perspective within sight of the driver on large saved maps.
+    fog.near = Math.min(125, range * 0.52) * visibility;
     fog.far = range * 1.37 * visibility;
   }
 

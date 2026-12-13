@@ -1,3 +1,4 @@
+import { contactShadows } from "./contact-shadows";
 import * as THREE from "three";
 import {
   createCarModel,
@@ -212,24 +213,6 @@ function asphaltSurface() {
   return material;
 }
 
-function contactShadow() {
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { strength: { value: 0.5 } },
-      vertexShader:
-        "varying vec2 vUV; void main(){vUV=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
-      fragmentShader:
-        "varying vec2 vUV; uniform float strength; void main(){float d=length((vUV-0.5)*2.0); gl_FragColor=vec4(0.04,0.045,0.06,(1.0-smoothstep(0.16,1.0,d))*strength);}",
-    }),
-  );
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.visible = false;
-  return mesh;
-}
-
 /** Drawing-buffer controller. Starts near 2.4 million pixels and steps with frame time, the same budget World Simulation uses. */
 class FrameQuality {
   ratio = 1;
@@ -308,7 +291,7 @@ export class SceneView {
   readonly vehicle = new THREE.Group();
   private lead?: THREE.Group;
   readonly playerModel: PlayerModel;
-  private readonly contact = contactShadow();
+  private readonly contact = contactShadows(1);
   private readonly wheelSteering: THREE.Object3D[] = [];
   private readonly wheelSpin: THREE.Object3D[] = [];
   private landmarkTexture?: THREE.Texture;
@@ -841,6 +824,7 @@ export class SceneView {
         mesh.kind,
         mesh.bounds[0] - (focus?.x ?? 0),
         mesh.bounds[2] - (focus?.z ?? 0),
+        mesh.bounds[3],
       ),
     }));
     ranked.sort((a, b) => b.rank - a.rank);
@@ -1127,6 +1111,8 @@ export class SceneView {
         entry.kind === "facade-trim"
       )
         mesh.layers.enable(reflectionLayer);
+      // The window parent owns the only transform, including during a swap.
+      mesh.matrixAutoUpdate = false;
       mesh.name = entry.kind;
       if (entry.kind === "marking") mesh.renderOrder = 1;
       mesh.castShadow =
@@ -1305,9 +1291,9 @@ export class SceneView {
       ground + 0.18,
       this.vehicle.position.z,
     );
-    this.contact.rotation.z = -this.vehicle.rotation.y;
-    this.contact.scale.set(p.width * 1.35, p.bodyLength * 1.23, 1);
-    this.contact.material.uniforms.strength.value = 0.54;
+    this.contact.quaternion.copy(this.vehicle.quaternion);
+    this.contact.scale.set(p.width * 1.35, 1, p.bodyLength * 1.23);
+    this.contact.count = 1;
   }
 
   setLeadVehicle(pose: [number, number, number, number] | null) {
@@ -1439,13 +1425,15 @@ export class SceneView {
       );
     const balanced = this.graphics === "Balanced";
     const shadowInterval = balanced ? 88 : 32;
-    const shadowMoved =
+    // Keep moving actors and wind-driven foliage in sync at a stopped light.
+    const refreshShadows =
       !balanced ||
-      this.shadowEye.distanceToSquared(this.camera.position) > 0.85 ** 2;
+      this.shadowEye.distanceToSquared(this.camera.position) > 0.85 ** 2 ||
+      now - this.lastShadowDraw >= 150;
     if (
       this.renderer.shadowMap.enabled &&
       (this.renderer.shadowMap.needsUpdate ||
-        (shadowMoved && now - this.lastShadowDraw >= shadowInterval))
+        (refreshShadows && now - this.lastShadowDraw >= shadowInterval))
     ) {
       this.lastShadowDraw = now;
       this.shadowEye.copy(this.camera.position);
@@ -1492,6 +1480,7 @@ export class SceneView {
     if (this.retiring) this.releaseLandscape(this.retiring);
     if (this.experimental) dispose(this.experimental);
     this.playerModel.dispose();
+    this.contact.dispose();
     dispose(this.scene);
     this.walls.dispose();
     this.roofs.dispose();

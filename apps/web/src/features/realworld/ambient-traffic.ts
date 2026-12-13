@@ -1,3 +1,4 @@
+import { contactShadows } from "./contact-shadows";
 import { DrivingSurface, drivingSurfaces, edgeDeck } from "./driving-surface";
 import { playerProfile, type PlayerProfile } from "./player-vehicle";
 import {
@@ -45,6 +46,7 @@ const unit = new Color();
 // Procedural scenario actors. Shared materials and geometry keep the draw count bounded.
 export class AmbientTraffic {
   readonly group = new Group();
+  private readonly contacts = contactShadows(vehicleCapacity + peopleLimit);
   private readonly transform = new Object3D();
   private readonly actorBounds = new Sphere();
   private readonly visibleActors: AmbientTraffic["actors"] = [];
@@ -163,7 +165,7 @@ export class AmbientTraffic {
   private roads: DrivingSurface;
   constructor(private world: World) {
     this.roads = drivingSurfaces(world.roads, this.sampleGround);
-    this.group.add(this.detailed.group);
+    this.group.add(this.detailed.group, this.contacts);
     this.signalPositions = this.findSignals(world);
     this.signals = this.makeSignals();
     this.group.name = "Simulated street traffic";
@@ -504,6 +506,7 @@ export class AmbientTraffic {
             this.cameraY - this.sampleGround(this.cameraX, this.cameraZ),
           ),
     );
+    this.contacts.count = 0;
     const slopeRangeSq = (this.economy ? 65 : 110) ** 2;
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i];
@@ -540,6 +543,15 @@ export class AmbientTraffic {
         cos = Math.cos(yaw);
       const pitch = surface?.pitch ?? 0,
         roll = surface?.roll ?? 0;
+      if (near && this.contacts.count < this.contacts.instanceMatrix.count) {
+        const [length, width] = fleet[a.model ?? "sedan"];
+        const t = this.transform;
+        t.position.set(x, y + (pedestrian ? .036 : .065), z);
+        t.rotation.set(pitch, -yaw, roll, "YXZ");
+        t.scale.set(pedestrian ? .62 : width * 1.35, 1, pedestrian ? .84 : length * 1.23);
+        t.updateMatrix();
+        this.contacts.setMatrixAt(this.contacts.count++, t.matrix);
+      }
       if (
         this.detailed.write(
           a,
@@ -813,6 +825,7 @@ export class AmbientTraffic {
         cars++;
       }
     }
+    uploadInstances(this.contacts);
     this.detailed.end();
     for (const [mesh, parts, pedestrian] of this.batches) {
       const count = parts * (pedestrian ? people : cars);
@@ -822,6 +835,9 @@ export class AmbientTraffic {
   }
   dispose() {
     this.group.removeFromParent();
+    this.contacts.dispose();
+    this.contacts.geometry.dispose();
+    this.contacts.material.dispose();
     this.detailed.dispose();
     for (const [mesh] of this.batches) mesh.dispose();
     this.signals.dispose();

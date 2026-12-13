@@ -119,6 +119,21 @@ function facadeMaterial(
       `
           : ""
       }
+      ${type === "walls" || civic || retail ? `
+      // Surveyed stone, glass, siding and the Munger landmark use separate finishes.
+      // Preserve mortar contrast while varying brick firing by stable building id.
+      float firing=fract(identity*17.73+.39);
+      float luma=dot(surfaceColor,vec3(.2126,.7152,.0722));
+      vec3 buff=luma*vec3(2.95,2.33,1.61);
+      vec3 clay=mix(masonry*vec3(1.16,1.21,1.12),buff,smoothstep(.36,.79,firing));
+      masonry=mix(clay,luma*vec3(1.31,1.28,1.21),smoothstep(.79,.91,firing));
+      masonry*=mix(vec3(1.),.65+vColor.rgb,.46);
+      float base=1.-smoothstep(.09-aa.y,.09+aa.y,frontage.y);
+      masonry=mix(masonry,vec3(.25,.23,.20)*(.81+luma),base);
+      float lintel=rectangle(p-vec2(0.,opening.y+.048),vec2(opening.x+.044,.027),aa);
+      float trim=smoothstep(.08,.12,identity)*(1.-smoothstep(.055,.13,aa.y));
+      masonry=mix(masonry,vec3(.39,.356,.298),lintel*trim*groundMask);
+      ` : ""}
       float floorShade=mix(.59,1.,smoothstep(-.05,.78,frontage.y));
       masonry*=floorShade*mix(.90,1.06,identity);
       ${industrial ? `masonry=mix(vec3(.27,.29,.28),vColor.rgb,.29)*(1.-.16*(1.-smoothstep(.04,.16,abs(fract(UV.x*12.)-.5)))*(1.-smoothstep(.02,.12,fwidth(UV.x))));` : ""}
@@ -143,6 +158,13 @@ function facadeMaterial(
       // A shallow viewing angle sees more reflected daylight and less of the room.
       float grazing=pow(1.-clamp(facing,0.,1.),3.);
       glassColor=mix(glassColor,vec3(.28,.34,.36),grazing*(1.-night)*.72);
+      // The reflected horizon tracks the camera, while transoms and blinds stay
+      // attached to the bay. Fade subpixel frame elements in the distance.
+      vec3 reflection=inverseTransformDirection(reflect(-view,wallNormal),viewMatrix);
+      float sky=smoothstep(-.08,.34,reflection.y);
+      glassColor=mix(glassColor,vec3(.29,.45,.57),sky*(.48+.15*bayId)*(1.-night));
+      float transom=1.-smoothstep(.007,.014+aa.y,abs(p.y-opening.y*.48));
+      windowPane*=1.-transom*.86*(1.-smoothstep(.017,.068,aa.y));
       float mullion=(1.-smoothstep(.008,.018+aa.x,abs(p.x)))*${industrial ? 0.3 : 0.75};
       windowPane*=1.-mullion;
       diffuseColor.rgb=mix(diffuseColor.rgb,glassColor,windowPane);
@@ -290,7 +312,9 @@ export class RealityMaterials {
           vec3 second=texture2D(map,rotation*vMapUv*.72+vec2(.31,.17)).rgb;
           aggregate=mix(aggregate,second,.26+.32*wearZone);
         }
-        aggregate=mix(aggregate,vec3(.114,.109,.105),.20);
+        // Retain aggregate at grazing angles and vary the binder on a longer
+        // scale than the repeating normal map. Neither depends on route position.
+        aggregate=mix(aggregate,vec3(.087,.089,.092),.10)*(.73+.26*wearZone);
         diffuseColor.rgb=clamp(aggregate,vec3(.025),vec3(.35))*mix(.57,.25,damp);
         ${roadWear}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.73,.75),snowRoad*smoothstep(.40,.74,wearZone)*.62);

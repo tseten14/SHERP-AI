@@ -305,9 +305,9 @@ export class TreeLayer extends THREE.Group {
           // Photographed albedo is already dark foliage. A small per-tree tint
           // preserves the variation without multiplying by the proxy's leaf colour.
           this.leafTint.setRGB(
-            0.84 + tint.g * 0.25,
-            0.82 + tint.g * 0.38,
-            0.78 + tint.r * 0.28,
+            1.03 + tint.r * 1.9,
+            1.14 + tint.g * 1.65,
+            0.94 + tint.b * 1.4,
           );
           mesh.setColorAt(ix, this.leafTint);
         } else mesh.setColorAt(ix, tint);
