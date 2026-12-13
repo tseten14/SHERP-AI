@@ -28,6 +28,7 @@ function readImage(file: File) {
 }
 
 export default function Demo() {
+  const [showIntensity, setShowIntensity] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [reference, setReference] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -50,6 +51,7 @@ export default function Demo() {
   async function handlePredict() {
     if (!file || loading) return;
     setLoading(true);
+    setShowIntensity(false);
     setResult(null);
     setError(null);
     try {
@@ -76,7 +78,7 @@ export default function Demo() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-12 pt-24 sm:px-6">
-      <header className="mb-6 border-b border-border pb-5">
+      <header className="mb-4 border-b border-border pb-4">
         <p className="mb-2 font-mono text-sm text-primary">
           ThermalGen Baseline
         </p>
@@ -84,7 +86,7 @@ export default function Demo() {
           Thermal prediction
         </h1>
         <p className="mt-3 max-w-2xl text-base text-muted-foreground">
-          Upload an RGB aerial image to generate a thermal prediction. Add a thermal image of the same scene to compare the result with the reference.
+          Estimate relative intensity from an RGB capture. Add an aligned thermal image to check accuracy.
         </p>
       </header>
 
@@ -209,25 +211,45 @@ export default function Demo() {
           aria-labelledby="thermal-output"
           className="thermal-work-surface min-w-0 p-4 sm:p-5"
         >
-          <h2 id="thermal-output" className="mb-3 text-lg font-bold">
-            Thermal output
-          </h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="thermal-output" className="text-lg font-bold">Thermal output</h2>
+            {result?.intensity_png && (
+              <div role="group" aria-label="Display prediction" className="flex divide-x divide-border rounded border border-border">
+                {["Color", "8-bit intensity"].map((name, i) => (
+                  <button key={name} type="button" aria-pressed={showIntensity === (i === 1)}
+                    className="px-3 py-2 text-xs font-medium transition-colors aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    onClick={() => setShowIntensity(i === 1)}>{name}</button>
+                ))}
+              </div>
+            )}
+          </div>
           <div
             role="status"
             className="thermal-preview grid min-h-64 place-items-center border border-border bg-background p-4 text-center text-sm text-muted-foreground"
           >
             {loading ? (
-              "Generating thermal prediction…"
+              <div className="grid gap-2">
+                Generating thermal prediction…
+                <progress aria-label="Running ThermalGen" className="h-1 w-full" />
+              </div>
             ) : result ? (
               <img
-                src={`data:image/png;base64,${result.thermal_image}`}
-                alt="Predicted thermal"
+                src={`data:image/png;base64,${showIntensity && result.intensity_png ? result.intensity_png : result.thermal_image}`}
+                alt={showIntensity ? "Predicted relative intensity" : "Predicted thermal"}
                 className="max-h-96 w-full object-contain"
               />
             ) : (
-              "Your prediction will appear here."
+              <span>{file ? "Ready to generate a prediction." : "Choose an RGB image to begin."}<br />
+                Output is relative intensity. Temperature in degrees is unavailable.
+              </span>
             )}
           </div>
+          {result && (
+            <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-primary underline underline-offset-4">
+              <a download="thermal-prediction.png" href={`data:image/png;base64,${result.thermal_image}`}>Save color PNG</a>
+              {result.intensity_png && <a download="predicted-intensity.png" href={`data:image/png;base64,${result.intensity_png}`}>Save 8-bit PNG</a>}
+            </div>
+          )}
           {result?.raster && result.intensity_png && <RasterInspector raster={result.raster} encoded={result.intensity_png} />}
           {result && (
             <p className="mt-2 text-xs text-muted-foreground">
