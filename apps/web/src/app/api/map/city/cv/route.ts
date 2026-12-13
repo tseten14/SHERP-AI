@@ -1,3 +1,6 @@
+import type { NextRequest } from "next/server";
+import { admitApiRequest } from "@/lib/accounts.mjs";
+import { GATE_COOKIE, parseGateSession } from "@/lib/site-gate.mjs";
 import { sameMapOrigin } from "@/lib/map/origin";
 import { database } from "@/lib/map/city-store";
 import { groups, type CityClass } from "@/components/navigation/city-objects";
@@ -45,7 +48,7 @@ export function GET() {
   return Response.json({ enabled }, { headers: noCache });
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!enabled || !database || !token || !detector)
     return Response.json(
       { error: "Imagery CV is unavailable." },
@@ -71,6 +74,19 @@ export async function POST(request: Request) {
       !Number.isFinite(heading)
     )
       return new Response(null, { status: 400 });
+    const session = await parseGateSession(
+      request.cookies.get(GATE_COOKIE)?.value,
+    );
+    if (!session)
+      return Response.json(
+        { error: "Sign in to verify imagery." },
+        { status: 401, headers: noCache },
+      );
+    if (!(await admitApiRequest("city-cv", session.username)))
+      return Response.json(
+        { error: "Imagery verification will resume in a minute." },
+        { status: 429, headers: { ...noCache, "Retry-After": "60" } },
+      );
     const signal = AbortSignal.any([
       request.signal,
       AbortSignal.timeout(18000),

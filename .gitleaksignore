@@ -1,0 +1,3 @@
+# Verified public browser storage keys. Ignore only these historical findings.
+6b72f5635a95582f124f1f3058241b0176620744:products/ndc-data-explorer/frontend/src/lib/activities-store.ts:generic-api-key:3
+3d39b04fac94c1de40c4c1cc2ad14885bda9baa9:apps/web/src/components/navigation/vehicle/settings.tsx:generic-api-key:45

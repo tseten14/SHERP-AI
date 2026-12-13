@@ -81,6 +81,25 @@ test("login budgets are shared by normalized username and expire or reset", asyn
   );
 });
 
+test("API admission budgets isolate accounts and actions and reset after expiry", async () => {
+  const { admitApiRequest } = await import("./accounts.mjs");
+  const now = 1_100_000;
+  const claim = (name, at = now) => admitApiRequest("mapdiff", name, at);
+
+  for (let attempt = 0; attempt < 12; attempt++)
+    assert.equal(await claim("map_worker_0"), true);
+  assert.equal(await claim("MAP_WORKER_0"), false);
+  assert.equal(await admitApiRequest("geodata", "map_worker_0", now), true);
+
+  for (let account = 1; account < 5; account++) {
+    for (let attempt = 0; attempt < 12; attempt++)
+      assert.equal(await claim(`map_worker_${account}`), true);
+  }
+  assert.equal(await claim("map_worker_5"), false);
+  assert.equal(await claim("map_worker_5", now + 60_000), true);
+  assert.equal(await claim("map_worker_0", now + 60_000), true);
+});
+
 test("closed registration preserves sign-in for an existing account", async () => {
   const { createAccount, registrationOpen, verifyAccount } =
     await import("./accounts.mjs");

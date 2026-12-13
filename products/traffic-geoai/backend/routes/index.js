@@ -4,7 +4,7 @@ var express = require('express');
 var router = express.Router();
 var passport = require('passport');
 const https = require('https');
-var ObjectID = require('mongodb').ObjectID;
+const { ObjectId } = require('mongodb');
 const { dbReady, getContacts } = require('../db/connection');
 
 function col() {
@@ -127,7 +127,7 @@ async function persistContact(post_data, type) {
     }
 
     if (type === 'update') {
-      var myquery = { '_id': ObjectID(post_data.mongoID) };
+      var myquery = { '_id': new ObjectId(post_data.mongoID) };
       await col().updateOne(myquery, { $set: doc });
       return { ok: true, id: post_data.mongoID };
     }
@@ -227,11 +227,11 @@ router.get('/api/contacts', ensureLoggedIn, async function (req, res) {
 });
 
 router.get('/api/contacts/:id', ensureLoggedIn, async function (req, res) {
-  if (!ObjectID.isValid(req.params.id)) {
+  if (!ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'invalid_id' });
   }
   try {
-    const doc = await col().findOne({ _id: ObjectID(req.params.id) });
+    const doc = await col().findOne({ _id: new ObjectId(req.params.id) });
     if (!doc) return res.status(404).json({ error: 'not_found' });
     res.json({ contact: serializeContact(doc) });
   } catch (err) {
@@ -249,7 +249,7 @@ router.post('/api/contacts', ensureLoggedIn, async function (req, res) {
 });
 
 router.put('/api/contacts/:id', ensureLoggedIn, async function (req, res) {
-  if (!ObjectID.isValid(req.params.id)) {
+  if (!ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'invalid_id' });
   }
   const body = Object.assign({}, req.body, { mongoID: req.params.id });
@@ -261,11 +261,11 @@ router.put('/api/contacts/:id', ensureLoggedIn, async function (req, res) {
 });
 
 router.delete('/api/contacts/:id', ensureLoggedIn, async function (req, res) {
-  if (!ObjectID.isValid(req.params.id)) {
+  if (!ObjectId.isValid(req.params.id)) {
     return res.status(400).json({ error: 'invalid_id' });
   }
   try {
-    const r = await col().deleteOne({ _id: ObjectID(req.params.id) });
+    const r = await col().deleteOne({ _id: new ObjectId(req.params.id) });
     if (r.deletedCount === 0) return res.status(404).json({ error: 'not_found' });
     res.json({ ok: true });
   } catch (err) {

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { admitApiRequest } from "./accounts.mjs";
 import {
   browserPostAllowed,
   GATE_COOKIE,
@@ -98,6 +99,12 @@ export async function forwardMappingRequest(
   const url = new URL(`/api/${product}/v1/${segments.join("/")}`, base);
   url.search = request.nextUrl.search;
   try {
+    if (write && !(await admitApiRequest(product, session.username))) {
+      return Response.json(
+        { detail: "Mapping request limit reached. Try again in a minute." },
+        { status: 429, headers: { ...noStore, "Retry-After": "60" } },
+      );
+    }
     const body = write
       ? await readBoundedBody(request, maxRequestBytes[product])
       : undefined;

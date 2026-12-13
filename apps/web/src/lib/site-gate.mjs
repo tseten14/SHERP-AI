@@ -110,6 +110,7 @@ export function safeNextPath(value) {
   const path = url.pathname;
   if (
     url.origin !== "http://127.0.0.1" ||
+    path.startsWith("//") ||
     path === "/login" ||
     path.startsWith("/login/") ||
     path === "/signup" ||

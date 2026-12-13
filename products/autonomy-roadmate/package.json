@@ -15,7 +15,7 @@
   },
   "overrides": {
     "rolldown": "1.2.1",
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.2",
     "js-yaml": "4.3.2",
     "nanoid": "3.3.18",
     "source-map-js": "1.2.2",

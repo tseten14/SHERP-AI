@@ -263,6 +263,47 @@ export async function admitAccountRequest(action, username, now = Date.now()) {
   return name ? claimWindow(`login:${name}`, signInWindow, 10) : true;
 }
 
+// Each value is [requests per account, requests for the installation] per minute.
+const apiBudgets = {
+  "city-cv": [100, 400],
+  "drive-runs": [12, 120],
+  geodata: [16, 96],
+  mapdiff: [12, 60],
+};
+
+export async function admitApiRequest(action, username, now = Date.now()) {
+  const name = normalizeUsername(username);
+  if (!name) return false;
+  const [accountLimit, sharedLimit] = apiBudgets[action];
+  const database = await openAccounts();
+
+  // Both windows advance in one write. An exhausted account never consumes the
+  // installation's remaining capacity, even with concurrent server processes.
+  const admitted = database.prepare(`
+    WITH limits (bucket, max_attempts) AS (VALUES (?, ?), (?, ?))
+    INSERT INTO admission_windows (bucket, expires_at, attempts)
+    SELECT bucket, ?, 1 FROM limits
+    WHERE NOT EXISTS (
+      SELECT 1 FROM limits AS budget
+      JOIN admission_windows AS used ON used.bucket = budget.bucket
+      WHERE used.expires_at > ? AND used.attempts >= budget.max_attempts
+    )
+    ON CONFLICT(bucket) DO UPDATE SET
+      attempts = CASE WHEN expires_at <= ? THEN 1 ELSE attempts + 1 END,
+      expires_at = CASE WHEN expires_at <= ? THEN excluded.expires_at ELSE expires_at END
+  `).run(
+    `api:${action}:${name}`,
+    accountLimit,
+    `api:${action}`,
+    sharedLimit,
+    now + sharedWindow,
+    now,
+    now,
+    now,
+  );
+  return admitted.changes === 2;
+}
+
 export async function clearAccountLoginAttempts(username) {
   const name = normalizeUsername(username);
   if (!name) return;

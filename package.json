@@ -30,7 +30,7 @@
     "typescript": "^5.8.3"
   },
   "overrides": {
-    "cross-spawn": "7.1.0"
+    "cross-spawn": "7.1.2"
   },
   "workspaces": [
     "apps/*",

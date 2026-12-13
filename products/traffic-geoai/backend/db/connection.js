@@ -6,12 +6,12 @@ let contacts = null;
 
 async function connect() {
   try {
-    const client = await MongoClient.connect(config.mongoUrl, { useUnifiedTopology: true });
+    const client = await MongoClient.connect(config.mongoUrl);
     const db = client.db(config.dbName);
     contacts = db.collection(config.contactsCollection);
     console.log('MongoDB connected');
   } catch (ex) {
-    console.error('MongoDB connection failed:', ex);
+    console.error('MongoDB connection failed:', ex?.name ?? 'Error');
   }
 }
 

@@ -1,3 +1,6 @@
+import type { NextRequest } from "next/server";
+import { admitApiRequest } from "@/lib/accounts.mjs";
+import { GATE_COOKIE, parseGateSession } from "@/lib/site-gate.mjs";
 import { sameMapOrigin } from "@/lib/map/origin";
 import { database } from "@/lib/map/city-store";
 import { groups } from "@/components/navigation/city-objects";
@@ -11,13 +14,22 @@ type Event = {
   side: "left" | "ahead" | "right";
 };
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   if (!database || process.env.MAP_RECORD_RUNS !== "1")
     return new Response(null, { status: 204 });
   if (!sameMapOrigin(request)) return new Response(null, { status: 403 });
   if (requestMediaType(request) !== "application/json")
     return new Response(null, { status: 415 });
   try {
+    const session = await parseGateSession(
+      request.cookies.get(GATE_COOKIE)?.value,
+    );
+    if (!session) return new Response(null, { status: 401 });
+    if (!(await admitApiRequest("drive-runs", session.username)))
+      return new Response(null, {
+        status: 429,
+        headers: { "Cache-Control": "private, no-store", "Retry-After": "60" },
+      });
     const body = await readBoundedBody(request, 650_000);
     if (!body) return new Response(null, { status: 413 });
     const run = JSON.parse(new TextDecoder().decode(body));

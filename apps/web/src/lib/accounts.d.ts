@@ -5,6 +5,10 @@ export function admitAccountRequest(
   action: "login" | "signup",
   username?: string,
 ): Promise<boolean>;
+export function admitApiRequest(
+  action: "city-cv" | "drive-runs" | "geodata" | "mapdiff",
+  username: string,
+): Promise<boolean>;
 export function clearAccountLoginAttempts(username: string): Promise<void>;
 
 export function createAccount(

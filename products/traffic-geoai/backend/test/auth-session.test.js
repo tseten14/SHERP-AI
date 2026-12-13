@@ -4,12 +4,20 @@ const test = require('node:test');
 const { randomBytes } = require('node:crypto');
 const { once } = require('node:events');
 const bcrypt = require('bcryptjs');
+const { ObjectId } = require('mongodb');
 
 test('contacts sessions require provisioned credentials and end on logout', async (t) => {
   const password = randomBytes(20).toString('hex');
   const db = require.resolve('../db/connection');
+  const id = new ObjectId();
+  const contacts = {
+    findOne: async ({ _id }) => {
+      assert.ok(_id instanceof ObjectId);
+      return id.equals(_id) ? { _id, Firstname: 'Fixture' } : null;
+    },
+  };
   require.cache[db] = { id: db, filename: db, loaded: true,
-    exports: { dbReady: Promise.resolve(), getContacts: () => null } };
+    exports: { dbReady: Promise.resolve(), getContacts: () => contacts } };
   process.env.NODE_ENV = 'production';
   process.env.TRAFFIC_ADMIN_USERNAME = 'local-test-user';
   process.env.TRAFFIC_ADMIN_PASSWORD_HASH = bcrypt.hashSync(password, 4);
@@ -39,6 +47,15 @@ test('contacts sessions require provisioned credentials and end on logout', asyn
   const headers = { cookie: signed.headers.get('set-cookie').split(';')[0] };
   const me = async () => (await fetch(url + '/api/auth/me', { headers })).json();
   assert.deepEqual(await me(), { user: true });
+  const contact = await fetch(url + '/api/contacts/' + id.toHexString(), { headers });
+  assert.equal(contact.status, 200);
+  assert.deepEqual(await contact.json(), {
+    contact: { id: id.toHexString(), Firstname: 'Fixture' },
+  });
+  assert.equal(
+    (await fetch(url + '/api/contacts/invalid-id', { headers })).status,
+    400,
+  );
   assert.equal((await fetch(url + '/api/auth/logout', { method:'POST', headers })).status, 200);
   assert.deepEqual(await me(), { user:null });
 });

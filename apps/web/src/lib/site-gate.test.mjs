@@ -61,6 +61,8 @@ test("cookie reading and same-site navigation handle ordinary invalid input", ()
   );
   assert.equal(readCookie("sherpai_gate=%", "sherpai_gate"), "");
   assert.equal(safeNextPath("/work?tab=1"), "/work?tab=1");
+  assert.equal(safeNextPath("/work/../map?mode=car"), "/map?mode=car");
+  assert.equal(safeNextPath("/work/..//"), "/");
   assert.equal(safeNextPath("https://example.test"), "/");
   assert.equal(safeNextPath("//example.test"), "/");
   assert.equal(safeNextPath("/login"), "/");

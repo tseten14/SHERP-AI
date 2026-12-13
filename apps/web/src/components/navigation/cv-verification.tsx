@@ -59,6 +59,13 @@ export function CVVerification({
             signal: ctrl.signal,
           });
           const data = await response.json();
+          if (response.status === 429 && !ctrl.signal.aborted) {
+            setResult({ status: data.error ?? "Imagery verification paused." });
+            setRunning(false);
+            const retry = Number(response.headers.get("Retry-After"));
+            timeout = setTimeout(tick, (retry > 0 ? retry : 60) * 1000);
+            return;
+          }
           if (!ctrl.signal.aborted)
             setResult(
               response.ok
