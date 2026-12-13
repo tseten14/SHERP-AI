@@ -1,5 +1,5 @@
 /** Presents the dashboard landing page and navigation options available to each role. */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,9 @@ export default function Home() {
   const canExplore = isPrimaryNavVisible(activeRole, "/dashboard");
   const canReport = isPrimaryNavVisible(activeRole, "/report");
   const tools = PRIMARY_NAV.filter((item) => item.url !== "/" && isPrimaryNavVisible(activeRole, item.url));
+  const [query, setQuery] = useState("");
+  const matches = tools.filter(item =>
+    (item.title + " " + item.description).toLowerCase().includes(query.trim().toLowerCase()));
   const start = canExplore ? "/district-translator" : canReport ? "/report" : "/my-work";
   const startLabel = canExplore ? "Explore a district" : canReport ? "Report from the field" : "Open Database";
 
@@ -27,7 +30,7 @@ export default function Home() {
 
   return (
     <div className="h-full overflow-y-auto overscroll-contain">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <section className="border-b border-border pb-6">
           <div>
             <p className="text-sm text-muted-foreground">Climate commitments and reporting</p>
@@ -50,11 +53,17 @@ export default function Home() {
         </section>
 
         <section aria-labelledby="workspace-tools-heading" className="py-6">
-          <h2 id="workspace-tools-heading" className="font-display text-2xl font-medium tracking-tight">Workspace tools</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="workspace-tools-heading" className="font-display text-xl font-semibold">Workspace tools</h2>
+            <input type="search" placeholder="Filter tools" aria-label="Filter workspace tools"
+              value={query} onChange={event => setQuery(event.target.value)}
+              className="min-h-10 w-full rounded border border-border bg-card px-3 text-sm sm:w-64" />
+          </div>
+          {!matches.length && <p role="status" className="mt-3 text-sm">No matches. Try another name or clear the filter.</p>}
           <ul className="mt-4 border-t border-border">
-            {tools.map((item, index) => (
+            {matches.map((item, index) => (
               <li key={item.url} className="motion-item border-b border-border" style={{ ["--i" as string]: Math.min(index, 8) }}>
-                <Link to={item.url} className="group grid gap-1 py-4 sm:grid-cols-[14rem_1fr] sm:items-baseline sm:gap-6">
+                <Link to={item.url} className="group grid gap-1 py-3 sm:grid-cols-[14rem_1fr] sm:items-baseline sm:gap-6">
                   <span className="font-medium group-hover:text-primary">{item.title}</span>
                   <span className="text-sm leading-relaxed text-muted-foreground">{item.description}</span>
                 </Link>

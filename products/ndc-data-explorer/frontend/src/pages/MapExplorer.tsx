@@ -19,14 +19,19 @@ import { CountUpNumber } from "@/components/dashboard/CountUpNumber";
 import { EmissionsMap3D } from "@/components/map/EmissionsMap3D";
 import { MAP_SECTOR_COLORS, MAP_SECTOR_FALLBACK } from "@/lib/visual-palette";
 import {
-  AlertCircle, Layers,
+  AlertCircle,
   TrendingUp, TrendingDown, Factory,
 } from "lucide-react";
 import { createDistrictLookup } from "@/lib/district-lookup";
 import { EMISSIONS_MAP_STATE_VIEWS, EMISSIONS_MAP_VIEWS, type EmissionsMapCountryId } from "@/lib/emissions-map-geography";
 
 const uganda = EMISSIONS_MAP_VIEWS.find(({ id }) => id === "UGA")!;
-const findDistrictIndex = createDistrictLookup(uganda.boundary);
+// The district lookup is only needed for the Uganda view.
+let districtLookup: ReturnType<typeof createDistrictLookup> | undefined;
+function findDistrictIndex(lng: number, lat: number) {
+  districtLookup ??= createDistrictLookup(uganda.boundary);
+  return districtLookup(lng, lat);
+}
 // Climate TRACE v7 (March 2026 dataset) is confirmed through 2025.
 const YEARS = [2021, 2022, 2023, 2024, 2025];
 
@@ -103,13 +108,14 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
 
   const data = query.data;
 
-  const visiblePoints = useMemo(() => {
-    if (!data) return [];
-    return (data.points ?? [])
-      .filter((p) => !hidden.has(p.sector))
-      .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
-      .sort((a, b) => (a.mtco2e ?? 0) - (b.mtco2e ?? 0));
-  }, [data, hidden]);
+  // Preserve draw order across filter changes without sorting the map again.
+  const orderedPoints = useMemo(() =>
+    (data?.points ?? []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+      .sort((a, b) => (a.mtco2e ?? 0) - (b.mtco2e ?? 0)), [data]);
+  const visiblePoints = useMemo(
+    () => hidden.size ? orderedPoints.filter(p => !hidden.has(p.sector)) : orderedPoints,
+    [orderedPoints, hidden],
+  );
 
   const districtEmissions = useMemo(
     () => countryId === "UGA" ? aggregateByDistrict(visiblePoints) : null,
@@ -159,13 +165,16 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
       ? ((topSector.mtco2e ?? 0) / data.total_mtco2e) * 100
       : null;
 
-  const toggleSector = (s: string) =>
+  const toggleSector = (s: string) => {
+    if (highlightedSector === s) setHighlightedSector(null);
+    if (hoveredPoint?.sector === s) setHoveredPoint(null);
     setHidden((prev) => {
       const next = new Set(prev);
       if (next.has(s)) next.delete(s);
       else next.add(s);
       return next;
     });
+  };
 
   const handleSectorHighlight = (s: string) =>
     setHighlightedSector((prev) => (prev === s ? null : s));
@@ -303,9 +312,16 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
             <CardContent className="bg-card p-2 sm:p-3">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-3">
                 {/* Sectors — left gutter */}
-                <aside className="shrink-0 lg:w-44 xl:w-48 order-2 lg:order-1">
+                <aside className="shrink-0 lg:w-56 xl:w-60 order-2 lg:order-1">
                   <div className="bg-card px-1 py-1">
-                    <p className="mb-2 text-sm font-semibold text-foreground">Sectors</p>
+                    <div className="mb-1 flex items-center justify-between">
+                      <h3 className="text-sm font-semibold">Sectors</h3>
+                      <button type="button" className="min-h-8 px-2 text-sm text-primary underline disabled:invisible"
+                        disabled={!hidden.size && !highlightedSector} onClick={resetMapFilters}>Reset</button>
+                    </div>
+                    <p role="status" className="mb-2 text-xs tabular-nums text-muted-foreground">
+                      {query.isLoading ? "Loading sources…" : `${visiblePoints.length.toLocaleString()} of ${orderedPoints.length.toLocaleString()} points`}
+                    </p>
                     <ul className="space-y-0.5">
                       {(data?.sectors ?? []).map((s) => {
                         const pct = showShares && data?.total_mtco2e
@@ -314,13 +330,18 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                         const isActive = highlightedSector === s.sector;
                         const isHidden = hidden.has(s.sector);
                         return (
-                          <li key={s.sector}>
+                          <li key={s.sector} className="flex items-center">
+                            <label className="grid size-8 shrink-0 cursor-pointer place-items-center">
+                              <input type="checkbox" checked={!isHidden} onChange={() => toggleSector(s.sector)}
+                                aria-label={`Show ${titleize(s.sector)}`} className="size-4 accent-primary" />
+                            </label>
                             <button
+                              disabled={isHidden}
                               type="button"
                               aria-pressed={isActive}
                               onClick={() => handleSectorHighlight(s.sector)}
                               className={cn(
-                                "map-legend-item flex min-h-9 w-full items-center gap-2 rounded-sm border border-transparent px-2 py-1 text-left text-sm text-foreground",
+                                "map-legend-item flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-sm border border-transparent px-2 py-1 text-left text-sm text-foreground",
                                 isActive && "is-active",
                                 isHidden && "opacity-35",
                               )}
@@ -342,7 +363,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                       })}
                     </ul>
                     <p className="mt-2 border-t border-border pt-2 text-sm leading-snug text-muted-foreground">
-                      Bubble size ∝ emissions · click a bubble for details · click a sector to highlight
+                      Toggle visibility with the checkboxes. Select a sector name to highlight it or a bubble to inspect emissions.
                     </p>
                     {countryId === "USA" && !state && (
                       <p className="mt-2 text-sm text-muted-foreground">Select a state on the map or in the U.S. state menu.</p>
@@ -427,11 +448,12 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                         {shownValue == null ? "Unavailable" : <CountUpNumber
                           value={shownValue}
                           format={(v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2))}
-                          durationMs={1100}
+                          durationMs={180}
                         />}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {data.truncated ? "Mt CO₂e in shown records" : sectorRow ? "Mt CO₂e — this sector" : "Mt CO₂e mapped"}
+                        {sectorRow ? "Mt CO₂e · this sector" : "Mt CO₂e · all sectors"}
+                        {data.truncated && " (sample)"}
                       </p>
                       {sectorRow ? (
                         <p className="mt-2 border-t border-border pt-2 text-sm lg:text-right">
@@ -515,49 +537,23 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
           </div>
         )}
 
-        {/* Sector filter panel */}
         <Card className="border-border/80">
           <CardContent className="p-3">
-            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
-              <Layers className="h-3.5 w-3.5 text-primary" /> Filter sectors
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {(data?.sectors ?? []).map((s) => {
-                const off = hidden.has(s.sector);
-                const pct = showShares && data?.total_mtco2e ? ((s.mtco2e ?? 0) / data.total_mtco2e) * 100 : null;
-                return (
-                  <button
-                    key={s.sector}
-                    type="button"
-                    aria-pressed={!off}
-                    onClick={() => toggleSector(s.sector)}
-                    className={cn(
-                      "inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius)] border px-2.5 py-1 text-xs  ",
-                      off ? "opacity-40 border-border bg-muted/50" : "border-transparent ",
-                    )}
-                    style={off ? undefined : { background: `${sectorColor(s.sector)}18`, borderColor: `${sectorColor(s.sector)}55` }}
-                  >
-                    <span className="h-2 w-2 rounded-full" style={{ background: sectorColor(s.sector) }} />
-                    {titleize(s.sector)}
-                    <span className="text-muted-foreground tabular-nums">{pct == null ? fmtMt(s.mtco2e) : `${pct.toFixed(0)}%`}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <h3 className="text-sm font-semibold">Coverage and sources</h3>
             {data?.truncated && (
-              <Badge variant="outline" className="mt-2 text-[10px] border-at-risk/40 text-at-risk">
+              <Badge variant="outline" className="mt-2 whitespace-normal text-xs border-at-risk/40 text-foreground">
                 {data.sample_limit_per_sector
                   ? `Showing up to ${data.sample_limit_per_sector} top-ranked records per sector. Totals reflect the displayed sample.`
                   : "Showing capped sample. Totals reflect the displayed records."}
               </Badge>
             )}
-            <p className="mt-2 text-[10px] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               Mapped records include facilities and estimates for larger areas. Map totals apply to those records.
               Negative values represent net removals. Mt means million tonnes; kt means thousand tonnes of CO₂-equivalent gases.
               {!!data?.missing_emissions && ` ${data.missing_emissions} records have missing estimates; their totals are unavailable.`}
               {!!data?.missing_coordinates && ` ${data.missing_coordinates} records without coordinates are excluded.`}
             </p>
-            <p className="mt-2 text-[10px] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               Satellite: Esri World Imagery · Terrain: Nextzen/AWS · Boundaries: {countryId === "USA" ? "U.S. Census Bureau (2025)" : "geoBoundaries (CC BY 4.0)"} · Data: Climate TRACE (CC BY 4.0)
             </p>
           </CardContent>
