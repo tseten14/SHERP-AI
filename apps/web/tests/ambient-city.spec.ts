@@ -856,18 +856,39 @@ test("opposing pickups retain their through lanes at a T junction with a stop si
   const southExit = exits.find((edge) => edge.b[1] === 8.95)!;
   Object.assign(east, {
     edge: eastApproach,
-    planned: { from: eastApproach, to: southExit },
+    planned: { from: eastApproach, to: eastExit },
     laneEntrance: undefined,
-    along: 8.1,
-    x: -3.4,
+    stopServed: undefined,
+    stopSeconds: 0,
+    along: 7.6,
+    x: -3.9,
     z: 1.6,
-    speed: 2,
+    speed: 0,
     yaw: Math.PI / 2,
   });
-  network.actors.splice(1);
+  Object.assign(west, {
+    edge: westApproach,
+    planned: { from: westApproach, to: southExit },
+    laneEntrance: undefined,
+    stopServed: undefined,
+    stopSeconds: 0,
+    along: 8.22,
+    x: 1.23,
+    z: -1.6,
+    speed: 0,
+    yaw: -Math.PI / 2,
+  });
   network.setSeconds(0);
-  network.step(1 / 60);
-  expect(east.z).toBeLessThan(1.4);
-  for (let tick = 0; tick < 480; tick++) network.step(1 / 60);
-  expect(east.z).toBeGreaterThan(12);
+  for (let tick = 0; tick < 720 && (east.x < 9 || west.z < 12); tick++) {
+    network.step(1 / 60);
+    if (west.edge === westApproach) expect(west.z).toBeLessThan(-1.5);
+    if (west.edge === southExit) expect(east.x).toBeGreaterThan(4);
+    expect(bodySeparation(
+      { ...east, radius: 1, halfSegment: 1.775, deck: 0 },
+      { ...west, radius: 1, halfSegment: 1.775, deck: 0 },
+      0.35,
+    )).toBeGreaterThan(0);
+  }
+  expect(east.x).toBeGreaterThanOrEqual(9);
+  expect(west.z).toBeGreaterThanOrEqual(12);
 });

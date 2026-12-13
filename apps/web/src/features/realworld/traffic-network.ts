@@ -198,7 +198,7 @@ export class TrafficNetwork {
   private signature = "";
   private hour = 12;
   private junctions = new Set<string>();
-  private throughJunctions = new Set<string>();
+  private unsignalizedTJunctions = new Set<string>();
   private shortJunctionApproaches = new Map<string, Set<string>>();
   private reservations = new Map<
     string,
@@ -527,10 +527,10 @@ export class TrafficNetwork {
 
   private indexJunctionApproaches(degrees: ReadonlyMap<string, ReadonlySet<string>>) {
     for (const node of this.junctions)
-      if (degrees.get(node)?.size === 3) this.throughJunctions.add(node);
+      if (degrees.get(node)?.size === 3) this.unsignalizedTJunctions.add(node);
     for (const edge of this.edges) {
       if (edge.drive && edge.signal)
-        this.throughJunctions.delete(edge.to);
+        this.unsignalizedTJunctions.delete(edge.to);
       if (
         !edge.drive ||
         edge.length >= 8 ||
@@ -550,9 +550,9 @@ export class TrafficNetwork {
     return this.shortJunctionApproaches.get(edge.from)?.has(edge.to);
   }
 
-  private throughLaneJoint(from: Edge, to: Edge): XY | undefined {
+  private junctionLaneJoint(from: Edge, to: Edge): XY | undefined {
     if (
-      !this.throughJunctions.has(from.to) ||
+      !this.unsignalizedTJunctions.has(from.to) ||
       from.to !== to.from ||
       from.level !== to.level ||
       from.offset < 1 ||
@@ -561,7 +561,33 @@ export class TrafficNetwork {
     )
       return;
     const alignment = from.dx * to.dx + from.dz * to.dz;
-    if (alignment > 0.95) return laneMiter(from, to, alignment);
+    // Bound the miter at sharp bends and keep U-turns on the regular taper.
+    if (alignment >= -0.2) return laneMiter(from, to, alignment);
+  }
+
+  private waitingLeftTurns() {
+    const through = new Map<string, Edge[]>();
+    const left: Agent[] = [];
+    for (const actor of this.actors) {
+      const edge = actor.edge;
+      if (actor.parked || !this.unsignalizedTJunctions.has(edge.to)) continue;
+      const next = actor.planned?.from === edge ? actor.planned.to : undefined;
+      if (!next) continue;
+      if (edge.dx * next.dz - edge.dz * next.dx < -0.45) {
+        left.push(actor);
+      } else if (
+        edge.dx * next.dx + edge.dz * next.dz > 0.9 &&
+        edge.length - actor.along < 8
+      ) {
+        const contenders = through.get(edge.to);
+        if (contenders) contenders.push(edge);
+        else through.set(edge.to, [edge]);
+      }
+    }
+    if (!left.length || !through.size) return;
+    return new Set(left.filter(({ edge }) =>
+      through.get(edge.to)?.some((other) => edge.dx * other.dx + edge.dz * other.dz < -0.9),
+    ));
   }
 
   layout(): TrafficLayout {
@@ -1493,9 +1519,9 @@ export class TrafficNetwork {
     const e = actor.edge;
     if (e.drive) {
       const onward = actor.planned?.from === e ? actor.planned.to : undefined;
-      // Preserve the driving lane for through trips at an unsignalized T.
-      // Vehicles making a turn retain the existing junction taper.
-      const exit = onward ? this.throughLaneJoint(e, onward) : undefined;
+      // Keep the selected approach and exit on their own lane ribbons. A
+      // turning vehicle only crosses an opposing lane after it enters the junction.
+      const exit = onward ? this.junctionLaneJoint(e, onward) : undefined;
       positionInLane(actor, actor.laneEntrance, exit);
       return;
     }
@@ -1530,6 +1556,9 @@ export class TrafficNetwork {
     const requests = this.junctions.size
       ? new Map<string, { actor: Agent; score: number }>()
       : undefined;
+    const waitingLeftTurns = this.unsignalizedTJunctions.size
+      ? this.waitingLeftTurns()
+      : undefined;
     let actorsById: Map<number, Agent> | undefined;
     for (const [node, reservation] of this.reservations) {
       if (reservation.until > this.elapsed) continue;
@@ -1563,6 +1592,14 @@ export class TrafficNetwork {
       ) {
         a.stopSeconds = (a.stopSeconds ?? 0) + dt;
         if (a.stopSeconds >= 0.9) a.stopServed = e;
+      }
+      if (waitingLeftTurns?.has(a)) {
+        const reservation = this.reservations.get(e.to);
+        // Release an unused claim. An actor already in the crossing must
+        // finish its movement before another approach enters.
+        if (reservation?.id === a.id && !reservation.crossing)
+          this.reservations.delete(e.to);
+        continue;
       }
       if (
         !requests ||
@@ -1662,6 +1699,8 @@ export class TrafficNetwork {
           const setback = yielding && !stop ? 4 : 1;
           clearance = Math.min(clearance, remaining - half - setback);
         }
+        if (waitingLeftTurns?.has(actor))
+          clearance = Math.min(clearance, remaining - half - 4);
         const connector =
           actor.planned?.from === e ? actor.planned.to : undefined;
         if (
@@ -1913,7 +1952,7 @@ export class TrafficNetwork {
           actor.shuttle.index++;
           actor.along -= e.length;
           actor.edge = next;
-          actor.laneEntrance = this.throughLaneJoint(e, next);
+          actor.laneEntrance = this.junctionLaneJoint(e, next);
           continue;
         }
         if (actor.walk) {
@@ -1946,7 +1985,7 @@ export class TrafficNetwork {
         }
         actor.along -= e.length;
         actor.edge = next;
-        actor.laneEntrance = this.throughLaneJoint(e, next);
+        actor.laneEntrance = this.junctionLaneJoint(e, next);
         if (e.drive && next.lane && e.source !== next.source) {
           const bend = e.dx * next.dz - e.dz * next.dx;
           // Enter a cross street in the lane nearest the turn. Crossing
