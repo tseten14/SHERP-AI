@@ -15,7 +15,7 @@ const baseline = execFileSync(
     "rev-parse",
     "--verify",
     "--end-of-options",
-    (process.argv[2] ?? "71d95ed") + "^{commit}",
+    (process.argv.slice(2).find((arg) => arg !== "--turns") ?? "71d95ed") + "^{commit}",
   ],
   { cwd: root, encoding: "utf8" },
 ).trim();
@@ -71,6 +71,18 @@ const { depotRailServiceWay } =
 // the local offline endpoint. Include parsing in neither construction time.
 const db = new DatabaseSync(archive, { readOnly: true });
 const streets = [];
+const withTurns = process.argv.includes("--turns");
+const rules = withTurns
+  ? JSON.parse(
+      readFileSync(
+        join(root, sourceRoot, "features/realworld/turn-rules.json"),
+        "utf8",
+      ),
+    ).ways
+  : {};
+const turnWays = new Set(Object.keys(rules));
+for (const entries of Object.values(rules))
+  for (const [, , target] of entries) turnWays.add(target);
 for (const row of db
   .prepare("SELECT feature FROM objects WHERE drive=1 ORDER BY id")
   .iterate()) {
@@ -89,6 +101,7 @@ for (const row of db
     f.properties.name ?? "",
     one === "-1" ? -1 : /^(yes|true|1)$/.test(one) ? 1 : 0,
     f.geometry.coordinates,
+    ...(turnWays.has(f.properties.id) ? [f.properties.id] : []),
   ]);
 }
 db.close();
@@ -131,12 +144,28 @@ function measure(actions, iterations) {
 }
 
 const before = new Baseline(streets);
-const after = new Current(streets);
+// Keep all 85 unrestricted parity checks in both modes. Time the five
+// unchanged journeys with real restrictions when comparing turn handling.
+const unrestricted = new Current(streets);
+const after = withTurns ? new Current(streets, rules) : unrestricted;
+let turnCheck;
+if (withTurns) {
+  const start = [-83.733479, 42.2775262];
+  const via = [-83.7334774, 42.2774252];
+  const end = [-83.7333008, 42.2774283];
+  const original = unrestricted.route(start, end);
+  const corrected = after.route(start, end);
+  assert.deepEqual(original.points, [start, via, end]);
+  assert.notDeepEqual(corrected.points.slice(0, 3), original.points);
+  assert.ok(corrected.km > 0.1 && corrected.km < 0.4);
+  turnCheck = { unrestrictedKm: original.km, restrictedKm: corrected.km };
+}
 const routers = [before, after];
 const expected = routes.map(([, from, to]) => before.route(from, to));
-routes.forEach(([, from, to], i) =>
-  assert.deepEqual(after.route(from, to), expected[i]),
-);
+routes.forEach(([, from, to], i) => {
+  if (withTurns) assert.deepEqual(unrestricted.route(from, to), expected[i]);
+  assert.deepEqual(after.route(from, to), expected[i]);
+});
 assert.equal(after.size, before.size);
 
 function outcome(router, from, to) {
@@ -157,7 +186,7 @@ for (let i = 0; i < additionalPairs; i++) {
   const from = points[0];
   const to = other.at(-1);
   const baselineOutcome = outcome(before, from, to);
-  assert.deepEqual(outcome(after, from, to), baselineOutcome);
+  assert.deepEqual(outcome(unrestricted, from, to), baselineOutcome);
   outcomes["error" in baselineOutcome ? "errors" : "routes"]++;
 }
 
@@ -175,7 +204,7 @@ const routeMetrics = routes.map(([name, from, to], i) => ({
   ),
 }));
 const construction = [Baseline, Current].map(
-  (Network) => () => new Network(streets),
+  (Network) => () => new Network(streets, rules),
 );
 
 function retainedGraphMiB(Network) {
@@ -184,7 +213,7 @@ function retainedGraphMiB(Network) {
   for (let i = 0; i < 3; i++) {
     global.gc();
     const start = process.memoryUsage().heapUsed;
-    globalThis[sample] = new Network(streets);
+    globalThis[sample] = new Network(streets, rules);
     global.gc();
     const end = process.memoryUsage().heapUsed;
     assert.equal(globalThis[sample].size, before.size);
@@ -204,6 +233,7 @@ console.log(
         os: platform(),
         release: release(),
       },
+      turnCheck,
       streetPayloadSha256: createHash("sha256")
         .update(JSON.stringify(streets))
         .digest("hex"),

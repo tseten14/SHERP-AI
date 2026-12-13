@@ -60,3 +60,13 @@ The script checks the archive SHA-256 and reads the original zoom-16 way tags. T
 The street endpoint now includes optional way IDs only for streets referenced by the [turn restriction snapshot](../ambient-traffic/sources.md). This changes the street digest and automatically refreshes the small routing cache. The planner splits an affected junction into distinct arrival states so that a short path facing a prohibited turn cannot suppress a longer legal approach. The spatial index still holds 95,605 physical vertices. With S extra arrival states, route initialization uses O(V + S) array space and the frontier retains logarithmic operations. The earlier 85-route parity benchmark measures the heap and grid optimization with the same unrestricted three-field rows on both sides.
 
 The saved street regression uses the southbound Washtenaw approach at Geddes Avenue. The old route crossed the prohibited left turn in 25.8 m. The corrected route takes 212.0 m between the same endpoints. Originating or ending at the junction remains possible. The Munger-to-Hadley route stayed at 1.270 km. The updated local pack completed playback on the M5 Pro with no live-map requests, late asset loads, page errors or WebGL errors. Conditional and multi-way restrictions, live closures and truck clearance remain outside the local car planner.
+
+To measure the incremental cost of turn restrictions, use the following command. The comparison revision predates support for turn rules. Both implementations receive the same ordered rows with optional way IDs. The benchmark checks the prohibited shortcut separately and retains the original unrestricted parity checks.
+
+```sh
+node --expose-gc docs/performance/offline-routing.mjs 76dbf55 --turns
+```
+
+With restrictions enabled, the five timed journeys still matched exactly over 17,741 streets. Graph construction took 67.613 → 69.009 ms at p50 and retained graph heap was 31.588 → 31.636 MiB. The five route medians changed by less than 0.3 ms each across 120 alternating samples per implementation. These local measurements include other browser workloads and do not establish a speed improvement from turn restrictions.
+
+Blocking access to browser Cache Storage can prevent even opening a named cache. With this condition reproduced on the laptop, the 3D view previously loaded but the routing button remained disabled. The planner now reads and verifies the local street payload without requiring browser storage. This still needs a running local server and an intact local archive.
