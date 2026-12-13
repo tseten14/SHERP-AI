@@ -610,7 +610,14 @@ export class TrafficNetwork {
     // puts the van directly in the opposing queue on the receiving road.
     const shallowMerge = alignment >= 0.72 && from.length >= 4 && from.length < 8 &&
       to.length >= 4 && from.lane?.count === 1 && !from.signal && !from.stop;
-    if (alignment < -0.2 || (alignment < 0.95 && !shallowMerge && !this.unsignalizedTJunctions.has(from.to))) return;
+    // A turn through the node centre swings the nose into a waiting
+    // opposing lane. Fit the curve to both edges, including short exits.
+    const span = Math.min(5, from.length / 2, to.length / 2);
+    const right = from.dx * to.dz - from.dz * to.dx;
+    const rightCorner = from.lane?.count === 1 && span >= 3 && right > 0.72 &&
+      this.junctions.has(from.to) && !from.signal;
+    if (alignment < -0.2 ||
+        (alignment < 0.95 && !shallowMerge && !rightCorner && !this.unsignalizedTJunctions.has(from.to))) return;
     const normal = laneMiter(from, to, alignment);
     // After a turn into a short median, reaching the full lane offset
     // within two metres would point a truck's nose into the stopped queue.
@@ -621,9 +628,7 @@ export class TrafficNetwork {
       const fraction = from.length / 6;
       return { normal: [normal[0] * fraction, normal[1] * fraction] };
     }
-    const span = Math.min(5, from.length / 2, to.length / 2);
-    if (from.stop && from.lane?.count === 1 && span >= 4 &&
-        from.dx * to.dz - from.dz * to.dx > 0.5) {
+    if (rightCorner || (from.stop && from.lane?.count === 1 && span >= 4 && right > 0.5)) {
       // Offsets are relative to the junction so they survive a world rebase.
       return { normal, corner: {
         entry: [-span * from.dx - from.dz * from.offset, -span * from.dz + from.dx * from.offset],
@@ -2805,7 +2810,12 @@ export class TrafficNetwork {
           ) {
             // The owner may already be turning or may still be entering.
             // A conflicting queue must leave room at unsignalized nodes too.
-            blocker.backingMetres = Math.min(1.4, retreat);
+            if (!blocker.givingWay && !blocker.yieldingToEgo) {
+              // Keep a short hold and propagate the space request if the
+              // opposing vehicle is itself backed up against a queue.
+              blocker.givingWay = { x: actor.x, z: actor.z, independentOfPlayer: true,
+                until: this.elapsed + 6, target: blocker.along - Math.min(1.4, retreat) };
+            }
           } else {
             actor.backingMetres = 1.4;
           }

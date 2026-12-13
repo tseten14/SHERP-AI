@@ -332,6 +332,27 @@ test("a red light queues before the near crosswalk on both sides of a saved-scen
   }
 });
 
+test("a right turn into a short two-way exit stays on the near side of the centreline", () => {
+  const network = new TrafficNetwork([
+    { drive: true, lanes: 2, width: 6.4, points: [[-40, 0], [0, 0], [6.02, 0], [40, 0]] },
+    { drive: true, lanes: 2, width: 6.4, points: [[0, -40], [0, 0], [0, 9.2], [0, 40]] },
+  ], []);
+  network.setDensity(2);
+  const [pickup] = network.actors;
+  network.actors.splice(1);
+  const entry = network.edges.find(e => e.a[1] === 9.2 && e.dz === -1)!;
+  const exit = network.edges.find(e => e.a[0] === 0 && e.b[0] === 6.02)!;
+  Object.assign(pickup, { edge: entry, model: "pickup", along: entry.length - 3,
+    speed: 2, laneOffset: 1.6, yaw: 0, parked: false, stall: false, planned: { from: entry, to: exit } });
+  network["position"](pickup);
+  network["reservations"].set(entry.to, { id: pickup.id, until: 5 });
+  for (let i = 0; i < 240; i++) {
+    network.step(1 / 60);
+    expect(pickup.z).toBeGreaterThan(1.4);
+  }
+  expect(pickup.x).toBeGreaterThan(6);
+});
+
 test("a van joining the main road at a shallow angle retains its receiving lane beside an opposing queue", () => {
   const network = new TrafficNetwork([
     { drive: true, lanes: 2, width: 6.4, points: [[-40, 0], [0, 0], [6, -0.3], [40, -1.7]] },
