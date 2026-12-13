@@ -1,8 +1,8 @@
 import { chooseSceneRadius } from "./fixtures/scene-radius";
 import { expect, test } from "@playwright/test";
-import { defaultPopulation } from "../src/features/realworld/population";
+import { defaultPopulation, fleet } from "../src/features/realworld/population";
 import { TrafficNetwork } from "../src/features/realworld/traffic-network";
-import { allowedTurn } from "../src/features/realworld/ambient-lanes";
+import { allowedTurn, positionInLane } from "../src/features/realworld/ambient-lanes";
 import {
   crossesClosure,
   localAdvisories,
@@ -853,6 +853,134 @@ test("a red light keeps traffic back from a short approach before anyone reserve
   expect(opposing.edge).not.toBe(connector);
   expect(opposing.x).toBeLessThan(4.3);
 });
+
+for (const turnAlreadyBlocked of [false, true]) {
+  test(`Fifth and Liberty traffic clears ${turnAlreadyBlocked ? "a turn blocked by a queued approach" : "an approach at the end of green"}`, () => {
+    // The last mapped segments are about nine metres long at this junction.
+    const location = frame([-83.74561153797077, 42.279474742589876]);
+    const junction: Coord = [-83.7461233, 42.2795071];
+    const [x, z] = location.toLocal(junction);
+    const road = (id: string, points: Coord[], oneway?: 1) => ({
+      id,
+      drive: true,
+      lanes: 2,
+      width: 7.3,
+      oneway,
+      points: points.map(location.toLocal),
+    });
+    const network = new TrafficNetwork(
+      [
+        road("liberty-west", [
+          [-83.746747, 42.2795239],
+          [-83.7463684, 42.2795136],
+          [-83.7463534, 42.2795132],
+          [-83.7462421, 42.2795102],
+          junction,
+        ]),
+        road("liberty-east", [
+          junction,
+          [-83.7460293, 42.2795046],
+          [-83.745146, 42.2794791],
+        ]),
+        road(
+          "fifth-north",
+          [[-83.7461012, 42.2798801], [-83.7461181, 42.2795888], junction],
+          1,
+        ),
+        road(
+          "fifth-south",
+          [
+            junction,
+            [-83.7461285, 42.2794297],
+            [-83.7461384, 42.2792916],
+            [-83.7461495, 42.2790425],
+          ],
+          1,
+        ),
+      ],
+      [{ x, z, category: "traffic_signals" }],
+    );
+    network.setDensity(1);
+    network.setSeconds(turnAlreadyBlocked ? 24 : 41.5);
+    const [eastbound, southbound] = network.actors;
+    const edge = (source: string, enters: boolean) =>
+      network.edges.find((candidate) => {
+        const [edgeX, edgeZ] = enters ? candidate.b : candidate.a;
+        return (
+          candidate.source === source && Math.hypot(edgeX - x, edgeZ - z) < 0.1
+        );
+      })!;
+    const place = (
+      actor: typeof eastbound,
+      entry: ReturnType<typeof edge>,
+      exit: ReturnType<typeof edge>,
+      along: number,
+      model: "hatchback" | "suv",
+      laneIndex: number,
+      speed: number,
+    ) => {
+      const lane = entry.lane!;
+      Object.assign(actor, {
+        edge: entry,
+        planned: { from: entry, to: exit },
+        along,
+        model,
+        speed,
+        yaw: Math.atan2(entry.dx, -entry.dz),
+        parked: false,
+        laneGoal: laneIndex,
+        laneIndex,
+        laneOffset: lane.outside - laneIndex * lane.width,
+      });
+      positionInLane(actor);
+    };
+    place(
+      eastbound,
+      edge("liberty-west", true),
+      edge("fifth-south", false),
+      turnAlreadyBlocked ? 6.2 : 1,
+      "hatchback",
+      0,
+      turnAlreadyBlocked ? 0 : 4,
+    );
+    place(
+      southbound,
+      edge("fifth-north", true),
+      edge(turnAlreadyBlocked ? "liberty-west" : "fifth-south", false),
+      1.3,
+      "suv",
+      1,
+      4,
+    );
+    network.actors.splice(2);
+
+    const body = (actor: typeof eastbound) => {
+      const [length, width] = fleet[actor.model!];
+      return {
+        x: actor.x,
+        z: actor.z,
+        yaw: actor.yaw,
+        deck: 0,
+        radius: width / 2,
+        halfSegment: (length - width) / 2,
+      };
+    };
+    let separation = Infinity;
+    const cleared = new Set<number>();
+    for (let tick = 0; tick < 48 * 60 && cleared.size < 2; tick++) {
+      network.step(1 / 60);
+      separation = Math.min(
+        separation,
+        bodySeparation(body(eastbound), body(southbound)),
+      );
+      for (const actor of network.actors)
+        if (actor.distance > 16 && Math.hypot(actor.x - x, actor.z - z) > 16)
+          cleared.add(actor.id);
+    }
+    expect(separation).toBeGreaterThanOrEqual(0);
+    expect(cleared.size).toBe(2);
+  });
+}
 
 test("a mapped signal controls the junction without stopping a turn at the next crossing", () => {
   const roads: ConstructorParameters<typeof TrafficNetwork>[0] = [

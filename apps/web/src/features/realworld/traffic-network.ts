@@ -1416,7 +1416,7 @@ export class TrafficNetwork {
     };
   }
 
-  private vehicleConflict(
+  private blockingVehicle(
     actor: Agent,
     priorX: number,
     priorZ: number,
@@ -1442,9 +1442,8 @@ export class TrafficNetwork {
       previous ??= { ...current, x: priorX, z: priorZ };
       // An actor can appear already overlapping after a scene handoff. Allow
       // motions that increase separation so the vehicles can move apart.
-      if (separation < bodySeparation(previous, body, 0.35) - 1e-6) return true;
+      if (separation < bodySeparation(previous, body, 0.35) - 1e-6) return other;
     }
-    return false;
   }
 
   private backAway(
@@ -1463,7 +1462,7 @@ export class TrafficNetwork {
     const body = this.vehicleBody(actor);
     if (
       distance <= 1e-6 ||
-      this.vehicleConflict(actor, x, z, actor.yaw, nearby) ||
+      this.blockingVehicle(actor, x, z, actor.yaw, nearby) ||
       this.overlapsEgo(actor, ego, actor.yieldingToEgo ? [x, z] : undefined) ||
       nearby.some(
         (other) =>
@@ -1833,7 +1832,8 @@ export class TrafficNetwork {
           reservation?.id !== actor.id;
         if (stop || occupied || (remaining > half + 0.25 && (red || yielding))) {
           // Leave room for the tail of a vehicle turning across this approach.
-          const setback = yielding && !stop ? 4 : 1;
+          const crossesTraffic = yielding || (red && this.junctions.has(e.to));
+          const setback = crossesTraffic && !stop ? 4 : 1;
           clearance = Math.min(clearance, remaining - half - setback);
         }
         if (waitingLeftTurns?.has(actor))
@@ -2233,17 +2233,17 @@ export class TrafficNetwork {
         Math.cos(goal - actor.yaw),
       );
       let turn = delta * (1 - Math.exp(-7 * dt));
-      if (
+      const blocker =
         priorRoad &&
         moved > 0.0001 &&
-        this.vehicleConflict(
+        this.blockingVehicle(
           actor,
           priorX,
           priorZ,
           actor.yaw + turn,
           nearby,
-        )
-      ) {
+        );
+      if (blocker) {
         Object.assign(actor, priorRoad);
         if (actor.shuttle && priorShuttleIndex !== undefined)
           actor.shuttle.index = priorShuttleIndex;
@@ -2257,7 +2257,27 @@ export class TrafficNetwork {
         // A pair of vehicles can approach until their next forward steps
         // conflict. After waiting, give the actor room to yield in reverse.
         if (this.elapsed - actor.blockedSince > 2.5) {
-          actor.backingMetres = 1.4;
+          const approach = blocker.edge;
+          const crossing = this.reservations.get(priorEdge.from);
+          const setback = this.halfLength(blocker) + 4;
+          const retreat = setback - (approach.length - blocker.along);
+          if (
+            crossing?.crossing &&
+            crossing.id === actor.id &&
+            approach.signal &&
+            approach.to === priorEdge.from &&
+            !blocker.parked &&
+            !blocker.shuttle &&
+            blocker.speed <= 0.15 &&
+            retreat > 0.01 &&
+            !blocker.backingMetres
+          ) {
+            // A vehicle already turning cannot reverse onto its old approach.
+            // Give the opposing approach a chance to restore its stop buffer.
+            blocker.backingMetres = Math.min(1.4, retreat);
+          } else {
+            actor.backingMetres = 1.4;
+          }
           actor.blockedSince = this.elapsed;
         }
         moved = turn = 0;
