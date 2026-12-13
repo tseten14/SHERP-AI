@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { WorkspaceIndex } from "./workspace-index";
 import { useEffect, useRef } from "react";
 import type { WorkspaceCompanion } from "@/lib/companion-apps";
 import { workspaceGroups } from "@/lib/workspace-directory";
@@ -34,40 +34,15 @@ export function WorkspaceSwitcher({
     >
       <summary>Workspaces</summary>
       <nav className="workspace-menu" aria-label="Project workspace">
-        {workspaceGroups(companions).map((group) => (
-          <div className="workspace-menu-group" key={group.title}>
-            <p>{group.title}</p>
-            {group.title === "Geography" ? (
-              // Return to the studio with its document-level content policy.
-              // eslint-disable-next-line @next/next/no-html-link-for-pages
-              <a className="switcher-home" href="/">
-                Home
-              </a>
-            ) : null}
-            {group.links.map((item) => (
-              <Link
-                prefetch={false}
-                onNavigate={() => {
-                  if (menu.current) {
-                    menu.current.open = false;
-                    menu.current.querySelector("summary")?.focus();
-                  }
-                }}
-                key={item.href}
-                href={item.href}
-                aria-current={item.href === active ? "page" : undefined}
-              >
-                {item.label}
-                {item.beta && (
-                  <>
-                    {" "}
-                    <span className="workspace-switcher-beta">(BETA)</span>
-                  </>
-                )}
-              </Link>
-            ))}
-          </div>
-        ))}
+        <WorkspaceIndex
+          active={active}
+          groups={workspaceGroups(companions)}
+          onSelect={() => {
+            if (!menu.current) return;
+            menu.current.open = false;
+            menu.current.querySelector("summary")?.focus();
+          }}
+        />
       </nav>
     </details>
   );

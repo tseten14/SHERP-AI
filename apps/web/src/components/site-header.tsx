@@ -15,14 +15,14 @@ function Wordmark() {
 
 export function SiteHeader() {
   const path = usePathname();
-  const home = path === "/";
   const login = path === "/login" || path === "/signup";
   return (
     <header className="site-header">
       <div className="wrap header-inner">
         <Wordmark />
-        {home || login ? null : (
+        {login ? null : (
           <nav aria-label="Primary">
+            <Link href="/" aria-current={path === "/" ? "page" : undefined}>Studio</Link>
             <Link
               href="/work"
               aria-current={
@@ -33,6 +33,8 @@ export function SiteHeader() {
             >
               Work
             </Link>
+            <Link href="/platform" aria-current={path === "/platform" ? "page" : undefined}>Review demo</Link>
+            <Link href="/approach" aria-current={path === "/approach" ? "page" : undefined}>Approach</Link>
           </nav>
         )}
         <div className="header-actions">

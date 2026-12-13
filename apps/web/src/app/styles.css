@@ -289,3 +289,38 @@ svg {
     transition: none !important;
   }
 }
+
+/* Interactions run on controls and disclosures, never on a map's render surface. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, .button, .text-link, .plate-launch, .index-group a, .header-inner a, summary) {
+    transition: background-color var(--ui-fast) var(--ui-ease),
+      color var(--ui-fast) var(--ui-ease), border-color var(--ui-fast) var(--ui-ease);
+  }
+  :where(.button,.plate-launch,.header-inner button,.index-group a, .plate-controls button):active {
+    transform: translateY(1px);
+  }
+  .workspace-switcher[open] > nav, .nav-panel, .workspace-unavailable,
+  .review-panel details[open] > :not(summary), .nav-panel details[open] > :not(summary),
+  .gate-error {
+    animation: reveal-controls var(--ui-panel) var(--ui-ease);
+  }
+  .header-inner nav a { position: relative; }
+  .header-inner nav a::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--ui-accent);
+    transform: scaleX(0);
+    transition: transform var(--ui-fast) var(--ui-ease);
+  }
+  .header-inner nav a:is(:hover,[aria-current])::after { transform: scaleX(1); }
+  .site-header .header-inner nav a:is(:hover,[aria-current]) { text-decoration: none; }
+  @keyframes reveal-controls {
+    from { opacity: .4; translate: 0 -4px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+@media (forced-colors: active) {
+  :where(a,button,summary,input,select):focus-visible { outline: 2px solid Highlight; }
+}
