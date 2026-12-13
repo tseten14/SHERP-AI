@@ -198,6 +198,9 @@ test("scenario shuttle dwells at a mapped stop and uses connected streets to rea
 test("a graphics context loss can rebuild the simulation in the same workspace", async ({
   page,
 }) => {
+  // Two independent 30 s loads plus the real context loss and UI actions.
+  // Keep both phase deadlines even on a software-rendered CI host.
+  test.setTimeout(75_000);
   await page.goto("/maps/realworld-simulation");
   const ready = page.locator(".rw-world[data-ready=true]");
   await ready.waitFor({ timeout: 30000 });

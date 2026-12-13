@@ -11,7 +11,9 @@ async function showAerialImagery(page: Page) {
 test("Reality View layers historic survey data over the same drive and can hide every map overlay", async ({
   page,
 }) => {
-  test.setTimeout(130_000);
+  // Includes two navigations, three profile changes and imagery decoding.
+  // Leave the individual asset and scene deadlines intact on software WebGL.
+  test.setTimeout(process.env.CI ? 210_000 : 130_000);
   await page.setViewportSize({ width: 960, height: 660 });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
