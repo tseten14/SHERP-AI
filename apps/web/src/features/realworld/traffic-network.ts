@@ -42,6 +42,8 @@ import {
 
 // Ambient vehicle IDs are non-negative, including the shuttle.
 const playerReservation = -1;
+// The tail must clear a lane beyond the crossing before its claim expires.
+const crossingClearance = 3.2;
 
 type Edge = {
   nearBuilding?: boolean;
@@ -151,11 +153,12 @@ type Agent = {
   crossingCommitted?: boolean;
   endedAt?: number;
   blockedSince?: number;
+  blockedById?: number;
   backingMetres?: number;
   egoBlockedSince?: number;
   egoContactAt?: number;
   conflictSince?: number;
-  givingWay?: { x: number; z: number; until: number };
+  givingWay?: { x: number; z: number; until: number; target: number };
   yieldingToEgo?: { along: number; retryAt: number };
   stopSeconds?: number;
   stopServed?: Edge;
@@ -996,6 +999,7 @@ export class TrafficNetwork {
         : undefined;
       // Articulated vehicles require a sufficiently long segment outside local service approaches.
       const fit = model === "semi" && e.length < 26 ? "truck" : model;
+      if (fit && this.insideJunction(e, c.along, fit)) continue;
       const actor = this.createActor(e, c.along, fit);
       if (
         !this.spaceFree(
@@ -1085,6 +1089,14 @@ export class TrafficNetwork {
           clearance + (a.model ? fleet[a.model][0] * 0.5 : 0.35),
     );
   }
+  // Fresh trips have no crossing reservation. Keep their entire body clear
+  // of the box in both directions, including when repopulating after a seek.
+  private insideJunction(edge: Edge, along: number, model: FleetClass) {
+    const setback = stopSetback + fleet[model][0] / 2;
+    return (along < setback && this.junctions.has(edge.from)) ||
+      (edge.length - along < setback && this.junctions.has(edge.to));
+  }
+
   private createActor(e: Edge, along: number, model?: FleetClass): Agent {
     const id = this.nextId++,
       yaw = Math.atan2(e.dx, -e.dz);
@@ -1529,9 +1541,10 @@ export class TrafficNetwork {
     actor.along -= distance;
     this.position(actor);
     const body = this.vehicleBody(actor);
+    const rear = this.blockingVehicle(actor, x, z, actor.yaw, nearby);
     if (
       distance <= 1e-6 ||
-      this.blockingVehicle(actor, x, z, actor.yaw, nearby) ||
+      rear ||
       this.overlapsEgo(actor, ego, actor.yieldingToEgo || actor.givingWay ? [x, z] : undefined) ||
       nearby.some(
         (other) =>
@@ -1553,6 +1566,17 @@ export class TrafficNetwork {
       !this.bodyFits(actor)
     ) {
       Object.assign(actor, { along, x, z, backingMetres: 0 });
+      // A stopped queue may need to open a gap from the back. Only ask a
+      // stationary follower in this lane. Its own reverse step runs the same
+      // clearance checks, including people, scenery and the player.
+      const wait = actor.givingWay;
+      if (wait && rear && !rear.parked && !rear.shuttle && !rear.givingWay &&
+          !rear.yieldingToEgo && rear.speed < 0.1 && rear.along > 0 &&
+          actor.edge.dx * rear.edge.dx + actor.edge.dz * rear.edge.dz > 0.95 &&
+          (x - rear.x) * actor.edge.dx + (z - rear.z) * actor.edge.dz > 0 &&
+          Math.abs((x - rear.x) * actor.edge.dz - (z - rear.z) * actor.edge.dx) < 1.2) {
+        rear.givingWay = { ...wait, target: Math.max(0, rear.along - Math.min(stopSetback, remaining + 0.4)) };
+      }
       return false;
     }
     actor.speed = 0;
@@ -1570,7 +1594,10 @@ export class TrafficNetwork {
     const waiting = actor.givingWay;
     if (waiting) {
       if (ego && this.elapsed < waiting.until &&
-          Math.hypot(ego.x - waiting.x, ego.z - waiting.z) < 7) return true;
+          Math.hypot(ego.x - waiting.x, ego.z - waiting.z) < 7) {
+        actor.backingMetres = Math.max(0, actor.along - waiting.target);
+        return true;
+      }
       actor.givingWay = undefined;
       actor.backingMetres = 0;
     }
@@ -1579,15 +1606,22 @@ export class TrafficNetwork {
         !e.drive || actor.shuttle || actor.parked || actor.yieldingToEgo ||
         e.length - actor.along > 10 ||
         e.dx * Math.sin(ego.yaw) - e.dz * Math.cos(ego.yaw) > 0.55 ||
-        (ego.x - actor.x) * e.dx + (ego.z - actor.z) * e.dz < 0) {
+        // After a scene handoff the centre of a crossing car may already
+        // be past us while its rear is still across our reserved path.
+        ((ego.x - actor.x) * e.dx + (ego.z - actor.z) * e.dz < 0 &&
+          this.reservations.get(e.to)?.id !== playerReservation)) {
       actor.conflictSince = undefined;
       return false;
     }
     actor.conflictSince ??= this.elapsed;
     if (this.elapsed - actor.conflictSince < 3) return false;
     actor.conflictSince = undefined;
-    actor.givingWay = { x: ego.x, z: ego.z, until: this.elapsed + 10 };
-    actor.backingMetres = Math.min(1.6, actor.along);
+    // Leave the nose behind the stop line. A fixed nudge can leave a
+    // vehicle in the swept turn, causing both drivers to retry forever.
+    const setback = stopSetback + this.halfLength(actor);
+    const target = Math.max(0, Math.min(actor.along - 1.6, e.length - setback));
+    actor.givingWay = { x: ego.x, z: ego.z, until: this.elapsed + 10, target };
+    actor.backingMetres = actor.along - target;
     return true;
   }
 
@@ -1843,7 +1877,7 @@ export class TrafficNetwork {
     buses: readonly { x: number; z: number; speed: number; yaw: number }[],
   ) {
     this.elapsed += dt;
-    if (!this.actors.length) return;
+    if (!this.actors.length && !ego?.junctionRequest) return;
     const bodies = ego?.trailer ? [ego, ego.trailer] : ego ? [ego] : [];
     const nearbyAt = this.neighborhoods();
     const requests = this.junctions.size
@@ -1871,7 +1905,7 @@ export class TrafficNetwork {
         if (owner && !owner.parked) {
           const [x, z] = reservation.crossing;
           if (
-            Math.hypot(owner.x - x, owner.z - z) < this.halfLength(owner) + 3.2
+            Math.hypot(owner.x - x, owner.z - z) < this.halfLength(owner) + crossingClearance
           )
             continue;
         }
@@ -1996,6 +2030,25 @@ export class TrafficNetwork {
           clearance = Math.min(clearance, remaining - half - 4);
         const connector =
           actor.planned?.from === e ? actor.planned.to : undefined;
+        // A divided street can have two junctions closer than the space
+        // needed to clear the first and stop before the second. Reserve
+        // the far side too, but never pre-empt a sign or a signal.
+        // Allow for an opposing truck, even if this car is shorter.
+        if (connector && !connector.stop && !connector.signal &&
+            connector.length < stopSetback + Math.max(fleet.truck[0], 2 * half) + crossingClearance &&
+            this.junctions.has(e.to) && this.junctions.has(connector.to) &&
+            reservation?.id === actor.id) {
+          const far = this.reservations.get(connector.to);
+          if (!far) {
+            this.reservations.set(connector.to, { id: actor.id, until: this.elapsed + 2.5 });
+          } else if (far.id === actor.id) {
+            far.until = this.elapsed + 2.5;
+          } else if (remaining > half + 0.25) {
+            clearance = Math.min(clearance, remaining - half - stopSetback);
+            // Two opposing queues must not each hold one half indefinitely.
+            if (remaining >= half + stopSetback - 0.1) this.reservations.delete(e.to);
+          }
+        }
         if (
           connector &&
           this.isShortJunctionApproach(connector) &&
@@ -2060,7 +2113,14 @@ export class TrafficNetwork {
           if (other.edge.drive || crossing || side < 1.3) {
             const aligned = e.dx * other.edge.dx + e.dz * other.edge.dz;
             if (other.edge.drive && aligned > 0.72 && !other.stall) {
-              const net = ahead - half - this.halfLength(other);
+              // On short approaches the following car must stay on its
+              // feeder until the lead car can fit behind the stop line.
+              const retreat = other.givingWay
+                ? Math.max(0, other.along - other.givingWay.target)
+                : other.edge.stop && other.speed < 0.15 && this.junctions.has(other.edge.to)
+                  ? Math.max(0, stopSetback + this.halfLength(other) - (other.edge.length - other.along))
+                  : 0;
+              const net = ahead - half - this.halfLength(other) - retreat;
               clearance = Math.min(clearance, net - 1.1);
               const accel = actor.model ? fleet[actor.model][3] : 1.6;
               const comfort =
@@ -2111,7 +2171,8 @@ export class TrafficNetwork {
               // Two turning vehicles can block each other's coarse braking
               // envelopes while their bodies still have room. Let one creep
               // under the normal swept-body check and keep the other stopped.
-              if (competing && mayCreep) {
+              if ((competing && mayCreep) ||
+                  (reservation === actor.id && other.speed < 0.1)) {
                 creeping = true;
                 continue;
               }
@@ -2443,7 +2504,10 @@ export class TrafficNetwork {
         actor.z = priorZ;
         actor.speed = 0;
         actor.parked = false;
-        actor.blockedSince ??= this.elapsed;
+        if (actor.blockedById !== blocker.id || actor.blockedSince === undefined) {
+          actor.blockedById = blocker.id;
+          actor.blockedSince = this.elapsed;
+        }
         // A pair of vehicles can approach until their next forward steps
         // conflict. After waiting, give the actor room to yield in reverse.
         if (this.elapsed - actor.blockedSince > 2.5) {
@@ -2453,7 +2517,9 @@ export class TrafficNetwork {
             (claim.crossing && approach.to === priorEdge.from) ||
             (approach.to === priorEdge.to && approach.from !== priorEdge.from)
           );
-          const setback = this.halfLength(blocker) + 4;
+          // A long vehicle sweeps past the ordinary stop line as it turns.
+          const setback = this.halfLength(blocker) +
+            Math.max(stopSetback, this.halfLength(actor) + crossingClearance / 2);
           const retreat = setback - (approach.length - blocker.along);
           if (
             ownsJunction &&
@@ -2472,8 +2538,10 @@ export class TrafficNetwork {
           actor.blockedSince = this.elapsed;
         }
         moved = turn = 0;
-      } else if (moved > 0.0001) {
+      } else if (actor.speed > 0.25) {
+        // Millimetres of movement between contact checks are not a release.
         actor.blockedSince = undefined;
+        actor.blockedById = undefined;
       }
       actor.turnRate = turn / dt;
       actor.acceleration = (actor.speed - priorSpeed) / dt;
@@ -2561,6 +2629,7 @@ export class TrafficNetwork {
         )
       )
         continue;
+      if (model && this.insideJunction(e, c.along, model)) continue;
       const actor = this.createActor(e, c.along, model);
       if (!this.bodyFits(actor)) continue;
       if (!e.drive) this.assignWalk(actor);

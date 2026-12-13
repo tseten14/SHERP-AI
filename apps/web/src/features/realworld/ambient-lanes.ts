@@ -134,11 +134,20 @@ export function joinLanes<E extends Segment>(
     if (dot < 0.6 || Math.abs(e.offset - other.offset) > 0.4) return [0, 0];
     return laneMiter(e, other, dot);
   }
-  for (const e of driveEdges) {
+  function update(e: E) {
     if (!affectedNodes || affectedNodes.has(e.from))
       e.entrance = joint(e, incoming.get(e.from) ?? [], e.to, true);
     if (!affectedNodes || affectedNodes.has(e.to))
       e.exit = joint(e, outgoing.get(e.to) ?? [], e.from, false);
+  }
+  for (const edge of driveEdges) update(edge);
+  if (affectedNodes) {
+    // Older downloads store a second copy of each edge for routing. Use
+    // the same incoming index so neither copy counts as an extra approach.
+    for (const group of outgoing.values())
+      for (const edge of group)
+        if (edge.drive && (affectedNodes.has(edge.from) || affectedNodes.has(edge.to)) && canUse(edge))
+          update(edge);
   }
 }
 

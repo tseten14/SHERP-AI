@@ -556,7 +556,11 @@ test("opposing pickups keep their lanes across unavailable service turns", () =>
   const unrelatedJoin = layout.edges.find(
     (edge) => edge.source === "street" && edge.a[0] === -60,
   )?.entrance;
-  // Simulate a previously downloaded layout with the older centerline tapers.
+  // A saved scene can deserialize outgoing edges as separate objects.
+  // Initial spawns use layout.edges, subsequent turns use layout.outgoing.
+  layout.outgoing = new Map(
+    [...layout.outgoing].map(([key, edges]) => [key, edges.map(edge => ({ ...edge }))]),
+  );
   const network = new TrafficNetwork([], [], [], [], undefined, layout);
   network.setDensity(2);
   const [east, west] = network.actors;
@@ -1321,7 +1325,7 @@ test("a queued vehicle makes space for a blocked turn only with a clear rear pat
   const south: XY = [1.35291, 61.91522];
   const east: XY = [10.10553, 53.78426];
   const network = new TrafficNetwork([
-    { id: "Thompson", drive: true, lanes: 2, width: 6.4, points: [south, node, [0, -100]] },
+    { id: "Thompson", drive: true, lanes: 2, width: 6.4, points: [[2, 100], south, node, [0, -100]] },
     { id: "Madison", drive: true, lanes: 2, width: 6.4, points: [[-97, 53], node, east, [97, 53]] },
   ], []);
   network.setDensity(1);
@@ -1348,9 +1352,83 @@ test("a queued vehicle makes space for a blocked turn only with a clear rear pat
     )).toBeGreaterThan(0);
   }
   expect(suv.along).toBeGreaterThan(start - 0.5);
-  network.actors.splice(1);
-  for (let i = 0; i < 12 * 60; i++) network.step(1 / 60, ego);
-  expect(suv.along).toBeLessThan(start - 1);
+  // Once the following car can move, the whole queue has to leave room
+  // for the SUV to get behind the line on this short segment.
+  const feeder = network.edges.find(e => e.b === south)!;
+  Object.assign(rear, {
+    edge: feeder, along: feeder.length - 0.2, x: 2.96, z: 62.09,
+    laneOffset: 1.6, parked: false, stall: false, planned: { from: feeder, to: approach },
+  });
+  let minimum = Infinity;
+  for (let i = 0; i < 6 * 60; i++) {
+    network.step(1 / 60, ego);
+    minimum = Math.min(minimum, bodySeparation(
+      { ...suv, radius: 0.97, halfSegment: 1.43, deck: 0 },
+      { ...rear, radius: 0.91, halfSegment: 1.365, deck: 0 },
+    ));
+  }
+  expect(minimum).toBeGreaterThan(0);
+  expect(rear.z).toBeGreaterThan(63);
+  expect(approach.length - suv.along).toBeGreaterThanOrEqual(6.39);
+  for (let i = 0; i < 10 * 60; i++) network.step(1 / 60);
+  expect(suv.x).toBeGreaterThan(east[0]);
+  expect(rear.z).toBeLessThan(62);
+});
+
+test("traffic arriving after playback starts respects an occupied stop", () => {
+  const network = new TrafficNetwork([
+    { id: "main", drive: true, lanes: 2, points: [[-40, 0], [0, 0], [50, 0]] },
+    { id: "side", drive: true, lanes: 2, points: [[0, 0], [0, 50]] },
+  ], [{ x: 0, z: 0, category: "stop" }]);
+  const stops = routeJunctions([[-20, 1.6], [20, 1.6]], [0, 40], network.layout(), 2.3);
+  const queue = new RouteJunctionQueue(stops);
+  const junctionRequest = queue.request(stops[0].distance, 0, 1.2)!;
+  const ego = { x: -6.3, z: 1.6, yaw: Math.PI / 2, radius: 0.9, halfSegment: 1.4, deck: 0 };
+  network.setDensity(2);
+  const [car] = network.actors.splice(0);
+  network.step(1 / 60, { ...ego, junctionRequest });
+  expect(queue.limit(junctionRequest)).toBe(Infinity);
+  const edge = network.edges.find(e => e.a[1] === 50)!;
+  const to = network.edges.find(e => e.b[0] === -40)!;
+  Object.assign(car, {
+    edge, planned: { from: edge, to }, model: "sedan", x: 1.6, z: 6.3,
+    along: 43.7, yaw: 0, speed: 0, parked: false, stall: false,
+  });
+  network.actors.push(car);
+  for (let i = 0; i < 240; i++) network.step(1 / 60, { ...ego, x: -4 });
+  expect(car.z).toBeGreaterThan(6.2);
+  for (let i = 0; i < 420; i++) network.step(1 / 60, { ...ego, x: 14 });
+  expect(car.x).toBeLessThan(-5);
+});
+
+test("opposing queues clear both sides of a divided street without locking each other out", () => {
+  const network = new TrafficNetwork([
+    { id: "through", drive: true, lanes: 2, width: 6.4, points: [[-70, 0], [0, 0], [10, 0], [80, 0]] },
+    { id: "near", drive: true, lanes: 2, points: [[0, -60], [0, 0]] },
+    { id: "far", drive: true, lanes: 2, points: [[10, 0], [10, 60]] },
+  ], []);
+  network.setDensity(2);
+  const [east, west] = network.actors;
+  network.actors.splice(2);
+  for (const [car, direction] of [[east, 1], [west, -1]] as const) {
+    const edge = network.edges.find(e => e.dx === direction && e.length === 70 && (e.b[0] === 0 || e.b[0] === 10))!;
+    const to = network.edges.find(e => e.from === edge.to && e.dx === direction)!;
+    Object.assign(car, {
+      edge, planned: { from: edge, to }, model: "sedan", along: edge.length - 8,
+      x: edge.b[0] - direction * 8, z: direction * 1.6, yaw: direction * Math.PI / 2,
+      speed: 3, laneOffset: 1.6, parked: false, stall: false,
+    });
+  }
+  for (let i = 0; i < 18 * 60; i++) {
+    for (const car of [east, west]) {
+      if (car.edge.length !== 10) continue;
+      const to = network.edges.find(e => e.from === car.edge.to && e.dx === car.edge.dx)!;
+      car.planned = { from: car.edge, to };
+    }
+    network.step(1 / 60);
+  }
+  expect(east.x).toBeGreaterThan(15);
+  expect(west.x).toBeLessThan(-5);
 });
 
 test("South University keeps the cross street open and serves the first car to stop", () => {
