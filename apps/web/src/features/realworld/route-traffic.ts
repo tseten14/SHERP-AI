@@ -61,6 +61,7 @@ export function routeCrossings(points: readonly XY[], offsets: readonly number[]
 
 type Probe = {
   mappedHit?: () => void;
+  actorHit?: (actor: MobileActor) => void;
   route: Journey;
   distance: number;
   lookAhead: number;
@@ -88,6 +89,7 @@ export function routeTrafficBlocker({
   space,
   terrain,
   mappedHit,
+  actorHit,
 }: Probe) {
   const front = vehicle.bodyLength / 2;
   const rear = vehicle.trailer
@@ -108,7 +110,7 @@ export function routeTrafficBlocker({
     // Keep this probe local to nearby traffic while preserving mapped obstacles.
     blocked: (x, z, low, high, radius) =>
       space.blocked(x, z, low, high, radius) ||
-      intersectsTraffic(nearby, x, z, low, high, radius, terrain),
+      intersectsTraffic(nearby, x, z, low, high, radius, terrain, actorHit),
   };
   const length = route.offsets.at(-1)!;
   const limit = Math.min(length, probeDistance);

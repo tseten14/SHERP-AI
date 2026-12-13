@@ -1278,3 +1278,40 @@ test("Madison van clears the Thompson lane taper beside a stopped player", () =>
   expect(minimum).toBeGreaterThan(0);
   expect(van.z).toBeLessThan(ego.z - 4);
 });
+
+test("a queued vehicle makes space for a blocked turn only with a clear rear path", () => {
+  const node: XY = [0.84969, 53.14001];
+  const south: XY = [1.35291, 61.91522];
+  const east: XY = [10.10553, 53.78426];
+  const network = new TrafficNetwork([
+    { id: "Thompson", drive: true, lanes: 2, width: 6.4, points: [south, node, [0, -100]] },
+    { id: "Madison", drive: true, lanes: 2, width: 6.4, points: [[-97, 53], node, east, [97, 53]] },
+  ], []);
+  network.setDensity(1);
+  const approach = network.edges.find(e => e.a === south && e.b === node)!;
+  const exit = network.edges.find(e => e.a === node && e.b === east)!;
+  const [suv, rear] = network.actors;
+  Object.assign(suv, {
+    edge: approach, planned: { from: approach, to: exit }, model: "suv",
+    x: 2.431837, z: 56.451695, along: 5.392793, laneOffset: 1.6,
+    yaw: -0.233765, speed: 0, parked: false,
+  });
+  const ego = { x: -0.57876, z: 53.45625, yaw: 2.596138, stationary: true,
+    radius: 0.91, halfSegment: 1.365, deck: 0, blockedBy: suv };
+  Object.assign(rear, {
+    edge: approach, model: "sedan", x: 2.43, z: 61.7, yaw: 0, speed: 0, parked: true,
+  });
+  network.actors.splice(2);
+  const start = suv.along;
+  for (let i = 0; i < 6 * 60; i++) {
+    network.step(1 / 60, ego);
+    expect(bodySeparation(
+      { ...suv, radius: 0.97, halfSegment: 1.43, deck: 0 },
+      { ...rear, radius: 0.91, halfSegment: 1.365, deck: 0 },
+    )).toBeGreaterThan(0);
+  }
+  expect(suv.along).toBeGreaterThan(start - 0.5);
+  network.actors.splice(1);
+  for (let i = 0; i < 12 * 60; i++) network.step(1 / 60, ego);
+  expect(suv.along).toBeLessThan(start - 1);
+});

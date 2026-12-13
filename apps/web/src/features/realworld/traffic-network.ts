@@ -144,6 +144,8 @@ type Agent = {
   backingMetres?: number;
   egoBlockedSince?: number;
   egoContactAt?: number;
+  conflictSince?: number;
+  givingWay?: { x: number; z: number; until: number };
   yieldingToEgo?: { along: number; retryAt: number };
   stopSeconds?: number;
   stopServed?: Edge;
@@ -1463,7 +1465,7 @@ export class TrafficNetwork {
     if (
       distance <= 1e-6 ||
       this.blockingVehicle(actor, x, z, actor.yaw, nearby) ||
-      this.overlapsEgo(actor, ego, actor.yieldingToEgo ? [x, z] : undefined) ||
+      this.overlapsEgo(actor, ego, actor.yieldingToEgo || actor.givingWay ? [x, z] : undefined) ||
       nearby.some(
         (other) =>
           !other.edge.drive &&
@@ -1491,6 +1493,34 @@ export class TrafficNetwork {
     actor.acceleration = 0;
     actor.distance += distance;
     actor.backingMetres = Math.max(0, remaining - distance);
+    return true;
+  }
+
+  // A vehicle queued across a turn can be stationary outside the player's
+  // current bounds but inside its path. Let just that vehicle make room.
+  // backAway checks every step against the queue, pedestrians and scenery.
+  private clearBlockedTurn(actor: Agent, ego?: MobileObstacle) {
+    const waiting = actor.givingWay;
+    if (waiting) {
+      if (ego && this.elapsed < waiting.until &&
+          Math.hypot(ego.x - waiting.x, ego.z - waiting.z) < 7) return true;
+      actor.givingWay = undefined;
+      actor.backingMetres = 0;
+    }
+    const e = actor.edge;
+    if (!ego?.stationary || ego.blockedBy !== actor || actor.speed > 0.15 ||
+        !e.drive || actor.shuttle || actor.parked || actor.yieldingToEgo ||
+        e.length - actor.along > 10 ||
+        e.dx * Math.sin(ego.yaw) - e.dz * Math.cos(ego.yaw) > 0.55 ||
+        (ego.x - actor.x) * e.dx + (ego.z - actor.z) * e.dz < 0) {
+      actor.conflictSince = undefined;
+      return false;
+    }
+    actor.conflictSince ??= this.elapsed;
+    if (this.elapsed - actor.conflictSince < 3) return false;
+    actor.conflictSince = undefined;
+    actor.givingWay = { x: ego.x, z: ego.z, until: this.elapsed + 10 };
+    actor.backingMetres = Math.min(1.6, actor.along);
     return true;
   }
 
@@ -1729,7 +1759,7 @@ export class TrafficNetwork {
         a.stopSeconds = (a.stopSeconds ?? 0) + dt;
         if (a.stopSeconds >= 0.9) a.stopServed = e;
       }
-      if (waitingLeftTurns?.has(a) || a.yieldingToEgo) {
+      if (waitingLeftTurns?.has(a) || a.yieldingToEgo || a.givingWay) {
         const reservation = this.reservations.get(e.to);
         // Release an unused claim. An actor already in the crossing must
         // finish its movement before another approach enters.
@@ -2053,7 +2083,10 @@ export class TrafficNetwork {
           if (body === ego && e.drive && gap < 0.1) pinnedByEgo = true;
         }
       }
-      if ((pinnedByEgo || actor.egoBlockedSince !== undefined || actor.yieldingToEgo) &&
+      if ((actor.givingWay || actor.conflictSince !== undefined || ego?.blockedBy === actor) &&
+        this.clearBlockedTurn(actor, ego))
+        clearance = 0;
+      else if ((pinnedByEgo || actor.egoBlockedSince !== undefined || actor.yieldingToEgo) &&
         this.yieldOpposingTurn(actor, ego, pinnedByEgo))
         clearance = 0;
       // A target speed alone cannot prevent overshoot when a pedestrian
@@ -2276,22 +2309,23 @@ export class TrafficNetwork {
         // conflict. After waiting, give the actor room to yield in reverse.
         if (this.elapsed - actor.blockedSince > 2.5) {
           const approach = blocker.edge;
-          const crossing = this.reservations.get(priorEdge.from);
+          const claim = this.reservations.get(approach.to);
+          const ownsJunction = claim?.id === actor.id && (
+            (claim.crossing && approach.to === priorEdge.from) ||
+            (approach.to === priorEdge.to && approach.from !== priorEdge.from)
+          );
           const setback = this.halfLength(blocker) + 4;
           const retreat = setback - (approach.length - blocker.along);
           if (
-            crossing?.crossing &&
-            crossing.id === actor.id &&
-            approach.signal &&
-            approach.to === priorEdge.from &&
+            ownsJunction &&
             !blocker.parked &&
             !blocker.shuttle &&
             blocker.speed <= 0.15 &&
             retreat > 0.01 &&
             !blocker.backingMetres
           ) {
-            // A vehicle already turning cannot reverse onto its old approach.
-            // Give the opposing approach a chance to restore its stop buffer.
+            // The owner may already be turning or may still be entering.
+            // A conflicting queue must leave room at unsignalized nodes too.
             blocker.backingMetres = Math.min(1.4, retreat);
           } else {
             actor.backingMetres = 1.4;

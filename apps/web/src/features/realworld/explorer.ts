@@ -164,6 +164,7 @@ export class Explorer {
   private recoveringFromTraffic = false;
   private mappedHit = false;
   private trafficBlocker = Infinity;
+  private blockingActor?: MobileObstacle["blockedBy"];
   private trafficProbeAt = 0;
   private crossings: ReturnType<typeof routeCrossings> = [];
   private distanceM = 0;
@@ -513,6 +514,7 @@ export class Explorer {
   private updateRouteContext() {
     if (!this.world) return;
     this.trafficProbeAt = 0;
+    this.blockingActor = undefined;
     this.unmappedRouteDistance =
       this.requireRoadCoverage && this.journey
         ? (unmappedRouteStart(this.journey, this.world) ?? Infinity)
@@ -751,6 +753,8 @@ export class Explorer {
           }
         : undefined,
       stationary,
+      blockedBy: stationary && this.playing && this.yieldingToTraffic
+        ? this.blockingActor : undefined,
       x: this.pose.x,
       z: this.pose.z,
       yaw: this.pose.yaw,
@@ -795,7 +799,11 @@ export class Explorer {
       this.trafficProbeAt = this.elapsed + 0.066;
       const speed = Math.max(this.speed, at(deadline).speed);
       this.mappedHit = false;
+      this.blockingActor = undefined;
       this.trafficBlocker = routeTrafficBlocker({
+        actorHit: (actor) => {
+          this.blockingActor = actor;
+        },
         mappedHit: () => {
           this.mappedHit = true;
         },

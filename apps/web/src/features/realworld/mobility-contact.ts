@@ -45,6 +45,8 @@ export function playbackCorridor(paths: XY[][], vehicle: PlayerProfile = sedan) 
 export type MobileObstacle = {
   trailer?: MobileObstacle;
   stationary?: boolean;
+  /** The first live body in a stopped player's swept route, for junction priority. */
+  blockedBy?: MobileActor;
   x: number;
   z: number;
   yaw: number;
@@ -100,6 +102,7 @@ export function intersectsTraffic(
   top: number,
   radius: number,
   ground: (x: number, z: number) => number,
+  hit?: (actor: MobileActor) => void,
 ) {
   for (const actor of actors) {
     const person = actor.kind === "pedestrian";
@@ -118,7 +121,10 @@ export function intersectsTraffic(
       radius: bodyRadius,
       halfSegment: person ? 0 : Math.max(0, shape[0] / 2 - bodyRadius),
     });
-    if (distance < (radius + bodyRadius) ** 2) return true;
+    if (distance < (radius + bodyRadius) ** 2) {
+      hit?.(actor);
+      return true;
+    }
   }
   return false;
 }
