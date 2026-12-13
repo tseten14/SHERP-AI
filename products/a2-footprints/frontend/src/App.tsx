@@ -177,6 +177,22 @@ export default function App({ area }: { area: AreaConfig }) {
   const openPanelsByDefault = () => !window.matchMedia?.("(max-width: 900px)").matches;
   const [sidebarOpen, setSidebarOpen] = useState(openPanelsByDefault);
   const [agentPanelOpen, setAgentPanelOpen] = useState(openPanelsByDefault);
+  // A docked desktop layout can become a narrow iframe without a remount.
+  useEffect(() => {
+    const query = window.matchMedia?.("(max-width: 900px)");
+    function closeDocks() {
+      if (!query?.matches) return;
+      setSidebarOpen(false);
+      setAgentPanelOpen(false);
+    }
+    query?.addEventListener?.("change", closeDocks);
+    return () => query?.removeEventListener?.("change", closeDocks);
+  }, []);
+  function showTools() {
+    if (!openPanelsByDefault()) setAgentPanelOpen(false);
+    setSidebarOpen(true);
+  }
+
   // Editing is opt-in: selecting a building must not open another panel.
   const [footprintEditorOpen, setFootprintEditorOpen] = useState(false);
   /** Live map viewport bbox for agent context snapshots. */
@@ -441,7 +457,7 @@ export default function App({ area }: { area: AreaConfig }) {
     refreshDetectionLayers: () => refreshDetectionLayers(),
     appendScanFeatures,
     openReview: () => {
-      setSidebarOpen(true);
+      showTools();
       setSidebarMode("review");
     },
     appendConfirmedFeatures: (features) => {
@@ -1477,7 +1493,7 @@ export default function App({ area }: { area: AreaConfig }) {
         areaSlug={area.slug}
         areaLabel={area.label}
         panelOpen={sidebarOpen}
-        onTogglePanel={() => setSidebarOpen((open) => !open)}
+        onTogglePanel={() => sidebarOpen ? setSidebarOpen(false) : showTools()}
         sidebarMode={sidebarMode}
         setSidebarMode={setSidebarMode}
         modeBadges={{
@@ -1685,10 +1701,11 @@ export default function App({ area }: { area: AreaConfig }) {
       <main className={`map-wrap${pointMode ? " point-mode" : ""}${paintMode ? " paint-mode" : ""}${circleSelectMode ? " circle-select-mode" : ""}${mapTool === "click" ? " click-mode" : ""}`}>
         <MapChrome
           sidebarCollapsed={!sidebarOpen}
-          onShowSidebar={() => setSidebarOpen(true)}
+          onShowSidebar={showTools}
           agentPanelCollapsed={!agentPanelOpen || footprintEditorOpen}
           onShowAgentPanel={() => {
             setFootprintEditorOpen(false);
+            if (!openPanelsByDefault()) setSidebarOpen(false);
             setAgentPanelOpen(true);
           }}
           apiDown={apiDown}

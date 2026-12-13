@@ -17,7 +17,7 @@
  * Non-technical: the list where you accept or reject each building the AI found.
  */
 
-import { useEffect, useState, type MutableRefObject } from "react";
+import { useEffect, useMemo, useState, type MutableRefObject } from "react";
 import { SCAN_COLOR, STATUS_COLORS } from "../../config";
 import {
   fetchDetectionHistory,
@@ -93,12 +93,14 @@ export default function ReviewQueuePanel({
     decideRow(row, decision);
   }
 
-  if (queue.length === 0) return null;
-
-  const { rows, windowed } =
-    queue.length > 0
-      ? visibleQueueRows(queue, qIndex, decisions, false)
-      : { rows: [] as QueueRow[], windowed: false };
+  const [pendingOnly, setPendingOnly] = useState(false);
+  // Keep stable full-queue indices when the visible review window is filtered.
+  const indexById = useMemo(() => new Map(queue.map((row, i) => [row.id, i])), [queue]);
+  const { rows, windowed } = useMemo(
+    () => visibleQueueRows(queue, qIndex, decisions, pendingOnly),
+    [queue, qIndex, decisions, pendingOnly],
+  );
+  if (!queue.length) return null;
   const remaining = queue.length - reviewedCount;
 
   return (
@@ -128,15 +130,21 @@ export default function ReviewQueuePanel({
         />
       </div>
 
+      <label className="review-pending-toggle">
+        <input type="checkbox" checked={pendingOnly} onChange={e => setPendingOnly(e.target.checked)} />
+        Pending only
+        <span aria-live="polite">{remaining} remaining</span>
+      </label>
       <div className="review-list">
+        {!rows.length && <p role="status">All footprints reviewed. Clear the filter to see decisions.</p>}
         {windowed && (
           <div className="hint" style={{ margin: "0 0 8px" }}>
-            Showing focused window of {rows.length} / {queue.length} rows (use Y/N/Space or
+            Showing focused window of {rows.length} / {pendingOnly ? remaining : queue.length} rows (use Y/N/Space or
             click the map).
           </div>
         )}
         {rows.map((row) => {
-          const i = queue.findIndex((r) => r.id === row.id);
+          const i = indexById.get(row.id)!;
           const decisionOf = decisions[row.id];
           const flash = flashById[row.id];
           const isFocused = i === qIndex && !decisionOf;

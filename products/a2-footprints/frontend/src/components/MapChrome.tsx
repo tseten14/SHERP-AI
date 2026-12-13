@@ -103,9 +103,7 @@ export default function MapChrome({
 
       {apiDown && (
         <div className="api-banner" role="alert">
-          Review API unreachable or database unavailable — start{" "}
-          <code>npm run dev:api</code>, confirm <code>DATABASE_URL</code> in{" "}
-          <code>.env</code> (Supabase Session pooler), then Retry.
+          <span>Review service offline. Reconnect to load saved footprints.</span>
           <button type="button" className="mini-btn" onClick={onRetry}>
             Retry
           </button>
@@ -114,8 +112,7 @@ export default function MapChrome({
 
       {!apiDown && localDatabase && (
         <div className="api-banner" role="alert">
-          Edits are blocked for this local database copy. Start the app-owned
-          database with <code>npm run db:start</code> and retry.
+          <span>This local copy is read-only. Reconnect to the project database to edit.</span>
           <button type="button" className="mini-btn" onClick={onRetry}>
             Retry
           </button>
