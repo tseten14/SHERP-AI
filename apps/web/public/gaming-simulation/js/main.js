@@ -134,13 +134,17 @@ function setMode(m) {
   rearHeld = false;
   mode = m;
   document.body.dataset.mode = m;
-  if (m !== 'street') { if (labels) labels.hideAll(); setOverlay(false); touch.reset(); closePhotos(); $('address').classList.add('hidden'); }
+  if (m !== 'globe') cancelSearch('search');
+  if (m !== 'street') { cancelSearch('address'); if (labels) labels.hideAll(); setOverlay(false); touch.reset(); closePhotos(); $('address').classList.add('hidden'); }
 }
 
 function getGlobe() {
   if (!globe) {
     globe = new Globe($('globe'), { lat: START.lat, lon: START.lon, zoom: 1.6 });
     globe.on('move', updateWalkButton);
+    globe.on('moveend', updateCenter);
+    updateCenter();
+    updateWalkButton();
   }
   return globe;
 }
@@ -235,8 +239,10 @@ async function enterStreet(lat, lon, bearing = 0) {
     await Promise.race([carsReady, new Promise((r) => setTimeout(r, 5000))]);
     await chunks.warmup(0, 0, (p) => { $('loading-bar').style.width = `${Math.round(p * 100)}%`; });
   } catch (e) {
+    if (token !== session) return false;
     console.error(e);
-    $('loading-text').textContent = `Couldn't build this place: ${e.message}`;
+    $('loading-text').textContent = 'Unable to load the nearby streets. Check your connection and try again.';
+    $('retry-scene').classList.remove('hidden');
     return false;
   }
   if (token !== session) return false;
@@ -254,7 +260,7 @@ async function enterStreet(lat, lon, bearing = 0) {
   else { startOrPause(); mp.setOnline(wantOnline()); }
   window.game.ready = true;
   document.documentElement.dataset.ready = 'true';
-  if (REALWORLD) setTravel('foot');
+  setTravel('foot');
   if (window.parent !== window) {
     window.parent.postMessage({ type: 'sherp-street', ready: true }, '*');
   }
@@ -289,10 +295,17 @@ function backToStreet() {
   startPlaying();
 }
 
+function updateCenter() {
+  const { lat, lon } = globe.view;
+  const label = lat.toFixed(5) + '°, ' + lon.toFixed(5) + '°';
+  $('map-center').textContent = label;
+}
+
 function updateWalkButton() {
   if (!globe) return;
   const ok = globe.view.zoom >= WALK_ZOOM;
-  $('walk').textContent = ok ? 'Walk here' : 'Zoom in to walk';
+  const label = ok ? 'Walk here' : 'Zoom in to walk';
+  if ($('walk').textContent !== label) $('walk').textContent = label;
   $('walk').classList.toggle('dim', !ok);
 }
 
@@ -334,59 +347,69 @@ function openAddress() {
 }
 
 function closeAddress(resumePause = true) {
+  cancelSearch('address');
   $('address').classList.add('hidden');
   if (!resumePause) return;
   if (mode === 'street' && !locked && !dragLook && !TEST) { playing = false; setOverlay(true); }
 }
 
-let addressBusy = false;
+// Ignore late responses when switching locations or dismissing a dialog.
+const searches = new Map();
+function cancelSearch(kind) {
+  searches.get(kind)?.abort();
+  searches.delete(kind);
+  $(kind === 'address' ? 'address-status' : 'results').replaceChildren();
+}
+
 $('to-address').addEventListener('click', openAddress);
 $('address-cancel').addEventListener('click', () => closeAddress());
-$('address-q').addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') { e.preventDefault(); closeAddress(); }
-});
-$('address-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (addressBusy) return;
-  const q = $('address-q').value.trim();
-  const status = $('address-status');
-  if (!q) { status.textContent = 'Enter an address.'; return; }
-  addressBusy = true;
-  status.textContent = 'Searching…';
-  try {
-    const results = await searchPlaces(q);
-    if (!results.length) { status.textContent = 'No place found for that address.'; return; }
-    closeAddress(false);
-    enterStreet(results[0].lat, results[0].lon, 0);
-  } catch (err) {
-    status.textContent = err.message || 'The address search failed.';
-  } finally {
-    addressBusy = false;
-  }
-});
-
-$('search').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const q = $('search-q').value.trim();
-  if (!q) return;
-  const list = $('results');
-  list.innerHTML = '<div class="msg">Searching…</div>';
-  try {
-    const results = await searchPlaces(q);
-    list.innerHTML = results.length ? '' : '<div class="msg">No places found</div>';
-    for (const r of results) {
-      const b = document.createElement('button');
-      b.textContent = r.name;
-      b.addEventListener('click', () => {
-        list.innerHTML = '';
-        globe.showPlace(r);
-      });
-      list.appendChild(b);
+for (const kind of ['address', 'search']) {
+  const input = $(kind + '-q');
+  const form = $(kind === 'address' ? 'address-form' : 'search');
+  const list = $(kind === 'address' ? 'address-status' : 'results');
+  input.addEventListener('input', () => cancelSearch(kind));
+  input.addEventListener('keydown', (event) => {
+    if (event.code !== 'Escape') return;
+    event.preventDefault();
+    if (kind === 'address') closeAddress();
+    else cancelSearch(kind);
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    cancelSearch(kind);
+    const q = input.value.trim();
+    if (!q) { list.textContent = 'Enter a place name or coordinates.'; return; }
+    const controller = new AbortController();
+    searches.set(kind, controller);
+    list.textContent = 'Searching…';
+    try {
+      const results = await searchPlaces(q, AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]));
+      if (controller.signal.aborted) return;
+      if (!results.length) { list.textContent = 'No matches. Try another place or latitude, longitude.'; return; }
+      if (kind === 'address') {
+        closeAddress(false);
+        enterStreet(results[0].lat, results[0].lon, 0);
+        return;
+      }
+      list.replaceChildren();
+      for (const result of results) {
+        const b = document.createElement('button');
+        b.textContent = result.name;
+        b.addEventListener('click', () => {
+          input.value = result.name;
+          list.replaceChildren();
+          globe.showPlace(result);
+          $('walk').focus();
+        });
+        list.appendChild(b);
+      }
+    } catch {
+      if (!controller.signal.aborted) list.textContent = 'Place search unavailable. Enter latitude, longitude instead.';
+    } finally {
+      if (searches.get(kind) === controller) searches.delete(kind);
     }
-  } catch (err) {
-    list.innerHTML = `<div class="msg">${escapeHtml(err.message)}</div>`;
-  }
-});
+  });
+}
 
 // ---------- input ----------
 const keys = new Set();
@@ -425,10 +448,11 @@ $('to-globe').addEventListener('click', () => openGlobe('globe'));
 
 const actions = {};
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement) return;
+  if (e.target instanceof HTMLInputElement || (e.target instanceof HTMLButtonElement && e.code === 'Space')) return;
   if (aboutOpen()) { if (e.code === 'Escape') closeAbout(); return; }
   if (profileOpen()) { if (e.code === 'Escape' || e.code === 'Enter') closeProfile(); return; }
   if (mode === 'globe') {
+    if (e.code === 'KeyN' && !e.repeat && !e.metaKey && !e.ctrlKey) globe.map.resetNorthPitch();
     if (e.code === 'KeyP' && !e.repeat) { e.preventDefault(); openAddress(); return; }
     if (e.code === 'Escape' && player) backToStreet();
     if ((e.code === 'KeyM' || e.code === 'KeyG') && player && !e.repeat) backToStreet();
@@ -465,7 +489,10 @@ window.addEventListener('keyup', (e) => {
 
 // ---------- HUD ----------
 function setLabelButtons(m) {
-  for (const b of document.querySelectorAll('#labelmode button')) b.classList.toggle('on', b.dataset.mode === m);
+  for (const b of document.querySelectorAll('#labelmode button')) {
+    b.classList.toggle('on', b.dataset.mode === m);
+    b.setAttribute('aria-pressed', String(b.dataset.mode === m));
+  }
 }
 for (const b of document.querySelectorAll('#labelmode button')) {
   b.addEventListener('click', () => labels && labels.setMode(b.dataset.mode));
@@ -536,14 +563,14 @@ function closePhotos() {
 $('card').addEventListener('click', openPhotos);
 
 // ---------- about ----------
-const aboutOpen = () => !$('about').classList.contains('hidden');
+const aboutOpen = () => $('about').open;
 function openAbout() {
   if (locked) document.exitPointerLock();
   keys.clear();
   touch.reset();
-  $('about').classList.remove('hidden');
+  $('about').showModal();
 }
-function closeAbout() { $('about').classList.add('hidden'); }
+function closeAbout() { $('about').close(); }
 
 // ---------- name and character ----------
 const profileOpen = () => !$('profile').classList.contains('hidden');
@@ -652,10 +679,10 @@ function setTravel(next) {
       player.char.root.visible = true;
       if (droneRig) droneRig.visible = false;
     }
-    markTravel(next);
     if (!player.vehicle) summon(next === 'truck' ? 'truck' : 'car');
     const ride = next === 'truck' ? myTruck : myCar;
     if (ride && !player.vehicle) player.enter(ride);
+    markTravel(player.vehicle ? next : 'foot');
     return;
   }
   if (next === 'foot') {
@@ -677,8 +704,8 @@ function setTravel(next) {
     markTravel('drone');
     return;
   }
-  if (next === 'overview') { markTravel('overview'); openGlobe('globe'); return; }
-  if (next === 'navigate') { markTravel('navigate'); openGlobe('map'); }
+  if (next === 'overview') { openGlobe('globe'); return; }
+  if (next === 'navigate') openGlobe('map');
 }
 
 function flyDrone(dt, input) {
@@ -811,14 +838,21 @@ let milesThere = false;
 let unitsPick = null;
 try { unitsPick = ['mph', 'kmh'].includes(localStorage.getItem('openworld.units')) ? localStorage.getItem('openworld.units') : null; } catch { /* storage unavailable */ }
 const showMiles = () => (unitsPick ? unitsPick === 'mph' : milesThere);
+function selectSetting(group, value) {
+  for (const button of $(group).querySelectorAll('button')) {
+    const current = button.dataset.v === value;
+    button.classList.toggle('on', current);
+    button.setAttribute('aria-pressed', String(current));
+  }
+}
 function setUnits(u) {
   unitsPick = u;
   try { if (u) localStorage.setItem('openworld.units', u); else localStorage.removeItem('openworld.units'); } catch { /* storage unavailable */ }
-  for (const b of document.querySelectorAll('#units-mode button')) b.classList.toggle('on', (b.dataset.v || null) === (u || null) || (!u && b.dataset.v === 'auto'));
+  selectSetting('units-mode', u || 'auto');
   flash(`Speed in ${showMiles() ? 'mph' : 'km/h'}`);
 }
 for (const b of document.querySelectorAll('#units-mode button')) b.addEventListener('click', () => setUnits(b.dataset.v === 'auto' ? null : b.dataset.v));
-for (const b of document.querySelectorAll('#units-mode button')) b.classList.toggle('on', (b.dataset.v === 'auto' && !unitsPick) || b.dataset.v === unitsPick);
+selectSetting('units-mode', unitsPick || 'auto');
 
 // Big message for events: a title, an optional speed (m/s, shown in the player's units) and a line
 // under it (text, or { best } m/s).
@@ -862,7 +896,14 @@ function updateDriveHint() {
   $('btn-jump').textContent = player?.vehicle?.kind === 'car' ? 'Handbrake' : player?.vehicle ? 'Brake' : 'Jump';
   $('btn-horn').classList.toggle('hidden', player?.vehicle?.kind !== 'car');
   document.body.classList.toggle('driving', !!(player && player.vehicle));
-  el.innerHTML = html;
+  if (!REALWORLD && travel !== 'drone') {
+    const current = player?.vehicle?.kind || 'foot';
+    if (current !== travel) markTravel(current);
+  }
+  if (html !== lastHint) {
+    lastHint = html;
+    el.innerHTML = html;
+  }
   el.classList.toggle('show', !!html);
 }
 $('btn-car').addEventListener('click', () => summon('car'));
@@ -906,10 +947,7 @@ actions.KeyF = useVehicle;
 actions.KeyH = () => { if (playing && player?.vehicle?.kind === 'car') sound.horn(); };
 // Time and weather: live (the real ones there) or picked.
 function syncQualityButtons() {
-  for (const b of document.querySelectorAll('#render-quality button')) {
-    b.classList.toggle('on', b.dataset.v === quality.mode);
-    b.setAttribute('aria-pressed', String(b.dataset.v === quality.mode));
-  }
+  selectSetting('render-quality', quality.mode);
 }
 for (const b of document.querySelectorAll('#render-quality button')) b.addEventListener('click', () => {
   quality.setMode(b.dataset.v); syncQualityButtons();
@@ -918,8 +956,8 @@ syncQualityButtons();
 function setTimeMode(m) { atmo.setTimeMode(m); syncAtmoButtons(); flash(`Time: ${m === 'live' ? 'live (local time there)' : m}`); }
 function setWeatherMode(m) { atmo.setWeatherMode(m); syncAtmoButtons(); flash(`Weather: ${m === 'live' ? 'live (real weather there)' : m}`); }
 function syncAtmoButtons() {
-  for (const b of document.querySelectorAll('#time-mode button')) b.classList.toggle('on', b.dataset.v === atmo.timeMode);
-  for (const b of document.querySelectorAll('#weather-mode button')) b.classList.toggle('on', b.dataset.v === atmo.weatherMode);
+  selectSetting('time-mode', atmo.timeMode);
+  selectSetting('weather-mode', atmo.weatherMode);
 }
 for (const b of document.querySelectorAll('#time-mode button')) b.addEventListener('click', () => setTimeMode(b.dataset.v));
 for (const b of document.querySelectorAll('#weather-mode button')) b.addEventListener('click', () => setWeatherMode(b.dataset.v));
@@ -1080,7 +1118,7 @@ function showRouteLine(pts) {
 
 // ---------- loop ----------
 let last = performance.now(), hudT = 0, miniT = 0, frames = 0, fpsT = 0, hashT = 0, farT = 0, lightT = 0;
-let cardId = null;
+let cardId = null, lastStreet = '', lastHint = '';
 function loop(now) {
   const elapsed = (now - last) / 1000;
   const dt = Math.min(0.05, elapsed);
@@ -1184,7 +1222,11 @@ function loop(now) {
       hudT = 0.25;
       const loc = world.locate(p.x, p.z);
       const street = loc.street ? `<b>${escapeHtml(loc.street)}</b>${loc.cross ? ` &amp; ${escapeHtml(loc.cross)}` : ''}` : '<b>Exploring</b>';
-      $('where').innerHTML = `${street}${loc.area ? `<span>${escapeHtml(loc.area)}</span>` : ''}`;
+      const streetLabel = `${street}${loc.area ? `<span>${escapeHtml(loc.area)}</span>` : ''}`;
+      if (lastStreet !== streetLabel) {
+        lastStreet = streetLabel;
+        $('where').innerHTML = streetLabel;
+      }
       updateDriveHint();
       nav.update(0.25, p.x, p.z, milesThere);
       if (driveSim && window.parent !== window)
@@ -1193,7 +1235,7 @@ function loop(now) {
           fraction: driveSim.fraction || 0,
           arrived: !driveSim.playing && driveSim.fraction >= 1,
         }, '*');
-      $('conditions').textContent = atmo.label;
+      if ($('conditions').textContent !== atmo.label) $('conditions').textContent = atmo.label;
       const near = labels.nearest(p.x, p.z, 9);
       const changed = near && near.id !== cardId;
       if (changed) {
@@ -1227,9 +1269,53 @@ function loop(now) {
     quality.update(elapsed, !document.hidden);
     renderer.render(scene, camera);
   } else sound.quiet();
-  requestAnimationFrame(loop);
+  if (activePane) animationFrame = requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+
+let activePane = true;
+let animationFrame = requestAnimationFrame(loop);
+let exploreCenter;
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== window.parent ||
+      event.data?.type !== 'sherp-world') return;
+  exploreCenter = event.data.center;
+  $('explore-center').classList.toggle('hidden', !exploreCenter);
+  if (activePane === event.data.active) return;
+  activePane = event.data.active;
+  if (!activePane) {
+    cancelAnimationFrame(animationFrame);
+    keys.clear();
+    touch.reset();
+    sound.quiet();
+  } else {
+    last = performance.now();
+    animationFrame = requestAnimationFrame(loop);
+    globe?.map.resize();
+  }
+});
+$('explore-center').addEventListener('click', () => {
+  if (!exploreCenter || !globe) return;
+  cancelSearch('search');
+  $('search-q').value = '';
+  const [lon, lat] = exploreCenter;
+  globe.flyTo({ lat, lon, zoom: 17, duration: 900 });
+});
+
+$('full-view').hidden = !document.fullscreenEnabled;
+$('full-view').addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    flash('Fullscreen unavailable. Check browser settings.');
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  const label = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  $('full-view').title = label;
+  $('full-view').setAttribute('aria-label', label);
+  $('full-view').setAttribute('aria-pressed', String(!!document.fullscreenElement));
+});
 
 // Handle for automated checks and debugging in the console.
 window.game = {
@@ -1268,12 +1354,6 @@ if (REALWORLD) {
   if (heading) heading.textContent = 'RealWorld Simulation';
   const about = document.querySelector('#about h1');
   if (about) about.textContent = 'RealWorld Simulation';
-  const modes = $('rw-modes');
-  modes.hidden = EMBED;
-  if (!EMBED) modes.addEventListener('click', (event) => {
-    const button = event.target.closest('button');
-    if (button?.dataset.travel) setTravel(button.dataset.travel);
-  });
   window.addEventListener('message', (event) => {
     const data = event.data;
     if (!data || data.type === 'sherp-route') {
@@ -1290,6 +1370,10 @@ if (REALWORLD) {
     setTravel(data.travel);
   });
 }
+if (!EMBED) $('rw-modes').addEventListener('click', (event) => {
+  const next = event.target.closest('button')?.dataset.travel;
+  if (next) setTravel(next);
+});
 const at = parseAt(params.get('at')) || parseAt(location.hash.slice(1));
 if (params.has('globe')) {
   const g = getGlobe();
@@ -1309,10 +1393,14 @@ if (params.has('globe')) {
   let wandered = false;
   g.on('movestart', (e) => { if (e.originalEvent) wandered = true; });
   $('search').addEventListener('submit', () => { wandered = true; });
+  $('explore-center').addEventListener('click', () => { wandered = true; });
   myLocation().then((pos) => {
     if (wandered || mode !== 'globe' || player) return;
     if (pos) { atOwnLocation = true; enterStreet(pos.lat, pos.lon); }
-    else g.ready.then(() => g.flyTo({ lat: START.lat, lon: START.lon, zoom: 16.8, pitch: 45, duration: 6000 }));
+    else g.ready.then(() => {
+      if (!wandered && mode === 'globe' && !player)
+        g.flyTo({ lat: START.lat, lon: START.lon, zoom: 16.8, pitch: 45, duration: 1200 });
+    });
   });
 }
 

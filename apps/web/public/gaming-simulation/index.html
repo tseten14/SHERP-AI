@@ -379,6 +379,7 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
     *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
   }
 </style>
+<link rel="stylesheet" href="instrument.css" />
 </head>
 <body data-mode="boot">
 <div id="world"></div>
@@ -386,15 +387,15 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
 
 <div id="where" class="street-ui"><b>Exploring</b></div>
 <div id="conditions" class="street-ui"></div>
-<nav id="rw-modes" class="street-ui" hidden aria-label="Exploration modes">
+<nav id="rw-modes" class="street-ui" aria-label="Exploration modes">
   <button type="button" data-travel="car">Car</button>
   <button type="button" data-travel="foot" class="on">On foot</button>
   <button type="button" data-travel="drone">Drone</button>
   <button type="button" data-travel="overview">Overview</button>
   <button type="button" data-travel="navigate">Navigate</button>
 </nav>
-<div id="topleft" class="street-ui"><button id="to-address" type="button">Address <kbd>P</kbd></button><button id="to-globe">Globe <kbd>G</kbd></button><button id="online" title="Show or hide yourself to other players (O)"><span class="dot"></span><span class="label">Hidden</span></button><button id="about-btn" title="About this project"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>About</button><span id="fps"></span></div>
-<div id="labelmode" class="street-ui"><span class="k">Labels <kbd>L</kbd></span>
+<div id="topleft" class="street-ui"><button id="to-address" type="button">Address <kbd>P</kbd></button><button id="to-globe">Globe <kbd>G</kbd></button><button id="online" title="Show or hide yourself to other players (O)"><span class="dot"></span><span class="label">Hidden</span></button><button id="about-btn" title="Scene settings and credits">Settings</button><span id="fps"></span></div>
+<div id="labelmode" class="street-ui" role="group" aria-label="Map labels"><span class="k">Labels <kbd>L</kbd></span>
   <button data-mode="tags">Tags</button><button data-mode="signs">Signs</button><button data-mode="off">Off</button>
 </div>
 <div id="help" class="street-ui">
@@ -417,7 +418,7 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
 <div id="banner" class="street-ui"></div>
 <div id="event-pop" class="street-ui"></div>
 <div id="race" class="street-ui"></div>
-<div id="flash"></div>
+<div id="flash" role="status"></div>
 
 <div id="intro" class="hidden street-ui">
   <div class="panel">
@@ -469,12 +470,19 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
   </div>
 </div>
 
-<div id="about" class="hidden">
+<dialog id="about" aria-labelledby="scene-title">
   <div class="panel">
-    <h1>World Simulation</h1>
-    <p>An open world of the whole planet, built from OpenStreetMap and other open data and explored on foot in
-      the browser. Every street, building and shop is real; the details are generated. It started in Davis,
-      California. World Simulation by Tseten Sherpa.</p>
+    <h1 id="scene-title">Scene settings</h1>
+    <p>Choose how to render the scene and display local conditions.</p>
+    <div id="render-quality" class="modes"><span>Graphics</span><button data-v="auto" title="Adjust resolution to aim for 40+ fps; keep detailed models and textures">Auto · smoother</button><button data-v="native" title="Full display resolution, which may run slower">Full resolution</button></div>
+    <div id="time-mode" class="modes"><span>Time <kbd>T</kbd></span><button data-v="live">Live</button><button data-v="day">Day</button><button data-v="sunset">Sunset</button><button data-v="night">Night</button></div>
+    <div id="units-mode" class="modes"><span>Speed <kbd>U</kbd></span><button data-v="auto">Local</button><button data-v="kmh">km/h</button><button data-v="mph">mph</button></div>
+    <div id="weather-mode" class="modes"><span>Weather <kbd>Y</kbd></span><button data-v="live">Live</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button><button data-v="fog">Fog</button></div>
+    <button id="about-profile" class="btn">Change name and character</button>
+    <div id="stick-side"><span>Joystick</span><button data-side="left">Left</button><button data-side="right">Right</button></div>
+    <details>
+      <summary>About and map credits</summary>
+      <p>World Simulation by Tseten Sherpa uses mapped features and generated street detail. Coverage varies by location.</p>
     <div class="credits">
       Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>
       · Tiles <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> /
@@ -500,34 +508,37 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
       <a href="https://ambientcg.com" target="_blank" rel="noopener">ambientCG</a>
       · Tseten Sherpa.
     </div>
-    <div id="render-quality" class="modes"><span>Graphics</span><button data-v="auto" title="Adjust resolution to aim for 40+ fps; keep detailed models and textures">Auto · smoother</button><button data-v="native" title="Full display resolution, which may run slower">Full resolution</button></div>
-    <div id="time-mode" class="modes"><span>Time <kbd>T</kbd></span><button data-v="live">Live</button><button data-v="day">Day</button><button data-v="sunset">Sunset</button><button data-v="night">Night</button></div>
-    <div id="units-mode" class="modes"><span>Speed <kbd>U</kbd></span><button data-v="auto">Local</button><button data-v="kmh">km/h</button><button data-v="mph">mph</button></div>
-    <div id="weather-mode" class="modes"><span>Weather <kbd>Y</kbd></span><button data-v="live">Live</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button><button data-v="fog">Fog</button></div>
-    <button id="about-profile" class="btn">Change name and character</button>
-    <div id="stick-side"><span>Joystick</span><button data-side="left">Left</button><button data-side="right">Right</button></div>
+    </details>
     <div class="row">
       <button id="about-close" class="btn">Close</button>
     </div>
   </div>
-</div>
+</dialog>
 
 <div id="globe" class="hidden"></div>
 <div id="search-box" class="globe-ui">
-  <form id="search"><input id="search-q" type="search" placeholder="Search any place on Earth" autocomplete="off" /><button>Search</button></form>
-  <div id="results"></div>
+  <form id="search"><input id="search-q" type="search" aria-label="Search places or latitude, longitude" placeholder="Place or lat, lon" autocomplete="off" /><button>Search</button></form>
+  <div id="results" aria-live="polite"></div>
+  <button id="explore-center" class="hidden">Use Explore location</button>
   <div id="search-credit">Search by <a href="https://nominatim.org" target="_blank" rel="noopener" style="color:inherit">Nominatim</a> · © OpenStreetMap contributors</div>
 </div>
 <div id="pin" class="globe-ui"></div>
-<button id="globe-about" class="globe-ui" title="About this project"><svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>About</button>
+<button id="full-view" type="button" aria-label="Fullscreen" title="Fullscreen" aria-pressed="false">
+  <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+    <path d="M2 7V2h5m4 0h5v5m0 4v5h-5m-4 0H2v-5" />
+  </svg>
+</button>
+<button id="globe-about" class="globe-ui" title="Scene settings and credits">Settings</button>
 <div id="globe-actions" class="globe-ui">
+  <span id="map-center" aria-label="Map center"></span>
   <button id="globe-back" class="hidden">Back to street</button>
   <button id="drive-to" class="hidden" title="Turn-by-turn directions from where you are">Drive here</button>
   <button id="walk">Walk here</button>
 </div>
 
 <div id="loading">
-  <div id="loading-text">Loading…</div>
+  <div id="loading-text" role="status">Opening World Simulation…</div>
+  <button class="btn hidden" id="retry-scene">Reload scene</button>
   <div class="track"><div id="loading-bar"></div></div>
 </div>
 
@@ -540,6 +551,7 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
   }
 }
 </script>
-<script type="module" src="js/main.js"></script>
+<script src="js/recovery.js"></script>
+<script type="module" id="engine" src="js/main.js"></script>
 </body>
 </html>

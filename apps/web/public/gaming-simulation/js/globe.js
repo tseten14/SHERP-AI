@@ -47,11 +47,11 @@ export class Globe {
   }
 
   flyTo({ lat, lon, zoom, bearing = 0, pitch = 0, duration }) {
-    this.map.flyTo({ center: [lon, lat], zoom, bearing, pitch, duration, essential: true });
+    this.map.flyTo({ center: [lon, lat], zoom, bearing, pitch, duration });
   }
 
   fitBounds([south, north, west, east]) {
-    this.map.fitBounds([[west, south], [east, north]], { padding: 60, maxZoom: 17, essential: true });
+    this.map.fitBounds([[west, south], [east, north]], { padding: 60, maxZoom: 17 });
   }
 
   // Frame a search result on its point (for a city, its center). Bounding boxes can include
@@ -59,7 +59,7 @@ export class Globe {
   // box is made symmetric around the point using the nearer edge on each axis, and neither axis
   // may span more than 3x the other.
   showPlace({ lat, lon, bbox: [s, n, w, e] }) {
-    if (n - s < 0.01 && e - w < 0.01) return this.flyTo({ lat, lon, zoom: 17, duration: 3000 });
+    if (n - s < 0.01 && e - w < 0.01) return this.flyTo({ lat, lon, zoom: 17, duration: 900 });
     const k = Math.cos(lat * Math.PI / 180);
     const a = Math.max(0.002, Math.min(lat - s, n - lat));      // half height, degrees of latitude
     const b = Math.max(0.002, Math.min(lon - w, e - lon) * k);  // half width, same units
@@ -85,9 +85,16 @@ export class Globe {
   on(event, fn) { this.map.on(event, fn); }
 }
 
-export async function searchPlaces(q) {
+export async function searchPlaces(q, signal) {
+  // Explicit coordinates stay local and work during a geocoder outage.
+  const parts = q.split(',').map(part => part.trim());
+  if (parts.length === 2 && parts.every(Boolean)) {
+    const [lat, lon] = parts.map(Number);
+    if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180)
+      return [{ name: lat + '°, ' + lon + '°', lat, lon, bbox: [lat, lat, lon, lon] }];
+  }
   const url = `${NOMINATIM}/search?format=jsonv2&limit=6&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, { headers: { 'Accept-Language': navigator.language || 'en' } });
+  const res = await fetch(url, { signal, headers: { 'Accept-Language': navigator.language || 'en' } });
   if (!res.ok) throw new Error(`search failed: HTTP ${res.status}`);
   return (await res.json()).map((r) => ({
     name: r.display_name, lat: +r.lat, lon: +r.lon, bbox: r.boundingbox.map(Number), type: r.type,
