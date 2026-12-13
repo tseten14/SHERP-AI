@@ -12,6 +12,7 @@ if (
       ![
         "offline",
         "offline-route",
+        "offline-replay",
         "balanced",
         "plus",
         "world",
@@ -35,10 +36,52 @@ const browser = await chromium.launch({
 });
 
 // Instrument only this test context. Never drain the GPU pipeline for timing.
-function install(profile) {
-  localStorage.setItem("sherpai.realworld.graphics", profile);
+function install({ profile, replay }) {
+  if (profile) localStorage.setItem("sherpai.realworld.graphics", profile);
   localStorage.setItem("openworld.time", "day");
   localStorage.setItem("openworld.weather", "clear");
+  // Bind before the first scene is ready. For comparison replays the physics
+  // clock waits for recording, then takes exactly one step per frame. The
+  // ordinary route and endurance probes use the unmodified wall clock.
+  if (profile) {
+    function bindClock() {
+      const canvas = document.querySelector("canvas.rw-world");
+      if (!canvas) return;
+      const key = Object.keys(canvas).find((k) =>
+        k.startsWith("__reactFiber$"),
+      );
+      for (let fiber = canvas[key]; fiber; fiber = fiber.return) {
+        for (let hook = fiber.memoizedState; hook; hook = hook.next) {
+          const engine = hook.memoizedState?.current;
+          if (!engine?.clock?.advance || !engine.view?.renderer) continue;
+          const clock = engine.clock,
+            advance = clock.advance;
+          clock.advance = function (...args) {
+            if (replay) {
+              if (!window.samples) return 0;
+              args[0] = 1 / 60;
+            }
+            const start = performance.now();
+            const result = advance.apply(this, args);
+            window.samples?.updates.push(performance.now() - start);
+            if (replay && window.samples.updates.length % 60 === 0) {
+              const { x, z, yaw } = engine.pose;
+              window.samples.route.push([engine.routeClock, x, z, yaw]);
+            }
+            return result;
+          };
+          window.attach(engine.view.renderer);
+          window.drive = engine;
+          return;
+        }
+      }
+    }
+    function findClock() {
+      bindClock();
+      if (!window.drive) requestAnimationFrame(findClock);
+    }
+    requestAnimationFrame(findClock);
+  }
   performance.setResourceTimingBufferSize(4000);
   const observed = new EventTarget();
   window.__THREE_DEVTOOLS__ = observed;
@@ -140,7 +183,7 @@ async function measure(page, cdp, label, ms, action) {
     );
   const before = await cpu();
   await page.evaluate(
-    () => (window.samples = { rows: [], gpu: [], updates: [] }),
+    () => (window.samples = { rows: [], gpu: [], updates: [], route: [] }),
   );
   if (action) await action();
   else await page.waitForTimeout(ms);
@@ -224,10 +267,15 @@ async function run(mode) {
       )
         errors.push(m.text());
     });
-    await page.addInitScript(
-      install,
-      mode === "plus" || offline ? "Reality+" : "Balanced",
-    );
+    const replay = mode === "offline-replay";
+    await page.addInitScript(install, {
+      profile: world
+        ? null
+        : mode === "plus" || offline
+          ? "Reality+"
+          : "Balanced",
+      replay,
+    });
     for (let i = 0; i < Number(process.env.RUNS || 1); i++) {
       const start = performance.now();
       await page.goto(
@@ -269,34 +317,8 @@ async function run(mode) {
       }
       console.log(mode, i, "readyMs", Math.round(performance.now() - start));
       await page.waitForTimeout(2400);
-      await page.evaluate(() => {
-        if (window.game) return;
-        const canvas = document.querySelector("canvas.rw-world");
-        // Time the existing clock from a test browser, with no
-        // public debug endpoint or production instrumentation.
-        const key = Object.keys(canvas).find((k) =>
-          k.startsWith("__reactFiber$"),
-        );
-        for (let fiber = canvas[key]; fiber; fiber = fiber.return) {
-          for (let hook = fiber.memoizedState; hook; hook = hook.next) {
-            const engine = hook.memoizedState?.current;
-            if (!engine?.clock?.advance || !engine.view?.renderer) continue;
-            const clock = engine.clock,
-              advance = clock.advance;
-            clock.advance = function (...args) {
-              const start = performance.now();
-              const result = advance.apply(this, args);
-              window.samples?.updates.push(performance.now() - start);
-              return result;
-            };
-            window.attach(engine.view.renderer);
-            window.drive = engine;
-            return;
-          }
-        }
-        throw Error("Clock not found");
-      });
-      if (mode === "offline-route" || mode === "offline-busy") {
+      if (!world) await page.waitForFunction(() => Boolean(window.drive));
+      if (replay || mode === "offline-route" || mode === "offline-busy") {
         const button = (name) =>
           page.getByRole("button", { name, exact: true });
         await button("Show panel").click();
@@ -325,6 +347,14 @@ async function run(mode) {
           .filter({ hasText: "Destination reached" });
         const duration = Number(process.env.DRIVE_SECONDS || 60) * 1000;
         await measure(page, cdp, mode + i, duration, async () => {
+          if (replay) {
+            await page.waitForFunction(
+              (count) => window.samples.updates.length >= count,
+              Math.ceil(duration * 0.06),
+              { timeout: duration * 4 },
+            );
+            return;
+          }
           const start = performance.now();
           let laps = 0,
             reportAt = 0,
@@ -348,8 +378,12 @@ async function run(mode) {
             if (snapshot.routeTime !== lastClock)
               lastMotion = performance.now();
             lastClock = snapshot.routeTime;
-            if (performance.now() - lastMotion > 90000)
+            if (performance.now() - lastMotion > 90000) {
+              await page.screenshot({
+                path: join(out, mode + i + "-stalled.png"),
+              });
               throw Error("No route progress for 90s");
+            }
             if (await arrived.isVisible()) {
               console.log(
                 "arrived",
