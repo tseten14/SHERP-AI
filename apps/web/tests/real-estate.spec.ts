@@ -416,6 +416,26 @@ test("property workspace stays usable at phone width and passes automated access
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // Exercise the provider attribution even when the tile service is unavailable.
+  const tileHeaders = { "Access-Control-Allow-Origin": "*" };
+  await page.route("https://tiles.openfreemap.org/planet", (route) =>
+    route.fulfill({
+      headers: tileHeaders,
+      json: {
+        tilejson: "3.0.0",
+        tiles: ["https://tiles.openfreemap.org/qa/{z}/{x}/{y}.pbf"],
+        attribution:
+          '<a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://openmaptiles.org">OpenMapTiles</a> · Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      },
+    }),
+  );
+  await page.route("https://tiles.openfreemap.org/qa/**", (route) =>
+    route.fulfill({
+      headers: tileHeaders,
+      contentType: "application/vnd.mapbox-vector-tile",
+      body: Buffer.alloc(0),
+    }),
+  );
   await page.goto("/maps/real-estate?property=a-102");
   await expect(
     page.getByRole("heading", { name: "122 QA ARBOR ST" }),
@@ -429,6 +449,13 @@ test("property workspace stays usable at phone width and passes automated access
   await expect(
     page.getByRole("searchbox", { name: "Address or property name" }),
   ).toBeVisible();
+  const attribution = page.locator(".re-map-wrap .maplibregl-ctrl-attrib");
+  const links = attribution.getByRole("link", { includeHidden: true });
+  await expect(links).toHaveCount(3);
+  if (!(await links.first().isVisible()))
+    await attribution.locator("summary").click();
+  await expect(links.first()).toBeVisible();
+  await expect(links.first()).toHaveCSS("text-decoration-line", "underline");
   const { violations } = await new AxeBuilder({ page })
     .include(".re-workspace")
     .analyze();
