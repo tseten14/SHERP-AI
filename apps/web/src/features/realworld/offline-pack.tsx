@@ -24,7 +24,14 @@ async function loadNetwork(signal: AbortSignal) {
   if (!response.ok)
     throw Error("Offline streets are unavailable on this server.");
   const manifest: Manifest = await response.json();
-  const cache = await caches.open(cacheName).catch(() => undefined);
+  // Privacy settings can throw while reading window.caches itself, before
+  // open() returns a promise. The verified laptop copy still works.
+  let cache: Cache | undefined;
+  try {
+    cache = await caches.open(cacheName);
+  } catch {
+    cache = undefined;
+  }
   const key = endpoint + "?revision=" + manifest.sha256;
   const saved = await cache?.match(key).catch(() => undefined);
   if (saved) {

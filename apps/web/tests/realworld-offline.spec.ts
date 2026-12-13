@@ -397,6 +397,14 @@ test("Ann Arbor Offline drives from saved data and repairs damaged caches", asyn
   verifyNetwork = false;
   await button("Online").click();
   await expect(button("Online")).toHaveAttribute("aria-pressed", "true");
+  // A browser can reject access synchronously even on a secure origin.
+  await page.evaluate(() => {
+    Object.defineProperty(window, "caches", {
+      get() {
+        throw new DOMException("Storage unavailable", "SecurityError");
+      },
+    });
+  });
   await button("Ann Arbor Offline").click();
   await expect(page).toHaveURL(/driving=offline/);
   verifyNetwork = true;
@@ -409,5 +417,7 @@ test("Ann Arbor Offline drives from saved data and repairs damaged caches", asyn
     "true",
     { timeout: 45000 },
   );
+  await expect(button("Calculate route")).toBeEnabled({ timeout: 45000 });
+  await expect(modes.getByRole("status")).toHaveCount(0);
   expect(blocked).toEqual([]);
 });
