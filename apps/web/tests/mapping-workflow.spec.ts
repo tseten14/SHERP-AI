@@ -67,6 +67,7 @@ test.describe("mapping services and review", () => {
     await ingestForm
       .getByLabel("Map ID", { exact: true })
       .fill(fixture.map.map_id);
+    await ingestForm.getByText("Source metadata", { exact: true }).click();
     await ingestForm
       .getByLabel("Source name")
       .fill(fixture.map.provenance.source);
@@ -88,6 +89,9 @@ test.describe("mapping services and review", () => {
         new URL(response.url()).pathname.endsWith("/confirm"),
     );
     await ingestForm.getByRole("button", { name: "Validate dataset" }).click();
+    await expect(
+      page.getByRole("button", { name: "Processing", exact: true }),
+    ).toHaveAttribute("aria-current", "step");
     await ingestForm
       .getByRole("button", { name: "Publish map version" })
       .click();
@@ -96,7 +100,17 @@ test.describe("mapping services and review", () => {
     const item = (await ingested.json()) as Ingestion;
     expect(item.status).toBe("completed");
     expect(item.version_id).toBeTruthy();
+    await expect(
+      page.getByRole("button", { name: "Results", exact: true }),
+    ).toHaveAttribute("aria-current", "step");
+    const saving = page.waitForEvent("download");
+    await ingestForm.getByRole("button", { name: "Download GeoJSON" }).click();
+    const file = await saving;
+    const downloaded = JSON.parse(await readFile((await file.path())!, "utf8"));
+    expect(downloaded.type).toBe("FeatureCollection");
+    expect(downloaded.features).toHaveLength(expectedCount);
 
+    await page.getByText("Published maps and history", { exact: true }).click();
     const preview = page.getByRole("region", { name: "Map version preview" });
     await preview
       .getByRole("combobox", { name: "Map", exact: true })

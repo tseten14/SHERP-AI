@@ -18,6 +18,132 @@
   --geodata-on-signal: hsl(var(--sherp-dark-surface));
 }
 
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--geodata-edge);
+  margin-block-end: 1rem;
+}
+
+.workspace .steps button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 3rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.steps button span {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace .steps button[aria-current="step"] {
+  border-bottom-color: var(--color-signal);
+  background: var(--geodata-selection);
+  color: var(--color-ink);
+}
+
+.pipeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 23rem);
+  align-items: start;
+  gap: clamp(0.8rem, 2vw, 1.5rem);
+}
+
+.stageMap,
+.stageActions {
+  min-width: 0;
+  border: 1px solid var(--geodata-edge);
+  border-radius: var(--radius-panel);
+  background: var(--color-raised);
+}
+
+.stageMap {
+  overflow: hidden;
+}
+
+.stageMapHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+}
+
+.stageMapHeading h2,
+.stageActions > h2 {
+  font-size: 1rem;
+  font-weight: 710;
+}
+
+.stageMapHeading span,
+.caption {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.stageMap :global(.mapping-map-frame) {
+  height: clamp(320px, 54vh, 650px);
+  border-radius: 0;
+}
+
+.caption {
+  padding: 0.65rem 1rem;
+}
+
+.stageActions {
+  padding: 1rem;
+}
+
+.stageActions > h2 {
+  margin-block-end: 0.85rem;
+}
+
+.stageActions .ingestForm[hidden],
+.stageActions .inputs[hidden] {
+  display: none;
+}
+
+.resultActions {
+  display: grid;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.libraryDetails {
+  margin-block-start: 1.1rem;
+  border-top: 1px solid var(--geodata-edge);
+}
+
+.libraryDetails > summary {
+  padding: 0.9rem 0;
+  width: fit-content;
+}
+
+.library {
+  display: grid;
+  gap: 0.9rem;
+}
+
+@media (max-width: 780px) {
+  .pipeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stageActions {
+    grid-row: 1;
+  }
+  .stageMap :global(.mapping-map-frame) {
+    height: 350px;
+  }
+}
+
 .heading,
 .headerActions,
 .toolbar,

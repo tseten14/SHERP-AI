@@ -13,7 +13,7 @@ import {
 import styles from "./geodata-workspace.module.css";
 
 import { QualityDetails } from "./geodata-records";
-import { mapFeatures, MapView } from "./map-view";
+import type { SourcePreview } from "./geodata-preview";
 
 export type Validation = {
   id: string;
@@ -27,27 +27,60 @@ export type Validation = {
   source_crs: string | null;
   provenance: Provenance;
 };
-type Review = Validation & { preview: Feature[]; rows: number[] };
+export type Review = Validation & { preview: Feature[]; rows: number[] };
+export type EtlStage = "input" | "processing" | "results";
 
 export function IngestForm({
   maps,
   refresh,
   completed,
+  stage,
+  setStage,
+  onSource,
+  onReview,
+  loading,
 }: {
   maps: MapRow[];
   refresh: () => void;
   completed: (result: Ingestion) => void;
+  stage: EtlStage;
+  setStage: (stage: EtlStage) => void;
+  onSource: (source?: SourcePreview) => void;
+  onReview: (review?: Review) => void;
+  loading: boolean;
 }) {
   const [purpose, setPurpose] = useState("map");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [review, setReview] = useState<Review>();
+  const [saved, setSaved] = useState(false);
   const reportTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (review) reportTitle.current?.focus();
   }, [review]);
   const [estimate, setEstimate] = useState<number>();
   const [source, setSource] = useState("");
+  const selected = useRef<{ name: string; text: string } | undefined>(
+    undefined,
+  );
+  function updatePreview(form: HTMLFormElement) {
+    const value = selected.current;
+    if (!value) return onSource();
+    const format = form.elements.namedItem("format") as HTMLSelectElement;
+    const crs = form.elements.namedItem("crs") as HTMLInputElement;
+    onSource({
+      ...value,
+      format: format.value,
+      crs: crs.value,
+    });
+  }
+  function edit() {
+    setReview(undefined);
+    setSaved(false);
+    onReview();
+    setError("");
+    setStage("input");
+  }
   async function confirmReview() {
     if (!review || pending || review.status !== "ready") return;
     setPending(true);
@@ -59,7 +92,7 @@ export function IngestForm({
         AbortSignal.timeout(40000),
       );
       completed(result);
-      setReview(undefined);
+      setSaved(true);
     } catch (reason) {
       refresh();
       setError(
@@ -98,6 +131,7 @@ export function IngestForm({
     }
     setError("");
     setPending(true);
+    setStage("processing");
     try {
       const current = maps.find((item) => item.map_id === get("map"));
       if (purpose === "update" && !current)
@@ -145,6 +179,7 @@ export function IngestForm({
         AbortSignal.timeout(40000),
       );
       setReview(result);
+      onReview(result);
       refresh();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Ingestion failed.");
@@ -157,10 +192,22 @@ export function IngestForm({
       className={`mapping-form ${styles.ingestForm}`}
       onSubmit={submit}
       aria-busy={pending}
+      hidden={stage === "results"}
+      onChange={(event) => {
+        if (
+          event.target instanceof HTMLElement &&
+          (event.target.getAttribute("name") === "format" ||
+            event.target.getAttribute("name") === "crs")
+        )
+          updatePreview(event.currentTarget);
+      }}
     >
-      <fieldset className={styles.inputs} disabled={pending || !!review}>
+      <fieldset
+        className={styles.inputs}
+        disabled={loading || pending || !!review}
+        hidden={stage !== "input"}
+      >
         <fieldset className={styles.formGroup}>
-          <legend>1 · Choose source</legend>
           <div className="mapping-fields">
             <label className={`mapping-wide ${styles.fileField}`}>
               Source file
@@ -168,14 +215,20 @@ export function IngestForm({
                 onChange={(event) => {
                   const file = event.target.files?.[0],
                     form = event.target.form;
-                  if (!file || !form) return;
+                  if (!form) return;
+                  selected.current = undefined;
+                  onSource();
                   setEstimate(undefined);
+                  setSource("");
+                  if (!file) return;
                   if (file.size <= 2000000) {
                     const input = event.target;
                     void file
                       .text()
                       .then((text) => {
                         if (input.files?.[0] !== file) return;
+                        selected.current = { name: file.name, text };
+                        updatePreview(form);
                         if (/\.csv$/i.test(file.name))
                           setEstimate(
                             Math.max(0, text.trim().split(/\r?\n/).length - 1),
@@ -189,17 +242,24 @@ export function IngestForm({
                         /* The service reports malformed input during validation. */
                       });
                   }
-                  setSource(
-                    file.name + " · " + file.size.toLocaleString() + " bytes",
-                  );
+                  setSource(file.size.toLocaleString() + " bytes");
                   const dataset = form.elements.namedItem(
                     "dataset",
                   ) as HTMLInputElement;
-                  if (!dataset.value)
-                    dataset.value = file.name
-                      .replace(/\.[^.]+$/, "")
-                      .replace(/[^a-zA-Z0-9_.-]/g, "-")
-                      .slice(0, 120);
+                  const filenameId = file.name
+                    .replace(/\.[^.]+$/, "")
+                    .replace(/[^a-zA-Z0-9_.-]/g, "-")
+                    .slice(0, 120);
+                  if (!dataset.value) dataset.value = filenameId;
+                  const destination = form.elements.namedItem(
+                    "map",
+                  ) as HTMLInputElement | null;
+                  if (purpose === "map" && destination && !destination.value)
+                    destination.value = filenameId;
+                  const provider = form.elements.namedItem(
+                    "source",
+                  ) as HTMLInputElement;
+                  if (!provider.value) provider.value = file.name.slice(0, 200);
                   (
                     form.elements.namedItem("format") as HTMLSelectElement
                   ).value = /\.csv$/i.test(file.name) ? "csv" : "geojson";
@@ -227,7 +287,7 @@ export function IngestForm({
           </div>
         </fieldset>
         <fieldset className={styles.formGroup}>
-          <legend>2 · Destination</legend>
+          <legend>Destination</legend>
           <div className="mapping-fields">
             <label>
               Dataset ID
@@ -276,8 +336,13 @@ export function IngestForm({
             )}
           </div>
         </fieldset>
-        <fieldset className={styles.formGroup}>
-          <legend>3 · Source metadata</legend>
+        <details
+          className={styles.advanced}
+          onInvalid={(event) => {
+            event.currentTarget.open = true;
+          }}
+        >
+          <summary>Source metadata</summary>
           <div className="mapping-fields">
             {" "}
             <label>
@@ -306,7 +371,7 @@ export function IngestForm({
               <input name="captured" placeholder="2025-06-01T12:00:00Z" />
             </label>
           </div>
-        </fieldset>
+        </details>
         <details
           className={styles.advanced}
           onInvalid={(event) => {
@@ -354,7 +419,7 @@ export function IngestForm({
           </div>
         </details>
       </fieldset>
-      {review && (
+      {stage === "processing" && review && (
         <section className={styles.review} aria-label="Validation report">
           <h4 ref={reportTitle} tabIndex={-1} role="status">
             {review.status === "ready"
@@ -377,16 +442,6 @@ export function IngestForm({
                 Preview of {review.preview.length} of{" "}
                 {review.quality.valid_count} valid features
               </p>
-              <MapView
-                label="Validation preview"
-                layers={[
-                  {
-                    id: "original",
-                    data: mapFeatures(review.preview),
-                    visible: true,
-                  },
-                ]}
-              />
               <details>
                 <summary>Preview rows</summary>
                 {review.preview.map((f, i) => (
@@ -400,15 +455,7 @@ export function IngestForm({
               </details>
             </>
           )}
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => {
-              setReview(undefined);
-              setError("");
-              refresh();
-            }}
-          >
+          <button type="button" disabled={pending} onClick={edit}>
             Edit import
           </button>
         </section>
@@ -425,18 +472,24 @@ export function IngestForm({
             : "Running validation and normalization in PySpark…"}
         </p>
       )}
-      {!review && (
-        <p className={styles.hint}>
-          Validation stores your source and shares the report with signed-in
-          readers. You choose when to publish or save.
-        </p>
-      )}
-      {!review ? (
-        <button type="submit" className="mapping-primary" disabled={pending}>
-          Validate dataset
-        </button>
+      {stage === "input" ? (
+        review ? (
+          <button type="button" onClick={edit}>
+            Edit input
+          </button>
+        ) : (
+          <button
+            type="submit"
+            className="mapping-primary"
+            disabled={loading || pending}
+          >
+            Validate dataset
+          </button>
+        )
       ) : (
-        review.status === "ready" && (
+        stage === "processing" &&
+        review?.status === "ready" &&
+        !saved && (
           <button
             type="button"
             onClick={confirmReview}
@@ -446,6 +499,16 @@ export function IngestForm({
             {review.map_id ? "Publish map version" : "Save observation"}
           </button>
         )
+      )}
+      {stage === "processing" && saved && (
+        <button type="button" onClick={() => setStage("results")}>
+          View results
+        </button>
+      )}
+      {stage === "processing" && !review && !pending && (
+        <button type="button" onClick={edit}>
+          Back to input
+        </button>
       )}
     </form>
   );

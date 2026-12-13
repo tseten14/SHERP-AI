@@ -15,6 +15,7 @@ const colors = {
   original: "#1484d8",
   observation: "#7928cf",
   changes: "#e18408",
+  processed: "#087c66",
 };
 const changeColors = {
   added: "#008261",
