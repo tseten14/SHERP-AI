@@ -84,6 +84,22 @@ function allowsAmbientTraffic(edge: Edge) {
   );
 }
 
+function junctionDegrees(edges: readonly Edge[], subset?: ReadonlySet<string>) {
+  const degrees = new Map<string, Set<string>>();
+  const addNeighbor = (node: string, neighbor: string) => {
+    if (subset && !subset.has(node)) return;
+    let neighbors = degrees.get(node);
+    if (!neighbors) degrees.set(node, (neighbors = new Set()));
+    neighbors.add(neighbor);
+  };
+  for (const edge of edges) {
+    if (!edge.drive || !allowsAmbientTraffic(edge)) continue;
+    addNeighbor(edge.from, edge.to);
+    addNeighbor(edge.to, edge.from);
+  }
+  return degrees;
+}
+
 type Agent = {
   clearance?: {
     x: number;
@@ -179,7 +195,11 @@ export class TrafficNetwork {
   private signature = "";
   private hour = 12;
   private junctions = new Set<string>();
-  private reservations = new Map<string, { id: number; until: number }>();
+  private shortJunctionApproaches = new Set<Edge>();
+  private reservations = new Map<
+    string,
+    { id: number; until: number; crossing?: XY }
+  >();
   private matchedRoads = 0;
   private readonly structures?: Physics;
   private playbackSpace?: Physics;
@@ -213,8 +233,14 @@ export class TrafficNetwork {
         affectedNodes.add(edge.from);
         affectedNodes.add(edge.to);
       }
-      if (affectedNodes.size)
+      if (affectedNodes.size) {
         joinLanes(this.edges, this.outgoing, allowsAmbientTraffic, affectedNodes);
+        const degrees = junctionDegrees(this.edges, affectedNodes);
+        this.junctions = new Set(this.junctions);
+        for (const node of affectedNodes)
+          if ((degrees.get(node)?.size ?? 0) < 3) this.junctions.delete(node);
+      }
+      this.indexShortJunctionApproaches();
       return;
     }
     this.sites = parkingSites(areas, roads, physics);
@@ -430,22 +456,25 @@ export class TrafficNetwork {
           }
       if (closest) this.goals.set(closest.from, obj.category);
     }
-    const degrees = new Map<string, Set<string>>();
-    for (const e of this.edges.filter((e) => e.drive)) {
-      for (const [a, b] of [
-        [e.from, e.to],
-        [e.to, e.from],
-      ]) {
-        if (!degrees.has(a)) degrees.set(a, new Set());
-        degrees.get(a)!.add(b);
-      }
-    }
-    for (const [node, neighbors] of degrees)
+    for (const [node, neighbors] of junctionDegrees(this.edges))
       if (neighbors.size >= 3) this.junctions.add(node);
+    this.indexShortJunctionApproaches();
     this.matchedRoads = new Set(
       this.edges.filter((e) => e.drive && e.aadt != null).map((e) => e.source),
     ).size;
     this.shuttlePath = this.planShuttle(signals);
+  }
+
+  private indexShortJunctionApproaches() {
+    for (const edge of this.edges)
+      if (
+        edge.drive &&
+        edge.length < 8 &&
+        this.junctions.has(edge.to) &&
+        !this.junctions.has(edge.from) &&
+        allowsAmbientTraffic(edge)
+      )
+        this.shortJunctionApproaches.add(edge);
   }
 
   layout(): TrafficLayout {
@@ -529,6 +558,7 @@ export class TrafficNetwork {
     this.density = density;
     this.limits = { cars: density * 14, walkers: density * 10, parked: 0 };
     this.actors.length = 0;
+    this.reservations.clear();
     const used = new Set<string>();
     if (density && this.shuttlePath.length) {
       const first = this.shuttlePath[0];
@@ -690,6 +720,8 @@ export class TrafficNetwork {
           Math.min(length, 2 * radius) *
           footDemand *
           (this.goals.has(e.to) ? 1.6 : 1);
+      // Seed on the feeder, where a new vehicle can still respect the setback.
+      if (this.shortJunctionApproaches.has(e)) continue;
       const slots = Math.max(
         1,
         Math.min(24, Math.floor(length / (e.drive ? 25 : 15))),
@@ -1405,8 +1437,24 @@ export class TrafficNetwork {
     const requests = this.junctions.size
       ? new Map<string, { actor: Agent; score: number }>()
       : undefined;
-    for (const [node, r] of this.reservations)
-      if (r.until <= this.elapsed) this.reservations.delete(node);
+    let actorsById: Map<number, Agent> | undefined;
+    for (const [node, reservation] of this.reservations) {
+      if (reservation.until > this.elapsed) continue;
+      if (reservation.crossing) {
+        actorsById ??= new Map(this.actors.map((actor) => [actor.id, actor]));
+        const owner = actorsById.get(reservation.id);
+        // Keep conflicting approaches out until the rear has cleared a lane's
+        // width beyond the junction, even when the owner queues at its exit.
+        if (owner && !owner.parked) {
+          const [x, z] = reservation.crossing;
+          if (
+            Math.hypot(owner.x - x, owner.z - z) < this.halfLength(owner) + 3.2
+          )
+            continue;
+        }
+      }
+      this.reservations.delete(node);
+    }
     for (const a of this.actors) {
       const e = a.edge;
       a.priorX = a.x;
@@ -1509,15 +1557,33 @@ export class TrafficNetwork {
         const red =
           e.signal && signalAspect(this.elapsed, e.dx, e.dz) !== "green";
         const stop = e.stop && actor.stopServed !== e;
+        const reservation = this.reservations.get(e.to);
+        const occupied = reservation?.crossing && reservation.id !== actor.id;
         const yielding =
           this.junctions.has(e.to) &&
           remaining <=
             Math.max(17, (actor.speed * actor.speed) / 7 + half + 4) &&
-          this.reservations.get(e.to)?.id !== actor.id;
-        if (stop || (remaining > half + 0.25 && (red || yielding))) {
+          reservation?.id !== actor.id;
+        if (stop || occupied || (remaining > half + 0.25 && (red || yielding))) {
           // Leave room for the tail of a vehicle turning across this approach.
           const setback = yielding && !stop ? 4 : 1;
           clearance = Math.min(clearance, remaining - half - setback);
+        }
+        const connector =
+          actor.planned?.from === e ? actor.planned.to : undefined;
+        if (
+          connector &&
+          this.shortJunctionApproaches.has(connector) &&
+          e.dx * connector.dx + e.dz * connector.dz > 0.9
+        ) {
+          // The stop buffer can extend beyond the last mapped segment. Queue
+          // on the feeder so a turning vehicle has room.
+          const nextReservation = this.reservations.get(connector.to);
+          if (nextReservation && nextReservation.id !== actor.id)
+            clearance = Math.min(
+              clearance,
+              remaining + connector.length - half - 4,
+            );
         }
       }
       if (
@@ -1776,11 +1842,6 @@ export class TrafficNetwork {
         actor.planned = undefined;
         actor.stopServed = undefined;
         actor.stopSeconds = 0;
-        if (this.reservations.get(e.to)?.id === actor.id)
-          this.reservations.set(e.to, {
-            id: actor.id,
-            until: this.elapsed + 1.3,
-          });
         if (!next) {
           actor.along = e.length;
           actor.speed = 0;
@@ -1923,6 +1984,13 @@ export class TrafficNetwork {
         actor.acceleration = 0;
         actor.parked = true;
         actor.endedAt = this.elapsed;
+      }
+      if (actor.edge !== priorEdge && !actor.parked) {
+        const reservation = this.reservations.get(priorEdge.to);
+        if (reservation?.id === actor.id) {
+          reservation.crossing = priorEdge.b;
+          reservation.until = this.elapsed + 1.3;
+        }
       }
     });
     if (this.signature && this.elapsed >= this.populationUpdate) {

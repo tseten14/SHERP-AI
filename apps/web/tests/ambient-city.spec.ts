@@ -613,3 +613,124 @@ test("a vehicle can yield backward without crossing the contact margin", () => {
   for (let step = 0; step < 360; step++) network.step(1 / 60);
   expect(truck.x).toBeGreaterThan(4);
 });
+
+test("cross traffic waits until the entering vehicle has cleared the junction", () => {
+  const network = new TrafficNetwork(
+    [
+      {
+        id: "east",
+        drive: true,
+        oneway: 1,
+        points: [[-80, 0], [0, 0], [80, 0]],
+      },
+      {
+        id: "south",
+        drive: true,
+        oneway: 1,
+        points: [[0, -80], [0, 0], [0, 80]],
+      },
+    ],
+    [],
+  );
+  network.setDensity(2);
+  const [leading, crossing, parked] = network.actors;
+  const east = network.edges.find((edge) => edge.a[0] === -80)!;
+  const eastExit = network.edges.find((edge) => edge.b[0] === 80)!;
+  const south = network.edges.find((edge) => edge.a[1] === -80)!;
+  const southExit = network.edges.find((edge) => edge.b[1] === 80)!;
+  Object.assign(leading, {
+    edge: east,
+    planned: { from: east, to: eastExit },
+    along: 78.9,
+    x: -1.1,
+    z: 0,
+    yaw: Math.PI / 2,
+    model: "sedan",
+    speed: 2,
+  });
+  Object.assign(crossing, {
+    edge: south,
+    planned: { from: south, to: southExit },
+    along: 73.6,
+    x: 0,
+    z: -6.4,
+    yaw: Math.PI,
+    model: "sedan",
+    speed: 0,
+  });
+  Object.assign(parked, {
+    edge: eastExit,
+    along: 8.8,
+    x: 8.8,
+    z: 0,
+    yaw: Math.PI / 2,
+    model: "sedan",
+    speed: 0,
+    parked: true,
+    stall: true,
+  });
+  network.actors.splice(0, network.actors.length, leading, crossing, parked);
+
+  for (let tick = 0; tick < 8 * 60; tick++) network.step(1 / 60);
+
+  expect(leading.edge).toBe(eastExit);
+  expect(leading.x).toBeGreaterThan(0);
+  expect(leading.x).toBeLessThan(4);
+  expect(crossing.z).toBeLessThan(-5.9);
+
+  network.actors.splice(2, 1);
+  for (let tick = 0; tick < 8 * 60; tick++) network.step(1 / 60);
+
+  expect(leading.x).toBeGreaterThan(10);
+  expect(crossing.edge).toBe(southExit);
+  expect(crossing.z).toBeGreaterThan(5);
+});
+
+test("a vehicle leaves turning room before a short junction approach", () => {
+  const network = new TrafficNetwork(
+    [
+      { drive: true, oneway: 1, points: [[-80, 0], [0, 0]] },
+      { drive: true, oneway: 1, points: [[80, 0], [4.3, 0], [0, 0]] },
+      { drive: true, oneway: 1, points: [[0, 0], [0, -60]] },
+      { drive: true, oneway: 1, points: [[0, 60], [0, 0]] },
+    ],
+    [],
+  );
+  network.setDensity(2);
+  const [turning, opposing] = network.actors;
+  const east = network.edges.find((edge) => edge.a[0] === -80)!;
+  const west = network.edges.find((edge) => edge.a[0] === 80)!;
+  const connector = network.edges.find((edge) => edge.a[0] === 4.3)!;
+  const north = network.edges.find((edge) => edge.b[1] === -60)!;
+  Object.assign(turning, {
+    edge: east,
+    planned: { from: east, to: north },
+    along: 75.7,
+    x: -4.3,
+    z: 0,
+    yaw: Math.PI / 2,
+    model: "pickup",
+    speed: 2.8,
+  });
+  Object.assign(opposing, {
+    edge: west,
+    planned: { from: west, to: connector },
+    along: 72,
+    x: 8,
+    z: 0,
+    yaw: -Math.PI / 2,
+    model: "sedan",
+    speed: 3.2,
+  });
+  network.actors.splice(0, network.actors.length, turning, opposing);
+
+  for (let tick = 0; tick < 8 * 60 && turning.z > -6; tick++) {
+    network.step(1 / 60);
+    expect(opposing.x).toBeGreaterThan(6);
+  }
+  expect(turning.z).toBeLessThanOrEqual(-6);
+
+  for (let tick = 0; tick < 8 * 60; tick++) network.step(1 / 60);
+  expect(opposing.edge).toBe(north);
+  expect(opposing.z).toBeLessThan(-5);
+});
