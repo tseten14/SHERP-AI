@@ -2,23 +2,31 @@ import Link from "next/link";
 import { InventoryPreview } from "@/components/inventory-preview";
 import { WorkspaceIndex } from "@/components/workspace-index";
 import { ProjectGallery } from "@/components/project-plates";
-import { companions } from "@/lib/companion-apps";
+import { analysisToolsEnabled, companions } from "@/lib/companion-apps";
 import { workspaceGroups } from "@/lib/workspace-directory";
 
 export default function Home() {
   return (
     <>
-      <div className="studio-index wrap">
-        <div className="studio-heading">
-          <h1>The spatial workbench.</h1>
-          <p>Inspect mapped streets, compare datasets and test routes in 3D.</p>
+      <section className="survey-index wrap" aria-labelledby="index-title">
+        <div className="survey-intro">
+          <p className="eyebrow">Geospatial engineering studio</p>
+          <h1 id="index-title">The spatial workbench.</h1>
+          <p>
+            {analysisToolsEnabled
+              ? "Explore street-level inventories, review satellite detections and simulate journeys through mapped environments."
+              : "Explore street-level inventories and simulate journeys through mapped environments."}
+          </p>
+          <a className="button primary" href="/map">
+            Open Explore Map <span aria-hidden="true">↗</span>
+          </a>
         </div>
-        <section className="workspace-directory" aria-labelledby="workspace-heading">
-          <h2 id="workspace-heading">Workspaces</h2>
-          <WorkspaceIndex groups={workspaceGroups(companions)} />
-        </section>
         <InventoryPreview />
-      </div>
+      </section>
+      <section className="workspace-directory wrap" aria-labelledby="workspace-heading">
+        <h2 id="workspace-heading">Workspaces</h2>
+        <WorkspaceIndex groups={workspaceGroups(companions)} />
+      </section>
       <section className="wrap section" aria-labelledby="work-title">
         <div className="section-head">
           <h2 id="work-title">Selected work</h2>

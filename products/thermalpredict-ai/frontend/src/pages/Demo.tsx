@@ -78,7 +78,7 @@ export default function Demo() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-12 pt-24 sm:px-6">
-      <header className="mb-4 border-b border-border pb-4">
+      <header className="mb-6 border-b border-border pb-5">
         <p className="mb-2 font-mono text-sm text-primary">
           ThermalGen Baseline
         </p>

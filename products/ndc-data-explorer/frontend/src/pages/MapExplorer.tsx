@@ -353,7 +353,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                                 )}
                                 style={{ background: sectorColor(s.sector), color: sectorColor(s.sector) }}
                               />
-                              <span className="flex-1 min-w-0 leading-tight text-foreground">{titleize(s.sector)}</span>
+                              <span className="flex-1 min-w-0 [overflow-wrap:anywhere] leading-tight text-foreground">{titleize(s.sector)}</span>
                               {pct != null && (
                                 <span className="tabular-nums text-muted-foreground shrink-0">{pct}%</span>
                               )}

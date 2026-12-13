@@ -30,9 +30,9 @@ const VenueCard = ({
     <button
       onClick={onClick}
       aria-pressed={isActive}
-      className={`w-full text-left px-3 py-2 border-b border-l-2 transition-colors duration-150 group ${
+      className={`w-full text-left p-4 rounded-lg border transition-all duration-300 motion-reduce:transition-none group ${
         isActive
-          ? "border-b-border border-l-primary bg-primary/5"
+          ? "border-primary/50 bg-primary/5 box-glow"
           : "border-border bg-card hover:border-primary/20 hover:bg-secondary/50"
       }`}
     >

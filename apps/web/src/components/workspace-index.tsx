@@ -100,9 +100,9 @@ export function WorkspaceIndex({ groups, active, onSelect }: {
           value={query} onChange={(event) => setQuery(event.target.value)} />
         <kbd aria-hidden="true">⌘ / Ctrl K</kbd>
       </label>
-      <div className="index-groups">
+      <div className={onSelect ? "index-groups" : "directory-links"}>
         {results.map(({ title, links }) => (
-          <div className="index-group" key={title}>
+          <div className={onSelect ? "index-group" : "directory-group"} key={title}>
             <Heading>{title}</Heading>
             {onSelect && !filtered && title === "Geography" && (
               // A full navigation restores the studio's content policy.

@@ -128,7 +128,7 @@ const VenuesPage = () => {
                 value={selectedVenueId} onChange={event => handleVenueSelect(event.target.value)}>
                 {MOCK_VENUES.map(venue => <option key={venue.id} value={venue.id}>{venue.name}</option>)}
               </select>
-              <div className="hidden max-h-[600px] overflow-y-auto pr-1 lg:block">
+              <div className="hidden max-h-[600px] space-y-2 overflow-y-auto pr-1 lg:block">
                 {MOCK_VENUES.map((venue) => (
                   <VenueCard
                     key={venue.id}

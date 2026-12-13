@@ -233,9 +233,4 @@
   margin-bottom: .9rem;
   border-radius: var(--radius-control);
 }
-.settings-contents a { display: block; padding-block: .25rem; text-decoration: none; }
-.settings-contents a:hover { text-decoration: underline; }
-.settings-guide-body h2:target { color: var(--ui-accent); }
-.settings-guide-body :is(code, pre) { font-family: var(--font-data); }
-.settings-guide-body tr:hover { background-color: var(--color-selection); }
-.settings-dl dt { text-transform: none; }
+.settings-guide-body h2:target { color: var(--color-signal); }

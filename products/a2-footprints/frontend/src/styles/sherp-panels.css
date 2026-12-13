@@ -486,14 +486,13 @@
 .sherp-workspace .map-wrap .api-banner {
   width: max-content;
   max-width: calc(100% - 24px);
-  border: 1px solid var(--color-line);
-  border-left: 3px solid var(--color-danger);
+  border: 1px solid #a32c3a;
   border-radius: var(--radius-control);
-  color: var(--color-ink);
-  background: var(--color-raised);
+  color: #5c1019;
+  background: #f4d4d8;
   padding: 6px 10px;
   line-height: 1.4;
-  box-shadow: none;
+  box-shadow: 0 12px 32px #18291a24;
   animation: none;
 }
 

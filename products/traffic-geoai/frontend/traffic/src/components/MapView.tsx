@@ -235,7 +235,7 @@ export function MapView({
   return (
     <div
       ref={mapRef}
-      className="w-full h-full min-h-[min(52vh,560px)] overflow-hidden"
+      className="w-full h-full min-h-[min(52vh,560px)] rounded-xl overflow-hidden"
     />
   );
 }

@@ -1,77 +1,32 @@
-/* The workspace passes its resolved theme values on load and theme changes.
-   The engine also runs directly, with these dark defaults. */
+/* Preserve the scene's own palette and controls in index.html.
+   Only extend the instrument layout for the additional controls. */
 :root {
-  --panel: var(--ui-raised, #1b2832);
-  --surface: var(--ui-surface, #101820);
-  --text: var(--ui-text, #f5f6f3);
-  --muted: var(--ui-muted, #c0cdd8);
-  --accent: var(--ui-accent, #72d9c5);
-  --line: var(--ui-line, #49606e);
-  --on-accent: var(--color-on-signal, #102824);
-  --type: var(--font-body, system-ui, sans-serif);
-  --numbers: var(--font-data, ui-monospace, monospace);
+  --numbers: "SFMono-Regular", Consolas, monospace;
 }
-body, html { background: var(--surface); font-family: var(--type); }
-button, input { font-family: var(--type) !important; }
-button { transition: background-color 140ms ease, color 140ms ease; }
 #full-view[hidden], #about:not([open]) { display: none; }
-#full-view, #explore-center, #online, #about-btn, #to-address, #to-globe,
-#globe-about, #rw-modes button, #labelmode button, .modes button, #globe-back, #walk.dim {
+#full-view, #explore-center {
   border: 1px solid var(--line);
   border-radius: 5px;
   color: var(--text);
   background: var(--panel);
-  font: 550 13px/1.2 var(--type);
+  font: 600 13px "Avenir Next", "Segoe UI", sans-serif;
   min-height: 34px;
   padding: 6px 10px;
   cursor: pointer;
-  box-shadow: none;
-  backdrop-filter: none;
 }
-#rw-modes, #labelmode, #globe-actions, #search, #results, #help, #conditions,
-#where, .panel, #fps, #drive-hint {
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: none;
-  border-radius: 5px;
-  backdrop-filter: none;
-}
-#rw-modes button, #labelmode button, .modes button { border-color: transparent; padding-inline: 9px; }
-#rw-modes button.on, #labelmode button.on, .modes button.on {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-:is(#topleft, #rw-modes, #labelmode, #about) button:not(.on):hover,
-#globe-about:hover, #explore-center:hover, #full-view:hover {
-  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
-  color: var(--text);
-}
-kbd { color: var(--muted); background: var(--surface); }
-#loading { background: var(--surface); }
-#loading .track { background: var(--line); }
 #retry-scene { width: auto; }
-#search { overflow: visible; }
-#search input, #profile input, #address input { color: var(--text); background: var(--surface); border-radius: 4px; }
-#search input::placeholder { color: var(--muted); }
+#search input { min-width: 0; }
 #results { overflow: auto; max-height: min(50vh, 380px); }
-#results button { color: var(--text); border-color: var(--line); }
-#results button:hover { background: var(--surface); }
 #results button:focus-visible { outline-offset: -3px; }
 #results:not(:empty):not(:has(button)) { padding: 10px; }
-#search-credit, #attrib {
-  color: var(--muted);
-  background: var(--panel);
-  text-shadow: none;
-  padding: 3px 6px;
-  border-radius: 3px;
-  width: fit-content;
-}
 #explore-center { margin-top: 5px; }
-#globe-actions { padding: 5px; gap: 5px; align-items: center; white-space: nowrap; }
-#globe-actions button { min-height: 36px; font-size: 13px; padding: 6px 12px; }
-#map-center { font: 12px var(--numbers); margin-inline: 8px; }
-#pin::before { background: #874808; }
+#globe-actions { align-items: center; white-space: nowrap; }
+#map-center {
+  background: var(--panel);
+  padding: 6px 10px;
+  border-radius: 5px;
+  font: 12px var(--numbers);
+}
 #full-view {
   position: absolute;
   top: 14px;
@@ -86,7 +41,6 @@ kbd { color: var(--muted); background: var(--surface); }
 #search-box { width: min(390px, calc(100vw - 162px)); }
 #flash { z-index: 15; }
 #topleft { gap: 4px; }
-.tag { border-radius: 4px; box-shadow: none; border: 1px solid #26343d66; }
 #online { max-width: 106px; }
 #online .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #labelmode { right: 55px; padding: 2px; gap: 2px; }
@@ -97,7 +51,6 @@ kbd { color: var(--muted); background: var(--surface); }
 #fps { font: 11px var(--numbers); }
 #help { bottom: 32px; }
 body:has(#card.show) #help { display: none; }
-#minimap { box-shadow: 0 0 0 2px var(--panel); }
 #about {
   width: 100%;
   height: 100%;
@@ -106,7 +59,7 @@ body:has(#card.show) #help { display: none; }
   box-sizing: border-box;
   border: none;
   color: var(--text);
-  backdrop-filter: none;
+  padding: 0;
 }
 #about::backdrop { background: transparent; }
 #about .panel, #profile .panel, #address .panel, #intro .panel {
@@ -115,16 +68,11 @@ body:has(#card.show) #help { display: none; }
   max-height: calc(100dvh - 40px);
   overflow: auto;
 }
-#intro { top: 100px; backdrop-filter: none; }
-#intro .panel { max-height: calc(100dvh - 116px); }
-.panel h1 { font-size: 21px; letter-spacing: -.02em; margin-bottom: 8px; }
-#about .modes { padding-block: 6px; border-top: 1px solid var(--line); margin: 0; }
-#about .modes button { font-size: 12px; padding-inline: 5px; }
+#about .modes { flex-wrap: wrap; }
 #about summary { cursor: pointer; padding-block: 10px; font-size: 13px; color: var(--accent); }
 #about details { margin-bottom: 7px; }
-#about-profile, #about-close { color: var(--text); background: var(--surface); border: 1px solid var(--line); }
-#about-profile { margin-top: 8px; }
-#about-close { background: var(--accent); color: var(--on-accent); }
+#intro { top: 100px; }
+#intro .panel { max-height: calc(100dvh - 116px); }
 @media (max-width: 1250px) {
   #where { top: 102px; left: 14px; transform: none; max-width: min(390px, calc(100vw - 65px)); }
   #nav { top: 144px; }
@@ -154,6 +102,7 @@ body:has(#card.show) #help { display: none; }
   #intro { top: 138px; }
   #intro .panel { max-height: calc(100dvh - 154px); }
   #drive-hint { max-width: calc(100vw - 48px); white-space: normal; flex-wrap: wrap; }
+  #globe-actions { gap: 5px; }
   #globe-actions button { padding-inline: 5px; font-size: 12px; }
   #minimap, body.touch #minimap { width: 100px; height: 100px; }
   body.touch #minimap { right: 7px; top: 95px; }
@@ -164,23 +113,6 @@ body:has(#card.show) #help { display: none; }
   body.touch:has(#nav:not(.hidden)) #card { display: none; }
   #attrib { max-width: 100%; box-sizing: border-box; font-size: 9px; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  #results:not(:empty), #about[open] .panel, #intro .panel, #address .panel {
-    animation: panel-in 140ms ease-out;
-  }
-  @keyframes panel-in { from { transform: translateY(4px); opacity: 0; } }
-}
-#globe-actions #walk:not(.dim), #globe-actions #drive-to {
-  color: var(--on-accent);
-  background: var(--accent);
-}
-#globe-actions #globe-back, #globe-actions #walk.dim {
-  color: var(--text);
-  background: var(--surface);
-}
-#globe-actions button:hover { border-color: var(--accent); }
-#globe-actions button:focus-visible { outline-offset: 1px; }
-#globe-actions button:active { transform: translateY(1px); }
 @media (max-width: 650px) {
   #labelmode button, #topleft button, #globe-about, #rw-modes button { font-size: 11.5px; }
   #labelmode button { padding-inline: 4px; }

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Navigation, Route, Map as MapIcon } from 'lucide-react';
+import { MapPin, Search, Navigation, Route, Map as MapIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -134,9 +134,20 @@ export function CoordinateInput({
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="card-elevated p-4 space-y-4"
+      className="card-elevated p-6 space-y-6"
     >
-      <h2 className="text-sm font-semibold">Analysis mode</h2>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="rounded-lg bg-primary/15 p-2.5">
+            <MapPin className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h2 className="font-semibold text-foreground">Analysis mode</h2>
+            <p className="text-sm text-muted-foreground">Radius or driving route</p>
+          </div>
+        </div>
+      </div>
+
       <div className="flex rounded-lg border border-border bg-muted/40 p-1">
         <button
           type="button"
@@ -162,11 +173,11 @@ export function CoordinateInput({
 
       {locationError && <p role="alert" className="text-sm text-destructive">{locationError}</p>}
       <form onSubmit={handleSubmit} className="space-y-4">
-        <fieldset disabled={isLoading} className="min-w-0 space-y-4">
+        <fieldset disabled={isLoading} className="min-w-0 space-y-5">
         
         {/* Origin Inputs */}
         <div className="space-y-3">
-          <Label className="text-sm font-semibold">
+          <Label className="text-xs text-muted-foreground uppercase font-semibold tracking-wider">
             {mode === 'route' ? 'Origin Point' : 'Center Point'}
           </Label>
           <div className="grid grid-cols-2 gap-3">
@@ -237,7 +248,7 @@ export function CoordinateInput({
               exit={{ opacity: 0, height: 0 }}
               className="space-y-3 pt-2"
             >
-              <Label className="text-sm font-semibold">
+              <Label className="text-xs text-muted-foreground uppercase font-semibold tracking-wider">
                 Destination Point
               </Label>
               <div className="grid grid-cols-2 gap-3">
@@ -305,7 +316,7 @@ export function CoordinateInput({
           <Button 
             type="submit" 
             disabled={isLoading}
-            className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-medium border-0 transition-colors mt-4"
+            className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-medium border-0 shadow-lg hover:shadow-primary/25 transition-all mt-4"
           >
             {isLoading ? (
               <>

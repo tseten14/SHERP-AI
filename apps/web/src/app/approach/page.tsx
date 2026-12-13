@@ -11,13 +11,13 @@ export default function ApproachPage() {
   return (
     <section className="page wrap">
       <p className="eyebrow">Approach</p>
-      <h1>From source data to review</h1>
+      <h1>Make the evidence inspectable.</h1>
       <p className="page-lede">
         Decide what the output needs to support before choosing a dataset, model
         or interface.
       </p>
       <div className="two-column">
-        <div className="method-list review-steps">
+        <div className="method-list">
           <section>
             <h2>Agree on the evidence</h2>
             <p>

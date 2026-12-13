@@ -276,7 +276,7 @@ export default function Index() {
             <motion.div
               className="card-elevated overflow-hidden"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <div className="flex items-center gap-3">
                   <div className="text-muted-foreground" aria-hidden="true">
                     {mapRouteMode ? (

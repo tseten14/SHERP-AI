@@ -11,9 +11,10 @@ export default function WorkPage() {
   return (
     <section className="page work-page wrap">
       <p className="eyebrow">Selected work</p>
-      <h1>Geospatial case studies</h1>
+      <h1>Maps, models and the evidence behind them.</h1>
       <p className="page-lede">
-        Compare data sources, methods and limitations across projects.
+        Read what each project set out to do, what the team could review and
+        where the evidence runs out.
       </p>
       <ProjectGallery heading="h2" />
     </section>

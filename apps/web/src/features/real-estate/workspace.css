@@ -1,12 +1,12 @@
 .re-workspace {
-  --re-paper: var(--ui-surface);
-  --re-white: var(--ui-raised);
-  --re-ink: var(--ui-text);
-  --re-muted: var(--ui-muted);
-  --re-line: var(--ui-line);
-  --re-accent: var(--ui-accent);
-  --re-soft: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-raised));
   position: relative;
+  --re-paper: #f6f7f2;
+  --re-white: #fff;
+  --re-ink: #162c28;
+  --re-muted: #435b53;
+  --re-line: #d4ded4;
+  --re-accent: #00675d;
+  --re-soft: #e2f0e9;
   min-width: 0;
   height: 100%;
   display: grid;
@@ -78,18 +78,18 @@
   outline-offset: 2px;
 }
 .re-workspace button.re-primary {
-  color: var(--color-on-signal);
-  background: var(--color-signal);
+  color: white;
+  background: var(--re-accent);
   border-color: var(--re-accent);
   font-weight: 650;
 }
 .re-workspace button.re-primary:hover {
-  background: color-mix(in srgb, var(--color-signal) 90%, var(--ui-text));
+  background: #00564e;
 }
 .re-workspace button[aria-pressed="true"] {
   background: var(--re-soft);
-  border-color: var(--re-accent);
-  color: var(--re-accent);
+  border-color: #88b7a9;
+  color: #005b51;
 }
 .re-sr {
   position: absolute;
@@ -110,15 +110,16 @@
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  padding: 9px 14px;
+  padding: 12px 16px;
 }
 .re-brand span,
 .re-eyebrow {
   display: block;
-  font-size: 0.73rem;
-  color: var(--re-muted);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 0.65rem;
+  color: var(--re-accent);
+  font-weight: 750;
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
   margin-bottom: 3px;
 }
 .re-search {
@@ -166,7 +167,7 @@
 }
 .re-layer-picker > summary:after {
   content: "▾";
-  font-size: 0.73rem;
+  font-size: 0.65rem;
 }
 .re-layer-sheet {
   position: absolute;
@@ -210,7 +211,7 @@
   position: relative;
 }
 .re-discovery {
-  flex: 0 0 clamp(304px, 25vw, 360px);
+  flex: 0 0 min(342px, 31vw);
   min-width: 235px;
   overflow: auto;
   display: flex;
@@ -313,14 +314,16 @@
 .re-record {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 33px;
-  margin: 0;
-  border-bottom: 1px solid var(--re-line);
-  background: transparent;
   content-visibility: auto;
   contain-intrinsic-block-size: auto 80px;
+  margin: 0 0 7px;
+  border: 1px solid var(--re-line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--re-white);
 }
 .re-record.is-selected {
-  background: var(--re-soft);
+  border-color: #57988a;
   box-shadow: inset 3px 0 var(--re-accent);
 }
 .re-workspace .re-open-record {
@@ -337,7 +340,7 @@
   background: var(--re-soft);
 }
 .re-open-record span {
-  font-size: 0.73rem;
+  font-size: 0.65rem;
   font-weight: 660;
   color: var(--re-accent);
   letter-spacing: 0.02em;
@@ -931,23 +934,5 @@
 @media (max-width: 740px) {
   .re-place {
     display: none;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .re-workspace :is(button, summary, select) {
-    transition:
-      border-color var(--ui-fast) ease,
-      background-color var(--ui-fast) ease;
-  }
-  .re-detail,
-  .re-layer-sheet,
-  .re-filter-form {
-    animation: re-enter var(--ui-fast) ease-out;
-  }
-}
-@keyframes re-enter {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
   }
 }

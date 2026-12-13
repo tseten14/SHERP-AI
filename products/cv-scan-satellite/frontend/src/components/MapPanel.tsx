@@ -384,7 +384,7 @@ const MapPanel = forwardRef<MapPanelHandle, MapPanelProps>(({
       {/* Header bar */}
       <div className="absolute top-0 left-0 right-0 z-[1000] flex flex-col gap-1.5 border-b border-border/80 bg-card/95 px-2 py-2 sm:px-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="hidden text-sm font-semibold text-foreground sm:block">
+          <span className="hidden font-mono text-[11px] font-semibold uppercase tracking-[0.26em] text-primary sm:block">
             {activeView === "streetview" && selectedPin
               ? "Street View"
               : activeView === "satellite"

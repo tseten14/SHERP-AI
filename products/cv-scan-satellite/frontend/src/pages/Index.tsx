@@ -413,7 +413,7 @@ const Index = () => {
                   alt="Uploaded image for analysis"
                   className="max-h-64 rounded-[var(--radius)] border border-border/70 bg-background/20 object-contain shadow-[0_14px_30px_-22px_rgba(0,0,0,0.75)]"
                 />
-                <p role="alert" className="text-sm text-destructive">{statusMessage}</p>
+                <p role="alert" className="font-mono text-sm text-destructive">{statusMessage}</p>
                 <div className="flex gap-3">
                   <button
                     type="button"

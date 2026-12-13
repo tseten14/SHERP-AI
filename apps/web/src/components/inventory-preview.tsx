@@ -20,12 +20,8 @@ export function InventoryPreview() {
   return (
     <figure className="inventory-plate">
       <div className="inventory-head">
-        <strong>Ann Arbor, Michigan</strong>
-        <div className="plate-controls">
-          <button disabled={zoom === 1} onClick={() => change(zoom - 0.5)} aria-label="Zoom out of inventory">−</button>
-          <button onClick={() => change(1)} aria-label={zoom * 100 + "% · Reset inventory view"}>{zoom * 100}%</button>
-          <button disabled={zoom === 2} onClick={() => change(zoom + 0.5)} aria-label="Zoom into inventory">+</button>
-        </div>
+        <strong>Ann Arbor</strong>
+        <span>Michigan, US</span>
       </div>
       <div className="plate-scroll" ref={view} tabIndex={zoom > 1 ? 0 : undefined}
         role="region" aria-label="Inventory preview">
@@ -37,10 +33,12 @@ export function InventoryPreview() {
         </div>
       </div>
       <figcaption>
-        <div>Streets and surveyed trees
-          <a href="/map-licenses/credits.html">© OpenStreetMap · City of Ann Arbor</a>
+        <div className="plate-controls">
+          <button disabled={zoom === 1} onClick={() => change(zoom - 0.5)} aria-label="Zoom out of inventory">−</button>
+          <button onClick={() => change(1)} aria-label={zoom * 100 + "% · Reset inventory view"}>{zoom * 100}%</button>
+          <button disabled={zoom === 2} onClick={() => change(zoom + 0.5)} aria-label="Zoom into inventory">+</button>
         </div>
-        <a className="plate-launch" href="/map">Open Explore Map <span aria-hidden="true">↗</span></a>
+        <a href="/map-licenses/credits.html">© OpenStreetMap · City of Ann Arbor</a>
       </figcaption>
     </figure>
   );

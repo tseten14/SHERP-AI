@@ -11,6 +11,7 @@
     var(--color-surface)
   );
   --geodata-edge: color-mix(in srgb, var(--color-ink) 16%, var(--color-raised));
+  padding: clamp(1rem, 2.15vw, 1.9rem) max(1rem, calc((100% - 1480px) / 2));
 }
 
 :global(html.dark) .workspace {
@@ -29,8 +30,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  min-height: 2.75rem;
-  padding-inline: 0.25rem;
+  min-height: 3rem;
   border: 0;
   border-bottom: 3px solid transparent;
   border-radius: 0;
@@ -64,14 +64,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 23rem);
   align-items: start;
-  gap: 0.85rem;
+  gap: clamp(0.8rem, 2vw, 1.5rem);
 }
 
 .stageMap,
 .stageActions {
   min-width: 0;
   border: 1px solid var(--geodata-edge);
-  border-radius: 5px;
+  border-radius: var(--radius-panel);
   background: var(--color-raised);
 }
 
