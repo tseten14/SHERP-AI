@@ -41,6 +41,7 @@ export function MapView({
   destination,
   poiDisplayMode = 'heatmap',
 }: MapViewProps) {
+  const initialCenter = useRef(center);
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const clickRef = useRef(onMapClick);
@@ -58,7 +59,7 @@ export function MapView({
     if (!mapRef.current || mapInstanceRef.current) return;
 
     const map = L.map(mapRef.current, {
-      center: center,
+      center: initialCenter.current,
       zoom: 11,
       zoomControl: true,
       maxZoom: 20,

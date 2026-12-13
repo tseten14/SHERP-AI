@@ -161,9 +161,10 @@ export default function Index() {
         variant: 'destructive',
       });
     } finally {
-      if (requestId !== analysisRequestIdRef.current) return;
-      setIsLoading(false);
-      setPendingRouteDest(null);
+      if (requestId === analysisRequestIdRef.current) {
+        setIsLoading(false);
+        setPendingRouteDest(null);
+      }
     }
   }, [toast]);
 
