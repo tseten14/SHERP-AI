@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GATE_COOKIE, gateTokenValid, safeNextPath } from "@/lib/site-gate.mjs";
 import { registrationOpen } from "@/lib/accounts.mjs";
+import { AccountUnavailable } from "@/components/account-unavailable";
 import { AccountLayout } from "@/components/account-layout";
 import { SignInForm } from "@/components/sign-in-form";
 import { pageMetadata } from "@/lib/site";
@@ -21,6 +22,10 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const next = safeNextPath(params.next);
+  if (!process.env.SHERPAI_GATE_SECRET)
+    return (
+      <AccountUnavailable retry={"/login?next=" + encodeURIComponent(next)} />
+    );
   if (await gateTokenValid((await cookies()).get(GATE_COOKIE)?.value))
     redirect(next);
 
