@@ -9,13 +9,13 @@
   --border: var(--color-line);
   --text: var(--color-ink);
   --muted: var(--color-muted);
-  --primary: var(--color-signal);
-  --primary-dim: hsl(var(--sherp-accent) / 0.15);
+  --primary: var(--ui-blue);
+  --primary-dim: var(--ui-selected);
   --danger: var(--color-danger);
   --warning: var(--color-warning);
-  --radius: var(--radius-control);
+  --radius: var(--radius-panel);
   --radius-sm: var(--radius-control);
-  --shadow: none;
+  --shadow: var(--ui-panel-shadow);
 }
 
 * {
@@ -115,8 +115,8 @@ a:hover {
 }
 
 .btn-primary {
-  background: var(--primary);
-  color: var(--color-raised);
+  background: var(--ui-fill);
+  color: white;
 }
 
 .btn-primary:hover {

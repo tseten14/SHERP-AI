@@ -1,19 +1,20 @@
 .re-workspace {
   position: relative;
-  --re-paper: #f6f7f2;
-  --re-white: #fff;
-  --re-ink: #162c28;
-  --re-muted: #435b53;
-  --re-line: #d4ded4;
-  --re-accent: #00675d;
-  --re-soft: #e2f0e9;
+  --re-paper: var(--ui-surface);
+  --re-white: var(--ui-raised);
+  --re-ink: var(--ui-text);
+  --re-muted: var(--ui-muted);
+  --re-line: var(--ui-edge);
+  --re-accent: var(--ui-blue);
+  --re-soft: var(--ui-selected);
   min-width: 0;
   height: 100%;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   color: var(--re-ink);
   background: var(--re-paper);
-  font: 14px/1.45 var(--font-sans, system-ui, sans-serif);
+  font: 400 14px/1.42 var(--font-body);
+  font-variant-numeric: tabular-nums;
 }
 .re-workspace *,
 .re-workspace *::before,
@@ -29,8 +30,8 @@
 }
 .re-workspace h1 {
   font-size: clamp(1rem, 2vw, 1.36rem);
-  font-weight: 685;
-  letter-spacing: -0.034em;
+  font-weight: 700;
+  letter-spacing: -.045em;
   line-height: 1.1;
 }
 .re-workspace h2 {
@@ -61,10 +62,11 @@
 .re-workspace textarea {
   border: 1px solid var(--re-line);
   background: var(--re-white);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   padding: 6px 9px;
   min-height: 34px;
 }
+.re-workspace input::placeholder { color: var(--re-muted); opacity: 1; }
 .re-workspace button:hover,
 .re-workspace summary:hover {
   background: var(--re-soft);
@@ -79,17 +81,17 @@
 }
 .re-workspace button.re-primary {
   color: white;
-  background: var(--re-accent);
-  border-color: var(--re-accent);
+  background: var(--ui-fill);
+  border-color: transparent;
   font-weight: 650;
 }
 .re-workspace button.re-primary:hover {
-  background: #00564e;
+  background: var(--ui-fill-hover);
 }
 .re-workspace button[aria-pressed="true"] {
   background: var(--re-soft);
-  border-color: #88b7a9;
-  color: #005b51;
+  border-color: var(--re-accent);
+  color: var(--re-accent);
 }
 .re-sr {
   position: absolute;
@@ -118,8 +120,7 @@
   font-size: 0.65rem;
   color: var(--re-accent);
   font-weight: 750;
-  letter-spacing: 0.115em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   margin-bottom: 3px;
 }
 .re-search {
@@ -133,9 +134,13 @@
   border-bottom-right-radius: 0 !important;
 }
 .re-search button {
-  border-radius: 0 5px 5px 0;
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  color: var(--re-accent);
+  background: var(--re-soft);
   border-left: 0;
-  font-weight: 650;
 }
 .re-toolbar-tools,
 .re-chip-row,
@@ -156,7 +161,7 @@
 }
 .re-layer-picker > summary {
   border: 1px solid var(--re-line);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   list-style: none;
   min-height: 34px;
   padding: 6px 10px;
@@ -165,10 +170,15 @@
   gap: 0.45rem;
   font-weight: 640;
 }
-.re-layer-picker > summary:after {
-  content: "▾";
-  font-size: 0.65rem;
+.re-layer-picker > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid var(--re-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
 }
+.re-layer-picker[open] > summary::after { transform: rotate(225deg); }
 .re-layer-sheet {
   position: absolute;
   right: 0;
@@ -179,9 +189,9 @@
   padding: 14px;
   background: var(--re-white);
   border: 1px solid var(--re-line);
-  box-shadow: 0 8px 18px #1d392618;
+  box-shadow: var(--ui-shadow);
   white-space: normal;
-  border-radius: 7px;
+  border-radius: var(--radius-panel);
 }
 .re-layer-sheet h2 {
   margin-bottom: 8px;
@@ -277,7 +287,7 @@
 .re-filters summary {
   border: 1px solid var(--re-line);
   background: var(--re-white);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   padding: 6px;
   font-size: 0.76rem;
   min-height: 34px;
@@ -295,7 +305,7 @@
   background: var(--re-white);
   border: 1px solid var(--re-line);
   box-shadow: 0 8px 18px #1d392620;
-  border-radius: 7px;
+  border-radius: var(--radius-panel);
 }
 .re-filter-form input {
   width: 100%;
@@ -318,12 +328,12 @@
   contain-intrinsic-block-size: auto 80px;
   margin: 0 0 7px;
   border: 1px solid var(--re-line);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   overflow: hidden;
   background: var(--re-white);
 }
 .re-record.is-selected {
-  border-color: #57988a;
+  border-color: var(--re-accent);
   box-shadow: inset 3px 0 var(--re-accent);
 }
 .re-workspace .re-open-record {
@@ -404,8 +414,10 @@
 .re-modes {
   gap: 0;
   flex-wrap: nowrap;
+  background: var(--re-white);
+  box-shadow: var(--ui-shadow);
   border: 1px solid var(--re-line);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   overflow: hidden;
 }
 .re-workspace .re-modes button {
@@ -416,6 +428,10 @@
   padding: 5px 10px;
   font-size: 0.77rem;
   font-weight: 650;
+}
+.re-workspace .re-modes button[aria-pressed="true"] {
+  background: var(--ui-fill);
+  color: white;
 }
 .re-workspace .re-modes button:last-child {
   border-right: 0;
@@ -454,7 +470,7 @@
   border: 1px solid var(--re-line);
   box-shadow: 0 4px 14px #17353224;
   padding: 6px 9px;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   max-width: 175px;
   display: grid;
   gap: 2px;
@@ -591,7 +607,7 @@
   max-width: 100%;
   height: auto;
   display: block;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
 }
 .re-media figcaption {
   font-size: 0.73rem;
@@ -603,7 +619,7 @@
   position: relative;
   background: #192429;
   color: #fff;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   overflow: hidden;
   touch-action: none;
   margin-top: 7px;
@@ -820,7 +836,7 @@
   margin: 8px 0;
   display: grid;
   border: 1px solid var(--re-line);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   overflow: hidden;
 }
 .re-footprint-preview canvas {
@@ -845,7 +861,7 @@
   margin: 0;
   background: var(--re-white);
   border: 1px solid var(--re-line);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
   font-size: 0.7rem;
   z-index: 1;
 }
@@ -857,7 +873,7 @@
 .re-price-legend i {
   width: 24px;
   height: 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: linear-gradient(90deg, #689abe, #552368);
 }
 .re-history-chart {
@@ -895,16 +911,25 @@
   background: var(--re-white);
   border: 1px solid var(--re-line);
   border-inline-start: 3px solid var(--re-accent);
-  border-radius: 5px;
+  border-radius: var(--radius-control);
+}
+.re-workspace :is(input:not([type="checkbox"]), select, textarea) {
+  background: color-mix(in srgb, var(--ui-text) 7.5%, var(--re-white));
 }
 .re-workspace :is(input, select, textarea) {
-  border-color: var(--color-control-line);
+  border-color: var(--re-line);
   accent-color: var(--re-accent);
 }
 .re-tabs button:focus-visible,
 .re-modes button:focus-visible,
 .re-record button:focus-visible {
   outline-offset: -3px;
+}
+.re-map-wrap .maplibregl-ctrl-group {
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  box-shadow: var(--ui-shadow);
+  color-scheme: light;
 }
 .re-map-wrap .maplibregl-ctrl-group button {
   min-height: 29px;

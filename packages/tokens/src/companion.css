@@ -9,8 +9,8 @@
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: var(--sherp-signal);
-  --primary-foreground: var(--sherp-raised);
+  --primary: var(--sherp-blue);
+  --primary-foreground: 0 0% 100%;
   --secondary: 212 16% 92%;
   --secondary-foreground: var(--foreground);
   --muted: var(--secondary);
@@ -19,16 +19,16 @@
   --accent-foreground: 216 41% 13%;
   --border: var(--sherp-line);
   --input: 215 15% 51%;
-  --ring: var(--sherp-signal);
+  --ring: var(--sherp-blue);
   --radius: var(--radius-control);
   --sidebar-background: var(--sherp-chart);
   --sidebar-foreground: var(--sherp-dark-ink);
-  --sidebar-primary: var(--sherp-accent);
-  --sidebar-primary-foreground: var(--sherp-ink);
+  --sidebar-primary: 213 100% 76%;
+  --sidebar-primary-foreground: 216 41% 13%;
   --sidebar-accent: var(--sherp-dark-subtle);
   --sidebar-accent-foreground: var(--sidebar-foreground);
   --sidebar-border: var(--sherp-dark-line);
-  --sidebar-ring: var(--sherp-accent);
+  --sidebar-ring: var(--sidebar-primary);
 }
 
 :root.dark {
@@ -36,13 +36,13 @@
   --background: var(--sherp-dark-surface);
   --foreground: var(--sherp-dark-ink);
   --card: var(--sherp-dark-raised);
-  --primary: var(--sherp-accent);
+  --primary: 213 100% 76%;
   --primary-foreground: 216 41% 13%;
   --secondary: var(--sherp-dark-subtle);
   --muted-foreground: var(--sherp-dark-muted);
   --border: var(--sherp-dark-line);
   --input: 215 17% 61%;
-  --ring: var(--sherp-accent);
+  --ring: var(--primary);
   --color-focus: var(--color-accent);
 }
 
@@ -52,7 +52,16 @@
 }
 
 body {
+  font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
+}
+:where(h1, h2, h3) {
+  font-family: var(--font-display);
+  letter-spacing: -.035em;
+}
+:where([role="dialog"], [role="menu"], [role="listbox"]) {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--ui-popover);
 }
 
 @media (prefers-reduced-motion: reduce) {

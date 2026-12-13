@@ -22,6 +22,7 @@ import { unmappedRouteStart } from "./route-coverage";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { StudioIcon } from "@/components/studio-icon";
 import { useWorkspaceGeography, useWorkspacePath } from "@/components/workspace/context";
 import { Explorer, type Snapshot } from "./explorer";
 import {
@@ -1355,7 +1356,10 @@ function SimulationDesk({
           inert={!world || fatal}
         >
           <div className="rw-plan-heading">
-            <h2>Route planner</h2>
+            <h2 className="studio-heading">
+              <StudioIcon name="route" tone="blue" />
+              Route planner
+            </h2>
             <button
               type="button"
               onClick={reverseTrip}
@@ -1564,7 +1568,10 @@ function SimulationDesk({
           className="rw-card rw-settings"
           onToggle={(e) => setGraphicsPanelOpen(e.currentTarget.open)}
         >
-          <summary>Layers &amp; graphics</summary>
+          <summary className="studio-heading">
+            <StudioIcon name="layers" tone="mint" />
+            Layers &amp; graphics
+          </summary>
           {graphicsPanelOpen && (
             <div>
               {Object.entries(layers).map(([key, enabled]) => (

@@ -11,6 +11,7 @@ import { estatePath } from "@/features/real-estate/model";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ThemeToggle } from "../theme-toggle";
+import { StudioIcon } from "../studio-icon";
 import { WorkspaceSwitcher } from "../workspace-switcher";
 import { CompanionPane } from "./companion-pane";
 import {
@@ -96,7 +97,7 @@ export function WorkspaceShell({
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/" className="sherp-brand" aria-label="SherpAI home">
               <span className="sherp-mark" aria-hidden="true" />
-              SherpAI
+              <span className="instrument-wordmark">SherpAI</span>
             </a>
             <WorkspaceSwitcher active={activePath} companions={companions} />
             {current ? (
@@ -113,8 +114,14 @@ export function WorkspaceShell({
               </span>
             )}
             <div className="instrument-header-actions">
-              <Link href="/settings" className="instrument-settings">
-                Settings
+              <Link
+                href="/settings"
+                className="instrument-settings"
+                aria-label="Settings"
+                title="Settings"
+              >
+                <StudioIcon name="settings" />
+                <span>Settings</span>
               </Link>
               <ThemeToggle />
             </div>

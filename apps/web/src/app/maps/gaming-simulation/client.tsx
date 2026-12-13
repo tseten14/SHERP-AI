@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { useWorkspaceGeography, useWorkspacePath } from "@/components/workspace/context";
 
 const tokens = [
+  "--ui-fill", "--ui-fill-hover", "--radius-panel", "--radius-control",
   "--ui-surface", "--ui-raised", "--ui-text", "--ui-muted", "--ui-line",
   "--ui-accent", "--ui-action", "--color-on-signal", "--font-body", "--font-data",
 ];

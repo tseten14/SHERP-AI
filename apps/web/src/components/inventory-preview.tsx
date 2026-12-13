@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { StudioIcon } from "./studio-icon";
 import { useRef, useState } from "react";
 
 /** Keep the front page lightweight. Pan the actual survey plate using native scrolling. */
@@ -20,7 +21,7 @@ export function InventoryPreview() {
   return (
     <figure className="inventory-plate">
       <div className="inventory-head">
-        <strong>Ann Arbor</strong>
+        <strong><StudioIcon name="map" />Ann Arbor</strong>
         <span>Michigan, US</span>
       </div>
       <div className="plate-scroll" ref={view} tabIndex={zoom > 1 ? 0 : undefined}

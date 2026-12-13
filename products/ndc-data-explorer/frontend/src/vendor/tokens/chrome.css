@@ -21,6 +21,7 @@
   height: 1.85rem;
   place-items: center;
   background: var(--color-chart);
+  border-radius: 7px;
 }
 
 .sherp-mark::before {
@@ -55,8 +56,8 @@
 }
 
 :where(.sherp-bar) .sherp-nav-link[aria-current="page"] {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--ui-fill);
+  color: white;
 }
 
 .sherp-bar :focus-visible {
@@ -107,19 +108,19 @@
   background: var(--color-raised);
   border: 1px solid var(--color-line);
   color: var(--color-ink);
-  box-shadow: 0 4px 12px #162c2a20;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--ui-popover);
 }
 .workspace-switcher nav p {
   margin: 0.3rem 0.45rem;
-  font: 0.71rem/1.4 var(--font-data);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font: 600 0.81rem/1.4 var(--font-body);
+  letter-spacing: -0.01em;
   color: var(--color-muted);
 }
 .workspace-switcher-beta {
   margin-inline-start: 0.4rem;
   color: #6438a0;
-  font: 700 0.71rem/1.4 var(--font-data);
+  font: 650 0.71rem/1.4 var(--font-body);
 }
 html.dark .workspace-switcher-beta {
   color: #cba7ff;
@@ -133,12 +134,12 @@ html.dark .workspace-switcher-beta {
   border: 0;
   color: var(--color-ink);
   background: transparent;
-  font: 550 0.86rem/1.3 var(--font-body);
+  font: 600 0.875rem/1.3 var(--font-body);
   text-decoration: none;
 }
 .workspace-switcher.workspace-switcher
   nav
   a:is(:hover, :focus-visible, [aria-current="page"]) {
-  background: var(--color-surface);
-  color: var(--color-signal);
+  background: var(--ui-selected);
+  color: var(--ui-blue);
 }

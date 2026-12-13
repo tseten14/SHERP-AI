@@ -32,10 +32,21 @@
   --color-on-signal: #ffffff;
   --color-on-accent: #142030;
   --color-selection: hsl(174 31% 91%);
-  --radius-control: 5px;
-  --radius-panel: 7px;
-  --font-display: "Avenir Next", "Segoe UI", sans-serif;
-  --font-body: "Avenir Next", "Segoe UI", sans-serif;
+  --radius-control: 10px;
+  --radius-panel: 17px;
+  --sherp-blue: 213 85% 43%;
+  --ui-blue: #1164cb;
+  --ui-violet: #8050c8;
+  --ui-fill: #1164cb;
+  --ui-fill-hover: #0a54b0;
+  --ui-edge: hsl(var(--sherp-ink) / 0.11);
+  --ui-field: hsl(var(--sherp-ink) / 0.075);
+  --ui-glass: hsl(var(--sherp-raised) / 0.91);
+  --ui-selected: color-mix(in srgb, var(--ui-blue) 12%, var(--color-raised));
+  --ui-shadow: 0 2px 5px #10274516, 0 7px 26px #1027451c;
+  --ui-panel-shadow: 0 1px 3px #1027450a, 0 4px 16px #10274509;
+  --font-display: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --font-body: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
   --font-data: "SFMono-Regular", Consolas, monospace;
   --space-4: 0.25rem;
   --space-8: 0.5rem;
@@ -65,6 +76,9 @@ html.dark {
   --color-danger: #e07a74;
   --color-warning: #e0b15a;
   --color-focus: #e0b15a;
+  --ui-blue: #83bbff;
+  --ui-violet: #bd9bff;
+  --ui-panel-shadow: 0 2px 12px #050b151f;
 }
 
 /* Semantic roles stay in sync with embedded products consuming the HSL channels. */
@@ -79,7 +93,7 @@ html.dark {
   --ui-fast: var(--motion-feedback);
   --ui-ease: cubic-bezier(.22,.75,.25,1);
   --ui-panel: 190ms;
-  --ui-popover: 0 8px 26px #071f2a24, 0 2px 4px #071f2a0d;
+  --ui-popover: var(--ui-shadow);
   --ui-row: 2.5rem;
 }
 html.dark {

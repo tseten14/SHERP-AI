@@ -18,8 +18,10 @@
 }
 
 .settings-card {
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--ui-edge);
+  box-shadow: var(--ui-panel-shadow);
+  border-radius: var(--radius-panel);
+  min-width: 0;
   background: var(--color-raised);
   padding: 1.25rem 1.35rem;
 }
@@ -43,14 +45,15 @@
 
 .settings-dl {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 0.85rem;
+  border-top: 1px solid var(--ui-edge);
+  padding-top: 1rem;
   margin: 0;
 }
 
 .settings-dl dt {
-  font: 600 0.72rem/1.4 var(--font-data);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 .82rem/1.4 var(--font-body);
   color: var(--color-muted);
 }
 
@@ -181,8 +184,15 @@
 }
 
 .settings-contents a {
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
+  display: block;
+  font-weight: 600;
+  color: var(--ui-text);
+  text-decoration: none;
+  padding-block: .45rem;
+  border-bottom: 1px solid var(--ui-edge);
+}
+.settings-contents a:hover {
+  color: var(--ui-blue);
 }
 
 .settings-guide-body {
@@ -212,12 +222,8 @@
 }
 
 .settings-grid { gap: clamp(0.8rem, 2vw, 1.4rem); }
-.settings-card {
-  border: 0;
-  border-top: 1px solid var(--color-control-line);
-  border-radius: 0;
-}
-.settings-card h2 { font-weight: 650; }
+.settings-card h2 { font-weight: 700; }
+.settings-dl button { min-height: 36px; font-size: .9rem; }
 .settings-dl dd { overflow-wrap: anywhere; }
 .settings-contents {
   max-height: min(32rem, 64dvh);
@@ -227,10 +233,10 @@
 .settings-contents input {
   width: 100%;
   color: var(--ui-text);
-  background: var(--ui-surface);
-  border: 1px solid var(--color-control-line);
+  background: var(--ui-field);
+  border: 1px solid var(--ui-edge);
   padding: .45rem .55rem;
   margin-bottom: .9rem;
   border-radius: var(--radius-control);
 }
-.settings-guide-body h2:target { color: var(--color-signal); }
+.settings-guide-body h2:target { color: var(--ui-blue); }

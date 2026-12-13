@@ -7,8 +7,11 @@ import type { Feature, Proposal } from "./data";
 export const MapView = dynamic(() => import("./feature-map"), {
   ssr: false,
   loading: () => (
-    <div className="mapping-map-frame mapping-map-loading" role="status">
-      Opening map…
+    <div className="mapping-map-frame mapping-map-loading">
+      <label>
+        Opening map…
+        <progress />
+      </label>
     </div>
   ),
 });

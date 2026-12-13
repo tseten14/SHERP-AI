@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { StudioIcon } from "./studio-icon";
 import { ThemeToggle } from "./theme-toggle";
 
 function Wordmark() {
@@ -28,7 +29,7 @@ export function SiteHeader() {
                 className="header-settings"
                 aria-current={path === "/settings" ? "page" : undefined}
               >
-                Settings
+                <StudioIcon name="settings" tone="blue" />Settings
               </Link>
               <form action="/api/logout" method="post">
                 <button className="sign-out" type="submit">

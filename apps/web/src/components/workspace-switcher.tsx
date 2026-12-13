@@ -14,6 +14,27 @@ export function WorkspaceSwitcher({
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
+    // The native menu works before hydration. A link followed that early
+    // loads a new document, so Next's onNavigate cannot restore focus.
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      PerformanceNavigationTiming | undefined;
+    if (
+      document.referrer &&
+      navigation?.type === "navigate" &&
+      document.activeElement === document.body &&
+      !location.hash
+    ) {
+      const from = new URL(document.referrer);
+      const switched =
+        from.origin === location.origin &&
+        from.pathname !== "/" &&
+        from.pathname !== location.pathname &&
+        Array.from(menu.current?.querySelectorAll("nav a") ?? []).some(
+          (link) => link.getAttribute("href") === from.pathname,
+        );
+      if (switched)
+        menu.current?.querySelector("summary")?.focus({ preventScroll: true });
+    }
     const closeOutside = (event: PointerEvent) => {
       if (menu.current && !menu.current.contains(event.target as Node))
         menu.current.open = false;

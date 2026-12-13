@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { StudioIcon } from "@/components/studio-icon";
 import {
   useCallback,
   useEffect,
@@ -684,7 +685,10 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
           aria-label="Before and after map"
         >
           <div className="mapping-card-heading">
-            <h3>Before and after</h3>
+            <h3 className="studio-heading">
+              <StudioIcon name="compare" tone="violet" />
+              Before and after
+            </h3>
             <button
               type="button"
               disabled={!inputsFocus}
@@ -791,7 +795,10 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
           aria-busy={maps.loading || observations.loading}
         >
           <div className="mapping-card-heading">
-            <h3>Compare inputs</h3>
+            <h3 className="studio-heading">
+              <StudioIcon name="layers" tone="mint" />
+              Compare inputs
+            </h3>
           </div>
           <form className="mapping-form" onSubmit={predict}>
             <div className="mapping-fields mapping-fields-one">
@@ -930,7 +937,10 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
           aria-label="Change proposals"
         >
           <div className="mapping-card-heading">
-            <h3>Change proposals</h3>
+            <h3 className="studio-heading">
+              <StudioIcon name="footprints" tone="blue" />
+              Change proposals
+            </h3>
             <label className={styles.filter}>
               State{" "}
               <select
@@ -1034,7 +1044,10 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
           aria-label="Proposal evidence"
         >
           <div className="mapping-card-heading">
-            <h3>Proposal evidence</h3>
+            <h3 className="studio-heading">
+              <StudioIcon name="search" tone="amber" />
+              Proposal evidence
+            </h3>
             {!!items.length && (
               <div
                 className={styles.sequence}
@@ -1089,7 +1102,10 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
         aria-label="Held-out model evaluation"
       >
         <div className="mapping-card-heading">
-          <h3>Held-out model evaluation</h3>
+          <h3 className="studio-heading">
+            <StudioIcon name="code" tone="violet" />
+            Held-out model evaluation
+          </h3>
           {metrics.data && (
             <code className="mapping-tag" title={metrics.data.model_version}>
               {compactId(metrics.data.model_version)}

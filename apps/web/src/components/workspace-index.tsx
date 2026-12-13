@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WorkspaceIcon } from "./studio-icon";
 import { useEffect, useRef, useState } from "react";
 import type { workspaceGroups } from "@/lib/workspace-directory";
 
@@ -107,16 +108,16 @@ export function WorkspaceIndex({ groups, active, onSelect }: {
             {onSelect && !filtered && title === "Geography" && (
               // A full navigation restores the studio's content policy.
               // eslint-disable-next-line @next/next/no-html-link-for-pages
-              <a href="/">Home</a>
+              <a href="/"><WorkspaceIcon href="/" />Home</a>
             )}
             {links.map(({ href, label, beta }) =>
               onSelect ? (
                 <Link key={href} href={href} prefetch={false} onNavigate={onSelect}
                   aria-current={active === href ? "page" : undefined}>
-                  {label}{beta && <span className="workspace-switcher-beta"> (BETA)</span>}
+                  <WorkspaceIcon href={href} />{label}{beta && <span className="workspace-switcher-beta"> (BETA)</span>}
                 </Link>
               ) : (
-                <a href={href} key={href}>{label}<span aria-hidden="true">↗</span></a>
+                <a href={href} key={href}><WorkspaceIcon href={href} />{label}</a>
               )
             )}
           </div>

@@ -106,3 +106,31 @@ test("WebAssembly permission stays on the embedded World Simulation document", a
   expect(engineScripts?.trim().split(/\s+/)).toContain("'wasm-unsafe-eval'");
   expect(engineScripts?.trim().split(/\s+/)).not.toContain("'unsafe-eval'");
 });
+
+test("a native workspace link keeps keyboard focus when scripts arrive late", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.route("**/_next/static/**", (route) =>
+    route.request().resourceType() === "script"
+      ? route.abort()
+      : route.continue(),
+  );
+  await page.goto("/map");
+  await page.unroute("**/_next/static/**");
+  const summary = page.locator(".workspace-switcher summary");
+  await summary.press("Enter");
+  const menu = page.getByRole("navigation", { name: "Project workspace" });
+  await expect(menu).toBeVisible();
+  expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await menu.getByRole("link", { name: "MapDiff AI (BETA)" }).press("Enter");
+  await expect(page).toHaveURL("/tools/mapdiff-ai");
+  await expect(summary).toBeFocused();
+  await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
+  const title = page.locator(".instrument-title");
+  expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+});

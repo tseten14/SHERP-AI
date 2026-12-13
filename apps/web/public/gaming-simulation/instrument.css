@@ -124,3 +124,47 @@ body:has(#card.show) #help { display: none; }
   #topleft button { font-size: 11px; padding-inline: 4px; }
   #globe-actions button { font-size: 11px; padding-inline: 4px; }
 }
+
+/* World Simulation runs in an isolated document. Keep the HUD inexpensive over WebGL. */
+:root {
+  --panel: hsl(215 22% 15% / .96);
+  --line: hsl(210 32% 95% / .16);
+  --accent: #83bbff;
+  --on-accent: #142030;
+  --control: var(--radius-control, 10px);
+  --body: var(--font-body, "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif);
+}
+body, body :is(button, input, select), #rw-modes button, #to-globe, #search input, #search button { font-family: var(--body); }
+.panel, #results, #card, #search {
+  background: var(--panel);
+  color: var(--text);
+  border-radius: var(--radius-panel, 17px);
+  box-shadow: 0 2px 5px #10274516, 0 7px 26px #1027451c;
+}
+#card .row span, #card .hint, #card .credit { color: var(--muted); }
+.panel h1, #card .name { letter-spacing: -.045em; }
+#where, #map-center, #help, #full-view, #explore-center, #globe-about,
+#search button, #search input, #labelmode, #rw-modes, #rw-modes button, #to-globe { border-radius: var(--control); }
+#search input, #results button { color: var(--text); font-family: var(--body); }
+#search input::placeholder, #results .msg { color: var(--muted); }
+#results button { border-color: var(--line); }
+#results button:hover { background: #ffffff14; }
+#search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+#search button { margin: 4px; }
+#search-credit {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 7px;
+  color: #27374b;
+  background: #ffffffed;
+  border-radius: 6px;
+  text-shadow: none;
+}
+#globe-actions button { border-radius: var(--control); font-family: var(--body); }
+#globe-actions :is(#walk, #drive-to):enabled { background: var(--ui-fill, #1164cb); color: white; }
+#globe-actions :is(#walk, #drive-to):enabled:hover { background: var(--ui-fill-hover, #0a54b0); }
+#globe .maplibregl-ctrl-group { overflow: hidden; border-radius: var(--control); }
+#search button, #rw-modes button.on, #labelmode button.on, #stick-side button.on,
+.modes button.on, .btn { background: var(--ui-fill, #1164cb); color: white; }
+#labelmode button.on:hover, .modes button.on:hover, .btn:hover { background: var(--ui-fill-hover, #0a54b0); color: white; }

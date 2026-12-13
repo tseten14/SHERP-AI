@@ -104,9 +104,11 @@
 .nav-style,
 .nav-notice {
   position: absolute;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--ui-edge);
   background: var(--panel-bg);
-  border-radius: var(--radius-control);
+  backdrop-filter: blur(22px) saturate(155%);
+  box-shadow: var(--ui-shadow);
+  border-radius: var(--radius-panel);
 }
 .nav-panel {
   top: calc(var(--workspace-bar) + 12px);
@@ -121,8 +123,8 @@
   scrollbar-width: thin;
 }
 .nav-panel h2 {
-  font: 650 21px/1.15 var(--font-body);
-  letter-spacing: -0.035em;
+  font: 700 23px/1.2 var(--font-body);
+  letter-spacing: -.045em;
 }
 .nav-panel h3 {
   font: 600 15px/1.3 var(--font-body);
@@ -170,8 +172,8 @@
   border-top: 1px solid var(--color-line);
 }
 .nav-panel .nav-primary {
-  background: var(--color-signal);
-  border-color: var(--color-signal);
+  background: var(--ui-fill);
+  border-color: var(--ui-fill);
   color: white;
   font-weight: 600;
 }
@@ -668,7 +670,7 @@ html.dark .game-pedals button {
 
 .nav-app {
   --workspace-bar: 43px;
-  --panel-bg: var(--color-raised);
+  --panel-bg: var(--ui-glass);
 }
 .nav-bar {
   padding-inline: clamp(0.7rem, 1.5vw, 1.2rem);
@@ -684,12 +686,9 @@ html.dark .game-pedals button {
 }
 .nav-panel {
   padding: 0.75rem 0.85rem;
-  border-radius: var(--radius-panel);
-  box-shadow: 0 2px 12px hsl(215 30% 16% / 0.12);
 }
-.nav-panel h2 { font-size: 1.17rem; letter-spacing: -0.018em; }
 .nav-panel summary { padding-block: 0.38rem; }
-.nav-panel :is(input:not([type="checkbox"], [type="range"]), select) { border-color: var(--color-control-line); }
+.nav-panel :is(input:not([type="checkbox"], [type="range"]), select) { border-color: var(--ui-edge); background: var(--ui-field); }
 .nav-app :is(button, summary):not(:disabled) { transition: border-color var(--motion-feedback) ease, background-color var(--motion-feedback) ease; }
 @media (max-width: 650px) {
   .nav-panel { padding: 0.65rem; }
