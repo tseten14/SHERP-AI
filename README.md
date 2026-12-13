@@ -6,6 +6,7 @@ The site presents project methods and sources and a synthetic footprint review e
 
 ## Documentation
 
+- [Interface engineering report](docs/PLATFORM_REDESIGN.md) covers the design system, feature review, browser checks and local measurements.
 - [User guide](docs/USER_GUIDE.md) explains the whole app for people using it.
 - [System design](docs/SYSTEM_DESIGN.md) explains the architecture. The [developer guide](docs/DEVELOPER_GUIDE.md) covers local checks, configuration, and release setup.
 - [Feature and operations reference](docs/PLATFORM_REFERENCE.md) covers the data stores, companions, model dependencies, and verification entry points.
