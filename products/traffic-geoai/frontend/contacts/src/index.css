@@ -417,3 +417,10 @@ table.data-table {
 .table-wrap { scrollbar-width: thin; overscroll-behavior-inline: contain; }
 :where(input, select, textarea):focus-visible, .btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.btn:disabled { opacity: 0.65; cursor: progress; }
+.card-header [role="status"] { margin-left: 0.6rem; color: var(--muted); font: 0.85rem var(--font-data); }
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: background-color 140ms ease, border-color 140ms ease; }
+}

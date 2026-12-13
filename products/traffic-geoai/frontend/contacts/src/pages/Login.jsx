@@ -7,6 +7,7 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
@@ -21,17 +22,23 @@ export default function Login() {
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     setError('');
     try {
       await auth.login(username, password);
       navigate('/contacts', { replace: true });
-    } catch {
-      setError('Invalid username or password.');
+    } catch (error) {
+      setError(error.status === 401 || error.status === 403
+        ? 'Invalid username or password.'
+        : 'Sign-in service unavailable. Check your connection and try again.');
+    } finally {
+      setSubmitting(false);
     }
   }
 
   if (checking) {
-    return <div className="loading">Loading…</div>;
+    return <div role="status" className="loading">Checking session…</div>;
   }
 
   return (
@@ -58,7 +65,7 @@ export default function Login() {
                   style={{ width: '100%' }}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="username"
+                  required autoComplete="username"
                 />
               </div>
               <div>
@@ -72,11 +79,11 @@ export default function Login() {
                   style={{ width: '100%' }}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
+                  required autoComplete="current-password"
                 />
               </div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                Sign in
+              <button type="submit" disabled={submitting} aria-busy={submitting} className="btn btn-primary" style={{ width: '100%' }}>
+                {submitting ? "Signing in…" : "Sign in"}
               </button>
             </form>
           </div>

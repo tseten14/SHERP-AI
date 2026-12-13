@@ -17,7 +17,7 @@ function MapInvalidate() {
     };
     fix();
     const r0 = requestAnimationFrame(fix);
-    const r1 = requestAnimationFrame(() => requestAnimationFrame(fix));
+    let r1 = requestAnimationFrame(() => { r1 = requestAnimationFrame(fix); });
     const t1 = setTimeout(fix, 50);
     const t2 = setTimeout(fix, 200);
     const el = map.getContainer();
@@ -91,17 +91,17 @@ export default function Contacts() {
     load();
   }, [load]);
 
+  const searchable = useMemo(() => contacts.map(contact => ({
+    contact,
+    name: [contact.Firstname, contact.Lastname].join(' ').toUpperCase(),
+    address: [contact.Street, contact.City, contact.State, contact.Zip].join('').replace(/\s/g, '').toUpperCase(),
+  })), [contacts]);
   const filtered = useMemo(() => {
     const n = nameQ.trim().toUpperCase();
-    const a = addrQ.trim().toUpperCase();
-    return contacts.filter((c) => {
-      const name = `${c.Firstname || ''} ${c.Lastname || ''}`.toUpperCase();
-      const addr = `${c.Street || ''}${c.City || ''}${c.State || ''}${c.Zip || ''}`.toUpperCase();
-      if (n && !name.includes(n)) return false;
-      if (a && !addr.includes(a)) return false;
-      return true;
-    });
-  }, [contacts, nameQ, addrQ]);
+    const a = addrQ.replace(/\s/g, '').toUpperCase();
+    return searchable.filter(row => row.name.includes(n) && row.address.includes(a))
+      .map(row => row.contact);
+  }, [searchable, nameQ, addrQ]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ROWS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
@@ -171,13 +171,13 @@ export default function Contacts() {
         <div className="search-row">
           <input
             className="input"
-            placeholder="Search by name"
+            type="search" aria-label="Search by name" placeholder="Search by name"
             value={nameQ}
             onChange={(e) => setNameQ(e.target.value)}
           />
           <input
             className="input"
-            placeholder="Search by address"
+            type="search" aria-label="Search by address" placeholder="Search by address"
             value={addrQ}
             onChange={(e) => setAddrQ(e.target.value)}
           />
@@ -185,7 +185,7 @@ export default function Contacts() {
       </div>
 
       <div className="card">
-        <div className="card-header">Contacts</div>
+        <div className="card-header">Contacts <span role="status">{filtered.length} of {contacts.length}</span></div>
         <div className="table-wrap">
           <table className="data-table">
             <thead>

@@ -75,9 +75,12 @@ export function MapView({
       clickRef.current?.(e.latlng.lat, e.latlng.lng);
     });
 
+    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+    observer.observe(mapRef.current);
     mapInstanceRef.current = map;
 
     return () => {
+      observer.disconnect();
       map.remove();
       mapInstanceRef.current = null;
     };
@@ -231,7 +234,7 @@ export function MapView({
   return (
     <div
       ref={mapRef}
-      className="w-full h-full min-h-[min(52vh,560px)] rounded-xl overflow-hidden"
+      className="w-full h-full min-h-[min(52vh,560px)] overflow-hidden"
     />
   );
 }

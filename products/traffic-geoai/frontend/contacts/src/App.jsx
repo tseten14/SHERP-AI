@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { auth } from './api';
 import Layout from './components/Layout';
 import Login from './pages/Login';
-import Contacts from './pages/Contacts';
-import ContactForm from './pages/ContactForm';
+const Contacts = lazy(() => import('./pages/Contacts'));
+const ContactForm = lazy(() => import('./pages/ContactForm'));
 
 function Protected({ children }) {
   const [state, setState] = useState('loading');
@@ -22,7 +22,7 @@ function Protected({ children }) {
   if (state === 'out') {
     return <Navigate to="/login" replace />;
   }
-  return children;
+  return <Suspense fallback={<div className="loading" role="status">Opening contact tools…</div>}>{children}</Suspense>;
 }
 
 export default function App() {

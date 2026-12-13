@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useCallback, useRef, useEffect } from 'react';
+import { lazy, Suspense, useMemo, useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/components/ui/use-toast';
 import { listenForWorkspaceCenter } from "../../../../../../packages/map/src/workspace-center";
@@ -48,7 +48,18 @@ export default function Index() {
   // New Visual Data State
   const [roads, setRoads] = useState<RoadSegment[]>([]);
   const [selectedRoadId, setSelectedRoadId] = useState("");
-  const selectedRoad = roads.find(road => String(road.id) === selectedRoadId);
+  const [roadQuery, setRoadQuery] = useState("");
+  const [analysisError, setAnalysisError] = useState("");
+  const selectedRoad = useMemo(
+    () => roads.find(road => String(road.id) === selectedRoadId),
+    [roads, selectedRoadId],
+  );
+  const matches = useMemo(() => {
+    const search = roadQuery.trim().toLowerCase();
+    if (!search) return roads;
+    return roads.filter(road =>
+      [road.name, road.highway, road.id].join(" ").toLowerCase().includes(search));
+  }, [roadQuery, roads]);
   const [routes, setRoutes] = useState<RouteData[] | null>(null);
   const [poiMarkers, setPoiMarkers] = useState<POIMarker[]>([]);
   const [poiDisplayMode, setPoiDisplayMode] = useState<'heatmap' | 'points'>('heatmap');
@@ -71,6 +82,8 @@ export default function Index() {
     setRoutes(null);
     setPoiMarkers([]);
     setRoads([]);
+    setRoadQuery("");
+    setAnalysisError("");
     setSelectedRoadId("");
     setCenter([lat, lon]);
     if (radiusMiles != null && Number.isFinite(radiusMiles)) setRadius(radiusMiles);
@@ -140,7 +153,7 @@ export default function Index() {
       }
     } catch (error) {
       if (requestId !== analysisRequestIdRef.current) return;
-      console.error('Analysis error:', error);
+      setAnalysisError(error instanceof Error ? error.message : 'Analysis unavailable');
       setPipelineStage('idle');
       toast({
         title: 'Analysis Failed',
@@ -164,6 +177,8 @@ export default function Index() {
     setRoutes(null);
     setPoiMarkers([]);
     setRoads([]);
+    setRoadQuery("");
+    setAnalysisError("");
     setSelectedRoadId("");
     setPipelineStage('idle');
     if (next === 'radius') {
@@ -181,6 +196,8 @@ export default function Index() {
     setMetadata(null);
     setPoiMarkers([]);
     setRoads([]);
+    setRoadQuery("");
+    setAnalysisError("");
     setSelectedRoadId("");
     setRoutes(null);
     setPipelineStage('idle');
@@ -196,14 +213,15 @@ export default function Index() {
     setRoutes(null);
     setPoiMarkers([]);
     setRoads([]);
+    setRoadQuery("");
+    setAnalysisError("");
     setSelectedRoadId("");
     setPipelineStage('idle');
   }, import.meta.env.VITE_SHERPAI_PARENT_ORIGIN), []);
 
-  const routeDest =
-    metadata?.destination != null
+  const routeDest = useMemo(() => metadata?.destination != null
       ? ([metadata.destination.lat, metadata.destination.lon] as [number, number])
-      : pendingRouteDest ?? routeDestPreview;
+      : pendingRouteDest ?? routeDestPreview, [metadata, pendingRouteDest, routeDestPreview]);
   const mapRouteMode = Boolean(
     metadata?.isRouteMode || pendingRouteDest != null || formMode === 'route'
   );
@@ -215,7 +233,7 @@ export default function Index() {
       <main className="geo-main-shell py-3">
         <header className="mb-4 border-b border-border pb-3">
           <h1 className="text-xl font-semibold tracking-tight">Traffic analysis</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Mapped infrastructure and modeled drive estimates. Live traffic observations are unavailable.</p>
+          <p className="mt-1 text-sm text-muted-foreground">OpenStreetMap infrastructure · Modeled drive estimates · No live traffic feed</p>
         </header>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(250px,19rem)_minmax(0,1fr)]">
           {/* Left Sidebar - Input & Pipeline */}
@@ -233,14 +251,21 @@ export default function Index() {
               onDestinationPreviewChange={setRouteDestPreview}
             />
 
+            {analysisError && <p role="alert" className="border-l-2 border-destructive pl-3 text-sm">
+              {analysisError} Check the selected area and retry the analysis.
+            </p>}
             {analysis && metadata && (
               <section className="space-y-2 border-t border-border pt-3">
                 <label htmlFor="road-inspector" className="block text-sm font-semibold">Inspect mapped road</label>
+                {!!roads.length && <input type="search" aria-label="Find a road" placeholder="Name, class or way ID"
+                  value={roadQuery} onChange={event => { setRoadQuery(event.target.value); setSelectedRoadId(""); }}
+                  className="w-full rounded border border-border bg-background p-2 text-sm" />}
                 <select id="road-inspector" value={selectedRoadId} onChange={event => setSelectedRoadId(event.target.value)}
-                  disabled={!roads.length} className="w-full rounded border border-border bg-background p-2 text-sm">
-                  <option value="">{roads.length ? "Choose an OSM way" : "No mapped geometry available"}</option>
-                  {roads.map(road => <option key={road.id} value={road.id}>{road.name ?? road.highway} · {road.id}</option>)}
+                  disabled={!matches.length} className="w-full rounded border border-border bg-background p-2 text-sm">
+                  <option value="">{matches.length ? "Choose an OSM way" : roads.length ? "No matching ways" : "No mapped geometry available"}</option>
+                  {matches.map(road => <option key={road.id} value={road.id}>{road.name ?? road.highway} · {road.id}</option>)}
                 </select>
+                {roadQuery && <p role="status" className="text-xs">{matches.length} matching ways</p>}
                 {selectedRoad && <dl className="grid grid-cols-2 gap-1 text-sm" aria-live="polite">
                   <dt>Road class</dt><dd>{selectedRoad.highway}</dd>
                   <dt>Tagged speed limit</dt><dd>{selectedRoad.speedLimit || "Unspecified"}</dd>
@@ -263,7 +288,7 @@ export default function Index() {
             <motion.div
               className="card-elevated overflow-hidden"
             >
-              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
                 <div className="flex items-center gap-3">
                   <div className="text-muted-foreground" aria-hidden="true">
                     {mapRouteMode ? (
@@ -284,7 +309,9 @@ export default function Index() {
                   </div>
                 </div>
                 
-                {/* Visual Toggle */}
+                <span className="font-mono text-xs text-muted-foreground" aria-label="Selected coordinates">
+                  {center[0].toFixed(4)}, {center[1].toFixed(4)}
+                </span>
                 {poiMarkers && poiMarkers.length > 0 && (
                   <div className="flex rounded-lg border border-border bg-muted/40 p-1">
                     <button
