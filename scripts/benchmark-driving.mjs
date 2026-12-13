@@ -17,6 +17,7 @@ if (
         "plus",
         "world",
         "offline-busy",
+        "offline-interactions",
       ].includes(mode),
   ) ||
   !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)
@@ -228,6 +229,55 @@ async function measure(page, cdp, label, ms, action) {
   await page.screenshot({ path: join(out, label + ".png") });
 }
 
+// Run the actual population and playback controllers without tying the
+// stress test to monitor refresh. Never mix these timings into render FPS.
+function interactions(trials) {
+  const engine = window.drive;
+  const network = engine.view.traffic.network;
+  const results = [];
+  for (let trial = 0; trial < trials; trial++) {
+    engine.reset();
+    engine.playing = false;
+    for (let i = 0; i < (119 * trial) % 660; i++) engine.tick(1 / 60);
+    engine.playing = true;
+    let wait = 0, longest = 0, braking = 0, emergency = false;
+    let contacts = 0, near = 0, inContact = false, close = false;
+    for (let frame = 0; frame < 400 * 60; frame++) {
+      const before = engine.routeClock, speed = engine.speed;
+      engine.tick(1 / 60);
+      engine.view.focusPopulation(engine.pose.x, engine.pose.z);
+      const body = engine.trafficBody();
+      // overlapsEgo includes 25 cm of clearance. Remove that padding to
+      // distinguish actual capsule overlap from entering the near zone.
+      const bare = { ...body, radius: body.radius - 0.25 };
+      let touching = false, nearby = false;
+      for (const actor of network.actors) {
+        if (Math.abs(actor.x - body.x) > 16 || Math.abs(actor.z - body.z) > 16) continue;
+        if (network.overlapsEgo(actor, body)) {
+          nearby = true;
+          if (network.overlapsEgo(actor, bare)) touching = true;
+        }
+      }
+      if (touching && !inContact) contacts++;
+      if (nearby && !close) near++;
+      close = nearby;
+      inContact = touching;
+      const hard = (speed - engine.speed) * 60 > 5;
+      if (hard && !emergency) braking++;
+      emergency = hard;
+      wait = engine.routeClock - before < 1e-8 ? wait + 1 : 0;
+      longest = Math.max(longest, wait);
+      if (wait > 3600 || engine.routeClock >= engine.duration) break;
+    }
+    results.push({
+      trial, arrived: engine.routeClock >= engine.duration,
+      metres: Math.round(engine.distanceM), longestWait: +(longest / 60).toFixed(2),
+      contacts, near, braking,
+    });
+  }
+  return results;
+}
+
 async function run(mode) {
   const world = mode === "world",
     offline = mode.startsWith("offline");
@@ -318,11 +368,12 @@ async function run(mode) {
       console.log(mode, i, "readyMs", Math.round(performance.now() - start));
       await page.waitForTimeout(2400);
       if (!world) await page.waitForFunction(() => Boolean(window.drive));
-      if (replay || mode === "offline-route" || mode === "offline-busy") {
+      const stress = mode === "offline-interactions";
+      if (stress || replay || mode === "offline-route" || mode === "offline-busy") {
         const button = (name) =>
           page.getByRole("button", { name, exact: true });
         await button("Show panel").click();
-        if (mode === "offline-busy") {
+        if (stress || mode === "offline-busy") {
           await page.evaluate(() =>
             drive.setPopulation({
               ...drive.view.population,
@@ -338,10 +389,21 @@ async function run(mode) {
         await expect(button("Start route")).toBeEnabled({ timeout: 30000 });
         await page
           .getByLabel("Playback speed")
-          .selectOption(process.env.SPEED || "1");
+          .selectOption(stress ? "1" : process.env.SPEED || "1");
         recordingDrive = true;
         await button("Start route").click();
         await button("Hide panel").click();
+        if (stress) {
+          const trials = Number(process.env.DRIVE_TRIALS || 6);
+          if (!Number.isInteger(trials) || trials < 1 || trials > 50)
+            throw Error("Set DRIVE_TRIALS between 1 and 50");
+          const runs = await page.evaluate(interactions, trials);
+          recordingDrive = false;
+          console.table(runs);
+          await writeFile(join(out, mode + i + ".json"), JSON.stringify(runs));
+          expect(runs.filter((r) => !r.arrived || r.contacts)).toEqual([]);
+          continue;
+        }
         const arrived = page
           .locator(".rw-next")
           .filter({ hasText: "Destination reached" });
