@@ -114,6 +114,7 @@ type Agent = {
   laneGoal?: number;
   laneOffset?: number;
   laneEntrance?: XY;
+  walkDetour?: number;
   nextLaneCheck?: number;
   indicator?: number;
   id: number;
@@ -198,6 +199,7 @@ export class TrafficNetwork {
   private signature = "";
   private hour = 12;
   private junctions = new Set<string>();
+  private footwayWidths = new Map<string, number>();
   private unsignalizedTJunctions = new Set<string>();
   private shortJunctionApproaches = new Map<string, Set<string>>();
   private reservations = new Map<
@@ -221,6 +223,9 @@ export class TrafficNetwork {
   ) {
     const physics = new Physics(colliders);
     this.structures = colliders.length ? physics : undefined;
+    for (const road of roads)
+      if (!road.drive && road.id && road.width !== undefined)
+        this.footwayWidths.set(road.id, road.width);
     if (layout) {
       this.edges = layout.edges;
       this.outgoing = layout.outgoing;
@@ -1526,11 +1531,111 @@ export class TrafficNetwork {
       return;
     }
     // Opposing walkers converge at mapped crossing and path junctions.
-    const offset =
-      (actor.kind === "pedestrian" && !e.crossing ? 0.29 : e.offset) *
-      Math.min(1, actor.along / 5, (e.length - actor.along) / 5);
+    const offset = this.walkOffset(actor, actor.along);
     actor.x = e.a[0] + e.dx * actor.along - e.dz * offset;
     actor.z = e.a[1] + e.dz * actor.along + e.dx * offset;
+  }
+
+  private walkOffset(actor: Agent, along: number, detour = actor.walkDetour ?? 0) {
+    const e = actor.edge;
+    return (actor.kind === "pedestrian" && !e.crossing ? 0.29 : e.offset) *
+      Math.min(1, along / 5, (e.length - along) / 5) + detour;
+  }
+
+  private walkPathClear(actor: Agent, body: MobileObstacle, detour: number) {
+    const e = actor.edge;
+    const start = actor.along;
+    const finish = Math.min(start + 6, e.length);
+    const ramp = Math.min(5, e.length / 2);
+    let prior = start;
+    let offset = this.walkOffset(actor, start, detour);
+    let x = e.a[0] + e.dx * start - e.dz * offset;
+    let z = e.a[1] + e.dz * start + e.dx * offset;
+    for (const end of [ramp, e.length - ramp, finish]) {
+      if (end <= prior || end > finish) continue;
+      offset = this.walkOffset(actor, end, detour);
+      const nextX = e.a[0] + e.dx * end - e.dz * offset;
+      const nextZ = e.a[1] + e.dz * end + e.dx * offset;
+      const path = {
+        x: (x + nextX) / 2,
+        z: (z + nextZ) / 2,
+        yaw: Math.atan2(nextX - x, z - nextZ),
+        radius: 0.3,
+        halfSegment: Math.hypot(nextX - x, nextZ - z) / 2,
+        deck: body.deck,
+      };
+      if (bodySeparation(path, body, 0.06) < 0) return false;
+      x = nextX;
+      z = nextZ;
+      prior = end;
+    }
+    return true;
+  }
+
+  private walkAroundStoppedVehicle(
+    actor: Agent,
+    dt: number,
+    bodies: readonly MobileObstacle[],
+    nearby: readonly Agent[],
+  ) {
+    const e = actor.edge;
+    if (
+      e.drive ||
+      (e.crossing && !actor.crossingCommitted) ||
+      !/^(crossing|footway|sidewalk|path|pedestrian)$/.test(e.kind)
+    )
+      return false;
+    const current = actor.walkDetour ?? 0;
+    const deck = edgeDeck(e, actor.x, actor.z, this.ground);
+    const stopped = bodies.find((body) =>
+      body.stationary && Math.abs(body.deck - deck) < 2.4 &&
+      bodyDistanceSq(actor.x, actor.z, body) < (body.radius + 2.4) ** 2,
+    );
+    const obstructed = stopped && !this.walkPathClear(actor, stopped, 0);
+    let goal = 0;
+    if (obstructed) {
+      const width = this.footwayWidths.get(e.source) ?? (e.crossing ? 2.6 : 1.8);
+      const limit = Math.max(0, width / 2 - 0.3);
+      const ordinary = e.crossing ? 0 : 0.29;
+      const side = (actor.z - stopped.z) * e.dx - (actor.x - stopped.x) * e.dz;
+      goal = side > 0 ? Math.max(0, Math.min(0.35, limit - ordinary)) : -Math.min(0.35, limit);
+      if (!goal || !this.walkPathClear(actor, stopped, goal)) return false;
+    }
+    const delta = goal - current;
+    if (Math.abs(delta) < 1e-6) return false;
+    const priorX = actor.x;
+    const priorZ = actor.z;
+    actor.walkDetour = current + Math.sign(delta) * Math.min(Math.abs(delta), dt * 0.45);
+    this.position(actor);
+    if (!this.walkDetourFits(actor, priorX, priorZ, bodies, nearby)) {
+      actor.walkDetour = current;
+      actor.x = priorX;
+      actor.z = priorZ;
+      return false;
+    }
+    actor.speed = 0;
+    actor.distance += Math.hypot(actor.x - priorX, actor.z - priorZ);
+    return true;
+  }
+
+  private walkDetourFits(
+    actor: Agent,
+    priorX: number,
+    priorZ: number,
+    bodies: readonly MobileObstacle[],
+    nearby: readonly Agent[],
+  ) {
+    const before = this.vehicleBody(actor, priorX, priorZ);
+    const after = this.vehicleBody(actor);
+    const overlaps = (other: MobileObstacle) => {
+      if (Math.abs(other.deck - after.deck) >= 2.4) return false;
+      const gap = bodySeparation(after, other, 0.06);
+      return gap < 0 && gap < bodySeparation(before, other, 0.06) - 1e-6;
+    };
+    return !bodies.some(overlaps) &&
+      !nearby.some((other) => other !== actor &&
+        Math.abs(other.x - actor.x) < 9 && Math.abs(other.z - actor.z) < 9 &&
+        overlaps(this.vehicleBody(other))) && this.bodyFits(actor);
   }
   step(
     dt: number,
@@ -1874,6 +1979,9 @@ export class TrafficNetwork {
           2.4
         )
           continue;
+        if (!e.drive && actor.walkDetour && body.stationary &&
+          this.walkPathClear(actor, body, actor.walkDetour))
+          continue;
         const dx = body.x - actor.x,
           dz = body.z - actor.z,
           ahead = dx * e.dx + dz * e.dz;
@@ -1911,6 +2019,9 @@ export class TrafficNetwork {
       if (actor.parked || (actor.walk && actor.walk.dwell > 0)) return;
       const nearby = localActors?.[i] ?? this.actors;
       if (this.backAway(actor, dt, nearby, buses, ego)) return;
+      if ((bodies.length || actor.walkDetour) &&
+        this.walkAroundStoppedVehicle(actor, dt, bodies, nearby))
+        return;
       const target = targets[i],
         accel = actor.model ? fleet[actor.model][3] : 1.3;
       const priorSpeed = actor.speed;
@@ -1922,7 +2033,8 @@ export class TrafficNetwork {
       const priorEdge = actor.edge,
         priorAlong = actor.along,
         priorX = actor.x,
-        priorZ = actor.z;
+        priorZ = actor.z,
+        priorWalkDetour = actor.walkDetour;
       const priorRoad = priorEdge.drive
         ? {
             laneGoal: actor.laneGoal,
@@ -2025,7 +2137,19 @@ export class TrafficNetwork {
           if (Math.abs(bend) > 0.45) actor.indicator = Math.sign(bend);
         }
       }
+      if (actor.edge !== priorEdge) actor.walkDetour = undefined;
       this.position(actor);
+      if (priorWalkDetour && !this.walkDetourFits(actor, priorX, priorZ, bodies, nearby)) {
+        if (actor.walk && actor.edge !== priorEdge)
+          actor.walk.index = Math.max(0, actor.walk.index - 1);
+        actor.edge = priorEdge;
+        actor.along = priorAlong;
+        actor.walkDetour = priorWalkDetour;
+        actor.x = priorX;
+        actor.z = priorZ;
+        actor.speed = 0;
+        actor.parked = false;
+      }
       for (const body of bodies) {
         const range = body.halfSegment + body.radius + 2.5;
         if (
@@ -2054,6 +2178,7 @@ export class TrafficNetwork {
             actor.shuttle.index = priorShuttleIndex;
           actor.edge = priorEdge;
           actor.along = priorAlong;
+          actor.walkDetour = priorWalkDetour;
           actor.x = priorX;
           actor.z = priorZ;
           actor.speed = 0;

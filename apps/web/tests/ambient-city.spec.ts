@@ -12,6 +12,7 @@ import { ObservedTraffic } from "../src/features/realworld/observed-traffic";
 import { loadedSemitrailer } from "../src/features/realworld/player-vehicle";
 import {
   intersectsTraffic,
+  bodyDistanceSq,
   bodySeparation,
   playbackCorridor,
 } from "../src/features/realworld/mobility-contact";
@@ -929,4 +930,43 @@ test("opposing pickups retain their through lanes at a T junction with a stop si
   }
   expect(east.x).toBeGreaterThanOrEqual(9);
   expect(west.z).toBeGreaterThanOrEqual(12);
+});
+
+test("a committed crossing queue can pass a stopped sedan inside the mapped crossing", () => {
+  const network = new TrafficNetwork(
+    [
+      { id: "crossing", drive: false, kind: "crossing", width: 2.6, points: [[2.27245, 4.76656], [2.60441, -6.03474]] },
+      { drive: false, kind: "footway", points: [[20, 0], [20, 10], [20, 20], [20, 30]] },
+    ],
+    [],
+  );
+  network.setDensity(2);
+  const crossing = network.edges.find((edge) => edge.source === "crossing" && edge.dz < 0)!;
+  network.actors.splice(3);
+  for (const [index, walker] of network.actors.entries()) {
+    const along = 3.27523 - index * 0.67;
+    Object.assign(walker, {
+      edge: crossing,
+      along,
+      x: crossing.a[0] + crossing.dx * along,
+      z: crossing.a[1] + crossing.dz * along,
+      yaw: Math.atan2(crossing.dx, -crossing.dz),
+      speed: 0,
+      crossingCommitted: true,
+    });
+  }
+  const sedan = { x: 0, z: 0, yaw: 1.60831, radius: 0.91, halfSegment: 1.365, deck: 0 };
+  const first = network.actors[0];
+  for (let tick = 0; tick < 2 * 60; tick++) network.step(1 / 60, sedan);
+  expect(first.z).toBeGreaterThan(1.4);
+
+  for (let tick = 0; tick < 12 * 60; tick++) {
+    network.step(1 / 60, { ...sedan, stationary: true });
+    for (const walker of network.actors) {
+      expect(bodyDistanceSq(walker.x, walker.z, sedan)).toBeGreaterThan((sedan.radius + 0.3) ** 2);
+      expect(Math.abs(walker.walkDetour ?? 0)).toBeLessThanOrEqual(0.35);
+    }
+  }
+  expect(network.actors).toHaveLength(3);
+  expect(network.actors.every((walker) => walker.z < -2.5 && Math.abs(walker.walkDetour ?? 0) < 0.01)).toBe(true);
 });

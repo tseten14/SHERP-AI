@@ -724,6 +724,7 @@ export class Explorer {
     return Math.max(Math.abs(x), Math.abs(z)) < (this.world?.radius ?? 0) - 1;
   }
   private trafficBody(): MobileObstacle {
+    const stationary = Math.abs(this.speed) < 0.1;
     const trailerBody = this.player.trailer
       ? trailerPose(
           this.player,
@@ -737,6 +738,7 @@ export class Explorer {
       trailer: trailerBody
         ? {
             ...trailerBody,
+            stationary,
             halfSegment: (trailerBody.length - this.player.width) / 2,
             radius: this.player.width / 2,
             deck:
@@ -744,6 +746,7 @@ export class Explorer {
               this.floor(trailerBody.x, trailerBody.z),
           }
         : undefined,
+      stationary,
       x: this.pose.x,
       z: this.pose.z,
       yaw: this.pose.yaw,

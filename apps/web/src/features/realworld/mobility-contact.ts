@@ -44,6 +44,7 @@ export function playbackCorridor(paths: XY[][], vehicle: PlayerProfile = sedan) 
 /** A horizontal capsule in local metres. Deck is height above the sampled ground. */
 export type MobileObstacle = {
   trailer?: MobileObstacle;
+  stationary?: boolean;
   x: number;
   z: number;
   yaw: number;
