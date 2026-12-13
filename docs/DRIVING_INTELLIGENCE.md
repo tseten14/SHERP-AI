@@ -21,7 +21,7 @@ Source paths below are relative to `apps/web/src/features/realworld`.
 The original screenshot alone cannot identify the waiting driver. Replays exposed several distinct cases.
 
 - A short divided street could lose its second reservation before a slow truck cleared the first. Retain the paired claim for a bounded interval. If two vehicles already occupy opposite ends, only transfer to a stopped compatible through movement with lateral room, a clear exit and a satisfied signal or stop. Normal contact checks still apply.
-- A driver across a turn can yield in reverse, with a following queue asked to leave clearance. A pedestrian trapped at a stopped bumper can request up to 1.5 m of retreat after 1.5 seconds. The driver cannot reverse toward a pedestrian in the rear buffer. Close contact in front is allowed to separate. A five-second hold gives the walker time to pass.
+- A driver across a turn can yield in reverse, with a following queue asked to leave clearance. After 1.5 seconds a walker blocked by the front half of a stopped car can request 1.5 to 3.6 m of retreat, depending on the distance to the bumper. Each reverse step checks that clearance increases or, beside the flat portion of the front half of the capsule, stays constant within rounding error while moving away and clear of the walker. A person behind the vehicle retains the rear buffer. The hold lasts at least five seconds and accounts for a longer manoeuvre at 0.65 m/s.
 - Permanent mapped obstruction triggers one search per selected journey after half a second of persistent observations. The explicit roadworks scenario provides its location immediately. The simulator checks current alternatives first, then the local graph or one time-limited online request. Playback requires an unobstructed alternative with compatible scene coverage and a common travelled lane prefix sampled every five metres, including the current pose. It inverts the new profile at the current distance while preserving the vehicle and live population. A new journey cancels an outstanding search. A queue, signal, or pedestrian never triggers a route call. If no eligible path exists the original drive remains subject to its stop constraints.
 - A pickup on an angled feeder could ask the queue to move, but the next vehicle reached the start of its segment and stopped. A stationary follower on a verified chain can now open space around a bend. Each step checks the immediately preceding lane, alignment, deck, joint continuity and clearance. A signal, stop, junction or unverified predecessor prevents reversing through the vertex.
 
@@ -108,10 +108,35 @@ Offline Reality+ in headless Chromium on an Apple M5 Pro, 1011 × 678 viewport, 
 
 Neither sample had a frame interval above 33.5 ms. The first trip arrived after about 148 seconds on the baseline. The intermediate trip had covered 1,182 m at 150 seconds and had not reached the destination when measurement ended. The new behavior changes waits and therefore the visible scene. Concurrent browser checks during part of the intermediate run also limit comparison. These measurements indicate similar average frame rates with a lower 1% low in the second sample. GPU timer queries measure work duration and do not measure total GPU utilization.
 
-### Release candidate 5294f4f
+### Integrated replay at 5294f4f
 
 All 256 local intersection trials cleared again. The longest waits were 24.48 seconds from rest, 12.93 seconds when the player was already in the junction and 16.57 seconds online. The one offline roadworks trip used one detour and finished with a maximum wait of 14.15 seconds.
 
 Across 28 successive dense offline trips on the same traffic population, **28 arrived**. The longest wait was 42.63 simulated seconds. The player recorded zero capsule overlaps with traffic, four entries into the 25 cm buffer and 970 hard deceleration onsets in roughly 35.7 km. A near approach or harsh speed change still warrants attention. These results concern this sample and the indicated player metrics only. The harness collected additional diagnostic state on failed trials during development. The earlier delay at 1,147 m was not isolated to a single cause and did not recur in this batch.
 
 The full local browser suite on the preceding median change passed 265 tests with nine optional integration tests skipped. After the shallow-merge adjustment the 14 decision regressions passed, as did strict web lint, TypeScript, 20 Node tests, the production build and npm audit. Use the repository CI run for the exact merged revision to check the complete browser suite. The live routing provider was not used to verify an actual road closure. The online test inspects outgoing costing and exclusion parameters against a controlled provider response.
+
+### South Division crossing
+
+The East Liberty solo test at 8× stopped for 105 simulated seconds at South Division after the shallow-merge change. A closer replay identified a walker beside the front half of a car with another car queued immediately behind it. The strict increase in clearance required by the previous controller was impossible until the nose passed the pedestrian. The new fixture checks both pedestrian and rear bumper clearance throughout the manoeuvre. The first change held a shorter retreat too long in the earlier 5 FPS curb test. Scaling the wait with the distance fixed the regression. Both cases pass alongside the other 13 decision tests at `2d4f844`.
+
+### Linked junctions and streamed traffic
+
+A fresh batch at `2d4f844` finished 26 of 28 trips. There were two waits above the 60-second limit. At 213 m a player turning across a 1.95 m median had a claim on only one of the two junctions. At 1,065 m an approach could repeatedly win a claim it could not use while the far side was occupied. The first 28-trip batch after `8a195b6` finished 28 of 28 with a maximum wait of 37.13 seconds, zero measured player capsule contacts, three entries into the 25 cm buffer and 862 hard deceleration onsets. Traffic populations varied, so the difference in completion rates is descriptive.
+
+- The player checks directly connected uncontrolled ground-level links shorter than the 3.2 m clearance before taking either claim. An existing owner or higher-ranked contender can hold the request. Drivers already inside still need to clear. An ambient driver behind the line cannot win a bid that would immediately be surrendered to an occupied far junction.
+- At a streamed scene boundary, retained cars used to lose their active intersection claims. An East Liberty lead-stop run stalled at 8× near such a boundary. The screenshot alone cannot establish which car had priority. The handoff test reproduced the lost claim by moving a local origin 30 m and checking occupancy on both sides. At `e663539` the simulation transforms active crossing points and yielding coordinates. It keeps claims only for retained drivers or the present player at a matched junction. Queued traffic bids again. This adds a linear pass over the retained actors and reservations only when the scene changes.
+
+### Right turns and final traffic checks
+
+A streamed lead-stop run on the build before the handoff correction also stalled near −83.74606 longitude. At `e663539` both East Liberty tests passed in a suite with 270 passes and nine skips, while the offline stress run finished 27 of 28 trips. The last trip exposed a right-turning pickup beside an opposing queue at 1,176 m. The fixture checks the lane continuously during the turn. The earlier path fell below 1.4 m from the centreline. At `3ce59dd` compatible right turns use a curve between the actual lane offsets on unsignalized junctions with at least three metres available on each side. A stationary opposing vehicle asked to back up can request room from the rest of its queue, subject to the same clearance checks. All 19 decision tests passed.
+
+| Local production check on 3ce59dd | Completed | Maximum continuous wait, simulation seconds |
+| --- | ---: | ---: |
+| Thompson and East Madison, offline from rest | 128/128 | 28.78 |
+| Same turn, player already inside | 64/64 | 9.20 |
+| Same turn, online mode | 64/64 | 19.63 |
+| Full dense Munger to Hadley route | 28/28 | 27.50 |
+| Road closure detour | 1/1 | 10.50 |
+
+Across those 28 full trips the harness recorded zero player capsule contacts, zero entries into the 25 cm buffer and 924 hard deceleration onsets. The latter metric includes profile transitions and calls for further work on smoothness. The single slowest trial from rest took longer to clear than the earlier sample. Do not treat these results as a guarantee for another traffic population. Keep the 60-second stress threshold and the two-cycle scene-window check when extending the controller.
