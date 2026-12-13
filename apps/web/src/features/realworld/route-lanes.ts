@@ -1,5 +1,6 @@
 import { distance, type Journey } from "@/components/navigation/routes";
 import RBush from "rbush";
+import { downtownLaneOffset } from "./downtown-lanes";
 import { clamp, frame, type Coord, type XY } from "./geo";
 import { closest } from "./physics";
 import type { TrafficLayout } from "./traffic-network";
@@ -77,6 +78,17 @@ export function routeLanes(
     return { dx, dz, offset: best?.offset ?? 0, edge: best };
   });
   if (!segments.some(({ edge }) => edge)) return route;
+
+  // A partially loaded scene still covers only part of a route. Use the
+  // known downtown corridor until the mapped directed lanes extend that far.
+  segments.forEach((segment, i) => {
+    if (segment.edge) return;
+    segment.offset =
+      downtownLaneOffset(
+        project.toGeo(...points[i]),
+        project.toGeo(...points[i + 1]),
+      ) ?? 0;
+  });
 
   // A mapped turn-only lane can override the normal preference for the rightmost lane.
   for (let i = 0; i < segments.length - 1; i++) {

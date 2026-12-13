@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { distance, sample } from "../src/components/navigation/routes";
 import { parkedMotion } from "../src/components/navigation/vehicle/motion";
 import { defaultTuning } from "../src/components/navigation/vehicle/dynamics";
 import { frame, type Coord } from "../src/features/realworld/geo";
@@ -487,6 +488,100 @@ test("playback uses the outside lane on both sides of a right turn", () => {
   expect(x).toBeLessThan(-1);
   expect(z).toBeGreaterThan(2);
   expect(result.offsets.every((offset, i) => !i || offset > result.offsets[i - 1])).toBe(true);
+});
+
+test("partially mapped Liberty playback stays right beyond the loaded streets", () => {
+  const points: Coord[] = [
+    [-83.7486026, 42.2795872],
+    [-83.7473533, 42.2795404],
+    [-83.745146, 42.2794791],
+    [-83.7440528, 42.279437],
+    [-83.740814, 42.2793445],
+  ];
+  const local = frame(points[0]);
+  const firstSection: Coord[] = [
+    points[0],
+    points[1],
+    [-83.7461233, 42.2795071],
+  ];
+  const roads = new TrafficNetwork(
+    [
+      {
+        drive: true,
+        lanes: 2,
+        width: 7,
+        points: firstSection.map(local.toLocal),
+      },
+    ],
+    [],
+  );
+  const offsets = [0];
+  for (let i = 1; i < points.length; i++)
+    offsets.push(offsets[i - 1] + distance(points[i - 1], points[i]));
+  const route = {
+    points,
+    offsets,
+    seconds: 38,
+    km: offsets.at(-1)! / 1000,
+    turns: [
+      {
+        begin_shape_index: 0,
+        instruction: "Head east on East Liberty Street.",
+        time: 38,
+      },
+    ],
+  };
+  const result = routeLanes(route, points[0], roads.edges);
+  for (const progress of [0.4, 0.48, 0.85]) {
+    const original = sample(route, progress).at;
+    const adjusted = sample(result, progress).at;
+    const [, right] = frame(original).toLocal(adjusted);
+    expect(right).toBeGreaterThan(1.3);
+    expect(right).toBeLessThan(1.8);
+  }
+  // Reuse the oncoming pickup's pose from the blocked East Liberty playback.
+  const handoff = frame([-83.74436861812455, 42.2794431508867]);
+  const [pickupX, pickupZ] = local.toLocal(
+    handoff.toGeo(-86.65289397777327, -6.470825293725089),
+  );
+  const approaching = sample(result, 0.4);
+  const [x, z] = local.toLocal(approaching.at);
+  const yaw = (approaching.bearing * Math.PI) / 180;
+  expect(
+    routeTrafficBlocker({
+      route: result,
+      distance: approaching.d,
+      lookAhead: 12,
+      pose: { x, y: 0, z, yaw },
+      trailerYaw: yaw,
+      vehicle: sedan,
+      toLocal: local.toLocal,
+      actors: [
+        {
+          x: pickupX,
+          z: pickupZ,
+          yaw: -1.5319260709692908,
+          kind: "car",
+          model: "pickup",
+          edge: { deck: 0 },
+        },
+      ],
+      space: empty,
+      terrain: empty.ground,
+    }),
+  ).toBe(Infinity);
+  expect(routeLanes(route, points[0], [])).toBe(route);
+
+  const outside: Coord = [-83.738, 42.27925];
+  const length = offsets.at(-1)! + distance(points.at(-1)!, outside);
+  const extended = {
+    ...route,
+    points: [...points, outside],
+    offsets: [...offsets, length],
+    km: length / 1000,
+  };
+  const end = routeLanes(extended, points[0], roads.edges).points.at(-1)!;
+  expect(distance(end, outside)).toBeLessThan(0.01);
 });
 
 test("crossing traffic can clear the saved driving lane while the ego waits", () => {

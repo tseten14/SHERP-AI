@@ -29,6 +29,22 @@ function onSpine([x, z]: XY) {
   });
 }
 
+function onSpineSegment(a: XY, b: XY) {
+  return (
+    onSpine(a) && onSpine(b) && onSpine([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+  );
+}
+
+// State widens south of North University. Ease into the outer lane over 32 m.
+const lateralOffset = (z: number) =>
+  1.55 + 1.7 * Math.max(0, Math.min(1, (z - 153) / 32));
+
+export function downtownLaneOffset(from: Coord, to: Coord) {
+  const a = local.toLocal(from);
+  const b = local.toLocal(to);
+  return onSpineSegment(a, b) ? lateralOffset((a[1] + b[1]) / 2) : undefined;
+}
+
 export function downtownLanes(route: Journey): Journey {
   if (
     !route.points.some(
@@ -38,10 +54,10 @@ export function downtownLanes(route: Journey): Journey {
     return route;
   const xy = route.points.map(local.toLocal);
   const normals = xy.map(([x, z], i): XY | undefined => {
-    if (!i || !onSpine([x, z]) || !onSpine(xy[i - 1])) return;
+    if (!i || !onSpineSegment(xy[i - 1], [x, z])) return;
     const [a, b] = xy[i - 1],
       len = Math.hypot(x - a, z - b);
-    if (len < 0.05 || !onSpine([(x + a) / 2, (z + b) / 2])) return;
+    if (len < 0.05) return;
     return [(b - z) / len, (x - a) / len];
   });
   if (!normals.some(Boolean)) return route;
@@ -50,10 +66,7 @@ export function downtownLanes(route: Journey): Journey {
       b = normals[i + 1] ?? a;
     if (!a || !b) return p;
     const [x, z] = xy[i];
-    // State widens to three lanes south of North University. Ease into the
-    // outer lane over 32 metres rather than jumping at the way boundary.
-    const lateral = 1.55 + 1.7 * Math.max(0, Math.min(1, (z - 153) / 32));
-    const scale = lateral / Math.max(1, 1 + a[0] * b[0] + a[1] * b[1]);
+    const scale = lateralOffset(z) / Math.max(1, 1 + a[0] * b[0] + a[1] * b[1]);
     return local.toGeo(x + (a[0] + b[0]) * scale, z + (a[1] + b[1]) * scale);
   });
   const points: Coord[] = [];
