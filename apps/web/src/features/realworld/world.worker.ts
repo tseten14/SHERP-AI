@@ -167,7 +167,8 @@ scope.onmessage = async ({
     };
     if (detailBake) {
       scope.postMessage({ id, progress: "Saving the Reality+ scene…" });
-      const file = await encodeDetail(world);
+      const file = await encodeDetail(world, signal);
+      signal.throwIfAborted();
       await detailCache().then((cache) => cache.put(detailEndpoint, new Response(file)));
     }
     send(id, world);

@@ -42,7 +42,7 @@ function facadeMaterial(
     map: surface,
     vertexColors: true,
     roughness: 0.87,
-    normalMap: detail?.texture,
+    normalMap: detail?.texture ?? null,
   });
   const munger = type === "walls-munger",
     industrial = type === "walls-industrial",

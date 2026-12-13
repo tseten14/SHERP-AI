@@ -122,6 +122,24 @@ test("legacy Reality+ restores explicit controls in both copies of walking edges
   expect(decoded.roads[0].crossingSignal).toBeUndefined();
 });
 
+test("offline compression preserves sliced arrays across chunks and cancels obsolete bakes", async () => {
+  const world = detailFixture();
+  const heights = new Float32Array(301 ** 2 + 2);
+  heights[0] = -42;
+  heights[heights.length - 2] = 128.75;
+  world.grid.steps = 300;
+  world.grid.heights = heights.subarray(1, -1);
+  const saved = await decodeDetail(await encodeDetail(world));
+  expect(saved.grid.heights.length).toBe(301 ** 2);
+  expect(saved.grid.heights[0]).toBe(0);
+  expect(saved.grid.heights.at(-1)).toBe(128.75);
+  expect(saved.meshes[0].positions).toEqual(world.meshes[0].positions);
+  const controller = new AbortController();
+  const pending = encodeDetail(world, controller.signal);
+  controller.abort();
+  await expect(pending).rejects.toThrow();
+});
+
 test("downloaded scene rejects damaged buffers and supports cancellation", async () => {
   const file = await encodeDetail(detailFixture());
   const bytes = new Uint8Array(

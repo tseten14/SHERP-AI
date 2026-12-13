@@ -46,8 +46,34 @@ export function insideDetail(at: Coord) {
   return Math.max(Math.abs(x), Math.abs(z)) <= detailRadius - 40;
 }
 
-export async function encodeDetail(world: World) {
-  const buffers: BlobPart[] = [];
+// WebKit can fail to stream a large multipart Blob. Pack on demand into
+// bounded chunks, preserving the byte offsets of even empty mesh attributes.
+function sceneBytes(parts: Uint8Array<ArrayBuffer>[]) {
+  let index = 0, offset = 0;
+  return new ReadableStream<Uint8Array<ArrayBuffer>>({
+    pull(controller) {
+      const chunk = new Uint8Array(256 * 1024);
+      let used = 0;
+      while (index < parts.length && used < chunk.length) {
+        const part = parts[index];
+        const n = Math.min(part.length - offset, chunk.length - used);
+        chunk.set(part.subarray(offset, offset + n), used);
+        used += n;
+        offset += n;
+        if (offset === part.length) {
+          index++;
+          offset = 0;
+        }
+      }
+      if (used) controller.enqueue(chunk.subarray(0, used));
+      if (index === parts.length) controller.close();
+    },
+  });
+}
+
+export async function encodeDetail(world: World, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const buffers: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
   const data = JSON.stringify({ revision, world }, (_key, value: unknown) => {
     if (value instanceof Map) return { entries: [...value], collection: "map" };
@@ -76,10 +102,9 @@ export async function encodeDetail(world: World) {
   const metadata = new TextEncoder().encode(data);
   const header = new ArrayBuffer(4);
   new DataView(header).setUint32(0, metadata.length);
+  const bytes = sceneBytes([new Uint8Array(header), metadata, ...buffers]);
   return new Response(
-    new Blob([header, metadata, ...buffers])
-      .stream()
-      .pipeThrough(new CompressionStream("gzip")),
+    bytes.pipeThrough(new CompressionStream("gzip"), { signal }),
   ).blob();
 }
 
