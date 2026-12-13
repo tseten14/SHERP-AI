@@ -597,7 +597,7 @@ for (const scenario of ["solo", "lead-stop"] as const)
     scenario +
       " playback loads an off-scene origin and crosses scene windows without resetting",
     async ({ page }) => {
-      test.setTimeout(215_000);
+      test.setTimeout(310_000);
       // East Liberty Street from South Main to South State. A straight line
       // across these blocks would run through storefronts and should stop.
       const points: Journey["points"] = [
@@ -653,6 +653,7 @@ for (const scenario of ["solo", "lead-stop"] as const)
       await page.getByRole("button", { name: "Start route" }).click();
       const center = new Set<string>();
       let previous = 0;
+      let lastAdvance = performance.now();
       const progress = page.getByLabel("Route progress");
       await expect
         .poll(
@@ -662,12 +663,17 @@ for (const scenario of ["solo", "lead-stop"] as const)
               (el: HTMLInputElement) => el.valueAsNumber,
             );
             expect(value).toBeGreaterThanOrEqual(previous);
+            if (value > previous) lastAdvance = performance.now();
+            expect(
+              performance.now() - lastAdvance,
+              `Route remained at ${value} through two signal cycles near ${[...center].at(-1)}`,
+            ).toBeLessThan(105_000);
             previous = value;
             return { arrived: value === 1, streamed: center.size >= 2 };
           },
-          // Surrounding traffic runs in real time even at 8× route speed.
-          // Allow two 48-second signal cycles plus traversal between junctions.
-          { timeout: 165_000, intervals: [250] },
+          // Traffic runs in real time at 8× route speed. Each stop gets a
+          // watchdog independent of the full trip across several signals.
+          { timeout: 260_000, intervals: [250] },
         )
         .toEqual({ arrived: true, streamed: true });
       await expect(page.getByText("Arrived", { exact: true })).toBeVisible();

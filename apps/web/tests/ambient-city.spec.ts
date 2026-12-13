@@ -204,6 +204,9 @@ test("a fresh scene populates, survives camera and toggle cycles, and falls back
   page,
 }) => {
   test.setTimeout(90000);
+  await page.addInitScript(() => {
+    localStorage.setItem("sherpai.realworld.graphics", "Low");
+  });
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));
   await page.route("**/api/realworld/transit", (route) =>
@@ -219,6 +222,12 @@ test("a fresh scene populates, survives camera and toggle cycles, and falls back
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   const count = (name: string) =>
     status.getAttribute("data-" + name).then(Number);
+  const population = () =>
+    status.evaluate((element: HTMLElement) => ({
+      vehicles: Number(element.dataset.vehicles),
+      pedestrians: Number(element.dataset.pedestrians),
+      parked: Number(element.dataset.parked),
+    }));
   await expect
     .poll(() => count("vehicles"), { timeout: 35000 })
     .toBeGreaterThan(0);
@@ -228,17 +237,13 @@ test("a fresh scene populates, survives camera and toggle cycles, and falls back
   await page
     .getByRole("button", { name: "Pause simulation", exact: true })
     .click();
-  const cars = await count("vehicles");
-  const people = await count("pedestrians");
+  const { vehicles, pedestrians } = await population();
   for (let i = 0; i < 5; i++) {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect.poll(() => count("vehicles")).toBe(0);
-    await expect.poll(() => count("pedestrians")).toBe(0);
-    await expect.poll(() => count("parked")).toBe(0);
+    await expect.poll(population).toEqual({ vehicles: 0, pedestrians: 0, parked: 0 });
     await toggle.click();
-    await expect.poll(() => count("vehicles")).toBe(cars);
-    await expect.poll(() => count("pedestrians")).toBe(people);
+    await expect.poll(population).toMatchObject({ vehicles, pedestrians });
   }
   await page.getByText("Population settings", { exact: true }).click();
   await page.getByLabel("Vehicle limit", { exact: true }).fill("4");
@@ -687,7 +692,7 @@ test("cross traffic waits until the entering vehicle has cleared the junction", 
 });
 
 test("a vehicle leaves turning room before a short junction approach", () => {
-  const network = new TrafficNetwork(
+  const prepared = new TrafficNetwork(
     [
       { drive: true, oneway: 1, points: [[-80, 0], [0, 0]] },
       { drive: true, oneway: 1, points: [[80, 0], [4.3, 0], [0, 0]] },
@@ -696,12 +701,18 @@ test("a vehicle leaves turning room before a short junction approach", () => {
     ],
     [],
   );
+  const layout = prepared.layout();
+  // A saved pack can deserialize adjacency edges as separate references.
+  layout.outgoing = new Map(
+    [...layout.outgoing].map(([node, edges]) => [node, edges.map((edge) => ({ ...edge }))]),
+  );
+  const network = new TrafficNetwork([], [], [], [], undefined, layout);
   network.setDensity(2);
   const [turning, opposing] = network.actors;
   const east = network.edges.find((edge) => edge.a[0] === -80)!;
   const west = network.edges.find((edge) => edge.a[0] === 80)!;
-  const connector = network.edges.find((edge) => edge.a[0] === 4.3)!;
-  const north = network.edges.find((edge) => edge.b[1] === -60)!;
+  const connector = layout.outgoing.get(west.to)![0];
+  const north = layout.outgoing.get(east.to)!.find((edge) => edge.b[1] === -60)!;
   Object.assign(turning, {
     edge: east,
     planned: { from: east, to: north },
@@ -733,4 +744,53 @@ test("a vehicle leaves turning room before a short junction approach", () => {
   for (let tick = 0; tick < 8 * 60; tick++) network.step(1 / 60);
   expect(opposing.edge).toBe(north);
   expect(opposing.z).toBeLessThan(-5);
+});
+
+test("a mapped signal controls the junction without stopping a turn at the next crossing", () => {
+  const roads: ConstructorParameters<typeof TrafficNetwork>[0] = [
+    { drive: true, oneway: 1, points: [[-80, 0], [0, 0], [80, 0]] },
+    { drive: true, oneway: 1, points: [[0, -80], [0, 0], [0, 7.7], [0, 80]] },
+    { drive: false, kind: "crossing", points: [[-4, 7.7], [0, 7.7], [4, 7.7]] },
+  ];
+  const signals = [{ x: 0, z: 0, category: "traffic_signals" }];
+  const fresh = new TrafficNetwork(roads, signals);
+  const archived = fresh.layout();
+  delete archived.trafficLightsBound;
+  // Older pack JSON holds separate edges in its list and adjacency map.
+  archived.edges = archived.edges.map((edge) => ({
+    ...edge,
+    signal: edge.signal || (edge.drive && edge.b[1] === 7.7),
+  }));
+  archived.outgoing = new Map(
+    [...archived.outgoing].map(([node, edges]) => [
+      node,
+      edges.map((edge) => ({
+        ...edge,
+        signal: edge.signal || (edge.drive && edge.b[1] === 7.7),
+      })),
+    ]),
+  );
+  const restored = new TrafficNetwork([], signals, [], [], undefined, archived);
+
+  for (const network of [fresh, restored]) {
+    const east = network.edges.find((edge) => edge.a[0] === -80)!;
+    const south = network.layout().outgoing.get(east.to)!.find((edge) => edge.b[1] === 7.7)!;
+    expect(east.signal).toBe(true);
+    expect(south.signal).toBe(false);
+    expect(network.edges.find((edge) => edge.crossing)?.signal).toBe(true);
+    network.setDensity(1);
+    const car = network.actors[0];
+    Object.assign(car, {
+      edge: east,
+      planned: { from: east, to: south },
+      along: 75,
+      x: -5,
+      z: 0,
+      yaw: Math.PI / 2,
+      speed: 3,
+    });
+    network.actors.splice(1);
+    for (let tick = 0; tick < 6 * 60; tick++) network.step(1 / 60);
+    expect(car.z).toBeGreaterThan(12);
+  }
 });

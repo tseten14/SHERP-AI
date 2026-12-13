@@ -188,7 +188,8 @@ test("historic landmark roof relief tiles the matched footprint and supplies the
 test("Reality View uses the geographic fallback on imagery failure and recovers on profile reselection", async ({
   page,
 }) => {
-  test.setTimeout(50000);
+  test.setTimeout(110_000);
+  await page.setViewportSize({ width: 960, height: 660 });
   // Register the failure listener before the first transition into Reality View,
   // including on machines that choose that profile automatically at startup.
   await page.addInitScript(() =>

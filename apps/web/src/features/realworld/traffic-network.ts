@@ -166,6 +166,7 @@ export type TrafficLayout = {
   goals: Map<string, string>;
   junctions: Set<string>;
   matchedRoads: number;
+  trafficLightsBound?: true;
 };
 
 const key = (p: XY, drive: boolean, level: number) =>
@@ -195,7 +196,7 @@ export class TrafficNetwork {
   private signature = "";
   private hour = 12;
   private junctions = new Set<string>();
-  private shortJunctionApproaches = new Set<Edge>();
+  private shortJunctionApproaches = new Map<string, Set<string>>();
   private reservations = new Map<
     string,
     { id: number; until: number; crossing?: XY }
@@ -225,6 +226,7 @@ export class TrafficNetwork {
       this.goals = layout.goals;
       this.junctions = layout.junctions;
       this.matchedRoads = layout.matchedRoads;
+      if (!layout.trafficLightsBound) this.bindTrafficLights(signals, true);
       // Existing downloads can have lane joints built from the full road graph.
       // Refresh only junctions that include a connector this traffic cannot use.
       const affectedNodes = new Set<string>();
@@ -360,10 +362,7 @@ export class TrafficNetwork {
                 : /secondary|tertiary/.test(kind)
                   ? 2
                   : 1,
-            signal:
-              (road.layer ?? 0) === 0 &&
-              (crossingSignal ||
-                (road.drive && /signal|traffic light/i.test(control))),
+            signal: (road.layer ?? 0) === 0 && crossingSignal,
             stop: road.drive && /^stop(?: sign)?$/i.test(control),
             yield: road.drive && /give.way|yield/i.test(control),
             roundabout: !!road.roundabout,
@@ -458,6 +457,7 @@ export class TrafficNetwork {
     }
     for (const [node, neighbors] of junctionDegrees(this.edges))
       if (neighbors.size >= 3) this.junctions.add(node);
+    this.bindTrafficLights(signals);
     this.indexShortJunctionApproaches();
     this.matchedRoads = new Set(
       this.edges.filter((e) => e.drive && e.aadt != null).map((e) => e.source),
@@ -465,16 +465,81 @@ export class TrafficNetwork {
     this.shuttlePath = this.planShuttle(signals);
   }
 
-  private indexShortJunctionApproaches() {
-    for (const edge of this.edges)
+  private bindTrafficLights(signals: readonly Signal[], legacyLayout = false) {
+    const buckets = new Map<
+      string,
+      { x: number; z: number; distanceSq: number; node?: string }[]
+    >();
+    const radius = 8;
+    const corners = [-radius, radius];
+    for (const { category, x, z } of signals) {
+      if (!/traffic[_ ]signals?|traffic light/i.test(category)) continue;
+      const cell = bucket(x, z);
+      let lights = buckets.get(cell);
+      if (!lights) buckets.set(cell, (lights = []));
+      lights.push({ x, z, distanceSq: radius ** 2 });
+    }
+    if (buckets.size === 0) return;
+
+    // A single light controls one drivable vertex. Other shape vertices and
+    // mapped crosswalks within the snap radius must not create another red light.
+    const visited = new Set<string>();
+    for (const edge of this.edges) {
       if (
-        edge.drive &&
-        edge.length < 8 &&
-        this.junctions.has(edge.to) &&
-        !this.junctions.has(edge.from) &&
-        allowsAmbientTraffic(edge)
+        !edge.drive ||
+        edge.level !== 0 ||
+        visited.has(edge.to) ||
+        !allowsAmbientTraffic(edge)
       )
-        this.shortJunctionApproaches.add(edge);
+        continue;
+      visited.add(edge.to);
+      const [x, z] = edge.b;
+      for (const dx of corners) {
+        for (const dz of corners) {
+          for (const light of buckets.get(bucket(x + dx, z + dz)) ?? []) {
+            const distanceSq = (light.x - x) ** 2 + (light.z - z) ** 2;
+            if (distanceSq < light.distanceSq) {
+              light.distanceSq = distanceSq;
+              light.node = edge.to;
+            }
+          }
+        }
+      }
+    }
+    const controlled = new Set<string>();
+    for (const lights of buckets.values())
+      for (const light of lights)
+        if (light.node) controlled.add(light.node);
+    const apply = (edge: Edge) => {
+      if (edge.drive) edge.signal = edge.level === 0 && controlled.has(edge.to);
+    };
+    this.edges.forEach(apply);
+    if (legacyLayout) {
+      // The archived JSON can contain distinct copies of the same road edge.
+      for (const edges of this.outgoing.values()) edges.forEach(apply);
+      this.shuttlePath.forEach(apply);
+    }
+  }
+
+  private indexShortJunctionApproaches() {
+    for (const edge of this.edges) {
+      if (
+        !edge.drive ||
+        edge.length >= 8 ||
+        !this.junctions.has(edge.to) ||
+        this.junctions.has(edge.from) ||
+        !allowsAmbientTraffic(edge)
+      )
+        continue;
+      let destinations = this.shortJunctionApproaches.get(edge.from);
+      if (!destinations)
+        this.shortJunctionApproaches.set(edge.from, (destinations = new Set()));
+      destinations.add(edge.to);
+    }
+  }
+
+  private isShortJunctionApproach(edge: Edge) {
+    return this.shortJunctionApproaches.get(edge.from)?.has(edge.to);
   }
 
   layout(): TrafficLayout {
@@ -486,6 +551,7 @@ export class TrafficNetwork {
       goals: this.goals,
       junctions: this.junctions,
       matchedRoads: this.matchedRoads,
+      trafficLightsBound: true,
     };
   }
 
@@ -721,7 +787,7 @@ export class TrafficNetwork {
           footDemand *
           (this.goals.has(e.to) ? 1.6 : 1);
       // Seed on the feeder, where a new vehicle can still respect the setback.
-      if (this.shortJunctionApproaches.has(e)) continue;
+      if (this.isShortJunctionApproach(e)) continue;
       const slots = Math.max(
         1,
         Math.min(24, Math.floor(length / (e.drive ? 25 : 15))),
@@ -1573,7 +1639,7 @@ export class TrafficNetwork {
           actor.planned?.from === e ? actor.planned.to : undefined;
         if (
           connector &&
-          this.shortJunctionApproaches.has(connector) &&
+          this.isShortJunctionApproach(connector) &&
           e.dx * connector.dx + e.dz * connector.dz > 0.9
         ) {
           // The stop buffer can extend beyond the last mapped segment. Queue
