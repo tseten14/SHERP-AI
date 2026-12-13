@@ -189,16 +189,18 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
   page,
 }) => {
   test.setTimeout(110_000);
-  await page.setViewportSize({ width: 960, height: 660 });
+  await page.setViewportSize({ width: 860, height: 620 });
   // Register the failure listener before the first transition into Reality View,
   // including on machines that choose that profile automatically at startup.
   await page.addInitScript(() =>
-    localStorage.setItem("sherpai.realworld.graphics", "Balanced"),
+    localStorage.setItem("sherpai.realworld.graphics", "Low"),
   );
   const asset = /\/realworld\/capture\/naip\.webp(?:\?|$)/;
   await page.route(asset, (r) => r.abort());
   await page.goto("/maps/realworld-simulation");
-  await chooseSceneRadius(page, 500);
+  // This campus window has registered imagery and point returns. Keep the
+  // repeated shader changes within the software renderer's scene budget.
+  await chooseSceneRadius(page, 250);
   const world = page.locator(".rw-world[data-ready=true]");
   await expect(world).toBeVisible({ timeout: 30000 });
   const quality = page.getByLabel("Rendering profile");
@@ -216,7 +218,7 @@ test("Reality View uses the geographic fallback on imagery failure and recovers 
     await expect(world).toHaveAttribute("data-capture-image", "unavailable", {
       timeout: 15000,
     });
-    await quality.selectOption("Balanced");
+    await quality.selectOption("Low");
   }
   await expect(
     page.getByRole("combobox", { name: "Player vehicle" }),
