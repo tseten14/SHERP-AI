@@ -35,8 +35,9 @@ jobs:
             echo "SHERPAI_GATE_SECRET=$secret"
             echo "SHERPAI_ACCOUNTS_DB=$RUNNER_TEMP/accounts.sqlite"
           } >> "$GITHUB_ENV"
-      - run: npm run lint
+      - run: npm run lint --workspace=@sherpai/web -- --max-warnings=0
       - run: node --test apps/web/src/lib/*.test.mjs scripts/local-mongo.test.mjs
       - run: npm run typecheck
       - run: npm run build
-      - run: npm run test:e2e --workspace=@sherpai/web -- --workers=2 --retries=1
+      # Software WebGL makes concurrent simulation tabs contend for the same CPU.
+      - run: npm run test:e2e --workspace=@sherpai/web -- --workers=1 --retries=1
