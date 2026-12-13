@@ -2,6 +2,8 @@
 
 Driving Simulation runs at `/maps/realworld-simulation`. Its Three.js WebGL2 runtime lives in `apps/web/src/features/realworld/`.
 
+See the [Driving and World rendering comparison](../performance/driving-rendering.md) for the worker batching policy, lighting changes, traffic regressions and reproducible benchmarks.
+
 ## Frame
 
 `geo.ts` builds a local tangent frame at the window origin. X is east, Y is up, Z is south. The worker in `world.worker.ts` builds one window. Roads and vehicles sample the same `SurfaceGrid` through `surfaceAt`. `streaming.ts` prepares the next window and rebases the origin. The retiring window stays until the new ground is uploaded.
