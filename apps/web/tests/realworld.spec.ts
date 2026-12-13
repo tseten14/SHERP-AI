@@ -878,6 +878,14 @@ test("a simulated pedestrian crosses the reserved route and the car resumes at 8
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Pause simulation").click();
+  // Traffic moves while the page loads. Reset the walker while paused so
+  // slow renderers start the same crossing as fast ones.
+  const population = button("Traffic & Pedestrians");
+  const counts = page.getByLabel("Ambient population");
+  await population.click();
+  await expect(counts).toHaveAttribute("data-pedestrians", "0");
+  await population.click();
+  await expect(counts).toHaveAttribute("data-pedestrians", "1");
   await button("Calculate route").click({ timeout: 30000 });
   await page.getByLabel("Playback speed").selectOption("8");
   await button("Start route").click();
