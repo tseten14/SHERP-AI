@@ -1654,12 +1654,19 @@ export class TrafficNetwork {
       // stationary follower in this lane. Its own reverse step runs the same
       // clearance checks, including people, scenery and the player.
       const wait = actor.givingWay;
+      // A short bend can separate neighbours in one queue by two shape
+      // vertices. Only widen the alignment test for that known lane chain.
+      const joined = wait?.independentOfPlayer && rear && rear.planned?.from === rear.edge &&
+        actor.previousApproach && rear.planned.to === actor.previousApproach &&
+        actor.previousApproach.to === actor.edge.from && !this.junctions.has(rear.edge.to);
       if (wait && rear?.edge.drive && !rear.parked && !rear.shuttle && !rear.givingWay &&
-          !rear.yieldingToEgo && rear.speed < 0.1 && rear.along > 0 &&
-          actor.edge.dx * rear.edge.dx + actor.edge.dz * rear.edge.dz > 0.95 &&
+          !rear.yieldingToEgo && rear.speed < 0.1 &&
+          (rear.along > 0 || (wait.independentOfPlayer && rear.previousApproach)) &&
+          actor.edge.dx * rear.edge.dx + actor.edge.dz * rear.edge.dz > (joined ? 0.75 : 0.95) &&
           (x - rear.x) * actor.edge.dx + (z - rear.z) * actor.edge.dz > 0 &&
-          Math.abs((x - rear.x) * actor.edge.dz - (z - rear.z) * actor.edge.dx) < 1.2) {
-        rear.givingWay = { ...wait, target: Math.max(0, rear.along - Math.min(stopSetback, remaining + 0.4)) };
+          Math.abs((x - rear.x) * actor.edge.dz - (z - rear.z) * actor.edge.dx) < (joined ? 2.3 : 1.2)) {
+        const target = rear.along - Math.min(stopSetback, remaining + 0.4);
+        rear.givingWay = { ...wait, target: wait.independentOfPlayer ? target : Math.max(0, target) };
       }
       return false;
     }
@@ -2611,7 +2618,7 @@ export class TrafficNetwork {
           actor.walkBlocked = { by: entersVehicle.id, since: this.elapsed };
         else if (this.elapsed - actor.walkBlocked.since >= 1.5) {
           entersVehicle.givingWay = { x: actor.x, z: actor.z, independentOfPlayer: true,
-            until: this.elapsed + 5, target: Math.max(0, entersVehicle.along - 1.5) };
+            until: this.elapsed + 5, target: entersVehicle.along - 1.5 };
         }
       } else if (actor.walkBlocked) actor.walkBlocked = undefined;
       if (entersVehicle || (priorWalkDetour && !this.walkDetourFits(actor, priorX, priorZ, bodies, nearby))) {

@@ -234,6 +234,39 @@ test("a pickup one segment before an angled junction leaves the through car room
   expect(owner.x).toBeLessThan(-10);
 });
 
+test("a queued van can make space on its own incoming lane across a shape vertex", () => {
+  const network = new TrafficNetwork([
+    { drive: true, lanes: 2, width: 6.4, points: [[30, 0], [0, 0], [-14.6, 0.3], [-60, 1]] },
+    { drive: true, lanes: 2, width: 6.4, points: [[-9, -40], [-7.7, -10.4], [-7.4, -8.6], [-6.1, -6.1], [-3.9, -3.2], [0, 0], [0, 40]] },
+  ], []);
+  network.setDensity(2);
+  const [owner, pickup, van] = network.actors;
+  network.actors.splice(3);
+  const west = network.edges.find(e => e.a[0] === 0 && e.b[0] === -14.6)!;
+  const lane = network.edges.filter(e => e.dz > 0.4 && e.a[0] < 0);
+  const [prior, stem, bend, feeder, next] = lane;
+  for (const [car, edge, along, model] of [
+    [owner, west, 1.8, "sedan"], [pickup, feeder, 1.3, "pickup"], [van, stem, 0, "van"],
+  ] as const) {
+    Object.assign(car, { edge, model, along, laneOffset: 1.6, yaw: Math.atan2(edge.dx, -edge.dz),
+      speed: 0, parked: false, stall: false, planned: undefined });
+  }
+  pickup.previousApproach = bend;
+  pickup.planned = { from: feeder, to: next };
+  van.previousApproach = prior;
+  van.planned = { from: stem, to: bend };
+  for (const car of network.actors) network["position"](car);
+  network["reservations"].set(west.from, { id: owner.id, until: 1, crossing: west.a });
+  const start = van.z;
+  let retreat = 0;
+  for (let i = 0; i < 16 * 60; i++) {
+    network.step(1 / 60);
+    retreat = Math.max(retreat, start - van.z);
+  }
+  expect(retreat).toBeGreaterThan(0.1);
+  expect(owner.x).toBeLessThan(-10);
+});
+
 test("pedestrians wait at the curb when a stopped pickup spans a signalized crossing", () => {
   const network = new TrafficNetwork([
     { drive: true, lanes: 2, width: 6.4, points: [[-60, 0], [60, 0]] },
