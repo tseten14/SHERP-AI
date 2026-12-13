@@ -27,7 +27,10 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/") ||
     (request.method !== "GET" && request.method !== "HEAD")
   )
-    return NextResponse.json({ detail: "Sign in required." }, { status: 401 });
+    return NextResponse.json(
+      { detail: "Sign in required." },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
 
   const login = request.nextUrl.clone();
   login.pathname = "/login";

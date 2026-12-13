@@ -22,10 +22,12 @@ test("mapping reads and writes require a signed-in session", async ({
   });
   try {
     for (const product of products) {
-      expect((await anonymous.get(product.read)).status()).toBe(401);
-      expect((await anonymous.post(product.write, { data: {} })).status()).toBe(
-        401,
-      );
+      const read = await anonymous.get(product.read);
+      const write = await anonymous.post(product.write, { data: {} });
+      for (const response of [read, write]) {
+        expect(response.status()).toBe(401);
+        expect(response.headers()["cache-control"]).toBe("private, no-store");
+      }
     }
   } finally {
     await anonymous.dispose();
