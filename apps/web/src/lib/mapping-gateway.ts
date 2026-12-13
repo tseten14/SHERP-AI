@@ -6,7 +6,11 @@ import {
   parseGateSession,
 } from "./site-gate.mjs";
 import { canOperateMapping } from "./mapping-access";
-import { readBoundedBody, requestMediaType } from "./request-body";
+import {
+  exceedsDeclaredSize,
+  readBoundedBody,
+  requestMediaType,
+} from "./request-body";
 
 type Product = "geodata" | "mapdiff";
 const entity = /^(?!\.{1,2}$)[A-Za-z0-9._~-]{1,200}$/;
@@ -91,6 +95,10 @@ export async function forwardMappingRequest(
   if (write && requestMediaType(request) !== "application/json") {
     return failure(415, "Send the request as application/json.");
   }
+  // Reject an impossible envelope without consuming a processing slot.
+  // The streaming reader still enforces the actual size after admission.
+  if (write && exceedsDeclaredSize(request, maxRequestBytes[product]))
+    return failure(413, "Mapping request exceeds the supported size.");
   const base = serviceBase(product);
   const token = process.env.SHERPAI_MAPPING_TOKEN;
   if (!base || !token)

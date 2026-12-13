@@ -83,3 +83,19 @@ test("mapping operators can use only allowed routes and same-origin JSON writes"
     expect(invalidType.headers()["cache-control"]).toBe("private, no-store");
   }
 });
+
+test("declared oversized mapping requests fail before consuming processing slots", async ({
+  request,
+}) => {
+  for (const [path, limit] of [
+    ["/api/geodata/v1/ingestions", 4_500_000],
+    ["/api/mapdiff/v1/predict", 16 * 1024],
+  ] as const) {
+    const response = await request.post(path, {
+      headers: { "Content-Type": "application/json" },
+      data: JSON.stringify("x".repeat(limit - 1)),
+    });
+    expect(response.status()).toBe(413);
+    expect(response.headers()["cache-control"]).toBe("private, no-store");
+  }
+});

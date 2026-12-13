@@ -6,8 +6,12 @@ export function requestMediaType(request: Request) {
     .toLowerCase();
 }
 
+export function exceedsDeclaredSize(request: Request, limit: number) {
+  return Number(request.headers.get("content-length")) > limit;
+}
+
 export async function readBoundedBody(request: Request, limit: number) {
-  if (Number(request.headers.get("content-length")) > limit) return null;
+  if (exceedsDeclaredSize(request, limit)) return null;
   const reader = request.body?.getReader();
   const chunks: Uint8Array[] = [];
   let bytes = 0;
