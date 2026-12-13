@@ -166,8 +166,9 @@ type Agent = {
   egoBlockedSince?: number;
   egoContactAt?: number;
   conflictSince?: number;
+  previousApproach?: Edge;
   walkBlocked?: { by: number; since: number };
-  givingWay?: { x: number; z: number; until: number; target: number; forWalker?: boolean };
+  givingWay?: { x: number; z: number; until: number; target: number; independentOfPlayer?: boolean };
   yieldingToEgo?: { along: number; retryAt: number };
   stopSeconds?: number;
   stopServed?: Edge;
@@ -1316,6 +1317,7 @@ export class TrafficNetwork {
       const onward = prior.planned?.to ? match(prior.planned.to) : undefined;
       const actor = {
         ...prior,
+        previousApproach: prior.previousApproach ? match(prior.previousApproach) ?? undefined : undefined,
         planned: onward ? { from: edge, to: onward } : undefined,
         clearance: undefined,
         edge,
@@ -1594,6 +1596,26 @@ export class TrafficNetwork {
   ) {
     const remaining = actor.backingMetres ?? 0;
     if (!remaining) return false;
+    // A mapped shape vertex may split a legal retreat in two. Only retrace
+    // the just-traversed lane, never infer an unseen predecessor or back
+    // through an intersection. Check continuity before switching coordinates.
+    const previous = actor.previousApproach;
+    if (actor.along <= 1e-6 && previous && actor.givingWay?.independentOfPlayer &&
+        previous.to === actor.edge.from && previous.level === actor.edge.level &&
+        !previous.stop && !previous.signal && !this.junctions.has(previous.to) &&
+        previous.dx * actor.edge.dx + previous.dz * actor.edge.dz > 0.95) {
+      const probe = { ...actor, edge: previous, along: previous.length,
+        laneEntrance: undefined, planned: { from: previous, to: actor.edge } };
+      this.position(probe);
+      if (Math.hypot(probe.x - actor.x, probe.z - actor.z) < 0.02) {
+        actor.previousApproach = undefined;
+        actor.laneEntrance = undefined;
+        actor.planned = probe.planned;
+        actor.edge = previous;
+        actor.along = previous.length;
+        actor.givingWay.target += previous.length;
+      }
+    }
     const distance = Math.min(remaining, actor.along, dt * 0.65);
     const { along, x, z } = actor;
     actor.along -= distance;
@@ -1613,7 +1635,7 @@ export class TrafficNetwork {
           bodyDistanceSq(other.x, other.z, body) < (body.radius + 0.65) ** 2 &&
           // A walker already inside the buffer at the nose must not
           // prevent retreat. Require strictly increasing separation.
-          (!actor.givingWay?.forWalker ||
+          (!actor.givingWay?.independentOfPlayer ||
             bodyDistanceSq(other.x, other.z, body) <= bodyDistanceSq(other.x, other.z, { ...body, x, z })),
       ) ||
       (Math.abs(body.deck) < 2 &&
@@ -1655,7 +1677,7 @@ export class TrafficNetwork {
   private clearBlockedTurn(actor: Agent, ego?: MobileObstacle) {
     const waiting = actor.givingWay;
     if (waiting) {
-      if (this.elapsed < waiting.until && (waiting.forWalker ||
+      if (this.elapsed < waiting.until && (waiting.independentOfPlayer ||
           (ego && Math.hypot(ego.x - waiting.x, ego.z - waiting.z) < 7))) {
         actor.backingMetres = Math.max(0, actor.along - waiting.target);
         return true;
@@ -2275,8 +2297,13 @@ export class TrafficNetwork {
               const otherSide = Math.abs(x * other.edge.dz - z * other.edge.dx);
               const competing =
                 otherAhead > 0 && otherAhead < gap + 1 && otherSide < 2.15;
-              const reservation =
-                e.to === other.edge.to ? this.reservations.get(e.to)?.id : undefined;
+              // The stop line may be on a feeder rather than the last edge.
+              // Let a driver already in the box approach the physical limit
+              // before requesting additional room from that queue.
+              const feeder = other.planned?.from === other.edge ? other.planned.to : undefined;
+              const reservation = e.to === other.edge.to ? this.reservations.get(e.to)?.id :
+                feeder && feeder.length < 8 && feeder.to === e.from
+                  ? this.reservations.get(e.from)?.id : undefined;
               const mayCreep =
                 reservation === actor.id ||
                 (reservation !== other.id && actor.id < other.id);
@@ -2576,7 +2603,7 @@ export class TrafficNetwork {
         if (actor.walkBlocked?.by !== entersVehicle.id)
           actor.walkBlocked = { by: entersVehicle.id, since: this.elapsed };
         else if (this.elapsed - actor.walkBlocked.since >= 1.5) {
-          entersVehicle.givingWay = { x: actor.x, z: actor.z, forWalker: true,
+          entersVehicle.givingWay = { x: actor.x, z: actor.z, independentOfPlayer: true,
             until: this.elapsed + 5, target: Math.max(0, entersVehicle.along - 1.5) };
         }
       } else if (actor.walkBlocked) actor.walkBlocked = undefined;
@@ -2666,6 +2693,12 @@ export class TrafficNetwork {
         // conflict. After waiting, give the actor room to yield in reverse.
         if (blocker.edge.drive && this.elapsed - actor.blockedSince > 2.5) {
           const approach = blocker.edge;
+          // A stop line can fall on the preceding shape segment. The
+          // vehicle still conflicts with the owner of the next junction.
+          const feeder = blocker.planned?.from === approach ? blocker.planned.to : undefined;
+          const upstream = feeder && feeder.length < 8 && feeder.to === priorEdge.from &&
+            this.reservations.get(feeder.to)?.id === actor.id &&
+            !this.junctions.has(approach.to) && !approach.stop && !approach.signal;
           const claim = this.reservations.get(approach.to);
           const ownsJunction = claim?.id === actor.id && (
             (claim.crossing && approach.to === priorEdge.from) ||
@@ -2675,7 +2708,13 @@ export class TrafficNetwork {
           const setback = this.halfLength(blocker) +
             Math.max(stopSetback, this.halfLength(actor) + crossingClearance / 2);
           const retreat = setback - (approach.length - blocker.along);
-          if (
+          if (upstream && !blocker.parked && !blocker.shuttle && blocker.speed < 0.15 &&
+              !blocker.givingWay && !blocker.yieldingToEgo && blocker.along > 0.05) {
+            // Do not send the owner back into the box every retry. Hold the
+            // feeder after it has opened up, until the owner can pass.
+            blocker.givingWay = { x: actor.x, z: actor.z, independentOfPlayer: true,
+              until: this.elapsed + 9, target: blocker.along - 3.6 };
+          } else if (
             ownsJunction &&
             !blocker.parked &&
             !blocker.shuttle &&
@@ -2720,6 +2759,7 @@ export class TrafficNetwork {
         actor.endedAt = this.elapsed;
       }
       if (actor.edge !== priorEdge && !actor.parked) {
+        if (priorEdge.drive) actor.previousApproach = priorEdge;
         const reservation = this.reservations.get(priorEdge.to);
         if (reservation?.id === actor.id) {
           reservation.crossing = priorEdge.b;

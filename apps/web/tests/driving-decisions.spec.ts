@@ -205,3 +205,31 @@ test("a red light queues before the near crosswalk on both sides of a saved-scen
     expect(car.speed).toBeLessThan(0.1);
   }
 });
+
+test("a pickup one segment before an angled junction leaves the through car room", () => {
+  const network = new TrafficNetwork([
+    { drive: true, lanes: 2, width: 6.4, points: [[30, 0], [0, 0], [-14.6, 0.3], [-60, 1]] },
+    { drive: true, lanes: 2, width: 6.4, points: [[-20, -20], [-6.1, -6.1], [-3.9, -3.2], [0, 0], [0, 40]] },
+  ], []);
+  network.setDensity(2);
+  const [owner, pickup] = network.actors;
+  network.actors.splice(2);
+  const west = network.edges.find(e => e.a[0] === 0 && e.b[0] === -14.6)!;
+  const feeder = network.edges.find(e => e.a[0] === -6.1 && e.b[0] === -3.9)!;
+  const next = network.edges.find(e => e.from === feeder.to && e.to === west.from)!;
+  Object.assign(owner, { edge: west, model: "sedan", along: 1.8, x: -1.83, z: -1.56,
+    laneEntrance: { normal: [0, -1] }, laneOffset: 1.6, yaw: -Math.PI / 2,
+    speed: 0, parked: false, stall: false, planned: undefined });
+  Object.assign(pickup, { edge: feeder,
+    previousApproach: network.edges.find(e => e.a[0] === -20 && e.to === feeder.from), model: "pickup", along: feeder.length - 1.5,
+    x: -6.08, z: -3.43, yaw: 2.5, laneOffset: 1.6, speed: 0,
+    parked: false, stall: false, planned: { from: feeder, to: next } });
+  network["reservations"].set(west.from, { id: owner.id, until: 1, crossing: west.a });
+  let least = pickup.along;
+  for (let i = 0; i < 12 * 60; i++) {
+    network.step(1 / 60);
+    if (pickup.edge === feeder) least = Math.min(least, pickup.along);
+  }
+  expect(least).toBeLessThan(feeder.length - 1.9);
+  expect(owner.x).toBeLessThan(-10);
+});
