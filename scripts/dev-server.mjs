@@ -542,13 +542,13 @@ try {
     SAM3_SOCKET: sockets.sam,
   });
   await import("../apps/web/scripts/prepare-map.mjs");
-  await nextApp.prepare();
   await prepareMapDatabase();
   try {
     await startMappingServices({ root, worker, canConnect, prepareMapDatabase });
   } catch (error) {
     console.warn(`[Mapping] ${error.message}`);
   }
+  await nextApp.prepare();
   webReady = true;
 
   worker(

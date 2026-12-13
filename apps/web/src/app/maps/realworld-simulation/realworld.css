@@ -1290,24 +1290,14 @@
 @media (max-height: 540px) {
   .rw-console .rw-next { padding: 4px 8px; font-size: 12px; }
 }
-.rw-console .rw-pack { display:grid; gap:6px; padding:10px; font-size:13px; }
-.rw-console .rw-pack small { line-height:1.45; }
+.rw-console .rw-pack { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:10px; font-size:13px; }
+.rw-console .rw-pack button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--rw-accent) 14%, var(--rw-panel));
+  border-color: var(--rw-accent);
+  color: var(--rw-ink);
+}
+.rw-console .rw-pack small { grid-column:1 / -1; line-height:1.45; }
 .rw-console .rw-rail > .rw-source { order: -2; }
-.rw-console .rw-pack.rw-compact {
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 14px;
-  padding: 8px 16px;
-}
-.rw-console .rw-pack.rw-compact strong::before {
-  content: "";
-  display: inline-block;
-  margin-inline-end: 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #83be94;
-}
 .rw-console .rw-population-readout {
   min-width: 0;
   overflow: hidden;

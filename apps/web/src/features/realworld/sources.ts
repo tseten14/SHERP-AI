@@ -318,6 +318,7 @@ export async function inventory(
   radius: Radius,
   signal: AbortSignal,
   offline = false,
+  detailed = false,
 ): Promise<Inventory> {
   const bounds = frame(center).bounds(radius);
   if (annArbor(bounds)) {
@@ -325,6 +326,7 @@ export async function inventory(
       "/api/realworld/world?" +
         new URLSearchParams({
           ...(offline ? { offline: "1" } : {}),
+          ...(detailed ? { detail: "1" } : {}),
           center: center.join(","),
           radius: String(radius),
         }),
@@ -347,7 +349,7 @@ export async function inventory(
       if (features.length) return { ...local, features, quality };
     }
   }
-  if (offline)
+  if (offline || detailed)
     throw Error("Local map unavailable. Check the pack or return to Online.");
   return fromTiles(bounds, signal);
 }

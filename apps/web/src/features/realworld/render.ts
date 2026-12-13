@@ -321,6 +321,13 @@ export class SceneView {
     vertexColors: true,
     side: THREE.DoubleSide,
   });
+  private readonly laneMarking = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+  });
   private readonly road = asphaltSurface();
   private readonly asphaltColor: THREE.Texture;
   private readonly asphaltNormal: THREE.Texture;
@@ -396,6 +403,11 @@ export class SceneView {
   private handoffRemaining = 0;
   private treeLayer?: TreeLayer;
   private pendingMeshes: World["meshes"] = [];
+  private preload: "assets" | "upload" | "ready" | null = null;
+  private texturesLoading = false;
+  private readonly textureManager = new THREE.LoadingManager(() => {
+    this.texturesLoading = false;
+  });
   // Start with basic materials until the session applies its rendering profile.
   private graphics: Quality = "Low";
   private layers: Layers = defaultLayers;
@@ -430,7 +442,11 @@ export class SceneView {
       antialias: true,
       powerPreference: "high-performance",
     });
-    this.foliageAtlas = new THREE.TextureLoader().load(
+    this.textureManager.onStart = () => {
+      this.texturesLoading = true;
+    };
+    const loader = new THREE.TextureLoader(this.textureManager);
+    this.foliageAtlas = loader.load(
       "/realworld/deciduous-slices.webp", () => {
         if (this.closed) return;
         this.foliageReady = true;
@@ -443,6 +459,7 @@ export class SceneView {
     this.groundFinish = new GroundFinish(
       () => this.redrawWhenIdle(),
       this.renderer.capabilities.getMaxAnisotropy(),
+      loader,
     );
     for (const [surface, kind] of [
       [this.grass, "terrain"],
@@ -493,7 +510,6 @@ export class SceneView {
       if (part.name.startsWith("spin_")) this.wheelSpin.push(part);
     });
     this.vehicle.visible = false;
-    const loader = new THREE.TextureLoader();
     this.facade = loader.load("/realworld/brick-1.jpg", () => this.redrawWhenIdle());
     this.urbanFacade = loader.load("/realworld/modern-1.jpg", () =>
       this.redrawWhenIdle(),
@@ -753,6 +769,7 @@ export class SceneView {
   }
 
   setWorld(world: World, shift?: THREE.Vector3) {
+    this.preload = null;
     this.tripoStreet.clearWindow();
     this.signage?.dispose();
     this.signage = undefined;
@@ -838,6 +855,51 @@ export class SceneView {
     this.setLayers(this.layers);
   }
 
+  get preparedReady() {
+    return this.preload === null || this.preload === "ready";
+  }
+
+  prepareDownloadedScene() {
+    const landscape = this.landscape;
+    this.preload = "assets";
+    void Promise.allSettled([
+      this.tripoStreet.preload(),
+      this.traffic?.preloadAssets(),
+    ]).then(() => {
+      if (!this.closed && this.landscape === landscape) this.preload = "upload";
+    });
+  }
+
+  private uploadDownloadedScene() {
+    const target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
+    const previous = this.renderer.getRenderTarget();
+    const objects: [THREE.Object3D, boolean, boolean][] = [];
+    this.landscape.traverse((object) => {
+      objects.push([object, object.visible, object.frustumCulled]);
+      object.visible = true;
+      object.frustumCulled = false;
+    });
+    const shadowUpdate = this.renderer.shadowMap.needsUpdate;
+    const shadowAutomatic = this.renderer.shadowMap.autoUpdate;
+    try {
+      this.renderer.shadowMap.needsUpdate = false;
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.scene, this.camera);
+      this.renderer.getContext().finish();
+      this.preload = "ready";
+    } finally {
+      this.renderer.setRenderTarget(previous);
+      this.renderer.shadowMap.needsUpdate = shadowUpdate;
+      this.renderer.shadowMap.autoUpdate = shadowAutomatic;
+      target.dispose();
+      for (const [object, visible, culled] of objects) {
+        object.visible = visible;
+        object.frustumCulled = culled;
+      }
+    }
+  }
+
   private async loadLandmarkTexture(material: THREE.MeshStandardMaterial) {
     this.landmarkRequest?.abort();
     const request = new AbortController();
@@ -883,10 +945,13 @@ export class SceneView {
         if (request.signal.aborted) return;
       }
     }
-    new THREE.TextureLoader().load(url, (texture) => apply(texture));
+    new THREE.TextureLoader(this.textureManager).load(url, (texture) =>
+      apply(texture),
+    );
   }
 
   private surface(kind: string): THREE.Material {
+    if (kind === "marking") return this.laneMarking;
     const finish =
       this.usesStreetMaterials() && this.details
         ? this.reality?.byKind.get(kind)
@@ -1056,6 +1121,7 @@ export class SceneView {
       )
         mesh.layers.enable(reflectionLayer);
       mesh.name = entry.kind;
+      if (entry.kind === "marking") mesh.renderOrder = 1;
       mesh.castShadow =
         enhancedAssetsEnabled &&
         (entry.kind.startsWith("walls") || entry.kind === "roofs");
@@ -1271,7 +1337,10 @@ export class SceneView {
     if (this.closed) return;
     if (this.observed.hasFixes && Date.now() - this.observedSampleTime > 125)
       this.applyObserved();
-    if (this.pendingMeshes.length) this.uploadMeshes();
+    if (this.pendingMeshes.length) {
+      if (this.preparedReady) this.uploadMeshes();
+      else this.uploadMeshes(9, 96);
+    }
     else this.skyline.advance();
     if (this.retiring && this.pendingMeshes.length <= this.handoffRemaining)
       this.finishHandoff();
@@ -1368,6 +1437,13 @@ export class SceneView {
       this.shadowEye.copy(this.camera.position);
       this.renderer.shadowMap.needsUpdate = true;
     }
+    if (
+      this.preload === "upload" &&
+      !this.pendingMeshes.length &&
+      !this.texturesLoading &&
+      this.playerModel.status !== "loading"
+    )
+      this.uploadDownloadedScene();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1413,6 +1489,7 @@ export class SceneView {
     this.groundFinish.dispose();
     for (const material of this.paving.values()) material.dispose();
     this.basic.dispose();
+    this.laneMarking.dispose();
     this.facade.dispose();
     this.urbanFacade.dispose();
     this.stoneWalls.dispose();

@@ -1,6 +1,7 @@
 import { passengerWheelOffset } from "./player-vehicle";
 import { uploadInstances } from "./instance-upload";
-import { loadTripo, tripoAsset } from "./tripo-assets";
+import { enhancedAssetsEnabled, loadTripo, tripoAsset } from "./tripo-assets";
+import sedanFinish from "../../../public/realworld/studio/sedan-finish.json";
 import {
   AnimationMixer,
   Box3,
@@ -125,10 +126,35 @@ function load(model: Model) {
         ? "/realworld/mobility/distance.gltf"
         : "/realworld/mobility/" + model + "/model.gltf",
     );
+    const bundled = () =>
+      model === "sedan" && enhancedAssetsEnabled
+        ? new GLTFLoader()
+            .loadAsync("/realworld/mobility/sedan-detail/model.gltf")
+            .then((result) => {
+              result.scene.traverse((node) => {
+                if (!(node instanceof Mesh)) return;
+                for (const material of Array.isArray(node.material)
+                  ? node.material
+                  : [node.material]) {
+                  if (
+                    material instanceof MeshStandardMaterial &&
+                    Object.hasOwn(sedanFinish, material.name)
+                  ) {
+                    const finish =
+                      sedanFinish[material.name as keyof typeof sedanFinish];
+                    material.roughness = finish.roughness;
+                    material.metalness = finish.metalness;
+                  }
+                }
+              });
+              return result;
+            })
+            .catch(fallback)
+        : fallback();
     const gltf = await (
       (model === "sedan" || model === "pedestrian") && tripoAsset(model)
-        ? loadTripo(model).catch(fallback)
-        : fallback()
+        ? loadTripo(model).catch(bundled)
+        : bundled()
     );
     const skeleton = isPerson(model)
       ? await import("three/examples/jsm/utils/SkeletonUtils.js")
@@ -218,7 +244,7 @@ class VehicleBatch {
       let node: Object3D | null = obj;
       while (node && !wheelName.test(node.name)) node = node.parent;
       const hub = node?.getWorldPosition(new Vector3());
-      const paint = obj.material.name === "paint" && model !== "taxi";
+      const paint = /^(paint|paint_body)$/.test(obj.material.name) && model !== "taxi";
       const lamp = /light_front|headlamp/.test(obj.material.name)
         ? "head"
         : /light_rear|lamp_red|^red$/.test(obj.material.name)
@@ -556,6 +582,7 @@ class Walker {
 
 /** Supplemental emitters use authored surface points on loaded detailed assets. */
 class VehicleLamps {
+  private readonly transform = new Object3D();
   readonly mesh = new InstancedMesh(
     new SphereGeometry(0.5, 8, 4),
     new MeshBasicMaterial(),
@@ -604,14 +631,13 @@ class VehicleLamps {
               : null;
       if (!active) continue;
       const at = points[i];
-      wheel.position.set(at.x, at.y, at.z + (front ? -0.018 : 0.018));
-      wheel.rotation.set(0, 0, 0);
-      wheel.scale.set(0.14, 0.078, 0.095);
-      wheel.updateMatrix();
+      this.transform.position.set(at.x, at.y, at.z + (front ? -0.018 : 0.018));
+      this.transform.scale.set(0.14, 0.078, 0.095);
+      this.transform.updateMatrix();
       const index = this.mesh.count++;
       this.mesh.setMatrixAt(
         index,
-        temp.multiplyMatrices(pose.matrix, wheel.matrix),
+        temp.multiplyMatrices(pose.matrix, this.transform.matrix),
       );
       this.mesh.setColorAt(index, color.set(active));
     }
@@ -657,6 +683,29 @@ export class DetailedMobility {
     this.group.name = "Authored street actors";
     this.group.add(this.lamps.mesh);
   }
+  async preload() {
+    const models: Model[] = [
+      "distance", "pedestrian", "walker", "hiker",
+      ...(Object.keys(fleet) as FleetClass[]),
+    ];
+    await Promise.allSettled(models.map(async (model) => {
+      this.install(model, await load(model));
+    }));
+  }
+  private install(model: Model, template: Template) {
+    if (this.closed) return;
+    if (model === "distance") {
+      if (this.distant) return;
+      this.distant = new DistantFleet(template);
+      this.group.add(this.distant.group);
+    } else if (isPerson(model)) this.templates.set(model, template);
+    else if (!this.cars.has(model)) {
+      const batch = new VehicleBatch(model, template);
+      this.cars.set(model, batch);
+      this.group.add(batch.group);
+    }
+    this.invalidate();
+  }
   private request(model: Model) {
     if (
       this.closed ||
@@ -674,19 +723,7 @@ export class DetailedMobility {
     if (model !== "distance") this.loading = true;
     this.pending.set(model, Infinity);
     void load(model)
-      .then((t) => {
-        if (this.closed) return;
-        if (model === "distance") {
-          this.distant = new DistantFleet(t);
-          this.group.add(this.distant.group);
-        } else if (isPerson(model)) this.templates.set(model, t);
-        else {
-          const batch = new VehicleBatch(model, t);
-          this.cars.set(model, batch);
-          this.group.add(batch.group);
-        }
-        this.invalidate();
-      })
+      .then((template) => this.install(model, template))
       .catch(() => {
         this.pending.set(model, Date.now() + 30_000);
       })

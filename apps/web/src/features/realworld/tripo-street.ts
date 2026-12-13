@@ -86,7 +86,7 @@ function disposeAsset(scene: Group) {
 export class TripoStreet {
   private readonly group = new Group();
   private readonly loaded = new Map<TripoSlot, Template>();
-  private readonly requested = new Set<TripoSlot>();
+  private readonly requested = new Map<TripoSlot, Promise<void>>();
   private readonly cells = new Map<string, Cell>();
   private readonly ordered: Cell[] = [];
   private invalidated = false;
@@ -95,6 +95,7 @@ export class TripoStreet {
   private lastX = Infinity;
   private lastZ = Infinity;
   private economical?: boolean;
+  private retained = false;
 
   setWindow(parent: Group, placements: Record<string, TripoPlacement[]>) {
     this.clearWindow();
@@ -147,7 +148,8 @@ export class TripoStreet {
     this.visibleInstances = 0;
     for (const cell of this.ordered) {
       const { slot, layer } = cell.placements[0];
-      const asset = tripoAsset(slot)!;
+      const asset = tripoAsset(slot);
+      if (!asset) continue;
       const inLayer = layers[layer];
       const radius = economical ? 56 : 105;
       const cost = asset.triangles * cell.placements.length;
@@ -170,7 +172,7 @@ export class TripoStreet {
         trianglesLeft -= cost;
         callsLeft -= asset.primitives;
         this.visibleInstances += cell.placements.length;
-      } else if (cell.detail) {
+      } else if (cell.detail && !this.retained) {
         this.releaseBatch(cell.detail);
         cell.detail = undefined;
       }
@@ -180,10 +182,25 @@ export class TripoStreet {
     }
   }
 
+  async preload() {
+    const parent = this.group.parent;
+    const slots = new Set(this.ordered.map((cell) => cell.placements[0].slot));
+    this.retained = true;
+    await Promise.all([...slots].filter(tripoAsset).map((slot) => this.request(slot)));
+    if (this.closed || this.group.parent !== parent) return;
+    for (const cell of this.ordered) {
+      const asset = this.loaded.get(cell.placements[0].slot);
+      if (!asset || cell.detail) continue;
+      cell.detail = this.createBatch(asset, cell.placements);
+      cell.detail.visible = false;
+    }
+    this.invalidate();
+  }
+
   private request(slot: TripoSlot) {
-    if (this.requested.has(slot)) return;
-    this.requested.add(slot);
-    void loadTripo(slot).then(
+    const prior = this.requested.get(slot);
+    if (prior) return prior;
+    const pending = loadTripo(slot).then(
       ({ scene }) => {
         const template = this.closed ? undefined : prepareAsset(scene, slot);
         if (!template) {
@@ -195,6 +212,8 @@ export class TripoStreet {
       },
       () => {},
     );
+    this.requested.set(slot, pending);
+    return pending;
   }
 
   private createBatch(
@@ -247,6 +266,7 @@ export class TripoStreet {
   }
 
   clearWindow() {
+    this.retained = false;
     for (const cell of this.ordered) {
       if (cell.visible) for (const mesh of cell.fallback) mesh.visible = true;
       if (cell.detail) this.releaseBatch(cell.detail);

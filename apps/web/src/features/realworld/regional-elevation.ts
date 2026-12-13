@@ -2,8 +2,9 @@ import manifest from "../../../public/realworld/elevation-v1/manifest.json";
 import { clamp, frame, type Coord } from "./geo";
 
 const size = manifest.size,
-  side = manifest.chunk,
-  [west, south, east, north] = manifest.bounds;
+  side = manifest.chunk;
+export const regionalBounds = manifest.bounds as [number, number, number, number];
+const [west, south, east, north] = regionalBounds;
 const filenames: Record<string, string> = manifest.tiles;
 const tiles = new Map<string, Int16Array>();
 function pixel(lon: number, lat: number): [number, number] {
@@ -33,12 +34,14 @@ export async function regionalElevation(
   center: Coord,
   radius: number,
   signal: AbortSignal,
+  allowPartial = false,
 ) {
   const local = frame(center),
     [w, s, e, n] = local.bounds(radius);
-  if (w < west || e > east || s < south || n > north) return;
-  const [x0, y0] = pixel(w, n),
-    [x1, y1] = pixel(e, s);
+  if (w >= east || e <= west || s >= north || n <= south) return;
+  if (!allowPartial && (w < west || e > east || s < south || n > north)) return;
+  const [x0, y0] = pixel(Math.max(w, west), Math.min(n, north)),
+    [x1, y1] = pixel(Math.min(e, east), Math.max(s, south));
   const reads: Promise<void>[] = [];
   for (
     let row = Math.floor(y0 / side);
@@ -73,11 +76,14 @@ export async function regionalElevation(
       ] / 10
     );
   }
-  const origin = regionalSample(...center, read);
+  const sample = ([lon, lat]: Coord) => regionalSample(lon, lat, read);
+  const origin = allowPartial && (center[0] < west || center[0] > east || center[1] < south || center[1] > north)
+    ? 0
+    : sample(center);
   return {
     origin,
     source: "USGS 3DEP" as const,
-    at: (x: number, z: number) =>
-      regionalSample(...local.toGeo(x, z), read) - origin,
+    sample,
+    at: (x: number, z: number) => sample(local.toGeo(x, z)) - origin,
   };
 }

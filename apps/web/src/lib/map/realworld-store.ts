@@ -5,9 +5,7 @@ import { inspectionKeys } from "@/features/realworld/street-inventory";
 import { database, readCityArchive } from "./city-store";
 import { archiveWorldFeatures } from "./archive-world";
 
-const limit = 22000;
-
-export async function realWorldFeatures(bounds: Bounds) {
+export async function realWorldFeatures(bounds: Bounds, limit = 22000) {
   const bridges = bridgeReferencePoints(bounds);
   const remaining = limit - bridges.length;
   const archive = () =>

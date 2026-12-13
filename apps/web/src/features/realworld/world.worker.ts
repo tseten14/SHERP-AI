@@ -1,4 +1,10 @@
-import { stage, readScene, resume } from "./city-scenes";
+import { readScene } from "./city-scenes";
+import {
+  detailCache,
+  detailEndpoint,
+  encodeDetail,
+  readDetail,
+} from "./detail-scene";
 import { regionalElevation } from "./regional-elevation";
 import {
   loadBuildingEvidence,
@@ -15,8 +21,7 @@ import type { Coord, Radius } from "./geo";
 
 export type WorldRequest = {
   offline?: boolean;
-  bake?: boolean;
-  prepared?: boolean;
+  prepared?: "local" | "detail" | null;
   center: Coord;
   radius: Radius;
   id: number;
@@ -38,7 +43,6 @@ export type World = Omit<ReturnType<typeof geometry>, "meshes"> & {
   meshMs: number;
 };
 export type WorldMessage = { id: number } & (
-  | { staged: Awaited<ReturnType<typeof stage>> }
   | { progress: string }
   | { error: string }
   | { world: World }
@@ -51,37 +55,44 @@ const scope = self as unknown as {
 };
 
 scope.onmessage = async ({
-  data: { center, radius, id, offline, bake, prepared },
+  data: { center, radius, id, offline, prepared },
 }) => {
   pending?.abort();
   const request = new AbortController();
   pending = request;
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15000)]);
+  const signal = AbortSignal.any([
+    request.signal,
+    AbortSignal.timeout(prepared === "detail" ? 60000 : 15000),
+  ]);
   try {
+    let detailBake = false;
     if (offline && prepared) {
       const readStart = performance.now();
-      const world = await readScene(center);
-      signal.throwIfAborted();
-      send(id, {
-        ...world,
-        requestedCenter: center,
-        acquireMs: performance.now() - readStart,
-        meshMs: 0,
-      });
-      return;
-    }
-    if (bake) {
-      const staged = await resume(id);
-      if (staged) {
-        scope.postMessage({ id, staged });
+      try {
+        const world =
+          prepared === "detail" ? await readDetail() : await readScene(center);
+        signal.throwIfAborted();
+        send(id, {
+          ...world,
+          requestedCenter: center,
+          acquireMs: performance.now() - readStart,
+          meshMs: 0,
+        });
         return;
+      } catch (error) {
+        if (prepared !== "detail") throw error;
+        signal.throwIfAborted();
+        detailBake = true;
       }
     }
     const start = performance.now();
-    scope.postMessage({ id, progress: "Loading geographic layers…" });
+    scope.postMessage({
+      id,
+      progress: detailBake ? "Preparing the Ann Arbor offline map…" : "Loading geographic layers…",
+    });
     const [data, ground, evidence] = await Promise.all([
-      inventory(center, radius, signal, offline),
-      (offline
+      inventory(center, radius, signal, offline && !detailBake, detailBake),
+      (offline && !detailBake
         ? regionalElevation(center, radius, signal).then(
             (result) =>
               result ?? {
@@ -90,7 +101,7 @@ scope.onmessage = async ({
                 source: "Flat ground outside local elevation coverage",
               },
           )
-        : elevation(center, radius, signal)
+        : elevation(center, radius, signal, detailBake)
       ).catch(() => ({
         at: () => 0,
         origin: null,
@@ -99,6 +110,13 @@ scope.onmessage = async ({
       loadBuildingEvidence(center, radius),
     ]);
     signal.throwIfAborted();
+    if (
+      detailBake &&
+      (data.truncated ||
+        ground.origin === null ||
+        ground.source === "Terrain Tiles elevation, partial")
+    )
+      throw Error("The map or elevation is incomplete. Retry the download.");
     const acquired = performance.now();
     scope.postMessage({ id, progress: "Building terrain and city geometry…" });
     const features = withBuildingEvidence(data.features, evidence);
@@ -144,8 +162,12 @@ scope.onmessage = async ({
       acquireMs: acquired - start,
       meshMs: performance.now() - acquired,
     };
-    if (bake) scope.postMessage({ id, staged: await stage(id, world) });
-    else send(id, world);
+    if (detailBake) {
+      scope.postMessage({ id, progress: "Saving the Reality+ scene…" });
+      const file = await encodeDetail(world);
+      await detailCache().then((cache) => cache.put(detailEndpoint, new Response(file)));
+    }
+    send(id, world);
   } catch (error) {
     if (!request.signal.aborted)
       scope.postMessage({

@@ -197,6 +197,9 @@ export class AmbientTraffic {
     const synthetic = this.network?.actors ?? [];
     return this.observed.length ? [...synthetic, ...this.observed] : synthetic;
   }
+  preloadAssets() {
+    return this.detailed.preload();
+  }
   get counts() {
     let vehicles = 0,
       pedestrians = 0,

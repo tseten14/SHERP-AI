@@ -1,12 +1,40 @@
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { delimiter, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 const loopback = "127.0.0.1";
 const geoPort = 8767;
 const modelPort = 8768;
 const localRole = "sherp_geodata_app";
+
+async function availablePort(preferred, canConnect) {
+  if (!(await canConnect({ host: loopback, port: preferred })))
+    return preferred;
+  const listener = createServer().listen(0, loopback);
+  await once(listener, "listening");
+  const { port } = listener.address();
+  await new Promise((resolve, reject) =>
+    listener.close((error) => (error ? reject(error) : resolve())),
+  );
+  return port;
+}
+
+async function waitForService(label, child, port, canConnect) {
+  const deadline = Date.now() + 20_000;
+  while (
+    child?.pid &&
+    child.exitCode === null &&
+    child.signalCode === null &&
+    Date.now() < deadline
+  ) {
+    if (await canConnect({ host: loopback, port })) return;
+    await delay(100);
+  }
+  throw Error(label + " did not become ready.");
+}
 
 async function prepareGeoDataSchema(root, worker, prepareMapDatabase) {
   const envFile = join(root, ".local-db", ".env");
@@ -72,11 +100,11 @@ export async function startMappingServices({
     SHERPAI_MAPDIFF_URL: map,
     SHERPAI_MAPPING_TOKEN: token,
   } = process.env;
-  if (geo && map) return;
   if ((geo || map) && !token)
     throw Error(
       "Set SHERPAI_MAPPING_TOKEN when using a configured mapping service.",
     );
+  if (geo && map) return;
 
   const interpreter =
     process.env.SHERPAI_MAPPING_PYTHON ??
@@ -96,14 +124,11 @@ export async function startMappingServices({
       .find((home) => existsSync(join(home, "bin/java")));
 
   if (!geo) {
-    if (await canConnect({ host: loopback, port: geoPort }))
-      throw Error(
-        "GeoData's local port is already in use. Configure its URL and token to use an existing service.",
-      );
     const database =
       process.env.SHERPAI_GEODATA_DATABASE_URL ||
       (await prepareGeoDataSchema(root, worker, prepareMapDatabase));
-    worker(
+    const port = await availablePort(geoPort, canConnect);
+    const child = worker(
       "GeoData Engine",
       "geodata-engine",
       interpreter,
@@ -114,7 +139,7 @@ export async function startMappingServices({
         "--host",
         loopback,
         "--port",
-        String(geoPort),
+        String(port),
       ],
       {
         PYTHONPATH: [
@@ -127,16 +152,14 @@ export async function startMappingServices({
         SHERPAI_MAPPING_TOKEN: serviceToken,
       },
     );
-    process.env.SHERPAI_GEODATA_URL = `http://${loopback}:${geoPort}`;
+    await waitForService("GeoData Engine", child, port, canConnect);
+    process.env.SHERPAI_GEODATA_URL = `http://${loopback}:${port}`;
   }
 
   process.env.SHERPAI_MAPPING_TOKEN = serviceToken;
   if (!map) {
-    if (await canConnect({ host: loopback, port: modelPort }))
-      throw Error(
-        "MapDiff's local port is already in use. Configure its URL and token to use an existing service.",
-      );
-    worker(
+    const port = await availablePort(modelPort, canConnect);
+    const child = worker(
       "MapDiff AI",
       "mapdiff-ai",
       interpreter,
@@ -147,7 +170,7 @@ export async function startMappingServices({
         "--host",
         loopback,
         "--port",
-        String(modelPort),
+        String(port),
       ],
       {
         PYTHONPATH: [contracts, join(root, "products/mapdiff-ai")].join(
@@ -164,6 +187,7 @@ export async function startMappingServices({
         }),
       },
     );
-    process.env.SHERPAI_MAPDIFF_URL = `http://${loopback}:${modelPort}`;
+    await waitForService("MapDiff AI", child, port, canConnect);
+    process.env.SHERPAI_MAPDIFF_URL = `http://${loopback}:${port}`;
   }
 }

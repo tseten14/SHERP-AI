@@ -120,8 +120,11 @@ export function validCoord(value: unknown): value is Coord {
   );
 }
 
+export const annArborBounds: Bounds = [-83.96, 42.09, -83.49, 42.46];
+
 export function annArbor([west, south, east, north]: Bounds) {
-  return west >= -83.96 && east <= -83.49 && south >= 42.09 && north <= 42.46;
+  const [w, s, e, n] = annArborBounds;
+  return west >= w && east <= e && south >= s && north <= n;
 }
 
 export function tilePixel(lon: number, lat: number, z: number): XY {

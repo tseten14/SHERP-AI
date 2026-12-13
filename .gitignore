@@ -25,6 +25,7 @@ apps/web/public/map-runtime/
 # Expanded Ann Arbor vector-tile and search snapshot
 /apps/web/map-data/ann-arbor.mbtiles
 /apps/web/map-data/ann-arbor-*.tmp
+/apps/web/map-data/ann-arbor-reality-plus-2km.scene.gz
 /apps/web/scripts/__pycache__/
 /services/map-detect/__pycache__/
 /data-pipeline/__pycache__/

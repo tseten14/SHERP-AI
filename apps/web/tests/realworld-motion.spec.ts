@@ -441,6 +441,7 @@ test("a fast ambient follower stops short of a stopped car and can drive on", ()
 });
 
 import { downtownLanes } from "../src/features/realworld/downtown-lanes";
+import { routeLanes } from "../src/features/realworld/route-lanes";
 import { loadedSemitrailer } from "../src/features/realworld/player-vehicle";
 
 test("Liberty to State stays right through the turn without moving the input map", () => {
@@ -462,6 +463,55 @@ test("Liberty to State stays right through the turn without moving the input map
   expect(x).toBeLessThan(-1.3);
   expect(z).toBeGreaterThan(1.3);
   expect(points[1]).toEqual([-83.740814, 42.2793445]);
+});
+
+test("playback uses the outside lane on both sides of a right turn", () => {
+  const center: Coord = [-83.733, 42.274];
+  const local = frame(center);
+  const roads = new TrafficNetwork([
+    { drive: true, lanes: 4, width: 12, points: [[-80, 0], [0, 0]] },
+    { drive: true, lanes: 2, width: 7, points: [[0, 0], [0, 80]] },
+  ], []);
+  const route = {
+    points: [local.toGeo(-65, 0), center, local.toGeo(0, 65)],
+    offsets: [0, 65, 130],
+    turns: [{ begin_shape_index: 1, instruction: "Turn right", time: 7 }],
+    seconds: 15,
+    km: 0.13,
+  };
+  const result = routeLanes(route, center, roads.edges);
+  const at = result.points.map(local.toLocal);
+  expect(at[0][1]).toBeCloseTo(4.5);
+  expect(at.at(-1)![0]).toBeCloseTo(-1.6);
+  const [x, z] = at[result.turns[0].begin_shape_index];
+  expect(x).toBeLessThan(-1);
+  expect(z).toBeGreaterThan(2);
+  expect(result.offsets.every((offset, i) => !i || offset > result.offsets[i - 1])).toBe(true);
+});
+
+test("crossing traffic can clear the saved driving lane while the ego waits", () => {
+  const traffic = new TrafficNetwork([
+    { drive: true, oneway: 1, points: [[-60, 0], [60, 0]] },
+  ], []);
+  traffic.setDensity(1);
+  const actor = traffic.actors[0];
+  Object.assign(actor, { x: -16, z: 0, along: 44, yaw: Math.PI / 2, speed: 5, model: "sedan" });
+  traffic.reservePlayback(playbackCorridor([[[0, 60], [0, -60]]]));
+  const ego = { x: 0, z: 9, deck: 0, yaw: 0, halfSegment: 1.3, radius: 0.98 };
+  for (let i = 0; i < 240; i++) traffic.step(1 / 60, ego);
+  expect(actor.x).toBeGreaterThan(4);
+  expect(actor.parked).toBe(false);
+});
+
+test("narrow service drives stay in the road graph without seeding opposing traffic", () => {
+  const traffic = new TrafficNetwork([
+    { id: "drive", kind: "service", drive: true, width: 4.9, points: [[0, 0], [0, 100]] },
+    { id: "street", kind: "secondary", drive: true, width: 7, points: [[-100, 0], [100, 0]] },
+  ], []);
+  traffic.setDensity(1);
+  expect(traffic.edges.filter((edge) => edge.source === "drive")).toHaveLength(2);
+  expect(traffic.actors.length).toBeGreaterThan(0);
+  expect(traffic.actors.every((actor) => actor.edge.source === "street")).toBe(true);
 });
 
 for (const vehicle of [sedan, loadedSemitrailer]) {

@@ -72,6 +72,18 @@ type Edge = {
   roundabout: boolean;
   sequence: string;
 };
+
+function allowsAmbientTraffic(edge: Edge) {
+  // Two autonomous cars cannot reliably pass on a narrow service drive.
+  // Leave these mapped connectors available to the player's route.
+  return !(
+    edge.kind === "service" &&
+    edge.lane?.count === 1 &&
+    edge.lane.width < 2.5 &&
+    edge.offset > 0
+  );
+}
+
 type Agent = {
   clearance?: {
     x: number;
@@ -448,7 +460,7 @@ export class TrafficNetwork {
       let nearest: Edge | undefined,
         distance = 28;
       for (const e of this.edges) {
-        if (!e.drive) continue;
+        if (!e.drive || !allowsAmbientTraffic(e)) continue;
         const d = Math.hypot(e.a[0] - stop.x, e.a[1] - stop.z);
         if (d < distance) {
           distance = d;
@@ -468,6 +480,7 @@ export class TrafficNetwork {
           if (
             edge.to === origin ||
             previous.has(edge.to) ||
+            !allowsAmbientTraffic(edge) ||
             (approach && !allowedTurn(approach, edge, "bus"))
           )
             continue;
@@ -535,7 +548,8 @@ export class TrafficNetwork {
       const count = density * (drive ? 14 : 10);
       let seeded = drive ? this.actors.length : 0;
       const eligible = this.edges.filter(
-        (e) => e.drive === drive && e.length > (drive ? 14 : 4),
+        (e) =>
+          e.drive === drive && e.length > (drive ? 14 : 4) && allowsAmbientTraffic(e),
       );
       // Deterministic shuffle visits every candidate once, including sparse rural graphs.
       let seed = 7321;
@@ -631,6 +645,7 @@ export class TrafficNetwork {
     let drivableMetres = 0,
       walkMetres = 0;
     for (const e of this.edges) {
+      if (!allowsAmbientTraffic(e)) continue;
       const length = e.length;
       const dx = focusX - e.a[0],
         dz = focusZ - e.a[1],
@@ -763,7 +778,7 @@ export class TrafficNetwork {
       (c) =>
         !c.edge.drive ||
         (this.outgoing.get(c.edge.to) ?? []).some(
-          (next) => next.to !== c.edge.from,
+          (next) => next.to !== c.edge.from && allowsAmbientTraffic(next),
         ),
     );
     // In a fresh scene reserve some of the budget for the streets and paths at the
@@ -1114,7 +1129,7 @@ export class TrafficNetwork {
 
   private nextConnection(actor: Agent): Edge | undefined {
     const e = actor.edge;
-    const adjacent = this.outgoing.get(e.to) ?? [];
+    const adjacent = (this.outgoing.get(e.to) ?? []).filter(allowsAmbientTraffic);
     let choices = adjacent.filter((next) => next.to !== e.from);
     if (!choices.length && !e.drive) choices = adjacent;
     if (e.rules?.length)
@@ -1149,8 +1164,7 @@ export class TrafficNetwork {
     ];
   }
 
-  /** A fixed route replay occupies a predetermined strip of the road. Keep
-   * adjacent lanes and other decks available to independent scenario traffic. */
+  /** Keep simulated parking off the replay lane. Moving traffic reacts to the live vehicle. */
   reservePlayback(space?: Physics) {
     if (!space && !this.playbackSpace) return;
     this.playbackSpace = space;
@@ -1164,12 +1178,7 @@ export class TrafficNetwork {
   private bodyFits(a: Agent) {
     const structures =
       a.edge.nearBuilding || a.stall ? this.structures : undefined;
-    // Reserve the route against synthetic parked/parallel vehicles, but let
-    // walkers use marked crossings. Live player capsules govern clearance there.
-    const replay =
-      a.edge.crossing && a.kind === "pedestrian"
-        ? undefined
-        : this.playbackSpace;
+    const replay = a.parked ? this.playbackSpace : undefined;
     if (!structures && !replay) return true;
     const deck = edgeDeck(a.edge, a.x, a.z, this.ground);
     const y = this.ground(a.x, a.z) + deck + 0.12;
@@ -1555,10 +1564,11 @@ export class TrafficNetwork {
           body.radius + body.halfSegment * Math.abs(sx * e.dx + sz * e.dz);
         const lateral =
           body.radius + body.halfSegment * Math.abs(sx * e.dz - sz * e.dx);
+        const actorRadius = e.drive ? fleet[actor.model ?? "sedan"][1] / 2 : 0.3;
         if (
           ahead >= 0 &&
           ahead < 32 &&
-          Math.abs(dx * e.dz - dz * e.dx) < lateral + 1.2
+          Math.abs(dx * e.dz - dz * e.dx) < lateral + actorRadius + 0.25
         )
           clearance = Math.min(
             clearance,
@@ -1698,11 +1708,18 @@ export class TrafficNetwork {
           Math.abs(actor.z - body.z) > range
         )
           continue;
-        const separation = bodyDistanceSq(actor.x, actor.z, body);
+        const current = actor.edge.drive ? this.vehicleBody(actor) : undefined;
+        const separation = current
+          ? bodySeparation(current, body, 0.15)
+          : bodyDistanceSq(actor.x, actor.z, body) - (body.radius + 0.3) ** 2;
+        const priorSeparation = current
+          ? bodySeparation({ ...current, x: priorX, z: priorZ, yaw: actor.yaw }, body, 0.15)
+          : bodyDistanceSq(priorX, priorZ, body) - (body.radius + 0.3) ** 2;
         if (
-          separation < (body.radius + (actor.edge.drive ? 2.45 : 0.3)) ** 2 &&
-          separation < bodyDistanceSq(priorX, priorZ, body)
+          separation < 0 &&
+          separation < priorSeparation
         ) {
+          if (priorRoad) Object.assign(actor, priorRoad);
           if (actor.walk && actor.edge !== priorEdge)
             actor.walk.index = Math.max(0, actor.walk.index - 1);
           if (actor.shuttle && priorShuttleIndex !== undefined)

@@ -1,5 +1,9 @@
 import { feature, pointOnFeature } from "@turf/turf";
-import { streetLayer, type StreetLayer } from "./street-inventory";
+import {
+  depotRailServiceWay,
+  streetLayer,
+  type StreetLayer,
+} from "./street-inventory";
 import { localAdvisories, type LocalClosure } from "./traffic-advisories";
 import restrictions from "./turn-rules.json";
 import type { TurnRule } from "./ambient-lanes";
@@ -390,6 +394,7 @@ export function geometry(
     water = new Color("#285b6c");
   const pavement = new Color("#737578"),
     sidewalk = new Color("#a6a49a");
+  const centerStripe = new Color("#e3b54c");
   const get = (kind: Kind, [x, z]: XY, detailKey?: string) => {
     const key = detailKey
       ? kind + "/" + detailKey
@@ -732,6 +737,12 @@ export function geometry(
           const surface = (at: XY) =>
             pavementHeight(at) + (crossing ? 0.14 : drive ? 0.075 : 0.12);
           const finish = walkFinish(tags.surface ?? "", cls, drive);
+          const junctionPaint =
+            inAnnArbor &&
+            !deck &&
+            finish === "road" &&
+            lanes === 2 &&
+            (p.name === "East Liberty Street" || p.name === "South State Street");
           // A crossing centreline is a walking link. Its mapped width alone
           // does not imply a solid band of paint across the asphalt.
           if (!crossing)
@@ -838,13 +849,13 @@ export function geometry(
               // Lane counts are mapped; width, separator position and paint are schematic.
               const centerline = !oneway && lane === division;
               // Local center paint is clipped at junctions after all roads are known.
-              if (centerline && inAnnArbor) continue;
+              if (centerline && junctionPaint) continue;
               const marking = offsetLine(points, width * (lane / lanes - 0.5));
               ribbon(
                 marking,
                 centerline ? 0.16 : 0.13,
                 (pt) => surface(pt) + 0.022,
-                crossStripe,
+                centerline && inAnnArbor ? centerStripe : crossStripe,
                 (at) => get("marking", at),
                 !centerline,
                 deck ? tri : lanePaint,
@@ -900,6 +911,7 @@ export function geometry(
             aadt: count?.[0] ?? undefined,
             commercial: count?.[1],
             ambientClosed:
+              p.id === depotRailServiceWay ||
               /^(no|private|customers|delivery|agricultural|forestry)$/.test(
                 access ?? "",
               ) ||
@@ -927,7 +939,7 @@ export function geometry(
             ...(deck
               ? { deckProfile: points.map((at) => deck(at) - yAt(...at)) }
               : {}),
-            drive,
+            drive: drive && p.id !== depotRailServiceWay,
             kind: cls,
             width,
             lanes,
@@ -940,11 +952,7 @@ export function geometry(
           roads.push(road);
           if (drive && !crossing && !deck && finish === "road") {
             curbed.push(road);
-            if (
-              p.name === "East Liberty Street" ||
-              p.name === "South State Street"
-            )
-              centerPaint.add(road);
+            if (junctionPaint) centerPaint.add(road);
             if (tags.lane_markings === "no") noPaint.add(road);
             if (
               inAnnArbor &&
@@ -1491,7 +1499,7 @@ export function geometry(
             offsetLine(line, side * 0.115),
             0.095,
             (p) => yAt(...p) + 0.097,
-            new Color("#e3b54c"),
+            centerStripe,
             (at) => get("marking", at),
             false,
             lanePaint,

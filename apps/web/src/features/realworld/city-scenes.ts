@@ -6,7 +6,7 @@ import type { World } from "./world.worker";
 // Bump for any geometry, inventory, terrain or collision format change.
 const revision = "47367b58ca079b91-scene1";
 const side = 20;
-export const cells = side * side;
+const cells = side * side;
 const [west, south, east, north] = coverage;
 const dx = (east - west) / side,
   dy = (north - south) / side;
@@ -16,13 +16,6 @@ export function cellAt([lon, lat]: Coord) {
     side * clamp(Math.floor((lat - south) / dy), 0, side - 1)
   );
 }
-export function cellCenter(id: number): Coord {
-  return [
-    west + ((id % side) + 0.5) * dx,
-    south + (Math.floor(id / side) + 0.5) * dy,
-  ];
-}
-
 let connection: Promise<IDBDatabase> | undefined;
 function database() {
   return (connection ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -32,16 +25,12 @@ function database() {
     request.onerror = () => reject(request.error);
   }));
 }
-async function record<T>(key: string, data?: T): Promise<T | undefined> {
+async function record<T>(key: string): Promise<T | undefined> {
   const db = await database();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(
-      "windows",
-      data === undefined ? "readonly" : "readwrite",
-    );
-    const store = tx.objectStore("windows");
-    const request = data === undefined ? store.get(key) : store.put(data, key);
-    tx.oncomplete = () => resolve(data ?? request.result);
+    const tx = db.transaction("windows", "readonly");
+    const request = tx.objectStore("windows").get(key);
+    tx.oncomplete = () => resolve(request.result);
     tx.onabort = () => reject(tx.error);
   });
 }
@@ -87,26 +76,6 @@ async function valid(id: number, entry: Entry) {
     (await fingerprint(world)).digest === index.digest
   );
 }
-export async function stage(id: number, world: World) {
-  const index = await fingerprint(world);
-  await record(key(id), { world, index });
-  return index;
-}
-export async function resume(id: number) {
-  const item = await record<Entry>(key(id));
-  if (item && (await valid(id, item).catch(() => false))) return item.index;
-}
-export async function activate(rows: Index[]) {
-  if (rows.length !== cells) throw Error("City preparation incomplete.");
-  await record(revision, rows);
-}
-export async function hasPreparedIndex() {
-  const list = await record<Index[]>(revision);
-  return (
-    list?.length === cells &&
-    list.every((row) => row?.size > 0 && row.digest?.length === 64)
-  );
-}
 export async function readScene(center: Coord) {
   const id = cellAt(center);
   const list = await record<Index[]>(revision);
@@ -120,6 +89,6 @@ export async function readScene(center: Coord) {
       return item.world;
   }
   throw Error(
-    "Prepared area unavailable. Rebuild city scenes or use local streaming.",
+    "This older scene is missing. Switch to Online, then select Ann Arbor Offline.",
   );
 }

@@ -9,6 +9,7 @@ import {
   type Radius,
 } from "@/features/realworld/geo";
 import { realWorldFeatures } from "@/lib/map/realworld-store";
+import { detailCenter, detailRadius } from "@/features/realworld/detail-scene";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,16 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   const bounds = frame(center).bounds(radius);
+  const detailed = params.get("detail") === "1";
+  if (
+    detailed &&
+    (radius !== detailRadius ||
+      center.some((part, index) => part !== detailCenter[index]))
+  )
+    return Response.json(
+      { error: "The detailed download covers the central Ann Arbor scene." },
+      { status: 400 },
+    );
   if (!annArbor(bounds))
     return Response.json(
       { error: "This inventory serves Ann Arbor." },
@@ -40,7 +51,7 @@ export async function GET(request: Request) {
         features: [...result.features, ...bridgeReferencePoints(bounds)],
       });
     }
-    const world = await realWorldFeatures(bounds);
+    const world = await realWorldFeatures(bounds, detailed ? 64000 : undefined);
     return Response.json(world, {
       headers: { "Cache-Control": "public, max-age=300" },
     });

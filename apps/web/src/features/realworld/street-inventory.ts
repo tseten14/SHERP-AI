@@ -8,6 +8,10 @@ export const streetLayers = {
 
 export type StreetLayer = keyof typeof streetLayers;
 
+// Rail-side maintenance access beside Depot Street is rendered but excluded
+// from public-street simulation and car starts.
+export const depotRailServiceWay = "osm/way/1320755213";
+
 export const streetClasses = {
   furniture: [
     "bench",

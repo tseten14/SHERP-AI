@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { readCityArchive } from "@/lib/map/city-store";
 import { coverage, type Street } from "@/features/realworld/offline-network";
+import { detailFile } from "@/features/realworld/detail-scene";
 import { tagsOf, type WorldFeature } from "@/features/realworld/geo";
+import { depotRailServiceWay } from "@/features/realworld/street-inventory";
 
 export const runtime = "nodejs";
 const revision =
@@ -25,6 +29,7 @@ async function prepare() {
     const tags = tagsOf(f);
     if (
       f.geometry.type !== "LineString" ||
+      f.properties.id === depotRailServiceWay ||
       /^(no|private|customers|delivery|agricultural|forestry)$/.test(
         tags.motorcar || tags.motor_vehicle || tags.vehicle || tags.access,
       )
@@ -60,10 +65,38 @@ async function prepare() {
 }
 let building: ReturnType<typeof prepare> | undefined;
 
+async function detailDownload(head: boolean) {
+  const path = join(process.cwd(), "map-data", detailFile);
+  const file = await stat(path).catch(() => undefined);
+  if (!file?.isFile() || !file.size) return new Response(null, { status: 404 });
+  return new Response(
+    head ? null : (Readable.toWeb(createReadStream(path)) as ReadableStream),
+    {
+      headers: {
+        "Content-Type": "application/gzip",
+        "Content-Length": String(file.size),
+        "Content-Disposition": 'attachment; filename="' + detailFile + '"',
+        "Cache-Control": "private, no-store",
+      },
+    },
+  );
+}
+
+function local(url: URL) {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+}
+
+export async function HEAD(request: Request) {
+  const url = new URL(request.url);
+  return local(url) && url.searchParams.has("detail")
+    ? detailDownload(true)
+    : new Response(null, { status: 404 });
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
-    return new Response(null, { status: 404 });
+  if (!local(url)) return new Response(null, { status: 404 });
+  if (url.searchParams.has("detail")) return detailDownload(false);
   try {
     const pack = await (building ??= prepare());
     const headers = { "Cache-Control": "private, no-store" };

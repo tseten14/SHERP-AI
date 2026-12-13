@@ -32,6 +32,7 @@ $roles$;
 REVOKE EXECUTE ON FUNCTION public.city_objects_mvt(integer,integer,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.city_objects_mvt(integer,integer,integer) TO sherp_map_app;
 GRANT SELECT ON public.map_objects, public.map_catalog, public.map_objects_render TO sherp_map_app;
+GRANT SELECT, INSERT ON public.ann_arbor_terrain_tiles TO sherp_map_app;
 GRANT INSERT ON public.map_objects, public.cv_observations, public.drive_detections TO sherp_map_app;
 GRANT INSERT, SELECT (id) ON public.drive_runs TO sherp_map_app;
 GRANT INSERT, SELECT (image_id,object_id,result), UPDATE (result) ON public.cv_image_checks TO sherp_map_app;

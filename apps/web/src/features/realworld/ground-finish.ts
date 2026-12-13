@@ -54,9 +54,10 @@ export class GroundFinish {
   constructor(
     private redraw: () => void,
     anisotropy: number,
+    private readonly loader = new THREE.TextureLoader(),
   ) {
     this.atlas = loadStudioSurface(
-      new THREE.TextureLoader(),
+      loader,
       "ground-detail.webp",
       (texture) => {
         if (this.closed) return;
@@ -92,7 +93,7 @@ export class GroundFinish {
     this.coverReady.value =
       this.intersects && enabled && this.cover.value ? 1 : 0;
     if (this.coverAsset || !this.intersects || !enabled) return;
-    this.coverAsset = new THREE.TextureLoader().load(
+    this.coverAsset = this.loader.load(
       "/realworld/ground-cover.webp",
       (texture) => {
         if (this.closed) return;
@@ -139,7 +140,7 @@ export class GroundFinish {
       ["map", "brick-pavers.webp"],
       ["normalMap", "brick-pavers-normal.webp"],
     ] as const) {
-      const result = new THREE.TextureLoader().load(
+      const result = this.loader.load(
         "/realworld/" + name,
         (texture) => {
           if (this.closed) return;

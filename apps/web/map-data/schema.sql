@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS map_catalog (
   id integer PRIMARY KEY CHECK (id=1),
   manifest jsonb NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ann_arbor_terrain_tiles (
+  z integer NOT NULL CHECK (z IN (14, 15)),
+  x integer NOT NULL CHECK (x >= 0 AND x < (1 << z)),
+  y integer NOT NULL CHECK (y >= 0 AND y < (1 << z)),
+  png bytea NOT NULL CHECK (octet_length(png) BETWEEN 24 AND 524288),
+  PRIMARY KEY (z, x, y)
+);
 CREATE TABLE IF NOT EXISTS drive_runs (
   id uuid PRIMARY KEY,
   distance_m double precision NOT NULL CHECK (distance_m >= 0),

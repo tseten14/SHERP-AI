@@ -1,6 +1,6 @@
 // Terrarium decode and adjacent-tile interpolation adapted from OpenGeoWorld data.js (MIT).
-import { regionalElevation } from "./regional-elevation";
-import { frame, tilePixel, tilesFor, type Coord, type Tile } from "./geo";
+import { regionalBounds, regionalElevation } from "./regional-elevation";
+import { clamp, frame, tilePixel, tilesFor, type Coord, type Tile } from "./geo";
 
 const pixels = 256;
 const cache = new Map<string, Float32Array>();
@@ -64,6 +64,7 @@ export async function elevation(
   center: Coord,
   radius: number,
   signal: AbortSignal,
+  detailed = false,
 ) {
   const local = frame(center);
   // The bundled bare-earth grid is one continuous source inside its footprint.
@@ -73,6 +74,9 @@ export async function elevation(
   );
   if (signal.aborted) throw signal.reason ?? Error("Elevation request aborted.");
   if (regional) return regional;
+  const fineTerrain = detailed
+    ? regionalElevation(center, radius, signal, true).catch(() => undefined)
+    : undefined;
   const bounds = local.bounds(radius + 20);
   let zoom = radius > 1000 ? 14 : 15;
   while (tilesFor(bounds, zoom).length > 32) zoom--;
@@ -122,13 +126,29 @@ export async function elevation(
       fy = y - j;
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
   };
-  const origin = read(...center);
+  const fine = await fineTerrain;
+  const [west, south, east, north] = regionalBounds;
+  const [left, top] = local.toLocal([west, north]);
+  const [right, bottom] = local.toLocal([east, south]);
+  const readGround = (x: number, z: number) => {
+    const at = local.toGeo(x, z);
+    const elevation = read(...at);
+    if (!fine) return elevation;
+    const edge = Math.min(x - left, right - x, z - top, bottom - z);
+    const t = clamp(edge / 160, 0, 1);
+    if (t === 0) return elevation;
+    const blend = t * t * (3 - 2 * t);
+    return elevation + (fine.sample(at) - elevation) * blend;
+  };
+  const origin = readGround(0, 0);
   const source =
     tiles.size === pending.length
-      ? "Terrain Tiles elevation"
+      ? fine
+        ? "USGS 3DEP with Terrain Tiles at the scene edges"
+        : "Terrain Tiles elevation"
       : "Terrain Tiles elevation, partial";
   return {
-    at: (x: number, z: number) => read(...local.toGeo(x, z)) - origin,
+    at: (x: number, z: number) => readGround(x, z) - origin,
     origin,
     source,
   };

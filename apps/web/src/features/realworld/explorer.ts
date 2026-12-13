@@ -1,4 +1,5 @@
 import { downtownLanes } from "./downtown-lanes";
+import { routeLanes } from "./route-lanes";
 import { declutter, type ScreenPlace } from "./places";
 import { Vector3 } from "three";
 import { sample, type Journey } from "@/components/navigation/routes";
@@ -53,6 +54,7 @@ export type Snapshot = {
   };
   population: SceneView["populationCounts"];
   capture: SceneView["captureStatus"];
+  preparedReady: boolean;
   at: Coord;
   x: number;
   z: number;
@@ -291,7 +293,7 @@ export class Explorer {
     else this.labelElements.delete(id);
   }
 
-  setWorld(world: World) {
+  setWorld(world: World, preload = false) {
     this.visibleLabels = [];
     this.hiddenUntil.clear();
     this.onLabels([]);
@@ -305,6 +307,7 @@ export class Explorer {
     this.target = world.requestedCenter ? this.local.toLocal(world.requestedCenter) : [0, 0];
     this.distance = world.radius * 1.36;
     this.view.setWorld(world);
+    if (preload) this.view.prepareDownloadedScene();
     this.setJourney(undefined);
   }
 
@@ -470,7 +473,10 @@ export class Explorer {
 
   setJourney(journey: Journey | undefined, leadStop = false) {
     this.routeOrigin = journey?.points[0];
-    if (journey) journey = downtownLanes(journey);
+    if (journey && this.world) {
+      const lanes = routeLanes(journey, this.world.center, this.world.trafficLayout.edges);
+      journey = lanes === journey ? downtownLanes(journey) : lanes;
+    }
     this.journey = journey;
     this.traffic =
       journey && leadStop
@@ -681,7 +687,7 @@ export class Explorer {
     return Math.max(Math.abs(x), Math.abs(z)) < (this.world?.radius ?? 0) - 1;
   }
   private tick = (dt: number) => {
-    if (!this.world || this.paused) return;
+    if (!this.world || this.paused || !this.view.preparedReady) return;
     this.elapsed += dt;
     const trailerBody = this.player.trailer
       ? trailerPose(
@@ -1081,6 +1087,7 @@ export class Explorer {
         asset: this.view.playerModel.status,
       },
       capture: this.view.captureStatus,
+      preparedReady: this.view.preparedReady,
       population: this.view.populationCounts,
       at: this.local.toGeo(x, z),
       x,

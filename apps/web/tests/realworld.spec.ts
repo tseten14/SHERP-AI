@@ -13,7 +13,8 @@ import {
 } from "../src/features/realworld/ground-mesh";
 import { geometry } from "../src/features/realworld/geometry";
 import { prepareRenderMesh } from "../src/features/realworld/mesh-upload";
-import { Physics } from "../src/features/realworld/physics";
+import { Physics, roadSpawn } from "../src/features/realworld/physics";
+import { depotRailServiceWay } from "../src/features/realworld/street-inventory";
 import { roof } from "../src/features/realworld/roof";
 import {
   clipRoute,
@@ -23,6 +24,30 @@ import {
 import { leadStopScenario } from "../src/features/realworld/traffic-scenario";
 import { surfaceAt } from "../src/features/realworld/terrain";
 import { distance, type Journey } from "../src/components/navigation/routes";
+
+test("Depot Street stays driveable beside rendered rail service gravel", () => {
+  const center = [-83.7442535, 42.2884283] as const;
+  const projection = frame([...center]);
+  const road = (id: string, z: number, surface: string, subclass: string): WorldFeature => ({
+    type: "Feature",
+    geometry: {
+      type: "LineString",
+      coordinates: [projection.toGeo(-45, z), projection.toGeo(45, z)],
+    },
+    properties: { id, class: "ground", subclass, drive: true, tags: { surface, lanes: "2" } },
+  });
+  const scene = geometry([...center], 100, [
+    road(depotRailServiceWay, 0, "gravel", "service"),
+    road("osm/way/213222778", 30, "asphalt", "secondary"),
+  ], () => 0);
+  expect(scene.meshes.some((mesh) => mesh.kind === "gravel")).toBe(true);
+  expect(scene.meshes.some((mesh) => mesh.kind === "marking")).toBe(true);
+  expect(scene.roads.find((entry) => entry.id === depotRailServiceWay)).toMatchObject({
+    drive: false,
+    ambientClosed: true,
+  });
+  expect(roadSpawn(scene.roads, [0, 0], true).at[1]).toBeCloseTo(30);
+});
 
 test("worker mesh indices preserve triangle order and surface seams", () => {
   // Two sides share an edge, while the third also changes UV and building depth.
