@@ -141,6 +141,9 @@ type Agent = {
   endedAt?: number;
   blockedSince?: number;
   backingMetres?: number;
+  egoBlockedSince?: number;
+  egoContactAt?: number;
+  yieldingToEgo?: { along: number; retryAt: number };
   stopSeconds?: number;
   stopServed?: Edge;
   shuttle?: { path: Edge[]; index: number; dwell: number };
@@ -1326,12 +1329,15 @@ export class TrafficNetwork {
     }
   }
 
-  private overlapsEgo(actor: Agent, ego?: MobileObstacle) {
+  private overlapsEgo(actor: Agent, ego?: MobileObstacle, prior?: XY) {
     if (!ego) return false;
     const actorBody = this.vehicleBody(actor);
-    const overlaps = (body: MobileObstacle) =>
-      Math.abs(actorBody.deck - body.deck) < 2 &&
-      bodySeparation(actorBody, body, 0.25) < 0;
+    const overlaps = (body: MobileObstacle) => {
+      if (Math.abs(actorBody.deck - body.deck) >= 2) return false;
+      const separation = bodySeparation(actorBody, body, 0.25);
+      return separation < 0 && (!prior || separation <
+        bodySeparation({ ...actorBody, x: prior[0], z: prior[1] }, body, 0.25) - 1e-6);
+    };
     return overlaps(ego) || (!!ego.trailer && overlaps(ego.trailer));
   }
 
@@ -1507,7 +1513,7 @@ export class TrafficNetwork {
     if (
       distance <= 1e-6 ||
       this.vehicleConflict(actor, x, z, actor.yaw, nearby) ||
-      this.overlapsEgo(actor, ego) ||
+      this.overlapsEgo(actor, ego, actor.yieldingToEgo ? [x, z] : undefined) ||
       nearby.some(
         (other) =>
           !other.edge.drive &&
@@ -1535,6 +1541,52 @@ export class TrafficNetwork {
     actor.acceleration = 0;
     actor.distance += distance;
     actor.backingMetres = Math.max(0, remaining - distance);
+    return true;
+  }
+
+  private yieldOpposingTurn(actor: Agent, ego: MobileObstacle | undefined, pinned: boolean) {
+    const waiting = actor.yieldingToEgo;
+    const reset = () => {
+      actor.egoBlockedSince = undefined;
+      if (waiting) {
+        actor.yieldingToEgo = undefined;
+        actor.backingMetres = 0;
+      }
+      return false;
+    };
+    if (!ego || (!waiting && (!ego.stationary || !pinned || actor.speed > 0.15)))
+      return reset();
+    const edge = actor.edge;
+    const turn = actor.planned?.from === edge ? actor.planned.to : undefined;
+    const sx = Math.sin(ego.yaw), sz = -Math.cos(ego.yaw);
+    if (
+      !turn || !edge.signal || edge.dx * sx + edge.dz * sz > -0.9 ||
+      edge.dx * turn.dz - edge.dz * turn.dx > -0.45
+    )
+      return reset();
+    const tail = ego.trailer ?? ego;
+    const dx = edge.b[0] - tail.x, dz = edge.b[1] - tail.z;
+    const ahead = dx * sx + dz * sz;
+    if (ahead < -tail.halfSegment - tail.radius - 1 || ahead > 12 ||
+      Math.abs(dx * sz - dz * sx) > 5)
+      return reset();
+
+    // Only retreat when the left-turning nose obstructs the player's forward
+    // path. A stopped car that can still pass in its lane keeps normal priority.
+    const playerPath = { ...ego, x: ego.x + sx, z: ego.z + sz, halfSegment: ego.halfSegment + 1 };
+    const obstructing = bodySeparation(this.vehicleBody(actor), playerPath, 0.15) < 0;
+    if (waiting) {
+      if (obstructing && !actor.backingMetres && this.elapsed >= waiting.retryAt) {
+        actor.backingMetres = Math.max(0, Math.min(1.4, 2.8 - (waiting.along - actor.along)));
+        waiting.retryAt = this.elapsed + 2.5;
+      }
+      return true;
+    }
+    if (!obstructing) return reset();
+    actor.egoBlockedSince ??= this.elapsed;
+    if (this.elapsed - actor.egoBlockedSince < 1) return false;
+    actor.yieldingToEgo = { along: actor.along, retryAt: this.elapsed + 2.5 };
+    actor.backingMetres = 1.4;
     return true;
   }
 
@@ -1727,7 +1779,7 @@ export class TrafficNetwork {
         a.stopSeconds = (a.stopSeconds ?? 0) + dt;
         if (a.stopSeconds >= 0.9) a.stopServed = e;
       }
-      if (waitingLeftTurns?.has(a)) {
+      if (waitingLeftTurns?.has(a) || a.yieldingToEgo) {
         const reservation = this.reservations.get(e.to);
         // Release an unused claim. An actor already in the crossing must
         // finish its movement before another approach enters.
@@ -2002,6 +2054,7 @@ export class TrafficNetwork {
             );
           }
         }
+      let pinnedByEgo = actor.egoContactAt !== undefined && this.elapsed - actor.egoContactAt < 0.25;
       for (const body of bodies) {
         if (
           Math.abs(edgeDeck(e, actor.x, actor.z, this.ground) - body.deck) >=
@@ -2025,12 +2078,15 @@ export class TrafficNetwork {
           ahead >= 0 &&
           ahead < 32 &&
           Math.abs(dx * e.dz - dz * e.dx) < lateral + actorRadius + 0.25
-        )
-          clearance = Math.min(
-            clearance,
-            ahead - longitudinal - (e.drive ? half + 0.75 : 0.5),
-          );
+        ) {
+          const gap = ahead - longitudinal - (e.drive ? half + 0.75 : 0.5);
+          clearance = Math.min(clearance, gap);
+          if (body === ego && e.drive && gap < 0.1) pinnedByEgo = true;
+        }
       }
+      if ((pinnedByEgo || actor.egoBlockedSince !== undefined || actor.yieldingToEgo) &&
+        this.yieldOpposingTurn(actor, ego, pinnedByEgo))
+        clearance = 0;
       // A target speed alone cannot prevent overshoot when a pedestrian
       // enters inside normal braking distance. Bound this step as well.
       travelLimits[i] = Math.max(0, clearance);
@@ -2200,6 +2256,7 @@ export class TrafficNetwork {
           separation < 0 &&
           separation < priorSeparation
         ) {
+          if (body === ego && priorRoad) actor.egoContactAt = this.elapsed;
           if (priorRoad) Object.assign(actor, priorRoad);
           if (actor.walk && actor.edge !== priorEdge)
             actor.walk.index = Math.max(0, actor.walk.index - 1);

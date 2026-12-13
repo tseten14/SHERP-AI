@@ -10,7 +10,8 @@ import {
 import { frame, type Coord, type WorldFeature, type XY } from "../src/features/realworld/geo";
 import { geometry } from "../src/features/realworld/geometry";
 import { ObservedTraffic } from "../src/features/realworld/observed-traffic";
-import { loadedSemitrailer } from "../src/features/realworld/player-vehicle";
+import { loadedSemitrailer, sedan } from "../src/features/realworld/player-vehicle";
+import { routeTrafficBlocker } from "../src/features/realworld/route-traffic";
 import {
   intersectsTraffic,
   bodyDistanceSq,
@@ -623,6 +624,69 @@ test("a vehicle can yield backward without crossing the contact margin", () => {
   network.actors.splice(1, 1);
   for (let step = 0; step < 360; step++) network.step(1 / 60);
   expect(truck.x).toBeGreaterThan(4);
+});
+
+test("the opposing left turn at Thompson retreats, then lets the player pass", () => {
+  const node: XY = [-28.808959, -2.773026];
+  const east: XY = [-20.74170, -2.428654];
+  const approachRoad = {
+    id: "Liberty", kind: "tertiary", drive: true, lanes: 2,
+    points: [[-95, -5.4], node, east, [56, 0.84]] as XY[],
+  };
+  const network = new TrafficNetwork(
+    [approachRoad, {
+      id: "Thompson", drive: true, lanes: 2,
+      points: [node, [-28.677011, 4.913621], [-27.38, 80]],
+    }],
+    [{ x: node[0], z: node[1], category: "traffic_signals" }],
+  );
+  const approach = network.edges.find((edge) => edge.a === east && edge.b === node)!;
+  const turn = network.edges.find((edge) => edge.a === node && edge.source === "Thompson")!;
+  expect(approach.signal).toBe(true);
+  network.setDensity(1);
+  const car = network.actors[0];
+  Object.assign(car, {
+    edge: approach,
+    planned: { from: approach, to: turn },
+    along: 7.105439,
+    x: -27.830765,
+    z: -2.963817,
+    yaw: -1.892916,
+    speed: 0,
+    model: "sedan",
+  });
+  network.actors.splice(1);
+  const yaw = Math.atan2(-approach.dx, approach.dz);
+  const x = -31.80846, z = -1.073536;
+  const local = frame([-83.74290075, 42.27939034]);
+  const at = (metres: number) => local.toGeo(x + Math.sin(yaw) * metres, z - Math.cos(yaw) * metres);
+  const route = { points: [at(0), at(20)], offsets: [0, 20], seconds: 10, km: 0.02, turns: [] };
+  const terrain = () => 0;
+  const space = { blocked: () => false, contains: () => true, ground: terrain };
+  let moved = 0;
+  let speed = 0;
+  let retreat = 0;
+  for (let tick = 0; tick < 12 * 60; tick++) {
+    const [px, pz] = local.toLocal(at(moved));
+    const pose = { x: px, z: pz, y: 0, yaw };
+    const blocker = routeTrafficBlocker({
+      route, distance: moved, lookAhead: 15, pose, trailerYaw: yaw, vehicle: sedan,
+      toLocal: local.toLocal, actors: network.actors, space, terrain,
+    });
+    speed = blocker - moved > 2.1 && moved < 20 ? 2.5 : 0;
+    const step = Math.min(20 - moved, speed / 60);
+    moved += step;
+    const [nextX, nextZ] = local.toLocal(at(moved));
+    const ego = { ...pose, x: nextX, z: nextZ, stationary: step === 0, deck: 0, radius: 0.91, halfSegment: 1.365 };
+    network.step(1 / 60, ego);
+    expect(bodySeparation({ ...car, deck: 0, radius: 0.91, halfSegment: 1.365 }, ego)).toBeGreaterThan(0);
+    if (car.edge === approach) retreat = Math.max(retreat, 7.105439 - car.along);
+    if (moved >= 20 && car.edge.source === "Thompson") break;
+  }
+  expect(retreat).toBeGreaterThan(0.7);
+  expect(retreat).toBeLessThanOrEqual(1.41);
+  expect(moved).toBeCloseTo(20);
+  expect(car.edge.source).toBe("Thompson");
 });
 
 test("cross traffic waits until the entering vehicle has cleared the junction", () => {
