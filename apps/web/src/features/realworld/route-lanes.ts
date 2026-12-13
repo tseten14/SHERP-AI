@@ -1,6 +1,6 @@
 import { distance, type Journey } from "@/components/navigation/routes";
 import RBush from "rbush";
-import { downtownLaneOffset } from "./downtown-lanes";
+import { downtownLaneOffset, downtownLanes } from "./downtown-lanes";
 import { clamp, frame, type Coord, type XY } from "./geo";
 import { closest } from "./physics";
 import type { TrafficLayout } from "./traffic-network";
@@ -17,11 +17,36 @@ type Entry = {
   edge: Edge;
 };
 
+const sampleSpacing = (route: Journey) => Math.max(8, (route.km * 1000) / 12000);
+
+type LaneMatch = Pick<Edge, "offset" | "turns" | "lane">;
+
+/**
+ * A journey may start outside the loaded window. Match each sample against
+ * its first available road, always starting from the unshifted provider path.
+ * Keep only lane metadata so retired windows and their graphs can be freed.
+ */
+export function streamedLanes(route: Journey) {
+  const matches = new Map<number, LaneMatch>();
+  const spacing = sampleSpacing(route);
+  const total = route.offsets.reduce((count, offset, i) =>
+    i ? count + Math.max(1, Math.ceil((offset - route.offsets[i - 1]) / spacing)) : count, 0);
+  let current = route;
+  return (center: Coord, edges: readonly Edge[]) => {
+    if (matches.size === total) return current;
+    const path = routeLanes(route, center, edges, matches);
+    if (path !== route) current = path;
+    else if (current === route) current = downtownLanes(route);
+    return current;
+  };
+}
+
 /** Place playback in the same directed lanes used by ambient vehicles. */
 export function routeLanes(
   route: Journey,
   center: Coord,
   edges: readonly Edge[],
+  matches?: Map<number, LaneMatch>,
 ) {
   const project = frame(center);
   const index = new RBush<Entry>();
@@ -40,11 +65,15 @@ export function routeLanes(
   const mapped = route.points.map(project.toLocal);
   const points: XY[] = [mapped[0]];
   const source = [0];
-  const spacing = Math.max(8, (route.km * 1000) / 12000);
+  const spacing = sampleSpacing(route);
   for (let i = 1; i < mapped.length; i++) {
     const [x, z] = mapped[i - 1];
     const [u, v] = mapped[i];
-    const parts = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) / spacing));
+    // A change of tangent plane must not renumber samples at a spacing boundary.
+    const length = matches
+      ? route.offsets[i] - route.offsets[i - 1]
+      : Math.hypot(u - x, v - z);
+    const parts = Math.max(1, Math.ceil(length / spacing));
     for (let step = 1; step <= parts; step++) {
       const t = step / parts;
       points.push([x + (u - x) * t, z + (v - z) * t]);
@@ -52,11 +81,14 @@ export function routeLanes(
     source.push(points.length - 1);
   }
 
+  const added = new Map<Edge, LaneMatch>();
   const segments = points.slice(1).map(([x, z], i) => {
     const [u, v] = points[i];
     const length = Math.hypot(x - u, z - v) || 1;
     const dx = (x - u) / length,
       dz = (z - v) / length;
+    const known = matches?.get(i);
+    if (known) return { dx, dz, offset: known.offset, edge: known };
     const midpoint: XY = [(x + u) / 2, (z + v) / 2];
     const [mx, mz] = midpoint;
     let best: Edge | undefined,
@@ -75,8 +107,19 @@ export function routeLanes(
       best = edge;
       score = error;
     }
+    if (best && matches) {
+      const lane = added.get(best) ?? {
+        offset: best.offset,
+        turns: best.turns,
+        lane: best.lane,
+      };
+      added.set(best, lane);
+      matches.set(i, lane);
+      return { dx, dz, offset: lane.offset, edge: lane };
+    }
     return { dx, dz, offset: best?.offset ?? 0, edge: best };
   });
+  if (matches && !added.size) return route;
   if (!segments.some(({ edge }) => edge)) return route;
 
   // A partially loaded scene still covers only part of a route. Use the
@@ -174,6 +217,17 @@ export function routeLanes(
     const span = distance(track[i - 1], track[i]);
     if (span < 0.01) return route;
     offsets.push(offsets[i - 1] + span);
+  }
+  if (matches) {
+    // Keep the provider distance at each original vertex. Discovering a
+    // bend many blocks ahead must not move the car or reset the clock.
+    for (let i = source.length - 1; i > 0; i--) {
+      const a = indices[source[i - 1]], b = indices[source[i]];
+      const scale = (route.offsets[i] - route.offsets[i - 1]) / (offsets[b] - offsets[a]);
+      for (let j = a + 1; j < b; j++)
+        offsets[j] = route.offsets[i - 1] + (offsets[j] - offsets[a]) * scale;
+      offsets[b] = route.offsets[i];
+    }
   }
   const length = offsets.at(-1)!;
   const turns = route.turns.map((turn) => ({

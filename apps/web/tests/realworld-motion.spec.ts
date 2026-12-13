@@ -527,7 +527,7 @@ test("a fast ambient follower stops short of a stopped car and can drive on", ()
 });
 
 import { downtownLanes } from "../src/features/realworld/downtown-lanes";
-import { routeLanes } from "../src/features/realworld/route-lanes";
+import { routeLanes, streamedLanes } from "../src/features/realworld/route-lanes";
 import { loadedSemitrailer } from "../src/features/realworld/player-vehicle";
 
 test("Liberty to State stays right through the turn without moving the input map", () => {
@@ -566,6 +566,10 @@ test("playback uses the outside lane on both sides of a right turn", () => {
     km: 0.13,
   };
   const result = routeLanes(route, center, roads.edges);
+  const online = streamedLanes(route)(center, roads.edges);
+  expect(online.offsets[online.turns[0].begin_shape_index]).toBe(65);
+  expect(online.offsets.at(-1)).toBe(130);
+  expect(online.offsets.every((d, i) => !i || d > online.offsets[i - 1])).toBe(true);
   const at = result.points.map(local.toLocal);
   expect(at[0][1]).toBeCloseTo(4.5);
   expect(at.at(-1)![0]).toBeCloseTo(-1.6);
@@ -573,6 +577,36 @@ test("playback uses the outside lane on both sides of a right turn", () => {
   expect(x).toBeLessThan(-1);
   expect(z).toBeGreaterThan(2);
   expect(result.offsets.every((offset, i) => !i || offset > result.offsets[i - 1])).toBe(true);
+});
+
+test("streamed freeway playback acquires and retains right lanes across origin changes", () => {
+  const center: Coord = [-83.784472, 42.272379];
+  const local = frame(center);
+  const route = {
+    points: [center, local.toGeo(0, 240), local.toGeo(0, 480)],
+    offsets: [0, 240, 480],
+    turns: [{ begin_shape_index: 1, instruction: "Continue", time: 10 }],
+    seconds: 20,
+    km: 0.48,
+  };
+  const lanes = streamedLanes(route);
+  const roads = new TrafficNetwork([
+    { drive: true, oneway: 1, lanes: 2, width: 7, points: [[0, 0], [0, 240]] },
+  ], []);
+  // The departure road isn't loaded until the map leaves campus.
+  const campus = lanes([-83.743153, 42.27467], roads.edges);
+  expect(campus).toBe(route);
+  const first = lanes(center, roads.edges);
+  const x = (path: typeof first, progress: number) => local.toLocal(sample(path, progress).at)[0];
+  expect(x(first, 0.25)).toBeCloseTo(-1.6);
+  expect(x(first, 0.75)).toBeCloseTo(0);
+  const next = lanes(route.points[1], roads.edges);
+  expect(x(next, 0.25)).toBeCloseTo(-1.6);
+  expect(x(next, 0.75)).toBeCloseTo(-1.6);
+  expect(next.offsets.at(-1)).toBe(480);
+  expect(next.offsets[next.turns[0].begin_shape_index]).toBe(240);
+  expect(lanes(center, roads.edges)).toBe(next);
+  expect(local.toLocal(route.points[0])).toEqual([0, 0]);
 });
 
 test("partially mapped Liberty playback stays right beyond the loaded streets", () => {

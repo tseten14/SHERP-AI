@@ -1,5 +1,5 @@
 import { downtownLanes } from "./downtown-lanes";
-import { routeLanes } from "./route-lanes";
+import { routeLanes, streamedLanes } from "./route-lanes";
 import { unmappedRouteStart } from "./route-coverage";
 import { declutter, type ScreenPlace } from "./places";
 import { Vector3 } from "three";
@@ -170,6 +170,7 @@ export class Explorer {
   private distanceM = 0;
   private speed = 0;
   private journey?: Journey;
+  private matchWindow?: ReturnType<typeof streamedLanes>;
   private profile: ReturnType<typeof routeProfile> = null;
   private routeClock = 0;
   private previousRouteClock = 0;
@@ -490,7 +491,8 @@ export class Explorer {
   ) {
     this.requireRoadCoverage = requireRoadCoverage;
     this.routeOrigin = journey?.points[0];
-    if (journey && this.world) {
+    this.matchWindow = journey && requireRoadCoverage ? streamedLanes(journey) : undefined;
+    if (journey && this.world && !this.matchWindow) {
       const lanes = routeLanes(journey, this.world.center, this.world.trafficLayout.edges);
       journey = lanes === journey ? downtownLanes(journey) : lanes;
     }
@@ -513,6 +515,8 @@ export class Explorer {
 
   private updateRouteContext() {
     if (!this.world) return;
+    if (this.matchWindow)
+      this.journey = this.matchWindow(this.world.center, this.world.trafficLayout.edges);
     this.trafficProbeAt = 0;
     this.blockingActor = undefined;
     this.unmappedRouteDistance =
