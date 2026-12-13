@@ -606,7 +606,11 @@ export class TrafficNetwork {
     // Bound the miter at sharp bends and keep U-turns on the regular taper.
     // Through lanes do not merge into a single centre point at a crossroads.
     // Keep the existing taper on incompatible forks and sharp turns.
-    if (alignment < -0.2 || (alignment < 0.95 && !this.unsignalizedTJunctions.has(from.to))) return;
+    // At a shallow merge, tapering a short feeder to the centre first
+    // puts the van directly in the opposing queue on the receiving road.
+    const shallowMerge = alignment >= 0.72 && from.length >= 4 && from.length < 8 &&
+      to.length >= 4 && from.lane?.count === 1 && !from.signal && !from.stop;
+    if (alignment < -0.2 || (alignment < 0.95 && !shallowMerge && !this.unsignalizedTJunctions.has(from.to))) return;
     const normal = laneMiter(from, to, alignment);
     // After a turn into a short median, reaching the full lane offset
     // within two metres would point a truck's nose into the stopped queue.

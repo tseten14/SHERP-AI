@@ -231,6 +231,33 @@ test("a red light queues before the near crosswalk on both sides of a saved-scen
   }
 });
 
+test("a van joining the main road at a shallow angle retains its receiving lane beside an opposing queue", () => {
+  const network = new TrafficNetwork([
+    { drive: true, lanes: 2, width: 6.4, points: [[-40, 0], [0, 0], [6, -0.3], [40, -1.7]] },
+    { drive: true, lanes: 2, width: 6.4, points: [[-3.9, -3.2], [0, 0], [0, 30]] },
+  ], []);
+  network.setDensity(2);
+  const [van, queue] = network.actors;
+  network.actors.splice(2);
+  const feeder = network.edges.find(e => e.a[0] === -3.9)!;
+  const exit = network.edges.find(e => e.a[0] === 0 && e.b[0] === 6)!;
+  const west = network.edges.find(e => e.from === exit.to && e.to === exit.from)!;
+  Object.assign(van, { edge: exit, model: "van", along: 0.15, speed: 1, laneOffset: 1.6,
+    previousApproach: feeder, laneEntrance: network["junctionLaneJoint"](feeder, exit),
+    yaw: Math.atan2(feeder.dx, -feeder.dz), parked: false, stall: false,
+    planned: { from: exit, to: network.edges.find(e => e.from === exit.to && e.b[0] === 40) } });
+  Object.assign(queue, { edge: west, model: "sedan", along: west.length - 3.2, laneOffset: 1.6,
+    speed: 0, parked: true, stall: false, yaw: -Math.PI / 2,
+    planned: { from: west, to: network.edges.find(e => e.from === exit.from && e.b[0] === -40) } });
+  for (const actor of network.actors) network["position"](actor);
+  network["reservations"].set(feeder.to, { id: van.id, until: 4 });
+  for (let i = 0; i < 6 * 60; i++) {
+    network.step(1 / 60);
+    if (van.edge === exit) expect(van.z - queue.z).toBeGreaterThan(2.5);
+  }
+  expect(van.x).toBeGreaterThan(7);
+});
+
 test("a pickup one segment before an angled junction leaves the through car room", () => {
   const network = new TrafficNetwork([
     { drive: true, lanes: 2, width: 6.4, points: [[30, 0], [0, 0], [-14.6, 0.3], [-60, 1]] },
