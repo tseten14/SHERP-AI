@@ -9,7 +9,11 @@ import {
   encodeDetail,
 } from "../src/features/realworld/detail-scene";
 import { restoreCrossingControls } from "../src/features/realworld/legacy-crossings";
-import { OfflineNetwork } from "../src/features/realworld/offline-network";
+import {
+  OfflineNetwork,
+  type Street,
+} from "../src/features/realworld/offline-network";
+import restrictions from "../src/features/realworld/turn-rules.json";
 import type { Coord } from "../src/features/realworld/geo";
 import { geometry } from "../src/features/realworld/geometry";
 import { prepareRenderMesh } from "../src/features/realworld/mesh-upload";
@@ -168,6 +172,64 @@ test("local routing respects direction and rejects out-of-pack and disconnected 
   expect(() => network.route(c, a)).toThrow("No connected");
   expect(() => network.route(a, [-83.76, 42.26])).toThrow("No connected");
   expect(() => network.route(a, [-83.64, 42.26])).toThrow("Outside");
+});
+
+test("the saved street file respects the Washtenaw to Geddes no-left turn", async ({
+  request,
+}) => {
+  const response = await request.get("/api/realworld/offline?streets");
+  expect(response.ok()).toBe(true);
+  const streets: Street[] = await response.json();
+  const network = new OfflineNetwork(streets, restrictions.ways);
+  const from: Coord = [-83.733479, 42.2775262];
+  const via: Coord = [-83.7334774, 42.2774252];
+  const to: Coord = [-83.7333008, 42.2774283];
+  const route = network.route(from, to);
+  expect(route.points[0]).toEqual(from);
+  expect(route.points.at(-1)).toEqual(to);
+  expect(route.points.slice(0, 3)).not.toEqual([from, via, to]);
+  expect(route.km).toBeGreaterThan(0.1);
+  expect(route.km).toBeLessThan(0.4);
+  expect(network.route(from, via).points).toEqual([from, via]);
+  expect(network.route(via, to).points).toEqual([via, to]);
+});
+
+test("a longer legal approach remains searchable and cannot reverse around a turn ban", () => {
+  const start: Coord = [-83.743, 42.28];
+  const via: Coord = [-83.742, 42.28];
+  const end: Coord = [-83.742, 42.281];
+  const detour: Coord = [-83.743, 42.279];
+  const deadEnd: Coord = [-83.74199, 42.28];
+  const streets: Street[] = [
+    ["Direct", 1, [start, via], "direct"],
+    ["Exit", 1, [via, end], "exit"],
+    ["Dead end", 0, [via, deadEnd], "stub"],
+    ["Alternate", 1, [start, detour, via], "alternate"],
+  ];
+  for (const [target, kind] of [
+    ["exit", "no_left_turn"],
+    ["stub", "only_straight_on"],
+  ]) {
+    const network = new OfflineNetwork(streets, {
+      direct: [[...via, target, kind, "bus"]],
+    });
+    expect(network.route(start, end).points).toEqual([start, detour, via, end]);
+  }
+  const exempt = new OfflineNetwork(streets, {
+    direct: [[...via, "exit", "no_left_turn", "motorcar"]],
+  });
+  expect(exempt.route(start, end).points).toEqual([start, via, end]);
+});
+
+test("same-way U-turn rules permit continuing and apply only at their own junction", () => {
+  const a: Coord = [-83.743, 42.28],
+    b: Coord = [-83.742, 42.28],
+    c: Coord = [-83.741, 42.28];
+  const network = new OfflineNetwork([["Main", 0, [a, b, c], "main"]], {
+    main: [[...b, "main", "no_u_turn", ""]],
+  });
+  expect(network.route(a, c).points).toEqual([a, b, c]);
+  expect(network.route(c, a).points).toEqual([c, b, a]);
 });
 
 test("offline snapping searches across grid boundaries and preserves equal-distance ties", () => {

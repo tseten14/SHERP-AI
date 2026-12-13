@@ -737,7 +737,7 @@ function SimulationDesk({
           );
         setRoutes([route]);
         setRouteNote(
-          "Simulated shortest path · local street vertices within 125 m. Turn restrictions excluded.",
+          "Simulated car route · snaps within 125 m. Uses mapped turns and one-way streets.",
         );
         return;
       }

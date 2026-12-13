@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { readCityArchive } from "@/lib/map/city-store";
 import { coverage, type Street } from "@/features/realworld/offline-network";
+import restrictions from "@/features/realworld/turn-rules.json";
 import { detailFile } from "@/features/realworld/detail-scene";
 import { tagsOf, type WorldFeature } from "@/features/realworld/geo";
 import { depotRailServiceWay } from "@/features/realworld/street-inventory";
@@ -22,6 +23,9 @@ async function prepare() {
   if (hash.digest("hex") !== revision) throw Error("Archive revision mismatch");
   const db = readCityArchive();
   const streets: Street[] = [];
+  const turnWays = new Set(Object.keys(restrictions.ways));
+  for (const rules of Object.values(restrictions.ways))
+    for (const rule of rules) turnWays.add(String(rule[2]));
   for (const row of db
     .prepare("SELECT feature FROM objects WHERE drive=1 ORDER BY id")
     .iterate()) {
@@ -36,11 +40,14 @@ async function prepare() {
     )
       continue;
     const one = tags.oneway ?? (tags.junction === "roundabout" ? "yes" : "no");
-    streets.push([
+    const street: Street = [
       f.properties.name ?? "",
       one === "-1" ? -1 : /^(yes|true|1)$/.test(one) ? 1 : 0,
       f.geometry.coordinates as Street[2],
-    ]);
+    ];
+    if (f.properties.id && turnWays.has(f.properties.id))
+      street.push(f.properties.id);
+    streets.push(street);
   }
   const payload = JSON.stringify(streets);
   const counts = Object.fromEntries(

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
+import restrictions from "./turn-rules.json";
 import { OfflineNetwork, type Street } from "./offline-network";
 
 const endpoint = "/api/realworld/offline";
@@ -15,7 +16,7 @@ async function verify(data: ArrayBuffer, manifest: Manifest) {
   const rows = JSON.parse(new TextDecoder().decode(data)) as Street[];
   if (rows.length !== manifest.streets)
     throw Error("Incomplete offline streets.");
-  return new OfflineNetwork(rows);
+  return new OfflineNetwork(rows, restrictions.ways);
 }
 
 async function loadNetwork(signal: AbortSignal) {
@@ -25,19 +26,39 @@ async function loadNetwork(signal: AbortSignal) {
   const manifest: Manifest = await response.json();
   const cache = await caches.open(cacheName).catch(() => undefined);
   const key = endpoint + "?revision=" + manifest.sha256;
-  const saved = await cache?.match(key);
+  const saved = await cache?.match(key).catch(() => undefined);
   if (saved) {
     try {
       return await verify(await saved.arrayBuffer(), manifest);
     } catch {
-      await cache?.delete(key);
+      signal.throwIfAborted();
+      await cache?.delete(key).catch(() => {});
     }
   }
   const streets = await fetch(endpoint + "?streets", { signal });
   if (!streets.ok) throw Error("Could not load Ann Arbor offline streets.");
   const bytes = await streets.arrayBuffer();
   const network = await verify(bytes, manifest);
-  await cache?.put(key, new Response(bytes)).catch(() => {});
+  signal.throwIfAborted();
+  if (cache) {
+    // Remove older street payloads only after a verified replacement was saved.
+    const previous = await cache.keys().catch(() => []);
+    const saved = await cache.put(key, new Response(bytes)).then(
+      () => true,
+      () => false,
+    );
+    if (saved) {
+      for (const request of previous) {
+        const url = new URL(request.url);
+        if (
+          url.pathname === endpoint &&
+          url.searchParams.has("revision") &&
+          url.searchParams.get("revision") !== manifest.sha256
+        )
+          await cache.delete(request).catch(() => {});
+      }
+    }
+  }
   return network;
 }
 
@@ -84,8 +105,10 @@ export function OfflinePack({
         type="button"
         aria-pressed={offline}
         onClick={() => {
-          if (!offline) select(true);
-          else if (problem) {
+          if (!offline) {
+            setProblem("");
+            select(true);
+          } else if (problem) {
             setProblem("");
             setRetry((previous) => previous + 1);
           }

@@ -7,7 +7,13 @@ export function insidePack([x, y]: Coord) {
     x >= coverage[0] && x <= coverage[2] && y >= coverage[1] && y <= coverage[3]
   );
 }
-export type Street = [name: string, direction: number, points: Coord[]];
+export type Street = [
+  name: string,
+  direction: number,
+  points: Coord[],
+  way?: string,
+];
+type Restrictions = Record<string, (string | number)[][]>;
 type Edge = { to: number; name: string; metres: number };
 type Candidate = { node: number; score: number; order: number };
 
@@ -86,7 +92,17 @@ export class OfflineNetwork {
   private nodes: Coord[] = [];
   private edges: Edge[][] = [];
   private cells: (number[] | undefined)[] = [];
-  constructor(streets: Street[]) {
+  private readonly vertices: number;
+  constructor(streets: Street[], restrictions: Restrictions = {}) {
+    // Only ways referenced by a relation have IDs in the compact street file.
+    const ways = new Map<Edge, string>();
+    const arrivals: { edge: Edge; from: number; source: string }[] = [];
+    const connect = (from: number, edge: Edge, source?: string) => {
+      this.edges[from].push(edge);
+      if (!source) return;
+      ways.set(edge, source);
+      if (restrictions[source]) arrivals.push({ edge, from, source });
+    };
     const ids = new Map<string, number>();
     const index = (p: Coord) => {
       const key = p.join(",");
@@ -100,7 +116,7 @@ export class OfflineNetwork {
       this.nodes.push(p);
       return node;
     };
-    for (const [name, direction, points] of streets) {
+    for (const [name, direction, points, way] of streets) {
       for (let i = 1; i < points.length; i++) {
         const p = points[i - 1],
           q = points[i];
@@ -109,14 +125,44 @@ export class OfflineNetwork {
           b = index(q);
         if (a === b) continue;
         const metres = distance(p, q);
-        if (direction >= 0) this.edges[a].push({ to: b, name, metres });
-        if (direction <= 0) this.edges[b].push({ to: a, name, metres });
+        if (direction >= 0) connect(a, { to: b, name, metres }, way);
+        if (direction <= 0) connect(b, { to: a, name, metres }, way);
       }
     }
     if (!this.nodes.length) throw Error("No usable streets in this pack.");
+    this.vertices = this.nodes.length;
+
+    // A cheaper arrival from a restricted approach must not discard a legal
+    // route through the same junction. Split only affected arrivals, keeping
+    // their exact coordinates and sharing the original outgoing edge objects
+    // so restrictions at consecutive junctions compose.
+    for (const { edge, from, source } of arrivals) {
+      const via = edge.to;
+      const exits = this.edges[via];
+      const rules = restrictions[source].filter(
+        ([lon, lat, target, , except]) =>
+          ids.get(lon + "," + lat) === via &&
+          !/(^|;)(motorcar|motor_vehicle|vehicle)(;|$)/.test(String(except)) &&
+          exits.some((exit) => ways.get(exit) === target),
+      );
+      if (!rules.length) continue;
+      const allowed = exits.filter((exit) => {
+        // A same-way no_u_turn still permits continuing along that way.
+        if (this.nodes[exit.to] === this.nodes[from]) return false;
+        return rules.every(([, , target, type]) => {
+          if (target === source && type === "no_u_turn") return true;
+          const matches = ways.get(exit) === target;
+          return String(type).startsWith("only_") ? matches : !matches;
+        });
+      });
+      if (allowed.length === exits.length) continue;
+      edge.to = this.nodes.length;
+      this.nodes.push(this.nodes[via]);
+      this.edges.push(allowed);
+    }
   }
   get size() {
-    return this.nodes.length;
+    return this.vertices;
   }
 
   private snap(p: Coord) {
@@ -162,31 +208,37 @@ export class OfflineNetwork {
       throw Error(
         "Both points snap to the same street vertex. Choose a longer route.",
       );
-    const cost = new Float64Array(this.size).fill(Infinity);
-    const prev = new Int32Array(this.size).fill(-1);
+    const cost = new Float64Array(this.nodes.length).fill(Infinity);
+    const prev = new Int32Array(this.nodes.length).fill(-1);
     const names: string[] = [];
-    const open = new RouteFrontier(this.size);
+    const open = new RouteFrontier(this.nodes.length);
+    let goal = -1;
     cost[start] = 0;
     open.addOrLower(start, 0);
     while (open.size) {
       const at = open.take();
-      if (at === end) break;
+      if (this.nodes[at] === this.nodes[end]) {
+        goal = at;
+        break;
+      }
       for (const edge of this.edges[at]) {
         const next = cost[at] + edge.metres,
           v = edge.to;
         if (next >= cost[v]) continue;
+        // Do not bypass a turn rule by reversing at the next shape point.
+        if (this.nodes[prev[at]] === this.nodes[v]) continue;
         cost[v] = next;
         prev[v] = at;
         names[v] = edge.name;
         open.addOrLower(v, next + distance(this.nodes[v], this.nodes[end]));
       }
     }
-    if (prev[end] < 0)
+    if (goal < 0)
       throw Error(
         "No connected local route. Pick another street or switch to Online.",
       );
     const path: number[] = [];
-    for (let i = end; i >= 0; i = prev[i]) path.push(i);
+    for (let i = goal; i >= 0; i = prev[i]) path.push(i);
     path.reverse();
     const points = path.map((i) => this.nodes[i]),
       offsets = path.map((i) => cost[i]);
@@ -215,8 +267,8 @@ export class OfflineNetwork {
       points,
       offsets,
       turns,
-      seconds: cost[end] / 10,
-      km: cost[end] / 1000,
+      seconds: cost[goal] / 10,
+      km: cost[goal] / 1000,
     };
   }
 }
