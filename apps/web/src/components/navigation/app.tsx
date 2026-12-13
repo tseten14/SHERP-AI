@@ -5,6 +5,7 @@ import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
 import { usePublishWorkspaceGeography, useWorkspacePath } from "@/components/workspace/context";
+import { ViewBookmark } from "./view-bookmark";
 import { SurveyPanel } from "./survey-panel";
 import { maxSurveyPoints, type SurveyMode } from "./survey";
 import { applyBasemap, cityStyle, outsideLocalBuildings } from "./style";
@@ -907,6 +908,7 @@ export default function NavigationApp() {
             </button>
           ))}
         </nav>
+        {mode === "Explore" && <ViewBookmark map={ready} onPitch={setThree} />}
         <button
           onClick={() => setPanel(!panel)}
           aria-controls="map-inspector"

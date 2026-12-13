@@ -151,6 +151,21 @@ export function Search({
   return (
     <form
       className="nav-search"
+      onKeyDown={(event) => {
+        const field = event.currentTarget.querySelector("input");
+        if (event.key === "Escape") {
+          cancel();
+          setHits([]);
+          setMessage("");
+          field?.focus();
+          return;
+        }
+        if (!hits.length || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+        const options = [field, ...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[type="button"]')];
+        const index = options.findIndex(item => item === event.target);
+        event.preventDefault();
+        options[(index + (event.key === "ArrowUp" ? -1 : 1) + options.length) % options.length]?.focus();
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         void search(q);
@@ -176,6 +191,7 @@ export function Search({
       </label>
       <button>Search</button>
       {message && <small role="status">{message}</small>}
+      {!!hits.length && <small role="status">{hits.length} {hits.length === 1 ? "match" : "matches"} · Use ↑ or ↓ to choose</small>}
       {hits.map((p, i) => (
         <button
           type="button"

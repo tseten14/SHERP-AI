@@ -717,3 +717,32 @@ html.dark .game-pedals button {
   max-width: min(33rem, calc(100% - 4rem));
 }
 .nav-map .maplibregl-ctrl-attrib-inner { max-height: 2.9rem; overflow: auto; }
+
+.view-bookmark, .layer-toolbar {
+  display: flex;
+  gap: .4rem;
+  align-items: center;
+  min-width: 0;
+}
+.view-coordinate { font: .76rem var(--font-data); color: #c5d6d8; margin-inline: .4rem; }
+.nav-bar .view-bookmark button {
+  color: inherit;
+  background: transparent;
+  border-color: hsl(var(--sherp-dark-line));
+}
+.nav-bar .view-bookmark button:hover { background: hsl(var(--sherp-dark-subtle)); }
+.layer-toolbar { margin-block: .5rem; }
+.layer-toolbar input { flex: 1; min-width: 0; }
+.nav-panel .inline-control { min-height: 32px; }
+.nav-panel .nav-search > button[type="button"] { text-align: start; }
+.nav-panel .nav-search > button[type="button"]:focus { background: var(--color-selection); }
+.nav-panel > details[open] > summary { color: var(--ui-accent); }
+.nav-panel :is(input[type="checkbox"],input[type="range"]) { accent-color: var(--ui-accent); }
+@media (max-width: 720px) {
+  .view-coordinate { display: none; }
+  .nav-app .nav-bar { gap: 5px; padding-inline: 6px; }
+  .nav-bar .view-bookmark button { font-size: 12px; padding-inline: 5px; }
+}
+@media (max-width: 410px) {
+  .nav-bar .view-bookmark button:first-child:not(:last-child) { display: none; }
+}

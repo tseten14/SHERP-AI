@@ -70,17 +70,23 @@ export function CityLayers({
   visible: LayerVisibility;
   change: (next: LayerVisibility) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const matching = groups.filter(key => cityClasses[key].label.toLowerCase().includes(query.trim().toLowerCase()));
   const [catalog, setCatalog] = useState<{
     counts?: Partial<Record<CityClass, number>>;
     sources?: string[];
   } | null>(null);
   useEffect(() => {
+    // Counts and provenance are only needed inside these two disclosures.
+    if (!attempt) return;
     const controller = new AbortController();
     fetch("/api/map/city", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data)
-          setCatalog({
+        if (!data || typeof data !== "object") throw Error("Missing catalog");
+        if (!controller.signal.aborted) setCatalog({
             counts: data.counts,
             sources: Array.isArray(data.sources)
               ? data.sources.filter(
@@ -89,9 +95,17 @@ export function CityLayers({
               : undefined,
           });
       })
-      .catch(() => {});
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
+  function openCatalog() {
+    if (!attempt) setAttempt(1);
+  }
+  const status = failed ? (
+    <div role="alert">Layer counts and sources unavailable.{" "}
+      <button onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry catalog</button>
+    </div>
+  ) : !catalog && <small role="status">Loading layer metadata…</small>;
   const counts = catalog?.counts ?? {};
   const sourceIds = new Set([
     "openfreemap",
@@ -100,8 +114,19 @@ export function CityLayers({
   ]);
   return (
     <>
-      <details className="city-layers">
+      <details className="city-layers" onToggle={openCatalog}>
         <summary>City layers</summary>
+        <div className="layer-toolbar">
+          <input type="search" aria-label="Filter city layers" placeholder="Filter layers" value={query} onChange={e => setQuery(e.target.value)} />
+          <button onClick={() => {
+            setQuery("");
+            change(visibleCityLayers);
+            onOpacity(100);
+            onTerrain(false);
+          }}>Reset layers</button>
+        </div>
+        {status}
+        {!query.trim() && <>
         <label className="inline-control">
           <input
             type="checkbox"
@@ -118,7 +143,9 @@ export function CityLayers({
           <input type="range" min="0" max="100" step="1" value={opacity} disabled={!visible.buildings} onChange={e => onOpacity(Number(e.target.value))} />
           <output>{opacity}%</output>
         </label>
-        {groups.map((key) => (
+        </>}
+        {!matching.length && <p role="status">No matching city layers.</p>}
+        {matching.map((key) => (
           <label key={key} className="inline-control">
             <input
               type="checkbox"
@@ -136,8 +163,9 @@ export function CityLayers({
           </label>
         ))}
       </details>
-      <details>
+      <details onToggle={openCatalog}>
         <summary>Map data sources</summary>
+        {status}
         <a href="/api/map/city" download="sherpai-city-source-catalog.json">
           Download source and release metadata (JSON)
         </a>
