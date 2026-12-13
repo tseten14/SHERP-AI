@@ -196,3 +196,8 @@ body:has(.instrument-shell) {
   .workspace-menu .index-search { position: sticky; top: 0; z-index: 1; }
   .instrument-header .workspace-switcher nav a { min-height: 40px; }
 }
+
+.workspace-unavailable .text-link { margin-inline-start: 1rem; }
+.workspace-unavailable p { color: var(--ui-muted); }
+.workspace-unavailable code { padding: .65rem; background: var(--ui-raised); border: 1px solid var(--ui-line); }
+.workspace-menu a { scroll-margin-block: 48px; }

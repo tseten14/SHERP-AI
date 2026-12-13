@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { WorkspaceCompanion } from "@/lib/companion-apps";
 import {
@@ -52,7 +53,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
       try {
         const response = await fetch("/api/workspace/" + app.id, {
           cache: "no-store",
-          signal: controller.signal,
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
         });
         if (!response.ok) throw Error();
         const next: Status = await response.json();
@@ -114,7 +115,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
         <div className="workspace-unavailable">
           {status ? (
             <>
-              <h2>Workspace unavailable</h2>
+              <h2 role="alert">Workspace unavailable</h2>
               <p>
                 {status.localWorkspace && status.href
                   ? status.mounted
@@ -134,6 +135,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
               >
                 Try again
               </button>
+              <Link prefetch={false} className="text-link" href="/settings/user-guide">Open user guide</Link>
             </>
           ) : (
             <p className="workspace-loading-state" role="status">

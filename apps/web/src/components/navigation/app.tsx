@@ -1,4 +1,6 @@
 "use client";
+import "maplibre-gl/dist/maplibre-gl.css";
+import "@/app/map/map.css";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import { type Map as CityMap } from "maplibre-gl";

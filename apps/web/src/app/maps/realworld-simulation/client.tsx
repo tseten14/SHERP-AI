@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-const Simulator = dynamic(() => import("@/features/realworld/simulator"), {
+const Simulator = dynamic(() => import("./surface"), {
   ssr: false,
   loading: () => (
     <section className="rw-shell rw-loading">

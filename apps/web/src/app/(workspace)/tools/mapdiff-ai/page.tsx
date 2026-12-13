@@ -1,3 +1,5 @@
+import "maplibre-gl/dist/maplibre-gl.css";
+import "../../mapping.css";
 import MapDiffWorkspace from "@/features/mapping/mapdiff-workspace";
 import { mappingOperatorSession } from "@/lib/mapping-session";
 import { pageMetadata } from "@/lib/site";

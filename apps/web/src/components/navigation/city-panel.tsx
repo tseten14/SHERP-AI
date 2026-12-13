@@ -73,7 +73,10 @@ export function CityLayers({
   const [query, setQuery] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
-  const matching = groups.filter(key => cityClasses[key].label.toLowerCase().includes(query.trim().toLowerCase()));
+  const match = (label: string) => label.toLowerCase().includes(query.trim().toLowerCase());
+  const matching = groups.filter(key => match(cityClasses[key].label));
+  const showCv = match("CV review candidates");
+  const showTerrain = match("Terrain elevation");
   const [catalog, setCatalog] = useState<{
     counts?: Partial<Record<CityClass, number>>;
     sources?: string[];
@@ -126,8 +129,7 @@ export function CityLayers({
           }}>Reset layers</button>
         </div>
         {status}
-        {!query.trim() && <>
-        <label className="inline-control">
+        {showCv && <label className="inline-control">
           <input
             type="checkbox"
             checked={visible.cv}
@@ -135,16 +137,15 @@ export function CityLayers({
           />
           <span className="city-key" style={{ background: "#ac4a86" }} />
           CV review candidates
-        </label>
-        <label className="inline-control">
+        </label>}
+        {showTerrain && <label className="inline-control">
           <input type="checkbox" checked={terrain} onChange={e => onTerrain(e.target.checked)} />Terrain elevation · 1×
-        </label>
-        <label className="layer-opacity">Building opacity
+        </label>}
+        {matching.includes("buildings") && <label className="layer-opacity">Building opacity
           <input type="range" min="0" max="100" step="1" value={opacity} disabled={!visible.buildings} onChange={e => onOpacity(Number(e.target.value))} />
           <output>{opacity}%</output>
-        </label>
-        </>}
-        {!matching.length && <p role="status">No matching city layers.</p>}
+        </label>}
+        {!showCv && !showTerrain && !matching.length && <p role="status">No matching city layers.</p>}
         {matching.map((key) => (
           <label key={key} className="inline-control">
             <input
