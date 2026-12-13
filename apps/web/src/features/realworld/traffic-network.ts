@@ -2642,7 +2642,7 @@ export class TrafficNetwork {
         else if (this.elapsed - actor.walkBlocked.since >= 1.5) {
           const retreat = Math.min(3.6, Math.max(1.5, this.halfLength(entersVehicle) + 0.65 - ahead));
           entersVehicle.givingWay = { x: actor.x, z: actor.z, independentOfPlayer: true,
-            until: this.elapsed + 5 + retreat, target: entersVehicle.along - retreat };
+            until: this.elapsed + Math.max(5, retreat / 0.65 + 1.5), target: entersVehicle.along - retreat };
         }
       } else if (actor.walkBlocked) actor.walkBlocked = undefined;
       if (entersVehicle || (priorWalkDetour && !this.walkDetourFits(actor, priorX, priorZ, bodies, nearby))) {
