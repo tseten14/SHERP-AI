@@ -9,20 +9,96 @@ export function insidePack([x, y]: Coord) {
 }
 export type Street = [name: string, direction: number, points: Coord[]];
 type Edge = { to: number; name: string; metres: number };
+type Candidate = { node: number; score: number; order: number };
+
+function sooner(a: Candidate, b: Candidate) {
+  return a.score < b.score || (a.score === b.score && a.order < b.order);
+}
+
+/** The first insertion breaks ties, matching the planner's original Set order. */
+class RouteFrontier {
+  private readonly heap: Candidate[] = [];
+  private readonly positions: Int32Array;
+  private order = 0;
+
+  constructor(size: number) {
+    this.positions = new Int32Array(size).fill(-1);
+  }
+
+  get size() {
+    return this.heap.length;
+  }
+
+  addOrLower(node: number, score: number) {
+    let index = this.positions[node];
+    let entry = this.heap[index];
+    if (entry) {
+      entry.score = score;
+    } else {
+      index = this.heap.length;
+      entry = { node, score, order: this.order++ };
+      this.heap.push(entry);
+    }
+    while (index > 0) {
+      const parentIndex = (index - 1) >>> 1;
+      const parent = this.heap[parentIndex];
+      if (!sooner(entry, parent)) break;
+      this.heap[index] = parent;
+      this.positions[parent.node] = index;
+      index = parentIndex;
+    }
+    this.heap[index] = entry;
+    this.positions[node] = index;
+  }
+
+  take() {
+    const first = this.heap[0];
+    const last = this.heap.pop()!;
+    this.positions[first.node] = -1;
+    if (!this.size) return first.node;
+    let index = 0;
+    while (index * 2 + 1 < this.size) {
+      let childIndex = index * 2 + 1;
+      if (
+        childIndex + 1 < this.size &&
+        sooner(this.heap[childIndex + 1], this.heap[childIndex])
+      )
+        childIndex += 1;
+      const child = this.heap[childIndex];
+      if (!sooner(child, last)) break;
+      this.heap[index] = child;
+      this.positions[child.node] = index;
+      index = childIndex;
+    }
+    this.heap[index] = last;
+    this.positions[last.node] = index;
+    return first.node;
+  }
+}
+
+const snapWindow = 0.002;
+const column = (x: number) => Math.floor((x - coverage[0]) / snapWindow);
+const row = (y: number) => Math.floor((y - coverage[1]) / snapWindow);
+const columns = column(coverage[2]) + 1;
 
 /** The simulator uses shared OSM vertices, never geometric line crossings. */
 export class OfflineNetwork {
   private nodes: Coord[] = [];
   private edges: Edge[][] = [];
+  private cells: (number[] | undefined)[] = [];
   constructor(streets: Street[]) {
     const ids = new Map<string, number>();
     const index = (p: Coord) => {
       const key = p.join(",");
       const id = ids.get(key);
       if (id !== undefined) return id;
-      ids.set(key, this.nodes.length);
+      const node = this.nodes.length;
+      ids.set(key, node);
+      const cell = row(p[1]) * columns + column(p[0]);
+      (this.cells[cell] ??= []).push(node);
       this.edges.push([]);
-      return this.nodes.push(p) - 1;
+      this.nodes.push(p);
+      return node;
     };
     for (const [name, direction, points] of streets) {
       for (let i = 1; i < points.length; i++) {
@@ -51,15 +127,29 @@ export class OfflineNetwork {
     const local = frame(p);
     let best = 125,
       id = -1;
-    this.nodes.forEach((q, i) => {
-      if (Math.abs(q[0] - p[0]) > 0.002 || Math.abs(q[1] - p[1]) > 0.002)
-        return;
-      const d = Math.hypot(...local.toLocal(q));
-      if (d < best) {
-        best = d;
-        id = i;
+    const left = Math.max(0, column(p[0] - snapWindow));
+    const right = Math.min(columns - 1, column(p[0] + snapWindow));
+    const top = Math.max(0, row(p[1] - snapWindow));
+    const bottom = Math.min(row(coverage[3]), row(p[1] + snapWindow));
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        const candidates = this.cells[y * columns + x];
+        if (!candidates) continue;
+        for (const i of candidates) {
+          const q = this.nodes[i];
+          if (
+            Math.abs(q[0] - p[0]) > snapWindow ||
+            Math.abs(q[1] - p[1]) > snapWindow
+          )
+            continue;
+          const d = Math.hypot(...local.toLocal(q));
+          if (d < best || (d === best && id >= 0 && i < id)) {
+            best = d;
+            id = i;
+          }
+        }
       }
-    });
+    }
     if (id < 0)
       throw Error("Choose a location within 125 m of a mapped street vertex.");
     return id;
@@ -75,14 +165,12 @@ export class OfflineNetwork {
     const cost = new Float64Array(this.size).fill(Infinity);
     const prev = new Int32Array(this.size).fill(-1);
     const names: string[] = [];
-    const open = new Set([start]);
-    const score = new Float64Array(this.size);
+    const open = new RouteFrontier(this.size);
     cost[start] = 0;
+    open.addOrLower(start, 0);
     while (open.size) {
-      let at = -1;
-      for (const i of open) if (at === -1 || score[i] < score[at]) at = i;
+      const at = open.take();
       if (at === end) break;
-      open.delete(at);
       for (const edge of this.edges[at]) {
         const next = cost[at] + edge.metres,
           v = edge.to;
@@ -90,8 +178,7 @@ export class OfflineNetwork {
         cost[v] = next;
         prev[v] = at;
         names[v] = edge.name;
-        score[v] = next + distance(this.nodes[v], this.nodes[end]);
-        open.add(v);
+        open.addOrLower(v, next + distance(this.nodes[v], this.nodes[end]));
       }
     }
     if (prev[end] < 0)

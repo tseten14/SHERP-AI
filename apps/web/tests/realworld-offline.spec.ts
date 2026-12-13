@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
 import {
   decodeDetail,
+  detailCacheName,
   detailCenter,
+  detailEndpoint,
   detailRadius,
   encodeDetail,
 } from "../src/features/realworld/detail-scene";
@@ -12,8 +14,8 @@ import { prepareRenderMesh } from "../src/features/realworld/mesh-upload";
 import { TrafficNetwork } from "../src/features/realworld/traffic-network";
 import type { World } from "../src/features/realworld/world.worker";
 
-test("downloaded scene retains GPU buffers and the traffic graph", async () => {
-  const world = {
+function detailFixture() {
+  return {
     center: detailCenter,
     radius: detailRadius,
     originElevation: 260,
@@ -39,6 +41,10 @@ test("downloaded scene retains GPU buffers and the traffic graph", async () => {
       junctions: new Set(["junction"]),
     },
   } as unknown as World;
+}
+
+test("downloaded scene retains GPU buffers and the traffic graph", async () => {
+  const world = detailFixture();
   const decoded = await decodeDetail(await encodeDetail(world));
   expect(decoded.grid.heights).toEqual(world.grid.heights);
   expect(decoded.meshes[0].positions).toEqual(world.meshes[0].positions);
@@ -48,6 +54,34 @@ test("downloaded scene retains GPU buffers and the traffic graph", async () => {
   expect(decoded.trafficLayout.junctions).toEqual(
     world.trafficLayout.junctions,
   );
+});
+
+test("downloaded scene rejects damaged buffers and supports cancellation", async () => {
+  const file = await encodeDetail(detailFixture());
+  const bytes = new Uint8Array(
+    await new Response(
+      file.stream().pipeThrough(new DecompressionStream("gzip")),
+    ).arrayBuffer(),
+  );
+  const gzip = (archive: Blob) =>
+    new Response(
+      archive.stream().pipeThrough(new CompressionStream("gzip")),
+    ).blob();
+
+  const short = await gzip(new Blob([bytes.subarray(0, -1)]));
+  await expect(decodeDetail(short)).rejects.toThrow(
+    "Incomplete scene geometry",
+  );
+
+  const extra = await gzip(new Blob([bytes, Uint8Array.of(1)]));
+  await expect(decodeDetail(extra)).rejects.toThrow("Unexpected data");
+
+  await expect(decodeDetail(file.slice(0, -4))).rejects.toThrow();
+
+  const controller = new AbortController();
+  const pending = decodeDetail(file, controller.signal);
+  controller.abort();
+  await expect(pending).rejects.toHaveProperty("name", "AbortError");
 });
 
 test("local routing respects direction and rejects out-of-pack and disconnected endpoints", () => {
@@ -74,7 +108,63 @@ test("local routing respects direction and rejects out-of-pack and disconnected 
   expect(() => network.route(a, [-83.64, 42.26])).toThrow("Outside");
 });
 
-test("Ann Arbor Offline uses a saved scene and repairs damaged street data", async ({
+test("offline snapping searches across grid boundaries and preserves equal-distance ties", () => {
+  const from: Coord = [-83.75501, 42.28099];
+  const nearest: Coord = [-83.75499, 42.28101];
+  const sameCell: Coord = [-83.7553, 42.2807];
+  const destination: Coord = [-83.75, 42.283];
+  const acrossBoundary = new OfflineNetwork([
+    ["Local", 0, [sameCell, destination]],
+    ["Next cell", 0, [nearest, destination]],
+  ]);
+  expect(acrossBoundary.route(from, destination).points).toEqual([
+    nearest,
+    destination,
+  ]);
+  expect(() => acrossBoundary.route([-83.745, 42.283], destination)).toThrow(
+    "within 125 m",
+  );
+
+  const center: Coord = [-83.751, 42.28];
+  const east: Coord = [-83.7505, 42.28];
+  const west: Coord = [-83.7515, 42.28];
+  const tied = new OfflineNetwork([
+    ["First", 0, [east, destination]],
+    ["Second", 0, [west, destination]],
+  ]);
+  expect(tied.route(center, destination).points[0]).toEqual(east);
+});
+
+test("offline A* updates queued candidates and keeps the original equal-cost route", () => {
+  const origin: Coord = [-83.75, 42.28];
+  const destination: Coord = [-83.74, 42.28];
+  const detour: Coord = [-83.743, 42.28];
+  const better: Coord = [-83.747, 42.2801];
+  const junction: Coord = [-83.744, 42.28];
+  const alternative: Coord = [-83.745, 42.281];
+  const network = new OfflineNetwork([
+    ["Detour", 1, [origin, detour, junction, destination]],
+    ["Shorter", 1, [origin, better, junction]],
+    ["Alternative", 1, [origin, alternative, destination]],
+  ]);
+  expect(network.route(origin, destination).points).toEqual([
+    origin,
+    better,
+    junction,
+    destination,
+  ]);
+
+  const north: Coord = [-83.75, 42.29];
+  const east: Coord = [-83.749, 42.285];
+  const west: Coord = [-83.751, 42.285];
+  const tied = new OfflineNetwork([
+    ["East", 1, [origin, east, north]],
+    ["West", 1, [origin, west, north]],
+  ]);
+  expect(tied.route(origin, north).points).toEqual([origin, east, north]);
+});
+
+test("Ann Arbor Offline drives from saved data and repairs damaged caches", async ({
   page,
   baseURL,
 }) => {
@@ -102,9 +192,6 @@ test("Ann Arbor Offline uses a saved scene and repairs damaged street data", asy
   });
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
-  await page.goto("/maps/realworld-simulation");
-  const modes = page.getByRole("region", { name: "Driving map source" });
-  await expect(modes.getByRole("button")).toHaveCount(2);
   const blocked: string[] = [];
   await page.route("**/*", (request) => {
     const url = new URL(request.request().url());
@@ -117,13 +204,19 @@ test("Ann Arbor Offline uses a saved scene and repairs damaged street data", asy
     }
     return request.continue();
   });
-  await page.route("**/api/realworld/offline?detail", async (route) =>
-    route.fulfill({
+  let detailRequests = 0;
+  await page.route("**/api/realworld/offline?detail", async (route) => {
+    detailRequests++;
+    await route.fulfill({
       body: Buffer.from(await file.arrayBuffer()),
       contentType: "application/gzip",
-    }),
-  );
-  await button("Ann Arbor Offline").click();
+    });
+  });
+  // Start on the offline URL with blocking already active so the network
+  // assertion covers the whole offline session, including initial boot.
+  await page.goto("/maps/realworld-simulation?driving=offline");
+  const modes = page.getByRole("region", { name: "Driving map source" });
+  await expect(modes.getByRole("button")).toHaveCount(2);
   await expect(page).toHaveURL(/driving=offline/);
   await expect(button("Ann Arbor Offline")).toHaveAttribute(
     "aria-pressed",
@@ -154,14 +247,33 @@ test("Ann Arbor Offline uses a saved scene and repairs damaged street data", asy
     timeout: 150_000,
   });
   expect(blocked).toEqual([]);
-  await page.evaluate(async () => {
-    const cache = await caches.open("sherpai-driving-streets-v1");
-    const [key] = await cache.keys();
-    await cache.put(key, new Response("bad"));
-  });
+  expect(detailRequests).toBe(1);
+  await page.evaluate(
+    async ({ detailCacheName, detailEndpoint }) => {
+      const streets = await caches.open("sherpai-driving-streets-v1");
+      const [key] = await streets.keys();
+      await streets.put(key, new Response("bad"));
+      const scene = await caches.open(detailCacheName);
+      await scene.put(detailEndpoint, new Response("bad"));
+    },
+    { detailCacheName, detailEndpoint },
+  );
   await page.reload();
+  await expect(page.locator("[data-prepared-ready]")).toHaveAttribute(
+    "data-prepared-ready",
+    "true",
+    { timeout: 45000 },
+  );
   await expect(button("Calculate route")).toBeEnabled({ timeout: 45000 });
+  expect(detailRequests).toBe(2);
   expect(blocked).toEqual([]);
+
   await button("Online").click();
   await expect(button("Online")).toHaveAttribute("aria-pressed", "true");
+  await button("Ann Arbor Offline").click();
+  await expect(page).toHaveURL(/driving=offline/);
+  await expect(button("Ann Arbor Offline")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });

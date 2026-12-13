@@ -70,7 +70,7 @@ scope.onmessage = async ({
       const readStart = performance.now();
       try {
         const world =
-          prepared === "detail" ? await readDetail() : await readScene(center);
+          prepared === "detail" ? await readDetail(signal) : await readScene(center);
         signal.throwIfAborted();
         send(id, {
           ...world,
