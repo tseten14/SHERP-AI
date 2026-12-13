@@ -69,3 +69,14 @@ test("the inventory preview and guide contents work with reduced motion", async 
   await page.locator(".settings-contents a").first().click();
   await expect(page).toHaveURL(/#.+/);
 });
+
+test("the developer guide allows keyboard scrolling of code samples", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings/developer-guide");
+  const blocks = page.locator(".settings-guide-body pre");
+  await expect(blocks.first()).toBeVisible();
+  for (const block of await blocks.all())
+    await expect(block).toHaveAttribute("tabindex", "0");
+});

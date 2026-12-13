@@ -132,7 +132,7 @@ export function renderDoc(markdown: string): ReactNode[] {
       blocks.push(
         createElement(
           "pre",
-          { key: `pre${index}` },
+          { key: `pre${index}`, tabIndex: 0 },
           createElement("code", null, code.join("\n")),
         ),
       );
