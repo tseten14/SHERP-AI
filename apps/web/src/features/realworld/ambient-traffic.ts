@@ -195,6 +195,7 @@ export class AmbientTraffic {
     this.group.add(mesh);
     return mesh;
   }
+  get signalSeconds() { return this.seconds; }
   get actors() {
     if (!this.config.enabled) return [];
     const synthetic = this.network?.actors ?? [];
@@ -234,6 +235,7 @@ export class AmbientTraffic {
       z: number,
       yaw: number,
       speed: number,
+      shape?: readonly number[],
     ) => void,
   ) {
     for (const a of this.actors)
@@ -246,6 +248,7 @@ export class AmbientTraffic {
         a.z,
         -a.yaw,
         a.speed,
+        a.model ? fleet[a.model] : undefined,
       );
   }
   pickActor(ray: Raycaster) {
@@ -377,8 +380,9 @@ export class AmbientTraffic {
     this.network?.clearPlacement(ego);
     this.dirty = true;
   }
-  step(dt: number, ego?: MobileObstacle) {
+  step(dt: number, ego?: MobileObstacle, traction = 1) {
     if (!Number.isFinite(dt) || dt <= 0) return;
+    if (this.network) this.network.traction = traction;
     this.network?.step(dt, ego, this.observed);
     this.seconds = this.network?.seconds ?? this.seconds + dt;
     if (

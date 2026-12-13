@@ -1,3 +1,4 @@
+import { approachSpeed, heavy, predictConflict, stoppingDistance } from "./driving-decisions";
 import { approachScore, stopDwell, stopSetback } from "./route-junctions";
 import { edgeDeck, roadOffset } from "./driving-surface";
 import { streetActivity, type StreetUse } from "./street-activity";
@@ -108,6 +109,11 @@ function junctionDegrees(edges: readonly Edge[], subset?: ReadonlySet<string>) {
   return degrees;
 }
 
+function needsEmergencyBrake(actor: Agent, gap: number, traction: number) {
+  return actor.edge.drive && actor.speed * actor.speed >
+    2 * (heavy(actor.model) ? 4.2 : 5) * traction * gap;
+}
+
 type LaneJoint = {
   normal: XY;
   corner?: { entry: XY; exit: XY; span: number };
@@ -201,6 +207,17 @@ export class TrafficNetwork {
   readonly edges: Edge[] = [];
   private outgoing = new Map<string, Edge[]>();
   private elapsed = 0;
+  traction = 1;
+
+  private stopForLight(actor: Agent) {
+    const e = actor.edge;
+    if (!e.signal) return false;
+    const aspect = signalAspect(this.elapsed, e.dx, e.dz);
+    if (aspect !== "amber") return aspect === "red";
+    const gap = e.length - actor.along - this.halfLength(actor) - stopSetback;
+    return actor.speed < 0.1 ||
+      gap >= stoppingDistance(actor.speed, (heavy(actor.model) ? 2.4 : 3.5) * this.traction);
+  }
   private carry = 0;
   private density: TrafficDensity = 0;
   private nextId = 0;
@@ -1845,7 +1862,7 @@ export class TrafficNetwork {
   }
   /** Reuse the same 40 m neighborhoods for exit queues, following and collision checks. */
   private neighborhoods() {
-    if (this.actors.length <= 55) return;
+    if (this.actors.length <= 24) return;
     const grid = new Map<number, Agent[]>();
     const gridId = (x: number, z: number) =>
       Math.floor(x / 40) * 65537 + Math.floor(z / 40);
@@ -1944,9 +1961,9 @@ export class TrafficNetwork {
         (e.stop && a.stopServed !== e) ||
         // Once across the line, finish the movement even if the exit has
         // just filled. Abandoning the claim here would admit cross traffic.
-        (!e.signal && remaining >= this.halfLength(a) + stopSetback - 0.1 &&
+        (remaining >= this.halfLength(a) + stopSetback - 0.1 &&
           this.exitOccupied(a, nearbyAt?.(...e.b) ?? this.actors)) ||
-        (e.signal && signalAspect(this.elapsed, e.dx, e.dz) !== "green")
+        this.stopForLight(a)
       )
         continue;
       // Once stopped, order by time at the line instead of road class.
@@ -2010,8 +2027,7 @@ export class TrafficNetwork {
           ? Math.max(0, remaining)
           : Infinity;
       if (e.drive) {
-        const red =
-          e.signal && signalAspect(this.elapsed, e.dx, e.dz) !== "green";
+        const red = this.stopForLight(actor);
         const stop = e.stop && actor.stopServed !== e;
         const reservation = this.reservations.get(e.to);
         const occupied = reservation?.crossing && reservation.id !== actor.id;
@@ -2084,7 +2100,8 @@ export class TrafficNetwork {
           ahead = x * e.dx + z * e.dz;
         if (ahead < -2 || ahead > 39) continue;
         const side = Math.abs(x * e.dz - z * e.dx);
-        if (side > 3.5) continue;
+        if (side > 3.5 && (side > 8 || !e.drive || ahead > 37 || other.speed <= 0 ||
+            Math.abs(e.dx * other.edge.dz - e.dz * other.edge.dx) < 0.03)) continue;
         if (
           e.source !== other.edge.source &&
           Math.abs(
@@ -2094,6 +2111,19 @@ export class TrafficNetwork {
         )
           continue;
         if (e.drive) {
+          // Predict an incursion before a walker or merging vehicle reaches
+          // the lane. Retain the exact body test for the committed step.
+          if (ahead > 0 && side > 1 && actor.speed > 0.1 && other.speed > 0) {
+            const sin = e.dx * other.edge.dz - e.dz * other.edge.dx;
+            const cos = e.dx * other.edge.dx + e.dz * other.edge.dz;
+            const width = fleet[actor.model ?? "sedan"][1];
+            const shape = other.edge.drive ? fleet[other.model ?? "sedan"] : undefined;
+            const risk = predictConflict(ahead, z * e.dx - x * e.dz,
+              other.speed * cos, other.speed * sin, actor.speed, half, width,
+              shape?.[0] ?? 0.6, shape?.[1] ?? 0.6, sin, cos);
+            if (risk) clearance = Math.min(clearance, risk.gap - 0.85);
+          }
+          if (side > 3.5) continue;
           const crossing =
             other.edge.crossing && (other.crossingCommitted || other.along > 1);
           const approachingLane =
@@ -2123,8 +2153,7 @@ export class TrafficNetwork {
               const net = ahead - half - this.halfLength(other) - retreat;
               clearance = Math.min(clearance, net - 1.1);
               const accel = actor.model ? fleet[actor.model][3] : 1.6;
-              const comfort =
-                actor.model === "semi" || actor.model === "bus" ? 2.0 : 2.8;
+              const comfort = (heavy(actor.model) ? 2.0 : 2.8) * this.traction;
               const closing = actor.speed - other.speed;
               const headway = 1.15 + (actor.id % 7) * 0.065;
               const gap =
@@ -2141,7 +2170,7 @@ export class TrafficNetwork {
                   (gap / Math.max(0.1, net)) ** 2);
               following = Math.min(
                 following,
-                Math.sqrt(other.speed ** 2 + 7 * Math.max(0, net - 1.15)),
+                Math.sqrt(other.speed ** 2 + 2 * comfort * Math.max(0, net - 1.15)),
                 Math.max(0, actor.speed + Math.max(-5, command) * dt),
               );
               continue;
@@ -2289,7 +2318,9 @@ export class TrafficNetwork {
       return Math.min(
         creeping ? Math.min(speed, 1.6) : speed,
         following,
-        Math.sqrt(2 * 3.5 * Math.max(0, clearance)),
+        e.drive && clearance < Infinity
+          ? approachSpeed(clearance, (heavy(actor.model) ? 2.4 : 3.5) * this.traction, Math.min(0.3, Math.max(0, clearance - 2) / 12))
+          : Math.sqrt(7 * Math.max(0, clearance)),
       );
     });
     this.actors.forEach((actor, i) => {
@@ -2302,10 +2333,18 @@ export class TrafficNetwork {
       const target = targets[i],
         accel = actor.model ? fleet[actor.model][3] : 1.3;
       const priorSpeed = actor.speed;
-      actor.speed += Math.max(
-        -5 * dt,
-        Math.min(accel * dt, target - actor.speed),
-      );
+      const requested = (target - priorSpeed) / dt;
+      const urgent = needsEmergencyBrake(actor, travelLimits[i], this.traction);
+      const priorAccel = actor.acceleration ?? 0;
+      // Ramp throttle back in after a queue moves. A hard stop always wins
+      // over the comfort envelope, including a new conflict on this tick.
+      const command = actor.edge.drive && !urgent && actor.speed > 0.1
+        ? Math.max(Math.min(0, priorAccel) - 8 * dt, Math.min(Math.max(0, priorAccel) + 6 * dt, requested))
+        : requested;
+      actor.speed = Math.max(0, priorSpeed + dt * Math.max(
+        urgent ? (heavy(actor.model) ? -5.5 : -8) : -5,
+        Math.min(accel, command),
+      ));
       const priorShuttleIndex = actor.shuttle?.index;
       const priorEdge = actor.edge,
         priorAlong = actor.along,

@@ -24,6 +24,7 @@ import type { Paving } from "./ground-mesh";
 import { TreeLayer } from "./vegetation";
 import { ScannerView } from "./scanner-view";
 import { Orthophoto } from "./orthophoto";
+import { grip } from "./driving-decisions";
 import { PerceptionOverlay } from "./perception";
 import { defaultPopulation, type Population } from "./population";
 import { ObservedTraffic } from "./observed-traffic";
@@ -325,7 +326,7 @@ export class SceneView {
   });
   private readonly atmosphere = new Atmosphere();
   private readonly precipitation = new Precipitation();
-  private readonly perception = new PerceptionOverlay();
+  readonly perception = new PerceptionOverlay();
   private readonly scanner = new ScannerView();
   private traffic?: AmbientTraffic;
   private readonly observed = new ObservedTraffic();
@@ -1241,6 +1242,7 @@ export class SceneView {
     return this.capture.diagnostics;
   }
 
+  get signalSeconds() { return this.traffic?.signalSeconds ?? this.elapsed; }
   get trafficActors() {
     return this.traffic?.actors ?? [];
   }
@@ -1248,7 +1250,7 @@ export class SceneView {
   stepTraffic(dt: number, ego?: MobileObstacle) {
     this.elapsed += dt;
     this.trafficEgo = ego;
-    this.traffic?.step(dt, ego);
+    this.traffic?.step(dt, ego, grip(this.environment.weather));
   }
 
   placeTrafficEgo(ego: MobileObstacle) {

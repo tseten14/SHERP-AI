@@ -1278,6 +1278,18 @@
   overflow-wrap: anywhere;
 }
 .rw-console .rw-next strong { color: var(--cue); font-variant-numeric: tabular-nums; }
+.rw-console .rw-decision {
+  display: grid;
+  gap: 2px;
+  border-block-start: 1px solid var(--rw-border);
+  padding-block: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rw-console .rw-decision b { color: var(--cue); }
+@media (max-height: 600px) {
+  .rw-console .rw-decision { max-height: 72px; overflow-y: auto; }
+}
 .rw-console .rw-next > span {
   display: -webkit-box;
   -webkit-line-clamp: 2;

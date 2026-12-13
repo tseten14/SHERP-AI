@@ -882,9 +882,9 @@ function SimulationDesk({
           )}
           {perception && overlays && (
             <small>
-              Actor boxes show scenario positions. Lines project two seconds
-              of motion. Range returns sample mapped building walls within
-              40 m.
+              Boxes use simulation data. Lines project two seconds of motion.
+              The amber outline shows the stopping distance on your route.
+              Range returns sample mapped walls within 40 m.
             </small>
           )}
           <label className="rw-select-row">
@@ -1676,6 +1676,18 @@ function SimulationDesk({
               </strong>
               {fraction < 1 && (
                 <span>{hud.maneuver || "Continue to destination"}</span>
+              )}
+              {perception && hud.decision && fraction < 1 && (
+                <div className="rw-decision" role="group" aria-label="Simulated driving decisions">
+                  <b>{hud.decision.behavior}</b>
+                  {hud.decision.signal && <span>Signal · {hud.decision.signal}</span>}
+                  {hud.decision.object && <span>{hud.decision.object} · {hud.decision.gap?.toFixed(1)} m to stop point</span>}
+                  {hud.decision.ttc !== undefined && (
+                    <span>Projected contact · {hud.decision.ttc.toFixed(1)} s</span>
+                  )}
+                  <span>Target {Math.round(hud.decision.target * 3.6)} km/h · Stop {hud.decision.stopping.toFixed(1)} m</span>
+                  <span>Braking {hud.decision.braking.toFixed(1)} m/s²</span>
+                </div>
               )}
               {!inspectorOpen && (
                 <>

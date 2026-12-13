@@ -28,6 +28,7 @@ import { VehiclePresentation } from "./vehicle-presentation";
 import { CameraTrunks, FollowCamera, MouseLook, constrainBoom } from "./follow-camera";
 import { SceneInput } from "./scene-input";
 import { SimulationClock } from "./simulation-clock";
+import { classify, grip, stoppingDistance, type Decision } from "./driving-decisions";
 import { Physics, roadSpawn } from "./physics";
 import { SceneView, type Layers, type Quality } from "./render";
 import { clipRoute, nextWindow } from "./streaming";
@@ -70,6 +71,7 @@ export type Snapshot = {
   contact: boolean;
   routeMissingRoad: boolean;
   yieldingToTraffic: boolean;
+  decision?: Decision;
   stoppingAtSign: boolean;
   progress: number;
   timeline: number;
@@ -110,6 +112,9 @@ export class Explorer {
   private routedSteer = 0;
   private routedAcceleration = 0;
   private routeSignal = 0;
+  private traction = 1;
+  private diagnostics = false;
+  private decision?: Decision;
   private readonly clock = new SimulationClock();
   private readonly input: SceneInput;
   private loop = 0;
@@ -430,6 +435,8 @@ export class Explorer {
     perception: boolean,
     dayOfYear = 172,
   ) {
+    this.traction = grip(weather);
+    this.diagnostics = perception;
     this.view.setEnvironment({ weather, hour, perception, dayOfYear });
     this.vehicleRig.night = clamp(
       0.38 - 1.8 * this.view.solarHeight + (weather === "rain" ? 0.28 : 0),
@@ -785,12 +792,16 @@ export class Explorer {
   private tick = (dt: number) => {
     if (!this.world || this.paused || !this.view.preparedReady) return;
     this.elapsed += dt;
+    this.decision = undefined;
     const ego = this.trafficBody();
     const routeDistance = this.journey
       ? this.progressAt(this.routeClock) * this.journey.offsets.at(-1)!
       : 0;
+    const brake = trafficBraking(this.player) * this.traction;
+    const seconds = this.view.signalSeconds + dt;
+    const signal = this.junctions.aspect(seconds);
     const request = this.playing && this.journey && !this.waitingStart
-      ? this.junctions.request(routeDistance, this.speed, dt, this.trafficBlocker)
+      ? this.junctions.request(routeDistance, this.speed, dt, this.trafficBlocker, seconds, brake)
       : undefined;
     if (request && !request.held) ego.junctionRequest = request;
     this.view.stepTraffic(dt, ego);
@@ -826,6 +837,8 @@ export class Explorer {
       this.mappedHit = false;
       this.blockingActor = undefined;
       this.trafficBlocker = routeTrafficBlocker({
+        speed: this.speed,
+        rate: this.rate,
         actorHit: (actor) => {
           this.blockingActor = actor;
         },
@@ -837,7 +850,7 @@ export class Explorer {
         lookAhead:
           (this.junctions.nextDistance - routeDistance < 16 ? this.player.bodyLength + 2 * stopSetback : 10) +
           speed * (0.2 + 0.066 * this.rate) +
-          (speed * speed) / (2 * trafficBraking(this.player)),
+          stoppingDistance(speed, brake),
         pose: this.pose,
         trailerYaw: this.trailerYaw,
         vehicle: this.player,
@@ -860,6 +873,8 @@ export class Explorer {
       speed: this.speed,
       dt: routeDt,
       recovering: this.recoveringFromTraffic,
+      brake,
+      accelerationBefore: this.routedAcceleration,
       vehicle: this.player,
     });
     this.routeMissingRoad = mapLimitsRoute && step.yielding;
@@ -867,6 +882,24 @@ export class Explorer {
     this.yieldingToTraffic = !mapLimitsRoute && !this.contact && step.yielding;
     this.stoppingAtSign = stopping && this.junctions.atSign && this.yieldingToTraffic;
     if (this.stoppingAtSign) this.blockingActor = undefined;
+    if (this.diagnostics) {
+      const actor = !stopping && !mapLimitsRoute && !this.mappedHit ? this.blockingActor : undefined;
+      const object = actor && classify(actor);
+      const gap = Math.max(0, Math.min(this.unmappedRouteDistance, obstacle) - routeDistance - trafficStopMargin);
+      const relative = this.speed * this.rate - (actor?.speed ?? 0) * Math.cos((actor?.yaw ?? 0) - this.pose.yaw);
+      const braking = Math.max(0, (this.speed - step.speed) / routeDt);
+      const behavior = braking > brake + 0.1 ? "Emergency braking" :
+        this.routeMissingRoad ? "Road unavailable" : this.contact ? "Obstacle ahead" :
+        stopping ? signal === "red" ? "Red light" : signal === "amber" ? "Amber light" :
+          this.junctions.atSign ? "Stop sign" : "Waiting for intersection" :
+        actor?.kind === "pedestrian" ? "Yielding to pedestrian" :
+        actor ? (actor.speed ?? 0) < 0.1 ? "Stopped vehicle ahead" : "Following traffic" :
+        step.recovering ? "Resuming" : "Following route";
+      this.decision = { behavior, object, signal, braking, target: step.speed,
+        stopping: stoppingDistance(this.speed, brake), gap: Number.isFinite(gap) ? gap : undefined,
+        relative: actor ? relative : undefined,
+        ttc: actor && relative > 0.1 ? (gap + trafficStopMargin) / relative : undefined };
+    }
     this.recoveringFromTraffic = step.recovering;
     if (step.clock === this.routeClock) {
       this.routedAcceleration = clamp(-this.speed / routeDt, -8, 0);
@@ -1004,6 +1037,11 @@ export class Explorer {
     const travel = this.journey
       ? this.progressAt(shownClock) * this.journey.offsets.at(-1)!
       : 0;
+    if (this.diagnostics) this.view.perception.corridor(
+      this.decision && !this.waitingStart ? this.journey : undefined, travel,
+      this.player.bodyLength / 2 + (this.decision?.stopping ?? 0), this.player.width,
+      this.local.toLocal, this.guidanceGround,
+    );
     this.guidance.update(
       this.waitingStart || !this.guidance.mesh.visible
         ? undefined
@@ -1194,6 +1232,7 @@ export class Explorer {
       contact: this.contact,
       routeMissingRoad: this.routeMissingRoad,
       yieldingToTraffic: this.yieldingToTraffic,
+      decision: this.diagnostics && this.playing ? this.decision : undefined,
       stoppingAtSign: this.stoppingAtSign,
       fps:
         1000 /

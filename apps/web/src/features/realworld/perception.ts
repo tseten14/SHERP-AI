@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { sample, type Journey } from "@/components/navigation/routes";
+import type { Coord, XY } from "./geo";
 
 type Point = [number, number, number];
 type ActorKind = "vehicle" | "pedestrian" | "drone";
@@ -42,6 +44,43 @@ export class PerceptionOverlay {
     }),
   );
   private cursor = 0;
+  private pathVertices = 0;
+
+  // Reuse the line buffer for the real lane path out to the stopping line.
+  // The footprint follows the route in local metres, including curves.
+  corridor(route: Journey | undefined, travel: number, reach: number, width: number,
+    local: (at: Coord) => XY, ground: (x: number, z: number, yaw: number) => number) {
+    this.pathVertices = 0;
+    if (!route) return;
+    const length = route.offsets.at(-1)!;
+    const span = Math.min(length - travel, reach, 100);
+    if (span < 0.1) return;
+    const count = Math.ceil(span / 2);
+    const vertex = (x: number, y: number, z: number) => {
+      const i = this.pathVertices;
+      this.positions[i] = x;
+      this.positions[i + 1] = y;
+      this.positions[i + 2] = z;
+      this.colors[i] = 0.97;
+      this.colors[i + 1] = 0.6;
+      this.colors[i + 2] = 0.13;
+      this.pathVertices += 3;
+    };
+    let ax = 0, az = 0, bx = 0, bz = 0, height = 0;
+    for (let i = 0; i <= count; i++) {
+      const p = sample(route, (travel + span * i / count) / length);
+      const [x, z] = local(p.at);
+      const yaw = p.bearing * Math.PI / 180;
+      const dx = Math.cos(yaw) * width / 2, dz = Math.sin(yaw) * width / 2;
+      const y = ground(x, z, yaw) + 0.14;
+      if (i) {
+        vertex(ax, height, az); vertex(x - dx, y, z - dz);
+        vertex(bx, height, bz); vertex(x + dx, y, z + dz);
+      }
+      ax = x - dx; az = z - dz; bx = x + dx; bz = z + dz; height = y;
+    }
+    vertex(ax, height, az); vertex(bx, height, bz);
+  }
   constructor() {
     this.geometry.setAttribute(
       "position",
@@ -61,7 +100,7 @@ export class PerceptionOverlay {
     this.lines.renderOrder = 2;
   }
   begin() {
-    this.cursor = 0;
+    this.cursor = this.pathVertices;
   }
   actor = (
     kind: ActorKind,
@@ -70,9 +109,12 @@ export class PerceptionOverlay {
     z: number,
     yaw: number,
     speed: number,
+    shape?: readonly number[],
   ) => {
     if (this.cursor + 78 > this.positions.length) return;
-    const [w, h, l] = bodies[kind];
+    const w = shape?.[1] ?? bodies[kind][0];
+    const h = shape?.[2] ?? bodies[kind][1];
+    const l = shape?.[0] ?? bodies[kind][2];
     const c = Math.cos(yaw),
       s = Math.sin(yaw),
       color = tints[kind];

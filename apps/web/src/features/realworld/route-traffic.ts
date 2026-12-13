@@ -1,4 +1,6 @@
 import { sample, type Journey } from "@/components/navigation/routes";
+import { approachSpeed, dimensions, predictConflict } from "./driving-decisions";
+import { edgeDeck } from "./driving-surface";
 import RBush from "rbush";
 import type { FlightPose, FlightSpace } from "./flight";
 import type { Coord, XY } from "./geo";
@@ -62,6 +64,8 @@ export function routeCrossings(points: readonly XY[], offsets: readonly number[]
 type Probe = {
   mappedHit?: () => void;
   actorHit?: (actor: MobileActor) => void;
+  speed?: number;
+  rate?: number;
   route: Journey;
   distance: number;
   lookAhead: number;
@@ -90,6 +94,8 @@ export function routeTrafficBlocker({
   terrain,
   mappedHit,
   actorHit,
+  speed = 0,
+  rate = 1,
 }: Probe) {
   const front = vehicle.bodyLength / 2;
   const rear = vehicle.trailer
@@ -105,6 +111,31 @@ export function routeTrafficBlocker({
   const nearby = actors.filter(
     ({ x, z }) => Math.abs(x - pose.x) < range && Math.abs(z - pose.z) < range,
   );
+  // The player clock can run faster than the ambient clock. Compare both
+  // velocities in physics seconds, then report metres along the actual path.
+  let anticipated = Infinity;
+  let conflict: MobileActor | undefined;
+  const fx = Math.sin(pose.yaw), fz = -Math.cos(pose.yaw);
+  const deck = pose.y - terrain(pose.x, pose.z);
+  if (speed > 0.1) for (const actor of nearby) {
+    if (!actor.speed || actor.parked) continue;
+    const dx = actor.x - pose.x, dz = actor.z - pose.z;
+    const ahead = dx * fx + dz * fz;
+    if (ahead <= 0 || ahead > lookAhead + front || ahead > 35) continue;
+    const turn = actor.yaw - pose.yaw;
+    const sin = Math.sin(turn), cos = Math.cos(turn);
+    const shape = dimensions(actor);
+    const risk = predictConflict(ahead, dz * fx - dx * fz, actor.speed * cos,
+      actor.speed * sin, speed * rate, front, vehicle.width, shape[0], shape[1], sin, cos);
+    if (!risk || distance + risk.gap >= anticipated ||
+        Math.abs(edgeDeck(actor.edge, actor.x, actor.z, terrain) - deck) > 2) continue;
+    // Reject tangent-line conflicts after the route has already curved away.
+    const point = sample(route, Math.min(1, (distance + ahead) / route.offsets.at(-1)!));
+    const [px, pz] = toLocal(point.at);
+    if (Math.hypot(px - pose.x - fx * ahead, pz - pose.z - fz * ahead) > vehicle.width) continue;
+    anticipated = distance + risk.gap;
+    conflict = actor;
+  }
   const obstacleSpace: FlightSpace = {
     ...space,
     // Keep this probe local to nearby traffic while preserving mapped obstacles.
@@ -113,7 +144,7 @@ export function routeTrafficBlocker({
       intersectsTraffic(nearby, x, z, low, high, radius, terrain, actorHit),
   };
   const length = route.offsets.at(-1)!;
-  const limit = Math.min(length, probeDistance);
+  const limit = Math.min(length, probeDistance, anticipated);
   let prior = pose;
   let trailer = trailerYaw;
   for (let d = distance; d < limit;) {
@@ -139,7 +170,15 @@ export function routeTrafficBlocker({
     }
     prior = { x, z, yaw, y: prior.y };
   }
-  return Infinity;
+  if (conflict) {
+    actorHit?.(conflict);
+    for (const crossing of approaching) {
+      const line = crossing.start - front - crossingGap;
+      if (anticipated - trafficStopMargin > line && anticipated - trafficStopMargin < crossing.end + rear)
+        return line + trafficStopMargin;
+    }
+  }
+  return anticipated;
 }
 
 export const trafficBraking = (vehicle: PlayerProfile) =>
@@ -156,6 +195,8 @@ type Advance = {
   speed: number;
   dt: number;
   recovering: boolean;
+  brake?: number;
+  accelerationBefore?: number;
   vehicle: PlayerProfile;
 };
 
@@ -170,13 +211,15 @@ export function routeTrafficAdvance({
   dt,
   recovering,
   vehicle,
+  brake,
+  accelerationBefore,
 }: Advance) {
   const before = at(clock).progress * length;
   const next = at(deadline);
   const nominal = next.progress * length - before;
   const available = Math.max(0, blocker - before - trafficStopMargin);
-  const braking = trafficBraking(vehicle);
-  const ceiling = Math.sqrt(2 * braking * available);
+  const braking = brake ?? trafficBraking(vehicle);
+  const ceiling = approachSpeed(available, braking, Math.min(0.35, available / 12));
   if (nominal <= 0)
     return {
       clock: deadline,
@@ -197,10 +240,14 @@ export function routeTrafficAdvance({
 
   const target = Math.min(desired, ceiling);
   const acceleration = vehicle.trailer ? vehicle.power * 0.75 : 2.2;
-  const limitedSpeed = Math.max(
-    speed - braking * dt,
-    Math.min(speed + acceleration * dt, target),
-  );
+  const command = (target - speed) / dt;
+  // Limit jerk during routine speed changes. Do not delay a safety stop
+  // when a new obstacle appears inside the comfortable braking envelope.
+  const urgent = speed * speed > 2 * braking * available;
+  const prior = accelerationBefore ?? command;
+  const change = urgent ? command : Math.max(prior - 6 * dt, Math.min(prior + 4 * dt, command));
+  const limit = urgent ? vehicle.brakes : braking;
+  const limitedSpeed = Math.max(0, speed + Math.max(-limit, Math.min(acceleration, change)) * dt);
   const allowed = Math.min(available, ((speed + limitedSpeed) * dt) / 2);
   if (nominal <= allowed)
     return {

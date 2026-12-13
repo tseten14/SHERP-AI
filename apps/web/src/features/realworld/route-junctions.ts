@@ -1,3 +1,5 @@
+import { signalAspect } from "./traffic-signals";
+import { stoppingDistance } from "./driving-decisions";
 import RBush from "rbush";
 import type { XY } from "./geo";
 import type { TrafficLayout } from "./traffic-network";
@@ -19,6 +21,7 @@ type Approach = {
   stop: boolean;
   priority: number;
   front: number;
+  signal?: XY;
 };
 
 /** The network marks the request held if another vehicle has right of way. */
@@ -29,7 +32,7 @@ export function routeJunctions(
   points: XY[], offsets: number[], layout: TrafficLayout, front: number,
 ) {
   const candidates = layout.edges.flatMap((e) => {
-    if (!e.drive || e.signal || e.level !== 0 || !layout.junctions.has(e.to))
+    if (!e.drive || e.level !== 0 || (!e.signal && !layout.junctions.has(e.to)))
       return [];
     const x = e.b[0] - e.dx * (stopSetback + front) - e.dz * e.offset;
     const z = e.b[1] - e.dz * (stopSetback + front) + e.dx * e.offset;
@@ -52,7 +55,8 @@ export function routeJunctions(
       if (t < 0 || t > 1 || Math.abs(ax * dz - az * dx) > length * 1.5) continue;
       const distance = offsets[i - 1] + t * (offsets[i] - offsets[i - 1]);
       stops.push({
-        node: e.to, point: e.b, distance, front, stop: e.stop,
+        node: e.to, point: e.b, distance, front, stop: e.stop && !e.signal,
+        signal: e.signal ? [e.dx, e.dz] : undefined,
         priority: e.roundabout ? 4 : e.yield ? 0 : e.priority,
       });
     }
@@ -83,13 +87,22 @@ export class RouteJunctionQueue {
     return this.stops[this.index]?.stop ?? false;
   }
 
-  request(distance: number, speed: number, dt: number, blocker = Infinity): JunctionRequest | undefined {
+  aspect(seconds: number) {
+    const axis = this.stops[this.index]?.signal;
+    return axis && signalAspect(seconds, axis[0], axis[1]);
+  }
+
+  request(distance: number, speed: number, dt: number, blocker = Infinity,
+    seconds = 0, brake = 3.5): JunctionRequest | undefined {
     const stop = this.stops[this.index];
     if (!stop) return;
     const gap = stop.distance - distance;
     // Check the whole crossing plus room for the receiving vehicle. A car
     // waiting for its exit must not own the junction and block cross traffic.
-    const held = blocker < stop.distance + 2 * (stop.front + stopSetback);
+    let held = blocker < stop.distance + 2 * (stop.front + stopSetback);
+    const aspect = this.aspect(seconds);
+    if (aspect === "red" || (aspect === "amber" && (speed < 0.1 || gap >= stoppingDistance(speed, brake))))
+      held = true;
     if (stop.stop) {
       if (gap > 0.1 || speed > 0.1) return;
       this.waited += dt;
@@ -99,7 +112,7 @@ export class RouteJunctionQueue {
     // Match ambient traffic's arrival and braking horizon. A clear uncontrolled
     // junction requires no braking. Renew the claim until the car enters it.
     const remaining = gap + stop.front + stopSetback;
-    if (remaining > Math.max(17, speed * speed / 7 + stop.front + stopSetback)) return;
+    if (gap > Math.max(17, stoppingDistance(speed, brake)) && remaining > 17) return;
     return {
       ...stop, score: approachScore(stop.priority, remaining, speed),
       held,

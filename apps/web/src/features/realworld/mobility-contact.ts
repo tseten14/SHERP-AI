@@ -1,6 +1,7 @@
 import type { JunctionRequest } from "./route-junctions";
 import { edgeDeck } from "./driving-surface";
-import { fleet, type FleetClass } from "./population";
+import type { FleetClass } from "./population";
+import { dimensions } from "./driving-decisions";
 import type { Collider } from "./geometry";
 import type { XY } from "./geo";
 import { Physics } from "./physics";
@@ -93,6 +94,10 @@ export type MobileActor = {
   z: number;
   yaw: number;
   kind: "car" | "van" | "pedestrian";
+  speed?: number;
+  parked?: boolean;
+  category?: "cyclist" | "emergency vehicle" | "roadblock" | "cone" | "construction";
+  dimensions?: readonly [length: number, width: number, height: number];
   model?: FleetClass;
   edge: { deck: number };
 };
@@ -107,21 +112,19 @@ export function intersectsTraffic(
   hit?: (actor: MobileActor) => void,
 ) {
   for (const actor of actors) {
-    const person = actor.kind === "pedestrian";
-    const shape =
-      fleet[actor.model ?? (actor.kind === "van" ? "van" : "sedan")];
-    const bodyRadius = person ? 0.3 : shape[1] / 2;
-    const reach = (person ? bodyRadius : shape[0] / 2) + radius;
+    const shape = dimensions(actor);
+    const bodyRadius = shape[1] / 2;
+    const reach = Math.max(bodyRadius, shape[0] / 2) + radius;
     if (Math.abs(actor.x - x) > reach || Math.abs(actor.z - z) > reach)
       continue;
     const deck = edgeDeck(actor.edge, actor.x, actor.z, ground);
     const base = ground(actor.x, actor.z) + deck;
-    if (bottom >= base + (person ? 1.83 : shape[2]) || top <= base) continue;
+    if (bottom >= base + shape[2] || top <= base) continue;
     const distance = bodyDistanceSq(x, z, {
       ...actor,
       deck,
       radius: bodyRadius,
-      halfSegment: person ? 0 : Math.max(0, shape[0] / 2 - bodyRadius),
+      halfSegment: Math.max(0, shape[0] / 2 - bodyRadius),
     });
     if (distance < (radius + bodyRadius) ** 2) {
       hit?.(actor);
