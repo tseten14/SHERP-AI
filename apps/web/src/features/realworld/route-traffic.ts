@@ -65,7 +65,6 @@ type Probe = {
   mappedHit?: (at: Coord) => void;
   actorHit?: (actor: MobileActor) => void;
   speed?: number;
-  rate?: number;
   route: Journey;
   distance: number;
   lookAhead: number;
@@ -95,7 +94,6 @@ export function routeTrafficBlocker({
   mappedHit,
   actorHit,
   speed = 0,
-  rate = 1,
 }: Probe) {
   const front = vehicle.bodyLength / 2;
   const rear = vehicle.trailer
@@ -111,8 +109,7 @@ export function routeTrafficBlocker({
   const nearby = actors.filter(
     ({ x, z }) => Math.abs(x - pose.x) < range && Math.abs(z - pose.z) < range,
   );
-  // The player clock can run faster than the ambient clock. Compare both
-  // velocities in physics seconds, then report metres along the actual path.
+  // All velocities are in metres per simulated second, including during replay.
   let anticipated = Infinity;
   let conflict: MobileActor | undefined;
   const fx = Math.sin(pose.yaw), fz = -Math.cos(pose.yaw);
@@ -126,7 +123,7 @@ export function routeTrafficBlocker({
     const sin = Math.sin(turn), cos = Math.cos(turn);
     const shape = dimensions(actor);
     const risk = predictConflict(ahead, dz * fx - dx * fz, actor.speed * cos,
-      actor.speed * sin, speed * rate, front, vehicle.width, shape[0], shape[1], sin, cos);
+      actor.speed * sin, speed, front, vehicle.width, shape[0], shape[1], sin, cos);
     if (!risk || distance + risk.gap >= anticipated ||
         Math.abs(edgeDeck(actor.edge, actor.x, actor.z, terrain) - deck) > 2) continue;
     // Reject tangent-line conflicts after the route has already curved away.

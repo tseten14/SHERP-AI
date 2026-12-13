@@ -824,7 +824,9 @@ test("a simulated pedestrian crosses the reserved route and the car resumes at 8
   const local = frame([-83.743153, 42.27467]);
   const points = [local.toGeo(0, 0), local.toGeo(0, -120)];
   // One 34 m walking link. The deterministic population seed starts a
-  // pedestrian 11.93 m along it, just before the path of the vehicle.
+  // pedestrian 11.93 m along it. Allow several metres of approach so the
+  // walker is still crossing when the accelerating vehicle reaches it.
+  // Both now advance eight simulated seconds per wall second.
   await page.route("**/api/realworld/world?*", (request) =>
     request.fulfill({
       json: {
@@ -842,7 +844,7 @@ test("a simulated pedestrian crosses the reserved route and the car resumes at 8
             },
             geometry: {
               type: "LineString",
-              coordinates: [local.toGeo(-13, -48), local.toGeo(21, -48)],
+              coordinates: [local.toGeo(-17, -22), local.toGeo(17, -22)],
             },
           },
         ],

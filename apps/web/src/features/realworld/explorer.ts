@@ -847,7 +847,7 @@ export class Explorer {
           }
         : undefined,
       stationary,
-      speed: this.speed * this.rate,
+      speed: this.speed,
       blockedBy: stationary && this.playing && this.yieldingToTraffic
         ? this.blockingActor : undefined,
       x: this.pose.x,
@@ -895,8 +895,7 @@ export class Explorer {
       this.speed = 0;
       return;
     }
-    const routeDt = dt * this.rate;
-    const deadline = Math.min(this.duration, this.routeClock + routeDt);
+    const deadline = Math.min(this.duration, this.routeClock + dt);
     const at = this.traffic?.at ?? this.profile?.at ?? this.fallbackMotion;
     const length = route.offsets.at(-1)!;
     if (this.unmappedRouteDistance < trafficStopMargin) {
@@ -911,7 +910,6 @@ export class Explorer {
       this.blockingActor = undefined;
       this.trafficBlocker = routeTrafficBlocker({
         speed: this.speed,
-        rate: this.rate,
         actorHit: (actor) => {
           this.blockingActor = actor;
         },
@@ -924,7 +922,7 @@ export class Explorer {
         distance: routeDistance,
         lookAhead:
           (this.junctions.nextDistance - routeDistance < 16 ? this.player.bodyLength + 2 * stopSetback : 10) +
-          speed * (0.2 + 0.066 * this.rate) +
+          speed * (0.2 + 0.066) +
           stoppingDistance(speed, brake),
         pose: this.pose,
         trailerYaw: this.trailerYaw,
@@ -947,7 +945,7 @@ export class Explorer {
       deadline,
       blocker: Math.min(this.unmappedRouteDistance, obstacle),
       speed: this.speed,
-      dt: routeDt,
+      dt,
       recovering: this.recoveringFromTraffic,
       brake,
       accelerationBefore: this.routedAcceleration,
@@ -962,8 +960,8 @@ export class Explorer {
       const actor = !stopping && !mapLimitsRoute && !this.mappedHit ? this.blockingActor : undefined;
       const object = actor && classify(actor);
       const gap = Math.max(0, Math.min(this.unmappedRouteDistance, obstacle) - routeDistance - trafficStopMargin);
-      const relative = this.speed * this.rate - (actor?.speed ?? 0) * Math.cos((actor?.yaw ?? 0) - this.pose.yaw);
-      const braking = Math.max(0, (this.speed - step.speed) / routeDt);
+      const relative = this.speed - (actor?.speed ?? 0) * Math.cos((actor?.yaw ?? 0) - this.pose.yaw);
+      const braking = Math.max(0, (this.speed - step.speed) / dt);
       const behavior = braking > brake + 0.1 ? "Emergency braking" :
         this.routeMissingRoad ? "Road unavailable" : this.contact ? "Obstacle ahead" :
         stopping ? signal === "red" ? "Red light" : signal === "amber" ? "Amber light" :
@@ -979,7 +977,7 @@ export class Explorer {
     }
     this.recoveringFromTraffic = step.recovering;
     if (step.clock === this.routeClock) {
-      this.routedAcceleration = clamp(-this.speed / routeDt, -8, 0);
+      this.routedAcceleration = clamp(-this.speed / dt, -8, 0);
       this.speed = 0;
       return;
     }
@@ -1022,7 +1020,7 @@ export class Explorer {
       this.yieldingToTraffic = !this.contact;
       this.recoveringFromTraffic = this.yieldingToTraffic;
       this.trafficProbeAt = 0;
-      this.routedAcceleration = clamp(-this.speed / routeDt, -8, 0);
+      this.routedAcceleration = clamp(-this.speed / dt, -8, 0);
       this.speed = 0;
       return;
     }
@@ -1031,7 +1029,7 @@ export class Explorer {
     this.routeClock = step.clock;
     const priorSpeed = this.speed;
     this.speed = step.speed;
-    this.routedAcceleration = clamp((this.speed - priorSpeed) / routeDt, -8, 5);
+    this.routedAcceleration = clamp((this.speed - priorSpeed) / dt, -8, 5);
     const distance = Math.hypot(x - this.pose.x, z - this.pose.z);
     this.routedSteer =
       distance > 0.001
@@ -1073,7 +1071,9 @@ export class Explorer {
     this.last = now;
     if (!this.world || document.hidden) return;
     const stepStart = performance.now();
-    const t = this.paused ? 1 : this.clock.advance(dt, this.tick);
+    const before = this.elapsed;
+    const t = this.paused ? 1 : this.clock.advance(dt, this.tick, this.playing ? this.rate : 1);
+    const simulationDt = this.elapsed - before;
     const stepMs = performance.now() - stepStart;
     this.prefetch(now);
     const x = blend(this.previous.x, this.pose.x, t),
@@ -1138,7 +1138,7 @@ export class Explorer {
       z,
       yaw,
       vehicle.rotation.x,
-      this.paused ? 0 : dt,
+      simulationDt,
       this.speed,
       this.routedAcceleration,
       steer,
@@ -1158,7 +1158,7 @@ export class Explorer {
       this.routedAcceleration,
       this.speed,
       this.player,
-      this.paused ? 0 : dt,
+      simulationDt,
       braking,
       this.player.trailer
         ? trailerSurface(
