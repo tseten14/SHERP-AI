@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Navigation, Route, Map as MapIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -48,6 +48,13 @@ export function CoordinateInput({
   const [radius, setRadius] = useState(initialRadius);
   const [locationError, setLocationError] = useState("");
 
+  // Geolocation callbacks cannot be cancelled. Discard a late fix after a
+  // newer selection, workspace update, submission or unmount.
+  const locationRequest = useRef<symbol | null>(null);
+  useEffect(() => {
+    return () => { locationRequest.current = null; };
+  }, [mode, initialLat, initialLon, lat, lon, destLat, destLon, isLoading]);
+
   // Commit valid edits on blur so the map stays still during partial input.
   const previewOrigin = (nextLat: number, nextLon: number, nextRadius = radius) => {
     if (!validCoordinates(nextLat, nextLon)) return;
@@ -65,12 +72,12 @@ export function CoordinateInput({
     setRadius(initialRadius);
   }, [initialRadius]);
 
+  const dLat = parseFloat(destLat);
+  const dLon = parseFloat(destLon);
   useEffect(() => {
     if (mode !== 'route') return;
-    const dLat = parseFloat(destLat);
-    const dLon = parseFloat(destLon);
     onDestinationPreviewChange?.(validCoordinates(dLat, dLon) ? [dLat, dLon] : null);
-  }, [mode, destLat, destLon, onDestinationPreviewChange]);
+  }, [mode, dLat, dLon, onDestinationPreviewChange]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,8 +87,6 @@ export function CoordinateInput({
     if (!validCoordinates(latNum, lonNum)) return;
     
     if (mode === 'route') {
-      const dLat = parseFloat(destLat);
-      const dLon = parseFloat(destLon);
       if (!validCoordinates(dLat, dLon)) return;
       onSubmit(latNum, lonNum, dLat, dLon);
     } else {
@@ -91,9 +96,12 @@ export function CoordinateInput({
 
   const handleGetCurrentLocation = (target: 'origin' | 'destination' = 'origin') => {
     setLocationError("");
+    const request = Symbol();
+    locationRequest.current = request;
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
+          if (request !== locationRequest.current) return;
           if (target === 'origin') {
             setLat(position.coords.latitude.toFixed(6));
             setLon(position.coords.longitude.toFixed(6));
@@ -103,7 +111,10 @@ export function CoordinateInput({
             setDestLon(position.coords.longitude.toFixed(6));
           }
         },
-        () => setLocationError("Location unavailable. Enter coordinates or select a point on the map."),
+        () => {
+          if (request === locationRequest.current)
+            setLocationError("Location unavailable. Enter coordinates or select a point on the map.");
+        },
         { timeout: 10000 }
       );
     } else {

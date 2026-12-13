@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { CoordinateInput } from "./CoordinateInput";
 
@@ -57,4 +57,27 @@ test("previews presets and committed valid edits without running an analysis", (
   fireEvent.blur(latitude);
   expect(onOriginPreviewChange).toHaveBeenLastCalledWith(41.25, -87.6298, 0.1);
   expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test("a delayed location fix cannot replace a newer origin selection", () => {
+  const getCurrentPosition = vi.fn<Geolocation["getCurrentPosition"]>();
+  vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+  try {
+    const onOriginPreviewChange = vi.fn();
+    render(<CoordinateInput mode="radius" isLoading={false} onModeChange={() => {}}
+      onSubmit={vi.fn()} onOriginPreviewChange={onOriginPreviewChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Current Location" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chicago" }));
+    const position = { coords: { latitude: 42, longitude: -83 } } as GeolocationPosition;
+    const [receive] = getCurrentPosition.mock.calls[0];
+    act(() => receive(position));
+    expect(screen.getByRole("spinbutton", { name: "Latitude" })).toHaveValue(41.8781);
+    expect(onOriginPreviewChange).toHaveBeenCalledExactlyOnceWith(41.8781, -87.6298, 0.1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Current Location" }));
+    act(() => getCurrentPosition.mock.calls[1][0](position));
+    expect(onOriginPreviewChange).toHaveBeenLastCalledWith(42, -83, 0.1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

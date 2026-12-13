@@ -73,10 +73,8 @@ export default function Index() {
   /** Prevents overlapping analyses from clearing each other's loading / route UI. */
   const analysisRequestIdRef = useRef(0);
 
-  const handleAnalyze = useCallback(async (lat: number, lon: number, destLat?: number, destLon?: number, radiusMiles?: number) => {
-    const requestId = ++analysisRequestIdRef.current;
-
-    setIsLoading(true);
+  // Geometry, inspection and dashboard data belong to a single input snapshot.
+  const clearResults = useCallback(() => {
     setAnalysis(null);
     setMetadata(null);
     setRoutes(null);
@@ -85,6 +83,21 @@ export default function Index() {
     setRoadQuery("");
     setAnalysisError("");
     setSelectedRoadId("");
+    setPipelineStage('idle');
+  }, []);
+
+  const invalidateAnalysis = useCallback(() => {
+    ++analysisRequestIdRef.current;
+    setIsLoading(false);
+    setPendingRouteDest(null);
+    clearResults();
+  }, [clearResults]);
+
+  const handleAnalyze = useCallback(async (lat: number, lon: number, destLat?: number, destLon?: number, radiusMiles?: number) => {
+    const requestId = ++analysisRequestIdRef.current;
+
+    setIsLoading(true);
+    clearResults();
     setCenter([lat, lon]);
     if (radiusMiles != null && Number.isFinite(radiusMiles)) setRadius(radiusMiles);
 
@@ -166,60 +179,32 @@ export default function Index() {
         setPendingRouteDest(null);
       }
     }
-  }, [toast]);
+  }, [toast, clearResults]);
 
   const handleFormModeChange = useCallback((next: 'radius' | 'route') => {
-    ++analysisRequestIdRef.current;
-    setIsLoading(false);
-    setPendingRouteDest(null);
+    if (next === formMode) return;
+    invalidateAnalysis();
     setFormMode(next);
-    setAnalysis(null);
-    setMetadata(null);
-    setRoutes(null);
-    setPoiMarkers([]);
-    setRoads([]);
-    setRoadQuery("");
-    setAnalysisError("");
-    setSelectedRoadId("");
-    setPipelineStage('idle');
-    if (next === 'radius') {
-      setRouteDestPreview(null);
-    } else {
-      setPoiDisplayMode('points');
-    }
-  }, []);
+    if (next === 'radius') setRouteDestPreview(null);
+    else setPoiDisplayMode('points');
+  }, [formMode, invalidateAnalysis]);
+
+  const handleDestinationChange = useCallback((next: [number, number] | null) => {
+    invalidateAnalysis();
+    setRouteDestPreview(next);
+  }, [invalidateAnalysis]);
 
   const handleMapClick = useCallback((lat: number, lon: number, previewRadius?: number) => {
     if (isLoading) return;
+    invalidateAnalysis();
     setCenter([lat, lon]);
     if (previewRadius != null) setRadius(previewRadius);
-    // Invalidate prior results so the radius circle cannot drift away from where POIs were computed.
-    setAnalysis(null);
-    setMetadata(null);
-    setPoiMarkers([]);
-    setRoads([]);
-    setRoadQuery("");
-    setAnalysisError("");
-    setSelectedRoadId("");
-    setRoutes(null);
-    setPipelineStage('idle');
-  }, [isLoading]);
+  }, [isLoading, invalidateAnalysis]);
 
   useEffect(() => listenForWorkspaceCenter((lat, lon) => {
-    ++analysisRequestIdRef.current;
-    setIsLoading(false);
-    setPendingRouteDest(null);
+    invalidateAnalysis();
     setCenter([lat, lon]);
-    setAnalysis(null);
-    setMetadata(null);
-    setRoutes(null);
-    setPoiMarkers([]);
-    setRoads([]);
-    setRoadQuery("");
-    setAnalysisError("");
-    setSelectedRoadId("");
-    setPipelineStage('idle');
-  }, import.meta.env.VITE_SHERPAI_PARENT_ORIGIN), []);
+  }, import.meta.env.VITE_SHERPAI_PARENT_ORIGIN), [invalidateAnalysis]);
 
   const routeDest = useMemo(() => metadata?.destination != null
       ? ([metadata.destination.lat, metadata.destination.lon] as [number, number])
@@ -251,7 +236,7 @@ export default function Index() {
               mode={formMode}
               onModeChange={handleFormModeChange}
               onOriginPreviewChange={handleMapClick}
-              onDestinationPreviewChange={setRouteDestPreview}
+              onDestinationPreviewChange={handleDestinationChange}
             />
 
             {analysisError && <p role="alert" className="border-l-2 border-destructive pl-3 text-sm">
