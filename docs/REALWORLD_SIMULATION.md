@@ -2,6 +2,14 @@
 
 Use **Driving Simulation** to replay an Ann Arbor trip with traffic, weather and junction controls. Choose **World Simulation** for manual street exploration, walking and drone flight. Both are under **Workspaces → Geography**.
 
+## Driving Simulation film
+
+What changes if a driver brakes one second earlier? This two-minute animation follows a drive from Munger to Hadley in Ann Arbor and replays the same stop with different reaction times. The driving comparisons and planner examples are illustrative.
+
+[Download for mobile (720p, 33 MB)](videos/SherpAI-Motion-Mobile.mp4?raw=true) · [Download in 4K with captions and chapter markers](videos/SherpAI-Motion-4K.mp4?raw=true)
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Character animations use CC0 models from Innerscene.
+
 ## Run locally
 
 Follow the [development setup](DEVELOPER_GUIDE.md), run `npm run dev` from the repository root and sign in. With `MAP_DATABASE_URL` unset, the bundled Ann Arbor archive supplies local geometry. Use `npm run dev:local` for local PostGIS.
