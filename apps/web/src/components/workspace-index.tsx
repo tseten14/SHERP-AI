@@ -17,7 +17,7 @@ const terms: Record<string, string> = {
   "/maps/gaming-simulation": "earth 3d camera",
   "/maps/real-estate": "property parcels",
   "/tools/geodata-engine": "import datasets etl csv pipeline geojson pyspark validate clean duplicates coordinates publish versioned map observation",
-  "/tools/mapdiff-ai": "compare changes review proposals",
+  "/tools/mapdiff-ai": "compare changes review proposals machine learning training fine-tuning model notebook",
   "/tools/thermalpredict-ai": "heat temperature",
   "/tools/cv-scan-satellite": "imagery detections",
   "/tools/traffic-geoai": "road prediction",
@@ -116,12 +116,12 @@ export function WorkspaceIndex({ groups, active, onSelect }: {
               // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a href="/"><WorkspaceIcon href="/" />Home</a>
             )}
-            {links.map(({ href, label, beta }) =>
+            {links.map(({ href, label }) =>
               onSelect ? (
                 <Link key={href} href={nativeMenu ? `${href}#${switcherId}` : href}
                   prefetch={false} onNavigate={onSelect}
                   aria-current={active === href ? "page" : undefined}>
-                  <WorkspaceIcon href={href} />{label}{beta && <span className="workspace-switcher-beta"> (BETA)</span>}
+                  <WorkspaceIcon href={href} />{label}
                 </Link>
               ) : (
                 <a href={href} key={href}><WorkspaceIcon href={href} />{label}</a>

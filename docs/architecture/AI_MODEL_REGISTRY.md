@@ -4,6 +4,7 @@ Status is what the repository and local runs show. A weight file on disk is not 
 
 | Model | Purpose | Where | Status |
 | --- | --- | --- | --- |
+| `mapdiff-geometry-v2-f0c645770ea6` | Score aligned crosswalk polygons and lane boundaries for review | [Training notebook](../../products/mapdiff-ai/MapDiff_AI.ipynb) and [release](../../products/mapdiff-ai/release/README.md) | Integrated in MapDiff AI. Controlled geometry and reconstructed event results are in the [evaluation report](../MODEL_EVALUATION.md). |
 | `facebook/sam3` | Segmentation for the A2 editor and one street-class script | `products/a2-footprints/backend/model_service/sam3_service.py`, `data-pipeline/sam3-depth.py` | Integrated in A2. Street classes ran once on Main Street. CV Scan has its own SAM service. |
 | `depth-anything/DA3-BASE` | Relative depth, points, optional mesh | `data-pipeline/depth-anything3.py`, `.venv-da3` | Offline only. Diagnostic images can be shown. The mesh is not drawn on the road. |
 | `depth-anything/DA3METRIC-LARGE` | Optional metric depth | Same script, `--metric` | Code path exists. Not the default. Not used for the Main Street sheet. |

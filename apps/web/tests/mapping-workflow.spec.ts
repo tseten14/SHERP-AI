@@ -157,6 +157,7 @@ test.describe("mapping services and review", () => {
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/tools/mapdiff-ai");
+    await page.getByRole("button", { name: "Compare maps" }).click();
     await page
       .getByRole("combobox", { name: "Map", exact: true })
       .selectOption(fixture.map.map_id);
@@ -277,6 +278,7 @@ test.describe("mapping services and review", () => {
       route.abort(),
     );
     await page.goto("/tools/mapdiff-ai");
+    await page.getByRole("button", { name: "Compare maps" }).click();
     await page
       .getByRole("combobox", { name: "Map", exact: true })
       .selectOption(fixture.map.map_id);

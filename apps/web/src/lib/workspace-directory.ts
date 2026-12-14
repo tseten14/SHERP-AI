@@ -4,7 +4,7 @@ import { mappingTools } from "./mapping-tools";
 
 type WorkspaceGroup = {
   title: string;
-  links: readonly { href: string; label: string; beta?: boolean }[];
+  links: readonly { href: string; label: string }[];
 };
 
 export function workspaceGroups(

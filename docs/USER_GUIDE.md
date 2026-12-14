@@ -14,7 +14,7 @@ SherpAI brings together an Ann Arbor map, two simulations, a real estate explore
 | [World Simulation](/maps/gaming-simulation) | Explore a larger interactive world in a separate simulation. |
 | [Real Estate](/maps/real-estate) | Look up Ann Arbor addresses, buildings, and parcels. |
 | [GeoData Engine](/tools/geodata-engine) | Find invalid coordinates and duplicate IDs in CSV or GeoJSON, export cleaned data and compare map versions. |
-| [MapDiff AI](/tools/mapdiff-ai) | Compare a map with a survey and review suggested changes before publication. |
+| [MapDiff AI](/tools/mapdiff-ai) | Test the trained model, see its mistakes and review suggested map changes. |
 | [Settings](/settings) | View the signed-in account, sign out, or open the user and developer guides. |
 
 The main site includes the maps and simulations. Analysis tools open inside the workspace and depend on services configured for that installation. The **Workspaces** menu shows what is available to you.
@@ -62,11 +62,17 @@ Open [Real Estate](/maps/real-estate) and search an address or select a point, b
 
 Sale and rental listings, history, and enquiries depend on the data and settings available to the installation. Use the displayed source and date to judge what a record covers. For a valuation, boundary, or property decision, verify the record with the appropriate city office or provider.
 
-## Mapping (BETA)
+## Mapping
+
+Start with [MapDiff AI](/tools/mapdiff-ai) → **Model lab**. At the initial 0.80 m shift, the base model calls the crossing unchanged. The fine-tuned model flags it as modified. Drag the slider back to zero to see both agree. Try **Map only** or **Survey only** to simulate a missing or new marking.
+
+In **Training & results**, move the epoch sliders to see how training and validation loss changed. The first table compares both networks with a distance rule. The second shows which edits the model missed. Download the full report or open the training notebook to repeat the experiment. These samples work without a survey database.
+
+To review your own map, follow these steps.
 
 1. Open [GeoData Engine](/tools/geodata-engine). Operators can choose **Use bridge example** to inspect 91 Ann Arbor crossings or upload a CSV or GeoJSON file. Choose **Validate dataset** to check locations, shapes and duplicate IDs. Validation stores the file and shares the report with signed-in users. It leaves published maps unchanged.
 2. Review the preview and download the quality report. Correct any errors and validate again. Choose **Publish map version** for a complete map or **Save observation** for field evidence. Under **Results**, download the saved GeoJSON or open **Published maps and history**. Readers go straight to the catalog. Use **Version** and **Compare with** to inspect a map revision.
-3. Open [MapDiff AI](/tools/mapdiff-ai), select a map version and a survey observation, then run a comparison. Review the original, observation, and proposed changes together. An operator must accept a proposal to publish an updated map version.
+3. Open [MapDiff AI](/tools/mapdiff-ai) → **Compare maps**, select a map version and a survey observation, then run a comparison. Review the original, observation, and proposed changes together. An operator must accept a proposal to publish an updated map version.
 4. From the published version, select **Open in Driving Simulation** to view it in the scene. Use **Center on overlay** if the simulation is open elsewhere.
 
 MapDiff currently compares aligned map features such as crosswalks and lane boundaries. Review suggested edits against the source before accepting them. If a mapping service is unavailable, use **Retry connection** in GeoData or contact the installation owner.

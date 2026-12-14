@@ -24,13 +24,14 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sherpai_mapping_contracts import ChangeProposal, Identifier, MapSnapshot, ObservationPackage
 
 from .jobs import PredictionJobs
-from .model import GeometryChangeNet, load_checkpoint
+from .model import MODEL_ARCHITECTURE, GeometryChangeNet, load_checkpoint
 from .predict import predict
 
 logger = logging.getLogger(__name__)
 PROPOSALS_PATH = "/api/geodata/v1/proposals"
 DEFAULT_GEODATA_URL = "http://127.0.0.1:8767"
-DEFAULT_ARTIFACTS = Path(__file__).resolve().parents[1] / "artifacts"
+PRODUCT = Path(__file__).resolve().parents[1]
+DEFAULT_ARTIFACTS = PRODUCT / "release"
 MAX_UPSTREAM_BYTES = 16 * 1024 * 1024
 MAX_REQUEST_BYTES = 16 * 1024
 bearer = HTTPBearer(auto_error=False)
@@ -96,15 +97,21 @@ def authorize(credentials: Annotated[HTTPAuthorizationCredentials | None, Depend
         raise HTTPException(401, "Invalid bearer token", headers={"WWW-Authenticate": "Bearer"})
 
 
+def checkpoint_path(directory: Path) -> Path:
+    portable = directory / "checkpoint.json"
+    return portable if portable.is_file() else directory / "checkpoint.pt"
+
+
 @lru_cache(maxsize=2)
 def read_artifact(directory: Path, signatures: tuple[tuple[int, int, int], ...]) -> AvailableModel:
-    checkpoint = directory / "checkpoint.pt"
+    checkpoint = checkpoint_path(directory)
     report = json.loads((directory / "metrics.json").read_text())
     if not isinstance(report, dict) or sha256(checkpoint.read_bytes()).hexdigest() != report.get("checkpoint_sha256"):
         raise ValueError("Checkpoint digest does not match the local model report")
     model, version = load_checkpoint(checkpoint)
     if (
         version != report.get("model_version")
+        or report.get("architecture") != MODEL_ARCHITECTURE
         or not all(isinstance(report.get(key), str) for key in ("training_source", "architecture", "trained_at"))
         or not isinstance(report.get("splits"), dict)
     ):
@@ -115,7 +122,7 @@ def read_artifact(directory: Path, signatures: tuple[tuple[int, int, int], ...])
 def _artifact() -> AvailableModel | None:
     directory = Path(os.environ.get("SHERPAI_MAPDIFF_ARTIFACT_DIR", str(DEFAULT_ARTIFACTS)))
     try:
-        stats = [(directory / filename).stat() for filename in ("checkpoint.pt", "metrics.json")]
+        stats = [checkpoint_path(directory).stat(), (directory / "metrics.json").stat()]
         signatures = tuple((item.st_mtime_ns, item.st_size, item.st_ino) for item in stats)
         return read_artifact(directory, signatures)
     except FileNotFoundError:
@@ -128,7 +135,7 @@ def _artifact() -> AvailableModel | None:
 def require_artifact() -> AvailableModel:
     artifact = _artifact()
     if artifact is None:
-        raise HTTPException(503, "No usable MapDiff checkpoint. Train a model and configure its artifact directory.")
+        raise HTTPException(503, "No usable MapDiff checkpoint. Check the release files or the configured artifact directory.")
     return artifact
 
 
@@ -214,7 +221,7 @@ def _run_job(payload: dict) -> dict:
 @asynccontextmanager
 async def lifespan(service: FastAPI):
     torch.set_num_threads(1)
-    database = Path(os.environ.get("SHERPAI_MAPDIFF_JOB_DB", str(DEFAULT_ARTIFACTS / "jobs.sqlite3")))
+    database = Path(os.environ.get("SHERPAI_MAPDIFF_JOB_DB", str(PRODUCT / "artifacts" / "jobs.sqlite3")))
     try:
         jobs = PredictionJobs(database, _run_job)
     except (OSError, sqlite3.Error):

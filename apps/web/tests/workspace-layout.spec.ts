@@ -74,7 +74,7 @@ test("mapping workspaces are discoverable and reachable entirely by keyboard", a
     nav.getByRole("link", { name: "GeoData Engine", exact: true }),
   ).toBeVisible();
   const mapdiff = nav.getByRole("link", {
-    name: "MapDiff AI (BETA)",
+    name: "MapDiff AI",
     exact: true,
   });
   await mapdiff.press("Enter");
@@ -125,7 +125,7 @@ test("a native workspace link keeps keyboard focus when scripts arrive late", as
   expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );
-  await menu.getByRole("link", { name: "MapDiff AI (BETA)" }).press("Enter");
+  await menu.getByRole("link", { name: "MapDiff AI" }).press("Enter");
   await expect(page).toHaveURL("/tools/mapdiff-ai");
   await expect(summary).toBeFocused();
   await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();

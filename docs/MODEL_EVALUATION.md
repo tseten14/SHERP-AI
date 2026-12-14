@@ -1,8 +1,26 @@
 # MapDiff evaluation
 
+## Current fine-tuned model
+
+[MapDiff_AI.ipynb](../products/mapdiff-ai/MapDiff_AI.ipynb) produced `mapdiff-geometry-v2-f0c645770ea6`. The [release report](../products/mapdiff-ai/release/metrics.json) includes the complete learning curves, hashes and individual errors. A second CPU run reproduced the weights, stage histories and evaluation metrics. The selected base checkpoint was epoch 24. After adding rigid shifts to training, validation cross-entropy on the expanded Detroit set fell from 0.07018 at epoch zero to 0.00206 at epoch 64.
+
+| Held-out evaluation | Candidates | Distance rule | Base accuracy | Fine-tuned accuracy |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed edits, Washington, D.C. and Palo Alto | 5,068 | 97.45% | 99.66% | 99.94% |
+| Rigid translations of the same source features | 2,534 | 100% | 92.90% | 99.96% |
+| Reconstructed crosswalk events, separate D.C. logs | 175 | 100% | — | 100% |
+
+The mixed test gave macro F1 of 0.9994. Three modified lane boundaries were classified as unchanged. The translation test missed one shift. A simple presence and Hausdorff distance rule with a 0.80 m validation-selected threshold perfectly separates the deliberately distinct translation ranges. These tests supply correspondences and controlled noise. They do not measure performance on unregistered field surveys.
+
+The event replay includes six additions, 19 removals and 150 unchanged crossings. Observations are reconstructed from the annotations before geometric association. No modified examples or raw sensor detection are measured here. Confidence scores are uncalibrated. Review proposals against their source evidence before publication.
+
+For the [training procedure](ML_TRAINING_GUIDE.md), use the current report’s 0.80 m rule when recomputing metrics. The earlier experiment below used a different validation set and threshold.
+
+## Archive · original model before fine-tuning
+
 Model `mapdiff-geometry-v1-c20e1ef29e6b` was trained on the local ARM64 CPU with PyTorch 2.12.0. The original sandboxed run used CPU. A second CPU training run reproduced the model version, training history and split metrics. The [training guide](ML_TRAINING_GUIDE.md) records the source manifest, city split, and commands. Reloading the saved checkpoint reproduced all recorded classification and geometry metrics.
 
-## Controlled geometry classification
+### Controlled geometry classification
 
 Sources are genuine TbV map features. The labels and observation errors come from controlled geometric perturbations. Each feature yields four test cases after its city and driving log have been assigned to a split. Each case supplies its geometry correspondence to the classifier. The baseline predicts added or removed from pair presence and uses a Hausdorff displacement threshold of 1.0 m for modified, selected from eight thresholds on the same validation split.
 
@@ -40,7 +58,7 @@ For correctly classified changes, the model's mean centroid error was 0.319 m fo
 
 One correctly classified modified lane boundary from log `dnHmxALz44sIj625WeJp8rXobEPnOMZE__Autumn_2020` still had geometry IoU 0.082 under the controlled observation perturbation. Another modified lane boundary from log `S8wkHzOrin58iZNFtYK1xEuTPJwG87pk__Summer_2020` was classified unchanged. These cases show how a class score and geometry quality can diverge.
 
-## Real crosswalk events with oracle vectors
+### Real crosswalk events with oracle vectors
 
 The held-out WDC subset contains 13 official annotation logs with 6 added and 19 removed crosswalk events. A released lane event lacks an updated feature geometry and is excluded. The reconstructed observation imports each annotated addition as an observed polygon and removes overlapping map polygons at each annotated deletion. The other 150 crossings serve as assumed unchanged context. Some physical events appear in multiple logs.
 
@@ -48,7 +66,7 @@ Both the model and geometric baseline classified all 175 candidates correctly af
 
 The oracle measures event handling with supplied vector evidence. Raw camera or LiDAR detection, observation vector extraction, representative field accuracy, and end-to-end survey localization remain unmeasured. Precision and recall on controlled balanced classes should be interpreted in terms of the documented edit and noise distributions.
 
-## Training curve and timing
+### Training curve and timing
 
 | Epoch | Training loss | Validation loss |
 | --- | ---: | ---: |

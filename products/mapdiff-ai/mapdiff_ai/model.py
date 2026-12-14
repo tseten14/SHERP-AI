@@ -1,5 +1,6 @@
 """Small supervised classifier for metric-space geometry correspondences."""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -36,7 +37,9 @@ def choose_device(option: str) -> torch.device:
 
 
 def load_checkpoint(path: Path) -> tuple[GeometryChangeNet, str]:
-    payload = torch.load(path, map_location="cpu", weights_only=True)
+    # A portable JSON checkpoint lets the web lab and the service share weights.
+    portable = path.suffix == ".json"
+    payload = json.loads(path.read_bytes()) if portable else torch.load(path, map_location="cpu", weights_only=True)
     if (
         payload.get("architecture") != MODEL_ARCHITECTURE
         or tuple(payload.get("feature_names", ())) != FEATURE_NAMES
@@ -46,7 +49,10 @@ def load_checkpoint(path: Path) -> tuple[GeometryChangeNet, str]:
     ):
         raise ValueError("Checkpoint architecture or features do not match this runtime")
     model = GeometryChangeNet()
-    model.load_state_dict(payload["state_dict"], strict=True)
+    weights = payload["state_dict"]
+    if portable:
+        weights = {key: torch.tensor(value, dtype=torch.float32) for key, value in weights.items()}
+    model.load_state_dict(weights, strict=True)
     if not all(torch.isfinite(tensor).all() for tensor in model.state_dict().values()):
         raise ValueError("Checkpoint has non-finite weights")
     return model.eval(), payload["version"]

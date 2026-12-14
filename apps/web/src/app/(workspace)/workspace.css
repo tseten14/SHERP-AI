@@ -173,7 +173,6 @@ body:has(.instrument-shell) {
   gap: .55rem;
   border-radius: var(--radius-control);
 }
-.instrument-header .workspace-switcher-beta { margin-inline-start: 0; }
 .instrument-header .workspace-menu .index-group [aria-current="page"] {
   background: var(--ui-selected);
   color: var(--ui-blue);

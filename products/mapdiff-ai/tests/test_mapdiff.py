@@ -128,14 +128,9 @@ def test_checkpoint_loads_weights_and_rejects_incompatible_metadata(tmp_path):
 
 
 @pytest.fixture
-def artifact_and_client(monkeypatch, tmp_path):
+def geodata_service(monkeypatch, tmp_path):
     monkeypatch.setenv("SHERPAI_MAPPING_TOKEN", TOKEN)
-    monkeypatch.setenv("SHERPAI_MAPDIFF_ARTIFACT_DIR", str(tmp_path))
     monkeypatch.setenv("SHERPAI_MAPDIFF_JOB_DB", str(tmp_path / "jobs.sqlite3"))
-    report = {"model_version": "test-weights", "trained_at": "2026-12-03T20:00:00+00:00",
-              "architecture": MODEL_ARCHITECTURE, "training_source": "test", "splits": {}}
-    store(tmp_path, GeometryChangeNet(), report)
-    monkeypatch.setattr(prediction, "probabilities", vector_classifier)
     original, observed = packages()
     calls = []
 
@@ -158,6 +153,36 @@ def artifact_and_client(monkeypatch, tmp_path):
         base_url="https://example.test", headers=HEADERS, transport=httpx.MockTransport(upstream),
     ))
     return tmp_path, calls
+
+
+@pytest.fixture
+def artifact_and_client(monkeypatch, geodata_service):
+    tmp_path, _ = geodata_service
+    monkeypatch.setenv("SHERPAI_MAPDIFF_ARTIFACT_DIR", str(tmp_path))
+    report = {"model_version": "test-weights", "trained_at": "2026-12-03T20:00:00+00:00",
+              "architecture": MODEL_ARCHITECTURE, "training_source": "test", "splits": {}}
+    store(tmp_path, GeometryChangeNet(), report)
+    monkeypatch.setattr(prediction, "probabilities", vector_classifier)
+    return geodata_service
+
+
+def test_shipped_checkpoint_stages_real_predictions(geodata_service, monkeypatch):
+    _, requests = geodata_service
+    monkeypatch.delenv("SHERPAI_MAPDIFF_ARTIFACT_DIR", raising=False)
+    with TestClient(api.app, headers=HEADERS) as client:
+        version = client.get("/api/mapdiff/v1/models").json()["active_version"]
+        assert version == client.get("/api/mapdiff/v1/metrics").json()["model_version"]
+        result = client.post("/api/mapdiff/v1/predict", json={
+            "map_id": "known", "version_id": "v1", "observation_id": "survey",
+        })
+        assert result.status_code == 200
+        assert result.json()["model_version"] == version
+        staged = json.loads(requests[-1].content)["proposals"]
+        assert sorted(row["change_type"] for row in staged) == ["added", "modified", "removed"]
+        assert all(row["review_status"] == "pending_review" for row in staged)
+        original, observed = packages(complete=False)
+        actual = prediction.predict(original, observed, api.require_artifact().network, version)
+        assert "removed" not in {p.change_type for p in actual["proposals"]}
 
 
 def test_private_api_reads_authoritative_versions_and_stages_all(artifact_and_client):

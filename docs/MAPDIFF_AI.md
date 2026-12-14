@@ -2,6 +2,12 @@
 
 MapDiff compares an existing HD-map snapshot with a georeferenced vector observation. It classifies crosswalk polygons and lane-boundary lines as unchanged, added, removed, or modified. Each proposed change is staged in GeoData for human review. Model confidence is an uncalibrated score for the candidate class.
 
+## Try the model
+
+Open **Mapping → MapDiff AI**. **Model lab** runs the original and fine-tuned networks in the browser on 114 generated sample inputs. The [training notebook](../products/mapdiff-ai/MapDiff_AI.ipynb) encodes each geometry with the Python service’s vectorizer. The browser calculates the four class scores from the actual weights as you change the sample.
+
+**Training & results** shows loss by epoch, held-out scores, a confusion matrix and a downloadable report from the same experiment. See the [evaluation](MODEL_EVALUATION.md) for test construction and limitations. Both views work without a connected database. **Compare maps** connects to the private API and preserves the human publication step. If the operator has configured a different service model, the comparison page identifies it.
+
 ## Inference path
 
 1. MapDiff fetches the requested version and observation from GeoData. Both must arrive in the shared `OGC:CRS84` longitude–latitude contract.
@@ -15,7 +21,7 @@ MapDiff uses aligned vector observations as its input. Sensor metadata and refer
 
 ## Local service
 
-Install the dependencies and train a local checkpoint using the [training guide](ML_TRAINING_GUIDE.md). Start GeoData, then run the following from the repository root with the same `SHERPAI_MAPPING_TOKEN` configured in both processes.
+Install dependencies as described in the [setup guide](DEPLOYMENT_GUIDE.md). A reviewed [noncommercial research checkpoint](../products/mapdiff-ai/release/README.md) ships with the service. The [training guide](ML_TRAINING_GUIDE.md) explains how to replace it. Start GeoData, then run the following from the repository root with the same `SHERPAI_MAPPING_TOKEN` configured in both processes.
 
 ```bash
 cd products/mapdiff-ai
@@ -27,7 +33,7 @@ PYTHONPATH=../../packages/mapping-contracts/python:. \
 | --- | --- |
 | `SHERPAI_MAPPING_TOKEN` | Required for all MapDiff API calls |
 | `SHERPAI_GEODATA_URL` | `http://127.0.0.1:8767` |
-| `SHERPAI_MAPDIFF_ARTIFACT_DIR` | Product-local `artifacts` with `checkpoint.pt` and `metrics.json` |
+| `SHERPAI_MAPDIFF_ARTIFACT_DIR` | Product-local `release` with `checkpoint.json` and `metrics.json`. Custom directories also support legacy `checkpoint.pt` if no JSON weights exist |
 | `SHERPAI_MAPDIFF_JOB_DB` | Product-local `artifacts/jobs.sqlite3` |
 
 All paths below start with `/api/mapdiff/v1`.
@@ -35,7 +41,7 @@ All paths below start with `/api/mapdiff/v1`.
 | Method and path | Behavior |
 | --- | --- |
 | `GET /health` | Reports whether model artifacts and service authentication are configured |
-| `GET /models` | Returns `items` and `active_version`. An untrained installation returns an empty list |
+| `GET /models` | Returns `items` and `active_version`. A missing or invalid release returns an empty list |
 | `GET /metrics` | Returns the active checkpoint's recorded configuration, splits, training history, and aggregate scores |
 | `POST /predict` | Accepts `map_id`, `observation_id`, and optional `version_id`. Returns and stages proposals synchronously |
 | `POST /jobs` | Accepts the same body and returns a job with HTTP 202 |
@@ -57,4 +63,4 @@ The expiry query uses a partial timestamp index covering terminal records. The p
 
 A missing or incompatible checkpoint produces HTTP 503 for inference and metrics. Check `GET /models` after training and review the service log for checkpoint validation or upstream connection errors. Follow the [evaluation report](MODEL_EVALUATION.md) when interpreting scores.
 
-Release verification checked the hash and metadata of a local trained checkpoint and ran it on synthetic crosswalk vectors. That run produced the expected added, removed and modified proposals. The optional verified TbV subset test requires separately installed data.
+Release checks cover checkpoint integrity, stage selection, classification, synthetic survey proposals and the review workflow. The optional TbV integration tests use verified local data. See the [training guide](ML_TRAINING_GUIDE.md).

@@ -1,10 +1,10 @@
 # Run GeoData Engine and MapDiff AI with SherpAI
 
-Use the SherpAI Next.js workspace and PostgreSQL database. GeoData runs its ingest transforms in PySpark and requires JDK 17 or 21. Both Python services use local loopback for this setup. Open Workspaces at `http://127.0.0.1:3000` and look under **Mapping** for **GeoData Engine** and **MapDiff AI (BETA)**.
+Use the SherpAI Next.js workspace and PostgreSQL database. GeoData runs its ingest transforms in PySpark and requires JDK 17 or 21. Both Python services use local loopback for this setup. Open Workspaces at `http://127.0.0.1:3000` and look under **Mapping** for **GeoData Engine** and **MapDiff AI**.
 
 ## Use the integrated local launcher
 
-Install the mapping dependencies once and initialize local PostGIS. For a new checkout, prepare the local checkpoint and metrics using the [training guide](ML_TRAINING_GUIDE.md#download-and-train) before running a comparison.
+Install the mapping dependencies once and initialize local PostGIS. The web lab includes both trained networks. The comparison service loads the bundled fine-tuned checkpoint on startup or first use.
 
 ```sh
 npm run db:start
@@ -41,7 +41,7 @@ Account sessions and request admission limits use the account database. Point `S
 
 ## 3. Prepare and start MapDiff
 
-Follow [training](ML_TRAINING_GUIDE.md#download-and-train) to create the local checkpoint and metrics. Use the generated files for noncommercial TbV research in accordance with the dataset terms. From the repository root, run MapDiff in a terminal with the same `SHERPAI_MAPPING_TOKEN`.
+Use the [bundled release](../products/mapdiff-ai/release/README.md) for noncommercial TbV research or [train a local model](ML_TRAINING_GUIDE.md#download-and-train). From the repository root, run MapDiff in a terminal with the same `SHERPAI_MAPPING_TOKEN`.
 
 ```sh
 export SHERPAI_GEODATA_URL=http://127.0.0.1:8767
@@ -50,7 +50,7 @@ PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai \
   --host 127.0.0.1 --port 8768
 ```
 
-The default artifacts directory is `products/mapdiff-ai/artifacts`. Override it with `SHERPAI_MAPDIFF_ARTIFACT_DIR`. The persistent SQLite prediction queue defaults to that product's `artifacts/jobs.sqlite3`. Set `SHERPAI_MAPDIFF_JOB_DB` to a writable persistent file if the artifacts directory is read-only. Use one MapDiff worker process for the local queue.
+The default model directory is `products/mapdiff-ai/release`. Override the service with `SHERPAI_MAPDIFF_ARTIFACT_DIR` pointing to an absolute experiment directory. The lab always uses the files from the web build. The persistent SQLite prediction queue defaults to that product's `artifacts/jobs.sqlite3`. Set `SHERPAI_MAPDIFF_JOB_DB` to a writable persistent file if the artifacts directory is read-only. Use one MapDiff worker process for the local queue.
 
 ## 4. Start the workspace and exercise the integration
 
@@ -63,7 +63,7 @@ For a production-mode local check, run `npm run build` and `npm run start --work
 
 1. Import the historical GeoData samples. Use **Input** to view the source on the map, **Processing** to inspect validation, and **Results** to review the published version and download the processed GeoJSON. Open **Advanced options** when the source has a specific license, CRS, or declared coverage. [Historical GeoData samples](GEODATA_ENGINE.md#ingest-both-historical-samples)
 2. Generate [an annotated crosswalk example](ML_TRAINING_GUIDE.md#inspect-and-replay-an-annotated-crosswalk) and import its map and observation JSON requests into GeoData using the documented API. Those request files wrap their source geometries with coverage and provenance.
-3. Open MapDiff AI, select the corresponding map and observation, and run a comparison. Toggle Original map, Observation, Detected changes and Combined. Select a proposal to inspect the evidence.
+3. Open MapDiff AI → **Compare maps**, select the corresponding map and observation, and run a comparison. Toggle Original map, Observation, Detected changes and Combined. Select a proposal to inspect the evidence.
 4. Accept or reject the proposal. Acceptance returns a new map version. Open the published version in Driving Simulation to view the overlay. If a simulator scene is open at another location, click **Center on overlay**.
 
 ## Troubleshooting
@@ -74,7 +74,7 @@ For a production-mode local check, run `npm run build` and `npm run start --work
 | Signed in but write returns 403 | Use the configured gate user or an operator username and keep the request on the same origin. |
 | Spark startup or processing is unavailable | Check `JAVA_HOME`, Python environment, worker and driver process permissions, and GeoData logs. Restart GeoData after fixing the runtime. |
 | Invalid source CRS or extent | Check axis order and declared input CRS, and ensure the coverage contains normalized features. GeoData returns ingestion quality details. |
-| Model unavailable | Check that `checkpoint.pt` and `metrics.json` come from the same training run. The service checks their hash and version. |
+| Model unavailable | Check that `checkpoint.json` (or legacy `checkpoint.pt`) and `metrics.json` come from the same training run. The service checks their hash and version. |
 | Removal proposal missing | Verify the observation's coverage and measured registration error and declare the feature type complete only when the source meets both conditions. |
 | Publishing returns 409 | Reload the current version and run a new comparison. The proposal preserves its original map version. |
 | Approved map missing on the minimap | Use the published version's **Open in Driving Simulation** link and center on the overlay if the current scene is elsewhere. |

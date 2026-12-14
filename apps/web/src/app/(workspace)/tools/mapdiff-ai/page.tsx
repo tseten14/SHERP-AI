@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/site";
 export const metadata = pageMetadata(
   "/tools/mapdiff-ai",
   "MapDiff AI",
-  "Compare aligned vector observations and review map changes.",
+  "Test a trained model, explore fine-tuning results and review changes between map and survey vectors.",
   { noIndex: true },
 );
 

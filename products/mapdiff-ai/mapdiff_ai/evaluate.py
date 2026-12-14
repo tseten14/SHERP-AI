@@ -8,7 +8,7 @@ from statistics import mean
 
 import numpy as np
 
-from .dataset import DATA_DIRECTORY, Example, controlled_examples, oracle_examples
+from .dataset import DATA_DIRECTORY, Example, controlled_examples, oracle_examples, translation_examples
 from .geometry import candidate_vector, geometry_iou, simple_baseline
 from .model import CLASSES, load_checkpoint, probabilities
 
@@ -124,6 +124,7 @@ if __name__ == "__main__":
     splits = controlled_examples(
         options.data_dir, seed=options.seed, max_features_per_log=options.max_features_per_log,
     )
+    splits["translation_test"] = translation_examples(splits["test"], options.seed)
     oracle, metadata = oracle_examples(options.data_dir)
     splits["oracle_test"] = oracle
     print(json.dumps(

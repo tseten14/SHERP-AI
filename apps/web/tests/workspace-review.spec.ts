@@ -158,6 +158,7 @@ test("MapDiff reviews and exports the selected page subset with geometry and pro
     });
   });
   await page.goto("/tools/mapdiff-ai");
+  await page.getByRole("button", { name: "Compare maps" }).click();
   const next = page.getByRole("button", { name: "Next proposal" });
   await expect(next).toBeVisible();
   const layers = page.getByRole("group", { name: "Map layers" });

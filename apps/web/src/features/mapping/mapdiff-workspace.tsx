@@ -36,6 +36,8 @@ import {
 } from "./data";
 import { mapFeatures, MapView, proposalFeatures } from "./map-view";
 import type { MapLayer, MapSelection } from "./feature-map";
+import { ModelLab, TrainingResults } from "./mapdiff-lab";
+import { report } from "./mapdiff-model";
 import styles from "./mapdiff-workspace.module.css";
 
 type Model = {
@@ -285,6 +287,8 @@ function EvaluationTable({ results }: { results: Evaluation }) {
 }
 
 export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
+  const [panel, setPanel] = useState<"lab" | "results" | "review">("lab");
+  const reviewing = panel === "review";
   const [cityContext, setCityContext] = useState(false);
   // Decisions change the queue and possibly the published head, not the
   // pinned vectors, observation or model report. Retry reloads everything.
@@ -314,18 +318,21 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
     versionId: string;
   }>();
   const maps = useMappingResource<Page<MapRow>>(
-    `${geodata}/maps?limit=100`,
+    reviewing ? `${geodata}/maps?limit=100` : null,
     refresh + revision,
   );
   const observations = useMappingResource<Page<ObservationRow>>(
-    `${geodata}/observations?limit=100`,
+    reviewing ? `${geodata}/observations?limit=100` : null,
     refresh,
   );
   const model = useMappingResource<{
     items: Model[];
     active_version: string | null;
-  }>(`${mapdiff}/models`, refresh);
-  const metrics = useMappingResource<Metrics>(`${mapdiff}/metrics`, refresh);
+  }>(reviewing ? `${mapdiff}/models` : null, refresh);
+  const metrics = useMappingResource<Metrics>(
+    reviewing ? `${mapdiff}/metrics` : null,
+    refresh,
+  );
   const currentModel =
     model.data?.items.find(
       (item) => item.version === model.data?.active_version,
@@ -623,12 +630,61 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
     snapshot.data && observation.data && currentModel?.available && !pending,
   );
 
+  const heading = (
+    <header className="mapping-heading">
+      <div>
+        <h2>MapDiff AI</h2>
+        <p>
+          Find added, removed and moved road markings by comparing a map with a
+          survey.
+        </p>
+      </div>
+      <div role="group" aria-label="MapDiff views" className={styles.modes}>
+        {(
+          [
+            ["lab", "Model lab"],
+            ["results", "Training & results"],
+            ["review", "Compare maps"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={panel === key}
+            disabled={pending}
+            onClick={() => setPanel(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </header>
+  );
+
+  if (!reviewing) {
+    return (
+      <section
+        className={`mapping-workspace ${styles.workspace}`}
+        aria-label="MapDiff AI workspace"
+      >
+        {heading}
+        <div hidden={panel !== "lab"}>
+          <ModelLab />
+        </div>
+        <div hidden={panel !== "results"}>
+          <TrainingResults />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       className={`mapping-workspace ${styles.workspace}`}
       aria-label="MapDiff AI workspace"
     >
-      <header className="mapping-heading">
+      {heading}
+      <div className="mapping-heading">
         <div>
           <h2>Map change review</h2>
           <p>Compare a map version with a registered observation.</p>
@@ -645,7 +701,14 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
           )}
           <Link href="/tools/geodata-engine">Open GeoData Engine →</Link>
         </div>
-      </header>
+      </div>
+      {currentModel?.available &&
+        currentModel.version !== report.model_version && (
+          <p className="mapping-message" role="status">
+            Map comparisons use <code>{currentModel.version}</code>. The lab and
+            training results use <code>{report.model_version}</code>.
+          </p>
+        )}
       {(notice || fault) && (
         <p className="mapping-message" role={fault ? "alert" : "status"}>
           {fault || notice}

@@ -27,7 +27,9 @@ npm run dev
 
 Run these commands from the repository root. Open [http://localhost:3000](http://localhost:3000) for SherpAI and all six companion tools. The development command opens one HTTP port. It serves the tool pages on the same address and connects to their APIs through private Unix sockets. Use `npm run dev -- --port 3001` to choose a different port. Build with `npm run build`.
 
-The Workspaces menu includes [Real Estate](docs/real-estate/README_REAL_ESTATE.md) under **Geography**, and [GeoData Engine](docs/GEODATA_ENGINE.md) and [MapDiff AI (BETA)](docs/MAPDIFF_AI.md) under **Mapping**. Follow the [one-time local setup](docs/DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to enable the PySpark pipeline and trained MapDiff model through the same `npm run dev` command.
+The Workspaces menu includes [Real Estate](docs/real-estate/README_REAL_ESTATE.md) under **Geography**, and [GeoData Engine](docs/GEODATA_ENGINE.md) and [MapDiff AI](docs/MAPDIFF_AI.md) under **Mapping**. Follow the [one-time local setup](docs/DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to enable the PySpark pipeline and trained MapDiff model through the same `npm run dev` command.
+
+**MapDiff AI** lets you test whether a crossing or lane marking moved, compare predictions before and after fine-tuning, and inspect the mistakes. The [executed PyTorch notebook](products/mapdiff-ai/MapDiff_AI.ipynb) creates the model used by the lab and the default comparison service. See the [evaluation](docs/MODEL_EVALUATION.md) and [research data terms](products/mapdiff-ai/release/README.md).
 
 ## Run the map database on this laptop
 

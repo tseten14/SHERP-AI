@@ -1,0 +1,256 @@
+.lab,
+.inputs,
+.result,
+.history,
+.findings > section {
+  display: grid;
+  min-width: 0;
+  gap: 0.9rem;
+  align-content: start;
+}
+.lab {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lab h3,
+.lab strong,
+.lab b {
+  color: var(--color-ink);
+}
+.lab h3 {
+  font-size: 1.22rem;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.row,
+.actions,
+.readout,
+.keys,
+.verdict {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+.experiment,
+.phases,
+.findings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.experiment,
+.history,
+.findings > section {
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--color-line);
+  background: var(--color-raised);
+  box-shadow: var(--ui-panel-shadow);
+}
+.experiment {
+  grid-template-columns: minmax(0, 1.42fr) minmax(21rem, 1fr);
+  gap: 0;
+}
+.inputs,
+.result,
+.history,
+.findings > section {
+  padding: clamp(0.95rem, 2vw, 1.75rem);
+}
+.result {
+  border-inline-start: 1px solid var(--color-line);
+  align-content: space-between;
+}
+.lab .row select {
+  width: auto;
+  max-width: 100%;
+  font-size: 0.9rem;
+}
+.street {
+  width: 100%;
+  display: block;
+  background: #1b2d40;
+}
+.inputs .street {
+  border-radius: 0.85rem 0.85rem 0 0;
+  max-height: 21rem;
+}
+.keys {
+  margin-top: -0.9rem;
+  background: #1b2d40;
+  border-radius: 0 0 0.85rem 0.85rem;
+  justify-content: center;
+  padding: 0.58rem;
+  color: #ebf4ff;
+  font-size: 0.8rem;
+}
+.keys span::before {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.42rem;
+  content: "";
+  width: 1.4rem;
+  border-top: 3px dashed #9bcaff;
+}
+.keys span + span::before {
+  border-top: 3px solid #61efcf;
+}
+.switch {
+  display: flex;
+  max-width: 100%;
+  padding: 0.2rem;
+  border-radius: 0.86rem;
+  background: var(--color-surface);
+}
+.lab .switch button {
+  padding-inline: clamp(0.3rem, 0.9vw, 1rem);
+  border: none;
+  font-weight: 650;
+  background: transparent;
+}
+.lab .switch button[aria-pressed="true"],
+.lab .actions button {
+  background: var(--ui-fill);
+  color: white;
+  font-weight: 700;
+}
+.lab .reset {
+  border: 0;
+  color: var(--ui-blue);
+  background: none;
+}
+.lab .reset:hover {
+  text-decoration: underline;
+}
+.slider {
+  display: grid;
+  gap: 0.28rem;
+}
+.slider span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.92rem;
+}
+.slider span strong {
+  color: var(--ui-blue);
+  font-family: var(--font-data);
+}
+.lab input[type="range"] {
+  cursor: pointer;
+  accent-color: var(--ui-fill);
+  padding: 0;
+  min-height: 1.7rem;
+  margin: 0;
+  border: none;
+  background: transparent;
+}
+.lab input[type="range"]:disabled {
+  cursor: default;
+}
+.verdict strong {
+  text-transform: capitalize;
+  font-size: clamp(1.75rem, 3.5vw, 3.2rem);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.verdict span {
+  color: var(--color-signal);
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+.lab table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.lab :is(th, td) {
+  text-align: end;
+  padding: 0.55rem 0.45rem;
+  border-bottom: 1px solid var(--color-line);
+  white-space: nowrap;
+}
+.lab th:first-child {
+  text-align: start;
+  padding-left: 0;
+}
+.lab tbody th {
+  text-transform: capitalize;
+  color: var(--color-ink);
+}
+.lab .scores :is(th, td) {
+  width: 33%;
+  padding-block: 0.7rem;
+}
+.scores [data-best="true"] {
+  color: var(--color-ink);
+  font-weight: 750;
+}
+.bar,
+.bar i {
+  display: block;
+  height: 0.38rem;
+  border-radius: 1rem;
+}
+.bar {
+  background: var(--color-line);
+  margin-top: 0.32rem;
+}
+.bar i {
+  background: var(--ui-blue);
+}
+td:last-child .bar i {
+  background: var(--color-signal);
+}
+.history svg {
+  width: 100%;
+}
+.readout {
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.readout span:first-of-type {
+  color: var(--ui-blue);
+}
+.correct,
+.readout span:last-of-type {
+  color: var(--color-signal);
+}
+.correct {
+  background: color-mix(in srgb, var(--color-signal) 10%, transparent);
+  font-weight: 700;
+}
+.miss {
+  color: var(--color-ink);
+  background: color-mix(in srgb, #f5ae50 27%, transparent);
+  font-weight: 700;
+}
+.scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+@media (max-width: 68rem) {
+  .findings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 49rem) {
+  .experiment,
+  .phases {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .result {
+    border-inline-start: none;
+    border-top: 1px solid var(--color-line);
+  }
+  .lab .scores :is(th, td) {
+    width: auto;
+    font-size: 0.78rem;
+    padding-inline: 0.18rem;
+  }
+  .lab .row button {
+    min-height: 2.6rem;
+  }
+}

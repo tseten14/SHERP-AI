@@ -179,6 +179,25 @@ def controlled_examples(
     return samples
 
 
+def translation_examples(examples: list[Example], seed: int) -> list[Example]:
+    """One matched control and one rigid edit per source, within the original split."""
+    result = []
+    for example in examples:
+        if example.label != "unchanged":
+            continue
+        before = example.candidate.before
+        key = f"{seed}:shift:{example.log_id}:{before.id}"
+        rng = np.random.default_rng(int.from_bytes(sha256(key.encode()).digest()[:8], "little"))
+        for label, low, high in (("unchanged", 0, 0.62), ("modified", 0.8, 2.7)):
+            angle = rng.uniform(0, 2 * np.pi)
+            distance = rng.uniform(low, high)
+            shifted = affinity.translate(before.geometry, distance * np.cos(angle), distance * np.sin(angle))
+            after = Feature(before.id, before.feature_type, shifted)
+            reference = before.geometry if label == "unchanged" else shifted
+            result.append(Example(example.log_id, Candidate(before, after), label, reference))
+    return result
+
+
 def oracle_inputs(data_root: Path, row: dict, events: list[dict]):
     before = load_map(data_root, row, crosswalks_only=True)
     expected_deletions = {}
