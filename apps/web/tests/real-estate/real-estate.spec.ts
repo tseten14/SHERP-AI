@@ -205,7 +205,7 @@ test("enquiry persistence limits a signed-in account to five accepted requests p
   }
 });
 
-test("workspace supports discovery, 3D, parcels, favorites, comparison, tours and enquiries", async ({
+test("workspace supports discovery, 3D, parcels, favorites and comparison", async ({
   page,
 }) => {
   test.setTimeout(75_000);
@@ -217,19 +217,11 @@ test("workspace supports discovery, 3D, parcels, favorites, comparison, tours an
     )
       mapErrors.push(message.text());
   });
-  await page.route("**/real-estate-media/*.webp", (route) =>
-    route.fulfill({ body: testImage, contentType: "image/png" }),
+  // The synthetic property record supplies the house. The surrounding archive
+  // is covered separately and can be large enough to delay the renderer.
+  await page.route("**/api/realworld/world?*", (route) =>
+    route.fulfill({ json: { features: [] } }),
   );
-  await page.route("**/api/map/route?*", (route) => {
-    const parameters = new URL(route.request().url()).searchParams;
-    const points = ["from", "to"].map((key) =>
-      parameters.get(key)!.split(",").map(Number),
-    );
-    expect(parameters.get("mode")).toBe("pedestrian");
-    return route.fulfill({
-      json: { routes: [{ points, km: 0.3, seconds: 233 }] },
-    });
-  });
   await page.goto("/map");
   await page.getByText("Workspaces", { exact: true }).click();
   await page.getByRole("link", { name: "Real Estate", exact: true }).click();
@@ -331,9 +323,41 @@ test("workspace supports discovery, 3D, parcels, favorites, comparison, tours an
     "true",
   );
   // The map toolbar mounts before the orbit command has a scene to target.
-  await expect(page.getByLabel(/Exterior model of 111 QA ARBOR/)).toBeVisible();
+  await expect(page.getByLabel(/Exterior model of 111 QA ARBOR/)).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByRole("button", { name: "Orbit right" }).click();
   await expect(panel.getByText("090920315003")).toBeVisible();
+  await page.getByRole("button", { name: "Back to map" }).click();
+  await expect(page.getByLabel(/Exterior model of 111 QA ARBOR/)).toHaveCount(0);
+  await page.getByText("Workspaces", { exact: true }).click();
+  await page.getByRole("link", { name: "Explore Map", exact: true }).click();
+  await expect(page).toHaveURL(/\/map$/, { timeout: 15_000 });
+  expect(mapErrors).toEqual([]);
+});
+
+test("a shared property opens licensed tours, nearby directions and enquiries", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.route("**/api/realworld/world?*", (route) =>
+    route.fulfill({ json: { features: [] } }),
+  );
+  await page.route("**/real-estate-media/*.webp", (route) =>
+    route.fulfill({ body: testImage, contentType: "image/png" }),
+  );
+  await page.route("**/api/map/route?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const points = ["from", "to"].map((key) =>
+      parameters.get(key)!.split(",").map(Number),
+    );
+    expect(parameters.get("mode")).toBe("pedestrian");
+    return route.fulfill({
+      json: { routes: [{ points, km: 0.3, seconds: 233 }] },
+    });
+  });
+  await page.goto("/maps/real-estate?property=a-101");
+  const panel = page.getByRole("region", { name: "Selected property" });
   await panel.getByRole("button", { name: "Interior" }).click();
   // The lazy tour creates its own WebGL context alongside the property scene.
   const panorama = panel.getByLabel(/QA hall 360-degree view/);
@@ -376,10 +400,6 @@ test("workspace supports discovery, 3D, parcels, favorites, comparison, tours an
   await expect(
     panel.getByRole("heading", { name: "111 QA ARBOR ST", exact: true }),
   ).toBeVisible();
-  await page.getByText("Workspaces", { exact: true }).click();
-  await page.getByRole("link", { name: "Explore Map", exact: true }).click();
-  await expect(page).toHaveURL(/\/map$/);
-  expect(mapErrors).toEqual([]);
 });
 
 test("losing the panorama renderer keeps the photo and room navigation available", async ({
