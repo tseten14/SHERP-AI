@@ -38,10 +38,11 @@ function supported(product: Product, method: string, segments: string[]) {
       /^maps\/[^/]+\/(snapshot|versions|compare|history)$/.test(path)
     );
   }
+  // Keep staging private to the services. Browsers only submit review decisions.
   return (
     method === "POST" &&
     (path === "validations" ||
-      /^validations\/[^/]+\/confirm$/.test(path) ||
+      /^validations\/[^/]+\/(confirm|export)$/.test(path) ||
       path === "ingestions" ||
       /^maps\/[^/]+\/rollback$/.test(path) ||
       /^proposals\/[^/]+\/review$/.test(path))

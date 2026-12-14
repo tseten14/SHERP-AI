@@ -1,0 +1,183 @@
+.nav-map .maplibregl-canvas.directions-pick { cursor: crosshair; }
+
+.directions .direction-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.nav-app .directions button {
+  background: transparent;
+  border: none;
+  color: var(--map-blue);
+  font-weight: 600;
+  padding: 4px;
+}
+.nav-app .directions button:hover:not(:disabled) {
+  background-color: var(--ui-field);
+}
+.direction-stops {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  background: var(--ui-field);
+  border-radius: 12px;
+  padding: 2px;
+}
+.direction-stops .direction-swap {
+  grid-area: 1 / 2 / 3;
+  display: grid;
+  place-items: center;
+}
+.direction-stop {
+  position: relative;
+  grid-column: 1;
+  min-width: 0;
+}
+.direction-stop + .direction-stop {
+  border-top: 1px solid var(--glass-line);
+}
+.direction-stop::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: 9px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #22344e29;
+  background: #1675ee;
+  pointer-events: none;
+}
+.direction-stop + .direction-stop::before { background: #f45152; }
+.nav-panel .direction-stop .nav-search {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+.nav-app .direction-stop .nav-search input:not([type="checkbox"],[type="range"]) {
+  padding-inline: 28px 36px;
+  background: transparent;
+  text-overflow: ellipsis;
+}
+.nav-app .direction-stop .nav-search > :not(label) {
+  text-align: start;
+  padding-inline: 8px;
+  overflow-wrap: anywhere;
+}
+.nav-app .direction-stop .nav-search button {
+  color: var(--ink);
+  font-size: 13px;
+}
+.nav-app .direction-stop .direction-pin {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  width: 34px;
+  display: grid;
+  place-items: center;
+}
+.direction-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  background: var(--ui-field);
+  border-radius: 12px;
+  padding: 3px;
+}
+.nav-app .direction-modes button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  padding: 6px 0;
+  font-size: 12px;
+  color: var(--ink);
+}
+.direction-modes span { font-size: 11px; font-weight: 500; }
+.nav-app .direction-modes button[aria-pressed="true"],
+.nav-app .direction-pin[aria-pressed="true"] {
+  background-color: var(--ui-fill);
+  color: white;
+}
+.nav-app .directions :is(.direction-modes, .direction-stop) button[aria-pressed="true"]:hover {
+  background-color: var(--ui-fill-hover);
+}
+.direction-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.direction-options { display: grid; gap: 3px; }
+.nav-app .direction-options button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--glass-line);
+  text-align: left;
+  color: var(--ink);
+}
+.nav-app .direction-options button[aria-pressed="true"] {
+  background-color: var(--ui-selected);
+  border-color: var(--map-blue);
+}
+.direction-duration { font-size: 17px; line-height: 1.2; font-weight: 700; }
+.direction-distance { grid-area: 1 / 2; font-size: 12px; color: var(--color-muted); }
+.direction-via { grid-area: 2 / 1 / 3 / 3; padding-right: 18px; font-size: 13px; font-weight: 500; }
+.direction-options svg {
+  grid-area: 2 / 2;
+  justify-self: end;
+  width: 16px;
+  height: 16px;
+  color: var(--map-blue);
+}
+.nav-panel .direction-steps summary { min-height: 34px; color: var(--map-blue); }
+.direction-steps ol { padding-left: 22px; margin: 0; font-size: 13px; }
+.direction-steps li + li { padding-top: 8px; }
+.direction-steps li::marker { font-weight: 600; color: var(--map-blue); }
+.direction-actions {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--glass-line);
+}
+.nav-app .direction-actions button {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.direction-actions button:last-child { margin-left: auto; }
+@media (max-width: 700px) and (min-height: 511px) {
+  .nav-app .nav-panel:has(.directions[open]) { max-height: min(52%, calc(100% - 234px)); }
+}
+
+.nav-app .nav-map .direction-time {
+  --label-fill: white;
+  padding: 6px 11px;
+  background: var(--label-fill);
+  border: 1px solid #143b8033;
+  border-radius: 11px;
+  color: #174d92;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+  box-shadow: 0 2px 7px #132d5c35;
+  white-space: nowrap;
+}
+.nav-app .nav-map .direction-time[aria-pressed="true"] {
+  --label-fill: #1164cb;
+  color: white;
+}
+.nav-app .nav-map .direction-time:hover { box-shadow: 0 2px 10px #132d5c60; }
+.direction-time::after {
+  position: absolute;
+  content: "";
+  top: 100%;
+  left: calc(50% - 7px);
+  border: 7px solid transparent;
+  border-top-color: var(--label-fill);
+}

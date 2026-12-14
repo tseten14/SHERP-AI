@@ -245,6 +245,7 @@ def city_snapshot(spark, manifest_path, output):
                     if len(feature_batch) >= 1000:
                         insert_city_rows(db, feature_batch, bounds_batch)
                 insert_city_rows(db, feature_batch, bounds_batch)
+            # Publish only after the feature rows and spatial index have both been committed.
             staging_db.replace(output)
             print(json.dumps({"feeds": len(sources), "features": written}))
         finally:

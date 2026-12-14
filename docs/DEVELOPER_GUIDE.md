@@ -1,84 +1,70 @@
-# SherpAI developer guide
+# SherpAI developer setup
 
-The website lives in `apps/web` and builds with npm workspaces and the Next.js App Router. It serves the account screens, signed-in workspaces, project gallery, and browser simulations.
+Use the [code map](CODEMAP.md) to find files by URL, the [architecture guide](ARCHITECTURE.md) to trace requests and [system design](SYSTEM_DESIGN.md) for service boundaries. Work from the repository root unless a product guide says otherwise.
 
-Start with the [in-app system guide](SYSTEM_DESIGN.md) for service and data ownership, the [code map](CODEMAP.md) for entry points, and the [product guides](../products/README.md) for optional runtimes.
+## First run
 
-## Run and verify
-
-Use Node.js 22.13 or newer. From the repository root:
+Use Node.js 22.13+ and npm for the host. The local PostGIS pipeline has [additional prerequisites](../data-pipeline/README.md). Install without replacing existing local settings.
 
 ```sh
 npm ci
-npm run dev
-npm run lint
-npm run typecheck
-npm run build
-npm run test:e2e
+cp -n apps/web/.env.example apps/web/.env.local
+node apps/web/scripts/prepare-map.mjs
 ```
 
-Run the check commands independently of the dev server. Playwright starts the production build on loopback port 3001 and runs headless Chromium. Install it with `npx playwright install chromium`. For local checks, set `INQUIRY_MODE=test`, `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD`, `SHERPAI_GATE_SECRET`, and a scratch `SHERPAI_ACCOUNTS_DB` before building and running the tests. Build with `NEXT_PUBLIC_ANALYSIS_TOOLS=1` to include the companion directory checks. CI generates temporary gate credentials and uses a scratch account database.
+Edit the ignored `apps/web/.env.local` using [the template](../apps/web/.env.example).
 
-Follow the [Mapping setup](DEPLOYMENT_GUIDE.md) to start PySpark, PostGIS, and the trained MapDiff model. Set the two mapping fixture directories described in [System design](SYSTEM_DESIGN.md#verification-and-maintenance) to exercise publication and the Driving Simulation handoff. Run the mounted CV capture test separately against the integrated launcher. The Next.js production test server does not mount local Vite companion tools.
+| Setting | Behavior |
+| --- | --- |
+| `SHERPAI_GATE_USER` | Bootstrap username, 3–32 letters, numbers or underscores. Account names are lowercased. This user can operate the Mapping tools. |
+| `SHERPAI_GATE_PASSWORD` | Use 8–200 characters. The account is created during initialization. Changing this password updates the configured account and revokes its prior sessions. |
+| `SHERPAI_GATE_SECRET` | Independent random secret for session fingerprints. Generate a value locally with `openssl rand -hex 32`. |
+| `SHERPAI_SIGNUP_MODE` | Defaults to `open`. Set `closed` before loading private data. Existing users retain access. |
+| `SHERPAI_ACCOUNTS_DB` | Optional absolute path to a private, writable SQLite database. The default is a local `.local-db/studio-accounts.sqlite`. |
 
-Run each companion's own suite from its product directory. Follow the [A2 instructions](../products/a2-footprints/README.md#tests-and-documentation-maintenance) for its disposable database, the [GeoData runner](GEODATA_ENGINE.md#storage-and-verification) for PySpark and the restricted runtime role, and the [Real Estate checklist](real-estate/TEST_REPORT.md) for synthetic provider fixtures and enquiry storage.
+Run `npm run dev:site --workspace=@sherpai/web` and open [the login page](http://localhost:3000/login). The site, map, Settings guides and browser model lab are good first checks. Leave `VALHALLA_URL` unset to use the default routing service. An empty assignment in an older environment file disables the default.
 
-To start the production build on loopback and make screenshots:
+[Map data preparation](../apps/web/scripts/prepare-map.mjs) expands the bundled archive and prepares the worker and local layers. It runs automatically during the integrated launcher and production build.
+
+## Add the services you need
+
+- For all mounted tools, install the [companion dependencies](../products/README.md) and start `npm run dev`. Use one launcher on each port. The [local gateway](../scripts/README.md) serves mounted tools under `/local-tools/`.
+- For GeoData and MapDiff follow [Mapping setup](DEPLOYMENT_GUIDE.md). The Data Ingestion Pipeline validates an upload before publication. Predictions create proposals that an operator reviews.
+- For city inventory work use [local PostGIS](../data-pipeline/README.md). The web host can also read the bundled archive without PostgreSQL. Offline Driving uses separate [versioned scene packs](REALWORLD_SIMULATION.md).
+- For a new property feed or enquiry integration use [the Real Estate guide](real-estate/README_REAL_ESTATE.md) and synthetic records. The property workspace owns `POST /api/real-estate/enquiries`.
+
+## Run and verify
+
+Run these in a separate shell with test-only credentials. The temporary account store keeps registration, quota and logout tests separate from your development login. Playwright starts the production build on loopback port 3001.
 
 ```sh
-INQUIRY_MODE=test npm run start --workspace=@sherpai/web -- --hostname 127.0.0.1 --port 3002
-REVIEW_URL=http://127.0.0.1:3002 npm run screenshots --workspace=@sherpai/web -- after
+export SHERPAI_GATE_USER=ci_browser
+export SHERPAI_GATE_PASSWORD="$(openssl rand -hex 24)"
+export SHERPAI_GATE_SECRET="$(openssl rand -hex 32)"
+export SHERPAI_ACCOUNTS_DB="$(mktemp -d)/accounts.sqlite"
+export SHERPAI_SIGNUP_MODE=open SHERPAI_ENABLE_ANALYSIS=1
+export MAP_ENABLE_CV=0 MAP_RECORD_RUNS=0
+npm run docs:check
+npm run lint --workspace=@sherpai/web -- --max-warnings=0
+node --test apps/web/src/lib/*.test.mjs scripts/*.test.mjs
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:e2e -- --workers=1
 ```
 
-Keep test mode on loopback. In that mode, `reviewer@example.test` exercises acceptance and `retry@example.test` fails the first attempt for an inquiry key and succeeds on retry with the same key. No email is sent. Captures and mobile lab results are written to `.review/`.
+Use [the suite directory](../apps/web/tests/README.md) for focused checks. Development settings can point to persistent databases. Run integration tests with [disposable mapping inputs](DEPLOYMENT_GUIDE.md) and isolated services. Each companion has its own tests. See [CI](../.github/workflows/ci.yml) for the matrix and [prior verification](TESTING_REPORT.md) for examples of what to report.
 
-## Accounts and navigation
+## When you change a feature
 
-- `src/proxy.ts` gates workspace routes. Login, signup and logout use form POSTs with same-origin validation, local return paths, and 303 redirects. Account responses are marked `no-store`. The server sets or clears the HTTP-only session cookie using the same cookie scope.
-- The shared account layout and sign-in controls are in `src/components/account-layout.tsx` and `src/components/sign-in-form.tsx`. Login tests use a clean browser context. Playwright setup gives the other projects a separate authenticated storage state.
-- Work is the project reading directory. The former Insights routes have been removed from navigation and the sitemap.
+1. Follow the route into the UI, data adapter and service. Add focused coverage to the matching suite. Keep public URLs and asset references stable when moving files.
+2. Use comments for intent, units, timing, ownership and non-obvious recovery behavior. Prefer a small named function where a comment would just narrate the next statement. Document generated inputs at the generator.
+3. Update [user workflows](USER_GUIDE.md), [developer behavior](SYSTEM_DESIGN.md), [source locations](CODEMAP.md) or [API contracts](API_REFERENCE.md) as appropriate. The Settings renderer supports headings, lists, tables, fenced code, inline code, bold text and links to HTTPS or site paths. Use repository-relative links in developer-only files.
+4. Run `npm run docs:check`. It verifies local file links and Markdown headings, in-app page links, source paths in the code map, page routes and exported handler methods. Check remote URLs, data freshness and rendered behavior separately.
 
-## Driving Simulation
+## Publication and assets
 
-- The Three.js renderer, worker, fixed-step explorer loop, and route planner live in `src/features/realworld/`. [Driving architecture](architecture/REALWORLD_SIMULATION.md) covers worker handoffs, rendering profiles and route costing.
-- The [Blender asset guide](realworld-blender/README.md) covers street furniture, surface textures, export budgets, matched camera captures and measurements.
-- The default drive starts at Munger and selects Hadley as the destination with a 2 km scene radius. Balanced is the default rendering profile. Drag changes the camera angle without changing the driver input, route, or playback. Performance is the label for the persisted `Low` profile. The worker skips yellow pavement centerline generation for this workspace. The minimap draws the selected route, and the route planner displays maneuver instructions.
-- Truck routing applies the semitrailer profile through `src/lib/map-route-costing.ts` and the Valhalla route proxy. Use `truck-routing.spec.ts`, `realworld.spec.ts`, and `realworld-motion.spec.ts` when changing route choices, streaming, braking or contact behavior. The [asset guide](architecture/TRIPO_ASSETS.md) describes the bundled Blender and Higgsfield finishes, which render without service credentials.
-- The [Testbed Milestone 0 audit](testbed/00-audit.md) records the simulation clock, lead actor, track export, map evidence and the proposed separation needed for a repeatable runner.
-
-## Publication and content
-
-- Update titles, canonical slugs, publication flags, summaries and statuses in `packages/content/src/index.ts`. The work index, case route, case image, featured work, audience recommendations and sitemap use that registry. Record aliases as permanent redirects in `apps/web/next.config.ts`.
-- Case methods and sources live in `apps/web/src/lib/case-studies.ts`. See the [evidence register](WEBSITE_EVIDENCE.md) for rights and data boundaries. The demo fixture is versioned in `apps/web/src/lib/footprint-sample.ts`. The fixture ships with original drawing coordinates and never fetches tiles or a project layer.
-- The platform preview and draft terms are marked noindex and omitted from the sitemap.
-- Keep CSS tokens and the token JSON aligned. Use the shared light and dark themes and local fonts. Check workspace controls, labels, focus, and map dimensions at desktop and phone widths. [Frontend foundations](FRONTEND_DESIGN_SYSTEM.md)
-- At build time, set `NEXT_PUBLIC_SITE_URL` to the approved HTTPS origin and `SITE_INDEXABLE=true` only for production. Vercel preview builds are forced to noindex, and other review builds should leave indexing disabled. Allow crawlers to read noindex tags. Protect private previews with hosting access controls.
-
-## Inquiry delivery
-
-Use [the environment example](../apps/web/.env.example) as a template. Put development values in the ignored `apps/web/.env.local` and secrets in the hosting environment for staging or production. The contact page and API read the delivery configuration at runtime.
-
-| Setting | Required value |
-|---|---|
-| `INQUIRY_MODE` | `resend` enables live sending only when all required settings are valid. |
-| `INQUIRY_ORIGIN` | Exact HTTPS origin for the active environment. Browser requests from other origins are rejected. |
-| `INQUIRY_FROM_EMAIL` | Sender address on a verified Resend sending domain. |
-| `INQUIRY_TO_EMAIL` | Approved monitored recipient mailbox. Use a separate approved staging inbox for prelaunch checks. |
-| `RESEND_API_KEY` | Server-side Resend sending key. |
-| `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` | A dedicated Upstash Redis REST endpoint and write token. Rates are enforced across application instances. |
-| `INQUIRY_HASH_KEY` | Unique, random server secret of at least 32 characters for short-lived rate counter keys. |
-| `INQUIRY_PUBLIC_EMAIL` | Optional approved public fallback address when the form is unavailable. |
-
-The API accepts same-origin JSON only, checks a 12 KiB streamed body limit and bounds fields. The browser preserves the input on error and retries unchanged content using the same random idempotency key. Resend retains the key for 24 hours. Loading a new page or editing the inquiry starts a new submission. A `202` confirms acceptance by the configured adapter. Confirm inbox delivery through provider events or the approved mailbox.
-
-Shared Redis counters enforce 5 accepted API attempts per reply-address digest and 30 total per site over 15-minute windows. The API returns 429 if the limit is exceeded and fails closed if rate limiting is unavailable. Use host-level request throttling on `POST /api/inquiries` before enabling public traffic to limit upstream bursts. Review proxy controls and route timeouts for the chosen host. The endpoint writes no submissions to a site database. The provider and receiving mailbox handle message content.
-
-Provider and quota operations have bounded timeouts. The route logs a generated request reference and outcome without personal data. Check corresponding provider events when a response times out or delivery cannot be confirmed. Approve mailbox retention, access and the privacy contact before launch.
-
-The Content Security Policy restricts browser connections to the site origin. Delivery and quota calls run on the server. Static App Router bootstrap scripts and inline styles retain the existing inline allowances. The map uses inline drawing markup and the CSV is a browser download. Check CSP again if browser services or external assets are introduced.
-
-[Resend email endpoint](https://resend.com/docs/api-reference/emails/send-email) · [Resend idempotency](https://resend.com/changelog/idempotency-keys) · [Upstash Redis REST API](https://upstash.com/docs/redis/features/restapi)
-
-## Product boundaries
-
-The public preview runs on synthetic data. See the [product roadmap](ROADMAP.md) and [companion modules](PLAN.md#companion-modules) for future identity, data access, workflow and infrastructure work. Only this repository is required to build and run the stack.
+- Update titles, project slugs and publication flags in [shared content](../packages/content/src/index.ts). Keep [case methods and sources](../apps/web/src/lib/case-studies.ts), the gallery and sitemap aligned.
+- For account artwork, review the [map exporter](../apps/web/scripts/export-account-map.py) before regenerating the bundled JSON. For Driving, use the [Blender guide](realworld-blender/README.md) and [rendering notes](architecture/REALWORLD_SIMULATION.md).
+- Check the [shared design tokens](../packages/README.md), keyboard focus, reduced motion, narrow layouts and both themes. Build-time canonical metadata uses `NEXT_PUBLIC_SITE_URL` and `SITE_INDEXABLE`. Preview builds keep indexing disabled.
+- Review the [security policy](../SECURITY.md), [storage and recovery notes](PLATFORM_REFERENCE.md) and [deployment checks](DEPLOYMENT_GUIDE.md#managed-deployment-verification) before releasing.

@@ -1,22 +1,7 @@
-## GeoTraffic Insights
+# Traffic GeoAI frontend
 
-Interactive traffic ETL explorer built with Vite, React, TypeScript, shadcn-ui, and Tailwind CSS.
+Start with the [product guide](../../README.md) to choose the shared SherpAI stack or standalone Express server. This Vite app needs an API for analysis. A static preview only serves the UI.
 
-## Getting started
+From this folder, `npm run dev` opens the Vite server at [8080/traffic/](http://127.0.0.1:8080/traffic/). Its [proxy](vite.config.ts) expects Express on port 3000. The Ann Arbor city option is specific to the SherpAI mount.
 
-```sh
-npm install
-npm run dev
-```
-
-## Scripts
-
-- `npm run dev` – start the local dev server
-- `npm run build` – production build
-- `npm run preview` – preview the production build
-- `npm run lint` – run eslint
-- `npm run test` – run unit tests
-
-## Deployment
-
-Any static host that supports Vite builds will work (e.g., Vercel, Netlify, Cloudflare Pages, S3+CloudFront). Build with `npm run build` and deploy the `dist/` folder.
+Run `npm test` for the frontend tests, `npm run lint` for ESLint and `npm run build` to write `dist/`. See the [code guide](CODEBASE_DOCUMENTATION.md) for request selection, geometry and result interpretation.

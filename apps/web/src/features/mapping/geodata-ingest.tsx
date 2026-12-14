@@ -12,9 +12,19 @@ import {
 } from "./data";
 import styles from "./geodata-workspace.module.css";
 
-import { QualityDetails } from "./geodata-records";
-import { crossings, exampleRequest, exampleSource } from "./geodata-example";
-import { downloadJson } from "./download";
+import { QualityDetails, sparkFailed } from "./geodata-records";
+import {
+  crossings,
+  exampleRequest,
+  exampleRowCount,
+  exampleSource,
+} from "./geodata-example";
+import {
+  downloadCleanCsv,
+  downloadCsv,
+  downloadFeatures,
+  downloadJson,
+} from "./download";
 import type { SourcePreview } from "./geodata-preview";
 
 export type Validation = {
@@ -33,6 +43,7 @@ export type Review = Validation & { preview: Feature[]; rows: number[] };
 export type EtlStage = "input" | "processing" | "results";
 
 export function IngestForm({
+  input,
   maps,
   refresh,
   completed,
@@ -44,6 +55,7 @@ export function IngestForm({
   pending,
   setPending,
 }: {
+  input?: SourcePreview;
   maps: MapRow[];
   refresh: () => void;
   completed: (result: Ingestion) => void;
@@ -60,6 +72,7 @@ export function IngestForm({
   const [error, setError] = useState("");
   const [review, setReview] = useState<Review>();
   const [saved, setSaved] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const reportTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (review) reportTitle.current?.focus();
@@ -86,6 +99,32 @@ export function IngestForm({
     onReview();
     setError("");
     setStage("input");
+  }
+  async function exportReview(format: "csv" | "geojson") {
+    if (!review || pending || review.status !== "ready") return;
+    setPending(true);
+    setExporting(true);
+    setError("");
+    try {
+      // The review preview is capped. Export all rows from the same validation used to publish.
+      const { features } = await mappingPost<{ features: Feature[] }>(
+        geodata + "/validations/" + review.id + "/export",
+        { fingerprint: review.fingerprint },
+        AbortSignal.timeout(40000),
+      );
+      if (format === "csv" && input?.format === "csv")
+        downloadCleanCsv(review.dataset_id, features, input.text);
+      else downloadFeatures(review.dataset_id + "-clean.geojson", features);
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Download failed. Try again.",
+      );
+    } finally {
+      setExporting(false);
+      setPending(false);
+    }
   }
   async function confirmReview() {
     if (!review || pending || review.status !== "ready") return;
@@ -166,6 +205,7 @@ export function IngestForm({
               source_crs: get("crs"),
               captured_at: get("captured"),
               expected_version_id: current?.version_id,
+              clean_csv: get("format") === "csv" && form.has("clean_csv"),
               repair_invalid: form.has("repair"),
               coverage: coverage?.split(",").map(Number),
               ...(purpose === "observation" && {
@@ -191,7 +231,9 @@ export function IngestForm({
       );
       setReview(result);
       onReview(result);
+      if (sparkFailed(result.quality)) refresh();
     } catch (reason) {
+      refresh();
       setError(reason instanceof Error ? reason.message : "Ingestion failed.");
     } finally {
       setPending(false);
@@ -214,24 +256,33 @@ export function IngestForm({
     >
       {stage === "input" && !source && (
         <div className={styles.tryExample}>
+          <strong>Ann Arbor bridge sample</strong>
           <p>
-            {example
-              ? "Check all " +
-                crossings.length +
-                " crossings as a survey. Saving the observation is optional."
-              : "Try " + crossings.length + " crossings from Ann Arbor."}
+            {exampleRowCount} CSV rows for {crossings.length} crossings. We
+            added duplicate rows, extra spaces and mixed-case feature types for
+            practice.
           </p>
-          <button
-            type="button"
-            disabled={pending || !!review}
-            onClick={() => {
-              setError("");
-              setExample(!example);
-              onSource(example ? undefined : exampleSource);
-            }}
-          >
-            {example ? "Use my own file" : "Use bridge example"}
-          </button>
+          <div className={styles.sampleActions}>
+            <button
+              type="button"
+              disabled={pending || !!review}
+              onClick={() => {
+                setError("");
+                setExample(!example);
+                onSource(example ? undefined : exampleSource);
+              }}
+            >
+              {example ? "Use my own file" : "Use bridge example"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                downloadCsv(exampleSource.name, exampleSource.text)
+              }
+            >
+              Download sample CSV
+            </button>
+          </div>
         </div>
       )}
       <fieldset
@@ -358,6 +409,12 @@ export function IngestForm({
                 <option value="observation">Observation</option>
               </select>
             </label>
+            {input?.format === "csv" && (
+              <label className="mapping-check mapping-wide">
+                <input name="clean_csv" type="checkbox" defaultChecked />
+                Trim extra spaces and lowercase feature types
+              </label>
+            )}
             <label
               className={purpose === "observation" ? "mapping-wide" : undefined}
             >
@@ -497,9 +554,44 @@ export function IngestForm({
               " · replacing " + review.expected_version_id}
           </p>
           <p>
-            {review.provenance.source} · {review.source_crs || "Unknown CRS"} ·{" "}
-            {review.geometry_types.join(", ")}
+            {[
+              review.provenance.source,
+              review.source_crs || "Unknown CRS",
+              review.geometry_types.join(", "),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
+          {review.status === "ready" && (
+            <div className={styles.cleanOutput}>
+              <strong>
+                {review.quality.valid_count.toLocaleString()} clean{" "}
+                {review.quality.valid_count === 1 ? "record" : "records"} ready
+              </strong>
+              <p>
+                Download the full dataset without publishing a map or saving an
+                observation.
+              </p>
+              <div className={styles.reviewActions}>
+                {input?.format === "csv" && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => exportReview("csv")}
+                  >
+                    Download clean CSV
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => exportReview("geojson")}
+                >
+                  Download clean GeoJSON
+                </button>
+              </div>
+            </div>
+          )}
           <QualityDetails quality={review.quality} />
           {!!review.preview.length && (
             <details>
@@ -545,9 +637,11 @@ export function IngestForm({
       )}
       {pending && (
         <p role="status" className="mapping-message">
-          {review
-            ? "Saving reviewed data…"
-            : "Running validation and normalization in PySpark…"}
+          {exporting
+            ? "Preparing cleaned data…"
+            : review
+              ? "Saving reviewed data…"
+              : "Running validation and normalization in PySpark…"}
         </p>
       )}
       {stage === "input" ? (

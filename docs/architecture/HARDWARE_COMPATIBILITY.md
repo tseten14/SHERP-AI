@@ -10,6 +10,6 @@ Machine used for the checks below: Apple M5 Pro, 24 GB unified memory, macOS, Py
 | TripoSR | MPS through `abstract3d`. Official chair: load 86.1 s, inference 1.35 s, mesh 23.7 s, texture 21.1 s. GPU allocation 1.68 GB. Texture coverage from the photo was 0.26. |
 | Florence-2-base-ft | MPS with Transformers 4.46.3. First load 26.5 s. Later caption 0.44 s, detection 2.08 s, OCR 0.26 s. GPU allocation 933 MB. Transformers 5 raises `AttributeError` on `forced_bos_token_id`. |
 | DINOv3 Satellite | Not run. The checkpoint returned HTTP 403 for the existing account. |
-| CUDA stacks, TRELLIS.2, VGGT | Not installed. Do not add them on this machine. |
+| CUDA stacks, TRELLIS.2, VGGT | Unavailable on the measured host. |
 
 Memory rule: one heavy model process at a time. The live page does not import torch. CPU is the fallback only when MPS is unavailable. Florence already needs its own Transformers pin, so it stays in `.venv-florence2`.

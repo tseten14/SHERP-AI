@@ -36,10 +36,14 @@ export function rng(seed) {
 
 // Cooperative time-slicing: long loops call `await budget.tick()` so the game keeps rendering.
 export class Budget {
-  constructor(ms = 6) { this.ms = ms; this.t = performance.now(); }
+  constructor(ms = 6, yieldTask = () => new Promise(resolve => setTimeout(resolve, 0))) {
+    this.ms = ms;
+    this.yieldTask = yieldTask;
+    this.t = performance.now();
+  }
   async tick() {
     if (performance.now() - this.t < this.ms) return;
-    await new Promise((r) => setTimeout(r, 0));
+    await this.yieldTask();
     this.t = performance.now();
   }
 }
@@ -401,10 +405,22 @@ export class GeoBuilder {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     // Normalized integers are decoded by WebGL. 16-bit precision preserves smooth
     // lighting and dark linear-space colors while halving these two buffers.
-    g.setAttribute('normal', new THREE.BufferAttribute(Int16Array.from(this.n, v => Math.round(clamp(v, -1, 1) * 32767)), 3, true));
-    g.setAttribute('color', this.c.some(v => v < 0 || v > 1)
-      ? new THREE.Float32BufferAttribute(this.c, 3)
-      : new THREE.BufferAttribute(Uint16Array.from(this.c, v => Math.round(v * 65535)), 3, true));
+    // Write directly into the upload buffers. TypedArray.from with a mapping
+    // callback builds a large intermediate list for every street and facade.
+    const normals = new Int16Array(this.n.length);
+    let hdr = false;
+    for (let i = 0; i < normals.length; i++) {
+      normals[i] = Math.round(clamp(this.n[i], -1, 1) * 32767);
+      if (this.c[i] < 0 || this.c[i] > 1) hdr = true;
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(normals, 3, true));
+    if (hdr) {
+      g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    } else {
+      const colors = new Uint16Array(this.c.length);
+      for (let i = 0; i < colors.length; i++) colors[i] = Math.round(this.c[i] * 65535);
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
+    }
     if (this.uvOn) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.computeBoundingSphere();
     return g;
@@ -434,7 +450,8 @@ export class MultiBuilder {
       const m = this.materials[key];
       if (!m) throw new Error(`unknown material ${key}`);
       const drape = this.opts.drapeByKey[key] || this.opts.drape;
-      b = new GeoBuilder({ uv: !!m.map, scale: m.userData.scale || 1, drape, maxEdge: this.opts.maxEdge });
+      b = new GeoBuilder({ uv: !!m.map || key === 'glass', scale: m.userData.scale || 1, drape, maxEdge: this.opts.maxEdge });
+      b.panes = key === 'glass';
       b.yOffset = this.yOffset;
       this.builders.set(key, b);
     }
@@ -446,10 +463,11 @@ export class MultiBuilder {
     for (const b of this.builders.values()) b.yOffset = y;
   }
 
-  meshes({ cast = false, receive = true } = {}) {
+  async meshes({ cast = false, receive = true, budget } = {}) {
     const out = [];
     for (const [key, b] of this.builders) {
       if (!b.count) continue;
+      if (budget) await budget.tick();
       const m = b.mesh(this.materials[key], { cast: cast && !this.materials[key].userData.noShadow, receive });
       m.name = key;
       out.push(m);

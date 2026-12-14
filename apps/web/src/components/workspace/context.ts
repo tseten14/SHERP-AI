@@ -10,6 +10,7 @@ export type GeographicView = {
 };
 
 export const WorkspaceRoute = createContext<string | null>(null);
+// Separate readers from publishers so camera updates do not rerender tools that only report a view.
 export const WorkspaceGeography = createContext<GeographicView | null>(null);
 export const WorkspaceGeographyChange = createContext<
   ((view: GeographicView) => void) | null

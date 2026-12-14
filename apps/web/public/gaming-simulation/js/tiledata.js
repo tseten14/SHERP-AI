@@ -4,9 +4,11 @@
 // Source 1 (everywhere): OpenFreeMap vector tiles (OpenMapTiles schema), fetched by the browser.
 // Source 2 (selected tiles): detailed OpenStreetMap data pre-built by tools/build_detail.py
 //                            into data/detail/<z>/<x>/<y>.json.
-// Both produce the same structure in tile units (0..extent); toLocal() converts it to meters.
-// Either is then enriched with Overture Maps places and buildings (overture.js).
+// Both can be enriched with Overture places and buildings. Around Ann Arbor, prefer
+// the same-origin city archive and skip remote enrichment when it has coverage.
+// All sources use tile units (0..extent) until toLocal() converts them to meters.
 
+import { localCenter, localTile } from './ann-arbor.js';
 import { decodeTile, polygons } from './mvt.js';
 import { fetchOverture, mergeOverture, fetchOvertureRoads, mergeSigns } from './overture.js';
 
@@ -14,7 +16,9 @@ const TILEJSON = 'https://tiles.openfreemap.org/planet';
 
 let tileTemplate = null;
 function vectorTemplate() {
-  tileTemplate ??= fetch(TILEJSON).then((r) => r.json()).then((j) => j.tiles[0]);
+  tileTemplate ??= fetch(TILEJSON, { signal: AbortSignal.timeout(7000) })
+    .then((r) => r.json()).then((j) => j.tiles[0])
+    .catch(error => { tileTemplate = null; throw error; });
   return tileTemplate;
 }
 
@@ -28,6 +32,11 @@ function detailTiles() {
 }
 
 export async function fetchTile(z, x, y) {
+  const center = localCenter(z, x, y);
+  if (center) {
+    const local = await localTile(center, z, x, y, emptyData(), POI_CATEGORY).catch(() => null);
+    if (local) return local;
+  }
   const ov = fetchOverture(z, x, y);
   const d = await fetchBase(z, x, y);
   mergeOverture(d, await ov, z, y);
@@ -43,7 +52,7 @@ async function fetchBase(z, x, y) {
     if (res.ok) return { source: 'detail', ...(await res.json()) };
   }
   const url = (await vectorTemplate()).replace('{z}', z).replace('{x}', x).replace('{y}', y);
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8500) });
   if (res.status === 204 || res.status === 404) return { source: 'vector', ...emptyData() };
   if (!res.ok) throw new Error(`tile ${key}: HTTP ${res.status}`);
   return { source: 'vector', ...adaptVector(decodeTile(await res.arrayBuffer())) };

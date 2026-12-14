@@ -1,10 +1,10 @@
-# Run GeoData Engine and MapDiff AI with SherpAI
+# Run Data Ingestion Pipeline and MapDiff AI with SherpAI
 
-Use the SherpAI Next.js workspace and PostgreSQL database. GeoData runs its ingest transforms in PySpark and requires JDK 17 or 21. Both Python services use local loopback for this setup. Open Workspaces at `http://127.0.0.1:3000` and look under **Mapping** for **GeoData Engine** and **MapDiff AI**.
+Use the SherpAI Next.js workspace and PostgreSQL database. GeoData runs its ingest transforms in PySpark and requires JDK 17 or 21. Both Python services use local loopback for this setup. Open Workspaces at `http://127.0.0.1:3000` and look under **Mapping** for **Data Ingestion Pipeline** and **MapDiff AI**.
 
 ## Use the integrated local launcher
 
-Install the mapping dependencies once and initialize local PostGIS. The web lab includes both trained networks. The comparison service loads the bundled fine-tuned checkpoint on startup or first use.
+Complete the [host setup](DEVELOPER_GUIDE.md#first-run) and install the [local PostGIS prerequisites](../data-pipeline/README.md) first. Stop the website-only launcher before using the same port. Install the mapping dependencies once and initialize local PostGIS. The web lab includes both trained networks. The comparison service loads the bundled fine-tuned checkpoint on startup or first use.
 
 ```sh
 npm run db:start
@@ -41,12 +41,12 @@ Account sessions and request admission limits use the account database. Point `S
 
 ## 3. Prepare and start MapDiff
 
-Use the [bundled release](../products/mapdiff-ai/release/README.md) for noncommercial TbV research or [train a local model](ML_TRAINING_GUIDE.md#download-and-train). From the repository root, run MapDiff in a terminal with the same `SHERPAI_MAPPING_TOKEN`.
+Use the [bundled release](../products/mapdiff-ai/release/README.md) for noncommercial TbV research or [train a local model](ML_TRAINING_GUIDE.md#download-and-train). The command uses the combined Python environment from the integrated setup. If you installed MapDiff separately, use that environment’s interpreter. Run from the repository root with the same `SHERPAI_MAPPING_TOKEN` as GeoData.
 
 ```sh
 export SHERPAI_GEODATA_URL=http://127.0.0.1:8767
 PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai \
-  products/mapdiff-ai/.venv/bin/python -m uvicorn mapdiff_ai.api:app \
+  products/geodata-engine/.venv/bin/python -m uvicorn mapdiff_ai.api:app \
   --host 127.0.0.1 --port 8768
 ```
 

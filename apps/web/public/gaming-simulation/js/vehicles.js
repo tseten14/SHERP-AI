@@ -1,17 +1,16 @@
 // Tseten Sherpa — World Simulation
 // Cars and bicycles: models, vehicle dynamics and their place in the world.
-// Cars are Kenney's "Car Kit" (CC0, assets/vehicles/), stretched to real-world proportions; the
-// bicycle is built here. A Vehicle faces -Z at yaw 0, like the player; its root sits on the ground.
+// Tevy's CC0 fleet is shared with Driving. Kenney's compact kit backs up failed loads.
+// The bicycle is built here. A Vehicle faces -Z at yaw 0, like the player; its root sits on the ground.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { deepCloneAttribute, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, damp, lerp, angleDelta } from './util.js';
 import { CarPhysics, CAR_STEP } from './carphysics.js';
 import { contactMaterial } from './materials.js';
 
 // Cars people drive (traffic, parked, yours).
 export const CAR_TYPES = ['sedan', 'hatchback-sports', 'sedan-sports', 'suv', 'suv-luxury', 'taxi', 'van'];
-const MODEL_FILES = [...CAR_TYPES];
 // One scale for the body and the wheel positions. Stretching the body without the tires
 // left a thin disc inside the fender; the tread below is rebuilt round and seated in the arch.
 const CAR_SCALE = 1.7;
@@ -67,10 +66,67 @@ function roadTire(radius, halfWidth) {
   return { tire, rim };
 }
 
-// Load the car models once; resolves when all are ready (failed ones are skipped).
+// The local mobility bake is in meters, facing +Z. Keep paint separate from
+// glass, trim and wheels so that respraying a car never recolors the windows.
+const fleet = {
+  sedan: 'sedan', 'sedan-sports': 'sports', 'hatchback-sports': 'hatchback',
+  suv: 'suv', 'suv-luxury': 'suv', taxi: 'taxi', van: 'van',
+};
+async function loadDetailedCar(type) {
+  const { scene } = await loader.loadAsync(`/realworld/mobility/${fleet[type]}/model.gltf`);
+  const out = { wheels: [] };
+  scene.updateMatrixWorld(true);
+  scene.traverse(o => {
+    if (!o.isMesh) return;
+    const geometry = o.geometry;
+    geometry.userData.shared = true;
+    const material = contactMaterial(o.material);
+    material.userData.shared = true;
+    const wheel = /^wheel_([FR])([LR])$/.exec(o.name);
+    if (wheel) {
+      const position = o.getWorldPosition(new THREE.Vector3());
+      geometry.computeBoundingBox();
+      const width = geometry.boundingBox.max.x - geometry.boundingBox.min.x;
+      out.wheels.push({ geometry, position, halfWidth: width / 2, radius: position.y,
+        name: (wheel[1] === 'F' ? 'front' : 'rear') + (wheel[2] === 'L' ? '-left' : '-right') });
+      out.rubber = material;
+    } else if (material.name === 'paint') {
+      out.body = geometry;
+      out.material = material;
+      if (type === 'suv-luxury') material.color.set('#453b43');
+    } else if (material.map) {
+      out.detail = geometry;
+      out.trim = material;
+    } else if (material.name === 'light_front') out.head = geometry;
+    else if (material.name === 'light_rear') out.tail = geometry;
+    else if (material.name === 'lamp_red') out.lens = geometry;
+  });
+  if (!out.detail || !out.body || out.wheels.length !== 4 || !out.tail)
+    throw new Error('Incomplete mobility model');
+  out.body.computeBoundingBox();
+  cars.set(type, out);
+}
+
 export function loadCars() {
-  if (carsPromise) return carsPromise;
-  carsPromise = Promise.all(MODEL_FILES.map((t) => loader.loadAsync(`assets/vehicles/${t}.glb`).then((g) => {
+  carsPromise ??= Promise.all(CAR_TYPES.map(async type => {
+    try { await loadDetailedCar(type); }
+    catch (error) {
+      console.warn('Using lightweight car', type, error);
+      await loadKitCar(type).catch(e => console.warn('Car unavailable', type, e));
+    }
+  })).then(() => cars);
+  return carsPromise;
+}
+
+// All parts must agree on indexing for mergeGeometries. Keep the original
+// vertex reuse and supply an identity index only for unindexed source parts.
+function indexed(geometry) {
+  if (!geometry.index) geometry.setIndex(Array.from({ length: geometry.attributes.position.count }, (_, i) => i));
+  return geometry;
+}
+
+function loadKitCar(t) {
+  return loader.loadAsync(`assets/vehicles/${t}.glb`).then((g) => {
     const out = { wheels: [] }, parts = [];
     g.scene.updateMatrixWorld(true);
     g.scene.traverse((o) => {
@@ -96,7 +152,7 @@ export function loadCars() {
         // Everything that isn't a wheel is body (some models add a grille or spoiler).
         geo.applyMatrix4(o.matrixWorld);
         geo.scale(CAR_SCALE, CAR_SCALE, CAR_SCALE);
-        parts.push(geo.index ? geo.toNonIndexed() : geo);
+        parts.push(indexed(geo));
       }
     });
     if (parts.length) {
@@ -124,8 +180,7 @@ export function loadCars() {
       out.alloy = ALLOY;
       cars.set(t, out);
     }
-  }).catch((e) => console.warn(`Car ${t} didn't load: ${e.message}`)))).then(() => cars);
-  return carsPromise;
+  });
 }
 
 export const carsLoaded = () => cars.size > 0;
@@ -135,16 +190,18 @@ export const carType = (seed) => { const c = civilian(); return c[Math.floor(see
 // One merged geometry per car type for parked cars, rotated so the car points along +X.
 const parked = new Map();
 function placed(geo, x, y, z) {
-  const copy = geo.index ? geo.toNonIndexed() : geo.clone();
-  copy.translate(x, y, z);
-  for (const name of Object.keys(copy.attributes)) {
-    if (name !== 'position' && name !== 'normal' && name !== 'uv') copy.deleteAttribute(name);
+  const copy = new THREE.BufferGeometry();
+  copy.setIndex(geo.index);
+  // Normalize interleaved glTF attributes to the buffers used by the merged tires.
+  for (const name of ['position', 'normal', 'uv']) {
+    if (geo.attributes[name]) copy.setAttribute(name, deepCloneAttribute(geo.attributes[name]));
   }
+  copy.translate(x, y, z);
   if (!copy.attributes.normal) copy.computeVertexNormals();
   if (!copy.attributes.uv) {
     copy.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(copy.attributes.position.count * 2), 2));
   }
-  return copy;
+  return indexed(copy);
 }
 
 export function parkedCarMesh(type) {
@@ -152,14 +209,21 @@ export function parkedCarMesh(type) {
     const c = cars.get(type);
     const tires = c.wheels.map((w) => placed(w.geometry, w.position.x, w.position.y, w.position.z));
     const rims = c.wheels.filter((w) => w.rim).map((w) => placed(w.rim, w.position.x, w.position.y, w.position.z));
-    const g = mergeGeometries([
-      placed(c.body, 0, 0, 0),
-      mergeGeometries(tires),
-      mergeGeometries(rims),
-    ], true);
+    // One instance per car, three draw groups regardless of the wheel count.
+    const parts = [placed(c.body, 0, 0, 0)];
+    const material = [c.material];
+    if (c.detail) {
+      parts.push(mergeGeometries([placed(c.detail, 0, 0, 0), ...tires]));
+      parts.push(placed(c.lens || c.tail, 0, 0, 0));
+      material.push(c.trim, LENS);
+    } else {
+      parts.push(mergeGeometries(tires), mergeGeometries(rims));
+      material.push(c.rubber, c.alloy);
+    }
+    const g = mergeGeometries(parts, true);
     g.rotateY(Math.PI / 2);
     g.userData.shared = true;
-    parked.set(type, { geometry: g, material: [c.material, c.rubber, c.alloy] });
+    parked.set(type, { geometry: g, material });
   }
   return parked.get(type);
 }
@@ -207,6 +271,8 @@ export function fitParkedCar(type, x, z, rot, world, y = null) {
 // ---------- car lights ----------
 
 // Headlights and taillights, shared by every car; bright at night (setCarLights).
+const LENS = contactMaterial(new THREE.MeshStandardMaterial({ color: '#8a1619', roughness: 0.23 }));
+LENS.userData.shared = true;
 const HEAD = contactMaterial(new THREE.MeshBasicMaterial({ color: '#fff6e0', toneMapped: false }));
 const TAIL = contactMaterial(new THREE.MeshBasicMaterial({ color: '#ff2a1a', toneMapped: false }));
 HEAD.userData.shared = TAIL.userData.shared = true;
@@ -222,11 +288,11 @@ setCarLights(false);
 const lightGeo = new Map();
 function carLights(type) {
   if (!lightGeo.has(type)) {
-    const b = cars.get(type).body;
+    const { body: b, head, tail } = cars.get(type);
     b.computeBoundingBox();
     const { min, max } = b.boundingBox, hw = (max.x - min.x) / 2, y = min.y + (max.y - min.y) * 0.42;
     const pair = (z, w, h) => mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(w, h, 0.05).translate(s * hw * 0.68, y, z)));
-    const g = { head: pair(max.z + 0.02, 0.32, 0.14), tail: pair(min.z - 0.02, 0.3, 0.12),
+    const g = { head: head || pair(max.z + 0.02, 0.32, 0.14), tail: tail || pair(min.z - 0.02, 0.3, 0.12),
       points: [-1, 1].map((s) => new THREE.Vector3(s * hw * 0.68, y, max.z + 0.065)) };
     g.head.userData.shared = g.tail.userData.shared = true;
     lightGeo.set(type, g);
@@ -317,7 +383,7 @@ function bikeModel(color = '#ff7a45') {
 export class Vehicle {
   constructor(kind, type = 'sedan', { color } = {}) {
     this.kind = kind;
-    this.type = kind === 'car' ? (CAR_MODELS[type] && cars.has(CAR_MODELS[type].model || type) ? type : 'sedan') : 'bike';
+    this.type = kind === 'car' ? (CAR_MODELS[type] && cars.has(CAR_MODELS[type].model || type) ? type : carType(0)) : 'bike';
     this.spec = SPECS[kind];
     if (kind === 'car') {
       const m = CAR_MODELS[this.type] || CAR_MODELS.sedan;
@@ -358,7 +424,7 @@ export class Vehicle {
     if (this.kind !== 'car' || !this.body) return;
     if (!this._paint) { this._paint = this.body.material.clone(); this._paint.userData = {}; }
     contactMaterial(this._paint);
-    this._paint.color.set(color || '#ffffff');
+    if (color) this._paint.color.set(color); else this._paint.color.copy(this._base.color);
     this.body.material = this._paint;
   }
 
@@ -378,6 +444,12 @@ export class Vehicle {
     const body = new THREE.Mesh(c.body, material);
     body.castShadow = true;
     model.add(body);
+    if (c.detail) {
+      const trim = new THREE.Mesh(c.detail, c.trim);
+      trim.castShadow = true;
+      model.add(trim);
+      if (c.lens) model.add(new THREE.Mesh(c.lens, LENS));
+    }
     this.body = body;
     this._base = material;
     this.wheels = [];

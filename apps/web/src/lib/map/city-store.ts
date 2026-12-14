@@ -29,6 +29,7 @@ export async function cityTile(z: number, x: number, y: number) {
     >`SELECT city_objects_mvt(${z}, ${x}, ${y}) AS tile`;
     return row.tile;
   }
+  // MBTiles counts rows from the south. Web tile URLs count from the north.
   const row = snapshot()
     .prepare(
       "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",

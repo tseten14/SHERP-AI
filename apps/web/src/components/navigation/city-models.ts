@@ -3,8 +3,12 @@ import { MercatorCoordinate, type CustomLayerInterface } from "maplibre-gl";
 import type { SensorObject } from "./city-objects";
 import { places } from "./routes";
 
-export function cityModels() {
+import { campusRelief, standardHeight } from "./explore-landmarks";
+
+export function cityModels(dark: boolean, buildings: boolean) {
   const scene = new THREE.Scene();
+  const relief = buildings ? campusRelief(dark) : null;
+  if (relief) scene.add(relief.mesh);
   const camera = new THREE.Camera();
   const origin = MercatorCoordinate.fromLngLat(places[0].at);
   const m = origin.meterInMercatorCoordinateUnits();
@@ -15,11 +19,11 @@ export function cityModels() {
   const position = new THREE.Vector3();
   const size = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
-  const limit = 900;
+  const limit = 3000;
   function instances(geometry: THREE.BufferGeometry, color: number) {
     const mesh = new THREE.InstancedMesh(
       geometry,
-      new THREE.MeshStandardMaterial({ color, roughness: 0.9 }),
+      new THREE.MeshLambertMaterial({ color }),
       limit,
     );
     mesh.count = 0;
@@ -31,10 +35,10 @@ export function cityModels() {
     new THREE.CylinderGeometry(0.1, 0.15, 1, 6).rotateX(Math.PI / 2),
     0x7c573e,
   );
-  const canopy = instances(new THREE.DodecahedronGeometry(1, 0), 0x668e46);
+  const canopy = instances(new THREE.IcosahedronGeometry(1, 1), 0xffffff);
   const conifer = instances(
     new THREE.ConeGeometry(1, 2, 6).rotateX(Math.PI / 2),
-    0x365e43,
+    0x388060,
   );
   const pole = instances(
     new THREE.CylinderGeometry(0.07, 0.09, 1, 5).rotateX(Math.PI / 2),
@@ -48,11 +52,10 @@ export function cityModels() {
   const lamp = instances(new THREE.BoxGeometry(0.2, 0.63, 0.14), 0xffdf8a);
   const bench = instances(new THREE.BoxGeometry(1.4, 0.52, 0.5), 0x896647);
   const meshes = [trunk, canopy, conifer, pole, sign, signal, lamp, bench];
-  const sun = new THREE.DirectionalLight(0xfff1dd, 2.4);
-  sun.position.set(-10, -6, 12);
-  scene.add(new THREE.AmbientLight(0xe8f9f6, 1.6), sun);
+  const sun = new THREE.DirectionalLight(0xfff9ec, dark ? 1.2 : 2.05);
+  sun.position.set(-10, 3, 12);
+  scene.add(new THREE.AmbientLight(0xf0f6ff, dark ? 1.35 : 1.95), sun);
   let renderer: THREE.WebGLRenderer | undefined;
-  let zoom = 0;
   const layer: CustomLayerInterface = {
     id: "city-meshes",
     type: "custom",
@@ -63,17 +66,32 @@ export function cityModels() {
         context: gl as WebGL2RenderingContext,
       });
       renderer.autoClear = false;
-      zoom = map.getZoom();
+      if (relief)
+        map.setPaintProperty(
+          "city-buildings",
+          "fill-extrusion-height",
+          relief.height,
+        );
     },
     render(_, args) {
-      if (!renderer || zoom < 18 || !meshes.some((mesh) => mesh.count)) return;
+      if (!renderer || (!relief && !meshes.some((mesh) => mesh.count))) return;
       camera.projectionMatrix
         .fromArray(args.defaultProjectionData.mainMatrix)
         .multiply(transform);
       renderer.resetState();
       renderer.render(scene, camera);
     },
-    onRemove() {
+    onRemove(map) {
+      if (relief) {
+        relief.mesh.geometry.dispose();
+        relief.mesh.material.dispose();
+        if (map.getLayer("city-buildings"))
+          map.setPaintProperty(
+            "city-buildings",
+            "fill-extrusion-height",
+            standardHeight,
+          );
+      }
       for (const mesh of meshes) {
         mesh.geometry.dispose();
         mesh.material.dispose();
@@ -83,8 +101,12 @@ export function cityModels() {
       renderer = undefined;
     },
   };
-  function set(objects: SensorObject[], value: number) {
-    zoom = value;
+  const foliage = (
+    dark
+      ? [0x287254, 0x388368, 0x49906b, 0x39785a]
+      : [0x6abb72, 0x8bce79, 0x56ad74, 0x78c681]
+  ).map((c) => new THREE.Color(c));
+  function set(objects: SensorObject[]) {
     for (const mesh of meshes) mesh.count = 0;
     for (const o of objects) {
       const p = MercatorCoordinate.fromLngLat(o.at);
@@ -106,7 +128,8 @@ export function cityModels() {
         mesh.setMatrixAt(mesh.count++, matrix);
       };
       if (o.subclass === "tree") {
-        let height = 7,
+        const variant = Math.abs(Math.floor(x * 3 + y * 7)) % foliage.length;
+        let height = 7 + variant,
           trunkScale = 1,
           narrow = false,
           spread: number | undefined;
@@ -136,13 +159,15 @@ export function cityModels() {
               Math.max(2, (range[0] + (range[1] ?? range[0])) * 0.1524),
             );
         } catch {}
+        if (!narrow && canopy.count < limit)
+          canopy.setColorAt(canopy.count, foliage[variant]);
         place(trunk, height * 0.27, trunkScale, trunkScale, height * 0.54);
         place(
           narrow ? conifer : canopy,
           height * (narrow ? 0.6 : 0.68),
-          spread ?? height * (narrow ? 0.16 : 0.3),
-          spread ?? height * (narrow ? 0.16 : 0.27),
-          height * (narrow ? 0.4 : 0.32),
+          spread ?? height * (narrow ? 0.18 : 0.36),
+          spread ?? height * (narrow ? 0.18 : 0.33),
+          height * (narrow ? 0.4 : 0.37),
         );
       } else if (
         o.subclass === "stop" ||
@@ -167,6 +192,7 @@ export function cityModels() {
       } else if (o.subclass === "bus_stop" || o.subclass === "bench")
         place(bench, 0.45);
     }
+    if (canopy.instanceColor) canopy.instanceColor.needsUpdate = true;
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
   }
   return { layer, set };

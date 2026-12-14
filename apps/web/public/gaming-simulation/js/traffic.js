@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { nodeKey, signalState, slowLane, DECK_Y } from './world.js';
 import { deckY } from './bridges.js';
-import { CAR_TYPES, carsLoaded, parkedCarMesh, parkedCarLights, fitParkedCar } from './vehicles.js';
+import { carType, carsLoaded, parkedCarMesh, parkedCarLights, fitParkedCar } from './vehicles.js';
 import { clamp, damp, angleDelta, rng } from './util.js';
 import { speedLimit } from './limits.js';
 
@@ -108,7 +108,7 @@ export class Traffic {
       if (d < 120 && ((x - p.x) * camFx + (z - p.z) * camFz) / d > 0.5) continue;
       if (this.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 25)) continue;
       const dir = road.ow ? 1 : R() < 0.5 ? 1 : -1;
-      const type = CAR_TYPES[Math.floor(R() * CAR_TYPES.length)];
+      const type = carType(R());
       const car = { type, road, k: dir > 0 ? k : k + 1, dir, s: dir > 0 ? s : len - s, speed: this._limit(road) * 0.8,
         x, z, fx: 0, fz: -1, y: 0, pitch: 0, lane: 0, stun: 0, cruise: this._limit(road) * (0.85 + R() * 0.2) };
       this._place(car, true);
@@ -296,7 +296,7 @@ export class Traffic {
         const { geometry, material } = parkedCarMesh(type);
         mesh = new THREE.InstancedMesh(geometry, material, 48);
         mesh.castShadow = true; mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.scene.add(mesh);
         this.meshes.set(type, mesh);
       }
@@ -312,21 +312,28 @@ export class Traffic {
         mesh.setMatrixAt(i, this._m);
       }
       mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = true;
+      mesh.visible = n > 0;
+      if (mesh.visible) {
+        mesh.instanceMatrix.needsUpdate = true;
+        // Refit each moving batch so the camera and shadow pass can cull it
+        // independently, even after a car enters or leaves the batch.
+        mesh.computeBoundingSphere();
+      }
       // Headlights and taillights follow the same matrices (shown at night).
       let lights = this.lightMeshes.get(type);
       if (!lights) {
         const L = parkedCarLights(type);
         lights = [new THREE.InstancedMesh(L.head, L.headMat, 48), new THREE.InstancedMesh(L.tail, L.tailMat, 48)];
-        for (const m of lights) { m.frustumCulled = false; this.scene.add(m); }
+        for (const m of lights) {
+          m.instanceMatrix = mesh.instanceMatrix;
+          this.scene.add(m);
+        }
         this.lightMeshes.set(type, lights);
       }
       for (const m of lights) {
-        m.visible = this.lightsOn;
-        if (!this.lightsOn) continue;
-        for (let i = 0; i < n; i++) { mesh.getMatrixAt(i, this._m); m.setMatrixAt(i, this._m); }
+        m.visible = this.lightsOn && mesh.visible;
         m.count = n;
-        m.instanceMatrix.needsUpdate = true;
+        if (m.visible) m.computeBoundingSphere();
       }
     }
   }

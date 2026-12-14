@@ -4,6 +4,14 @@ Web application for exploring Uganda’s Nationally Determined Contribution (NDC
 
 **Documentation:** Start with the [documentation index](docs/README.md) or [codebase guide](docs/dev/codebase-guide.md). The in-app `/docs` page contains the user guide, every registered screen, the codebase guide, and system design. Use the [Qlik Cloud setup guide](docs/qlik-cloud.md) for the live Climate TRACE and Uganda NDC extracts.
 
+## SherpAI emissions atlas
+
+Open `/tools/ndc-data-explorer` in SherpAI. For the standalone copy run `npm run dev:companions -- ndc` at the SherpAI root, then open [8086/emissions-map](http://127.0.0.1:8086/emissions-map). This launcher uses API port 8789. The full explorer’s own commands and ports appear below.
+
+[MapExplorer](frontend/src/pages/MapExplorer.tsx) shares geography, year and sector filters across two views. The full-screen [atlas](frontend/src/components/map/EmissionsAtlas.tsx) uses [MapLibre](frontend/src/components/map/AtlasScene.tsx) and [source lights](frontend/src/components/map/beacons.ts). The dashboard’s `/map` view uses [EmissionsMap3D](frontend/src/components/map/EmissionsMap3D.tsx).
+
+The atlas uses a fixed logarithmic scale for positive emissions. Rings indicate removals, dots at ground level indicate zero and squares mark missing estimates. The separate statewide inventory can include emissions without mapped locations.
+
 ## What you can do (in plain terms)
 
 - **See Uganda’s emissions by sector** (AFOLU, Energy, Transport, IPPU, Agriculture, Waste), pulled live from Climate TRACE and compared to Uganda’s Updated NDC targets (September 2022).
@@ -67,7 +75,7 @@ SKIP_DEV_VERIFY=true npm run dev
 
 No account is required to browse the standalone explorer. SherpAI users sign in to open its workspace. **Home** (`/`) is the landing page. **Emissions Map** (`/map`) and **Dashboard** (`/dashboard`) are primary analysis screens.
 
-On the 3D Emission Map, choose **United States** and select a state from the menu or map. The menu covers all 50 states. The **Statewide net emissions** figure uses the separate Climate TRACE inventory, while map bubbles represent geolocated sources. The backend exposes mapped records at `/api/v1/emissions/map` and the statewide figure at `/api/v1/emissions/map/state-inventory`, with the state ID as `gadm_id` and the selected `year`. When data is missing, preserve the unavailable state.
+On the 3D Emission Map, choose **United States** and select a state from the menu or map. The menu covers all 50 states. The **Statewide net emissions** figure uses the separate Climate TRACE inventory, while the map shows geolocated sources. The backend exposes mapped records at `/api/v1/emissions/map` and the statewide figure at `/api/v1/emissions/map/state-inventory`, with the state ID as `gadm_id` and the selected `year`. When data is missing, preserve the unavailable state.
 
 ## Navigation
 
@@ -76,6 +84,7 @@ The top bar shows shortcuts; **All tools** opens the full menu grouped into Expl
 | Route | Screen |
 | ----- | ------ |
 | `/` | Home (NDC gap priorities panel for decision-makers) |
+| `/emissions-map` | Full-screen source atlas used by SherpAI |
 | `/map` | Emissions map — 3D satellite/terrain basemap (MapLibre GL) |
 | `/district-translator` | Select a 2020 UBOS district for mapped Climate TRACE source insights; custom drawing is temporarily hidden |
 | `/sector-classification` | Choose reporting sector codes |

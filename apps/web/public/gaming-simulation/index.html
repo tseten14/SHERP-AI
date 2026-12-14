@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#1b2128" />
 <meta name="apple-mobile-web-app-title" content="World Simulation" />
 <meta name="mobile-web-app-capable" content="yes" />
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
+<link rel="stylesheet" href="/map-runtime/maplibre-gl/dist/maplibre-gl.css" />
 <style>
   :root {
     --panel: hsl(215 22% 15% / 0.97);
@@ -386,13 +386,32 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
 <div id="tags"></div>
 
 <div id="where" class="street-ui"><b>Exploring</b></div>
-<div id="conditions" class="street-ui"></div>
+<button id="conditions" class="street-ui" type="button" popovertarget="sky-panel" aria-label="Time and weather" title="Time and weather">
+  <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+  <span id="conditions-text">Time and weather</span>
+</button>
+<section popover id="sky-panel" aria-label="Sky controls">
+  <header><strong>Time and weather</strong><button type="button" popovertarget="sky-panel" popovertargetaction="hide" aria-label="Close sky controls">×</button></header>
+  <div id="sun-chart">
+    <svg viewBox="0 0 280 72" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="daylight" x2="0" y2="1">
+        <stop stop-color="#66acff"/><stop offset=".72" stop-color="#ffd697"/><stop offset="1" stop-color="#ff9558"/>
+      </linearGradient></defs>
+      <path d="M0 54H280" stroke="#dfeeff" opacity=".45" stroke-dasharray="3 4"/>
+      <path id="sun-path" fill="none" stroke="url(#daylight)" stroke-width="2.2"/>
+      <circle id="sun-dot" r="5" fill="#ffe8ad" stroke="#253241" stroke-width="2"/>
+    </svg>
+    <input type="range" id="sky-time" min="0" max="1439" step="1" aria-label="Local time of day">
+  </div>
+  <div class="sky-line"><output id="sky-clock" for="sky-time"></output><button id="sky-play" type="button" aria-pressed="false">Play day</button></div>
+  <div id="sky-presets" class="modes" role="group" aria-label="Lighting"><button data-v="live">Live</button><button data-v="day">Day</button><button data-v="sunset">Sunset</button><button data-v="night">Night</button></div>
+  <div id="sky-weather" class="modes" role="group" aria-label="Weather"><button data-v="live">Live</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button><button data-v="fog">Fog</button></div>
+  <div id="sky-note"></div>
+</section>
 <nav id="rw-modes" class="street-ui" aria-label="Exploration modes">
   <button type="button" data-travel="car">Car</button>
   <button type="button" data-travel="foot" class="on">On foot</button>
   <button type="button" data-travel="drone">Drone</button>
-  <button type="button" data-travel="overview">Overview</button>
-  <button type="button" data-travel="navigate">Navigate</button>
 </nav>
 <div id="topleft" class="street-ui"><button id="to-address" type="button">Address <kbd>P</kbd></button><button id="to-globe">Globe <kbd>G</kbd></button><button id="online" title="Show or hide yourself to other players (O)"><span class="dot"></span><span class="label">Hidden</span></button><button id="about-btn" title="Scene settings and credits">Settings</button><span id="fps"></span></div>
 <div id="labelmode" class="street-ui" role="group" aria-label="Map labels"><span class="k">Labels <kbd>L</kbd></span>
@@ -400,7 +419,7 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
 </div>
 <div id="help" class="street-ui">
   Move <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · Run <kbd>Shift</kbd> · Jump <kbd>Space</kbd><br>
-  Address <kbd>P</kbd> · Car <kbd>V</kbd> · Bike <kbd>B</kbd> · Enter or exit <kbd>F</kbd> · Map <kbd>M</kbd> · Globe <kbd>G</kbd> · Pause <kbd>Esc</kbd>
+  Drag to look · Controls <kbd>Esc</kbd>
 </div>
 <canvas id="minimap" class="street-ui" width="340" height="340"></canvas>
 <div id="nav" class="street-ui hidden"><button class="nav-close" title="End navigation">×</button><div class="nav-body"></div><div class="nav-credit">Directions: <a href="https://project-osrm.org" target="_blank" rel="noopener">OSRM</a> · © OpenStreetMap contributors</div></div>
@@ -423,12 +442,12 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
 <div id="intro" class="hidden street-ui">
   <div class="panel">
     <h1>World Simulation</h1>
-    <p>Walk the mapped streets. Open the globe to choose another place. Buildings, roads, and names come from OpenStreetMap.</p>
+    <p>Walk the mapped streets. Open the globe to choose another place. Building shapes and roads follow local map data. Façades are simulated.</p>
     <div class="controls">
       <span>Move</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span>
       <span>Run</span><span><kbd>Shift</kbd></span>
       <span>Jump</span><span><kbd>Space</kbd></span>
-      <span>Look</span><span>Mouse, or <kbd>Q</kbd> <kbd>E</kbd></span>
+      <span>Look</span><span>Drag, or <kbd>Q</kbd> <kbd>E</kbd></span>
       <span>Car</span><span><kbd>V</kbd> to bring a car · <kbd>F</kbd> to enter or leave</span>
       <span>Bike</span><span><kbd>B</kbd></span>
       <span>Address</span><span><kbd>P</kbd> type a place, then go there</span>
@@ -436,7 +455,7 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
       <span>Globe</span><span><kbd>G</kbd> leave this neighborhood</span>
       <span>Pause</span><span><kbd>Esc</kbd></span>
     </div>
-    <button id="play" class="btn">Enter the street</button>
+    <button id="play" class="btn">Resume</button>
     <div id="intro-links"><button id="intro-about">About and credits</button></div>
   </div>
 </div>
@@ -474,7 +493,7 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
   <div class="panel">
     <h1 id="scene-title">Scene settings</h1>
     <p>Choose how to render the scene and display local conditions.</p>
-    <div id="render-quality" class="modes"><span>Graphics</span><button data-v="auto" title="Adjust resolution to aim for 40+ fps; keep detailed models and textures">Auto · smoother</button><button data-v="native" title="Full display resolution, which may run slower">Full resolution</button></div>
+    <div id="render-quality" class="modes"><span>Graphics</span><button data-v="auto" title="Target 60 fps by adjusting resolution while keeping detailed models and textures">Auto · smoother</button><button data-v="native" title="Full display resolution, which may run slower">Full resolution</button></div>
     <div id="time-mode" class="modes"><span>Time <kbd>T</kbd></span><button data-v="live">Live</button><button data-v="day">Day</button><button data-v="sunset">Sunset</button><button data-v="night">Night</button></div>
     <div id="units-mode" class="modes"><span>Speed <kbd>U</kbd></span><button data-v="auto">Local</button><button data-v="kmh">km/h</button><button data-v="mph">mph</button></div>
     <div id="weather-mode" class="modes"><span>Weather <kbd>Y</kbd></span><button data-v="live">Live</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button><button data-v="fog">Fog</button></div>
@@ -501,7 +520,8 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
       · Textured characters <a href="https://www.innerscene.com/tools/library" target="_blank" rel="noopener">Innerscene</a> / <a href="https://www.makehumancommunity.org" target="_blank" rel="noopener">MakeHuman</a> (CC0)
       · Foliage &amp; bark <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0)
       · Original characters <a href="https://quaternius.com" target="_blank" rel="noopener">Quaternius</a>
-      · Cars <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a>
+      · Campus façade photos adapted from <a href="/realworld/capture/campus-facades-license.txt" target="_blank" rel="noopener">w_lemay (CC BY-SA 2.0)</a>
+      · Cars <a href="/realworld/mobility/SOURCES.md" target="_blank" rel="noopener">Tevy</a> and <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a>
       · Smoke particles <a href="https://kenney.nl/assets/smoke-particles" target="_blank" rel="noopener">Kenney</a> (CC0)
       · Weather data by <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)
       · Textures <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>,
@@ -521,7 +541,12 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
   <div id="results" aria-live="polite"></div>
   <button id="explore-center" class="hidden">Use Explore location</button>
   <div id="search-credit">Search by <a href="https://nominatim.org" target="_blank" rel="noopener" style="color:inherit">Nominatim</a> · © OpenStreetMap contributors</div>
+  <details id="landings">
+    <summary>Walk somewhere new</summary>
+    <div id="destinations"></div>
+  </details>
 </div>
+<p class="globe-ui" id="map-notice" role="status" hidden>Offline map · Central Davis and Ann Arbor</p>
 <div id="pin" class="globe-ui"></div>
 <button id="full-view" type="button" aria-label="Fullscreen" title="Fullscreen" aria-pressed="false">
   <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -540,14 +565,15 @@ body[data-embed="shell"]:not([data-routing="1"]) #minimap {
   <div id="loading-text" role="status">Opening World Simulation…</div>
   <button class="btn hidden" id="retry-scene">Reload scene</button>
   <div class="track"><div id="loading-bar"></div></div>
+  <button id="local-start" class="btn hidden" type="button">Explore Ann Arbor</button>
+  <button id="davis-start" class="btn hidden" type="button">Explore Davis</button>
 </div>
 
-<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <script type="importmap">
 {
   "imports": {
-    "three": "https://unpkg.com/three@0.160.1/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.1/examples/jsm/"
+    "three": "/map-runtime/three/build/three.module.js",
+    "three/addons/": "/map-runtime/three/examples/jsm/"
   }
 }
 </script>

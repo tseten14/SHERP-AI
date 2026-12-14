@@ -13,7 +13,6 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     env:
-      INQUIRY_MODE: test
       MAP_ENABLE_CV: "0"
       MAP_RECORD_RUNS: "0"
       SHERPAI_ENABLE_ANALYSIS: "1"
@@ -26,6 +25,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Verify documentation links and web routes
+        if: matrix.shard == 1
+        run: npm run docs:check
       - run: npx playwright install --with-deps chromium
       - name: Configure loopback test accounts
         run: |

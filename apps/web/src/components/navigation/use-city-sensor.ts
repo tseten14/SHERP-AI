@@ -31,21 +31,45 @@ function tileObjects(map: CityMap, shapes = false) {
       : [
           "match",
           ["get", "subclass"],
-          ["tree", "stop", "traffic_signals", "street_lamp", "bus_stop", "bench"],
+          [
+            "tree",
+            "stop",
+            "traffic_signals",
+            "street_lamp",
+            "bus_stop",
+            "bench",
+          ],
           true,
           false,
         ],
   })) {
     const props = f.properties as CityProperties;
-    if (!props.id || props.source === "aggregate" || props.source === "cv" || props.class === "buildings") continue;
+    if (
+      !props.id ||
+      props.source === "aggregate" ||
+      props.source === "cv" ||
+      props.class === "buildings"
+    )
+      continue;
     const geom = f.geometry;
     if (geom.type !== "Point") {
-      if (shapes && extraGroups.some((g) => g === props.class) &&
-          (geom.type === "LineString" || geom.type === "MultiLineString" || geom.type === "Polygon" || geom.type === "MultiPolygon")) {
+      if (
+        shapes &&
+        extraGroups.some((g) => g === props.class) &&
+        (geom.type === "LineString" ||
+          geom.type === "MultiLineString" ||
+          geom.type === "Polygon" ||
+          geom.type === "MultiPolygon")
+      ) {
         // A canonical way may have several tile fragments. Index each, deduplicate after distance testing.
-        const first = geom.type === "LineString" ? geom.coordinates[0] :
-          geom.type === "MultiPolygon" ? geom.coordinates[0]?.[0]?.[0] : geom.coordinates[0]?.[0];
-        if (first) records.push({...props, at: first as Coord, geometry: geom});
+        const first =
+          geom.type === "LineString"
+            ? geom.coordinates[0]
+            : geom.type === "MultiPolygon"
+              ? geom.coordinates[0]?.[0]?.[0]
+              : geom.coordinates[0]?.[0];
+        if (first)
+          records.push({ ...props, at: first as Coord, geometry: geom });
       }
       continue;
     }
@@ -157,7 +181,12 @@ export function useCitySensor(map: CityMap | null, enabled: boolean) {
   return { reading, counts, sample, log, reset };
 }
 
-export function useCityModels(map: CityMap | null, visible: LayerVisibility) {
+export function useCityModels(
+  map: CityMap | null,
+  visible: LayerVisibility,
+  dark: boolean,
+  buildings: boolean,
+) {
   useEffect(() => {
     if (!map || !map.getSource(citySource)) return;
     let model:
@@ -169,29 +198,38 @@ export function useCityModels(map: CityMap | null, visible: LayerVisibility) {
     function refresh() {
       if (!map || closed || !map.getSource(citySource)) return;
       const zoom = map.getZoom();
-      if (zoom < 18) {
-        model?.set([], zoom);
+      if (zoom < 16) {
+        if (model && zoom < 15.5) {
+          map.removeLayer(model.layer.id);
+          model = undefined;
+        } else model?.set([]);
         return;
       }
       if (!model && !creating) {
         creating = true;
         void import("./city-models")
           .then(({ cityModels }) => {
-            if (closed || !map.getSource(citySource)) return;
-            model = cityModels();
-            map.addLayer(
-              model.layer,
-              map.getLayer("navigation-car") ? "navigation-car" : undefined,
-            );
+            if (closed || !map.getSource(citySource) || map.getZoom() < 16)
+              return;
+            model = cityModels(dark, buildings);
+            map.addLayer(model.layer, "city-trees-low");
             refresh();
           })
-          .catch(() => {});
+          .catch(() => {
+            model = undefined;
+          })
+          .finally(() => {
+            creating = false;
+          });
       }
       if (!model) return;
       const bounds = map.getBounds();
       const center = map.getCenter();
       const objects = tileObjects(map).filter(
-        (p) => p.source !== "cv" && visible[p.class] && bounds.contains(p.at),
+        (p) =>
+          visible[p.class] &&
+          (zoom >= 18 || p.subclass === "tree") &&
+          bounds.contains(p.at),
       );
       const nearest = (p: SensorObject) =>
         (p.at[0] - center.lng) ** 2 * 0.55 + (p.at[1] - center.lat) ** 2;
@@ -199,9 +237,8 @@ export function useCityModels(map: CityMap | null, visible: LayerVisibility) {
       let trees = 0;
       model.set(
         objects
-          .filter((object) => object.subclass !== "tree" || trees++ < 140)
-          .slice(0, 1400),
-        zoom,
+          .filter((object) => object.subclass !== "tree" || trees++ < 3000)
+          .slice(0, 4000),
       );
       map.triggerRepaint();
     }
@@ -241,5 +278,5 @@ export function useCityModels(map: CityMap | null, visible: LayerVisibility) {
       if (model && map.getLayer(model.layer.id))
         map.removeLayer(model.layer.id);
     };
-  }, [map, visible]);
+  }, [map, visible, dark, buildings]);
 }

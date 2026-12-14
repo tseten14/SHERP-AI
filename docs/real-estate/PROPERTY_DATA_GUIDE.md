@@ -10,7 +10,9 @@ export SHERPAI_REAL_ESTATE_CITY_SNAPSHOT=/srv/sherpai/estate-city.sqlite
 
 ## City layers
 
-Provide a manifest object keyed by `address`, `buildings`, `parcels`, `zoning`, `flood`, `historic`, `landUse`, `parks` or `cycling`. Each entry names a WGS84 FeatureCollection relative to the manifest and records the dataset’s `retrieved` and `updated` dates, the applicable `license` and `reviewed: true`. Use the public field names listed in the ingestion module, including numeric `OBJECTID`. Preserve the original source field identifiers across refreshes so links and listings still resolve. The Spark job rejects invalid or duplicate geometries and publishes the indexed SQLite database atomically. An absent feed uses its live source. An included feed defines the coverage for that snapshot.
+Provide a manifest object keyed by `address`, `buildings`, `parcels`, `zoning`, `flood`, `historic`, `landUse`, `parks` or `cycling`. Each entry requires `file` (a WGS84 FeatureCollection relative to the manifest), `retrieved` (an ISO date), the applicable `license` and `reviewed: true`. Add the optional `updated` date when known. Use the public fields in [ingest.py](../../data-pipeline/real-estate/ingest.py). Preserve the positive integer `OBJECTID` across refreshes so links and listings still resolve. The importer also accepts the feature's numeric `id` when `OBJECTID` is absent.
+
+The Spark job rejects invalid geometry and duplicate IDs within a feed before publishing the indexed SQLite database atomically. Different records may share geometry. Include `address`, `buildings` and `parcels` together for citywide apartment pins. Normal queries for a feed absent from the snapshot use its live source. An empty result from an included feed stays empty.
 
 Review the City and third-party terms before serving a stored copy. For source changes, use the [data register](DATA_SOURCES.md) and inspect the municipal service schema before mapping new fields.
 

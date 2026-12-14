@@ -14,7 +14,9 @@ TbV data use CC BY-NC-SA 4.0. Argoverse distributes its dataset API under MIT. T
 
 ## Download and train
 
-Open [MapDiff_AI.ipynb](../products/mapdiff-ai/MapDiff_AI.ipynb) to see the executed experiment, including the source split, model creation, training, fine-tuning, error analysis and a prediction after reloading the weights. To repeat the experiment, run the following from the repository root with system `curl` available.
+Open [MapDiff_AI.ipynb](../products/mapdiff-ai/MapDiff_AI.ipynb) to inspect the source split, training, fine-tuning, error analysis and a prediction after reloading the weights. The [web lab](MAPDIFF_AI.md#try-the-model) already includes the reviewed experiment.
+
+For a new experiment, start at the repository root with Python 3.11 or newer and system `curl`. The following creates a separate notebook environment. The [local app launcher](DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) uses the shared service environment in `products/geodata-engine/.venv`.
 
 ```bash
 cd products/mapdiff-ai
@@ -24,7 +26,7 @@ python -m pip install -r requirements-notebook.txt pytest
 python -m ipykernel install --user --name mapdiff --display-name "MapDiff AI"
 ```
 
-Choose the **MapDiff AI** kernel in Jupyter or VS Code and run all cells. The first run downloads and verifies the subset. The notebook starts from a new network each time. You can also run the same experiment from the activated environment in `products/mapdiff-ai` using the CLI.
+Choose the **MapDiff AI** kernel in Jupyter or VS Code and run all cells. The first run downloads and verifies the subset. The notebook starts from a new network each time. To run the same experiment from the activated environment in `products/mapdiff-ai`, use the [dataset loader](../products/mapdiff-ai/mapdiff_ai/dataset.py), [trainer](../products/mapdiff-ai/mapdiff_ai/train.py) and [evaluator](../products/mapdiff-ai/mapdiff_ai/evaluate.py).
 
 ```bash
 python -m mapdiff_ai.dataset

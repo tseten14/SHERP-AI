@@ -2,12 +2,13 @@
  * Screen: the emissions map.
  *
  * A 3D map of selected Climate TRACE emissions records, sized by emissions
- * and coloured by sector. Clicking a bubble gives that source's details.
+ * and coloured by sector. The standalone view uses elevated lights.
+ * The dashboard retains its bubble map alongside the analysis cards.
  *
  * The year selector re-draws the map for a chosen year, which is how a change
  * over time becomes visible geographically rather than as a line on a chart.
  */
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { emissionsApi, type MapSourcePoint } from "@/lib/api";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -16,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CountUpNumber } from "@/components/dashboard/CountUpNumber";
+import { EmissionsAtlas } from "@/components/map/EmissionsAtlas";
 import { EmissionsMap3D } from "@/components/map/EmissionsMap3D";
 import { MAP_SECTOR_COLORS, MAP_SECTOR_FALLBACK } from "@/lib/visual-palette";
 import {
@@ -53,7 +55,7 @@ function aggregateByDistrict(points: MapSourcePoint[]): Float64Array {
   const sums = new Float64Array(uganda.boundary.features.length);
   for (const p of points) {
     const idx = findDistrictIndex(p.lng, p.lat);
-    if (idx >= 0) sums[idx] += p.mtco2e ?? 0;
+    if (idx >= 0) sums[idx] += p.mtco2e ?? NaN;
   }
   return sums;
 }
@@ -66,6 +68,10 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
   const [highlightedSector, setHighlightedSector] = useState<string | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<MapSourcePoint | null>(null);
   const [tip, setTip] = useState({ x: 0, y: 0 });
+  const changeYear = useCallback((value: number) => {
+    setHoveredPoint(null);
+    setYear(value);
+  }, []);
   const wrapRef = useRef<HTMLDivElement>(null);
   const country = EMISSIONS_MAP_VIEWS.find(({ id }) => id === countryId)!;
   const state = countryId === "USA" ? EMISSIONS_MAP_STATE_VIEWS.find(({ id }) => id === stateId) : undefined;
@@ -125,7 +131,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
   const hoveredPointAreaMt = useMemo(() => {
     if (!hoveredPoint || !districtEmissions) return null;
     const idx = findDistrictIndex(hoveredPoint.lng, hoveredPoint.lat);
-    return idx >= 0 ? districtEmissions[idx] : null;
+    return idx >= 0 && Number.isFinite(districtEmissions[idx]) ? districtEmissions[idx] : null;
   }, [hoveredPoint, districtEmissions]);
 
   const maxPointMt = useMemo(
@@ -190,6 +196,20 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
       setTip({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     }
   };
+
+  if (mapOnly) return (
+    <EmissionsAtlas
+      key={geography.id}
+      geography={geography} countryId={countryId} stateId={stateId}
+      onCountry={id => { setCountryId(id); selectState(""); }} onState={selectState}
+      years={YEARS} year={year} onYear={changeYear}
+      data={data} retry={() => query.refetch()} failed={query.isError}
+      inventory={stateInventory.isPending ? undefined : stateInventory.data?.total_mtco2e ?? null}
+      points={visiblePoints} hidden={hidden} toggleSector={toggleSector}
+      highlight={highlightedSector} onHighlight={handleSectorHighlight} reset={resetMapFilters}
+      selected={hoveredPoint} onSelect={setHoveredPoint} areaMt={hoveredPointAreaMt}
+    />
+  );
 
   return (
     <ScrollArea className="h-full">
@@ -264,8 +284,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
           </section>
         )}
 
-        {!mapOnly && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Card className="border border-border bg-card">
               <CardContent className="p-4 relative">
                 <p className="text-sm font-semibold text-muted-foreground">Net emissions in mapped records</p>
@@ -303,8 +322,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                 </p>
               </CardContent>
             </Card>
-          </div>
-        )}
+        </div>
 
         {/* 3D satellite map — bubble size ∝ emissions */}
         <div className="mx-auto w-full">
@@ -479,8 +497,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
           </Card>
         </div>
 
-        {!mapOnly && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Card className="border-border/80 ">
                 <CardContent className="p-4">
                   <h3 className="text-xs font-semibold text-foreground mb-2">Where emissions are changing</h3>
@@ -534,8 +551,7 @@ export default function MapExplorer({ mapOnly = false }: { mapOnly?: boolean }) 
                   </ul>
                 </CardContent>
               </Card>
-          </div>
-        )}
+        </div>
 
         <Card className="border-border/80">
           <CardContent className="p-3">

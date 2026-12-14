@@ -19,6 +19,7 @@ export interface RouteDirectoryEntry {
 export const ROUTE_DIRECTORY: RouteDirectoryEntry[] = [
   { path: "/", screen: "Home", readiness: "Live", description: "Starting point and links to the main decision tools." },
   { path: "/dashboard", screen: "Dashboard", readiness: "Live", description: "Official NDC targets compared with live Climate TRACE observations." },
+  { path: "/emissions-map", screen: "3D Emission Map", readiness: "Live", description: "Full-screen atlas of located Climate TRACE emissions and removals by year and sector." },
   { path: "/map", screen: "Emissions Map", readiness: "Live", description: "Located Climate TRACE source records on a satellite map." },
   { path: "/district-translator", screen: "District Translator", readiness: "Live", description: "Mapped source records filtered by pinned 2020 UBOS district boundaries." },
   { path: "/sector-classification", screen: "Sector Classification", readiness: "Live", description: "Climate TRACE series organised by supported reporting categories." },

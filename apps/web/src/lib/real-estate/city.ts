@@ -297,6 +297,8 @@ export async function queryCity(key: Feed, options: Query) {
     url.searchParams.set("inSR", "4326");
     url.searchParams.set("spatialRel", "esriSpatialRelIntersects");
   }
+  // An empty snapshot result is authoritative. Only a missing feed or the
+  // live parcel directory should fall through to the City service.
   const data =
     (options.housingPage === undefined ? snapshotFeed(key, options) : null) ??
     (await readFeed(url, options.timeout));

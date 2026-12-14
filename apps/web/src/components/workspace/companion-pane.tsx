@@ -45,6 +45,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = status?.ready;
   useEffect(() => {
+    // Hidden panes stay mounted, but only the visible tool should poll during startup.
     if (!active || ready) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;

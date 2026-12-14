@@ -1,4 +1,4 @@
-"""Versioned interchange models for GeoData Engine and MapDiff AI."""
+"""Shared wire formats for the Data Ingestion Pipeline and MapDiff AI."""
 
 from datetime import datetime
 from math import isfinite

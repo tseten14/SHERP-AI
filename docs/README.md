@@ -1,16 +1,25 @@
-# Documentation
+# SherpAI documentation
 
-Start with the two in-app guides. Follow the feature references for setup, source data, or release verification.
-
-| Document | Who it is for |
+| I want to… | Start here |
 | --- | --- |
-| [USER_GUIDE.md](USER_GUIDE.md) | Anyone using SherpAI |
-| [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) | Anyone changing the software |
-| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) and [CODEMAP.md](CODEMAP.md) | Developers running checks or finding entry points |
-| [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md), [GEODATA_ENGINE.md](GEODATA_ENGINE.md), and [MAPDIFF_AI.md](MAPDIFF_AI.md) | Operators configuring the Mapping tools |
-| [REALWORLD_SIMULATION.md](REALWORLD_SIMULATION.md) and [the Real Estate guide](real-estate/README_REAL_ESTATE.md) | Developers maintaining the simulation or property explorer |
-| [DRIVING_INTELLIGENCE.md](DRIVING_INTELLIGENCE.md) | Driving behavior, simulation limits and reproducible checks |
-| [Companion setup guides](../products/README.md) | Operators configuring analysis tools and local models |
-| [TESTING_REPORT.md](TESTING_REPORT.md) | Release checks and verification boundaries by workspace |
+| Use a workspace | [User guide](USER_GUIDE.md) |
+| Run the project and make a first change | [Developer setup](DEVELOPER_GUIDE.md) · [Find a file by URL](CODEMAP.md) |
+| Trace a request | [Architecture](ARCHITECTURE.md) · [System design](SYSTEM_DESIGN.md) · [HTTP endpoints](API_REFERENCE.md) |
+| Change the UI | [Design system](FRONTEND_DESIGN_SYSTEM.md) · [Web package](../apps/web/README.md) |
+| Configure a service | [Deployment](DEPLOYMENT_GUIDE.md) · [Data stores and recovery](PLATFORM_REFERENCE.md) · [Security](../SECURITY.md) |
+| Check a release | [Test suites](../apps/web/tests/README.md) · [Verification history](TESTING_REPORT.md) |
 
-Settings links to separate in-app pages for both guides. Each page is built from its Markdown source.
+## Feature guides
+
+- [Explore Map and Navigation](MAP.md), [Ann Arbor data preparation](../data-pipeline/README.md) and [inventory files](../apps/web/map-data/README.md).
+- [Driving and World Simulation](REALWORLD_SIMULATION.md), [driving behavior](DRIVING_INTELLIGENCE.md) and [rendering architecture](architecture/REALWORLD_SIMULATION.md).
+- [Real Estate Explorer](real-estate/README_REAL_ESTATE.md) and [data sources](real-estate/DATA_SOURCES.md).
+- [Data Ingestion Pipeline walkthrough](GEODATA_GUIDE.md), [GeoData internals](GEODATA_ENGINE.md) and [mapping architecture](architecture/GEODATA_MAPDIFF.md).
+- [MapDiff AI](MAPDIFF_AI.md), [model training](ML_TRAINING_GUIDE.md) and [evaluation](MODEL_EVALUATION.md).
+- [Six companion apps](../products/README.md) with their individual launchers, models and test commands.
+
+## Keeping guides current
+
+Settings renders `USER_GUIDE.md` and `SYSTEM_DESIGN.md` at build time. Edit those sources when a workflow changes. Update `CODEMAP.md` for a page change and `API_REFERENCE.md` for a handler change. Run `npm run docs:check` from the repository root.
+
+[Archived plans and audits](archive/README.md) describe earlier decisions. Dated benchmarks, screenshots, release reports and research notes record the build and dataset measured at the time. For current behavior, use the guides above.

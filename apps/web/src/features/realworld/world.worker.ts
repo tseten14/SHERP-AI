@@ -202,6 +202,8 @@ function send(id: number, world: World, saved = false) {
   settleRoadWear(world.meshes, world.grid);
   world.meshes = batchStaticMeshes(world.meshes, saved);
   world.meshMs += performance.now() - start;
+  // Transferring detaches the worker's buffers. Finish scene caching and
+  // any mesh repairs before this handoff.
   scope.postMessage({ id, world }, [
     world.grid.heights.buffer,
     ...world.colliders.flatMap((c) =>

@@ -1,4 +1,4 @@
-import { FootprintReview } from "@/components/footprint-review";
+import { FootprintReview } from "@/components/site/footprint-review";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(

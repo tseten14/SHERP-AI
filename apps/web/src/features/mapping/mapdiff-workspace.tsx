@@ -699,7 +699,7 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
               Retry loading data
             </button>
           )}
-          <Link href="/tools/geodata-engine">Open GeoData Engine →</Link>
+          <Link href="/tools/geodata-engine">Open Data Ingestion Pipeline →</Link>
         </div>
       </div>
       {currentModel?.available &&
@@ -989,7 +989,7 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
               !maps.loading &&
               !observations.loading &&
               (!mapId || !observationId)
-                ? "Ingest a map and a registered observation in GeoData Engine."
+                ? "Ingest a map and a registered observation in Data Ingestion Pipeline."
                 : undefined
             }
           />

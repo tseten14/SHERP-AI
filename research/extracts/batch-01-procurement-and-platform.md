@@ -1,5 +1,5 @@
 # Batch 01 extract ledger
-Accessed 2026-11-22 using web search. Full source register and claim caveats: `docs/SOURCES.md`.
+Accessed 2026-11-22 using web search. Full source register and claim caveats: `docs/archive/planning/SOURCES.md`.
 
 - UNGM/UNDP Indonesia notice (S001): 70 workdays within six months, GIS/remote sensing, geospatial database, blue-carbon mapping, quality control. It is a specialist consultancy notice, not evidence of company demand or a guaranteed contract.
 - UNGM/UNDP Georgia award (S002): USD 119,750 for a natural hazard mapping legal framework. This is not a software or CV benchmark.

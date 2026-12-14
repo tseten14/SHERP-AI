@@ -15,6 +15,8 @@ const SOURCE_EXTENSIONS = new Set([
 ]);
 const EXCLUDED_PREFIXES = [
   ".git/", ".agents/", "backend/fastapi/.mypy_cache/", "backend/fastapi/venv/",
+  // sync-design-tokens.mjs copies these styles verbatim from the shared package.
+  "frontend/src/vendor/tokens/styles.css", "frontend/src/vendor/tokens/companion.css", "frontend/src/vendor/tokens/chrome.css",
   "frontend/dist/", "node_modules/", "public/",
 ];
 

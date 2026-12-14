@@ -1,4 +1,4 @@
-# GEO-Heat-AI
+# ThermalPredict AI (GEO-Heat-AI)
 
 Full-stack project for **RGB → thermal** drone imagery: **React** demo site, **FastAPI** inference service, and **ThermalGen** under `backend/ml/`. Built for the UMich × AWS Hackathon 2026 (urban heat resilience).
 
@@ -6,7 +6,7 @@ Full-stack project for **RGB → thermal** drone imagery: **React** demo site, *
 
 | Piece | Role |
 |--------|------|
-| **`frontend/`** | Vite + React app: landing, **live demo**, dataset explorer, architecture, results, **API docs** page, documentation. |
+| **`frontend/`** | [React routes](frontend/src/App.tsx) include the landing page, [demo](frontend/src/pages/Demo.tsx), dataset explorer, architecture and docs. |
 | **`backend/`** | **FastAPI**: `POST /api/predict` runs ThermalGen; optional reference thermal for **PSNR / SSIM / LPIPS**; **`GET /api/health`**. |
 | **`backend/ml/ThermalGen/`** | Model code (`thermalgen_demo`), configs, SiT + flow transport (from [ThermalGen](https://github.com/arplaboratory/ThermalGen)). |
 | **`backend/ml/ThermalGen/thermalgen_end_to_end.ipynb`** | Sections 1–11 cover the competition pipeline. Section 12 fine-tunes SiT and exports the model to `backend/ml/checkpoints/thermalgen_finetuned` for the API. |
@@ -20,11 +20,13 @@ The end-to-end notebook and its guide cover data setup, JSON generation, and exe
 
 - **Node.js** 18+ (20+ recommended) and npm  
 - **Python** 3.10+ with pip (for the backend venv)  
-- GPU optional (CUDA / MPS / CPU); first run downloads Hugging Face weights  
+- GPU optional (CUDA / MPS / CPU). The hub fallback requires a model download on first use.
 
 ## Quick start (local demo)
 
-**1. Backend** (from repo root — one `.venv` at the repo root is enough)
+Start both terminals in `products/thermalpredict-ai/`. The [companion launcher](../README.md) also expects the virtual environment here and serves the demo at [8183/demo](http://127.0.0.1:8183/demo) with the API on 8101. The steps below run the two services directly.
+
+**1. Backend**
 
 ```bash
 python3 -m venv .venv
@@ -53,8 +55,8 @@ First inference can take minutes while weights load.
 | Variable | Purpose |
 |----------|---------|
 | `THERMALGEN_CHECKPOINT` | Optional explicit path to a `save_pretrained` directory or a supported notebook `.pt` checkpoint. |
-| *(auto)* | If unset, loads **`backend/ml/checkpoints/thermalgen_finetuned`** if present, else legacy `ML/checkpoints/...`, else the hub. |
-| `THERMALGEN_IGNORE_LOCAL_CHECKPOINT` | Set to **`1`** to always use the hub model and ignore local checkpoint folders. |
+| *(auto)* | Checks exported model directories first, then notebook fold checkpoints, then the hub. See [inference.py](backend/inference.py). |
+| `THERMALGEN_IGNORE_LOCAL_CHECKPOINT` | Set to **`1`** to skip local discovery. An explicit valid `THERMALGEN_CHECKPOINT` still takes precedence. |
 | `THERMALGEN_MODEL_ID` | Hugging Face id when no env checkpoint and no usable local folder (default **`xjh19972/ThermalGen-L-2-concat`**). |
 | `THERMALGEN_DATASET_IDX` | Class / dataset index for conditioning (default **`7`**). |
 | `THERMALGEN_COLORMAP` | Demo PNG palette: **`inferno`** (default), `jet`, `turbo`, `magma`, `plasma`, `viridis`. |
@@ -107,7 +109,7 @@ Playwright: `npx playwright test`.
 ## Project layout
 
 ```
-thermalpredict-AI/
+thermalpredict-ai/
 ├── frontend/               # React app, projectData, Demo → /api/predict
 ├── backend/
 │   ├── main.py             # FastAPI app
@@ -115,7 +117,7 @@ thermalpredict-AI/
 │   ├── Dataset/             # Paired RGB/ and Thermal/ training images
 │   └── ml/
 │       ├── ThermalGen/      # ThermalGen package (import path for backend)
-│       ├── thermalgen_end_to_end.ipynb
+│       │   └── thermalgen_end_to_end.ipynb
 │       ├── artifacts/       # Manifests, scalers, notebook outputs
 │       ├── checkpoints/     # Fine-tunes (gitignored)
 │       ├── logs/            # Training / inference logs (gitignored)

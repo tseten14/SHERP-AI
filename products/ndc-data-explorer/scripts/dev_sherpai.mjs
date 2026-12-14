@@ -1,3 +1,4 @@
+/* Run the standalone explorer on ports reserved for SherpAI companions. */
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 

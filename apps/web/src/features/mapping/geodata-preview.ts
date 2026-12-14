@@ -7,12 +7,12 @@ export type SourcePreview = {
   crs: string;
 };
 
-function readCsv(text: string) {
+export function readCsv(text: string, limit = 2001) {
   const rows: string[][] = [];
   let row: string[] = [],
     field = "",
     quoted = false;
-  for (let i = 0; i < text.length && rows.length <= 2000; i++) {
+  for (let i = 0; i < text.length && rows.length < limit; i++) {
     const char = text[i];
     if (char === '"') {
       if (quoted && text[i + 1] === '"') {

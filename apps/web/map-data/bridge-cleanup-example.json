@@ -1,0 +1,17 @@
+{
+  "description": "Practice copy of the 2025 Ann Arbor bridge inventory. SherpAI added duplicate rows, mixed-case feature types and extra spaces for cleanup.",
+  "edits": {
+    "000000000010830": { "kind": " BRIDGE ", "facility": "  I-94 " },
+    "000000000010831": { "id": " 000000000010831 ", "crosses": " I-94 BL  " },
+    "000000000010832": { "kind": "Bridge" },
+    "000000000010833": { "facility": " SCIO CHURCH RD  " },
+    "000000000010834": { "kind": "BrIdGe", "crosses": "  I-94" }
+  },
+  "repeat": [
+    "000000000010830",
+    "000000000010831",
+    "000000000010835",
+    "000000000010836",
+    "000000000010837"
+  ]
+}

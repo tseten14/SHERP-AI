@@ -26,6 +26,7 @@ export function surveyGeometry(vertices: Coord[], mode: SurveyMode) {
     const last = vertices[vertices.length - 1];
     const closed =
       vertices.length >= 4 && first[0] === last[0] && first[1] === last[1];
+    // Close a copy for area calculations so undo still removes the last user-selected vertex.
     const shape = polygon([closed ? vertices : [...vertices, first]]);
     const surface = area(shape);
     invalid = kinks(shape).features.length > 0 || surface < 0.0001;

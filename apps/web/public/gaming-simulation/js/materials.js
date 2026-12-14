@@ -59,7 +59,20 @@ export function makeMaterials(renderer) {
     vertexColors: true, roughness, metalness: 0, envMapIntensity: 0.5,
   }), scale);
 
+  let campusPhoto;
   const materials = {
+    architecture: shared(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.86 })),
+    get campusPhoto() {
+      if (!campusPhoto) {
+        const map = loader.load('/realworld/capture/campus-facades.webp');
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.anisotropy = aniso;
+        campusPhoto = shared(new THREE.MeshStandardMaterial({
+          map, side: THREE.DoubleSide, roughness: 0.92, alphaTest: 0.45,
+        }));
+      }
+      return campusPhoto;
+    },
     // ground layers, lowest first (see layered())
     ground: textured('grass', 4, { roughness: 1, normal: 0.6 }),
     grass: layered(textured('grass', 4, { roughness: 1, normal: 0.6 }), 1),

@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { CHUNK_ZOOM, DATA_ZOOM, distToRect, fromMerc } from './geo.js';
+import { localCenter } from './ann-arbor.js';
 import { fetchTile, toLocal } from './tiledata.js';
 import { aerialCovers, fetchAerial, sampleRoofs } from './aerial.js';
 import { clipRing, clipLine } from './clip.js';
@@ -36,36 +37,55 @@ export class ChunkManager {
     this.tiles = new Map();
     this.chunks = new Map();
     this.player = { x: 0, z: 0 };
+    this.planned = null;
     this.pumping = null;
+    this.resume = null;
     this.disposed = false;
     this.stats = { tiles: 0, full: 0, lite: 0 };
     this.pruneAt = 0;
   }
 
   update(x, z) {
-    this.player = { x, z };
-    if (!this.pumping) this.pumping = this._pump().finally(() => { this.pumping = null; });
+    if (this.disposed) return;
+    this.player.x = x;
+    this.player.z = z;
+    if (this.pumping) {
+      // Only the active street loop can release the next slice. A hidden
+      // workspace or an open globe therefore pauses geometry work as well.
+      this.resume?.();
+      this.resume = null;
+      return;
+    }
+    if (this.planned && Math.hypot(x - this.planned.x, z - this.planned.z) < 2 &&
+        performance.now() < this.pruneAt) return;
+    // Defer planning until the current camera and draw calls have finished.
+    this.pumping = Promise.resolve().then(() => this._pump()).finally(() => { this.pumping = null; });
   }
 
-  // Load and build everything near (x, z); resolves when the area is ready to play.
+  // Start with the playable core. The normal update loop streams the distant ring.
   async warmup(x, z, onProgress) {
     this.player = { x, z };
-    for (;;) {
-      const want = this._wanted();
-      const need = want.filter((w) => w.level === 'full');
-      const done = need.filter((w) => this.chunks.get(w.key)?.state === 'full').length;
-      const lite = want.filter((w) => w.level === 'lite');
-      const liteDone = lite.filter((w) => ['lite', 'full'].includes(this.chunks.get(w.key)?.state)).length;
-      if (onProgress) onProgress((done + liteDone) / Math.max(1, need.length + lite.length));
-      if (done === need.length && liteDone === lite.length) return;
-      this.update(x, z);
-      await this.pumping;
-      if (this.disposed) return;
+    const want = this._wanted(FULL_R).filter(w => w.level === 'full');
+    // Start independent tile requests together. Keep geometry builds serial
+    // so they share one frame budget and see indexed neighbors.
+    for (const { tx, ty } of want) this._tile(tx >> SHIFT, ty >> SHIFT);
+    while (!this.disposed) {
+      const done = want.filter((w) => this.chunks.get(w.key)?.state === 'full').length;
+      const indexed = want.filter(w => this.chunks.get(w.key)?.index).length;
+      onProgress?.((0.3 * indexed + 0.7 * done) / want.length);
+      if (done === want.length) return;
+      const job = this._nextJob(want);
+      if (!job) return;
+      await job();
+      if (this.chunks.get(want[0].key)?.index?.source === 'missing')
+        throw new Error('Map unavailable for this location');
     }
   }
 
   dispose() {
     this.disposed = true;
+    this.resume?.();
+    this.resume = null;
     for (const ch of this.chunks.values()) this._drop(ch);
     this.chunks.clear();
     this.tiles.clear();
@@ -73,15 +93,15 @@ export class ChunkManager {
 
   // ---------- planning ----------
 
-  _wanted() {
+  _wanted(radius = LITE_R) {
     const { x, z } = this.player;
-    const a = this.frame.tileAt(x - LITE_R, z - LITE_R, CHUNK_ZOOM), b = this.frame.tileAt(x + LITE_R, z + LITE_R, CHUNK_ZOOM);
+    const a = this.frame.tileAt(x - radius, z - radius, CHUNK_ZOOM), b = this.frame.tileAt(x + radius, z + radius, CHUNK_ZOOM);
     const out = [];
     for (let tx = a.x; tx <= b.x; tx++) {
       for (let ty = a.y; ty <= b.y; ty++) {
         const rect = this.frame.tileRect(CHUNK_ZOOM, tx, ty);
         const d = distToRect(x, z, rect);
-        if (d > LITE_R) continue;
+        if (d > radius) continue;
         out.push({ key: `${CHUNK_ZOOM}/${tx}/${ty}`, tx, ty, rect, d, level: d < FULL_R ? 'full' : 'lite' });
       }
     }
@@ -89,14 +109,29 @@ export class ChunkManager {
   }
 
   async _pump() {
-    while (!this.disposed) {
-      const job = this._nextJob();
-      if (!job) return;
-      await job();
+    // A single budget covers the entire stream, even when several jobs in a
+    // row hit the same cached tile. Warmup can still run on its own timers.
+    const cancelled = Symbol('disposed');
+    const budget = new Budget(2.5, async () => {
+      if (!this.disposed) await new Promise(resolve => { this.resume = resolve; });
+      if (this.disposed) throw cancelled;
+    });
+    try {
+      while (!this.disposed) {
+        await budget.tick();
+        const job = this._nextJob(this._wanted());
+        if (!job) {
+          this.planned = { ...this.player };
+          return;
+        }
+        await job(budget);
+      }
+    } catch (error) {
+      if (error !== cancelled) throw error;
     }
   }
 
-  _nextJob() {
+  _nextJob(want) {
     const { x, z } = this.player;
     for (const ch of [...this.chunks.values()]) {
       if (distToRect(x, z, ch.rect) > DROP_R) { this._drop(ch); this.chunks.delete(ch.key); }
@@ -112,47 +147,50 @@ export class ChunkManager {
       this.stats.tiles = this.tiles.size;
       this.terrain?.prune(x, z, 4000); // includes complete data tiles for bridge preparation
     }
-    const want = this._wanted();
     for (const w of want) {
       if (!this.chunks.has(w.key)) this.chunks.set(w.key, { key: w.key, tx: w.tx, ty: w.ty, rect: w.rect, state: 'none', group: null, index: null });
     }
     // 1. Index everything wanted first, so builds can see neighboring chunks.
     for (const w of want) {
       const ch = this.chunks.get(w.key);
-      if (ch.state === 'none') return () => this._index(ch);
+      if (ch.state === 'none') return budget => this._index(ch, budget);
     }
     // 2. Build nearest-first.
     for (const w of want) {
       const ch = this.chunks.get(w.key);
-      if (w.level === 'full' && ch.state !== 'full') return () => this._build(ch, 'full');
-      if (w.level === 'lite' && ch.state === 'indexed') return () => this._build(ch, 'lite');
+      if (w.level === 'full' && ch.state !== 'full') return budget => this._build(ch, 'full', budget);
+      if (w.level === 'lite' && ch.state === 'indexed') return budget => this._build(ch, 'lite', budget);
     }
     // 3. Drop detail that is now far away.
     for (const ch of this.chunks.values()) {
-      if (ch.state === 'full' && distToRect(x, z, ch.rect) > DOWN_R) return () => this._build(ch, 'lite');
+      if (ch.state === 'full' && distToRect(x, z, ch.rect) > DOWN_R) return budget => this._build(ch, 'lite', budget);
     }
     return null;
   }
 
   // ---------- data ----------
 
-  _tile(tx, ty) {
+  _tile(tx, ty, budget) {
     const key = `${DATA_ZOOM}/${tx}/${ty}`;
     if (!this.tiles.has(key)) {
       const n = 2 ** DATA_ZOOM;
       const [lat, lon] = fromMerc((tx + 0.5) / n, (ty + 0.5) / n);
-      const aerial = aerialCovers(lat, lon) ? fetchAerial(DATA_ZOOM, tx, ty) : Promise.resolve(null);
+      const aerial = !localCenter(DATA_ZOOM, tx, ty) && aerialCovers(lat, lon) ? fetchAerial(DATA_ZOOM, tx, ty) : Promise.resolve(null);
       const heights = this.terrain ? this.terrain.ensure(tx, ty) : null;
       this.tiles.set(key, Promise.all([fetchTile(DATA_ZOOM, tx, ty), aerial, heights])
-        .then(([raw, img]) => {
-          const d = prepareTile(toLocal(raw, this.frame.tileProjector(DATA_ZOOM, tx, ty, raw.extent || 4096)));
+        .then(async ([raw, img]) => {
+          if (this.disposed) return;
+          if (budget) await budget.tick();
+          const d = await prepareTile(toLocal(raw, this.frame.tileProjector(DATA_ZOOM, tx, ty, raw.extent || 4096)), budget);
+          if (budget) await budget.tick();
           elevateRoads(d, this.terrain ? (x, z) => this.terrain.at(x, z) : () => 0);
           if (img) sampleRoofs(img, d.buildings, this.frame.tileRect(DATA_ZOOM, tx, ty));
           return d;
         })
         .catch((e) => {
+          if (this.disposed) return;
           console.warn(`[tiles] ${key} failed, showing empty ground`, e);
-          return prepareTile({ source: 'vector', buildings: [], roads: [], pois: [], places: [], areas: [], zones: [], lines: [], trees: [], props: [] });
+          return prepareTile({ source: 'missing', buildings: [], roads: [], pois: [], places: [], areas: [], zones: [], lines: [], trees: [], props: [] });
         }));
       this.stats.tiles = this.tiles.size;
     }
@@ -162,11 +200,15 @@ export class ChunkManager {
     return this.terrain ? Promise.all([tile, this.terrain.ensure(tx, ty)]).then(([data]) => data) : tile;
   }
 
-  async _index(ch) {
+  async _index(ch, budget) {
     await this.terrainReady;
-    const tile = await this._tile(ch.tx >> SHIFT, ch.ty >> SHIFT);
-    if (this.disposed || this.chunks.get(ch.key) !== ch) return;
+    if (this.disposed) return;
+    const tile = await this._tile(ch.tx >> SHIFT, ch.ty >> SHIFT, budget);
+    if (budget) await budget.tick();
+    if (!this._alive(ch)) return;
     const ci = new ChunkIndex(ch.key, ch.rect, clipData(tile, ch.rect));
+    if (budget) await budget.tick();
+    if (!this._alive(ch)) return;
     for (const p of ci.pois) {
       for (const b of ci.buildingHash.near(p.x, p.z, 0)) {
         if (pointInShape(p.x, p.z, b.outer, b.holes)) { p.building = b; b.pois.push(p); break; }
@@ -181,9 +223,8 @@ export class ChunkManager {
 
   // ---------- building ----------
 
-  async _build(ch, level) {
+  async _build(ch, level, budget = new Budget(5)) {
     const ci = ch.index;
-    const budget = new Budget(5);
     const full = level === 'full';
     const group = new THREE.Group();
     ci.resetDynamic();
@@ -201,8 +242,11 @@ export class ChunkManager {
     if (streets.meshes.length) group.add(...streets.meshes);
     if (full) {
       await buildTrees(this.world, ci, streets.spots, group, budget);
+      await budget.tick();
       buildFurniture(this.world, ci, streets.spots, group);
+      await budget.tick();
       buildParkedCars(this.world, ci, streets.spots, group);
+      await budget.tick();
     }
     const lights = full ? buildLights(this.world, ci, group) : null;
     if (!this._alive(ch)) { disposeGroup(group); return; }
@@ -217,7 +261,10 @@ export class ChunkManager {
     this.stats.lite = [...this.chunks.values()].filter((c) => c.state === 'lite').length;
   }
 
-  _alive(ch) { return !this.disposed && this.chunks.get(ch.key) === ch; }
+  _alive(ch) {
+    return !this.disposed && this.chunks.get(ch.key) === ch &&
+      distToRect(this.player.x, this.player.z, ch.rect) <= DROP_R;
+  }
 
   _drop(ch) {
     if (ch.group) { this.scene.remove(ch.group); disposeGroup(ch.group); ch.group = null; }
@@ -241,10 +288,12 @@ function disposeGroup(group) {
 
 // ---------- tile preparation (in local meters) ----------
 
-function prepareTile(d) {
+async function prepareTile(d, budget) {
+  if (budget) await budget.tick();
   for (const r of d.roads) r._k = classifyRoad(r);
   splitAtTJunctions(d.roads.filter((r) => r._k === 'car' || r._k === 'service'));
-  fitRoadWidths(d);
+  await fitRoadWidths(d, budget);
+  if (budget) await budget.tick();
   if (d.source === 'vector') d.roads = classifyFootways(d.roads);
   for (const r of d.roads) delete r._k;
   return d;
@@ -253,7 +302,8 @@ function prepareTile(d) {
 // Default road widths are generous; in old city centers the buildings stand closer than that.
 // Measure the wall-to-wall width along each street and narrow the carriageway to leave
 // about 2 m of sidewalk on each side.
-function fitRoadWidths(d) {
+async function fitRoadWidths(d, budget) {
+  if (budget) await budget.tick();
   const hash = new SpatialHash(24);
   for (const b of d.buildings) {
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -279,6 +329,7 @@ function fitRoadWidths(d) {
   };
   for (const r of d.roads) {
     if (r._k !== 'car' || r.w) continue;
+    if (budget) await budget.tick();
     const full = roadHalfWidth(r, 'car') * 2;
     const samples = resample(r.p, 8);
     const widths = [];

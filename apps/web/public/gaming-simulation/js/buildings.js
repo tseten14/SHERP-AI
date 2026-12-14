@@ -1,8 +1,9 @@
 // Tseten Sherpa — World Simulation
 import * as THREE from 'three';
-import { MultiBuilder, col, shade, hash01, orientedBox, pick } from './util.js';
+import { MultiBuilder, clamp, col, shade, hash01, orientedBox, pick } from './util.js';
 import { onBoundary } from './clip.js';
 import { colorFromTag } from './world.js';
+import { burtonTower, angellPortico, isAngellPortico, atlasUv } from '/map-runtime/campus-landmarks.mjs';
 
 const HOUSE = new Set(['house', 'detached', 'semidetached_house', 'houses', 'residential', 'bungalow',
   'terrace', 'static_caravan', 'cabin', 'farm']);
@@ -64,7 +65,7 @@ export function styleOf(b) {
   if (t === 'apartments' || t === 'dormitory' || t === 'hotel') return 'apartments';
   if (SHOP.has(t)) return 'shopfront';
   if (CIVIC.has(t)) return 'civic';
-  const lv = b.tagLevels || 0;
+  const lv = b.tagLevels || Math.round((b.tagH || 0) / 3.4);
   if (shopPoi) return lv >= 4 ? 'apartments' : 'shopfront';
   if (b.pois.some((p) => p.c === 'education' || p.c === 'civic' || p.c === 'health')) return 'civic';
   if (b.area < 45) return 'shed';
@@ -79,6 +80,17 @@ export function styleOf(b) {
 
 function layout(b, style, r) {
   let lv = b.tagLevels ? Math.max(1, Math.round(b.tagLevels)) : null;
+  // Many city records have a measured height but no floor count. Keep the
+  // upper stories populated and avoid placing windows above a measured roof.
+  if (b.tagH && ['house', 'civic', 'apartments', 'shopfront'].includes(style)) {
+    const pitch = style === 'civic' ? 3.8 : style === 'shopfront' ? 3.6 : 3.1;
+    const extra = style === 'shopfront' ? 1 : 0;
+    const usable = Math.max(1, b.tagH - 0.4 - extra);
+    lv ??= Math.round(usable / pitch);
+    lv = clamp(lv, 1, Math.max(1, Math.floor(usable / 2.65)));
+    const floorH = usable / lv;
+    return { levels: lv, groundH: floorH + extra, floorH, h: b.tagH };
+  }
   switch (style) {
     case 'house':
       lv ??= r < 0.7 ? 1 : 2;
@@ -106,6 +118,14 @@ function layout(b, style, r) {
 function facadeRect(g, e, t0, t1, y0, y1, off, c) {
   const ax = e.ax + e.dx * t0 + e.nx * off, az = e.az + e.dz * t0 + e.nz * off;
   const bx = e.ax + e.dx * t1 + e.nx * off, bz = e.az + e.dz * t1 + e.nz * off;
+  // Local pane coordinates keep blinds and lit rooms aligned on oblique
+  // streets and hills. Curtain walls repeat a bay instead of stretching it.
+  if (g.panes && t1 > t0 && y1 > y0) {
+    const repeats = Math.max(1, Math.round((t1 - t0) / 2.35));
+    const u0 = ((e.seed || 0) + e.i * 37 + Math.round(t0 * 7)) * 16;
+    const v0 = Math.round(y0 * 8) * 2;
+    g.uvFn = (x, y, z) => [u0 + ((x - ax) * e.dx + (z - az) * e.dz) / (t1 - t0) * repeats, v0 + (y - y0) / (y1 - y0)];
+  }
   g.quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], c, [e.nx, 0, e.nz]);
 }
 
@@ -185,7 +205,11 @@ export async function planBuildings(world, list, { streets = true, rect = null, 
     b.height = b.h;
     b.top = b.base + b.h;
     b.edges = edgesOf(b.outer, rect);
-    for (const e of b.edges) { e.ga = world.elevation(e.ax, e.az) - b.base; e.gb = world.elevation(e.bx, e.bz) - b.base; }
+    for (const e of b.edges) {
+      e.seed = b.id & 1023;
+      e.ga = world.elevation(e.ax, e.az) - b.base;
+      e.gb = world.elevation(e.bx, e.bz) - b.base;
+    }
     b.front = null;
     if (!streets) continue;
     for (const e of b.edges) {
@@ -236,6 +260,34 @@ function lookOf(b, r) {
   return { wallKey, wall, roofKey, roofCol, trim, gable: style === 'church' || r(7) < 0.5 };
 }
 
+// Adapt the shared campus geometry to the same chunk batches as other walls.
+// The atlas UVs are attached to individual corners, including the tapered crown.
+function campusGeometry(mb, b) {
+  const solid = mb.get('architecture'), image = mb.get('campusPhoto');
+  const paint = (p, q, r, color) => solid.tri(...p, ...q, ...r, col(color));
+  const photo = (p, q, r, s, patch, [l, bottom, u, top] = [0, 0, 1, 1]) => {
+    const uv = [atlasUv(patch, l, bottom), atlasUv(patch, u, bottom),
+      atlasUv(patch, u, top), atlasUv(patch, l, top)];
+    const corners = [p, q, r, s];
+    image.uvFn = (x, y, z) => uv[corners.findIndex(v => v[0] === x && v[1] === y && v[2] === z)];
+    image.quad(p, q, r, s, col('#ffffff'));
+  };
+  if (b.landmark === 'Burton Memorial Tower' && !b.clipped && b.edges.length === 4) {
+    burtonTower(b.edges.map(e => [e.ax, e.az]), 0, paint, photo);
+    return true;
+  }
+  if (b.landmark === 'Angell Hall') {
+    for (const e of b.edges) {
+      const a = [e.ax, e.az], end = [e.bx, e.bz];
+      if (!e.seam && isAngellPortico(a, end, b.outer)) {
+        angellPortico(a, end, 0, b.h, paint, photo);
+        e.portico = true;
+      }
+    }
+  }
+  return false;
+}
+
 export async function buildBuildings(list, materials, { lite = false, rect = null, budget = null } = {}) {
   const mb = new MultiBuilder(materials);
   for (const b of list) {
@@ -245,6 +297,7 @@ export async function buildBuildings(list, materials, { lite = false, rect = nul
     const h = b.h, y0 = b.minH || 0;
     mb.setYOffset(b.base || 0);
 
+    if (b.landmark && campusGeometry(mb, b)) continue;
     if (b.style === 'canopy') {
       const g = mb.get('plain');
       g.polygon(b.outer, b.holes, h, col('#9a9893'), 1);
@@ -296,7 +349,7 @@ export async function buildBuildings(list, materials, { lite = false, rect = nul
     }
     facades(mb, b, look, r);
   }
-  return mb.meshes({ cast: !lite, receive: true });
+  return mb.meshes({ cast: !lite, receive: true, budget });
 }
 
 function band(g, e, y0, y1, out, c) {
@@ -324,8 +377,19 @@ function facades(mb, b, look, r) {
   const trim = look.trim;
   const shutters = b.style === 'house' && r(8) < 0.35 ? col(pick(DOOR, r(9))) : null;
   for (const e of b.edges) {
-    if (e.len < 1.6 || e.seam) continue;
+    if (e.len < 1.6 || e.seam || e.portico) continue;
     const isFront = e === b.front;
+    if ((b.style === 'apartments' || b.style === 'civic') && e.len > 3) {
+      // Recessed entries and masonry string courses on street elevations.
+      if (e.street || isFront) {
+        for (let floor = 1; floor < Math.min(120, b.levels); floor++) {
+          const y = floor * b.floorH;
+          if (y > b.h - 0.7) break;
+          facadeRect(plain, e, 0, e.len, y - 0.17, y - 0.09, 0.042, shade(trim, 0.48));
+          facadeRect(plain, e, 0, e.len, y - 0.09, y + 0.035, 0.065, trim);
+        }
+      }
+    }
 
     if (b.style === 'house') {
       const bb = bays(e.len, 3.4);
@@ -388,6 +452,8 @@ function facades(mb, b, look, r) {
           if (f === 0 && i === doorBay) {
             facadeRect(plain, e, t - 1.1, t + 1.1, 0, 2.8, 0.03, trim);
             facadeRect(glass, e, t - 0.95, t + 0.95, 0, 2.6, 0.05, col('#3a4e5e'));
+            facadeRect(plain, e, t - 0.04, t + 0.04, 0, 2.6, 0.075, trim);
+            if (e.len > 3.6) awning(plain, e, t - 1.6, t + 1.6, 2.95, col('#344755'));
             continue;
           }
           const w = civic ? bb.w - 0.5 : Math.min(1.3, bb.w - 0.8);

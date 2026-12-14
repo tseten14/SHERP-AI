@@ -33,11 +33,11 @@ The React app sends `X-CV-Area: ann_arbor` on every API call (`frontend/src/lib/
 
 | Goal | Start here |
 | --- | --- |
-| Scan / paint / point tools | `frontend/src/hooks/useScanTools.ts`, `lib/scanApi.ts`, `lib/paintLaterApi.ts` |
+| Scan and paint tools | `frontend/src/hooks/useScanTools.ts`, `lib/scanApi.ts`, `lib/paintLaterApi.ts` |
 | Full-city grid scan | `backend/pipeline/city_scan.py`, `scripts/scan/scan_city.py`, `POST /api/jobs/scan-grid` |
 | Review queue / keyboard | `frontend/src/hooks/useReviewQueue.ts`, `MapChrome.tsx` |
 | Merge / split / erase | `App.tsx`, `EditFootprintsPanel.tsx`, `review_api.py` detection routes |
-| City grid layers | `useCityLayers.ts`, `StudyLayersPanel.tsx`, `GET /api/city-grid` |
+| City grid layers | `useGridReview.ts`, `StudyLayersPanel.tsx`, `GET /api/city-grid` |
 | Exports / frame rebuild | `LayersExportPanel.tsx`, `export_confirmed.py`, `enumerate_frame.py` |
 | Agent chat | `frontend/src/agent/`, `backend/pipeline/agent/` |
 | SAM 3 performance | `scripts/dev/dev-model.sh`, `backend/model_service/sam3_service.py`, `.env` `SAM3_*` |

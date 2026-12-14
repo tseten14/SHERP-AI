@@ -18,7 +18,7 @@
         },
         {
           "path": "frontend/src/AreaApp.tsx",
-          "purpose": "Chooses the correct area before any child starts loading data; changing areas starts a new workspace."
+          "purpose": "Routes the workspace to the Ann Arbor schema before loading map data."
         },
         {
           "path": "frontend/src/areas.ts",
@@ -51,12 +51,8 @@
           "purpose": "Polls the batch-scanner progress file and updates the map as overnight work finishes."
         },
         {
-          "path": "frontend/src/hooks/useCityLayers.test.ts",
-          "purpose": "Automated tests for useCityLayers.test.ts."
-        },
-        {
-          "path": "frontend/src/hooks/useCityLayers.ts",
-          "purpose": "Loads Ann Arbor city grid, baseline, and QA comparison layers for the map."
+          "path": "frontend/src/hooks/useCityScanProgress.ts",
+          "purpose": "Polls city scan progress and retains the last result during temporary outages."
         },
         {
           "path": "frontend/src/hooks/useGridReview.test.ts",
@@ -80,7 +76,7 @@
         },
         {
           "path": "frontend/src/hooks/useScanTools.ts",
-          "purpose": "Runs Square, Multi, Paint now, Paint later, and Points. Paint now saves confirmed roofs. Paint later stores pins and later saves pending roofs without recoloring the cell."
+          "purpose": "Runs Square and Multi scans for review. Paint now saves confirmed roofs. Paint later queues pins for pending review."
         },
         {
           "path": "frontend/src/hooks/useSharedSync.test.ts",
@@ -104,6 +100,10 @@
       "title": "Browser pages and map shell",
       "description": "Full-page views and map-adjacent UI.",
       "files": [
+        {
+          "path": "frontend/src/components/MapWorkspaceShell.tsx",
+          "purpose": "Arranges the map, tool tabs and collapsible workspace panels."
+        },
         {
           "path": "frontend/src/components/arcgis.css",
           "purpose": "Defines the arcgis layout, colors, typography, and responsive presentation."
@@ -167,6 +167,18 @@
         {
           "path": "frontend/src/components/ReviewActivityPanel.tsx",
           "purpose": "Shows shared reviewer activity with a reviewer filter, live polling, and older pages; distinguishes full building history from latest saved marks."
+        },
+        {
+          "path": "frontend/src/components/sherp/SiteHeader.tsx",
+          "purpose": "Provides the site header and navigation back to the map."
+        },
+        {
+          "path": "frontend/src/components/sherp/Wordmark.tsx",
+          "purpose": "Displays the shared workspace wordmark."
+        },
+        {
+          "path": "frontend/src/layouts/MarketingLayout.tsx",
+          "purpose": "Wraps non-map pages with the site header."
         }
       ]
     },
@@ -311,6 +323,14 @@
           "purpose": "Explains each exported column and generates downloadable field dictionaries."
         },
         {
+          "path": "frontend/src/lib/footprintMetrics.test.ts",
+          "purpose": "Tests spherical measurements and invalid footprint geometry."
+        },
+        {
+          "path": "frontend/src/lib/footprintMetrics.ts",
+          "purpose": "Measures polygon area and perimeter, subtracting courtyard area while counting interior boundaries."
+        },
+        {
           "path": "frontend/src/lib/geo.ts",
           "purpose": "Converts scan distances and map bounds between meters and longitude/latitude."
         },
@@ -392,7 +412,7 @@
         },
         {
           "path": "frontend/src/lib/scanApi.ts",
-          "purpose": "Submits scan squares and requests confirmed results when the map tools ask for them."
+          "purpose": "Submits scan jobs and returns new footprints for review."
         }
       ]
     },
@@ -735,6 +755,10 @@
         {
           "path": "backend/model_service/sam3_service.py",
           "purpose": "SAM 3 model worker module."
+        },
+        {
+          "path": "backend/model_service/test_streetview_entrances.py",
+          "purpose": "Tests the shared SAM 3 worker’s street imagery entrance detection."
         }
       ]
     },
@@ -742,6 +766,10 @@
       "title": "Scripts and operations",
       "description": "Development launchers, database tools, scans, and QA.",
       "files": [
+        {
+          "path": "frontend/qa/mobile-panels.mjs",
+          "purpose": "Checks mobile panel layout against a preview of the built frontend."
+        },
         {
           "path": "scripts/checks/check_history.py",
           "purpose": "Scans git history for forbidden blobs and possible credentials."
@@ -829,6 +857,22 @@
         {
           "path": "frontend/src/index.css",
           "purpose": "Global styles for the review workspace, map overlays, and sidebar."
+        },
+        {
+          "path": "frontend/src/styles/map-shell.css",
+          "purpose": "Sizes the workspace header, tool panel, map and agent."
+        },
+        {
+          "path": "frontend/src/styles/scan-tools.css",
+          "purpose": "Styles scan controls and the footprint editor."
+        },
+        {
+          "path": "frontend/src/styles/sherp-global.css",
+          "purpose": "Applies shared typography and colors across workspace pages."
+        },
+        {
+          "path": "frontend/src/styles/sherp-panels.css",
+          "purpose": "Styles tool, editor and agent panels."
         },
         {
           "path": "frontend/src/test/setup.ts",

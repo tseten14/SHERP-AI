@@ -102,6 +102,7 @@ def checkpoint_path(directory: Path) -> Path:
     return portable if portable.is_file() else directory / "checkpoint.pt"
 
 
+# File signatures are part of the cache key so replacing either file reloads the pair.
 @lru_cache(maxsize=2)
 def read_artifact(directory: Path, signatures: tuple[tuple[int, int, int], ...]) -> AvailableModel:
     checkpoint = checkpoint_path(directory)

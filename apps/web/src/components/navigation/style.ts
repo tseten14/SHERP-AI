@@ -1,16 +1,17 @@
 import type {
   ExpressionSpecification,
   FilterSpecification,
-  Map as CityMap,
   StyleSpecification,
 } from "maplibre-gl";
 import { cityBounds, citySource, objectLayers } from "./city-objects";
 // Explore uses the local inventory in its extent. Navigate uses one continuous
 // building source as its camera approaches and crosses tile boundaries.
 export const outsideLocalBuildings: FilterSpecification = [
-  "!",
+  // Polygon intersections have zero distance. "within" cannot filter
+  // building polygons and would retain a second set of overlapping walls.
+  ">",
   [
-    "within",
+    "distance",
     {
       type: "Polygon",
       coordinates: [
@@ -24,6 +25,7 @@ export const outsideLocalBuildings: FilterSpecification = [
       ],
     },
   ],
+  0,
 ];
 const palettes = {
   streets: {
@@ -36,17 +38,6 @@ const palettes = {
     building: "#b9b8ac",
     label: "#243632",
     halo: "#fffdf3",
-  },
-  dark: {
-    ground: "#202d2d",
-    park: "#324e42",
-    water: "#345e6b",
-    road: "#83918e",
-    arterial: "#b78f58",
-    minor: "#617372",
-    building: "#536362",
-    label: "#f5f4ea",
-    halo: "#233430",
   },
 } as const;
 
@@ -78,39 +69,6 @@ function widthAtZoom(
     path,
     street,
   ];
-}
-
-export function applyBasemap(map: CityMap, style: string) {
-  const p = style === "Dark" ? palettes.dark : palettes.streets;
-  const satellite = style === "Satellite";
-  map.setPaintProperty("paper", "background-color", p.ground);
-  map.setPaintProperty("landcover", "fill-color", p.park);
-  map.setPaintProperty("landuse", "fill-opacity", satellite ? 0.25 : 0.9);
-  map.setPaintProperty("park", "fill-color", p.park);
-  map.setPaintProperty("water", "fill-color", p.water);
-  map.setPaintProperty("waterway", "line-color", p.water);
-  map.setPaintProperty("road-case", "line-color", style === "Dark" ? "#1a2424" : "#d5d3c8");
-  map.setPaintProperty("roads", "line-color", roadColor(p));
-  map.setPaintProperty("roads", "line-opacity", satellite ? 0.45 : 1);
-  map.setPaintProperty("building-footprints", "fill-color", p.building);
-  map.setPaintProperty("buildings", "fill-extrusion-color", p.building);
-    for (const id of ["names", "places", "landmarks"]) {
-      map.setPaintProperty(
-        id,
-        "text-color",
-        satellite ? palettes.dark.label : p.label,
-      );
-      map.setPaintProperty(
-        id,
-        "text-halo-color",
-        satellite ? palettes.dark.halo : p.halo,
-      );
-    }
-  map.setLayoutProperty(
-    "satellite",
-    "visibility",
-    satellite ? "visible" : "none",
-  );
 }
 
 export function cityStyle(): StyleSpecification {

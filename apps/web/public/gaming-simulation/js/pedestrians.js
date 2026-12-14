@@ -5,6 +5,8 @@ import { Character } from './character.js';
 import { personSpec } from './people.js';
 import { clamp, angleDelta, rng, damp } from './util.js';
 
+const looks = ['man', 'woman', 'harper', 'jordan'];
+
 export class Pedestrians {
   constructor(scene, mobile = false) {
     this.scene = scene;
@@ -23,6 +25,24 @@ export class Pedestrians {
     this.spawnT = 0;
     this.scanT = 0;
     this.routes = [];
+  }
+
+  _create() {
+    const spec = personSpec(48292 + this.pool.length * 7919);
+    spec.look = looks[this.pool.length % looks.length];
+    const char = new Character(spec.look, { ...spec, low: true, shadows: false });
+    char.root.visible = false;
+    this.scene.add(char.root);
+    const person = { char, spec, active: false };
+    this.pool.push(person);
+    return person;
+  }
+
+  // Compile each type of rig with the rest of the street, before the first
+  // pedestrian of that type enters view. Spawning still follows the same seed.
+  prepare() {
+    while (this.pool.length < Math.min(looks.length, this.capacity)) this._create();
+    return Promise.all(this.pool.map(p => p.char.ready));
   }
 
   get stats() {
@@ -71,14 +91,7 @@ export class Pedestrians {
       let p = this.pool.find(p => !p.active);
       if (!p) {
         if (this.pool.length >= this.capacity) return;
-        const spec = personSpec(48292 + this.pool.length * 7919);
-        // Give the small population a balanced set of silhouettes before repeating a base.
-        spec.look = ['man', 'woman', 'harper', 'jordan'][this.pool.length % 4];
-        const char = new Character(spec.look, { ...spec, low: true, shadows: false });
-        this.scene.add(char.root);
-        // Background people do not need their own shadow-map draws.
-        char.ready.then(() => char.root.traverse(o => { if (o.isMesh) o.castShadow = false; }));
-        p = { char, spec }; this.pool.push(p);
+        p = this._create();
       }
       Object.assign(p, { active: true, a, b, x, z, y: world.groundAt(x, z), dir: R() < 0.5 ? 1 : -1,
         wait: R() * 2, speed: 0, walk: p.spec.pace, blocked: 0, animDT: 0, alarm: 0, onScreen: false,

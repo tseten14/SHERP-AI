@@ -21,6 +21,7 @@ import { milesHere, speedLimit, MPH_PER_MS, KMH_PER_MS } from './limits.js';
 import { FarView } from './farview.js';
 import { takeParkedCar } from './props.js';
 import { placePhotos } from './photos.js';
+import { skyControls } from './sky-controls.js';
 import { Globe, searchPlaces, placeName, WALK_ZOOM } from './globe.js';
 import { Navigator } from './navigate.js';
 import { RoadSigns } from './roadsigns.js';
@@ -57,7 +58,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOBILE ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 const quality = new RenderQuality(renderer, MOBILE);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 $('world').appendChild(renderer.domElement);
@@ -133,9 +134,17 @@ nav.onChange = (line) => { if (globe) globe.setRoute(line); };
 function setMode(m) {
   rearHeld = false;
   mode = m;
+  if (m === 'street') {
+    last = performance.now();
+    frames = fpsT = 0;
+    quality.resetTiming();
+  }
   document.body.dataset.mode = m;
   if (m !== 'globe') cancelSearch('search');
-  if (m !== 'street') { cancelSearch('address'); if (labels) labels.hideAll(); setOverlay(false); touch.reset(); closePhotos(); $('address').classList.add('hidden'); }
+  if (m !== 'street') playing = false;
+  keys.clear();
+  dragging = false;
+  if (m !== 'street') { $('sky-panel').hidePopover?.(); cancelSearch('address'); if (labels) labels.hideAll(); setOverlay(false); touch.reset(); closePhotos(); $('address').classList.add('hidden'); }
 }
 
 function getGlobe() {
@@ -196,8 +205,15 @@ function findSpawn(w, bearingDeg) {
 }
 
 async function enterStreet(lat, lon, bearing = 0) {
+  // A second destination can replace the shared scene during any await.
+  // Only the latest visit may spawn a player or dismiss the loading screen.
   const token = ++session;
   setMode('loading');
+  window.game.ready = false;
+  delete document.documentElement.dataset.ready;
+  $('local-start').classList.add('hidden');
+  $('davis-start').classList.add('hidden');
+  $('retry-scene').classList.add('hidden');
   if (globe) globe.hide();
   $('loading-text').textContent = 'Building the neighborhood…';
   $('loading-bar').style.width = '0%';
@@ -206,13 +222,16 @@ async function enterStreet(lat, lon, bearing = 0) {
   if (roadSigns) roadSigns.clear();
   minimap.clear();
   clearVehicles();
+  player = null;
+  droneRig.visible = false;
   drivingFX.clear();
   pedestrians.clear();
   sound.reset();
   character.root.visible = false;
 
   frame = new Frame(lat, lon);
-  atmo.setPlace(lat, lon);
+  const nearby = destinations.find(([, , y, x]) => Math.abs(y - lat) < 0.2 && Math.abs(x - lon) < 0.2);
+  atmo.setPlace(lat, lon, nearby?.[5]);
   milesThere = milesHere(lat, lon);
   const terrain = new Terrain(frame);
   world = new World(frame, terrain);
@@ -235,12 +254,27 @@ async function enterStreet(lat, lon, bearing = 0) {
   roadSigns = new RoadSigns(scene, world);
   chunks = new ChunkManager({ frame, world, scene, labels, minimap, materials, terrain, signs: roadSigns });
   try {
+    const people = pedestrians.prepare();
+    // The campus atlas is shared by Angell Hall and Burton Tower. Start it
+    // during loading even when the first camera faces away from campus.
+    const nearCampus = Math.hypot(...frame.toLocal(42.278, -83.739)) < 2200;
+    const atlas = nearCampus ? materials.campusPhoto.map : null;
     // Parked cars use the car models, so give them a moment to load first.
     await Promise.race([carsReady, new Promise((r) => setTimeout(r, 5000))]);
-    await chunks.warmup(0, 0, (p) => { $('loading-bar').style.width = `${Math.round(p * 100)}%`; });
+    if (token !== session) return false;
+    await chunks.warmup(0, 0, (p) => { $('loading-bar').style.width = `${Math.round(p * 90)}%`; });
+    if (token !== session) return false;
+    $('loading-text').textContent = 'Preparing the first view…';
+    // Don't hold the scene for slow character downloads. Rigs have a fallback.
+    await Promise.race([Promise.all([people, character.ready]), new Promise(r => setTimeout(r, 500))]);
+    if (token !== session) return false;
+    if (atlas?.image) renderer.initTexture(atlas);
+    await renderer.compileAsync(scene, camera);
   } catch (e) {
     if (token !== session) return false;
-    console.error(e);
+    console.warn(e);
+    $('local-start').classList.toggle('hidden', lat === destinations[0][2] && lon === destinations[0][3]);
+    $('davis-start').classList.toggle('hidden', lat === destinations[1][2] && lon === destinations[1][3]);
     $('loading-text').textContent = 'Unable to load the nearby streets. Check your connection and try again.';
     $('retry-scene').classList.remove('hidden');
     return false;
@@ -254,13 +288,20 @@ async function enterStreet(lat, lon, bearing = 0) {
   character.root.visible = true;
   nav.reframe(frame, spawn.x, spawn.z);
   placeName(lat, lon).then((n) => { if (token === session) world.placeName = n; }).catch(() => {});
+  // Upload geometry, textures and shadow maps while the loading screen is
+  // still up. The cost of that draw must not advance the player's clock.
+  setTravel('foot');
+  player.update(0, { fwd: 0, right: 0, lookX: 0, lookY: 0, zoom: 0 });
+  atmo.follow(player.pos);
+  atmo.sky.position.copy(camera.position);
+  renderer.render(scene, camera);
+  $('loading-bar').style.width = '100%';
   setMode('street');
   if (!profile.saved && !TEST && !REALWORLD) openProfile();
   else if (REALWORLD || TEST) { playing = true; setOverlay(false); mp.setOnline(wantOnline()); }
   else { startOrPause(); mp.setOnline(wantOnline()); }
   window.game.ready = true;
   document.documentElement.dataset.ready = 'true';
-  setTravel('foot');
   if (window.parent !== window) {
     window.parent.postMessage({ type: 'sherp-street', ready: true }, '*');
   }
@@ -278,7 +319,7 @@ function openGlobe(kind) {
   if (player && frame) {
     const [lat, lon] = frame.toLatLon(player.pos.x, player.pos.z);
     const bearing = (-player.camYaw * 180) / Math.PI;
-    if (kind === 'globe') {
+    if (kind === 'globe' && !g.offline) {
       g.jumpTo({ lat, lon, zoom: 17, bearing, pitch: 55 });
       g.flyTo({ lat, lon, zoom: 2.2, bearing: 0, pitch: 0, duration: 3500 });
     } else {
@@ -414,7 +455,7 @@ for (const kind of ['address', 'search']) {
 // ---------- input ----------
 const keys = new Set();
 let mouseDX = 0, mouseDY = 0, zoomAcc = 0, jumpQueued = false;
-let locked = false, dragLook = false, dragging = false, playing = false;
+let locked = false, dragLook = !REALWORLD, dragging = false, playing = false;
 let shiftUp = 0, sprintKey = false;  // press Shift again right after letting go (and hold) to sprint
 
 function setOverlay(show) { $('intro').classList.toggle('hidden', !show); }
@@ -449,6 +490,7 @@ $('to-globe').addEventListener('click', () => openGlobe('globe'));
 const actions = {};
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || (e.target instanceof HTMLButtonElement && e.code === 'Space')) return;
+  if ($('sky-panel').matches(':popover-open')) return;
   if (aboutOpen()) { if (e.code === 'Escape') closeAbout(); return; }
   if (profileOpen()) { if (e.code === 'Escape' || e.code === 'Enter') closeProfile(); return; }
   if (mode === 'globe') {
@@ -601,7 +643,8 @@ function closeProfile() {
 // ---------- cars and bikes ----------
 const carsReady = loadCars();
 const vehicles = new Set();   // vehicles in this world: summoned ones and parked cars someone took
-let myCar = null, myBike = null, myTruck = null, droneRig = null;
+let myCar = null, myBike = null, myTruck = null;
+const droneRig = makeDrone(scene);
 
 // Sound needs a user gesture before the browser will play it.
 const audio = new AudioGate();
@@ -677,7 +720,7 @@ function setTravel(next) {
     if (player.vehicle && (next === 'truck' ? player.vehicle.type !== 'van' : player.vehicle.kind !== 'car' || player.vehicle.type === 'van')) player.exit();
     if (travel === 'drone') {
       player.char.root.visible = true;
-      if (droneRig) droneRig.visible = false;
+      droneRig.visible = false;
     }
     if (!player.vehicle) summon(next === 'truck' ? 'truck' : 'car');
     const ride = next === 'truck' ? myTruck : myCar;
@@ -688,24 +731,21 @@ function setTravel(next) {
   if (next === 'foot') {
     if (player.vehicle) player.exit();
     player.char.root.visible = true;
-    if (droneRig) droneRig.visible = false;
-    markTravel('foot');
+    droneRig.visible = false;
+    player.camPitch = 0.16;
+    markTravel(next);
     return;
   }
   if (next === 'drone') {
     if (player.vehicle) player.exit();
     player.char.root.visible = false;
-    if (!droneRig) droneRig = makeDrone(scene);
     droneRig.visible = true;
     droneRig.position.set(player.pos.x, player.pos.y, player.pos.z);
     droneRig.rotation.y = player.camYaw;
     const ground = world.groundAt(player.pos.x, player.pos.z);
     if (player.pos.y < ground + 8) player.pos.y = ground + 24;
     markTravel('drone');
-    return;
   }
-  if (next === 'overview') { openGlobe('globe'); return; }
-  if (next === 'navigate') openGlobe('map');
 }
 
 function flyDrone(dt, input) {
@@ -722,11 +762,8 @@ function flyDrone(dt, input) {
   const floor = world.groundAt(player.pos.x, player.pos.z) + 1.5;
   if (player.pos.y < floor) player.pos.y = floor;
   player.char.root.visible = false;
-  if (droneRig) {
-    droneRig.visible = true;
-    droneRig.position.set(player.pos.x, player.pos.y, player.pos.z);
-    droneRig.rotation.y = yaw;
-  }
+  droneRig.position.set(player.pos.x, player.pos.y, player.pos.z);
+  droneRig.rotation.y = yaw;
   const back = 7;
   camera.position.set(
     player.pos.x + Math.sin(yaw) * back,
@@ -796,7 +833,7 @@ function carFlash(v) {
   flash(`${m.label}, top speed ${Math.round(m.maxFwd * 3.6)} km/h · ${touch.enabled ? 'Car again for another model' : 'V again for another model'}`);
 }
 let carsLoadedFlag = false;
-carsReady.then(() => { carsLoadedFlag = true; });
+carsReady.then(cars => { carsLoadedFlag = cars.size > 0; });
 const carsReadyNow = () => carsLoadedFlag;
 
 // The vehicle the player could get into right now: one of ours, or a parked car.
@@ -914,7 +951,7 @@ $('btn-rear').addEventListener('pointerdown', e => { e.preventDefault(); rearHel
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('btn-rear').addEventListener(ev, () => { rearHeld = false; });
 
 function startOrPause() {
-  if (TEST || touch.enabled) playing = true; else setOverlay(true);
+  if (TEST || touch.enabled || dragLook) startPlaying(); else setOverlay(true);
 }
 $('profile-name').maxLength = NAME_MAX;
 $('profile-name').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); closeProfile(); } });
@@ -941,6 +978,14 @@ actions.KeyM = () => openGlobe('map');
 actions.KeyP = openAddress;
 actions.KeyI = openAbout;
 actions.KeyO = () => setVisible(!mp.wanted);
+actions.Escape = () => {
+  if (dragLook && !touch.enabled) {
+    playing = !playing;
+    setOverlay(!playing);
+    keys.clear();
+    dragging = false;
+  }
+};
 actions.KeyV = () => summon('car');
 actions.KeyB = () => summon('bike');
 actions.KeyF = useVehicle;
@@ -956,12 +1001,18 @@ syncQualityButtons();
 function setTimeMode(m) { atmo.setTimeMode(m); syncAtmoButtons(); flash(`Time: ${m === 'live' ? 'live (local time there)' : m}`); }
 function setWeatherMode(m) { atmo.setWeatherMode(m); syncAtmoButtons(); flash(`Weather: ${m === 'live' ? 'live (real weather there)' : m}`); }
 function syncAtmoButtons() {
+  selectSetting('sky-presets', atmo.timeMode);
+  selectSetting('sky-weather', atmo.weatherMode);
   selectSetting('time-mode', atmo.timeMode);
   selectSetting('weather-mode', atmo.weatherMode);
 }
 for (const b of document.querySelectorAll('#time-mode button')) b.addEventListener('click', () => setTimeMode(b.dataset.v));
 for (const b of document.querySelectorAll('#weather-mode button')) b.addEventListener('click', () => setWeatherMode(b.dataset.v));
 syncAtmoButtons();
+const updateSkyPanel = skyControls(atmo, {
+  setTimeMode, setWeatherMode, syncAtmoButtons,
+  clearInput() { keys.clear(); touch.reset(); dragging = false; jumpQueued = false; },
+});
 actions.KeyT = () => setTimeMode(TIME_MODES[(TIME_MODES.indexOf(atmo.timeMode) + 1) % TIME_MODES.length]);
 actions.KeyY = () => setWeatherMode(WEATHER_MODES[(WEATHER_MODES.indexOf(atmo.weatherMode) + 1) % WEATHER_MODES.length]);
 
@@ -1025,7 +1076,7 @@ async function beginSimulation(data) {
       if (stayed === false) return;
     }
     if (job !== routeSerial || !player || !frame) return;
-    if (droneRig) droneRig.visible = false;
+    droneRig.visible = false;
     if (player.vehicle) player.exit();
     summon(data.truck ? 'truck' : 'car');
     const ride = data.truck ? myTruck : myCar;
@@ -1120,6 +1171,12 @@ function showRouteLine(pts) {
 let last = performance.now(), hudT = 0, miniT = 0, frames = 0, fpsT = 0, hashT = 0, farT = 0, lightT = 0;
 let cardId = null, lastStreet = '', lastHint = '';
 function loop(now) {
+  // A callback queued during loading can have a timestamp older than the
+  // first draw. Ignore it rather than charging that time to the next frame.
+  if (now < last) {
+    if (activePane) animationFrame = requestAnimationFrame(loop);
+    return;
+  }
   const elapsed = (now - last) / 1000;
   const dt = Math.min(0.05, elapsed);
   last = now;
@@ -1179,7 +1236,8 @@ function loop(now) {
     else chunks.update(p.x, p.z);
     atmo.follow(p);
     atmo.sky.position.copy(camera.position);
-    atmo.update(dt, { camera, world, player, traffic, time: now / 1000 });
+    atmo.update(dt, { camera, world, player, traffic, time: now / 1000,
+      clockDelta: playing && !document.hidden ? Math.min(1, elapsed) : 0 });
     updateTrees(now / 1000, atmo.weatherMode === 'live' ? (atmo.live?.windSpeed ?? 10.8) / 3.6 : 3, atmo.live?.windDir ?? 240);
     updateTreeDetail(now / 1000, chunks.chunks, p, MOBILE);
     // Keep the background ground just below the lowest nearby terrain, so on a hilltop it doesn't
@@ -1235,7 +1293,9 @@ function loop(now) {
           fraction: driveSim.fraction || 0,
           arrived: !driveSim.playing && driveSim.fraction >= 1,
         }, '*');
-      if ($('conditions').textContent !== atmo.label) $('conditions').textContent = atmo.label;
+      const conditions = atmo.label;
+      if ($('conditions-text').textContent !== conditions) $('conditions-text').textContent = conditions;
+      updateSkyPanel();
       const near = labels.nearest(p.x, p.z, 9);
       const changed = near && near.id !== cardId;
       if (changed) {
@@ -1288,7 +1348,9 @@ window.addEventListener('message', event => {
     touch.reset();
     sound.quiet();
   } else {
+    // Time in another workspace must not count as a slow frame or move the player.
     last = performance.now();
+    quality.resetTiming();
     animationFrame = requestAnimationFrame(loop);
     globe?.map.resize();
   }
@@ -1365,8 +1427,8 @@ if (REALWORLD) {
       playing = true;
       return;
     }
-    if (data.type !== 'sherp-travel') return;
-    if (mode === 'globe' && (data.travel === 'car' || data.travel === 'truck' || data.travel === 'foot' || data.travel === 'drone')) backToStreet();
+    if (data.type !== 'sherp-travel' || !['car', 'truck', 'foot', 'drone'].includes(data.travel)) return;
+    if (mode === 'globe') backToStreet();
     setTravel(data.travel);
   });
 }
@@ -1374,12 +1436,37 @@ if (!EMBED) $('rw-modes').addEventListener('click', (event) => {
   const next = event.target.closest('button')?.dataset.travel;
   if (next) setTravel(next);
 });
+const destinations = [
+  ['Ann Arbor', 'East Liberty Street', 42.279, -83.74133, 90, 'America/Detroit'],
+  ['Davis', 'Central Park', 38.54428, -121.7438, 0, 'America/Los_Angeles'],
+  ['New York', 'Bryant Park', 40.7536, -73.9839, 25, 'America/New_York'],
+  ['Paris', 'Île de la Cité', 48.8541, 2.3488, 120, 'Europe/Paris'],
+  ['Tokyo', 'Shibuya Crossing', 35.65945, 139.70052, 310, 'Asia/Tokyo'],
+];
+function visit([, , lat, lon, bearing]) {
+  if (nav.active) nav.stop();
+  enterStreet(lat, lon, bearing);
+}
+$('landings').open = !matchMedia('(max-width: 650px), (max-height: 565px)').matches;
+for (const destination of destinations) {
+  const [city, landmark] = destination;
+  const button = document.createElement('button');
+  button.type = 'button';
+  const name = document.createElement('strong'), area = document.createElement('span');
+  name.textContent = city;
+  area.textContent = landmark;
+  button.append(name, area);
+  button.addEventListener('click', () => visit(destination));
+  $('destinations').append(button);
+}
+$('local-start').addEventListener('click', () => visit(destinations[0]));
+$('davis-start').addEventListener('click', () => visit(destinations[1]));
 const at = parseAt(params.get('at')) || parseAt(location.hash.slice(1));
 if (params.has('globe')) {
   const g = getGlobe();
   setMode('globe');
   g.show();
-  g.ready.then(() => { window.game.ready = true; });
+  g.ready.then(() => { if (mode === 'globe') window.game.ready = true; });
 } else if (at || TEST) {
   const s = at || START;
   enterStreet(s.lat, s.lon, s.bearing);
@@ -1393,6 +1480,7 @@ if (params.has('globe')) {
   let wandered = false;
   g.on('movestart', (e) => { if (e.originalEvent) wandered = true; });
   $('search').addEventListener('submit', () => { wandered = true; });
+  $('landings').addEventListener('click', () => { wandered = true; });
   $('explore-center').addEventListener('click', () => { wandered = true; });
   myLocation().then((pos) => {
     if (wandered || mode !== 'globe' || player) return;

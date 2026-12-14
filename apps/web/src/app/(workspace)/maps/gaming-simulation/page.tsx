@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/site";
 export const metadata = pageMetadata(
   "/maps/gaming-simulation",
   "World Simulation",
-  "Walk and drive a planet-scale street world inside the SherpAI workspace.",
+  "Explore streets on foot, by car or from a drone.",
 );
 
 export default function GamingSimulationPage() {

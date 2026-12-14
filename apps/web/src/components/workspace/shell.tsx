@@ -2,9 +2,9 @@
 
 import { Component, type ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
-import Navigation from "@/app/map/client";
-import Simulation from "@/app/maps/realworld-simulation/client";
-import GamingSimulation from "@/app/maps/gaming-simulation/client";
+import Navigation from "@/app/(workspace)/map/client";
+import Simulation from "@/app/(workspace)/maps/realworld-simulation/client";
+import GamingSimulation from "@/app/(workspace)/maps/gaming-simulation/client";
 import type { WorkspaceCompanion } from "@/lib/companion-apps";
 import { mappingTools } from "@/lib/mapping-tools";
 import { estatePath } from "@/features/real-estate/model";
@@ -12,7 +12,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ThemeToggle } from "../theme-toggle";
 import { StudioIcon } from "../studio-icon";
-import { WorkspaceSwitcher } from "../workspace-switcher";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 import { CompanionPane } from "./companion-pane";
 import {
   WorkspaceGeography,
@@ -74,6 +74,7 @@ export function WorkspaceShell({
     mappingTool ?? companions.find((item) => item.href === activePath);
   const simulator = "/maps/realworld-simulation";
   const gaming = "/maps/gaming-simulation";
+  // Keep visited map and companion panes mounted. Mapping tools render through route children.
   const [visited, setVisited] = useState<string[]>(
     mappingTool ? [] : [activePath],
   );

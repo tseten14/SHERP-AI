@@ -93,6 +93,7 @@ class IngestionRequest(BaseModel):
     source_crs: str | None = Field(default=None, max_length=80)
     captured_at: AwareDatetime | None = None
     provenance: Provenance
+    clean_csv: bool = False
     repair_invalid: bool = False
     expected_version_id: MAP_ID | None = None
     coverage: tuple[float, float, float, float] | None = None
@@ -100,6 +101,8 @@ class IngestionRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_purpose(self):
+        if self.clean_csv and self.format != "csv":
+            raise ValueError("CSV cleanup requires a CSV source.")
         if not self.provenance.source.strip():
             raise ValueError("Provide a source name.")
         if self.purpose == "map":
@@ -166,7 +169,9 @@ class Processed:
                     "code": code,
                     "message": message,
                     "correction": {
-                        "duplicate_feature": "Keep one copy per ID.",
+                        "duplicate_feature": "The first matching row was kept.",
+                        "csv_normalized": "Check the cleaned values in the output.",
+                        "spark_unavailable": "Retry when the processing service is ready.",
                         "conflicting_feature_id": "Assign distinct IDs or reconcile the records.",
                         "coverage_mismatch": "Check the CRS and declared survey bounds.",
                         "incomplete_provenance": "Add the provider URL and license if known.",
@@ -240,6 +245,8 @@ def ensure_json_values(document):
 def ingestion_fingerprint(request):
     raw_hash = hashlib.sha256(request.content.encode("utf-8")).hexdigest()
     metadata = request.model_dump(mode="json", exclude={"content"})
+    if not request.clean_csv:
+        del metadata["clean_csv"]  # preserve existing reviews and receipts
     for name in ("attribution", "description", "source_date"):
         if metadata[name] is None:
             del metadata[name]  # keep historical v1 fingerprints stable
@@ -489,7 +496,7 @@ def _source_id(row, source_format):
     return None
 
 
-def _draft(row, source_format):
+def _draft(row, source_format, clean_csv):
     if source_format == "csv":
         fields, (x_field, y_field) = row
         if None in fields or any(value is None for value in fields.values()):
@@ -497,6 +504,14 @@ def _draft(row, source_format):
                 "invalid_csv_row",
                 "The CSV record does not match the header column count.",
             )
+        changed = []
+        if clean_csv:
+            # Keep IDs as text, including leading zeros. Only feature types
+            # have a lowercase contract. Preserve internal spaces in names.
+            cleaned = {key: value.strip() for key, value in fields.items()}
+            cleaned["feature_type"] = cleaned["feature_type"].lower()
+            changed = [key for key in fields if fields[key] != cleaned[key]]
+            fields = cleaned
         try:
             coordinates = [float(fields[x_field]), float(fields[y_field])]
         except ValueError as error:
@@ -507,6 +522,7 @@ def _draft(row, source_format):
             fields["feature_type"],
             {"type": "Point", "coordinates": coordinates},
             {key: value for key, value in fields.items() if key not in CSV_FIELDS},
+            changed,
         )
     if not isinstance(row, dict) or row.get("type") != "Feature":
         raise InputError("invalid_feature", "Each record must be a GeoJSON Feature.")
@@ -523,6 +539,7 @@ def _draft(row, source_format):
             for key, value in properties.items()
             if key not in {"id", "feature_type"}
         },
+        [],
     )
 
 
@@ -542,7 +559,9 @@ def _canonical(feature):
     )
 
 
-def _validate_partition(buckets, source_format, source_crs, repair, coverage):
+def _validate_partition(
+    buckets, source_format, source_crs, repair, coverage, clean_csv
+):
     projector = (
         Transformer.from_crs(source_crs, CRS84, always_xy=True)
         if source_crs != CRS84
@@ -553,7 +572,9 @@ def _validate_partition(buckets, source_format, source_crs, repair, coverage):
         remaining = [MAX_POSITIONS]
         bbox = None
         try:
-            feature_type, document, properties = _draft(row, source_format)
+            feature_type, document, properties, changed = _draft(
+                row, source_format, clean_csv
+            )
             if feature_id is None:
                 raise InputError(
                     "missing_feature_id",
@@ -594,6 +615,11 @@ def _validate_partition(buckets, source_format, source_crs, repair, coverage):
                 if repaired
                 else None
             )
+            if changed:
+                issue = (
+                    "csv_normalized",
+                    "Cleaned " + ", ".join(changed)[:200] + ".",
+                )
             # Only serialize for a repeat. Comparing typed objects directly would
             # treat JSON true and 1 as the same attribute.
             if feature_id in first:
@@ -676,7 +702,9 @@ def _run_pipeline(context, rows, validator, processed, partitions, source_format
         elif row.feature:
             processed.features.append(row.feature)
             processed.source_rows.append(row.number)
-            processed.repaired_count += int(code == "geometry_repaired")
+            processed.repaired_count += int(
+                code in {"geometry_repaired", "csv_normalized"}
+            )
             geometry_counts[row.feature.geometry.type] += 1
             types[row.feature.feature_type] += 1
             west, south, east, north = row.bounds
@@ -697,7 +725,7 @@ def _run_pipeline(context, rows, validator, processed, partitions, source_format
                 row=row.number,
                 feature_id=row.feature_id,
                 severity="warning"
-                if code in {"duplicate_feature", "geometry_repaired"}
+                if code in {"duplicate_feature", "geometry_repaired", "csv_normalized"}
                 else "error",
             )
     processed.metrics.update(
@@ -717,9 +745,25 @@ def _run_pipeline(context, rows, validator, processed, partitions, source_format
     )
 
 
+def check_worker():
+    """Check the Python worker and driver together without writing any data."""
+    probe = IngestionRequest(
+        dataset_id="health",
+        purpose="observation",
+        format="csv",
+        clean_csv=True,
+        content="id,feature_type,longitude,latitude\n001, POINT ,0,0",
+        provenance=Provenance(source="Readiness check"),
+    )
+    batch = process(probe, partitions=1)
+    if len(batch.features) != 1 or batch.features[0].feature_type != "point":
+        raise spark.SparkUnavailable("The PySpark worker failed its processing check.")
+    return batch.metrics["spark_version"]
+
+
 def process(request, *, partitions=None, report_unavailable=False):
     started = perf_counter()
-    processed = Processed(metrics={"rules": "3"})
+    processed = Processed(metrics={"rules": "4" if request.clean_csv else "3"})
     try:
         return _process(request, processed, started, partitions)
     except spark.SparkUnavailable:
@@ -728,9 +772,7 @@ def process(request, *, partitions=None, report_unavailable=False):
         processed.features.clear()
         processed.source_rows.clear()
         processed.duplicate_count = processed.repaired_count = 0
-        processed.issue(
-            "spark_unavailable", "Spark unavailable. Retry validation after recovery."
-        )
+        processed.issue("spark_unavailable", "PySpark could not check this batch.")
         return processed
     finally:
         processed.metrics["duration_ms"] = round((perf_counter() - started) * 1000)
@@ -770,6 +812,7 @@ def _process(request, processed, started, partitions):
         source_crs=source_crs,
         repair=request.repair_invalid,
         coverage=request.coverage,
+        clean_csv=request.clean_csv,
     )
     processed.metrics["parse_ms"] = round((perf_counter() - started) * 1000)
     spark.run(

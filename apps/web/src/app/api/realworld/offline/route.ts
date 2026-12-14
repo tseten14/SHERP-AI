@@ -41,6 +41,7 @@ async function prepare() {
       one === "-1" ? -1 : /^(yes|true|1)$/.test(one) ? 1 : 0,
       f.geometry.coordinates as Street[2],
     ];
+    // Keep way IDs only where the offline router needs them to enforce turn restrictions.
     if (f.properties.id && turnWays.has(f.properties.id))
       street.push(f.properties.id);
     streets.push(street);

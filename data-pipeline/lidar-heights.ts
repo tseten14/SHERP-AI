@@ -81,6 +81,7 @@ export function roofHeight(roof: number[], ground: number[]) {
   if (roof.length < 8 || ground.length < 8) return;
   roof.sort((a, b) => a - b);
   ground.sort((a, b) => a - b);
+  // Subtract local ground to remove terrain elevation. Reject broad returns below.
   const height = percentile(roof, 0.5) - percentile(ground, 0.5);
   const roofSpread = percentile(roof, 0.9) - percentile(roof, 0.1);
   const groundSpread = percentile(ground, 0.9) - percentile(ground, 0.1);

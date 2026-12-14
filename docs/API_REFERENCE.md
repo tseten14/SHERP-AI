@@ -12,12 +12,14 @@ The studio uses same-origin HTTP. Workspace API calls require the opaque `sherpa
 | `GET /api/workspace/{tool}`           | Registered companion ID.                                                                                                                                                | `{ready, href, mounted, localWorkspace}`. An unknown ID returns 404. A failed local readiness probe yields `ready: false`.                                                                                                           |
 | `GET /api/map/city`                   | No parameter for catalog. Optional `q` for a 2–80 character search or `bbox` for bounded road attributes.                                                               | Catalog with source provenance, or `{features, truncated?}`. Invalid bounds or query return 400. Missing inventory returns 503.                                                                                                      |
 | `GET /api/map/city/tiles/{z}/{x}/{y}` | Integer tile coordinates at supported zooms.                                                                                                                            | Mapbox vector tile bytes from PostGIS or MBTiles. Invalid coordinates fail validation.                                                                                                                                               |
-| `GET /api/map/route`                  | `from`, `to`, optional `mode=auto&#124;bicycle&#124;pedestrian` and `vehicle=car&#124;truck` for driving.                                                               | `{routes, vehicle?}` with indexed shapes, offsets, duration and maneuvers. 400 for invalid inputs, 422 for an unavailable truck route and 503 for unusable upstream results. The route calculation has a 14-second request deadline. |
+| `GET /api/map/route` | `from` and `to` as `lon,lat`. Optional `mode` is `auto` (default), `bicycle` or `pedestrian`. Driving accepts `vehicle=car` or `vehicle=truck` and an optional `avoid=lon,lat`. | `{routes, vehicle?}` with indexed shapes, offsets, duration and maneuvers. Invalid input returns 400. Disconnected truck, walking or cycling endpoints can return 422. Unusable upstream results return 503. |
 | `GET /api/map/city/cv`                | None.                                                                                                                                                                   | `{enabled}` describes the optional imagery verification configuration.                                                                                                                                                               |
 | `POST /api/map/city/cv`               | JSON `{at: [longitude, latitude], heading}`. Body limit 1,000 bytes.                                                                                                    | Imagery provenance and matched results when configured. 400 for invalid inputs, 403 for origin, 413 for size, 415 for content type and 503 when unavailable.                                                                         |
 | `POST /api/map/city/runs`             | JSON `{id, distance, seconds, stops, events}`. Each event has `id`, `classification`, `time`, `distance` and `side`. Body limit 650,000 bytes and maximum 5,000 events. | 204 on save or when recording is disabled. Invalid fields or request envelopes fail validation. A retry with the same run ID preserves the first insert.                                                                             |
 
-For example, a request to `/api/map/route?from=-83.7447,42.2749&to=-83.7397,42.2756&mode=auto&vehicle=car` returns a `routes` array when the upstream can route the two endpoints. Treat the service as an online dependency.
+A walking or cycling no-path response (Valhalla 442) triggers one retry with a 125 m search radius. Truck routing uses a 100 m cutoff and excludes restricted roads. Requests share a 14-second deadline across attempts.
+
+A request to `/api/map/route?from=-83.7447,42.2749&to=-83.7397,42.2756&mode=auto&vehicle=car` returns a `routes` array when the upstream can route the two endpoints. Treat the service as an online dependency.
 
 ## Driving scene and Real Estate
 
@@ -35,12 +37,21 @@ For example, a request to `/api/map/route?from=-83.7447,42.2749&to=-83.7397,42.2
 
 ## Mapping gateway
 
-The `/api/geodata/v1` and `/api/mapdiff/v1` prefixes allow only the paths below. Signed-in users can read deployment-visible datasets. Mapping operators can perform same-origin JSON writes. The private service token is supplied by the server. Operators authenticate with their regular studio session.
+The two gateways accept the following routes. Each catches one or more path segments and checks them against the allowlist below.
+
+| Method and endpoint | Destination |
+| --- | --- |
+| `GET /api/geodata/v1/{...segments}` | GeoData reads |
+| `POST /api/geodata/v1/{...segments}` | GeoData writes |
+| `GET /api/mapdiff/v1/{...segments}` | MapDiff reads |
+| `POST /api/mapdiff/v1/{...segments}` | MapDiff writes |
+
+Signed-in users can read deployment-visible datasets. Mapping operators can perform same-origin JSON writes. The private service token is supplied by the server. Operators authenticate with their regular studio session.
 
 | Prefix  | Method | Paths relative to prefix                                                                                                                                                                                                                                              |
 | ------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GeoData | GET    | `health`, `validations`, `datasets`, `ingestions`, `ingestions/{id}`, `maps`, `maps/{id}/snapshot`, `maps/{id}/versions`, `maps/{id}/compare`, `maps/{id}/history`, `features`, `quality/reports`, `observations`, `observations/{id}`, `proposals`, `proposals/{id}` |
-| GeoData | POST   | `validations`, `validations/{id}/confirm`, `ingestions`, `maps/{id}/rollback`, `proposals/{id}/review`                                                                                                                                                                |
+| GeoData | POST   | `validations`, `validations/{id}/confirm`, `validations/{id}/export`, `ingestions`, `maps/{id}/rollback`, `proposals/{id}/review`                                                                                                                                                                |
 | MapDiff | GET    | `health`, `models`, `metrics`, `jobs/{id}`, `proposals`                                                                                                                                                                                                               |
 | MapDiff | POST   | `predict`, `jobs`                                                                                                                                                                                                                                                     |
 

@@ -24,7 +24,7 @@ Optional server settings are described in the [property data guide](PROPERTY_DAT
 
 ## Discover, compare and share
 
-The result count applies to the visible search window and filters. Dense windows may show a subset. Zoom in or search an address to reach a specific record. Saved records are stored on this browser. Select up to four records for a shareable comparison. Share links include record identifiers. They require the recipient to sign in.
+**Map area** counts records in the current search window. Dense windows may show a subset. Zoom in or search an address to reach a specific record. The apartment and sale directories page through citywide results independently of the map. **Saved** keeps up to 60 record IDs in this browser. Select up to four records for a shareable comparison. Share links include record identifiers and require the recipient to sign in.
 
 Sale and rental fields appear when an authorized import is connected. The Market tab plots active asking prices within the current result set, with separate sales and rental views. It shows historical monthly median closed-sale prices separately when transaction records are authorized and configured. An enquiry confirmation means it was saved on this SHERP-AI installation. Handle follow-up through your operator’s intake process.
 

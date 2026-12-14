@@ -82,14 +82,20 @@ function skyAt(elevDeg) {
 
 function skyMaterial() {
   return new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
       top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, ground: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunColor: { value: new THREE.Color() }, glow: { value: new THREE.Color() },
       sunVisible: { value: 1 }, clouds: { value: 0 }, cloudLit: { value: new THREE.Color() }, cloudDark: { value: new THREE.Color() },
       time: { value: 0 }, stars: { value: 0 },
     },
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: `
+      varying vec3 vP;
+      void main() {
+        vP = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w;
+      }`,
     fragmentShader: `
       uniform vec3 top;
       uniform vec3 horizon;
@@ -222,6 +228,8 @@ function precipitation(kind, count) {
 export class Atmosphere {
   constructor({ renderer, scene, materials, mobile = false }) {
     Object.assign(this, { renderer, scene, materials, mobile });
+    this.clockMinutes = null;
+    this.playDay = false;
     this.timeMode = 'live';
     this.weatherMode = 'live';
     try {
@@ -238,7 +246,8 @@ export class Atmosphere {
     this.envT = 0;
 
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), skyMaterial());
-    this.sky.renderOrder = -1;
+    // Draw at far depth after opaque geometry. Occluded pixels skip cloud shading.
+    this.sky.renderOrder = 1000;
     scene.add(this.sky);
     scene.background = new THREE.Color();
     scene.fog = new THREE.Fog(new THREE.Color(), 120, 620);
@@ -286,23 +295,39 @@ export class Atmosphere {
     glass.emissive = new THREE.Color('#ffcf8f');
     glass.emissiveIntensity = 0;
     glass.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 pane;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\npane = uv;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 pane;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           {
-            vec3 cell = floor(vWPos / vec3(2.4, 3.2, 2.4));
-            float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-            totalEmissiveRadiance *= step(0.45, h) * (0.5 + fract(h * 7.0));
+            vec2 st = fract(pane);
+            float seed = fract(sin(dot(floor(pane), vec2(12.9898, 78.233))) * 43758.5453);
+            vec2 aa = clamp(fwidth(pane), vec2(0.001), vec2(0.18));
+            vec2 edges = min(st, 1.0 - st);
+            vec2 trim = smoothstep(vec2(0.018) - aa, vec2(0.018) + aa, edges);
+            float crossbar = smoothstep(0.012 - aa.y, 0.012 + aa.y, abs(st.y - 0.67));
+            float mullion = smoothstep(0.014 - aa.x, 0.014 + aa.x, abs(st.x - 0.5));
+            float frame = trim.x * trim.y * crossbar * mullion;
+            float blinds = smoothstep(0.55 + seed * 0.7 - aa.y, 0.55 + seed * 0.7 + aa.y, st.y);
+            float shade = 0.70 + 0.25 * seed + 0.22 * st.y;
+            diffuseColor.rgb *= mix(vec3(0.15), mix(vec3(shade), vec3(1.30,1.10,0.9), blinds), frame);
+            totalEmissiveRadiance *= frame * step(0.44, seed) * (0.23 + fract(seed * 7.0) * 0.8)
+              * (1.0 - blinds * 0.74) * mix(vec3(1.,.79,.63), vec3(.75,.91,1.15), fract(seed * 19.0));
           }`);
     };
-    glass.customProgramCacheKey = () => 'lit-windows';
+    glass.customProgramCacheKey = () => 'street-window-bays';
     glass.needsUpdate = true;
   }
 
   // A new place: fetch its weather (and local time zone).
-  setPlace(lat, lon) {
+  setPlace(lat, lon, timeZone) {
+    // A saved destination still has the right local clock when weather is offline.
     this.place = { lat, lon };
+    if (timeZone) {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' }).formatToParts();
+      const offset = parts.find(p => p.type === 'timeZoneName')?.value.match(/GMT([+-])(\d\d):(\d\d)/);
+      if (offset) this.place.offset = (offset[1] === '-' ? -1 : 1) * (offset[2] * 3600 + offset[3] * 60);
+    }
     this.live = null;
     this._fetch();
   }
@@ -315,7 +340,7 @@ export class Atmosphere {
     try {
       const q = new URLSearchParams({ latitude: at.lat.toFixed(4), longitude: at.lon.toFixed(4), timezone: 'auto',
         current: 'temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m' });
-      const res = await fetch(`${WEATHER_URL}?${q}`);
+      const res = await fetch(`${WEATHER_URL}?${q}`, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const d = await res.json();
       if (at !== this.place) return;
@@ -327,18 +352,45 @@ export class Atmosphere {
     }
   }
 
-  setTimeMode(m) { this.timeMode = m; try { localStorage.setItem('openworld.time', m); } catch { /* storage unavailable */ } }
+  get utcOffset() {
+    return this.live?.offset ?? this.place?.offset ?? Math.round((this.place?.lon || 0) / 15) * 3600;
+  }
+
+  get midnight() {
+    const offset = this.utcOffset * 1000;
+    return Math.floor((Date.now() + offset) / 86400000) * 86400000 - offset;
+  }
+
+  get minutes() {
+    if (this.timeMode === 'custom') return this.clockMinutes;
+    if (this.timeMode === 'live') return (Date.now() - this.midnight) / 60000;
+    return { day: 720, sunset: 1080, night: 0 }[this.timeMode];
+  }
+
+  get clockLabel() {
+    const minutes = Math.floor(this.minutes);
+    const hour = Math.floor(minutes / 60);
+    return `${hour % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  }
+
+  sunAtMinute(minutes) {
+    return sunPosition(new Date(this.midnight + minutes * 60000), this.place.lat, this.place.lon);
+  }
+
+  setClock(minutes, play = false) {
+    this.timeMode = 'custom';
+    this.clockMinutes = (minutes % 1440 + 1440) % 1440;
+    this.playDay = play;
+  }
+
+  setTimeMode(m) { this.playDay = false; this.timeMode = m; try { localStorage.setItem('openworld.time', m); } catch { /* storage unavailable */ } }
   setWeatherMode(m) { this.weatherMode = m; try { localStorage.setItem('openworld.weather', m); } catch { /* storage unavailable */ } }
 
   // "9:41 PM · 18°C · Light rain" for the HUD.
   get label() {
     const parts = [];
-    if (this.timeMode === 'live' && this.place) {
-      const off = this.live?.offset ?? Math.round(this.place.lon / 15) * 3600;
-      const t = new Date(Date.now() + off * 1000);
-      let h = t.getUTCHours(); const m = String(t.getUTCMinutes()).padStart(2, '0'), ap = h < 12 ? 'AM' : 'PM';
-      h = h % 12 || 12;
-      parts.push(`${h}:${m} ${ap}`);
+    if (this.timeMode === 'live' || this.timeMode === 'custom') {
+      parts.push(this.clockLabel);
     } else parts.push(this.timeMode[0].toUpperCase() + this.timeMode.slice(1));
     if (this.weatherMode === 'live' && this.live && this.live.temp != null) parts.push(`${Math.round(this.live.temp)}°C`);
     parts.push(this.weather.label);
@@ -352,14 +404,15 @@ export class Atmosphere {
     else if (this.timeMode === 'sunset') { elev = 3; az = 285; }
     else if (this.timeMode === 'night') { elev = -30; az = 0; }
     else if (this.place) {
-      const s = sunPosition(new Date(), this.place.lat, this.place.lon);
+      const s = this.timeMode === 'custom' ? this.sunAtMinute(this.clockMinutes) : sunPosition(new Date(), this.place.lat, this.place.lon);
       elev = (s.elev * 180) / Math.PI; az = (s.az * 180) / Math.PI;
     } else { elev = 45; az = 150; }
     return { elev, az };
   }
 
   // Every frame: ease weather, move the sun, update sky/fog/lights and effects.
-  update(dt, { camera, world, player, traffic, time }) {
+  update(dt, { camera, world, player, traffic, time, clockDelta = dt }) {
+    if (this.playDay) this.clockMinutes = (this.clockMinutes + clockDelta * 12) % 1440;
     this.weather = this.weatherMode === 'live' ? (this.live || CLEAR) : PRESETS[this.weatherMode];
     for (const k of ['clouds', 'rain', 'snow', 'fog']) this.shown[k] = lerp(this.shown[k], this.weather[k], 1 - Math.exp(-dt / 2));
     this.shown.label = this.weather.label;
@@ -468,12 +521,12 @@ export class Atmosphere {
       this.sun.intensity = 3.0 * day * cloudK;
     } else {
       this.sun.color.set('#9fb4ff');
-      this.sun.intensity = 0.55 * (1 - W.clouds * 0.5);
+      this.sun.intensity = 0.55 * clamp((-elev - 2) / 8, 0, 1) * (1 - W.clouds * 0.5);
     }
     this.moonDir = this.moonDir || new THREE.Vector3(0.3, 0.8, -0.5).normalize();
     this.lightDir = elev > -2 ? this.sunDir : this.moonDir;
     this.hemi.intensity = lerp(0.42, 0.7 + W.clouds * 0.25, clamp(day * 1.4, 0, 1));
-    this.hemi.color.copy(top).lerp(new THREE.Color(this.night > 0.5 ? '#7d8fc0' : '#ffffff'), 0.6);
+    this.hemi.color.copy(top).lerp(new THREE.Color('#ffffff').lerp(new THREE.Color('#7d8fc0'), this.night), 0.6);
     this.renderer.toneMappingExposure = lerp(1.05, 1.6, this.night);
 
     // Surfaces: wet streets shine; snow whitens the ground.
@@ -500,7 +553,7 @@ export class Atmosphere {
       e.sunDir.value.copy(this.sunDir); e.glow.value.copy(u.glow.value); e.sunColor.value.copy(u.sunColor.value);
       e.sunVisible.value = 0; e.clouds.value = 0; e.stars.value = 0;
       const old = this._envTarget;
-      this._envTarget = this._pmrem.fromScene(this._env.scene, 0.02);
+      this._envTarget = this._pmrem.fromScene(this._env.scene, 0.02, 0.1, 100, { size: 128 });
       this.scene.environment = this._envTarget.texture;
       // Dispose the target, including its framebuffer/depth attachment, not just
       // its color texture. Otherwise every weather/time change retains GPU memory.

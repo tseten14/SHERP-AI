@@ -1,0 +1,61 @@
+.route-comparison {
+  min-width: 0;
+  font-family: var(--font-body, "Avenir Next", Avenir, sans-serif);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: hsl(var(--muted-foreground));
+}
+
+.route-comparison__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.route-comparison__option {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: hsl(var(--muted) / 0.6);
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.625rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.route-comparison__option strong {
+  font-size: 0.875rem;
+  color: hsl(var(--foreground));
+}
+
+.route-comparison__option span:first-child {
+  font-weight: 600;
+}
+
+.route-comparison__option span:last-child {
+  flex-basis: 100%;
+}
+
+.route-comparison__option:hover {
+  border-color: hsl(var(--geo-blue));
+}
+
+.route-comparison__option[aria-pressed="true"] {
+  background: #075fda;
+  border-color: #075fda;
+  color: white;
+}
+
+.route-comparison__option[aria-pressed="true"] strong {
+  color: inherit;
+}
+
+.route-comparison__option:focus-visible {
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 2px;
+}

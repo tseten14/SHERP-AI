@@ -1,21 +1,30 @@
-import { useEffect, useMemo, useRef } from 'react';
-import L from 'leaflet';
-import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
-import { setWorkerUrl } from 'maplibre-gl';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import 'leaflet/dist/leaflet.css';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import 'leaflet.heat'; // Import the heatmap plugin
-import { POIMarker, RouteData, RoadSegment } from '@/lib/api/traffic';
-import { filterPoisWithinRadiusMiles } from '@/lib/geo';
+import { useEffect, useMemo, useRef } from "react";
+import L from "leaflet";
+import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
+import { setWorkerUrl } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
+import "leaflet.heat"; // Import the heatmap plugin
+import { POIMarker, RouteData, RoadSegment } from "@/lib/api/traffic";
+import { roadGroup, roadGroups } from "@/lib/road-groups";
+import { filterPoisWithinRadiusMiles } from "@/lib/geo";
 
 setWorkerUrl(workerUrl);
 
 /** The API decodes OSRM routes in latitude/longitude order. */
 function normalizeRouteLatLngs(coords: [number, number][] | undefined): L.LatLngExpression[] {
-  return coords?.every(pair => Array.isArray(pair) && pair.length === 2 &&
-    Number.isFinite(pair[0]) && Math.abs(pair[0]) <= 90 &&
-    Number.isFinite(pair[1]) && Math.abs(pair[1]) <= 180) ? coords : [];
+  return coords?.every(
+    (pair) =>
+      Array.isArray(pair) &&
+      pair.length === 2 &&
+      Number.isFinite(pair[0]) &&
+      Math.abs(pair[0]) <= 90 &&
+      Number.isFinite(pair[1]) &&
+      Math.abs(pair[1]) <= 180,
+  )
+    ? coords
+    : [];
 }
 
 interface MapViewProps {
@@ -24,10 +33,16 @@ interface MapViewProps {
   onMapClick?: (lat: number, lon: number) => void;
   routes?: RouteData[] | null;
   selectedRoad?: RoadSegment;
+  roads?: RoadSegment[];
+  selectedIndex: number;
+  onRouteClick: (index: number) => void;
+  onRoadClick: (id: string) => void;
+  fit: number;
+  collapsed: boolean;
   poiMarkers?: POIMarker[];
   isRouteMode?: boolean;
   destination?: [number, number];
-  poiDisplayMode?: 'heatmap' | 'points';
+  poiDisplayMode?: "heatmap" | "points";
 }
 
 export function MapView({
@@ -36,18 +51,28 @@ export function MapView({
   onMapClick,
   routes,
   selectedRoad,
+  roads,
+  selectedIndex,
+  onRouteClick,
+  onRoadClick,
+  fit,
+  collapsed,
   poiMarkers,
   isRouteMode,
   destination,
-  poiDisplayMode = 'heatmap',
+  poiDisplayMode = "heatmap",
 }: MapViewProps) {
   const initialCenter = useRef(center);
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const clickRef = useRef(onMapClick);
-  useEffect(() => { clickRef.current = onMapClick; }, [onMapClick]);
-  const layersRef = useRef<L.LayerGroup | null>(null);
-  const heatLayerRef = useRef<L.HeatLayer | null>(null);
+  useEffect(() => {
+    clickRef.current = onMapClick;
+  }, [onMapClick]);
+  const actions = useRef({ onRouteClick, onRoadClick });
+  useEffect(() => {
+    actions.current = { onRouteClick, onRoadClick };
+  });
 
   const poisForMap = useMemo(() => {
     if (!poiMarkers?.length) return poiMarkers ?? [];
@@ -61,181 +86,230 @@ export function MapView({
     const map = L.map(mapRef.current, {
       center: initialCenter.current,
       zoom: 11,
-      zoomControl: true,
+      zoomControl: false,
       maxZoom: 20,
     });
 
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    L.control.scale({ imperial: true, metric: false, position: "bottomleft" }).addTo(map);
     maplibreGL({
-      style: 'https://tiles.openfreemap.org/styles/positron',
+      style: "https://tiles.openfreemap.org/styles/liberty",
       interactive: false,
     }).addTo(map);
 
-    layersRef.current = L.layerGroup().addTo(map);
+    // Separate panes keep road search and point filters from changing route order.
+    for (const [pane, order] of [
+      ["roads", "410"],
+      ["routes", "420"],
+      ["selection", "430"],
+      ["places", "440"],
+    ] as const) {
+      map.createPane(pane).style.zIndex = order;
+    }
 
-    map.on('click', (e: L.LeafletMouseEvent) => {
-      clickRef.current?.(e.latlng.lat, e.latlng.lng);
+    map.on("click", (e: L.LeafletMouseEvent) => {
+      clickRef.current?.(e.latlng.lat, e.latlng.wrap().lng);
     });
 
-    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
-    observer.observe(mapRef.current);
     mapInstanceRef.current = map;
 
     return () => {
-      observer.disconnect();
       map.remove();
       mapInstanceRef.current = null;
     };
   }, []);
 
+  // Only a changed analysis extent, explicit selection or recenter should move the camera.
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const focused = normalizeRouteLatLngs(routes?.[selectedIndex]?.coordinates);
+    const area = L.latLng(center).toBounds(radiusMiles * 2 * 1609.34);
+    const bounds = selectedRoad
+      ? L.latLngBounds(selectedRoad.coordinates)
+      : isRouteMode && focused.length > 1
+        ? L.latLngBounds(focused)
+        : isRouteMode && destination
+          ? L.latLngBounds([center, destination])
+          : area;
+    if (!bounds.isValid()) return;
+    const reframe = () => {
+      map.invalidateSize({ animate: false, pan: false });
+      const extra = !collapsed && window.innerWidth > 760 ? 360 : 0;
+      const margin = Math.min(80, Math.floor(map.getSize().y / 4));
+      map.fitBounds(bounds, {
+        paddingTopLeft: [extra + 28, margin],
+        paddingBottomRight: [50, margin],
+        animate: false,
+        maxZoom: 18,
+      });
+    };
+    const observer = new ResizeObserver(reframe);
+    observer.observe(map.getContainer());
+    reframe();
+    return () => observer.disconnect();
+  }, [center, radiusMiles, isRouteMode, destination, routes, selectedIndex, selectedRoad, fit, collapsed]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    const group = L.layerGroup().addTo(map);
+    function pin(at: [number, number], title: string, letter: string) {
+      const icon = L.divIcon({
+        className: "traffic-pin",
+        html: '<span class="pin-' + letter + '">' + letter + "</span>",
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+      });
+      L.marker(at, { icon, keyboard: false, interactive: false, title }).addTo(group);
+    }
+    pin(center, "Analysis origin", isRouteMode ? "A" : "");
+    if (!isRouteMode) {
+      L.circle(center, {
+        radius: radiusMiles * 1609.34,
+        color: "#1263cf",
+        weight: 2,
+        dashArray: "7 5",
+        fillOpacity: 0.075,
+        interactive: false,
+      }).addTo(group);
+    } else if (destination) {
+      pin(destination, "Route destination", "B");
+    }
+    return () => {
+      group.remove();
+    };
+  }, [center, radiusMiles, isRouteMode, destination]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !roads?.length) return;
+    const group = L.layerGroup().addTo(map);
+    for (const road of roads) {
+      const category = roadGroup(road.highway);
+      const path = L.polyline(road.coordinates, {
+        pane: "roads",
+        color: roadGroups[category],
+        weight: category === "Arterials" ? 5 : 4,
+        opacity: 0.8,
+        bubblingMouseEvents: false,
+      }).addTo(group);
+      const name = document.createElement("span");
+      name.textContent = (road.name || "Unnamed way") + " · " + road.highway.replace(/_/g, " ");
+      path.bindTooltip(name, { sticky: true });
+      path.on("click", () => actions.current.onRoadClick(String(road.id)));
+    }
+    return () => {
+      group.remove();
+    };
+  }, [roads]);
+
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !selectedRoad) return;
-    const line = L.polyline(selectedRoad.coordinates, {
-      color: "var(--color-signal)", weight: 6, opacity: 0.9, interactive: false,
-    }).addTo(map);
-    map.fitBounds(line.getBounds(), { padding: [32, 32], maxZoom: 17, animate: false });
-    return () => { line.remove(); };
+    const group = L.layerGroup().addTo(map);
+    for (const [color, weight] of [
+      ["#fff", 11],
+      ["#a41262", 7],
+    ] as const) {
+      L.polyline(selectedRoad.coordinates, { pane: "selection", color, weight, interactive: false }).addTo(group);
+    }
+    return () => {
+      group.remove();
+    };
   }, [selectedRoad]);
 
   useEffect(() => {
-    if (!mapInstanceRef.current || !layersRef.current) return;
-
     const map = mapInstanceRef.current;
-    const layerGroup = layersRef.current;
-
-    layerGroup.clearLayers();
-    if (heatLayerRef.current) {
-      map.removeLayer(heatLayerRef.current);
-      heatLayerRef.current = null;
-    }
-
-    const routePolylines: L.Polyline[] = [];
-
-    const originIcon = L.divIcon({
-      className: 'custom-marker',
-      html: `
-        <div style="
-          width: 20px; height: 20px;
-          background: var(--color-signal);
-          border-radius: 50%; border: 2.5px solid #fff;
-          outline: 1px solid var(--color-ink);
-        "></div>
-      `,
-      iconSize: [20, 20],
-      iconAnchor: [10, 10],
-    });
-    L.marker(center, { icon: originIcon, keyboard: false, interactive: false, title: 'Analysis origin' }).addTo(layerGroup);
-
-    if (isRouteMode) {
-      const destIcon = L.divIcon({
-        className: 'custom-marker',
-        html: `
-          <div style="
-            width: 20px; height: 20px;
-            background: var(--color-ochre);
-            border-radius: 50%; border: 2.5px solid #fff;
-            outline: 1px solid var(--color-ink);
-          "></div>
-        `,
-        iconSize: [20, 20],
-        iconAnchor: [10, 10],
-      });
-      if (destination) {
-        L.marker(destination, { icon: destIcon, keyboard: false, interactive: false, title: 'Route destination' }).addTo(layerGroup);
-      }
-
-      if (routes && routes.length > 0) {
-        for (let i = routes.length - 1; i >= 0; i--) {
-          const isPrimary = i === 0;
-          const route = routes[i];
-          const latLngs = normalizeRouteLatLngs(route.coordinates);
-          if (latLngs.length < 2) continue;
-
-          const polyline = L.polyline(latLngs, {
-            color: isPrimary ? '#007AFF' : '#6B7280',
-            weight: isPrimary ? 6 : 4,
-            opacity: isPrimary ? 0.95 : 0.65,
-            lineJoin: 'round',
-            lineCap: 'round',
-            dashArray: isPrimary ? undefined : '10, 10',
-            interactive: false,
-          }).addTo(layerGroup);
-          routePolylines.push(polyline);
-
-          if (isPrimary) {
-            map.fitBounds(polyline.getBounds(), { padding: [50, 50] });
-          }
+    if (!map || !routes?.length) return;
+    const group = L.layerGroup().addTo(map);
+    const order = routes
+      .map((_, i) => i)
+      .filter((i) => i !== selectedIndex)
+      .concat(selectedIndex);
+    for (const index of order) {
+      const coords = normalizeRouteLatLngs(routes[index]?.coordinates);
+      if (coords.length < 2) continue;
+      const active = index === selectedIndex;
+      if (active && destination) {
+        // The routing engine snaps to streets. Show the gap to the requested pins.
+        for (const [pin, end] of [
+          [center, coords[0]],
+          [destination, coords[coords.length - 1]],
+        ] as const) {
+          if (L.latLng(pin).distanceTo(end) > 12)
+            L.polyline([pin, end], {
+              pane: "routes",
+              color: "#444a62",
+              weight: 2,
+              dashArray: "2 6",
+              interactive: false,
+            }).addTo(group);
         }
-      } else if (destination) {
-        const b = L.latLngBounds([center, destination]);
-        map.fitBounds(b, { padding: [50, 50] });
-      } else {
-        map.setView(center, 11);
       }
-    } else {
-      const radiusMeters = radiusMiles * 1609.34;
-      const circle = L.circle(center, {
-        radius: radiusMeters,
-        color: '#007AFF',
-        fillColor: '#007AFF',
-        fillOpacity: 0.08,
-        weight: 1.5,
-        dashArray: '6, 6',
-      }).addTo(layerGroup);
-
-      map.fitBounds(circle.getBounds(), { padding: [20, 20] });
+      if (active)
+        L.polyline(coords, {
+          pane: "routes",
+          weight: 10,
+          color: "white",
+          interactive: false,
+        }).addTo(group);
+      L.polyline(coords, {
+        pane: "routes",
+        weight: active ? 6 : 5,
+        color: active ? "#1064dc" : "#5c5479",
+        opacity: active ? 1 : 0.85,
+        dashArray: active ? undefined : "10 6",
+        bubblingMouseEvents: false,
+      })
+        .bindTooltip(index ? "Alternative " + index : "Primary route")
+        .on("click", () => actions.current.onRouteClick(index))
+        .addTo(group);
     }
+    return () => {
+      group.remove();
+    };
+  }, [routes, selectedIndex, center, destination]);
 
-    if (poisForMap && poisForMap.length > 0) {
-      const labelFor = (t: POIMarker['type']) =>
-        t === 'signal' ? 'Traffic signal' : t === 'bus_stop' ? 'Bus stop' : 'Rail station';
-
-      if (poiDisplayMode === 'heatmap') {
-        const heatData = poisForMap.map((poi) => [poi.lat, poi.lon, 1] as [number, number, number]);
-
-        heatLayerRef.current = L.heatLayer(heatData, {
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map || !poisForMap?.length) return;
+    if (poiDisplayMode === "heatmap") {
+      const heat = L.heatLayer(
+        poisForMap.map((p) => [p.lat, p.lon, 1] as [number, number, number]),
+        {
           radius: 24,
-          blur: 30,
-          minOpacity: 0.2,
+          blur: 24,
+          minOpacity: 0.28,
           maxZoom: 18,
           max: 1.2,
-          gradient: {
-            0.25: '#fffbeb',
-            0.45: '#fde68a',
-            0.6: '#fb923c',
-            0.78: '#f97316',
-            0.9: '#ea580c',
-            1.0: '#b91c1c',
-          },
-        });
-        heatLayerRef.current.addTo(map);
-      } else {
-        poisForMap.forEach((poi) => {
-          const color =
-            poi.type === 'signal' ? '#FF9500' : poi.type === 'bus_stop' ? '#007AFF' : '#5856D6';
-          L.circleMarker([poi.lat, poi.lon], {
-            radius: 6,
-            fillColor: color,
-            color: '#FFFFFF',
-            weight: 1.5,
-            opacity: 1,
-            fillOpacity: 0.92,
-          })
-            .bindPopup(`<div class="text-sm font-medium">${labelFor(poi.type)}</div>`)
-            .addTo(layerGroup);
-        });
-      }
+          gradient: { 0.25: "#fffbeb", 0.45: "#fde68a", 0.6: "#fb923c", 0.78: "#f97316", 1: "#b91c1c" },
+        },
+      ).addTo(map);
+      return () => {
+        heat.remove();
+      };
     }
-
-    for (const pl of routePolylines) {
-      pl.bringToFront();
+    const group = L.layerGroup().addTo(map);
+    for (const poi of poisForMap) {
+      const signal = poi.type === "signal";
+      const bus = poi.type === "bus_stop";
+      L.circleMarker([poi.lat, poi.lon], {
+        pane: "places",
+        radius: 6,
+        color: "white",
+        weight: 2,
+        fillOpacity: 1,
+        fillColor: signal ? "#d75f03" : bus ? "#146cda" : "#7643ca",
+        bubblingMouseEvents: false,
+      })
+        .bindPopup(signal ? "Traffic signal" : bus ? "Bus stop" : "Rail station")
+        .addTo(group);
     }
-  }, [center, radiusMiles, routes, poisForMap, isRouteMode, destination, poiDisplayMode]);
+    return () => {
+      group.remove();
+    };
+  }, [poisForMap, poiDisplayMode]);
 
-  return (
-    <div
-      ref={mapRef}
-      className="w-full h-full min-h-[min(52vh,560px)] rounded-xl overflow-hidden"
-    />
-  );
+  return <div ref={mapRef} aria-label="Traffic infrastructure map" className="h-full w-full" />;
 }

@@ -1,32 +1,38 @@
 # SherpAI developer guide
 
-SherpAI is an npm monorepo with a Next.js host, native map, simulation, Real Estate and Mapping workspaces, and six companion apps. This guide covers local setup, ownership, request flow, and release checks. The user guide describes each workspace. [User guide](USER_GUIDE.md)
+SherpAI is an npm monorepo with a Next.js host, native map, simulation, Real Estate and Mapping workspaces, and six companion apps. This guide covers local setup, ownership, request flow, and release checks. The user guide describes each workspace. [User guide](/settings/user-guide)
 
 ## Local setup
 
-Use Node.js 22.13 or newer for the packaged SQLite inventory. Run the following from the repository root. Set the three gate variables in `apps/web/.env.local` using values for your local environment before signing in.
+Use Node.js 22.13 or newer and npm. Run the following from the repository root.
 
 ```sh
 npm ci
 cp -n apps/web/.env.example apps/web/.env.local
-npm run dev
+node apps/web/scripts/prepare-map.mjs
 ```
 
-Open the URL printed by the launcher. `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD`, and `SHERPAI_GATE_SECRET` configure development sign-in. Keep real values out of version control. Use `npm run dev -- --port 3001` to choose a port and `npm run dev:site --workspace=@sherpai/web` for Next.js alone. The integrated launcher starts native mapping services once their Python, JDK, and PostGIS dependencies are ready. A2 and CV Scan use the same local SAM 3 worker. Companion setup instructions list additional requirements.
+Before starting the server, set `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD` and `SHERPAI_GATE_SECRET` in `apps/web/.env.local`. Use a local account, an 8–200 character password and a separate random session secret. Keep these values out of version control. Leave `VALHALLA_URL` unset to use the default routing service.
+
+- Run `npm run dev:site --workspace=@sherpai/web` for the website alone. Open the printed URL and sign in.
+- For the integrated workspace, install the companion dependencies described in `products/README.md` and run `npm run dev`. Map preparation runs automatically in this mode. Use `npm run dev -- --port 3001` to choose a port.
+- For Data Ingestion Pipeline and MapDiff comparisons, follow `docs/DEPLOYMENT_GUIDE.md` to configure Python, a JDK and PostGIS. The integrated launcher starts the private services when these dependencies are ready.
 
 ## Component ownership
 
 | Path | Responsibility |
 | --- | --- |
 | `apps/web/src/app` | Next.js App Router pages, metadata, authorization entry points, API handlers, and workspace layout. |
-| `apps/web/src/components/navigation` | MapLibre map, styles, controls, feature inspection, and Navigate playback. Start at `app.tsx`. |
+| `apps/web/src/components/account` and `apps/web/src/components/site` | Account forms, project galleries, headers and the footprint review example. |
+| `apps/web/src/components/workspace` | Workspace switcher, persistent panes and geographic view handoff. Routes live under `apps/web/src/app/(workspace)`. |
+| `apps/web/src/components/navigation` | MapLibre map, styles, controls, feature inspection, and travel time comparison. Start at `app.tsx` and `directions/panel.tsx`. |
 | `apps/web/src/features/realworld` | World worker, terrain and mesh generation, driving dynamics, Three.js scene, traffic, and streaming. |
 | `apps/web/public/gaming-simulation` | World Simulation runtime and assets, loaded inside its dedicated workspace. |
 | `apps/web/src/features/mapping` and `apps/web/src/lib/mapping-gateway.ts` | Mapping UI and same-origin, allowlisted session gateway for GeoData and MapDiff. |
 | `apps/web/src/features/real-estate` and `apps/web/src/lib/real-estate` | Property browsing, public city GIS, optional local snapshots, licensed data imports, and enquiries. |
 | `apps/web/src/lib/map` and `apps/web/map-data` | PostGIS and archive adapters, schema, and packaged Ann Arbor MBTiles. |
-| `packages/` | Shared content, design tokens, map contracts, and UI code. |
-| `products/` | Companion frontends and their own backends, data stores, and models. |
+| `packages/` | Project content, design tokens, map types and Python mapping contracts. |
+| `products/` | Six companion apps and the GeoData and MapDiff services. Each owns its runtime dependencies. |
 | `data-pipeline/` | Inventory preparation, staging, local database commands, and offline model and terrain processing. |
 | `scripts/` | Development gateway, companion launchers, and repository utilities. |
 
@@ -57,10 +63,12 @@ Login and signup share an account layout, preserve the intended local destinatio
 | --- | --- |
 | `GET /api/map/city` | Returns city inventory metadata and matching records. |
 | `GET /api/map/city/tiles/{z}/{x}/{y}` | Serves vector tiles from PostGIS or the bundled archive. |
-| `GET /api/map/route?from=lon,lat&to=lon,lat&mode=auto&vehicle=car` | Validates Ann Arbor coordinates, sends vehicle-specific costing to Valhalla, and returns indexed shapes, duration, and maneuvers. The truck profile includes mapped access, dimensions, and load limits. Invalid requests return 400. Upstream failures return 503. |
+| `GET /api/map/route?from=lon,lat&to=lon,lat&mode=auto&vehicle=car` | Validates Ann Arbor coordinates, sends vehicle-specific costing to Valhalla, and returns indexed shapes, duration, and maneuvers. Driving uses car or loaded truck profiles. Walking and cycling use pedestrian and bicycle costing. Invalid requests return 400, disconnected truck or path requests can return 422 and upstream failures return 503. |
 | `GET /api/realworld/world?center=lon,lat&radius=500` | Validates the scene window and returns inventory features with source metadata. Outside Ann Arbor it returns 404 and unavailable local inventory returns 503. |
 | `GET /api/realworld/tiles/{source}/{z}/{x}/{y}` | Proxies supported terrain and imagery sources. |
 | `GET /api/realworld/transit` | Returns reported U-M vehicle fixes when the transit adapter is configured. |
+
+After both locations are confirmed, Navigation requests estimates for car, truck, walking and cycling. Changing the travel mode reuses the results. Changing a pin invalidates them. The estimates exclude live traffic.
 
 Explore Map uses MapLibre vector tiles and fill extrusions. The detailed city layer comes from the inventory. Search results and map features carry source information. In pitched 3D, buildings are opaque and ground-level parts that overlap their outer shells are filtered to reduce rendering artifacts. Optional elevation uses a raster terrain source.
 
@@ -72,7 +80,7 @@ Explore Map uses MapLibre vector tiles and fill extrusions. The detailed city la
 4. `ambient-traffic.ts` and `traffic-network.ts` simulate vehicles and pedestrians on mapped connections. The transit adapter feeds separately labeled observations. Three.js rendering profiles control drawing-buffer resolution and visual detail. Balanced is the default. Performance uses the stored value `Low` and is also the recovery profile after graphics context loss.
 5. Models such as Depth Anything 3 and Florence generate optional cached evidence offline. Terrain and mapped collision geometry govern routine driving. World Simulation runs from `public/gaming-simulation` with its own controls and geography.
 
-Ann Arbor Offline reads a versioned local binary pack with saved terrain, markings, buildings and traffic layout. The scene worker validates the archive while streaming directly into the geometry buffers. The renderer prepares those buffers before enabling playback. The local car router snaps coordinates through a spatial grid and visits route candidates in A* priority order. The pack is regenerated when both the saved browser copy and the laptop copy are unavailable online. [Offline performance and compatibility](performance/ann-arbor-offline.md)
+Ann Arbor Offline reads a versioned local binary pack with saved terrain, markings, buildings and traffic layout. The scene worker validates the archive while streaming directly into the geometry buffers. The renderer prepares those buffers before enabling playback. The local car router snaps coordinates through a spatial grid and visits route candidates in A* priority order. The 2 km and 5 km packs are separate. A route must stay inside the selected scene. See `docs/REALWORLD_SIMULATION.md` for local setup.
 
 When changing the route path, check start alignment, pavement contact, progress at multiple playback speeds, scene handoffs, and arrival. Use Data & performance for frame timing and data provenance.
 
@@ -101,7 +109,7 @@ The NDC map calls `/api/v1/emissions/map?gadm_id=USA&year=2024` on its own backe
 
 ## Mapping and property services
 
-GeoData runs geometry normalization and validation in PySpark and stores inventories, provenance, quality results, and versioned snapshots in PostGIS. MapDiff scores registered vector observations against a specific snapshot with a locally installed PyTorch checkpoint. The review API owns approval and publication. The frontend gateway uses `SHERPAI_GEODATA_URL`, `SHERPAI_MAPDIFF_URL`, and a shared `SHERPAI_MAPPING_TOKEN` on the server. A signed-in session may read. A mapping operator is required for ingestion, prediction, publishing, and rollback.
+Data Ingestion Pipeline uses the GeoData service. GeoData runs geometry normalization and validation in PySpark and stores inventories, provenance, quality results, and versioned snapshots in PostGIS. MapDiff scores registered vector observations against a specific snapshot with a locally installed PyTorch checkpoint. The review API owns approval and publication. The frontend gateway uses `SHERPAI_GEODATA_URL`, `SHERPAI_MAPDIFF_URL`, and a shared `SHERPAI_MAPPING_TOKEN` on the server. A signed-in session may read. A mapping operator is required for ingestion, prediction, publishing, and rollback.
 
 Real Estate uses public city GIS or a configured local inventory snapshot for address, building, and parcel records. Optional licensed feeds supply listings and history. The enquiry route uses its own configured delivery or storage and should be tested with test data. Keep listing agreements, household records, and credentials outside the repository.
 
@@ -114,14 +122,19 @@ Real Estate uses public city GIS or a configured local inventory snapshot for ad
 
 ## Verification and maintenance
 
+Use the disposable account setup in `docs/DEVELOPER_GUIDE.md` before running the production checks. Leave port 3001 available for the test server.
+
 ```sh
+npm run docs:check
 npm run lint
+node --test apps/web/src/lib/*.test.mjs scripts/*.test.mjs
 npm run typecheck
+export SHERPAI_ENABLE_ANALYSIS=1
 npm run build
 npm run test:e2e
 ```
 
-Playwright runs the production build in headless Chromium. Install the test browser with `npx playwright install chromium`. Use test gate credentials and an isolated SQLite account database in the local environment. Build with `NEXT_PUBLIC_ANALYSIS_TOOLS=1` for the companion directory checks. See `apps/web/tests` for map geometry, physics, routes, simulation graphics, and browser workflows. For a documentation change, start at Home, follow **Settings** to each guide, and test the contents links at desktop and phone widths.
+Playwright runs the production build in headless Chromium. Install the test browser with `npx playwright install chromium`. Use test gate credentials and an isolated SQLite account database in the local environment. Keep `SHERPAI_ENABLE_ANALYSIS=1` set for companion directory checks. See `apps/web/tests` for map geometry, physics, routes, simulation graphics, and browser workflows. For a documentation change, start at Home, follow **Settings** to each guide, and test the contents links at desktop and phone widths.
 
 Exercise Mapping with a disposable PostGIS database, the live PySpark service and a compatible local MapDiff checkpoint. The browser workflow reads the fixture directories in `SHERPAI_MAPPING_E2E_ADDED` and `SHERPAI_MAPPING_E2E_REMOVED`. Real Estate browser tests use synthetic property records and keep enquiries local. Run companion test suites in their product directories and exercise the integrated routes from the same origin before releasing. Record the difference between local model inference, a fixture-backed test, and a check against a hosted provider.
 

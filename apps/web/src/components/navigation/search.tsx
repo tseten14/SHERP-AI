@@ -1,7 +1,9 @@
+import type { Map as CityMap } from "maplibre-gl";
+import { MapIcon } from "./explore-icons";
 import { useEffect, useRef, useState } from "react";
 import { places, type Coord, type Place } from "./routes";
 
-function localPoint(at: unknown): at is Coord {
+export function localPoint(at: unknown): at is Coord {
   return (
     Array.isArray(at) &&
     at.length === 2 &&
@@ -12,12 +14,38 @@ function localPoint(at: unknown): at is Coord {
     at[1] <= 42.45
   );
 }
+function nearbyBuildings(map: CityMap | null, query: string) {
+  const hits = new Map<string, Place>();
+  if (!map?.getSource("campus")) return [];
+  for (const feature of map.querySourceFeatures("campus", {
+    filter: ["==", ["geometry-type"], "Point"],
+  })) {
+    const { name, id } = feature.properties;
+    if (
+      feature.geometry.type === "Point" &&
+      localPoint(feature.geometry.coordinates) &&
+      typeof name === "string" &&
+      name.toLowerCase().includes(query)
+    )
+      hits.set(id, { name, at: feature.geometry.coordinates });
+  }
+  return [...hits.values()].slice(0, 8);
+}
+
 export function Search({
+  map = null,
   label,
   onPick,
+  endpoint,
 }: {
+  map?: CityMap | null;
   label: string;
   onPick: (p: Place) => void;
+  endpoint?: {
+    value: string;
+    placeholder: string;
+    onEdit: (value: string) => void;
+  };
 }) {
   const [q, setQ] = useState(""),
     [hits, setHits] = useState<Place[]>([]),
@@ -28,6 +56,11 @@ export function Search({
   function cancel() {
     clearTimeout(timer.current);
     pending.current?.abort();
+  }
+  function dismiss() {
+    cancel();
+    setHits([]);
+    setMessage("");
   }
   useEffect(
     () => () => {
@@ -58,6 +91,7 @@ export function Search({
       return;
     }
     const known = places.filter((p) => p.name.toLowerCase().includes(query));
+    if (!known.length) known.push(...nearbyBuildings(map, query));
     const cached = known.length ? known : cache.current.get(query);
     if (cached) {
       setHits(cached);
@@ -102,6 +136,7 @@ export function Search({
         setMessage("");
         return;
       }
+      // Only send a query to Photon when campus and city records did not resolve it.
       const url = new URL("https://photon.komoot.io/api/");
       url.search = new URLSearchParams({
         q: query,
@@ -151,37 +186,52 @@ export function Search({
   return (
     <form
       className="nav-search"
+      onBlur={(event) => {
+        if (endpoint && !event.currentTarget.contains(event.relatedTarget))
+          dismiss();
+      }}
       onKeyDown={(event) => {
         const field = event.currentTarget.querySelector("input");
         if (event.key === "Escape") {
-          cancel();
-          setHits([]);
-          setMessage("");
           field?.focus();
+          dismiss();
           return;
         }
-        if (!hits.length || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
-        const options = [field, ...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[type="button"]')];
-        const index = options.findIndex(item => item === event.target);
+        if (!hits.length || !["ArrowDown", "ArrowUp"].includes(event.key))
+          return;
+        const options = [
+          field,
+          ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+            'button[type="button"]',
+          ),
+        ];
+        const index = options.findIndex((item) => item === event.target);
         event.preventDefault();
-        options[(index + (event.key === "ArrowUp" ? -1 : 1) + options.length) % options.length]?.focus();
+        options[
+          (index + (event.key === "ArrowUp" ? -1 : 1) + options.length) %
+            options.length
+        ]?.focus();
       }}
       onSubmit={(e) => {
         e.preventDefault();
-        void search(q);
+        void search(endpoint?.value ?? q);
       }}
     >
       <label>
         <span>{label}</span>
         <input
-          value={q}
-          placeholder="Place, address or coordinates"
+          value={endpoint?.value ?? q}
+          placeholder={endpoint?.placeholder ?? "Place, address or coordinates"}
+          onFocus={(e) => {
+            if (!endpoint) return;
+            e.target.select();
+            if (!endpoint.value) setHits(places);
+          }}
           onChange={(e) => {
-            cancel();
+            dismiss();
             const value = e.target.value;
-            setQ(value);
-            setHits([]);
-            setMessage("");
+            if (endpoint) endpoint.onEdit(value);
+            else setQ(value);
             if (value.trim().length >= 3)
               timer.current = setTimeout(() => void search(value), 400);
           }}
@@ -189,19 +239,32 @@ export function Search({
           maxLength={150}
         />
       </label>
-      <button>Search</button>
+      {!endpoint && (
+        <button type="submit" aria-label="Search" title="Search">
+          <MapIcon name="search" />
+        </button>
+      )}
       {message && <small role="status">{message}</small>}
-      {!!hits.length && <small role="status">{hits.length} {hits.length === 1 ? "match" : "matches"} · Use ↑ or ↓ to choose</small>}
+      {!!hits.length && (
+        <small role="status">
+          {hits.length} {hits.length === 1 ? "match" : "matches"} · Use ↑ or ↓
+          to choose
+        </small>
+      )}
       {hits.map((p, i) => (
         <button
           type="button"
           key={i}
-          onClick={() => {
-            cancel();
+          onMouseDown={(event) => {
+            // Keep the list open until the selection commits, including in
+            // browsers where clicking a button does not focus it.
+            if (endpoint) event.preventDefault();
+          }}
+          onClick={(event) => {
+            if (endpoint) event.currentTarget.form?.querySelector("input")?.blur();
+            dismiss();
             onPick(p);
             setQ("");
-            setHits([]);
-            setMessage("");
           }}
         >
           {p.name}

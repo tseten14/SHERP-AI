@@ -1,10 +1,9 @@
-// @vitest-environment node
-
 /**
  * Ingest confirm integration test (HTTP).
  * Uploads a CSV as an operator, then POST /ingest/confirm.
  * Full persistence requires DATABASE_URL; otherwise validates mapping and response shape.
  */
+// @vitest-environment node
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import express from "express";
 import { createServer } from "node:http";

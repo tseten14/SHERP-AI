@@ -14,10 +14,10 @@ import {
   type Page,
   type Snapshot,
 } from "./data";
-import { downloadGeoJson } from "./download";
-import { crossings, exampleSource } from "./geodata-example";
+import { downloadFeatures } from "./download";
+import { crossings, exampleRowCount, exampleSource } from "./geodata-example";
 import { IngestForm, type EtlStage, type Review } from "./geodata-ingest";
-import { PipelineProfile } from "./geodata-records";
+import { CsvChanges, PipelineProfile, sparkFailed } from "./geodata-records";
 import { GeoDataLibrary } from "./geodata-library";
 import { sourceFeatures, type SourcePreview } from "./geodata-preview";
 import type { MapLayer } from "./feature-map";
@@ -39,7 +39,7 @@ const stages: {
   {
     id: "processing",
     name: "Processing",
-    detail: "Review errors and corrections",
+    detail: "Check repairs and download clean data",
     layer: "observation",
   },
   {
@@ -65,21 +65,6 @@ function resultPath(result?: Ingestion) {
   if (result?.observation_id)
     return `${geodata}/observations/${pathId(result.observation_id)}`;
   return null;
-}
-
-function downloadGeoJSON(result: Ingestion, output: Snapshot | Observation) {
-  const payload = {
-    type: "FeatureCollection",
-    features: output.features.map(
-      ({ id, feature_type, geometry, properties }) => ({
-        type: "Feature",
-        id,
-        geometry,
-        properties: { ...properties, feature_type },
-      }),
-    ),
-  };
-  downloadGeoJson(result.dataset_id + "-processed.geojson", payload);
 }
 
 export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
@@ -119,6 +104,7 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
     [output.data],
   );
   const current = stages.find(({ id }) => id === stage)!;
+  const workerFailed = review && sparkFailed(review.quality);
   const showingExample =
     stage === "input" && (!source || source === exampleSource);
   const features = showingExample
@@ -142,27 +128,31 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
   return (
     <section
       className={`mapping-workspace ${styles.workspace}`}
-      aria-label="GeoData Engine workspace"
+      aria-label="Data Ingestion Pipeline workspace"
     >
       <header className={styles.intro}>
         <div>
           <h2>
-            {operator
-              ? "Check location data before you publish"
-              : "Explore published maps"}
+            {operator ? "Data Ingestion Pipeline" : "Explore published maps"}
           </h2>
           <p>
             {operator
-              ? "Find invalid coordinates, broken shapes and duplicate IDs in CSV or GeoJSON. Save a map version or a field survey, then download cleaned GeoJSON."
+              ? "Clean a CSV or GeoJSON file, remove duplicates and check locations on the map. Download the cleaned data or save it for your team."
               : "Inspect roads and survey features, compare map versions and see which source records changed. Only mapping operators can import or restore data."}
           </p>
         </div>
-        {runtime.data?.status === "ready" &&
+        {workerFailed ? (
+          <span className={styles.runtime} data-status="failed" role="status">
+            PySpark validation interrupted
+          </span>
+        ) : (
+          runtime.data?.status === "ready" &&
           runtime.data.etl_engine === "pyspark" && (
             <span className={styles.runtime} data-status="ready" role="status">
               PySpark {runtime.data.spark_version} ready
             </span>
-          )}
+          )
+        )}
       </header>
       {operator && (
         <nav className={styles.steps} aria-label="ETL stages">
@@ -197,7 +187,7 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
       {runtime.error && (
         <div className={styles.serviceNotice} role="alert">
           <div>
-            <strong>GeoData service unavailable</strong>
+            <strong>Data Ingestion Pipeline unavailable</strong>
             <p>{runtime.error}</p>
           </div>
           <button type="button" onClick={reload}>
@@ -262,7 +252,14 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
               )}
               <p>
                 {showingExample
-                  ? "2025 FHWA National Bridge Inventory"
+                  ? "2025 FHWA National Bridge Inventory" +
+                    (source
+                      ? " · " +
+                        exampleRowCount +
+                        " sample rows at " +
+                        crossings.length +
+                        " crossings"
+                      : "")
                   : stage === "input"
                     ? source
                       ? input.features.length
@@ -270,13 +267,15 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                         : "No geometry to preview. Check coordinates and the source CRS, then validate for details."
                       : "Add a dataset to preview its geometry."
                     : stage === "processing"
-                      ? review
-                        ? "Previewing " +
-                          review.preview.length +
-                          " of " +
-                          review.quality.valid_count +
-                          " valid features in longitude and latitude."
-                        : "The preview appears after validation."
+                      ? workerFailed
+                        ? "PySpark could not finish checking this file. Edit the import to retry."
+                        : review
+                          ? "Previewing " +
+                            review.preview.length +
+                            " of " +
+                            review.quality.valid_count +
+                            " valid features in longitude and latitude."
+                          : "The preview appears after validation."
                       : output.data
                         ? "Geometry saved by the ETL pipeline"
                         : "The saved output appears here."}
@@ -290,6 +289,11 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                 City objects
               </label>
             </div>
+            {stage === "processing" &&
+              source?.format === "csv" &&
+              !!review?.quality.repaired_count && (
+                <CsvChanges text={source.text} review={review} />
+              )}
             {showingExample && (
               <div className={styles.inspector}>
                 <label>
@@ -336,6 +340,7 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
             </h2>
             <IngestForm
               key={formKey}
+              input={source}
               pending={pending}
               setPending={setPending}
               maps={maps.data?.items ?? []}
@@ -395,7 +400,12 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
                     <button
                       type="button"
                       className="mapping-primary"
-                      onClick={() => downloadGeoJSON(result, output.data!)}
+                      onClick={() =>
+                        downloadFeatures(
+                          result.dataset_id + "-processed.geojson",
+                          output.data!.features,
+                        )
+                      }
                     >
                       Download GeoJSON
                     </button>

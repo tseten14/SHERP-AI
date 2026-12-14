@@ -5,7 +5,7 @@
 
 const EXPORT = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export';
 const SIZE = 1024;          // pixels per z14 tile (~1.5-2.4 m per pixel; enough for a roof average)
-const TIMEOUT_MS = 10000;
+const TIMEOUT_MS = 3500;
 const R = 6378137;
 
 // Rough boxes for the conterminous US, Alaska and Hawaii (the imagery is blank elsewhere).

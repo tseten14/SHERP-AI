@@ -1,8 +1,8 @@
-# SherpAI GeoData Engine
+# SherpAI Data Ingestion Pipeline
 
-GeoData helps map editors catch misplaced coordinates, invalid shapes and conflicting IDs before they publish. Preview a CSV or GeoJSON file, inspect the PySpark report and choose whether to publish a complete map or save observations separately. Download the saved data as GeoJSON, compare revisions or open a published overlay in Driving Simulation. The [bridge example](GEODATA_GUIDE.md#try-the-ann-arbor-bridge-example) lets operators try validation on 91 historical crossings without bringing their own file.
+The Data Ingestion Pipeline helps map editors catch misplaced coordinates, invalid shapes and conflicting IDs before they publish. Preview a CSV or GeoJSON file, inspect the PySpark report and choose whether to publish a complete map or save observations separately. Download cleaned data before publishing, compare revisions or open a published overlay in Driving Simulation. The [bridge example](GEODATA_GUIDE.md#try-the-ann-arbor-bridge-example) lets operators clean 96 sample rows into 91 historical crossings without bringing their own file.
 
-[User guide](GEODATA_GUIDE.md) · [Baseline audit](GEODATA_AUDIT.md) · [MapDiff](MAPDIFF_AI.md)
+[User guide](GEODATA_GUIDE.md) · [Architecture and source files](architecture/GEODATA_MAPDIFF.md) · [Historical audit](GEODATA_AUDIT.md) · [MapDiff AI](MAPDIFF_AI.md)
 
 ## System and trust boundaries
 
@@ -19,7 +19,9 @@ flowchart LR
   Simulation[Driving Simulation] -->|Pinned snapshot| Gateway
 ```
 
-The signed-in route is `/tools/geodata-engine`. Under `apps/web/src/features/mapping`, geodata-workspace owns selection and paging, geodata-ingest freezes the form during review, geodata-records presents history, and feature-map uses MapLibre. The gateway in `apps/web/src/lib/mapping-gateway.ts` allowlists paths, checks the session, bounds JSON bodies, restricts POST to same-origin operators and supplies the private bearer and actor. All signed-in readers share this catalog, including validation metadata. There is no per-dataset tenancy. The configured gate user and comma-separated SHERPAI_MAPPING_OPERATORS are operators. Set SHERPAI_GEODATA_URL, SHERPAI_MAPDIFF_URL and SHERPAI_MAPPING_TOKEN server-side. Use the [application setup](../README.md) for login and root npm run dev. The integrated launcher provisions the local schema. Do not run the standalone service simultaneously on its port.
+The signed-in route is `/tools/geodata-engine`. In the [mapping components](../apps/web/src/features/mapping/), `geodata-workspace.tsx` owns selection and paging, `geodata-ingest.tsx` freezes the form during review, `geodata-records.tsx` presents history and `feature-map.tsx` renders the map.
+
+The [gateway](../apps/web/src/lib/mapping-gateway.ts) checks the session and allowed paths, bounds JSON bodies, restricts POST to same-origin operators and supplies the private bearer and actor. All signed-in readers share this catalog, including validation metadata. The configured gate user and accounts listed in `SHERPAI_MAPPING_OPERATORS` can write.
 
 The service requires the bearer independently. Treat holders as trusted writers who can set the actor header. Keep the backend private and restrict database credentials. Never distribute the bearer to browsers. A missing forwarded actor defaults to service for legacy clients. Review confirmation is actor-bound. The same service trust model still permits direct v1 ingestion and review. There is no independent end-user role lookup in FastAPI.
 
@@ -35,15 +37,18 @@ sequenceDiagram
   U->>G: Validate source and destination
   G->>A: POST validations
   A->>S: Parsed source rows and CRS
-  S-->>A: Counters and ordered bounded batch
+  S-->>A: Validated rows and findings with source ordinals
+  A->>A: Restore source order, apply coordinate limit and count results
   A->>D: Insert validation only
-  A-->>U: Report, fingerprint, up to 25 features
+  A-->>G: Report, fingerprint, up to 25 features
+  G-->>U: Review preview
   U->>G: Confirm reviewed ID and fingerprint
   G->>A: Reauthorize POST confirm
   A->>D: Read actor-owned review and check digest
   A->>D: Lock fingerprint, check prior result and head
   D-->>A: Commit ingestion and version or observation
-  A-->>U: Existing or new ingestion receipt
+  A-->>G: Existing or new ingestion receipt
+  G-->>U: Receipt
 ```
 
 ```mermaid
@@ -52,6 +57,7 @@ flowchart LR
   Validate -->|Errors| Failed
   Failed --> Edit
   Validate -->|No errors| Review
+  Review -->|Download all clean rows| Export
   Review --> Edit
   Edit --> Validate
   Review --> Confirm
@@ -61,7 +67,7 @@ flowchart LR
   Retry --> Confirm
 ```
 
-Use the same request as ingestion, including the current expected_version_id from GET maps for an update. For example, with the environment below and a fresh local database, run the first block and inspect the output before deciding whether to run the second.
+For direct calls, start the [standalone service](#standalone-geodata-service) and set `GEODATA_ENDPOINT` and `SHERPAI_MAPPING_TOKEN` in a second terminal. Validation takes the same body as ingestion. For updates, use the current `version_id` from `GET /maps` as `expected_version_id`. The example below creates a new map on a fresh database. Inspect the validation output before running the confirmation block.
 
 ```sh
 review=$(python products/geodata-engine/scripts/sample_ingestion.py roads |
@@ -75,7 +81,14 @@ printf '%s' "$review" | python -c 'import json,sys; print(json.dumps({"fingerpri
   curl --fail-with-body -H "Authorization: Bearer $SHERPAI_MAPPING_TOKEN" -H 'Content-Type: application/json' --data-binary @- "$GEODATA_ENDPOINT/validations/$run/confirm"
 ```
 
-POST validations accepts optional attribution, description and source_date strings alongside provenance and captured_at. The last is timezone aware. Missing optional additions preserve v1 fingerprints. The SHA-256 of UTF-8 content and canonical request metadata produce the ingestion ID. The validation run ID is unique per attempt. Review returns ready or failed, the source digest, proposed destination, normalized geometry types, quality and parallel preview and rows arrays. GET validations returns paged summaries with matching receipt IDs by fingerprint, so even an equivalent prior submission can appear. POST validations/{id}/confirm accepts only fingerprint. It reloads the append-only request, recomputes identity, rejects failed reviews and uses stored normalized features without rerunning Spark. Review is explicit in the UI. The API cannot certify that a person actually inspected the preview.
+Each validation gets a unique run ID. The ingestion fingerprint depends on the SHA-256 digest of the UTF-8 source and the canonical request metadata. Two attempts with identical inputs share a fingerprint. Omitted optional fields preserve earlier v1 fingerprints.
+
+| Request | Behavior |
+| --- | --- |
+| `POST /validations` | Accepts optional `attribution`, `description` and `source_date` strings alongside provenance and a timezone-aware `captured_at` when known. Returns `ready` or `failed`, source digest, destination, geometry types, quality and matching `preview` and `rows` arrays. |
+| `GET /validations` | Pages through summaries. A receipt can come from an equivalent prior submission because receipts match by fingerprint. |
+| `POST /validations/{id}/export` | Takes the fingerprint and returns all normalized features from the operator's ready review. Maps and observations stay unchanged. |
+| `POST /validations/{id}/confirm` | Takes the fingerprint, checks the operator and stored request, rejects failed reviews and publishes the stored rows without rerunning Spark. The API cannot verify whether the operator inspected the preview. |
 
 Reapply schema.sql and runtime-role.sql together before upgrading an existing installation. The additive geodata.validations table stores actor, timestamp, ingestion ID and JSONB request, normalized items with source ordinals, and summary. Its index orders history. Only SELECT and INSERT are granted to the app. Validation saves raw input including failed submissions indefinitely. Restrict database access and plan retention, backups and disk capacity before production. No source paths or uploaded executable files are used. No automatic pruning or distributed job queue exists.
 
@@ -87,7 +100,11 @@ MapDiff fetches a pinned MapSnapshot and ObservationPackage, stages evidence and
 
 ## Run locally
 
-GeoData requires Python 3.10+, a JDK 17 or 21 and a PostGIS database. Install JDK 17 on macOS with `brew install openjdk@17`, then set `JAVA_HOME` to the JDK directory. PySpark 4.1.2 and OpenJDK 17 were verified locally. [Apache Spark runtime requirements](https://spark.apache.org/docs/4.1.4/index.html#downloading)
+For both workspaces, follow the [integrated setup](DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher). From the repository root, `npm run dev` provisions the local schema and starts both services when their URLs are unset. To connect to separately managed services, set `SHERPAI_GEODATA_URL`, `SHERPAI_MAPDIFF_URL` and the shared `SHERPAI_MAPPING_TOKEN` on the server.
+
+### Standalone GeoData service
+
+Use the following steps to run GeoData independently on port 8767. GeoData requires Python 3.10+, a JDK 17 or 21 and a PostGIS database. Install JDK 17 on macOS with `brew install openjdk@17`, then set `JAVA_HOME` to the JDK directory. PySpark 4.1.2 and OpenJDK 17 were verified locally. [Apache Spark runtime requirements](https://spark.apache.org/docs/4.1.4/index.html#downloading)
 
 From the repository root, start the map database and create a Python environment.
 
@@ -143,7 +160,7 @@ done
 ```
 
 - **GeoJSON roads.** The downtown Ann Arbor window intersects 154 historical road centerlines in the bundled November 2026 OpenStreetMap archive. The generator retains OSM feature IDs and road tags and cites the original dataset timestamp and digest. A source lane-count tag remains an attribute. [Archive sources and terms](../apps/web/map-data/README.md) · [OpenStreetMap copyright and attribution](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
-- **Spatial CSV.** The bundled Federal Highway Administration 2025 National Bridge Inventory derivative provides 91 Ann Arbor area bridge and culvert locations. It preserves structure IDs, locations and reference attributes. The inventory year is part of provenance. The per-observation capture timestamp is unknown. [FHWA 2025 inventory files](https://www.fhwa.dot.gov/bridge/nbi/ascii2025.cfm)
+- **Spatial CSV.** The bundled Federal Highway Administration 2025 National Bridge Inventory derivative provides 91 Ann Arbor area bridge and culvert locations. The practice CSV adds five duplicates and five rows with formatting problems using the shared [example edits](../apps/web/map-data/bridge-cleanup-example.json). The cleaned output preserves all 91 structure IDs, locations and reference attributes. The inventory year is part of provenance. The per-observation capture timestamp is unknown. [FHWA 2025 inventory files](https://www.fhwa.dot.gov/bridge/nbi/ascii2025.cfm)
 
 Query the latest road snapshot or a spatial window.
 
@@ -166,6 +183,8 @@ Submit an `application/json` request with `dataset_id`, `format`, `purpose`, `co
 | `geojson` | A FeatureCollection with stable feature IDs and `properties.feature_type`. Optional `source_crs` or supported legacy CRS name. |
 | `csv` | Header with `id`, `feature_type`, and either `longitude,latitude` or `x,y`. Supply `source_crs` when using `x,y`. Other columns are string attributes. |
 
+The form enables `clean_csv` on CSV uploads by default. API clients opt in by setting it to true. PySpark trims surrounding whitespace on CSV cells and lowercases feature types before duplicate comparison. Each retained changed row counts once toward `repaired_count` with a `csv_normalized` finding. Matching duplicates only count toward `duplicate_count`. The cleanup flag participates in the request fingerprint when enabled. Existing requests and reviews keep their identity.
+
 Feature types use lowercase letters, digits and underscores. GeoData accepts 2D points, lines and polygons, including multiple parts. It interprets EPSG:4326 input in longitude, latitude order and reprojects EPSG:3857 input with explicit XY order. The wire CRS is `OGC:CRS84`. Split geometries that cross the antimeridian before upload.
 
 An optional `coverage` is `[west,south,east,north]` in the wire CRS. The pipeline checks containment of each feature. Published snapshots preserve declared coverage through reviews and rollback. Without a declaration, coverage is the extent of the stored features. Observations can include an ISO 8601 `captured_at` with timezone and a `quality` object with `registration_error_m` and `complete_feature_types`. A completeness declaration requires a declared coverage and a source-reported registration error. Only declare completeness when the source warrants absence inference. A complete observation can have zero detected features.
@@ -182,7 +201,9 @@ PySpark distributes the buckets in one RDD job. Each partition reuses a PROJ tra
 
 The driver collects the bounded results, restores source order and applies the submission-wide coordinate budget before counting final outcomes. Review stores the normalized features, source ordinals and profile. Confirmation streams the reviewed rows into PostGIS with COPY in the same transaction as the revision or observation and receipt. PostGIS still checks spatial validity. A failed transaction leaves no partial publication. The upload, review and transaction remain bounded in memory. Large files need a separate ingestion design.
 
-One GeoData process owns a reusable local Spark driver. The default is two CPU threads and 1 GiB of driver memory, with Spark sockets bound to loopback and the Spark UI disabled. Set `SHERPAI_GEODATA_SPARK_THREADS` to an integer from 1 to 8 to change local parallelism. The service initializes the Spark gateway during startup and reuses it across requests. A missing or failing driver returns HTTP 503 with code `spark_unavailable`. Committed ingestion results remain retrievable by their existing IDs, and the same request may be retried after restoring Spark.
+One GeoData process owns a reusable local Spark driver. The default is two CPU threads and 1 GiB of driver memory, with Spark sockets bound to loopback and the Spark UI disabled. Set `SHERPAI_GEODATA_SPARK_THREADS` to an integer from 1 to 8 to change local parallelism. The service initializes the Spark gateway during startup and reuses it across requests. Health checks run a one-row CSV cleanup through a Python worker. The local development launcher reloads the service when the ingestion code or shared Python contracts change.
+
+If Spark fails, health checks and direct ingestion return HTTP 503 with `spark_unavailable`. Reviewed validation can still save a failed report. Previously committed receipts and stored ready reviews remain available. See [diagnostics](#diagnostics-and-limits) before retrying.
 
 ## API
 
@@ -192,6 +213,9 @@ All paths below begin with `/api/geodata/v1`. List responses contain `items`, `l
 | --- | --- | --- |
 | GET | `/health` | PostGIS, GeoData schema and Spark readiness. Reports `etl_engine` and `spark_version`. |
 | GET | `/datasets` | Dataset catalog with latest ingestion and source metadata. |
+| GET, POST | `/validations` | Review history or validation of a new source. |
+| POST | `/validations/{id}/export` | All cleaned features from the operator's ready review. Requires the fingerprint. |
+| POST | `/validations/{id}/confirm` | Save an observation or publish a version from the operator's ready review. Requires the fingerprint. |
 | GET, POST | `/ingestions` | Ingestion history or submission. |
 | GET | `/ingestions/{id}` | Ingestion result, digest and quality findings. |
 | GET | `/quality/reports` | Paginated quality reports. |
@@ -229,7 +253,7 @@ The runner creates its own cluster and limited app role in a temporary directory
 
 Quality totals satisfy input = valid + duplicate + rejected for the counted batch. Duplicates count identical extra rows. Conflicts count as rejected. Repaired is a subset of valid. Each finding includes its severity, code, message, correction and available ID or source ordinal. The total includes batch warnings and errors outside the 100 displayed findings. Some malformed documents fail before counting any records. Over-limit CSV parsing stops at 2,001 rows.
 
-Rule revision 3 reports final categories after the global position limit. Its profile includes positions checked, the valid feature extent, geometry counts and the ten most common feature types. The extent describes valid geometry. Survey coverage is a separate declaration. `parse_ms` includes initial metadata checks. `transform_ms` includes routing, Spark execution and result transfer. `pipeline_ms` also includes ordered assembly. `duration_ms` covers validation including time waiting for the driver. Successful ingestion receipts separately report `load_ms` from dataset insertion through the map or observation writes, before the receipt insert and final commit. Older reports may lack these fields.
+CSV cleanup uses rule revision 4. Both revisions 3 and 4 report final categories after the global position limit. Its profile includes positions checked, the valid feature extent, geometry counts and the ten most common feature types. The extent describes valid geometry. Survey coverage is a separate declaration. `parse_ms` includes initial metadata checks. `transform_ms` includes routing, Spark execution and result transfer. `pipeline_ms` also includes ordered assembly. `duration_ms` covers validation including time waiting for the driver. Successful ingestion receipts separately report `load_ms` from dataset insertion through the map or observation writes, before the receipt insert and final commit. Older reports may lack these fields.
 
 - 401 or 403 signals a missing session, incorrect private token, failed origin check or insufficient access. Keep credentials out of diagnostics.
 - 409 means review identity or head conflict. Refresh and validate the intended replacement again. For ambiguous network failures first retry the exact confirmation or look up the matching receipt in History.
@@ -250,6 +274,10 @@ PYTHONPATH=packages/mapping-contracts/python:products/geodata-engine/backend pyt
 PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai python -m pytest -q -rs packages/mapping-contracts/python products/mapdiff-ai/tests
 git diff --check
 ```
+
+### Historical DataFrame benchmark
+
+The following tables record earlier processing revisions. Run `benchmark_ingestion.py` above for timings on your current checkout. The [current implementation](#pyspark-execution) uses a single RDD job.
 
 Single local process measurements on Darwin arm64, Python 3.14, JDK 17, PySpark 4.1.2, two partitions. Baseline 35adbbd and DataFrame implementation each ran the following sequence once. Each generated CSV used header id,feature_type,longitude,latitude and zero-based IDs followed by bridge,-83,42 with LF endings. Times cover process(request), including initial JVM startup on the first call. Peak RSS is cumulative Python driver memory from getrusage in bytes, excluding JVM and workers. Batch includes ordered iteration. These are small point batches near the row limit only.
 
@@ -285,6 +313,6 @@ The same CSV generator, 2 partitions, PySpark 4.1.2, JDK 17 and Python 3.14 were
 | 500 | 132.688 | 91.920 | 145.709 | 112.306 |
 | 2,000 | 147.124 | 131.602 | 176.973 | 149.119 |
 
-The first cold batch took 5.68 and 5.81 seconds. Cumulative Python driver peak RSS reached 155.37 and 156.47 MB. Driver ordering now uses a linear pass and O(n) bounded slots. Spark still orders rows within each feature-ID group to resolve duplicates. Regression checks cover matching category counts across partitions, source ordering, coordinate limits and empty observations.
+The first cold batch took 5.68 and 5.81 seconds. Cumulative Python driver peak RSS reached 155.37 and 156.47 MB. This revision introduced a linear pass with O(n) bounded slots on the driver. Spark still ordered rows within each feature-ID group at that time. Regression checks cover matching category counts across partitions, source ordering, coordinate limits and empty observations.
 
 A disposable PostgreSQL 17 cluster compared two versions of 2,000 synthetic 50-vertex road lines with 20 property edits. Sixty timed store calls included connection setup and alternated requests with and without geometry. The p50, p95 and p99 changed from 110.143, 117.601 and 135.374 ms to 23.244, 26.238 and 29.565 ms. A separate `EXPLAIN (ANALYZE, BUFFERS)` run showed two feature hash joins and 1,980 line-direction checks per baseline query. The new plan used one feature hash join and skipped those checks on the unchanged lines. Both implementations visit each feature, and the optimized query keeps classified rows available until counts and the requested page are read. Test coverage includes reordered polygon rings, reversed lines, added and removed features, geometry selection and offsets beyond the result set. The road fixture favors snapshots with substantial unchanged geometry. [PostgreSQL CTE materialization](https://www.postgresql.org/docs/17/queries-with.html#QUERIES-WITH-CTE-MATERIALIZATION)

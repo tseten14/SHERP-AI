@@ -32,7 +32,7 @@ The clock class runs without a browser. The current assembled drive loop require
 
 [Explorer](../../apps/web/src/features/realworld/explorer.ts) applies the schedule subject to its swept-contact checks against static geometry and ambient/observed actors. The displayed scripted lead is separate from the ambient traffic collision list. During route playback a reservation corridor helps keep synthetic traffic clear. The [contact code](../../apps/web/src/features/realworld/mobility-contact.ts) uses a 1.1 m car half-width and a truck half-width of half the vehicle width plus 1 m for trailer off-tracking. Both profiles extend 1.3 m beyond segment ends, use a 0.08–1.65 m relative vertical interval, and skip segments shorter than 1 cm. These are illustration and traffic-spacing rules. The UI reports phase, center-to-center gap, blocked state and arrival. There is no stored score or verdict.
 
-[Scenario tests](../../apps/web/tests/realworld.spec.ts) check sedan ordering, spacing and arrival. [Truck tests](../../apps/web/tests/truck-routing.spec.ts) cover the 12 m stop gap and vehicle-specific bounds.
+[Scenario tests](../../apps/web/tests/driving/realworld.spec.ts) check sedan ordering, spacing and arrival. [Truck tests](../../apps/web/tests/driving/truck-routing.spec.ts) cover the 12 m stop gap and vehicle-specific bounds.
 
 ## 3. Track export
 

@@ -196,7 +196,7 @@ export class ChunkIndex {
       if (pointInShape(c[0], c[1], z.o, z.i)) { zone = z.k; break; }
     }
     return {
-      id: b.id, type: b.t, name: b.n, amenity: b.a, tagH: b.h, tagLevels: b.l, minH: b.mh || 0,
+      id: b.id, type: b.t, name: b.n, landmark: b.landmark, amenity: b.a, tagH: b.h, tagLevels: b.l, minH: b.mh || 0,
       colour: b.c, clipped: !!b.clipped, zone,
       roofColor: b.rc ? new THREE.Color().setRGB(b.rc[0] / 255, b.rc[1] / 255, b.rc[2] / 255, THREE.SRGBColorSpace) : null,
       outer, holes, bbox, area: Math.abs(signedArea(outer)), cx: c[0], cz: c[1],

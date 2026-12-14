@@ -4,21 +4,22 @@ export interface TrafficAnalysis {
     byType: Record<string, number>;
     totalLength: number;
   };
-  intersections: number;
+  intersections: number | null;
   trafficSignals: number;
   speedLimits: Record<string, number>;
   oneWayRoads: number;
-  parkingAreas: number;
-  busStops: number;
-  railwayStations: number;
-  bridgesAndTunnels: number;
+  parkingAreas: number | null;
+  busStops: number | null;
+  railwayStations: number | null;
+  bridgesAndTunnels: number | null;
   roadDensity: number;
-  connectivityScore: number;
-  congestionScore: number;
-  congestionLevel: string;
+  connectivityScore: number | null;
+  congestionScore: number | null;
+  congestionLevel: string | null;
 }
 
 export interface AnalysisMetadata {
+  citySnapshot?: string;
   isRouteMode: boolean;
   center: { lat: number; lon: number };
   destination: { lat: number; lon: number } | null;
@@ -43,13 +44,16 @@ export interface AnalysisMetadata {
 }
 
 export interface POIMarker {
-  type: 'signal' | 'bus_stop' | 'station';
+  type: "signal" | "bus_stop" | "station";
   lat: number;
   lon: number;
   id: number;
 }
 
 export interface RouteData {
+  engine?: "Valhalla" | "OSRM";
+  nearbySignals?: POIMarker[];
+  citySnapshot?: string;
   coordinates: [number, number][];
   durationSeconds: number;
   distanceMeters: number;
@@ -84,15 +88,16 @@ export async function analyzeTraffic(
   lon: number,
   destLat?: number | string,
   destLon?: number | string,
-  radiusMiles: number = 0.1
+  radiusMiles: number = 0.1,
+  signal?: AbortSignal,
 ): Promise<TrafficResponse> {
   try {
-    const payload: any = { lat, lon };
+    const payload: Record<string, number> = { lat, lon };
     const hasDest =
       destLat != null &&
       destLon != null &&
-      destLat !== '' &&
-      destLon !== '' &&
+      destLat !== "" &&
+      destLon !== "" &&
       Number.isFinite(Number(destLat)) &&
       Number.isFinite(Number(destLon));
     if (hasDest) {
@@ -105,16 +110,22 @@ export async function analyzeTraffic(
     // Long driving routes hit many Overpass mirrors; 2min is too short (browser + Vite proxy were cutting off first).
     const clientTimeoutMs = 600000; // 10 minutes
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), clientTimeoutMs);
+    const cancel = () => controller.abort();
+    if (signal?.aborted) cancel();
+    else signal?.addEventListener("abort", cancel, { once: true });
+    const timeoutId = setTimeout(cancel, clientTimeoutMs);
     try {
-      const response = await fetch(new URL('../api/traffic-analysis', window.location.origin + import.meta.env.BASE_URL), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
+      const response = await fetch(
+        new URL("../api/traffic-analysis", window.location.origin + import.meta.env.BASE_URL),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
         },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
+      );
 
       const data = await response.json();
 
@@ -129,15 +140,16 @@ export async function analyzeTraffic(
       return data;
     } finally {
       clearTimeout(timeoutId);
+      signal?.removeEventListener("abort", cancel);
     }
   } catch (error) {
+    if (signal?.aborted) return { success: false, error: "Analysis cancelled" };
     const msg =
-      error instanceof Error && error.name === 'AbortError'
-        ? 'Request timed out after several minutes. Try again, use Area radius for a small region, or set OVERPASS_URL to a dedicated Overpass instance.'
+      error instanceof Error && error.name === "AbortError"
+        ? "Request timed out after several minutes. Try again, use Area radius for a small region, or set OVERPASS_URL to a dedicated Overpass instance."
         : error instanceof Error
           ? error.message
-          : 'Network error communicating with the server';
+          : "Network error communicating with the server";
     return { success: false, error: msg };
   }
 }
-

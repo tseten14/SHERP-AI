@@ -1,4 +1,4 @@
-import { ProjectGallery } from "@/components/project-plates";
+import { ProjectGallery } from "@/components/site/project-plates";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(

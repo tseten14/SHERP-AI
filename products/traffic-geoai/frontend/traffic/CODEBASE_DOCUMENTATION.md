@@ -1,68 +1,24 @@
-# Project GeoAI: Traffic App Codebase Documentation
+# Traffic GeoAI data flow
 
-## Overview
-Traffic App is a frontend React application built with TypeScript, Vite, and Tailwind CSS. The application allows users to input coordinates or click on a map, which simulates a data extraction and analysis pipeline to determine traffic congestion, signalized intersections, and other road features within a given radius.
+[Setup](README.md) · [Product guide](../../README.md)
 
-## Tech Stack
-- **Frontend Framework:** React 18, set up with Vite (`@vitejs/plugin-react-swc`).
-- **Language:** TypeScript.
-- **Styling:** Tailwind CSS (`tailwindcss`, `postcss`, `autoprefixer`) accompanied by `framer-motion` for smooth UI transitions and animation.
-- **UI Components:** [shadcn/ui](https://ui.shadcn.com/) configured under `src/components/ui/` (using Radix UI under the hood).
-- **Icons:** `lucide-react`.
-- **State/Query Management:** React Query (`@tanstack/react-query`).
-- **Routing:** React Router v6 (`react-router-dom`).
-- **Mapping:** Leaflet & React Leaflet (`leaflet`, `react-leaflet`).
-- **Testing:** Vitest and Testing Library.
+## Request lifecycle
 
-## Directory Structure
-```
-frontend/traffic/
-├── package.json               # Dependencies and npm scripts
-├── vite.config.ts             # Vite configuration
-├── tailwind.config.ts         # Tailwind theme & plugin setup
-├── index.html                 # Main HTML entry point
-├── src/
-│   ├── App.tsx               # Root component (routing, providers)
-│   ├── index.css             # Global CSS and Tailwind directives
-│   ├── components/           # Reusable UI React components
-│   │   ├── ui/               # Generic shadcn UI components (buttons, dialogs, etc.)
-│   │   └── ...               # App-specific components (e.g., MapView, AnalysisDashboard)
-│   ├── hooks/                # Custom React hooks
-│   ├── integrations/         # 3rd-party tool & service integrations
-│   ├── lib/                  # Library code, utilities, and API services
-│   │   └── api/
-│   │       └── traffic.ts    # Traffic API client and TypeScript interfaces
-│   └── pages/                # Route-level page components
-│       ├── Index.tsx         # Main Landing/App Page
-│       └── NotFound.tsx      # 404 Generic Error Page
-└── supabase/                  # Supabase configurations/functions (if integrated)
-```
+[CoordinateInput](src/components/CoordinateInput.tsx) validates the origin, radius and optional destination. [Index](src/pages/Index.tsx) owns the input snapshot, inspector tabs, selected road and route, network choice and request cancellation. Changing an input invalidates previous results. Check the abort signal after each request before committing state, including loading and error state.
 
-## Key Components & Data Flow
-1. **App Initializer (`src/App.tsx`)**
-   Wraps the application in primary providers: `QueryClientProvider`, `TooltipProvider`, `BrowserRouter` (with a basename of `/traffic`), and global components like toast notifications (`Toaster`, `Sonner`).
+## Data sources
 
-2. **Main Page (`src/pages/Index.tsx`)**
-   - Extracts coordinates `?lat=` and `?lng=` from URLs using React Router `useSearchParams`.
-   - Manages global state such as the current Map center, radius, ETL pipeline stage (`idle`, `extract`, `transform`, `load`, `complete`), and the resulting API response.
-   - Triggers the `handleAnalyze` flow either automatically on map clicks or via input submission.
-   - Stages a simulated data-loading sequence while analyzing.
+| Mode | Area radius | Driving route |
+| --- | --- | --- |
+| Ann Arbor in the SherpAI mount | [City client](src/lib/api/city.ts) reads the local OpenStreetMap snapshot through `/api/map/city`. It checks coverage and truncation before computing road lengths inside the circle. | `/api/map/route` returns Valhalla candidates. When the snapshot covers the full search box, each route gets its own count of signals within 25 m. Nearby signals can belong to other streets. |
+| Public network | [Traffic client](src/lib/api/traffic.ts) posts to the mounted Express [traffic-analysis endpoint](../../backend/routes/traffic-api.js) for OpenStreetMap features. | OSRM supplies modeled trips. Infrastructure belongs to the primary corridor. Selecting an alternative changes the highlighted route. |
 
-3. **Core Traffic Logic & API (`src/lib/api/traffic.ts`)**
-   - Defines interfaces such as `TrafficAnalysis`, `AnalysisMetadata`, and `TrafficResponse`.
-   - Exposes an `analyzeTraffic` async function that makes a `POST` request to `/api/traffic-analysis` endpoint fetching the localized traffic data.
+The city option requires an eligible area or pair of endpoints. Missing city signal coverage leaves the route estimates usable and the count unavailable. A zero count means a completed scan found no signals. Neither provider supplies live traffic.
 
-4. **Map View (`src/components/MapView.tsx`)**
-   - Renders an interactive map using `react-leaflet`.
-   - Captures user map clicks to automatically trigger and simulate traffic logic at a new coordinate.
+## Display and checks
 
-5. **Analysis Dashboard (`src/components/AnalysisDashboard.tsx`)**
-   - Renders the resulting traffic metrics (total road signals, current traffic congestion, scores, and metadata) in a stylized Framer Motion animated grid view, mapping numeric thresholds to specific colors and icons.
+- [MapView](src/components/MapView.tsx) uses Leaflet layers above a MapLibre basemap. Keep route and road coordinates in latitude, longitude order after converting GeoJSON at the client boundary.
+- [RouteComparison](src/components/RouteComparison.tsx) preserves provider order. The fastest estimate can belong to an alternative. [AnalysisDashboard](src/components/AnalysisDashboard.tsx) handles missing metrics and incomplete coverage.
+- [Road groups](src/lib/road-groups.ts) supply both filter categories and map colors. [Inspector styles](src/pages/traffic.css) control desktop and mobile layout.
 
-## Execution Flow
-1. User loads the page (potentially passing coordinates via query string).
-2. The user inputs coordinates/radius by typing into `CoordinateInput` or clicking via `MapView`.
-3. `Index.tsx` triggers `analyzeTraffic`.
-4. The fetch command contacts `/api/traffic-analysis` with the given `{lat, lon, radiusMiles}`.
-5. While simulating processing, the pipeline UI stages trigger.
-6. The resolved payload (`AnalysisData` and `AnalysisMetadata`) is handed over to the `AnalysisDashboard` component for visual representation.
+Run `npm test -- src/lib/api/city.test.ts src/components/RouteComparison.test.tsx src/pages/Index.test.tsx` from this directory for geometry, ranking and request-state regressions.

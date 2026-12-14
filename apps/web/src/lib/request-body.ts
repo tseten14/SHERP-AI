@@ -12,6 +12,7 @@ export function exceedsDeclaredSize(request: Request, limit: number) {
 
 export async function readBoundedBody(request: Request, limit: number) {
   if (exceedsDeclaredSize(request, limit)) return null;
+  // Chunked requests can omit Content-Length, so count actual bytes as they arrive.
   const reader = request.body?.getReader();
   const chunks: Uint8Array[] = [];
   let bytes = 0;

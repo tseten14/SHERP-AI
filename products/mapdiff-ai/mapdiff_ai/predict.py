@@ -146,6 +146,8 @@ def predict(
     scores = probabilities(model, np.stack([candidate_vector(candidate) for candidate in candidates]))
     originals = {item.id: item for item in snapshot.features}
     observations = {item.id: item for item in observation.features}
+    # A feature missing near the survey edge could be outside the measured area.
+    # Apply the uncertainty margin in meters before checking full coverage.
     observed_inner = (
         project_geometry(new_footprint, project).buffer(-max(registration, 0.1))
         if new_footprint is not None and registration is not None else None

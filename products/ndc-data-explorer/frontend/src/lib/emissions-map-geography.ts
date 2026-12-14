@@ -1,3 +1,4 @@
+/* Pair emissions map regions with boundary features and initial camera bounds. */
 import type { FeatureCollection } from "geojson";
 import { EMISSIONS_MAP_COUNTRIES } from "../../../shared/emissionsMapCountries.js";
 import emissionsMapStates from "../../../shared/emissionsMapStates.json";

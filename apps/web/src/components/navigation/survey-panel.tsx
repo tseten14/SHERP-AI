@@ -1,3 +1,4 @@
+import { MapIcon } from "./explore-icons";
 import { useEffect, useMemo, useState } from "react";
 import type { GeoJSONSource, Map as CityMap } from "maplibre-gl";
 import { booleanIntersects } from "@turf/turf";
@@ -67,6 +68,7 @@ function InventoryCount({
         layers: cityHitLayers.filter((layer) => !!map.getLayer(layer)),
       },
     );
+    // A feature can span several visible tiles. Count its ID only after a fragment intersects.
     const seen = new Set<string>();
     const counts: Record<string, number> = {};
     for (const item of candidates) {
@@ -189,7 +191,7 @@ export function SurveyPanel({
         if (!e.currentTarget.open && mode !== "Inspect") changeMode("Inspect");
       }}
     >
-      <summary>Measure and inspect</summary>
+      <summary><MapIcon name="measure"/>Measure and inspect</summary>
       <label>
         Map tool
         <select

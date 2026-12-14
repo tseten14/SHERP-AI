@@ -81,6 +81,7 @@ def check(frame, image):
     boxes = detect(image)
     camera = frame.get("cameraParameters") or []
     sequence = frame.get("sequence")
+    # Without camera calibration, return image boxes and leave map coverage empty.
     if (
         frame.get("cameraType") != "perspective"
         or not camera

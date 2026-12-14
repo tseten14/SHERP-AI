@@ -1,12 +1,8 @@
-# CV-Scan-Satellite — GeoAI Suite
+# CV Scan Satellite
 
-One **monorepo** with three browser apps, one **React** frontend (Vite), and one **FastAPI** backend. After reading this document you should know **what each part does**, **how data flows**, **where to change behavior**, and **how to run and debug** the system.
+[Facade Mapper](frontend/src/pages/Index.tsx) runs image detection on street and satellite imagery. [Venues](frontend/src/pages/VenuesPage.tsx) shows published transit entrances. Use the former for model output and the latter to look up recorded entrances.
 
-The project sits at the intersection of **computer vision**, **web mapping**, and **public transit data**. CV-Scan is aimed at people who want to **probe** what a model sees in a given street photograph or satellite crop, then optionally **export** coarse building locations into GIS-friendly formats. Venue Finder answers a different question: **where recorded transit entrances already are**, using curated tables derived from GTFS-style sources so analysts can relate “model guesses” to “published entrance coordinates” on the same mental map. The Spatial Visualizer rounds out the suite by showing that **heavy analytics do not always require a server-side database**: DuckDB compiled to WebAssembly can ingest GeoJSON, run SQL including spatial extensions when available, and drive a map—all without leaving the browser.
-
-This README mixes **tables and lists** (for quick lookup) with **paragraphs** (for context). If you are onboarding, read the [Narrative overview](#narrative-overview) and [Big picture](#big-picture) first; if you are debugging a specific endpoint, jump to [Backend API](#backend-api-complete-reference) or the engine sections.
-
----
+The [companion launcher](../README.md) serves the frontend on port 8182 and FastAPI on 8100. For direct development, start in `products/cv-scan-satellite/` and follow [How to run](#how-to-run).
 
 ## Table of contents
 
@@ -15,17 +11,16 @@ This README mixes **tables and lists** (for quick lookup) with **paragraphs** (f
 3. [How to run](#how-to-run)
 4. [App 1: CV-Scan (`/`)](#app-1-cv-scan-)
 5. [App 2: Venue Finder (`/venues`)](#app-2-venue-finder-venues)
-6. [App 3: Spatial Visualizer (`/spatial`)](#app-3-spatial-visualizer-spatial)
-7. [Backend API (complete reference)](#backend-api-complete-reference)
-8. [Detection engines (SAM 3, YOLO v9, YOLO v8-world)](#detection-engines-sam-3-yolo-v9-yolo-v8-world)
-9. [Transit entrances (`entrances.py` + data)](#transit-entrances-entrancespy--data)
-10. [Frontend architecture (files and responsibilities)](#frontend-architecture-files-and-responsibilities)
-11. [Configuration and environment variables](#configuration-and-environment-variables)
-12. [Performance and hardware](#performance-and-hardware)
-13. [Repository layout](#repository-layout)
-14. [Troubleshooting](#troubleshooting)
-15. [Limitations, security, and scope](#limitations-security-and-scope)
-16. [Where to look first (contributors)](#where-to-look-first-contributors)
+6. [Backend API (complete reference)](#backend-api-complete-reference)
+7. [Detection engines](#detection-engines)
+8. [Transit entrances (`entrances.py` + data)](#transit-entrances-entrancespy--data)
+9. [Frontend architecture (files and responsibilities)](#frontend-architecture-files-and-responsibilities)
+10. [Configuration and environment variables](#configuration-and-environment-variables)
+11. [Performance and hardware](#performance-and-hardware)
+12. [Repository layout](#repository-layout)
+13. [Troubleshooting](#troubleshooting)
+14. [Limitations, security, and scope](#limitations-security-and-scope)
+15. [Where to look first (contributors)](#where-to-look-first-contributors)
 
 ---
 
@@ -39,19 +34,17 @@ The **vision backends** embody different tradeoffs. **SAM 3** is a **foundation 
 
 Venue Finder and the **`entrances.py`** service illustrate **duplicate but complementary** data paths. The Venue page **mostly** loads CSV from the static **`public`** tree so demos work even against a **static file host** with no Python. The FastAPI routes under **`/entrances`** read sibling files under **`backend/data/entrances`** and add **fuzzy search** and **bounding-box filtering**, which is what you would use for autocomplete, mobile clients, or server-driven queries. Keeping both copies in sync is a maintenance burden; the README calls that out so you do not assume a single source of truth on disk.
 
-Finally, the Spatial Visualizer exists because **analysts often need SQL**, not just a map. Shipping DuckDB in WASM avoids provisioning Postgres or Spatialite for workshops and prototypes. It is deliberately **isolated** in vanilla JS and a second HTML entry so it does not inflate the React bundle or force every visitor to download the WASM binary. The iframe in **`SpatialSqlPage`** is a thin integration layer that still gives a unified **GeoAI Suite** brand in the nav.
 
 ---
 
 ## Big picture
 
-### Three apps, one dev server
+### Two routes, one dev server
 
 | Route | Application | What users do |
 |-------|-------------|----------------|
-| **`/`** | **CV-Scan** | Pick a place on a map → get **Street View** or **map/satellite** imagery → run **SAM 3**, **YOLO v9**, or **YOLO v8-world** → see **polygons/boxes**; satellite mode can **export** building points as **GeoJSON** |
+| **`/`** | **CV-Scan** | Pick a place on a map → get **Street View** or **map/satellite** imagery → run **SMP U-Net** (satellite), **SAM 3**, **YOLO v9**, or **YOLO v8-world** → see **polygons/boxes**; satellite mode can **export** building points as **GeoJSON** |
 | **`/venues`** | **Venue Finder** | Choose a **city** → see **transit entrances** on a map; data comes from **static CSV** files (and optional extra layers, e.g. Metra on Chicago) |
-| **`/spatial`** | **Spatial Visualizer** | **DuckDB in the browser (WASM)** → upload **GeoJSON** → run **SQL** → see **table + map** |
 
 Switch apps with the **Suite** nav (`frontend/src/components/SuiteNav.tsx`).
 
@@ -100,7 +93,7 @@ From a networking standpoint, the browser only ever talks to **one origin during
 
 - **Node.js** 18+
 - **Python** 3.10+
-- **Hugging Face** account, access to **[facebook/sam3](https://huggingface.co/facebook/sam3)**, and a **[token](https://huggingface.co/settings/tokens)**
+- For SAM 3, a **Hugging Face** account, access to **[facebook/sam3](https://huggingface.co/facebook/sam3)**, and a **[token](https://huggingface.co/settings/tokens)**
 
 ### Install
 
@@ -177,7 +170,7 @@ The page is built around **state** that must stay consistent: `detectionMode` an
 2. **Geocoding:** Search uses **Nominatim** (no API key).
 3. **Pin:** Click map or search → `selectedPin` updates.
 4. **Inference mode (right):** Toggle **Entrances** (`streetview`) vs **Buildings** (`satellite`) — sets `detectionMode` sent as `mode=` to the API.
-5. **Engine:** **SAM 3** vs **YOLO v9** vs **YOLO v8-world** — sets `engine=` on `POST /detect` (`sam3` \| `yolo` \| `yolo_world`).
+5. **Engine** selects `smp`, `sam3`, `yolo` or `yolo_world` on `POST /detect`. SMP U-Net is available only for Buildings.
 6. **Image source:**
    - **Scan Map:** If Street View is active → `GET /api/streetview-image?lat=&lng=&heading=` → JPEG `File` → detect. Else **html2canvas** on the map container → PNG `File` → detect; in **satellite** scan, **visible map bounds** are stored for **geo export**.
    - **Upload / paste:** `ImageUpload` or global **paste** listener (Cmd/Ctrl+V). Paste **infers** `streetview` vs `satellite` from the current map view when possible.
@@ -231,22 +224,6 @@ The **MOCK_VENUES** list mixes two kinds of information. Fields like **`dataFile
 
 ---
 
-## App 3: Spatial Visualizer (`/spatial`)
-
-**Page:** `frontend/src/pages/SpatialSqlPage.tsx` — a full-viewport **iframe** loading **`/spatial-sql.html`**.
-
-**Implementation:** `frontend/src/spatial-sql/` (vanilla JS + CSS):
-
-- **`duckdb.js`** — `@duckdb/duckdb-wasm`: `initDuckDB`, `runQuery`, `arrowToObjects`; tries `INSTALL spatial; LOAD spatial;` (may warn if unavailable).
-- **`main.js`** — Wires CodeMirror SQL editor, run/clear, example queries, file input + **drag/drop**, **`MAX_FILES_PER_UPLOAD = 3`** GeoJSON/JSON files per batch. Query results need a **`geometry`** column parseable as GeoJSON (the upload pipeline stores raw GeoJSON text; starter SQL uses **`geometry AS geometry`** so polygons draw—avoid **`ST_AsGeoJSON(...)`** unless you also need the string form).
-- **`map.js`**, **`editor.js`**, **`results.js`**, **`upload.js`**, **`examples.js`** — MapLibre map (amber polygon fill for footprints), results table, GeoJSON ingestion, canned SQL.
-
-**Build:** `vite.config.ts` **`rollupOptions.input`** includes both **`index.html`** and **`spatial-sql.html`**.
-
-Because the spatial tool is **not** a React component tree, it does not use the same `@/` imports or Tailwind pipeline as the rest of the suite unless you deliberately unify them. That separation keeps cold-load time lower for users who only open CV-Scan. The iframe border is removed in **`SpatialSqlPage`** so the inner app feels embedded; if you need deep linking or shared auth between React and DuckDB in the future, you would replace the iframe with a more integrated mount or postMessage bridge.
-
----
-
 ## Backend API (complete reference)
 
 **Module:** `backend/main.py`
@@ -261,13 +238,15 @@ The **`/streetview-image`** route is more than a thin proxy: it **interprets** G
 | `GET` | `/streetview-image?lat=&lng=&heading=` | Street View **metadata** → resolve `pano_id` → **640×640** JPEG thumbnail facing the pin |
 | `GET` | `/entrances?query=&lat_min=&lat_max=&lon_min=&lon_max=` | Fuzzy station search over backend CSV index |
 | `GET` | `/entrances/cta?...` | CTA-only list, bbox optional |
-| `POST` | `/detect?mode=streetview\|satellite&engine=sam3\|yolo\|yolo_world` | Multipart **file** (image) → detection JSON |
+| `POST` | `/detect?mode=streetview\|satellite&engine=smp\|sam3\|yolo\|yolo_world` | Multipart **file** (image) → detection JSON |
 
 **`POST /detect`**
 
+When the caller omits the engine, [FastAPI](backend/main.py) selects [SMP U-Net](backend/building_segmentation_service.py) for satellite buildings and SAM 3 for street imagery.
+
 - **Body:** `multipart/form-data` with field **`file`** (jpeg/png/webp).
 - **`mode`:** `streetview` | `satellite`
-- **`engine`:** `sam3` | `yolo` | `yolov9` | `yolo26` (aliases → **YOLO v9**) | `yolo_world` | `yoloworld` (**YOLO v8-world**)
+- **`engine`:** `smp` (satellite only) | `sam3` | `yolo` | `yolov9` | `yolo26` (aliases → **YOLO v9**) | `yolo_world` | `yoloworld` (**YOLO v8-world**)
 
 **CORS:** `localhost` / `127.0.0.1` on **5173** and **8080**.
 
@@ -275,9 +254,13 @@ The **`/streetview-image`** route is more than a thin proxy: it **interprets** G
 
 ---
 
-## Detection engines (SAM 3, YOLO v9, YOLO v8-world)
+## Detection engines
 
 All backends receive the **same** raw bytes the browser uploaded. None of them “knows” whether the image came from Street View, a phone screenshot, or a satellite scrape—only the **`mode`** hint steers prompts (street vs building) and post-processing. That means **domain shift** is real: a model tuned on Google’s panoramas may behave differently on drone imagery. The SAM pipeline compensates with a **long** chain of filters tuned on typical failure modes (reflective glass, pedestrians, map UI chrome when it leaks into crops). **YOLO v9** and **YOLO v8-world** add **geometric** rules for street façades (and bbox caps) so the UI is not flooded.
+
+### SMP U-Net
+
+For satellite building segmentation, place the trained checkpoint at `backend/segmentation/weights/building_unet_best.pt` or set `SMP_MODEL_PATH`. Check the backbone, image size and threshold in [segmentation configuration](backend/segmentation/config.py) against the trained model.
 
 ### SAM 3 (`backend/sam3_service.py`)
 
@@ -331,11 +314,11 @@ The **`bounding.txt`** indirection exists so the search API does not blindly ope
 
 ## Frontend architecture (files and responsibilities)
 
-The React app uses **function components** with hooks, **TanStack Query** wired in **`App.tsx`** for future data fetching patterns, and **shadcn/ui** primitives under **`components/ui/`** for accessible controls. Path aliases **`@/`** map to **`frontend/src/`** via Vite; imports should consistently use that alias for portability. The **spatial-sql** subtree is the main exception: it is plain ES modules loaded by a separate HTML entry, which is why you will not find React hooks there.
+The React app uses **function components** with hooks, **TanStack Query** wired in **`App.tsx`** for future data fetching patterns, and **shadcn/ui** primitives under **`components/ui/`** for accessible controls. Path aliases **`@/`** map to **`frontend/src/`** via Vite; imports should consistently use that alias for portability.
 
 ### Routing
 
-- **`frontend/src/App.tsx`** — `react-router-dom`: `/` → `Index`, `/venues` → `VenuesPage`, `/spatial` → `SpatialSqlPage`, `*` → `NotFound`.
+- **`frontend/src/App.tsx`** — `react-router-dom`: `/` → `Index`, `/venues` → `VenuesPage`, `*` → `NotFound`.
 
 ### Types
 
@@ -463,20 +446,18 @@ CV-Scan-Satellite/
 ├── README.md
 ├── frontend/
 │   ├── index.html
-│   ├── spatial-sql.html
-│   ├── vite.config.ts           # :8080, /api proxy, dual HTML entries
+│   ├── vite.config.ts           # :8080, /api proxy
 │   ├── public/
 │   │   ├── data/entrances/*.txt # Static transit CSV for Venue Finder
 │   │   └── ann_arbor_city_boundary.csv
 │   └── src/
 │       ├── App.tsx
 │       ├── main.tsx
-│       ├── pages/               # Index, VenuesPage, SpatialSqlPage, NotFound
+│       ├── pages/               # Index, VenuesPage, NotFound
 │       ├── components/          # MapPanel, overlays, SuiteNav, Venue*, ui/*
 │       ├── lib/                 # API clients, dedupe, export, transit-data, …
 │       ├── data/venues.ts
-│       ├── types/detection.ts
-│       └── spatial-sql/         # DuckDB WASM app
+│       └── types/detection.ts
 └── backend/
     ├── main.py
     ├── sam3_service.py
@@ -533,13 +514,14 @@ A productive workflow is to **reproduce** the issue in the smallest surface (cur
 5. **`backend/yolo_service.py`** — `run_yolo_detection` (**YOLO v9**).
 6. **`backend/yolo_world_service.py`** — `run_yolo_world_detection` (**YOLO v8-world**).
 7. **`backend/entrances.py`** — transit search.
-8. **`frontend/src/spatial-sql/main.js`** + **`duckdb.js`** — spatial app wiring.
 
 ---
 
 ## API response shapes (quick reference)
 
-**`POST /detect`** (success body):
+**`POST /detect`**
+
+When the caller omits the engine, [FastAPI](backend/main.py) selects [SMP U-Net](backend/building_segmentation_service.py) for satellite buildings and SAM 3 for street imagery. (success body):
 
 ```json
 {

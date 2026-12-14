@@ -1,10 +1,12 @@
 # CV Building Footprints
 
-A React and Leaflet web app for scanning Ann Arbor, Michigan with SAM 3 and reviewing the resulting outlines. FastAPI owns database access, and a local PostgreSQL database with PostGIS holds the dataset of record. The model worker is a separate service that receives imagery crops.
+Use the React and Leaflet map to scan imagery with SAM 3 and review proposed building footprints. Ann Arbor is the default study area. Square and Multi can scan beyond the city where imagery is available. The study grid and city batch scripts remain specific to Ann Arbor. FastAPI owns database access, and a local PostgreSQL database with PostGIS holds the dataset of record. The model worker is a separate service that receives imagery crops.
 
 **Documentation:** [docs/README.md](docs/README.md) (architecture, development, file-by-file catalog, API routes). In the app, open **Docs** from the map for the same material with search.
 
 **Code layout:** [scripts/README.md](scripts/README.md) · [backend/README.md](backend/README.md)
+
+[AreaApp](frontend/src/AreaApp.tsx) routes the workspace under `/ann_arbor`. For map interactions start with [scan tools](frontend/src/hooks/useScanTools.ts) or the [review queue](frontend/src/hooks/useReviewQueue.ts). Square and Multi scans enter Review. Paint now saves directly to Confirmed.
 
 ## Start the app
 
@@ -19,7 +21,7 @@ npm run dev
 
 Run that from the SherpAI repository root. This folder is the application; the old standalone checkout is not required.
 
-Open http://127.0.0.1:5181. The map opens at 42.2808, −83.7430 and shows the city limits. The dev command starts the project's PostgreSQL instance, applies the schema migrations, and seeds the city grid on first launch. It uses a private Unix socket and stores review data in the ignored `.local-db/` directory.
+Open http://127.0.0.1:5181 for this product’s development server. The [companion launcher](../README.md) uses port 8181 instead. The map opens at 42.2808, −83.7430 and shows the city limits. The dev command starts the project's PostgreSQL instance, applies the schema migrations, and seeds the city grid on first launch. It uses a private Unix socket and stores review data in the ignored `.local-db/` directory.
 
 Use `npm run db:start` to start the database without the web app, `npm run db:status` to check it, and `npm run db:stop` to stop it. Closing the web app leaves PostgreSQL running for exports and scan scripts. Back up the database before moving or replacing a checkout. See [Future Supabase migration](docs/SUPABASE_SETUP.md) for the hosted configuration.
 

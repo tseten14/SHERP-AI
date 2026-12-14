@@ -33,53 +33,60 @@ export class RenderQuality {
     this.mobile = mobile;
     this.mode = 'auto';
     try { if (localStorage.getItem('openworld.quality') === 'native') this.mode = 'native'; } catch { /* private mode */ }
-    this.samples = []; this.fast = 0; this.slow = 0; this.cooldown = 2;
-    this.stats = { fps: 0, pixelRatio: 1, targetFPS: 45, limited: false };
+    this.stats = { fps: 0, pixelRatio: 1, targetFPS: 60, limited: false };
     this.resize(true);
+  }
+
+  resetTiming() {
+    this.frames = this.time = this.fast = this.slow = 0;
+    this.cooldown = 0.5;
+    this.stats.limited = false;
   }
 
   resize(initial = false) {
     this.maxRatio = Math.min(devicePixelRatio || 1, this.mobile ? 1.5 : 2);
-    this.minRatio = Math.min(1, this.maxRatio);
+    this.minRatio = Math.min(0.75, this.maxRatio);
     const start = Math.max(this.minRatio, Math.min(this.maxRatio, 1.5, Math.sqrt(2400000 / (innerWidth * innerHeight))));
     this.setRatio(this.mode === 'native' ? this.maxRatio : initial ? start : Math.min(this.renderer.getPixelRatio(), this.maxRatio));
-    this.samples.length = 0; this.cooldown = 2;
+    this.resetTiming();
   }
 
   setMode(mode) {
     this.mode = mode === 'native' ? 'native' : 'auto';
     try { localStorage.setItem('openworld.quality', this.mode); } catch { /* private mode */ }
-    this.fast = this.slow = 0;
     this.resize(true);
   }
 
   setRatio(ratio) {
     ratio = Math.max(this.minRatio, Math.min(this.maxRatio, ratio));
     if (Math.abs(this.renderer.getPixelRatio() - ratio) > 0.01) this.renderer.setPixelRatio(ratio);
-    this.stats.pixelRatio = ratio;
+    this.stats.pixelRatio = this.renderer.getPixelRatio();
   }
 
   update(seconds, active) {
-    if (!active || seconds <= 0 || seconds > 0.25) { this.samples.length = 0; this.cooldown = 2; return; }
+    if (!active || seconds > 1.5) { this.resetTiming(); return; }
+    if (!(seconds > 0)) return;
     if ((this.cooldown -= seconds) > 0) return;
-    this.samples.push(seconds);
-    const time = this.samples.reduce((sum, v) => sum + v, 0);
-    if (time < 1) return;
-    const fps = this.samples.length / time;
+    this.frames++;
+    this.time += seconds;
+    if (this.time < 0.5) return;
+    const fps = this.frames / this.time;
     this.stats.fps = fps;
-    this.samples.length = 0;
+    this.frames = this.time = 0;
     if (this.mode !== 'auto') return;
     const ratio = this.renderer.getPixelRatio();
-    this.slow = fps < 43 ? this.slow + 1 : 0;
-    // Recover detail when the next step's extra pixels should still leave a
-    // margin above 40. This also works on 60 Hz displays, which cap measured FPS.
-    const next = Math.min(this.maxRatio, ratio + 0.125);
-    this.fast = fps * (ratio / next) ** 2 > 45 ? this.fast + 1 : 0;
-    if (this.slow >= 2 && ratio > this.minRatio) {
-      this.setRatio(ratio - 0.125); this.cooldown = 2; this.fast = this.slow = 0;
-    } else if (this.fast >= 8 && ratio < this.maxRatio) {
-      this.setRatio(ratio + 0.125); this.cooldown = 3; this.fast = this.slow = 0;
+    const target = this.stats.targetFPS;
+    // Two consecutive slow windows filter out isolated upload stalls. Allow
+    // recovery even at the minimum ratio on displays capped at 60 Hz.
+    this.slow = fps < target * 0.9 ? this.slow + 1 : 0;
+    this.fast = fps >= target * 0.97 ? this.fast + 1 : 0;
+    if (this.slow >= 2 && ratio > this.minRatio + 0.01) {
+      this.setRatio(ratio - (fps < target * 0.7 ? 0.25 : 0.125));
+      this.resetTiming();
+    } else if (this.fast >= 20 && ratio < this.maxRatio - 0.01) {
+      this.setRatio(ratio + 0.125);
+      this.resetTiming();
     }
-    this.stats.limited = fps < 40 && ratio <= this.minRatio + 0.01;
+    this.stats.limited = this.slow >= 2 && ratio <= this.minRatio + 0.01;
   }
 }

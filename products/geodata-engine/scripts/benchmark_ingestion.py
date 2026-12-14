@@ -33,7 +33,10 @@ def main():
             samples = []
             for _ in range(6):
                 batch = process(request)
-                if batch.error_count or len(batch.features) != batch.input_count:
+                if (
+                    batch.error_count
+                    or len(batch.features) + batch.duplicate_count != batch.input_count
+                ):
                     raise RuntimeError(f"Unexpected validation result for {name}")
                 samples.append(batch.metrics["duration_ms"])
             print(

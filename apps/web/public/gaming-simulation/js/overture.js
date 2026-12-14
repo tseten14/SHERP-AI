@@ -12,7 +12,7 @@ import { decodeTile, polygons } from './mvt.js';
 const BUCKET = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com';
 const FALLBACK_RELEASE = '2026-09-23.1';
 const THEMES = ['places', 'buildings'];
-const TIMEOUT = 12000;
+const TIMEOUT = 3500;
 
 const MIN_CONF = 0.7;      // places below this are often stale or misplaced
 const MATCH_M = 60;        // an OSM place and an Overture place with the same name within this are one place

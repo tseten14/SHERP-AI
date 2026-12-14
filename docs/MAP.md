@@ -1,17 +1,21 @@
-# MAP
+# Explore Map and Navigation
 
-Open **MAP** in the site navigation or **MAP · Ann Arbor** under Selected work. Run the existing npm development or production commands from the repository root. The web workspace's predev and prebuild scripts copy the installed MapLibre worker into the ignored public runtime directory.
+Open **Explore Map** from Home or Workspaces. Select **Navigation** below **Campus shortcuts** to compare trips. The [user guide](USER_GUIDE.md#explore-map-and-navigation) describes the controls. Driving Simulation uses its own route planner.
 
-**Explore Map** includes place search, feature inspection, survey tools, city layers, and a 2D or pitched 3D basemap. Routed driving and traffic simulation live in the separate **Driving Simulation** workspace. The two workspaces share the Valhalla route service and map data where needed.
+## Trace a route
 
-## Services and coverage
+1. [Search](../apps/web/src/components/navigation/search.tsx) recognizes coordinates, shortcuts and loaded campus features. It checks the city catalog before falling back to Photon. Queries are bounded to greater Ann Arbor. Internal coordinates use longitude, latitude.
+2. The [directions panel](../apps/web/src/components/navigation/directions/panel.tsx) waits for two confirmed stops. Edits invalidate pending requests and cached estimates. Switching modes reuses results for the same endpoints.
+3. [Requests](../apps/web/src/components/navigation/directions/requests.ts) map car, truck, walking and cycling to the [Next.js route handler](../apps/web/src/app/api/map/route/route.ts). [Costing](../apps/web/src/lib/map-route-costing.ts) applies truck dimensions and load limits. The handler calls Valhalla. Set `VALHALLA_URL` for a dedicated service.
+4. [Map layers](../apps/web/src/components/navigation/directions/layers.ts) draw alternatives, position time labels and resolve map clicks. Route availability depends on the provider and road graph. Estimates exclude live traffic and the gap between a pin and its snapped endpoint.
 
-MapLibre GL JS renders OpenFreeMap vector tiles from OpenStreetMap and OpenMapTiles. Buildings extrude using the tile's render height, which can be estimated by the tile producer. Streets and Dark use the same geography. The six campus shortcuts are curated coordinates. Address searches after a 400 ms typing pause or explicit submit use the Photon public geocoder and are bounded to greater Ann Arbor.
+## Rendering and data
 
-Satellite defaults to NASA GIBS MODIS Terra true color for May 15, 2025, a regional-resolution image. For detailed imagery, supply a domain-restricted public Mapbox token in `NEXT_PUBLIC_MAPBOX_TOKEN` before building. Routing calls the FOSSGIS public Valhalla endpoint through the Next.js route handler. Successful upstream responses can be reused for one hour. Configure a dedicated instance with `VALHALLA_URL` for sustained use. Provider availability, routing graph freshness, alternative routes and imagery coverage vary.
+- [Map initialization](../apps/web/src/components/navigation/app.tsx) owns the MapLibre instance. [Explore styling](../apps/web/src/components/navigation/explore-style.ts) controls streets, dark mode, satellite imagery and relief. The workspace retains the map when switching tools.
+- OpenFreeMap provides vector tiles. The [city store](../apps/web/src/lib/map/city-store.ts) serves the local inventory from PostGIS or the bundled archive. Buildings can use reported or estimated heights. Inspect source fields before interpreting them.
+- Satellite overlays two 2024 USDA NAIP images across central Ann Arbor and campus. Beyond their bounds the [base style](../apps/web/src/components/navigation/style.ts) uses regional NASA GIBS MODIS imagery from May 15, 2025 or Mapbox satellite when `NEXT_PUBLIC_MAPBOX_TOKEN` is set at build time.
+- Measure and inspect accepts up to 128 vertices for distance or area. The [survey panel](../apps/web/src/components/navigation/survey-panel.tsx) can sample ground elevation or count rendered inventory objects intersecting a valid polygon. Counts depend on the loaded tiles, layers and zoom. Use the [Data Ingestion Pipeline](GEODATA_GUIDE.md) to import CSV or GeoJSON.
 
-## Explore tools
-
-Survey tools measure line length, polygon area, and buffers using Turf. Imported GeoJSON stays in the browser and uses WGS84 longitude/latitude. The limit is 2 MB and 5,000 features. Explore exposes road and building properties supplied in the vector tiles.
+For changes to search, layers or routing, run [the Explore suite](../apps/web/tests/explore/) and check [the API contract](API_REFERENCE.md). For inventory releases, see [map data](../apps/web/map-data/README.md).
 
 [OpenFreeMap](https://openfreemap.org/) · [Valhalla](https://valhalla.github.io/valhalla/) · [Photon](https://photon.komoot.io/) · [NASA GIBS](https://www.earthdata.nasa.gov/data/tools/gibs)

@@ -1,3 +1,4 @@
+/* Load the UNData connection status and source observations for the dashboard. */
 import { useQuery } from "@tanstack/react-query";
 import { readJson } from "@/lib/api-request";
 import { resolveApiHost } from "@/lib/api";

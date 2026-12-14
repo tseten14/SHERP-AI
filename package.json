@@ -16,6 +16,7 @@
     "build": "npm run build --workspace=@sherpai/web",
     "lint": "npm run lint --workspace=@sherpai/web",
     "typecheck": "npm run typecheck --workspace=@sherpai/web",
+    "docs:check": "node scripts/check-docs.mjs",
     "test:e2e": "npm run test:e2e --workspace=@sherpai/web --",
     "build:turbo": "turbo run build",
     "format": "prettier --write .",

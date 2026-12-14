@@ -1,18 +1,34 @@
-# RealWorld Simulation
+# Driving Simulation and World Simulation
 
-Driving Simulation starts at Munger Graduate Residences and supports routed exploration by car or loaded semitrailer. Find current controls in the [user guide](USER_GUIDE.md#driving-simulation) and current implementation in the [driving architecture](architecture/REALWORLD_SIMULATION.md).
-
-The [Reality View report](project-reality/README.md) documents the Ann Arbor reconstruction, rendering profiles, matched-camera comparisons and measured graphics costs. The [RealWorld engineering report](realworld-overhaul/README.md) covers the underlying simulator, controls and data coverage. The sections below record earlier implementation checkpoints.
-
-The implementation reports below are historical checkpoints. They include former controls and modes.
+Use **Driving Simulation** to replay an Ann Arbor trip with traffic, weather and junction controls. Choose **World Simulation** for manual street exploration, walking and drone flight. Both are under **Workspaces → Geography**.
 
 ## Run locally
 
-Run `npm run dev:local` from the repository root to use a local PostGIS instance, or `npm run dev` for the bundled Ann Arbor archive when `MAP_DATABASE_URL` is unset. Sign in and open [Driving Simulation](http://localhost:3000/maps/realworld-simulation). Terrain, worldwide search, out-of-area vector tiles and routing can use online providers. The archive itself requires no database setup.
+Follow the [development setup](DEVELOPER_GUIDE.md), run `npm run dev` from the repository root and sign in. With `MAP_DATABASE_URL` unset, the bundled Ann Arbor archive supplies local geometry. Use `npm run dev:local` for local PostGIS.
 
-The default scene radius is 2 km with the Balanced rendering profile. Drag over the scene to adjust the camera during playback and select **Recenter** to return to the preset view. Pointer camera input does not steer the vehicle. The [asset guide](architecture/TRIPO_ASSETS.md) describes the bundled Blender and Higgsfield finishes.
+| Open on the default local server | What to try | Data and limits |
+| --- | --- | --- |
+| [Driving Simulation](http://localhost:3000/maps/realworld-simulation) | Choose **Calculate route** and **Start route** for Munger Graduate Residences to Hadley Family Recreation & Well-Being Center. | Online car and loaded truck routes use Valhalla. Both endpoints must be in the Ann Arbor routing area. A scene can load elsewhere using online elevation and vector tiles. |
+| [Ann Arbor Offline, 2 km](http://localhost:3000/maps/realworld-simulation?driving=offline) or [5 km](http://localhost:3000/maps/realworld-simulation?driving=offline&radius=5000) | Choose the radius before planning a car route. Changing radius reloads the scene and clears the route. | A local server supplies the street graph and saved scene. Each square is centered on the Munger start. The route must fit inside with a 40 m margin. The 5 km scene uses considerably more memory. |
+| [World Simulation](http://localhost:3000/maps/gaming-simulation) | Open **Globe → Walk somewhere new**, choose a location, then use **Car**, **On foot** or **Drone**. | Ann Arbor uses the city inventory where covered. The app also bundles one Davis detail tile. Other locations, directions, search and live weather generally need network access. |
 
-Choose **Calculate route** and **Start route** to try the default Munger-to-Hadley drive. Use **Data & performance** to inspect the active source, height coverage and frame timing.
+## Driving controls
+
+Drag to look around. Press **C** to switch cameras or use **Recenter** to restore the camera angle. Playback controls follow the planned route. **Pause** holds the trip while traffic continues at 1×. **Pause simulation** freezes the simulation clock. At 2×, 4× and 8× the driver, ambient vehicles, walkers and signals advance together. A yield can hold the driver while other actors clear the junction.
+
+Online starts at 2 km and uses Balanced unless a saved preference applies. The saved 2 km and 5 km scenes start in Reality+ with High actor detail. If rendering is slow, try **Performance**, reduce the scene radius and compare frame times under **Data & performance**. For rain, snow and traffic controls, open **Scenario controls**.
+
+## Where to look next
+
+- [User guide](USER_GUIDE.md#driving-simulation) and [driving source map](../apps/web/src/features/realworld/README.md) for controls and module ownership.
+- [Simulation architecture](architecture/REALWORLD_SIMULATION.md) for scene loading, rendering and the World iframe. [Driving interactions](DRIVING_INTELLIGENCE.md) covers traffic decisions and reproducible tests.
+- [Asset guide](architecture/TRIPO_ASSETS.md), [Reality View report](project-reality/README.md) and [RealWorld engineering report](realworld-overhaul/README.md) for asset preparation and earlier measurements.
+
+---
+
+## Historical implementation notes
+
+The sections below preserve the original integration audit, UI, limitations and benchmarks. References to manual movement, Drone, Walk and Navigate describe earlier versions of the Driving workspace.
 
 ## Relationship to the original map
 

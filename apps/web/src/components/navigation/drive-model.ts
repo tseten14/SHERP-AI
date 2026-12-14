@@ -26,6 +26,7 @@ type Segment = {
   limit: number;
   oneway: number;
 };
+// Local fallback speeds use mph. Untagged OSM speed units default to km/h.
 const defaults: Record<string, number> = {
   motorway: 65,
   trunk: 35,

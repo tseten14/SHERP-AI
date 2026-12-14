@@ -448,6 +448,7 @@ export default function RealEstate({ active }: { active: boolean }) {
     )
       .then((result) => {
         if (!stop.signal.aborted) {
+          // Only page zero carries the citywide pins. Paging the cards keeps that map.
           if (directory === "apartments" && !page) setTourMap(result.tourMap);
           setResults(result);
         }

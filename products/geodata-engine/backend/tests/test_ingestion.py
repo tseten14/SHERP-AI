@@ -223,6 +223,41 @@ def test_csv_row_failures_are_local():
     assert result.report()["rejected_count"] == 3
 
 
+def test_csv_cleanup_precedes_duplicate_check_and_preserves_real_conflicts():
+    raw = make_request(
+        format="csv",
+        content=(
+            "id,feature_type,longitude,latitude,name\n"
+            ' 001 , Bridge , -83 ,42,"  A,  B  "\n'
+            '001,bridge,-83,42,"A,  B"\n'
+            '001,bridge,-83,42,"A,  C"\n'
+            "002,BRIDGE,999,42,Wrong\n"
+            "003, ,0,0,Missing\n"
+        ),
+    )
+    assert process(raw).issues[0]["code"] == "invalid_feature_type"
+    cleaned = raw.model_copy(update={"clean_csv": True})
+    assert ingestion.ingestion_fingerprint(cleaned) != ingestion.ingestion_fingerprint(
+        raw
+    )
+    for partitions in (1, 4):
+        result = process(cleaned, partitions=partitions)
+        assert result.source_rows == [1]
+        assert result.features[0].id == "001"
+        assert result.features[0].properties == {"name": "A,  B"}
+        assert result.repaired_count == result.duplicate_count == 1
+        assert result.error_count == result.report()["rejected_count"] == 3
+        assert [i["code"] for i in result.issues] == [
+            "csv_normalized",
+            "duplicate_feature",
+            "conflicting_feature_id",
+            "invalid_coordinates",
+            "invalid_feature_type",
+        ]
+    with pytest.raises(ValueError, match="CSV cleanup"):
+        make_request(clean_csv=True)
+
+
 def test_source_limits_and_invalid_documents():
     from pydantic import ValidationError
 

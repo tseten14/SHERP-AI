@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GATE_COOKIE, gateTokenValid, safeNextPath } from "@/lib/site-gate.mjs";
 import { registrationOpen } from "@/lib/accounts.mjs";
-import { AccountUnavailable } from "@/components/account-unavailable";
-import { AccountLayout } from "@/components/account-layout";
-import { SignInForm } from "@/components/sign-in-form";
+import { AccountUnavailable } from "@/components/account/account-unavailable";
+import { AccountLayout } from "@/components/account/account-layout";
+import { SignInForm } from "@/components/account/sign-in-form";
 import { pageMetadata } from "@/lib/site";
 
 export const metadata = pageMetadata(

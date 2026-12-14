@@ -2,6 +2,19 @@
 
 Use Node 26, PostgreSQL 17 with PostGIS, and GDAL. The local setup discovers Homebrew PostgreSQL 17 or uses `PG_BIN` to locate its tools. The height pipeline also uses `laspy[cli,lazrs]` 2.7.0 with `lazrs` 0.8.2. Martin 1.16.1 is available for inspecting the normalized tiles.
 
+## Find a pipeline
+
+| Output | Start here |
+| --- | --- |
+| Local database | [Cluster and roles](local-db.ts), [initial seed](seed-map-archive.ts) and [schema](seed-map-archive.sql) |
+| Inventory release | [Archive reconstruction](archive-inventory.ts), [coverage](coverage-counts.ts), [validation](validate-render-inventory.sql) and [release selection](select-release.ts) |
+| Elevation and buildings | [USGS input](usgs-ept.ts), [height estimates](lidar-heights.ts), [terrain tiles](terrain-package.py) and [roof evidence](building-evidence.py) |
+| Streets and traffic | [Turn rules](ambient-turns.py), [traffic counts](ambient-volumes.py), [bridge inventory](ann-arbor-bridge-inventory.py) and [deck profiles](bridge-surveys.py) |
+| Visual assets | [Aerial registration](driving-aerial.mjs), [surface samples](reality-capture.py), [skyline](skyline.py) and [web asset scripts](../apps/web/scripts/README.md) |
+| Property data | [PySpark importer](real-estate/ingest.py) and [source preparation](../docs/real-estate/PROPERTY_DATA_GUIDE.md) |
+
+For uploaded CSV and GeoJSON files, use the separate [GeoData service](../products/geodata-engine/README.md).
+
 ## Laptop database and app
 
 ```sh
@@ -45,7 +58,8 @@ Validate the counts and example heights. Select the inventory revision to activa
 
 ```sh
 node --env-file=.local-db/.env data-pipeline/select-release.ts "$INVENTORY_REVISION"
-martin --config services/tiles/martin.yml
+MAP_TILE_DATABASE_URL="$(node --env-file=.local-db/.env -p 'process.env.MAP_TILE_DATABASE_URL')" \
+  martin --config services/tiles/martin.yml
 ```
 
 Inspect `/catalog`, `/ann-arbor-buildings/{z}/{x}/{y}` and `/ann-arbor-inventory/{z}/{x}/{y}` on port 3051. Both use MVT layer `objects`. The inventory uses zooms 15–19. Select a previous staged revision to switch back. Martin's pilot config disables its tile cache so revision changes are visible immediately.
@@ -54,7 +68,7 @@ Inspect `/catalog`, `/ann-arbor-buildings/{z}/{x}/{y}` and `/ann-arbor-inventory
 
 Use PostgreSQL 17's `pg_dump -Fc` against the pipeline connection from `.local-db/.env`. A full database dump carries the source inventory, normalized schemas, active revision, and local trip and CV data. Restore into a new PostgreSQL database with PostGIS and create equivalent roles before granting permissions. The web app and pipeline use environment-based connections. [PostgreSQL pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html)
 
-See [coverage and limits](../docs/DATA_COVERAGE.md) and the [Stage 2 plan](../docs/STAGE_2_PLAN.md).
+See [coverage and limits](../docs/DATA_COVERAGE.md) and the [Stage 2 plan](../docs/archive/simulation/STAGE_2_PLAN.md).
 
 ## Depth Anything 3, offline
 

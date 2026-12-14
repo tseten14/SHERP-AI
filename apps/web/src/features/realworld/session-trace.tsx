@@ -10,9 +10,8 @@ export type TraceSample = {
 };
 export function useSessionTrace() {
   const recording = useRef<{
-    start: number;
+    start: number | null;
     samples: TraceSample[];
-    mode: Mode;
   } | null>(null);
   const [track, setTrack] = useState<TraceSample[]>([]);
   const [capturing, setCapturing] = useState(false);
@@ -30,9 +29,13 @@ export function useSessionTrace() {
     (snapshot: Snapshot) => {
       const run = recording.current;
       if (!run) return;
+      // HUD refreshes continue while paused. Only record new simulation ticks.
+      run.start ??= snapshot.simulationSeconds;
+      const seconds = snapshot.simulationSeconds - run.start;
+      if (seconds <= (run.samples.at(-1)?.seconds ?? -1)) return;
       run.samples.push({
         at: snapshot.at,
-        seconds: (performance.now() - run.start) / 1000,
+        seconds,
         agl: snapshot.agl,
         kmh: snapshot.kmh,
         heading: snapshot.heading,
@@ -42,7 +45,7 @@ export function useSessionTrace() {
     [finish],
   );
   function begin(mode: Mode) {
-    recording.current = { start: performance.now(), samples: [], mode };
+    recording.current = { start: null, samples: [] };
     setCapturing(true);
     setTrack([]);
     setIndex(0);
@@ -118,8 +121,8 @@ export function SessionTrace({
       <summary>Session recorder</summary>
       <div>
         <p className="rw-hint">
-          Record simulated positions for minimap replay or GeoJSON export. Each
-          recording holds up to 3,600 samples.
+          Record up to 3,600 positions for minimap replay or GeoJSON export.
+          Timestamps follow simulation time and exclude pauses.
         </p>
         <button
           disabled={!session.capturing && mode === "Overview"}

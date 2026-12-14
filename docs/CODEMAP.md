@@ -1,141 +1,49 @@
-# SherpAI code map
+# Where to change SherpAI
 
-Use this document to go from a **URL or feature** to the **folder and files** that implement it. For commands and environment variables, see [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md). For product direction and boundaries, see [ARCHITECTURE.md](ARCHITECTURE.md) and [ROADMAP.md](ROADMAP.md).
+Start with the URL. Next.js resolves pages under [apps/web/src/app](../apps/web/src/app). Paths in the last column are relative to [apps/web/src](../apps/web/src). The `(workspace)` route group shares a layout without adding a URL segment. Each row lists a filesystem route, so dynamic parameters appear in square brackets.
 
-## Start here by goal
+## Website and accounts
 
-| You want to… | Open first |
-| --- | --- |
-| Run the public site locally | [README.md](../README.md) → `npm run dev` |
-| Change marketing copy, case studies, or SEO | [apps/web/README.md](../apps/web/README.md) → `packages/content`, `src/lib/case-studies.ts` |
-| Work on the Ann Arbor map (drive, navigate, game) | [docs/MAP.md](MAP.md), `apps/web/src/components/navigation/` |
-| Import, validate and version maps | [GeoData user guide](GEODATA_GUIDE.md) · [Architecture and operations](GEODATA_ENGINE.md) |
-| Work on 3D RealWorld Simulation | [docs/REALWORLD_SIMULATION.md](REALWORLD_SIMULATION.md), `apps/web/src/features/realworld/` |
-| Embed or debug a companion tool | [products/README.md](../products/README.md), `apps/web/src/lib/companion-apps.ts` |
-| Stage map inventory / PostGIS locally | [data-pipeline/README.md](../data-pipeline/README.md) |
-| Change shared design tokens or chrome | [packages/README.md](../packages/README.md) → `packages/tokens` |
-| Run or extend E2E tests | `apps/web/tests/*.spec.ts`, `apps/web/playwright.config.ts` |
-
-## Repository layout
-
-```
-SherpAI/
-├── apps/
-│   ├── web/          # Public Next.js site (main entry for most contributors)
-│   └── app/          # Future authenticated product shell (placeholder)
-├── packages/         # Shared libraries consumed by apps/web and companions
-├── products/         # Six companion apps plus the GeoData and MapDiff services
-├── data-pipeline/    # Ann Arbor PostGIS import, height pilot, local DB launcher
-├── scripts/          # Root dev server and standalone launchers
-├── docs/             # Architecture, plans, evidence, deep dives
-└── research/         # Public-source captures (not runtime code)
-```
-
-`apps/web` hosts the website and native map, simulation, Mapping, and Real Estate workspaces. Companion UIs live in `products/` and load in iframes. GeoData and MapDiff backends also live in `products/` and use the native frontend.
-
-## Public routes → code
-
-| Route | What users see | Primary implementation |
+| URL | Purpose | Start here |
 | --- | --- | --- |
-| `/` | Homepage, project gallery | `apps/web/src/app/page.tsx`, `packages/content`, `project-plates.tsx` |
-| `/work`, `/work/[slug]` | Case studies | `app/work/`, `lib/case-studies.ts`, `packages/content` |
-| `/capabilities`, `/approach`, `/about` | Studio pages | Matching files under `app/*/page.tsx` |
-| `/platform` | Synthetic footprint review demo | `app/platform/` (noindex) |
-| `/login`, `/signup`, `/settings` | Account entry and settings guides | `app/login/`, `app/signup/`, `app/settings/`, `components/account-layout.tsx` |
-| `/map` | Ann Arbor MapLibre experience | `app/map/page.tsx`, `components/navigation/*` |
-| `/maps/realworld-simulation` | Ann Arbor Driving Simulation | `app/maps/realworld-simulation/`, `features/realworld/*` |
-| `/maps/gaming-simulation` | Separate World Simulation | `app/(workspace)/maps/gaming-simulation/`, `public/gaming-simulation/` |
-| `/maps/real-estate` | Ann Arbor public property records and optional listings | `features/real-estate/`, `lib/real-estate/`, `app/api/real-estate/` |
-| `/tools/geodata-engine` | PySpark ingestion, validation, and map versions | `features/mapping/geodata-workspace.tsx`, `products/geodata-engine/` |
-| `/tools/mapdiff-ai` | Trained vector comparison and proposal review | `features/mapping/mapdiff-workspace.tsx`, `products/mapdiff-ai/` |
-| `/tools/[tool]` | Companion workspace (iframe) | `app/tools/[tool]/page.tsx`, `lib/companion-apps.ts` |
+| `/` | Home, projects and workspace directory | `app/page.tsx`, `components/site/`, `components/workspace/workspace-index.tsx` |
+| `/login` | Account entry and return path | `app/login/page.tsx`, `components/account/` |
+| `/signup` | Registration and password feedback | `app/signup/page.tsx`, `components/account/signup-passwords.tsx` |
+| `/settings` | Account, logout and guides | `app/settings/page.tsx` |
+| `/settings/[guide]` | In-app documentation | `app/settings/[guide]/page.tsx`, `app/settings/guide-contents.tsx`, `lib/render-doc.tsx` |
+| `/work` | Project directory | `app/work/page.tsx`, `components/site/project-plates.tsx` |
+| `/work/[slug]` | Case studies | `app/work/[slug]/page.tsx`, `lib/case-studies.ts` |
+| `/platform` | Footprint review example | `app/platform/page.tsx`, `components/site/footprint-review.tsx` |
+| `/capabilities` | Capability directory | `app/capabilities/page.tsx` |
+| `/audiences/[slug]` | Audience pages | `app/audiences/[slug]/page.tsx` |
+| `/approach` | Methods | `app/approach/page.tsx` |
+| `/accessibility` | Accessibility information | `app/accessibility/page.tsx` |
+| `/privacy` | Privacy information | `app/privacy/page.tsx` |
+| `/terms` | Terms of use | `app/terms/page.tsx` |
 
-### Map API routes (`apps/web/src/app/api/map/`)
+## Workspaces
 
-| Endpoint | Purpose |
+| URL | Purpose | Start here |
+| --- | --- | --- |
+| `/map` | Explore, search, compare routes and inspect features | `app/(workspace)/map/`, `components/navigation/app.tsx`, `components/navigation/directions/` |
+| `/maps/realworld-simulation` | Driving Simulation | `app/(workspace)/maps/realworld-simulation/`, `features/realworld/simulator.tsx`, `features/realworld/world.worker.ts` |
+| `/maps/gaming-simulation` | World Simulation | `app/(workspace)/maps/gaming-simulation/client.tsx` and the [embedded runtime](../apps/web/public/gaming-simulation/) |
+| `/maps/real-estate` | Properties, parcel layers and tours | `features/real-estate/workspace.tsx`, `lib/real-estate/` |
+| `/tools/geodata-engine` | Data Ingestion Pipeline | `app/(workspace)/tools/geodata-engine/`, `features/mapping/`, [GeoData](../products/geodata-engine/) |
+| `/tools/mapdiff-ai` | Model lab and map comparison | `app/(workspace)/tools/mapdiff-ai/`, `features/mapping/`, [MapDiff](../products/mapdiff-ai/) |
+| `/tools/[tool]` | Six embedded analysis apps | `lib/companion-apps.ts`, `components/workspace/companion-pane.tsx`, [product directory](../products/README.md) |
+
+Several workspace pages return `null`. Their metadata lives in `page.tsx`, while `components/workspace/shell.tsx` mounts and retains the actual map or companion. The two Mapping pages supply their own children. Start with `lib/workspace-directory.ts` for ordering and `lib/mapping-tools.ts` for Mapping labels. When adding a tool, check the shell, directory, frame policy and readiness probe together.
+
+## Cross-cutting changes
+
+| Change | Files and checks |
 | --- | --- |
-| `city/` | City inventory search and metadata |
-| `city/tiles/[z]/[x]/[y]` | Building MVT tiles |
-| `city/cv/`, `city/runs/` | CV and drive-run records when enabled |
-| `route/` | Valhalla routing proxy for Navigate and Driving Simulation, including truck costing |
-| `analysis/` | Lab analysis helpers |
+| Sign-in or session lifetime | `proxy.ts`, `app/api/login/`, `app/api/signup/`, `app/api/logout/`, `lib/accounts.mjs`, `lib/site-gate.mjs`. Run the Node tests and the site suite. |
+| Map request or layer | `app/api/map/`, `lib/map/`, `lib/map-route-costing.ts`. Follow the [Explore guide](MAP.md) and verify the explore suite. |
+| Service contract | `app/api/` and [API reference](API_REFERENCE.md). The [mapping contracts](../packages/mapping-contracts/python/) are shared by the Python services. |
+| Project copy or visual style | [Project registry](../packages/content/src/index.ts), [tokens](../packages/tokens/src/), `app/layout.tsx` and feature CSS. |
+| Assets, databases and local launch | [Map inventory](../apps/web/map-data/README.md), [preparation](../data-pipeline/README.md), [optional services](../services/README.md) and [launchers](../scripts/README.md). |
+| Test or release | [Web test suites](../apps/web/tests/README.md), [CI](../.github/workflows/ci.yml), [deployment](DEPLOYMENT_GUIDE.md). |
 
-### RealWorld API (`apps/web/src/app/api/realworld/`)
-
-| Endpoint | Purpose |
-| --- | --- |
-| `world/` | World bundle for the simulation client |
-| `tiles/[source]/[z]/[x]/[y]/` | Terrain and imagery tile proxy |
-
-## `apps/web/src` at a glance
-
-```
-src/
-├── app/              # Next.js App Router pages, layouts, API routes
-├── components/       # Site chrome, navigation map UI, shared widgets
-│   └── navigation/   # Entire /map client (large; start with app.tsx)
-├── features/
-│   └── realworld/    # RealWorld Simulation (3D, workers, streaming)
-├── lib/              # Site config, companions, case studies, map stores
-└── tests/            # Playwright specs (sibling to src under apps/web/)
-```
-
-Map-specific scripts and bundled data:
-
-- `apps/web/scripts/` — ingest, benchmarks, map asset prep (`prepare-map.mjs` runs on dev)
-- `apps/web/map-data/` — MBTiles archive, schema SQL
-- `apps/web/public/` — static assets, license notices, map runtime
-
-## Companion tools (`products/`)
-
-| Tool | Directory | Local UI | Backends (typical) |
-| --- | --- | --- | --- |
-| A2 Building Footprints | `products/a2-footprints/` | `:8181` | Review API `:8111`, SAM3 `:8112`, PostGIS |
-| CV Scan Satellite | `products/cv-scan-satellite/` | `:8182` | FastAPI `:8100` |
-| ThermalPredict AI | `products/thermalpredict-ai/` | `:8183` | FastAPI `:8101` |
-| Traffic GeoAI | `products/traffic-geoai/` | `:8184` | Node API + MongoDB |
-| NDC Data Explorer | `products/ndc-data-explorer/` | `:8086` | API `:8789` |
-| Autonomy Roadmate | `products/autonomy-roadmate/` | `:8185` | Roadway and route services |
-
-Registration for the workspace shell: `apps/web/src/lib/companion-apps.ts`.  
-Root `npm run dev` serves all tools on port 3000 via `scripts/dev-server.mjs`. The ports above are for the standalone launcher, `scripts/dev-companions.mjs`.
-
-Each product has its own **README** with setup, env vars, and internal layout. Start from [products/README.md](../products/README.md).
-
-## Shared packages (`packages/`)
-
-| Package | Role |
-| --- | --- |
-| `@sherpai/content` | Project registry, slugs, publication flags for Work and homepage |
-| `@sherpai/tokens` | CSS variables, companion chrome (`sherp-bar`, `sherp-mark`) |
-| `@sherpai/map` | Map layer contracts shared with future product app |
-| `@sherpai/ui` | Accessible UI primitives (early / thin) |
-
-Details: [packages/README.md](../packages/README.md).
-
-## Local development topology
-
-`npm run dev` from the repository root, or from `apps/web`, starts the site, native workspaces, and companion tools at one browser address. `npm run dev:all` is the same command. The gateway mounts companion frontends under `/local-tools/…` and forwards their API calls to private workers. `scripts/dev-mapping.mjs` configures the separate loopback Mapping services. `npm run dev:site --workspace=@sherpai/web` starts only Next.js. `npm run dev:companions` can launch one tool on its own port.
-
-## Tests and quality gates
-
-| Command | What it checks |
-| --- | --- |
-| `npm run lint` | ESLint in `apps/web` |
-| `npm run typecheck` | TypeScript in `apps/web` |
-| `npm run test:e2e` | Playwright against production build on `:3001` |
-
-Spec files are named by feature: `site.spec.ts`, `city-drive.spec.ts`, `realworld.spec.ts`, `companion-workspace.spec.ts`, etc.
-
-## Docs index
-
-| Topic | File |
-| --- | --- |
-| Customer-facing overview | [CUSTOMER_OVERVIEW.md](CUSTOMER_OVERVIEW.md) |
-| Map / drive architecture | [ARCHITECTURE.md](ARCHITECTURE.md), [MAP.md](MAP.md) |
-| RealWorld Simulation | [REALWORLD_SIMULATION.md](REALWORLD_SIMULATION.md) |
-| Integration across legacy repos | [PLAN.md](PLAN.md) |
-| Evidence and synthetic data policy | [WEBSITE_EVIDENCE.md](WEBSITE_EVIDENCE.md) |
-| Inquiry / Resend / Redis | [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) |
-| Decisions log | [DECISIONS.md](DECISIONS.md) |
-| Current platform audit | [architecture/SHERPAI_SYSTEM_ARCHITECTURE.md](architecture/SHERPAI_SYSTEM_ARCHITECTURE.md) |
+Update this table when a page moves. `npm run docs:check` compares it with the App Router and checks the source paths in these tables.

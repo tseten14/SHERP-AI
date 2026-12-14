@@ -14,7 +14,7 @@
   padding: 6px 10px;
   cursor: pointer;
 }
-#retry-scene { width: auto; }
+#retry-scene, #davis-start, #local-start { width: min(260px, 100%); }
 #search input { min-width: 0; }
 #results { overflow: auto; max-height: min(50vh, 380px); }
 #results button:focus-visible { outline-offset: -3px; }
@@ -39,7 +39,7 @@
 }
 #globe-about { right: 54px; }
 #search-box { width: min(390px, calc(100vw - 162px)); }
-#flash { z-index: 15; }
+#flash { top: auto; bottom: 112px; z-index: 15; max-width: min(410px, 75vw); width: max-content; text-align: center; }
 #topleft { gap: 4px; }
 #online { max-width: 106px; }
 #online .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -168,3 +168,148 @@ body, body :is(button, input, select), #rw-modes button, #to-globe, #search inpu
 #search button, #rw-modes button.on, #labelmode button.on, #stick-side button.on,
 .modes button.on, .btn { background: var(--ui-fill, #1164cb); color: white; }
 #labelmode button.on:hover, .modes button.on:hover, .btn:hover { background: var(--ui-fill-hover, #0a54b0); color: white; }
+
+/* Quick walks share the search column. Keep the map center free for the pin. */
+#landings, #sky-panel, #map-notice {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 8px 35px #09172633, 0 2px 6px #09172622;
+  box-sizing: border-box;
+}
+#landings {
+  margin-top: 12px;
+  width: min(290px, 100%);
+  max-height: calc(100dvh - 235px);
+  overflow: auto;
+}
+#search-box:has(#results:not(:empty)) #landings { display: none; }
+#landings summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+  padding: 14px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+#landings summary::-webkit-details-marker { display: none; }
+#landings summary::after, #destinations button::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 3px;
+}
+#landings[open] summary::after { transform: rotate(225deg); }
+#destinations { padding: 0 8px 8px; }
+#destinations button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 6px 1fr auto;
+  gap: 1px 13px;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 10px 9px;
+  color: inherit;
+  font-size: 14px;
+}
+#destinations button::before {
+  content: "";
+  grid-row: 1 / 3;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px #83bbff20;
+}
+#destinations button:nth-child(2)::before { background: #8ee7d0; }
+#destinations button:nth-child(3)::before { background: #ffb369; }
+#destinations button:nth-child(4)::before { background: #cbb1ff; }
+#destinations button:nth-child(5)::before { background: #ffa4bc; }
+#destinations button::after { grid-area: 1 / 3 / 3; transform: rotate(-45deg); }
+#destinations span { grid-column: 2; color: var(--muted); font-size: 12px; }
+#map-notice {
+  position: absolute;
+  bottom: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(320px, 80vw);
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 13px;
+  text-align: center;
+}
+#conditions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  font: 600 12px var(--body);
+  pointer-events: auto;
+  cursor: pointer;
+}
+#conditions svg { color: #ffd28c; flex-shrink: 0; }
+#conditions:hover, #conditions:has(+ :popover-open) { border-color: var(--accent); }
+#sky-panel {
+  position: fixed;
+  inset: 100px 14px auto auto;
+  margin: 0;
+  width: min(326px, calc(100vw - 28px));
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: #182333fa;
+}
+#sky-panel header, .sky-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#sky-panel header { font-size: 16px; letter-spacing: -.03em; }
+#sky-panel button {
+  min-height: 32px;
+  padding: 4px;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+}
+#sky-panel header button, #sky-play { color: var(--accent); background: #83bbff18; }
+#sky-panel header button { width: 32px; font-size: 20px; line-height: 1; }
+#sky-panel .modes { flex-wrap: nowrap; }
+#sky-panel .modes button { flex: 1; min-width: 0; }
+#sky-panel .on, #sky-play[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+#sky-panel #sky-play { padding-inline: 12px; }
+#sky-panel button:hover, #destinations button:hover { background: #83bbff30; color: white; }
+#sun-chart { padding: 4px 7px 2px; background: linear-gradient(#345883, #29374d 55%, #101a2c); border-radius: 11px; }
+#sun-chart svg { display: block; width: 100%; height: 72px; overflow: visible; }
+#sky-time { width: 100%; margin: 0; accent-color: #ffbf76; cursor: pointer; }
+.sky-line { margin: 8px 0 12px; }
+#sky-clock { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+#sky-clock::first-letter { text-transform: uppercase; }
+#sky-note { font-size: 12px; line-height: 1.4; color: var(--muted); }
+#rw-modes { flex-wrap: nowrap; max-width: calc(100vw - 16px); overflow-x: auto; }
+#rw-modes button { white-space: nowrap; }
+#loading { background: #182333; text-align: center; padding: 0 18px; }
+@media (max-width: 720px), (max-height: 520px) {
+  #sky-panel { inset: auto 10px 10px auto; max-height: calc(100dvh - 20px); }
+  #landings { width: min(290px, calc(100vw - 22px)); }
+  #landings[open] { position: relative; z-index: 1; }
+  #search-box:has(#landings[open]) ~ #map-notice { display: none; }
+  #conditions { padding: 4px 8px; font-size: 11px; }
+}

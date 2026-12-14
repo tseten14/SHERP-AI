@@ -7,6 +7,8 @@ import {
   type Provenance,
   type Quality,
 } from "./data";
+import type { Review } from "./geodata-ingest";
+import { readCsv } from "./geodata-preview";
 import styles from "./geodata-workspace.module.css";
 
 export type Dataset = {
@@ -42,6 +44,70 @@ function isIssue(value: unknown): value is Issue {
     typeof issue.code === "string" &&
     typeof issue.message === "string" &&
     typeof issue.severity === "string"
+  );
+}
+
+export function sparkFailed(quality: Quality) {
+  return quality.issues.some(
+    (issue) => isIssue(issue) && issue.code === "spark_unavailable",
+  );
+}
+
+// Compare the selected local file to the worker's actual preview. The server
+// only needs to store field names in the shared findings, never raw values.
+export function CsvChanges({ text, review }: { text: string; review: Review }) {
+  const [header, ...rows] = readCsv(
+    text.replace(/^\uFEFF/, ""),
+    Math.max(...review.rows, 0) + 1,
+  );
+  if (!header) return null;
+  const changes = [];
+  for (const [index, feature] of review.preview.entries()) {
+    const number = review.rows[index];
+    const row = rows[number - 1];
+    if (!row) continue;
+    const output: Record<string, unknown> = {
+      ...feature.properties,
+      id: feature.id,
+      feature_type: feature.feature_type,
+    };
+    for (const [column, field] of header.entries()) {
+      const before = row[column],
+        after = output[field];
+      if (before !== undefined && typeof after === "string" && before !== after)
+        changes.push({ number, field, before, after });
+      if (changes.length === 8) break;
+    }
+    if (changes.length === 8) break;
+  }
+  if (!changes.length) return null;
+  return (
+    <div className={styles.changes}>
+      <table className={styles.table} aria-label="CSV cleanup preview">
+        <thead>
+          <tr>
+            <th scope="col">Row</th>
+            <th scope="col">Field</th>
+            <th scope="col">Original</th>
+            <th scope="col">Cleaned</th>
+          </tr>
+        </thead>
+        <tbody>
+          {changes.map(({ number, field, before, after }) => (
+            <tr key={number + "-" + field}>
+              <td>{number}</td>
+              <td>{field}</td>
+              <td>
+                <code>{JSON.stringify(before)}</code>
+              </td>
+              <td>
+                <code>{JSON.stringify(after)}</code>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -196,6 +262,13 @@ export function PipelineProfile({ quality }: { quality: Quality }) {
         PySpark · {metrics.partitions}{" "}
         {metrics.partitions === 1 ? "partition" : "partitions"}
       </strong>
+      {!!(quality.duplicate_count || quality.repaired_count) && (
+        <p>
+          {quality.input_count.toLocaleString()} input rows ·{" "}
+          {quality.repaired_count ?? 0} repaired · {quality.duplicate_count}{" "}
+          duplicates removed
+        </p>
+      )}
       <p>
         Read {ms(metrics.parse_ms)} · Transform {ms(metrics.transform_ms)}
         {metrics.load_ms !== undefined && <> · Load {ms(metrics.load_ms)}</>}
@@ -223,6 +296,14 @@ export function PipelineProfile({ quality }: { quality: Quality }) {
 }
 
 export function QualityDetails({ quality }: { quality: Quality }) {
+  if (sparkFailed(quality)) {
+    return (
+      <p role="alert">
+        PySpark could not process this file. No map or observation changed.
+        Choose Edit import and validate again when the service is available.
+      </p>
+    );
+  }
   const priority = (issue: unknown) =>
     isIssue(issue) && issue.severity === "error" ? 0 : 1;
   const findings = [...quality.issues].sort(
@@ -272,51 +353,57 @@ export function QualityDetails({ quality }: { quality: Quality }) {
         </details>
       )}
       {quality.issues.length ? (
-        <div className={`${styles.tableWrap} ${styles.findings}`}>
-          <table className={styles.table} aria-label="Quality findings">
-            <thead>
-              <tr>
-                <th scope="col">Record</th>
-                <th scope="col">Finding</th>
-              </tr>
-            </thead>
-            <tbody>
-              {findings.map((issue, index) =>
-                isIssue(issue) ? (
-                  <tr key={index}>
-                    <td>
-                      {issue.row == null ? "Batch" : `Row ${issue.row}`}
-                      {issue.feature_id && (
+        <details open={!!errorCount} className={styles.findingsGroup}>
+          <summary>
+            {errorCount ? "Review errors" : "Review corrections"} (
+            {quality.issues.length})
+          </summary>
+          <div className={`${styles.tableWrap} ${styles.findings}`}>
+            <table className={styles.table} aria-label="Quality findings">
+              <thead>
+                <tr>
+                  <th scope="col">Record</th>
+                  <th scope="col">Finding</th>
+                </tr>
+              </thead>
+              <tbody>
+                {findings.map((issue, index) =>
+                  isIssue(issue) ? (
+                    <tr key={index}>
+                      <td>
+                        {issue.row == null ? "Batch" : `Row ${issue.row}`}
+                        {issue.feature_id && (
+                          <span className={styles.cellDetail}>
+                            {issue.feature_id}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <span
+                          className={styles.status}
+                          data-status={issue.severity}
+                        >
+                          {issue.severity}
+                        </span>{" "}
+                        <code>{issue.code}</code>
                         <span className={styles.cellDetail}>
-                          {issue.feature_id}
+                          {issue.message} {issue.correction}
                         </span>
-                      )}
-                    </td>
-                    <td>
-                      <span
-                        className={styles.status}
-                        data-status={issue.severity}
-                      >
-                        {issue.severity}
-                      </span>{" "}
-                      <code>{issue.code}</code>
-                      <span className={styles.cellDetail}>
-                        {issue.message} {issue.correction}
-                      </span>
-                    </td>
-                  </tr>
-                ) : (
-                  <tr key={index}>
-                    <td>Batch</td>
-                    <td>
-                      <code>{JSON.stringify(issue)}</code>
-                    </td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </table>
-        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={index}>
+                      <td>Batch</td>
+                      <td>
+                        <code>{JSON.stringify(issue)}</code>
+                      </td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        </details>
       ) : (
         <p className={styles.hint}>No quality issues reported.</p>
       )}

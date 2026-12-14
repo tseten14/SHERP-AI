@@ -1,10 +1,8 @@
-# GeoData implementation audit before changes
+# Historical GeoData implementation audit
 
-Baseline 35adbbdf122d9a219bd6d11cf2d8da5b7508fcc3 on codex/geodata-engine-data-engineering in /private/tmp/SHERP-AI-geodata-engine-data-engineering. Root npm run build passed. Disposable test-postgis.py -q passed 18 tests. No separate initiative brief located in tracked files. Scope follows the owner brief.
+These findings describe revision `35adbbd`, before the review workflow and the current PySpark implementation. At that revision, `npm run build` succeeded and the disposable PostGIS suite passed 18 tests. For the running system, see the [pipeline guide](GEODATA_ENGINE.md) and [mapping architecture](architecture/GEODATA_MAPDIFF.md).
 
-All operations below start under apps/web/src/features/mapping, use data.ts through src/lib/mapping-gateway.ts to products/geodata-engine/backend/geodata_engine/api.py and store.py, and return JSON. Only ingestion and readiness need Spark. Calls are synchronous. See GEODATA_ENGINE.md for v1 endpoint inventory.
-
-| Flow | Existing implementation and risk | Change and verification target |
+| Flow | Original implementation and risk | Proposed change and verification target |
 |---|---|---|
 | Import and provenance | geodata-ingest posts inline CSV or GeoJSON with source and license directly to ingest, asks for head ID | Separate review and confirmation, test no writes before confirmation and stale updates |
 | Validation and processing | ingestion.py parses in memory then spark.py serializes local RDD jobs, partition transformers and groupByKey collect every result. Capped issues lose warning totals | Typed DataFrame, bounded iteration, partition parity and limits |

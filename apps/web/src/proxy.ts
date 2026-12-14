@@ -23,6 +23,7 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
+  // API clients and form submissions need a status code instead of login HTML.
   if (
     pathname.startsWith("/api/") ||
     (request.method !== "GET" && request.method !== "HEAD")

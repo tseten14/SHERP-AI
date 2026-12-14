@@ -1,14 +1,17 @@
-# GeoData Engine user guide
+# Data Ingestion Pipeline user guide
 
-GeoData Engine turns location files into maps you can check, share and revisit. A survey team can save what it saw on a particular day. A map editor can publish a complete replacement after checking it. A reviewer can inspect both and decide whether a proposed change belongs on the map.
+The Data Ingestion Pipeline turns location files into maps you can check, share and revisit. A survey team can save what it saw on a particular day. A map editor can publish a complete replacement after checking it. A reviewer can inspect both and decide whether a proposed change belongs on the map.
 
-Sign in and open **Workspaces → Mapping → GeoData Engine**. Readers can explore the shared catalog. A mapping operator can import, publish and restore. Ask your administrator for access if you only see the reader view. Use data approved for this shared workspace. Even a validation saves a copy on the server, and signed-in readers can see the report and its source information.
+Sign in and open **Workspaces → Mapping → Data Ingestion Pipeline**. Readers can explore the shared catalog. A mapping operator can import, publish and restore. Ask your administrator for access if you only see the reader view. Use data approved for this shared workspace. Even a validation saves a copy on the server, and signed-in readers can see the report and its source information.
 
 ## Try the Ann Arbor bridge example
 
 Select a point on the example map or choose a road in **Inspect a crossing**. The 2025 Federal Highway Administration inventory includes 82 bridges and nine culverts. You can explore these historical records without uploading anything.
 
-Choose **Use bridge example** and **Validate dataset**. PySpark checks the same CSV columns as a file you supply. The report covers all 91 crossings, while the preview shows up to 25. **Download quality report** saves a JSON report with the source metadata, counts, timings and findings. To finish without adding an observation, select **Edit import** and **Use my own file**. To keep the inventory in the shared catalog, select **Save observation** and download its GeoJSON under **Results**. These crossings demonstrate data preparation. MapDiff currently compares crosswalks and lane boundaries.
+1. Select **Download sample CSV** to inspect the raw file, or **Use bridge example** to load the same file directly. This practice copy contains 96 rows. SherpAI added extra spaces, mixed-case feature types and repeated IDs to a copy of the inventory.
+2. Choose **Validate dataset**. PySpark repairs five rows and removes five duplicates. Three match exactly and two match after cleanup. Expand **Review corrections** for the row numbers. The preview shows the first 25 of 91 clean records.
+3. Choose **Download clean CSV** or **Download clean GeoJSON** to get all 91 records. Import the ID column as text in spreadsheet apps to keep leading zeros. **Download quality report** saves the checks, counts and source metadata as JSON.
+4. To add the cleaned inventory to the shared catalog, choose **Save observation**. To try another file without saving an observation, choose **Edit import** and **Use my own file**.
 
 ## Try a small map
 
@@ -34,19 +37,21 @@ python products/geodata-engine/scripts/sample_ingestion.py roads | python -c 'im
 
 Repeat the import with `roads.geojson`, a new map ID and the printed source name, URL, license and source version. Credit **© OpenStreetMap contributors**, [ODbL 1.0](https://www.openstreetmap.org/copyright). The November 2026 Ann Arbor sample contains 154 road lines. Expect the first 25 in review. After publication inspect a road's name and source tags. The archive describes a past snapshot. It cannot tell you whether a road is open today.
 
-For a survey example use `bridges` instead of `roads` in the command and change the output filename to `bridges.csv`. Choose **Observation** and copy the printed Federal Highway Administration National Bridge Inventory information. Check for 91 bridge and culvert points. Leave capture time blank. The inventory year alone cannot establish it. See the [source notes](GEODATA_ENGINE.md#ingest-both-historical-samples).
+For a survey example use `bridges` instead of `roads` in the command and change the output filename to `bridges.csv`. Choose **Observation** and copy the printed Federal Highway Administration National Bridge Inventory information. Leave CSV cleanup enabled. The same 96 practice rows as the [bridge example](#try-the-ann-arbor-bridge-example) produce 91 clean points. Leave capture time blank. The inventory year alone cannot establish it. See the [source notes](GEODATA_ENGINE.md#ingest-both-historical-samples).
 
 ## Prepare your own file
 
 Use UTF-8 text, up to 2,000,000 bytes, 2,000 records and 100,000 coordinate pairs. Keep IDs as text, especially when using spreadsheets. Each feature needs a stable ID and a type such as `road` or `lane_boundary`.
 
-- **CSV** stores one point per row. Use the headers in the example. Additional columns become text attributes. For projected coordinates use `x,y` and supply the coordinate system.
+- **CSV** stores one point per row. Use the headers in the example. Additional columns become text attributes. By default, the form trims leading and trailing whitespace and converts feature types to lowercase. Clear **Trim extra spaces and lowercase feature types** to preserve attribute spacing and require lowercase types in the file. For projected coordinates use `x,y` and supply the coordinate system.
 - **GeoJSON** needs a FeatureCollection. Each Feature needs an ID, a shape and a properties object with `feature_type`. Points, lines, polygons and their multipart forms are supported. Close every polygon ring by repeating the starting point.
 - **CRS** describes how coordinates locate a place. Use longitude first, then latitude in degrees for OGC:CRS84 or EPSG:4326. EPSG:3857 uses Web Mercator meters. Check the preview against a known location. Two plausible numbers in the wrong order may pass validation.
 
 ## Read a report and choose what to save
 
 Validation checks record format, coordinates, shapes, IDs and declared coverage. **Errors** block the whole batch. **Warnings** need attention before saving. Expand **Preview rows** for source row numbers and attributes. Counts cover the entire parsed batch. The list shows at most 100 findings. Fix the source, choose **Edit import** and validate again.
+
+Downloads include the entire validated dataset in longitude and latitude. If a text field could be interpreted as a spreadsheet formula, use the GeoJSON download.
 
 Identical repeated IDs keep the first valid copy. Different features sharing an ID cause an error. Optional polygon repair can alter shape. Compare affected shapes to your originals before using it. Keep the original file.
 

@@ -10,6 +10,18 @@ import {
   type RouteVehicle,
 } from "@/lib/map-route-costing";
 
+const pathSearchMetres = 125;
+
+function pathUnavailable() {
+  return Response.json(
+    {
+      error:
+        "No connected path found. Move a pin closer to a public path or entrance.",
+    },
+    { status: 422 },
+  );
+}
+
 function truckRouteUnavailable() {
   return Response.json(
     {
@@ -45,7 +57,10 @@ export async function GET(req: Request) {
       { status: 400 },
     );
   if (q.has("avoid") && (!avoid || travel !== "auto"))
-    return Response.json({ error: "Invalid driving exclusion." }, { status: 400 });
+    return Response.json(
+      { error: "Invalid driving exclusion." },
+      { status: 400 },
+    );
   const costing = routeCosting(travel, vehicle);
   const truck = costing.costing === "truck";
   try {
@@ -55,38 +70,56 @@ export async function GET(req: Request) {
         process.env.VALHALLA_URL ?? "https://valhalla1.openstreetmap.de"
       ).replace(/\/?$/, "/"),
     );
-    url.searchParams.set(
-      "json",
-      JSON.stringify({
-        locations: [a, b].map(([lon, lat]) =>
-          truck
-            ? {
-                lon,
-                lat,
-                search_cutoff: truckSnapMetres,
-                search_filter: { exclude_restricted: true },
-              }
-            : { lon, lat },
-        ),
-        ...(avoid && { exclude_locations: [{ lon: avoid[0], lat: avoid[1] }] }),
-        alternates: truck ? 2 : 1,
-        units: "kilometers",
-        ...costing,
-      }),
+    // Share one deadline between the first lookup and any path retry.
+    const signal = AbortSignal.any([req.signal, AbortSignal.timeout(14000)]);
+    const endpoints = [a, b].map(([lon, lat]) => ({ lon, lat }));
+    async function route(options: Record<string, unknown>) {
+      const query = new URL(url);
+      query.searchParams.set(
+        "json",
+        JSON.stringify({
+          locations: endpoints.map((point) => ({ ...point, ...options })),
+          ...(avoid && {
+            exclude_locations: [{ lon: avoid[0], lat: avoid[1] }],
+          }),
+          alternates: truck ? 2 : 1,
+          units: "kilometers",
+          ...costing,
+        }),
+      );
+      const res = await fetch(query, {
+        signal,
+        cache: "no-store",
+        redirect: "error",
+      });
+      return { res, data: await res.json() };
+    }
+    let { res, data } = await route(
+      truck
+        ? {
+            search_cutoff: truckSnapMetres,
+            search_filter: { exclude_restricted: true },
+          }
+        : {},
     );
-    const res = await fetch(url, {
-      signal: AbortSignal.any([req.signal, AbortSignal.timeout(14000)]),
-      cache: "no-store",
-      redirect: "error",
-    });
-    const data = await res.json();
+    // A stadium or campus pin can fall on a disconnected internal path.
+    // Only widen the search after a no-path response, keeping the same mode.
+    const retryPath =
+      travel !== "auto" && res.status === 400 && data?.error_code === 442;
+    if (retryPath) {
+      ({ res, data } = await route({
+        radius: pathSearchMetres,
+        search_cutoff: pathSearchMetres,
+      }));
+    }
     if (!res.ok) {
       if (
-        truck &&
         res.status === 400 &&
         [170, 171, 441, 442].includes(data?.error_code)
-      )
-        return truckRouteUnavailable();
+      ) {
+        if (truck) return truckRouteUnavailable();
+        if (travel !== "auto") return pathUnavailable();
+      }
       throw Error();
     }
     const candidates = [
@@ -102,18 +135,24 @@ export async function GET(req: Request) {
       }
     }
     if (!routes.length) throw Error("No valid route legs");
-    const usable = truck
-      ? routes.filter(
-          (route) =>
-            route.turns.every(
-              (turn) =>
-                turn.travel_type === undefined || turn.travel_type === "truck",
-            ) &&
-            distance(a, route.points[0]) <= truckSnapMetres &&
-            distance(b, route.points.at(-1)!) <= truckSnapMetres,
+    const limit = truck ? truckSnapMetres : retryPath ? pathSearchMetres : null;
+    const usable = routes.filter((journey) => {
+      if (
+        truck &&
+        journey.turns.some(
+          (turn) =>
+            turn.travel_type !== undefined && turn.travel_type !== "truck",
         )
-      : routes;
-    if (!usable.length) return truckRouteUnavailable();
+      )
+        return false;
+      return (
+        limit === null ||
+        (distance(a, journey.points[0]) <= limit &&
+          distance(b, journey.points.at(-1)!) <= limit)
+      );
+    });
+    if (!usable.length)
+      return truck ? truckRouteUnavailable() : pathUnavailable();
     return Response.json(
       {
         routes: usable,

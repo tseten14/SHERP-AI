@@ -25,6 +25,7 @@ from .ingestion import (
     RESOURCE_ID_PATTERN,
     IngestionRequest,
     InputError,
+    check_worker,
     checked_bounds,
     read_json,
 )
@@ -208,7 +209,7 @@ def create_app(store=None, token=None):
             await run_in_threadpool(spark.stop)
 
     app = FastAPI(
-        title="SherpAI GeoData Engine",
+        title="SherpAI Data Ingestion Pipeline",
         version="1.0",
         lifespan=lifespan,
         docs_url=None,
@@ -284,7 +285,7 @@ def create_app(store=None, token=None):
         return {
             **store.health(),
             "etl_engine": "pyspark",
-            "spark_version": spark.spark_version(),
+            "spark_version": check_worker(),
         }
 
     @router.get("/datasets")
@@ -304,6 +305,12 @@ def create_app(store=None, token=None):
         run_id: MAP_ID, request: Confirmation, username: Annotated[str, Depends(actor)]
     ):
         return store.confirm(run_id, request.fingerprint, username)
+
+    @router.post("/validations/{run_id}/export")
+    def export(
+        run_id: MAP_ID, request: Confirmation, username: Annotated[str, Depends(actor)]
+    ):
+        return store.export(run_id, request.fingerprint, username)
 
     @router.get("/ingestions")
     def ingestions(page: Annotated[tuple[int, int], Depends(pagination)]):

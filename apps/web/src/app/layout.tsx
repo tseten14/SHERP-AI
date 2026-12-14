@@ -6,8 +6,8 @@ import "./styles.css";
 import "./foundation.css";
 import "./atlas.css";
 import "./survey.css";
-import { HomeHeader } from "@/components/home-header";
-import { SiteHeader } from "@/components/site-header";
+import { HomeHeader } from "@/components/site/home-header";
+import { SiteHeader } from "@/components/site/site-header";
 import { pageMetadata, siteOrigin } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -45,7 +45,7 @@ export default function RootLayout({
         <main id="main" tabIndex={-1} aria-label="SherpAI content">
           {children}
         </main>
-        <HomeHeader>
+        <HomeHeader hideOnHome>
           <footer className="studio-links wrap">
             <nav aria-label="Studio resources">
               <Link prefetch={false} href="/capabilities">Capabilities</Link>

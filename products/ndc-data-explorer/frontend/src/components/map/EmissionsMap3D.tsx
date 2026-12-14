@@ -17,14 +17,7 @@ import { MAP_UI } from "@/lib/visual-palette";
 import type { EmissionsMapView } from "@/lib/emissions-map-geography";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-/** Keyless basemap + terrain sources.
- *  - Esri World Imagery: free satellite raster tiles (attribution required).
- *  - AWS "terrarium" DEM (Nextzen/Mapzen terrain tiles, AWS Open Data): free
- *    elevation tiles that give the map real 3-D relief with no API token. */
-const SATELLITE_TILES =
-  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const TERRAIN_TILES =
-  "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+import { imagerySources } from "./basemap";
 
 /** Circle layers are GPU-rendered, so we can afford far more points than the
  *  old Three.js globe. Still cap for hover/query budget on huge inventories. */
@@ -209,24 +202,7 @@ export function EmissionsMap3D({
         style: {
           version: 8,
           // glyphs only needed if we add text labels; bubbles use none.
-          sources: {
-            satellite: {
-              type: "raster",
-              tiles: [SATELLITE_TILES],
-              tileSize: 256,
-              maxzoom: 19,
-              attribution:
-                'Imagery &copy; <a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics',
-            },
-            terrain: {
-              type: "raster-dem",
-              tiles: [TERRAIN_TILES],
-              tileSize: 256,
-              maxzoom: 13,
-              encoding: "terrarium",
-              attribution: "Elevation: Nextzen / AWS Open Data",
-            },
-          },
+          sources: imagerySources(),
           layers: [
             { id: "bg", type: "background", paint: { "background-color": MAP_UI.surface } },
             { id: "satellite", type: "raster", source: "satellite", paint: { "raster-fade-duration": 200 } },

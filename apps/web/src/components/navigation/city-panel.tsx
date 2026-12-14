@@ -1,3 +1,4 @@
+import { MapIcon } from "./explore-icons";
 import { useEffect, useState } from "react";
 import {
   cityClasses,
@@ -12,6 +13,7 @@ export const visibleCityLayers = Object.fromEntries(
 ) as LayerVisibility;
 
 const mapSources: Record<string, [name: string, terms: string, url: string]> = {
+  naip: ["USDA NAIP 2024 · central Ann Arbor", "US public domain", "/realworld/NAIP_2024.txt"],
   usgs_3dep: [
     "USGS 3DEP Washtenaw lidar",
     "US public domain",
@@ -113,12 +115,14 @@ export function CityLayers({
   const sourceIds = new Set([
     "openfreemap",
     "osm",
+    "usgs_3dep",
+    "naip",
     ...(catalog?.sources ?? []),
   ]);
   return (
     <>
       <details className="city-layers" onToggle={openCatalog}>
-        <summary>City layers</summary>
+        <summary><MapIcon name="layers"/>City layers</summary>
         <div className="layer-toolbar">
           <input type="search" aria-label="Filter city layers" placeholder="Filter layers" value={query} onChange={e => setQuery(e.target.value)} />
           <button onClick={() => {
@@ -165,7 +169,7 @@ export function CityLayers({
         ))}
       </details>
       <details onToggle={openCatalog}>
-        <summary>Map data sources</summary>
+        <summary><MapIcon name="info"/>Map data sources</summary>
         {status}
         <a href="/api/map/city" download="sherpai-city-source-catalog.json">
           Download source and release metadata (JSON)
@@ -255,6 +259,7 @@ export function CityObjectDetails({
               tags.diameter +
                 (object.source === "ann_arbor_trees" ? " in" : ""),
           ],
+          ["Mapped height", typeof object.height_m === "number" ? object.height_m.toFixed(1)+" m" : undefined],
           ["Height basis", object.height_basis],
           ["Speed limit", tags.maxspeed],
           ["Brand", object.brand],

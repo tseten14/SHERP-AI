@@ -171,10 +171,10 @@ export async function buildStreets(world, chunk, materials, { lite = false, budg
   let deckRoad = null;
   const deckMb = new MultiBuilder(materials, { drape: (x, z) => (deckRoad ? deckY(deckRoad, x, z) : 0), maxEdge: 6 });
   const on = (r) => { deckRoad = r; return deckMb; };
-  const finish = (cast) => {
-    const decks = deckMb.meshes({ cast: true, receive: true });
+  const finish = async () => {
+    const decks = await deckMb.meshes({ cast: true, budget });
     for (const mesh of decks) mesh.userData.deckSurface = true;
-    return [...mb.meshes({ cast, receive: true }), ...decks];
+    return [...await mb.meshes({ budget }), ...decks];
   };
   const spots = { trees: [], wells: [], lamps: [], cars: [] };
   const rect = chunk.rect;
@@ -207,7 +207,7 @@ export async function buildStreets(world, chunk, materials, { lite = false, budg
       ribbon(mb.get('road'), r.p, r.hw, Y.path, TINT.cycleway);
     }
   }
-  if (lite) return { meshes: finish(false), spots };
+  if (lite) return { meshes: await finish(), spots };
 
   markRoadCommercial(world, chunk.carRoads);
   const paint = mb.get('paint');
@@ -374,7 +374,7 @@ export async function buildStreets(world, chunk, materials, { lite = false, budg
   spots.lamps = spots.lamps.filter((p) => clear(p, 0.4) && !nearCrossing(p.x, p.z, 1.5));
   for (const p of spots.wells) groundRect(mb.get('paint'), p.x, p.z, 1, 0, 0.6, 0.6, SIDEWALK_Y + 0.006, TINT.grate);
 
-  return { meshes: finish(false), spots };
+  return { meshes: await finish(), spots };
 }
 
 // Concrete under and beside an elevated road, in coordinates relative to its deck: bridges get

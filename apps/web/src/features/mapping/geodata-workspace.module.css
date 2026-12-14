@@ -159,6 +159,7 @@
   color: var(--color-ink);
 }
 .profile,
+.cleanOutput,
 .tryExample {
   background: var(--geodata-selection);
   color: var(--color-ink);
@@ -170,15 +171,33 @@
   font-size: 0.82rem;
   line-height: 1.4;
 }
+.cleanOutput,
 .tryExample {
-  grid-template-columns: minmax(0, 1fr) auto;
+  border-radius: var(--radius-control);
+  border-inline-start: 0;
+  padding: 0.8rem;
 }
-.workspace .tryExample button {
+.cleanOutput strong,
+.tryExample strong {
+  font-size: 0.93rem;
+}
+.sampleActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+}
+.workspace .sampleActions button {
   font-weight: 650;
-  color: var(--color-signal);
-  border-color: currentColor;
+  color: var(--ui-blue);
   background: var(--color-raised);
   padding-inline: 0.5rem;
+}
+.workspace .sampleActions button:last-child {
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .fileGuide {
   color: var(--color-muted);
@@ -254,14 +273,52 @@
 }
 .reviewActions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 .reviewActions button {
-  flex: 1 1 auto;
+  flex: 1 1 7rem;
+  white-space: normal;
+}
+.workspace .cleanOutput button {
+  background: var(--color-raised);
+  color: var(--ui-blue);
+  font-weight: 650;
+}
+.findingsGroup summary {
+  cursor: pointer;
 }
 .findings {
   max-height: 36vh;
   overflow: auto;
+}
+.findings .table :is(td, th):first-child {
+  width: 6rem;
+}
+.changes {
+  max-height: 16rem;
+  overflow: auto;
+  border-top: 1px solid var(--geodata-edge);
+}
+.changes .table {
+  table-layout: fixed;
+}
+.changes .table th {
+  position: sticky;
+  top: 0;
+  background: var(--color-raised);
+}
+.changes th:first-child {
+  width: 3rem;
+}
+.changes th:nth-child(2) {
+  width: 22%;
+}
+.changes code {
+  white-space: pre-wrap;
+}
+.changes td:last-child {
+  color: var(--color-signal);
 }
 .metadata {
   font-size: 0.8rem;
@@ -393,6 +450,7 @@
   color: var(--color-signal);
 }
 
+.runtime[data-status="failed"],
 .status[data-status="failed"],
 .status[data-status="error"] {
   color: var(--color-danger);

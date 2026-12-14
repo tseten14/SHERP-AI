@@ -271,6 +271,8 @@ export function walkthrough(
       if (t === 1) transition = 0;
       foreground.constant = 1e3;
       camera.fov = camera.aspect < 1 ? 87 : 74;
+      // Movement and collision checks stay in the floor plan's axes. Rotate
+      // the eye back into the building frame only when drawing the view.
       const eye = plan ? toBuilding(plan, position) : position;
       camera.position.set(
         eye[0],

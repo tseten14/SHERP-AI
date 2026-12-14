@@ -29,6 +29,12 @@ New trips use OSRM and OpenStreetMap geocoding. The bundled [Ann Arbor snapshot]
 
 The app's `/methodology` page explains the scoring pipeline, source labels, privacy boundaries, and limitations.
 
+## Where to edit
+
+- [Ann Arbor replay](src/lib/ann-arbor.ts) reconstructs the example from saved geometry. [Candidate scoring](src/lib/av.ts) generates repeatable sample features from the trip and route IDs.
+- [Experiment statistics](src/lib/experimentation-statistics.ts) uses a separate seed for trial weights. Run `npm test -- src/test/experimentation-statistics.test.ts` to check the paired comparisons.
+- [Server functions](src/lib/platform.functions.ts) handle provider calls. Keep private road reports separate from the simulated features.
+
 ## Stack
 
 React, TypeScript, TanStack Start and Router, Vite, Tailwind CSS, Leaflet, and Supabase.

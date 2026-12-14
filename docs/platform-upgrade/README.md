@@ -2,7 +2,7 @@
 
 The November 29, 2026 local release keeps the operator in one mapping session. Explore and Navigate share a MapLibre map. RealWorld keeps a separate Three.js scene for its vehicle physics, cameras and terrain. A2, CV, Thermal, Traffic and NDC retain their own running application and unsaved inputs when the operator changes tools. The changes build on the Survey Atlas redesign and the existing geospatial and simulation engines.
 
-[Browser verification, benchmarks and screenshot gallery](BROWSER_QA.md) · [Design audit and system](../SURVEY_ATLAS.md) · [Explore before](before-explore.jpg) · [Explore with a measured study area](after-explore-survey.jpg) · [Simulated lead vehicle](after-simulation-traffic.jpg)
+[Browser verification, benchmarks and screenshot gallery](BROWSER_QA.md) · [Design audit and system](../archive/design/SURVEY_ATLAS.md) · [Explore before](before-explore.jpg) · [Explore with a measured study area](after-explore-survey.jpg) · [Simulated lead vehicle](after-simulation-traffic.jpg)
 
 ## Architecture and design
 
@@ -16,7 +16,7 @@ The November 29, 2026 local release keeps the operator in one mapping session. E
 
 The primary agent coordinated the shell, data services, footprint inspector and integration. Three specialist subagents worked concurrently on native maps and simulation, GeoAI and dependency upgrades, and independent browser and performance QA. File ownership and focused commits allowed the existing uncommitted Game Mode, map, benchmark and A2 edits to remain in the checkout.
 
-Survey Atlas uses paper surfaces for records, dark map chrome, teal controls and ochre selections. It won over the dark control-room and portfolio alternatives because it supports long source records, dense fieldwork and a large viewport. Shared tokens, component bindings, navigation, reading pages and loading/error treatments are documented in the design audit. The persistent header exposes global module navigation. Controls inside each tool address the active task. [Design decision and tokens](../SURVEY_ATLAS.md)
+Survey Atlas uses paper surfaces for records, dark map chrome, teal controls and ochre selections. It won over the dark control-room and portfolio alternatives because it supports long source records, dense fieldwork and a large viewport. Shared tokens, component bindings, navigation, reading pages and loading/error treatments are documented in the design audit. The persistent header exposes global module navigation. Controls inside each tool address the active task. [Design decision and tokens](../archive/design/SURVEY_ATLAS.md)
 
 ## Operator workflows
 

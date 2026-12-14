@@ -36,7 +36,7 @@ def _get_context():
         os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
         conf = (
             SparkConf()
-            .setAppName("SherpAI GeoData Engine")
+            .setAppName("SherpAI Data Ingestion Pipeline")
             .setMaster(f"local[{threads}]")
             .set("spark.driver.bindAddress", "127.0.0.1")
             .set("spark.driver.host", "127.0.0.1")

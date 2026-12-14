@@ -583,6 +583,7 @@ def deduplicate(features):
         x, y = lon * METRES_X, lat * METRES_Y
         i, j = math.floor(x / 5), math.floor(y / 5)
         key = (p["class"], p["subclass"])
+        # Merge nearby reports across sources while preserving distinct neighbors in one inventory.
         candidates = [
             (math.hypot(x - a, y - b), other)
             for di in (-1, 0, 1)

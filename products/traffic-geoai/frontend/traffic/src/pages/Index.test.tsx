@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { analyzeTraffic } from "@/lib/api/traffic";
 import Index from "./Index";
 
@@ -12,6 +12,10 @@ vi.mock("@/components/MapView", () => ({
 vi.mock("@/components/ui/slider", () => ({ Slider: () => null }));
 vi.mock("@/lib/api/traffic", () => ({ analyzeTraffic: vi.fn() }));
 
+beforeEach(() => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -19,7 +23,6 @@ afterEach(() => {
 
 test("keeps the route destination on the map after a failed analysis", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.mocked(analyzeTraffic).mockRejectedValueOnce(new Error("Analysis unavailable"));
   render(
     <MemoryRouter>
@@ -39,14 +42,22 @@ test("keeps the route destination on the map after a failed analysis", async () 
 });
 
 test("editing the destination invalidates the previous route and road results", async () => {
-  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.mocked(analyzeTraffic).mockResolvedValueOnce({
     success: true,
     data: {
       roads: { total: 1, byType: { primary: 1 }, totalLength: 500 },
-      intersections: 0, trafficSignals: 0, speedLimits: {}, oneWayRoads: 0,
-      parkingAreas: 0, busStops: 0, railwayStations: 0, bridgesAndTunnels: 0,
-      roadDensity: 0, connectivityScore: 0, congestionScore: 0, congestionLevel: "Low",
+      intersections: 0,
+      trafficSignals: 0,
+      speedLimits: {},
+      oneWayRoads: 0,
+      parkingAreas: 0,
+      busStops: 0,
+      railwayStations: 0,
+      bridgesAndTunnels: 0,
+      roadDensity: 0,
+      connectivityScore: 0,
+      congestionScore: 0,
+      congestionLevel: "Low",
     },
     metadata: {
       isRouteMode: true,
@@ -58,7 +69,11 @@ test("editing the destination invalidates the previous route and road results", 
       routeDurationEstimateStr: null,
     },
   });
-  render(<MemoryRouter><Index /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <Index />
+    </MemoryRouter>,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Driving route" }));
   const destination = await screen.findByLabelText("Map destination");
   fireEvent.click(screen.getByRole("button", { name: "Analyze Traffic" }));
@@ -69,4 +84,45 @@ test("editing the destination invalidates the previous route and road results", 
   await waitFor(() => expect(results).not.toBeInTheDocument());
   fireEvent.change(latitude, { target: { value: "" } });
   expect(destination).toBeEmptyDOMElement();
+});
+
+test("cancelling a scan aborts its request and ignores a late completion", async () => {
+  let resolve: (value: Awaited<ReturnType<typeof analyzeTraffic>>) => void;
+  vi.mocked(analyzeTraffic)
+    .mockClear()
+    .mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+  render(
+    <MemoryRouter>
+      <Index />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Analyze Traffic" }));
+  const signal = vi.mocked(analyzeTraffic).mock.calls[0][5];
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(signal.aborted).toBe(true);
+  resolve({ success: false, error: "Old request" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Analyze Traffic" })).toBeEnabled());
+  expect(screen.queryByText("Old request")).not.toBeInTheDocument();
+});
+
+test("switching cities drops the NYC sample destination and accepts the stadium preset", async () => {
+  render(
+    <MemoryRouter>
+      <Index />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Driving route" }));
+  const destination = await screen.findByLabelText("Map destination");
+  expect(destination).toHaveTextContent("40.758, -73.9855");
+  fireEvent.click(screen.getByRole("button", { name: "Area radius" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ann Arbor" }));
+  fireEvent.click(screen.getByRole("button", { name: "Driving route" }));
+  expect(destination).toBeEmptyDOMElement();
+  fireEvent.click(await screen.findByRole("button", { name: "Try Michigan Stadium" }));
+  expect(destination).toHaveTextContent("42.2658, -83.7487");
 });

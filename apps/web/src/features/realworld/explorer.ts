@@ -269,8 +269,7 @@ export class Explorer {
       camera: () => this.cycleCamera(),
       onVisibility: () => {
         this.last = 0;
-        this.clock.reset();
-        this.previous = { ...this.pose };
+        this.resetInterpolation();
       },
       drag: (dx, dy, pan) => {
         if (this.perspective !== "Free orbit") {
@@ -376,6 +375,8 @@ export class Explorer {
             surfaceAt(world.grid, x, z) + (pose.y - this.floor(pose.x, pose.z)),
         };
       };
+      // Both ends of the next interpolation must share the incoming origin.
+      // Rebase them while this.local and this.floor still describe the old scene.
       this.pose = rebase(this.pose);
       this.previous = rebase(this.previous);
       this.target = local.toLocal(this.local.toGeo(...this.target));
@@ -464,10 +465,16 @@ export class Explorer {
       : null;
   }
 
-  setPaused(paused: boolean) {
-    this.paused = paused;
+  private resetInterpolation() {
     this.clock.reset();
     this.previous = { ...this.pose };
+    this.previousRouteClock = this.routeClock;
+    this.previousTrailerYaw = this.trailerYaw;
+  }
+
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    this.resetInterpolation();
     this.input.clear();
   }
 
@@ -647,6 +654,7 @@ export class Explorer {
     const progress = this.progressAt(this.routeClock);
     this.junctions.seek(progress * length);
     this.speed = 0;
+    this.routedSteer = this.routedAcceleration = this.routeSignal = 0;
     this.trafficBlocker = Infinity;
     this.contact = this.mappedHit = false;
     this.obstruction = undefined;
@@ -1072,6 +1080,7 @@ export class Explorer {
     if (!this.world || document.hidden) return;
     const stepStart = performance.now();
     const before = this.elapsed;
+    // Route pause leaves traffic running at 1×. A simulation pause stops all ticks.
     const t = this.paused ? 1 : this.clock.advance(dt, this.tick, this.playing ? this.rate : 1);
     const simulationDt = this.elapsed - before;
     const stepMs = performance.now() - stepStart;

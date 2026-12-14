@@ -267,7 +267,7 @@ class PostgisStore:
                 offset,
             )
 
-    def confirm(self, run_id, fingerprint, actor):
+    def _reviewed(self, run_id, fingerprint, actor):
         with self.read() as conn:
             row = _found(
                 conn.execute(
@@ -288,12 +288,19 @@ class PostgisStore:
             raise StoreError(
                 409, "invalid_review", "Validate the source and review it again."
             )
+        return request, summary, row["features"]["items"]
+
+    def export(self, run_id, fingerprint, actor):
+        """Return all cleaned rows from the same immutable review as confirmation."""
+        _, _, items = self._reviewed(run_id, fingerprint, actor)
+        return {"features": items}
+
+    def confirm(self, run_id, fingerprint, actor):
+        request, summary, items = self._reviewed(run_id, fingerprint, actor)
         quality = summary["quality"]
         batch = Processed(
             source_crs=summary["source_crs"],
-            features=[
-                MapFeature.model_validate(item) for item in row["features"]["items"]
-            ],
+            features=[MapFeature.model_validate(item) for item in items],
             metrics=dict(quality["metrics"], validation_id=run_id),
             **{
                 key: quality[key]
@@ -322,6 +329,8 @@ class PostgisStore:
         provenance = request.provenance.model_dump(mode="json")
         version_id = observation_id = None
         with self.connect() as conn:
+            # A concurrent retry may have committed during validation. Check
+            # again under the fingerprint lock before creating a new version.
             conn.execute(
                 "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (ingestion_id,)
             )

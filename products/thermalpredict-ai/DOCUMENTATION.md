@@ -1,10 +1,10 @@
 # GEO-Heat-AI — Technical Documentation
 
-Companion to the main [README.md](README.md). This file describes **what is implemented today** in the repository.
+Companion to the main [README.md](README.md). The architecture and training notes below focus on the notebook’s fallback UNet. The [inference service](backend/inference.py) also supports ThermalGen model directories. Check `GET /api/model-info` to identify the active model before interpreting a prediction.
 
 ## Purpose
 
-**GEO-Heat-AI** (UMich × AWS Hackathon, 2026) translates **RGB drone imagery** into **synthetic thermal** views for urban heat and resilience research. The system comprises a **React** frontend, **FastAPI** inference service, and a custom **conditional UNet** trained on paired drone RGB/thermal data from the Ann Arbor area.
+**GEO-Heat-AI** (UMich × AWS Hackathon, 2026) translates **RGB drone imagery** into **synthetic thermal** views for urban heat and resilience research. The system comprises a **React** frontend, **FastAPI** inference service, and an inference runtime that supports ThermalGen and notebook checkpoints.
 
 ## System architecture
 
@@ -26,7 +26,7 @@ Companion to the main [README.md](README.md). This file describes **what is impl
 
 ## Frontend (`frontend/`)
 
-- **Stack:** Vite 5, React 18, TypeScript, Tailwind CSS, React Router, Framer Motion.
+- **Stack:** Vite, React 18, TypeScript, Tailwind CSS, React Router, Framer Motion.
 - **Pages:**
   | Route | Page | Description |
   |-------|------|-------------|
@@ -39,7 +39,7 @@ Companion to the main [README.md](README.md). This file describes **what is impl
 - **Live Demo (`/demo`):**
   - Upload an RGB aerial image → calls `POST /api/predict` → displays **false-color thermal** output (inferno colormap).
   - Optionally upload a **reference thermal** image (same scene) to display **PSNR, SSIM, LPIPS** quality metrics.
-  - Model selector dropdown (currently one model: ThermalGen Baseline).
+  - Switch between false color and grayscale intensity. The raster gives relative intensity without a temperature calibration.
   - Drag-and-drop or click-to-upload with image preview.
 
 - **Data centralization:** Dataset stats, weather metadata, leaderboard rows, and demo API defaults are in `frontend/src/data/projectData.ts`.
@@ -56,6 +56,7 @@ Companion to the main [README.md](README.md). This file describes **what is impl
 | `GET` | `/api/health` | Returns `{ "status": "ok" }` |
 | `GET` | `/api/model-info` | Returns loaded model source, kind, and device |
 | `POST` | `/api/predict` | RGB → thermal prediction with optional metrics |
+| `POST` | `/api/evaluate` | Compare a predicted intensity image with a matching reference |
 
 ### `POST /api/predict` request body
 
@@ -79,7 +80,9 @@ Companion to the main [README.md](README.md). This file describes **what is impl
 }
 ```
 
-### Response
+### Response excerpt
+
+The full [response schema](backend/main.py) also returns `intensity_png` and `raster` metadata.
 
 ```json
 {
@@ -96,17 +99,14 @@ Metrics are `null` when no ground truth reference is provided.
 
 1. **Decode** base64 RGB to PIL image.
 2. **Letterbox** to model resolution (default 384×384 for new architecture, 256×256 for legacy), normalize to \([-1, 1]\).
-3. **Load model** — auto-detects checkpoint format:
-   - **Notebook `.pt` checkpoints** (`fold_*_best.pt` / `fold_*_best_ft.pt`) from `backend/ml/checkpoints/` — preferred path.
-   - **HuggingFace `save_pretrained` folder** (`thermalgen_finetuned/`) — legacy path.
-   - **Hub fallback** (`xjh19972/ThermalGen-L-2-concat`) — if no local checkpoints exist.
-4. **Forward pass** through the conditional UNet with zero-vector metadata/embedding (metadata conditioning is opt-in via `THERMALGEN_PT_USE_METADATA=1`).
+3. **Load model** using the [configured checkpoint order](README.md#backend-environment-variables).
+4. **Predict** with the selected runtime. For notebook UNet checkpoints, metadata conditioning is opt-in via `THERMALGEN_PT_USE_METADATA=1`.
 5. **Uncrop** output to original RGB resolution.
 6. **Normalize** output range (percentile-based) for the trained model path to use full colormap range.
 7. **Apply colormap** (default `inferno`) → RGB false-color PNG.
 8. **Compute metrics** (if ground truth provided): PSNR, SSIM, LPIPS (AlexNet, `normalize=False` for \([0,1]\) inputs).
 
-### Checkpoint auto-selection
+### Notebook checkpoint auto-selection
 
 The backend reads `backend/ml/artifacts/fold_metrics_summary.csv` and picks the checkpoint with the highest composite score (PSNR as tiebreaker). It also loads a matching `refiner_fold_*.pt` if present.
 

@@ -85,6 +85,7 @@ export const projects = [
 ] as const satisfies readonly Project[];
 
 export type ProjectSlug = (typeof projects)[number]["slug"];
+// Filter once so the gallery, detail routes and sitemap agree on published slugs.
 export const publishedProjects: readonly Project<ProjectSlug>[] =
   projects.filter((project) => project.published);
 export const featuredProjects = publishedProjects.filter(

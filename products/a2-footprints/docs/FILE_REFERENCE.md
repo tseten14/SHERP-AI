@@ -15,7 +15,7 @@ Starts the Ann Arbor workspace and shared map defaults.
 | [frontend/src/App.boot.test.tsx](../frontend/src/App.boot.test.tsx) | Checks App boot behavior, including regressions that should not return after a change. |
 | [frontend/src/App.selection.test.tsx](../frontend/src/App.selection.test.tsx) | Checks App selection behavior, including regressions that should not return after a change. |
 | [frontend/src/App.tsx](../frontend/src/App.tsx) | Connects the map, tool panels, building selection, shared data, imports, and exports for one area. |
-| [frontend/src/AreaApp.tsx](../frontend/src/AreaApp.tsx) | Chooses the correct area before any child starts loading data; changing areas starts a new workspace. |
+| [frontend/src/AreaApp.tsx](../frontend/src/AreaApp.tsx) | Routes the workspace to the Ann Arbor schema before loading map data. |
 | [frontend/src/areas.ts](../frontend/src/areas.ts) | Lists available study areas and their map, coordinate, schema, and reference-data settings. |
 | [frontend/src/config.ts](../frontend/src/config.ts) | Defines shared defaults, service addresses, paths, map styling, and scan/filter settings. |
 | [frontend/src/main.tsx](../frontend/src/main.tsx) | Starts the browser app, its routes, global styling, and loading screens. |
@@ -29,14 +29,13 @@ Coordinates scan tools, review queue, grid review, and layer state.
 | File | Purpose |
 | --- | --- |
 | [frontend/src/hooks/useBatchScanFeed.ts](../frontend/src/hooks/useBatchScanFeed.ts) | Polls the batch-scanner progress file and updates the map as overnight work finishes. |
-| [frontend/src/hooks/useCityLayers.test.ts](../frontend/src/hooks/useCityLayers.test.ts) | Automated tests for useCityLayers.test.ts. |
-| [frontend/src/hooks/useCityLayers.ts](../frontend/src/hooks/useCityLayers.ts) | Loads Ann Arbor city grid, baseline, and QA comparison layers for the map. |
+| [frontend/src/hooks/useCityScanProgress.ts](../frontend/src/hooks/useCityScanProgress.ts) | Polls city scan progress and retains the last result during temporary outages. |
 | [frontend/src/hooks/useGridReview.test.ts](../frontend/src/hooks/useGridReview.test.ts) | Checks useGridReview behavior, including regressions that should not return after a change. |
 | [frontend/src/hooks/useGridReview.ts](../frontend/src/hooks/useGridReview.ts) | Loads grid cells and their review progress, selects cells, and saves cell status changes. |
 | [frontend/src/hooks/useReviewQueue.test.ts](../frontend/src/hooks/useReviewQueue.test.ts) | Checks useReviewQueue behavior, including regressions that should not return after a change. |
 | [frontend/src/hooks/useReviewQueue.ts](../frontend/src/hooks/useReviewQueue.ts) | Manages pending-building review, keyboard shortcuts, optimistic decisions, and undo. |
 | [frontend/src/hooks/useScanTools.test.ts](../frontend/src/hooks/useScanTools.test.ts) | Checks useScanTools behavior, including regressions that should not return after a change. |
-| [frontend/src/hooks/useScanTools.ts](../frontend/src/hooks/useScanTools.ts) | Runs Square, Multi, Paint now, Paint later, and Points. Paint now saves confirmed roofs. Paint later stores pins and later saves pending roofs without recoloring the cell. |
+| [frontend/src/hooks/useScanTools.ts](../frontend/src/hooks/useScanTools.ts) | Runs Square and Multi scans for review. Paint now saves confirmed roofs. Paint later queues pins for pending review. |
 | [frontend/src/hooks/useSharedSync.test.ts](../frontend/src/hooks/useSharedSync.test.ts) | Checks useSharedSync behavior, including regressions that should not return after a change. |
 | [frontend/src/hooks/useSharedSync.ts](../frontend/src/hooks/useSharedSync.ts) | Refreshes the browser when another reviewer changes the shared database. |
 | [frontend/src/hooks/useSidebarMode.test.ts](../frontend/src/hooks/useSidebarMode.test.ts) | Checks useSidebarMode behavior, including regressions that should not return after a change. |
@@ -48,6 +47,7 @@ Full-page views and map-adjacent UI.
 
 | File | Purpose |
 | --- | --- |
+| [frontend/src/components/MapWorkspaceShell.tsx](../frontend/src/components/MapWorkspaceShell.tsx) | Arranges the map, tool tabs and collapsible workspace panels. |
 | [frontend/src/components/arcgis.css](../frontend/src/components/arcgis.css) | Defines the arcgis layout, colors, typography, and responsive presentation. |
 | [frontend/src/components/ArcGisGuidePage.tsx](../frontend/src/components/ArcGisGuidePage.tsx) | Explains how to load exported confirmed buildings into ArcGIS Pro. |
 | [frontend/src/components/CodebaseGuide.tsx](../frontend/src/components/CodebaseGuide.tsx) | Searchable in-app catalog backed by docs/codebase-catalog.json. |
@@ -64,6 +64,9 @@ Full-page views and map-adjacent UI.
 | [frontend/src/components/MapChrome.tsx](../frontend/src/components/MapChrome.tsx) | Shows map overlays such as API connection errors, review shortcuts, and panel reopen controls. |
 | [frontend/src/components/ReviewActivityPanel.test.tsx](../frontend/src/components/ReviewActivityPanel.test.tsx) | Checks reviewer filtering, live client updates, pagination, failed refreshes, and stale-response guards in the shared activity panel. |
 | [frontend/src/components/ReviewActivityPanel.tsx](../frontend/src/components/ReviewActivityPanel.tsx) | Shows shared reviewer activity with a reviewer filter, live polling, and older pages; distinguishes full building history from latest saved marks. |
+| [frontend/src/components/sherp/SiteHeader.tsx](../frontend/src/components/sherp/SiteHeader.tsx) | Provides the site header and navigation back to the map. |
+| [frontend/src/components/sherp/Wordmark.tsx](../frontend/src/components/sherp/Wordmark.tsx) | Displays the shared workspace wordmark. |
+| [frontend/src/layouts/MarketingLayout.tsx](../frontend/src/layouts/MarketingLayout.tsx) | Wraps non-map pages with the site header. |
 
 ## Map rendering helpers
 
@@ -116,6 +119,8 @@ HTTP clients, geometry helpers, and export/import utilities.
 | [frontend/src/lib/detectionsApi.ts](../frontend/src/lib/detectionsApi.ts) | Calls building, paint, edit, coverage, and export endpoints; Paint retries a lost preview ticket once. |
 | [frontend/src/lib/eraseSafety.test.ts](../frontend/src/lib/eraseSafety.test.ts) | Checks eraseSafety behavior, including regressions that should not return after a change. |
 | [frontend/src/lib/exportSchemas.ts](../frontend/src/lib/exportSchemas.ts) | Explains each exported column and generates downloadable field dictionaries. |
+| [frontend/src/lib/footprintMetrics.test.ts](../frontend/src/lib/footprintMetrics.test.ts) | Tests spherical measurements and invalid footprint geometry. |
+| [frontend/src/lib/footprintMetrics.ts](../frontend/src/lib/footprintMetrics.ts) | Measures polygon area and perimeter, subtracting courtyard area while counting interior boundaries. |
 | [frontend/src/lib/geo.ts](../frontend/src/lib/geo.ts) | Converts scan distances and map bounds between meters and longitude/latitude. |
 | [frontend/src/lib/gridCellStyle.test.ts](../frontend/src/lib/gridCellStyle.test.ts) | Checks grid-cell colors and selected-cell transparency across review states. |
 | [frontend/src/lib/gridCellStyle.ts](../frontend/src/lib/gridCellStyle.ts) | Paints a scanned cell green, purple, yellow, or light blue, and clears the fill when the Select tool is inspecting it. |
@@ -136,7 +141,7 @@ HTTP clients, geometry helpers, and export/import utilities.
 | [frontend/src/lib/reviewerId.ts](../frontend/src/lib/reviewerId.ts) | Stores a local reviewer label and attaches it to changes so the audit trail can identify the actor. |
 | [frontend/src/lib/reviewQueue.test.ts](../frontend/src/lib/reviewQueue.test.ts) | Checks reviewQueue behavior, including regressions that should not return after a change. |
 | [frontend/src/lib/reviewQueue.ts](../frontend/src/lib/reviewQueue.ts) | Calculates queue transitions without involving the browser, network, or database. |
-| [frontend/src/lib/scanApi.ts](../frontend/src/lib/scanApi.ts) | Submits scan squares and requests confirmed results when the map tools ask for them. |
+| [frontend/src/lib/scanApi.ts](../frontend/src/lib/scanApi.ts) | Submits scan jobs and returns new footprints for review. |
 
 ## Optional browser chat
 
@@ -250,6 +255,7 @@ Separate process that runs SAM 3 inference on imagery crops.
 | --- | --- |
 | [backend/model_service/app.py](../backend/model_service/app.py) | SAM 3 model worker module. |
 | [backend/model_service/sam3_service.py](../backend/model_service/sam3_service.py) | SAM 3 model worker module. |
+| [backend/model_service/test_streetview_entrances.py](../backend/model_service/test_streetview_entrances.py) | Tests the shared SAM 3 worker’s street imagery entrance detection. |
 
 ## Scripts and operations
 
@@ -257,6 +263,7 @@ Development launchers, database tools, scans, and QA.
 
 | File | Purpose |
 | --- | --- |
+| [frontend/qa/mobile-panels.mjs](../frontend/qa/mobile-panels.mjs) | Checks mobile panel layout against a preview of the built frontend. |
 | [scripts/checks/check_history.py](../scripts/checks/check_history.py) | Scans git history for forbidden blobs and possible credentials. |
 | [scripts/checks/sync_codebase_docs.mjs](../scripts/checks/sync_codebase_docs.mjs) | Keeps FILE_REFERENCE.md and API_REFERENCE.md aligned with JSON catalogs. |
 | [scripts/data/export_dataset.py](../scripts/data/export_dataset.py) | Exports confirmed footprints to GeoJSON, GPKG, or CSV without the UI. |
@@ -290,5 +297,9 @@ Global CSS, Vite config, and test setup.
 | File | Purpose |
 | --- | --- |
 | [frontend/src/index.css](../frontend/src/index.css) | Global styles for the review workspace, map overlays, and sidebar. |
+| [frontend/src/styles/map-shell.css](../frontend/src/styles/map-shell.css) | Sizes the workspace header, tool panel, map and agent. |
+| [frontend/src/styles/scan-tools.css](../frontend/src/styles/scan-tools.css) | Styles scan controls and the footprint editor. |
+| [frontend/src/styles/sherp-global.css](../frontend/src/styles/sherp-global.css) | Applies shared typography and colors across workspace pages. |
+| [frontend/src/styles/sherp-panels.css](../frontend/src/styles/sherp-panels.css) | Styles tool, editor and agent panels. |
 | [frontend/src/test/setup.ts](../frontend/src/test/setup.ts) | Vitest DOM setup shared by frontend unit tests. |
 | [frontend/vite.config.ts](../frontend/vite.config.ts) | Vite dev server, API proxy to port 8011, and Vitest configuration. |

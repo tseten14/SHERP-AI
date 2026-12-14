@@ -1,92 +1,57 @@
 # SherpAI
 
-SherpAI is a founder-led geospatial and energy-data studio. **This repository is the entire product**: the public website, map and simulation shell, and six companion tools under `products/`. Nothing else must be cloned, linked, or checked out beside this repo for local development or deployment.
+SherpAI is a geospatial workspace for exploring Ann Arbor, comparing routes, simulating trips and reviewing map data. The same site hosts a property explorer and connects to six analysis apps for imagery, traffic, emissions and route experiments.
 
-The site presents project methods and sources and a synthetic footprint review example. Sign in to open the maps, simulations, property explorer, and analysis workspaces included in this repository.
-
-## Documentation
-
-- [Interface engineering report](docs/PLATFORM_REDESIGN.md) covers the design system, feature review, browser checks and local measurements.
-- [User guide](docs/USER_GUIDE.md) explains the whole app for people using it.
-- [System design](docs/SYSTEM_DESIGN.md) explains the architecture. The [developer guide](docs/DEVELOPER_GUIDE.md) covers local checks, configuration, and release setup.
-- [Feature and operations reference](docs/PLATFORM_REFERENCE.md) covers the data stores, companions, model dependencies, and verification entry points.
-- [Web API reference](docs/API_REFERENCE.md) lists the supported studio endpoints and maps the companion API contracts to their owners.
-- [Security policy](SECURITY.md) covers reporting, access boundaries, credentials, and deployment assumptions.
-- [Engineering benchmark report](docs/performance/platform-overhaul.md) records the baseline, measured improvements and verification limits.
-
-Folder entry points: [apps/](apps/README.md), [apps/web](apps/web/README.md), [packages/](packages/README.md), [products/](products/README.md).
+[User guide](docs/USER_GUIDE.md) · [Find code by URL](docs/CODEMAP.md) · [Developer setup](docs/DEVELOPER_GUIDE.md) · [All documentation](docs/README.md)
 
 ## Start the website
 
-Requirements are Node.js 22.13 or newer and npm. The checked-in npm lockfile is the one used by CI and the verified build.
+Use Node.js 22.13 or newer and npm from the repository root. CI uses `package-lock.json`. For a first run with just the Next.js site, prepare the bundled map data and copy the environment template without overwriting an existing file.
 
 ```sh
 npm ci
-npm run dev
+cp -n apps/web/.env.example apps/web/.env.local
+node apps/web/scripts/prepare-map.mjs
 ```
 
-Run these commands from the repository root. Open [http://localhost:3000](http://localhost:3000) for SherpAI and all six companion tools. The development command opens one HTTP port. It serves the tool pages on the same address and connects to their APIs through private Unix sockets. Use `npm run dev -- --port 3001` to choose a different port. Build with `npm run build`.
-
-The Workspaces menu includes [Real Estate](docs/real-estate/README_REAL_ESTATE.md) under **Geography**, and [GeoData Engine](docs/GEODATA_ENGINE.md) and [MapDiff AI](docs/MAPDIFF_AI.md) under **Mapping**. Follow the [one-time local setup](docs/DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to enable the PySpark pipeline and trained MapDiff model through the same `npm run dev` command.
-
-**MapDiff AI** lets you test whether a crossing or lane marking moved, compare predictions before and after fine-tuning, and inspect the mistakes. The [executed PyTorch notebook](products/mapdiff-ai/MapDiff_AI.ipynb) creates the model used by the lab and the default comparison service. See the [evaluation](docs/MODEL_EVALUATION.md) and [research data terms](products/mapdiff-ai/release/README.md).
-
-## Run the map database on this laptop
-
-Run `npm run dev:local` from the repository root and open `/map` to initialize the dedicated PostgreSQL instance. Once the app is configured to use that instance, `npm run dev` starts it when needed. The first run imports the bundled Ann Arbor archive, including its search and road data. The verified setup uses Node 26, PostgreSQL 17 with PostGIS, and GDAL. Use `npm run db:status` to check it and `npm run db:stop` to stop it. Database files persist in the ignored `.local-db/` directory. [Local database commands and migration guide](data-pipeline/README.md)
-
-## RealWorld Simulation
-
-Open `/maps/realworld-simulation` to start driving in the shared map workspace. Choose from 14 vehicle classes, fly a drone, switch to Overview or use Navigate. Reality+ adds surveyed Ann Arbor bridge profiles, photographic landmark details and a streamed skyline. [Reality+ engineering report and comparisons](docs/reality-plus/README.md) · [Run instructions](docs/REALWORLD_SIMULATION.md)
-
-**Ann Arbor Offline** opens the saved central 2 km Reality+ scene and uses the local street graph for car routing. The integrated local server can supply a saved pack if the browser copy is outdated. Keep the prepared pack with the archive from the same release. [Offline routing and scene benchmarks](docs/performance/ann-arbor-offline.md)
-
-## Companion tools
-
-The companion apps live under `products/`. Their links open at `/tools/<project>` in the SherpAI workspace. Use the workspace toolbar to switch projects or return to Map and RealWorld Simulation. The standalone launchers use the ports below.
-
-| App                    | Source directory                                | Local URL                        | Launcher name |
-| ---------------------- | ----------------------------------------------- | -------------------------------- | ------------- |
-| CV Building Footprints | [a2-footprints](products/a2-footprints)         | `http://127.0.0.1:8181`          | `a2`          |
-| CV Scan Satellite      | [cv-scan-satellite](products/cv-scan-satellite) | `http://127.0.0.1:8182`          | `satellite`   |
-| ThermalPredict AI      | [thermalpredict-ai](products/thermalpredict-ai) | `http://127.0.0.1:8183/demo`     | `thermal`     |
-| Traffic GeoAI          | [traffic-geoai](products/traffic-geoai)         | `http://127.0.0.1:8184/traffic/` | `traffic`     |
-| NDC                    | [ndc-data-explorer](products/ndc-data-explorer) | `http://127.0.0.1:8086/emissions-map` | `ndc`    |
-| Autonomy Roadmate      | [autonomy-roadmate](products/autonomy-roadmate) | `http://127.0.0.1:8185/`         | `roadmate`    |
-
-Complete the companion setup guides to install each tool’s frontend and backend dependencies. Use `npm run dev:site --workspace=@sherpai/web` to run Next.js alone, or use the companion launcher for standalone development.
+Set `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD` and `SHERPAI_GATE_SECRET` in `apps/web/.env.local`. Use a local username, a unique password and a separate random secret. The [developer guide](docs/DEVELOPER_GUIDE.md) explains account initialization and how to test with an isolated database.
 
 ```sh
-npm run dev:companions -- a2 satellite thermal traffic
-# Equivalent standalone command for the NDC copy
-npm run dev:ndc
+npm run dev:site --workspace=@sherpai/web
 ```
 
-Traffic’s Geocoded Database uses `MONGO_URL`, a running local MongoDB instance, or an existing Homebrew MongoDB data directory. The dev launcher starts the Homebrew database on a private socket when needed. Set `TRAFFIC_MONGO_DB_PATH` to use a different existing data directory. A2 uses its own private PostGIS socket.
+Sign in at [localhost:3000](http://localhost:3000). Open **Workspaces → Explore Map** to search the bundled inventory. Under **Campus shortcuts**, choose **Navigation** to compare car, truck, walk and cycle times. Online basemaps, routing and some searches require a connection.
 
-Additional model checkpoints, datasets outside the source trees, local database files, and credentials are runtime inputs. For live CV Scan Street View imagery, supply `GOOGLE_STREET_VIEW_API_KEY` in the launch environment. The root launcher preloads one shared SAM 3 worker for A2 and CV Scan from the snapshot configured in the [A2 setup guide](products/a2-footprints/README.md#model-service). The [ThermalPredict setup guide](products/thermalpredict-ai/README.md) covers its separate model. Hosted overrides must permit embedding by the SherpAI origin. See [the web environment example](apps/web/.env.example) for those URLs.
+## Choose a development mode
 
-## Repository map
-
-| Path | Role | Read more |
+| Goal | Command from the root | Requirements |
 | --- | --- | --- |
-| `apps/web` | Public website and map (Next.js) | [apps/web/README.md](apps/web/README.md) |
-| `apps/app` | Future authenticated product | [apps/app/README.md](apps/app/README.md) |
-| `packages/*` | Shared content, tokens, map contracts | [packages/README.md](packages/README.md) |
-| `products/*` | Six companion tool codebases | [products/README.md](products/README.md) |
-| `data-pipeline/` | Local PostGIS and inventory staging | [data-pipeline/README.md](data-pipeline/README.md) |
-| `scripts/` | Root dev and standalone tool launchers | [docs/CODEMAP.md](docs/CODEMAP.md) |
-| `docs/` | Architecture, plans, evidence | [docs/README.md](docs/README.md) |
-| `research/` | Public-source captures (not runtime) | [research/raw/README.md](research/raw/README.md) |
+| Website, maps and UI | `npm run dev:site --workspace=@sherpai/web` | Run the preparation script above after a fresh install. |
+| Integrated site and tools | `npm run dev` | Install the [companion dependencies](products/README.md) first. The launcher prepares map assets, mounts companion UIs on one loopback port and connects to local services. Use `npm run dev -- --port 3001` to change ports. |
+| Ann Arbor PostGIS | `npm run dev:local` | Follow the [local database guide](data-pipeline/README.md). Check with `npm run db:status` and stop with `npm run db:stop`. |
+| Independent analysis app | `npm run dev:companions -- traffic` | See [launcher names, ports and model requirements](products/README.md). |
+| Production web build | `npm run build` | Run `npm run start --workspace=@sherpai/web` to serve it. Configure any hosted companions separately. |
 
-Feature-level “where is the code?” tables live in [docs/CODEMAP.md](docs/CODEMAP.md).
+Choose one site launcher per port. Root `npm ci` installs the host and its workspace packages. Python environments, companion dependencies, credentials, local databases and optional models have their own setup.
 
-## Repository independence
+## Explore the repository
 
-All application source lives in this monorepo (`apps/`, `packages/`, `products/`, `data-pipeline/`). There are **no git submodules** and **no runtime paths** into sibling folders on your machine. Older standalone repositories, if any still exist elsewhere, are optional archives only—they are not part of the build.
+| Directory | Responsibility |
+| --- | --- |
+| [apps/web](apps/web/README.md) | Next.js site, accounts, workspace shell, maps, simulations, settings and API handlers |
+| [packages](packages/README.md) | Project content, design tokens, map handoff and Python contracts |
+| [products](products/README.md) | Six analysis apps plus private GeoData and MapDiff services |
+| [data-pipeline](data-pipeline/README.md) | Ann Arbor source preparation, inventory release and local PostGIS |
+| [services](services/README.md) | Optional map image detector and tile server |
+| [scripts](scripts/README.md) | Local launchers, release checks and benchmarks |
+| [docs](docs/README.md) | Current guides, architecture, release evidence and archived plans |
+| [research](research/raw/README.md) | Source captures and research notes |
 
-Shared design and API contracts between companions are described in [companion modules](docs/PLAN.md#companion-modules). Still treat `.env` files, household/contact records, database snapshots, model checkpoints, and licensed third-party data as runtime inputs you supply locally—never commit them without review.
+All application source lives in this checkout. No sibling repositories are required. Keep private inputs and credentials outside version control. See the [security policy](SECURITY.md).
 
-## Status
+## Feature setup
 
-See the [public evidence register](docs/WEBSITE_EVIDENCE.md) and [launch dependencies](docs/CONTENT_TODO.md) for source and delivery configuration.
+- [Driving and World Simulation](docs/REALWORLD_SIMULATION.md) explains driving routes, free exploration and separate 2 km and 5 km offline scenes. Keep each saved pack with its matching archive release.
+- [Real Estate](docs/real-estate/README_REAL_ESTATE.md) covers City records, simulated interiors and optional provider media.
+- [Mapping setup](docs/DEPLOYMENT_GUIDE.md) connects the PySpark [Data Ingestion Pipeline](docs/GEODATA_GUIDE.md) and trained [MapDiff AI](docs/MAPDIFF_AI.md) comparison service. The browser model lab works without the database. See the [training notebook](products/mapdiff-ai/MapDiff_AI.ipynb), [evaluation](docs/MODEL_EVALUATION.md) and [research data terms](products/mapdiff-ai/release/README.md).
+- [Developer checks](docs/DEVELOPER_GUIDE.md#run-and-verify) cover documentation, lint, unit tests, type checking, production build and [headless browser suites](apps/web/tests/README.md).

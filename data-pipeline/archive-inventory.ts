@@ -208,6 +208,7 @@ async function stageArchive(
       await tx`INSERT INTO ann_arbor.releases (id,manifest) VALUES (${revision},'{}')`;
       const counts: Record<string, number> = {};
       const [west, south, east, north] = extent;
+      // Reassemble tile fragments by feature ID before applying the release boundary.
       for (const layer of layers) {
         const result = await tx`
           WITH shapes AS (

@@ -32,7 +32,7 @@ export class Terrain {
     if (!this.pending.has(key)) {
       this.pending.set(key, (async () => {
         try {
-          const res = await fetch(`${TILE_URL}/${this.zoom}/${x}/${y}.png`);
+          const res = await fetch(`${TILE_URL}/${this.zoom}/${x}/${y}.png`, { signal: AbortSignal.timeout(3500) });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const buf = await res.arrayBuffer();
           const { data, bpp } = await decodePNG(buf).catch(() => decodeWithCanvas(buf));
@@ -141,14 +141,15 @@ async function decodeWithCanvas(buf) {
 
 // Replace lone pixels far off from neighbors that agree with each other (bad data, not cliffs).
 function despike(h) {
-  const n = [0, 0, 0, 0];
   for (let y = 1; y < SIZE - 1; y++) {
     for (let x = 1; x < SIZE - 1; x++) {
       const i = y * SIZE + x;
-      n[0] = h[i - 1]; n[1] = h[i + 1]; n[2] = h[i - SIZE]; n[3] = h[i + SIZE];
-      n.sort((a, b) => a - b);
-      const med = (n[1] + n[2]) / 2;
-      if (Math.abs(h[i] - med) > 150 && n[3] - n[0] < 100) h[i] = med;
+      const a = h[i - 1], b = h[i + 1], c = h[i - SIZE], d = h[i + SIZE];
+      const lo = Math.min(a, b, c, d), hi = Math.max(a, b, c, d);
+      if (hi - lo >= 100) continue;
+      // Drop the two extremes to average the middle pair without sorting every pixel.
+      const med = (a + b + c + d - lo - hi) / 2;
+      if (Math.abs(h[i] - med) > 150) h[i] = med;
     }
   }
 }

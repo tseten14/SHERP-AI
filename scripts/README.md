@@ -1,13 +1,21 @@
-# Local launchers
+# Repository scripts
 
-`npm run dev` starts SherpAI and its companion tools on one loopback HTTP port through [dev-server.mjs](./dev-server.mjs). Roadmate’s route assessment, methodology and account pages share the `/local-tools/autonomy-roadmate/` mount. The workspace opens at `/tools/autonomy-roadmate`.
+Run these from the repository root. See the [developer guide](../docs/DEVELOPER_GUIDE.md) for accounts and dependencies.
 
-`npm run dev:companions` starts standalone services through [dev-companions.mjs](./dev-companions.mjs). Pass one or more names to start a subset. The available names are `a2`, `satellite`, `thermal`, `traffic`, `ndc` and `roadmate`. Running the launcher with `--start-web` also starts the built Next.js host.
+## Local development
 
-```sh
-npm run dev
-npm run dev:companions -- roadmate
-npm run dev:companions -- a2 thermal
-```
+| Command | Behavior |
+| --- | --- |
+| `npm run dev` | [Integrated launcher](dev-server.mjs) starts the loopback site, prepares the map and mounts analysis tools. |
+| `npm run dev -- --port 3001` | Change the site port. Reserve 3001 for Playwright when running the web tests. |
+| `npm run dev:companions -- a2 thermal` | [Standalone launcher](dev-companions.mjs) starts a subset. Keys and ports are in the [product directory](../products/README.md). |
+| `npm run dev:ndc` | Start the [emissions app launcher](../products/ndc-data-explorer/scripts/dev_sherpai.mjs) independently. |
 
-Standalone Roadmate listens at `http://127.0.0.1:8185/`. See the [companion inventory](../products/README.md) for dependencies and configuration.
+[dev-mapping.mjs](dev-mapping.mjs) handles Python services and database initialization. [local-mongo.mjs](local-mongo.mjs) checks for an existing local database socket. [Map and asset preparation](../apps/web/scripts/README.md) and [inventory scripts](../data-pipeline/README.md) have different inputs and output directories.
+
+## Verification
+
+- `npm run docs:check` runs the [documentation checker](check-docs.mjs). It needs no live services.
+- `node --test apps/web/src/lib/*.test.mjs scripts/*.test.mjs` covers accounts, bounded requests, launcher behavior and deployment checks.
+- Run [the account outage test](check-account-outage.mjs) against a production build. The [deployment checker](check-deployment.mjs) has configuration and live modes. Read [the deployment instructions](../docs/DEPLOYMENT_GUIDE.md#run-the-readiness-check) before using live mode.
+- [Studio](benchmark-studio.mjs), [interface](benchmark-interface.mjs) and [driving](benchmark-driving.mjs) benchmarks measure different workflows. Record build, device, scene, viewport and data revision with the result. [Prior measurements](../docs/performance/platform-overhaul.md) provide context for comparison.

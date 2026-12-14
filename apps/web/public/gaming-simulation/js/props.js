@@ -78,7 +78,8 @@ export async function buildTrees(world, chunk, spots, group, budget) {
   const R = rng((Math.round(rect.minX) * 31 + Math.round(rect.minZ)) >>> 0);
 
   for (const [x, z, leaf, h] of chunk.trees) {
-    if (!free(x, z, 1.5)) continue;
+    // Surveyed trunk positions can fall in a lane when road widths are estimated.
+    if (!free(x, z, 1.5) || world.onRoad(x, z, 0.35) || world.buildingAt(x, z)) continue;
     add({ x, z, kind: leaf === 2 ? 'conifer' : R() < 0.3 ? 'tall' : 'round', s: h ? Math.min(1.8, Math.max(0.6, h / 8)) : 0.85 + R() * 0.4 });
   }
   for (const p of spots.trees) if (free(p.x, p.z, 4.5)) add({ ...p, kind: R() < 0.25 ? 'tall' : 'round', s: 0.85 + R() * 0.35 });

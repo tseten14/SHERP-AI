@@ -1,6 +1,10 @@
-# Geocoded Contact List & Traffic Insights
+# Traffic GeoAI and Geocoded Database
 
-Monorepo: **Express API** + **React (Vite) contact UI** + **Traffic Insights** SPA, with **MongoDB** settings in a dedicated `database/` folder.
+Traffic GeoAI compares modeled routes and inspects mapped streets, signals and transit. The geocoded contacts app shares the Express server. MongoDB stores contacts.
+
+For Ann Arbor’s local streets and Valhalla routes, run `npm run dev` from the **SherpAI repository root** and open `/tools/traffic-geoai`. For just the public network and contacts, run `npm run dev:companions -- traffic` from the same root and open [Traffic](http://127.0.0.1:8184/traffic/). This launcher builds both frontends before starting Express.
+
+The commands below run in **`products/traffic-geoai/`**. See the [frontend guide](frontend/traffic/CODEBASE_DOCUMENTATION.md) for the data sources and limitations.
 
 ## Repository layout
 
@@ -8,7 +12,7 @@ Monorepo: **Express API** + **React (Vite) contact UI** + **Traffic Insights** S
 |--------|------|
 | **`backend/`** | Express server (`index.js`), routes, Passport auth, Mongo access via `backend/db/connection.js`. |
 | **`frontend/contacts/`** | Vite + React contact list (legacy course UI). |
-| **`frontend/traffic/`** | Vite + React **Traffic Insights** SPA (TypeScript, Tailwind, shadcn). |
+| **`frontend/traffic/`** | Vite + React **Traffic GeoAI** SPA (TypeScript, Tailwind, shadcn). |
 | **`database/`** | `config.js` (Mongo URL, DB name, collection) and README — no npm dependencies here. |
 
 Install dependencies for each runnable package:
@@ -26,7 +30,7 @@ Or: `npm run install:all` after `npm install` at root (installs backend + both f
 
 1. **MongoDB** on `localhost:27017` (defaults match `database/config.js`).
 
-2. **Development** (API + contacts Vite):
+2. **Standalone development** with Express and both Vite apps. The [port cleanup script](scripts/free-dev-ports.mjs) forcibly stops processes using ports 3000, 8080 and 5173. Check those ports before running this command.
 
    ```bash
    npm run dev
@@ -37,36 +41,26 @@ Or: `npm run install:all` after `npm install` at root (installs backend + both f
 
    Contacts sign-in requires `TRAFFIC_ADMIN_USERNAME` and `TRAFFIC_ADMIN_PASSWORD_HASH` (bcrypt). Set `TRAFFIC_SESSION_SECRET` to at least 32 random characters in production. Restart the API after changing credentials. Traffic analysis is public.
 
-   For a **static** Traffic build under contacts without the traffic dev server, run **`npm run build:traffic`**, then open **`http://127.0.0.1:5173/traffic/`** (served from `frontend/traffic/dist` via the API in production-style setups).
-
-   Optional: run **Traffic only** with **`npm run dev:traffic`** → **http://127.0.0.1:8080/traffic/**. If Vite errors about `@rollup/rollup-*`, reinstall native deps:  
-   `cd frontend/traffic && rm -rf node_modules && npm install`
-
-3. **Production-style** (single port — build the SPA first):
+3. **Serve both built apps from Express**
 
    ```bash
-   npm run build
+   npm run build:companion
    npm start
    ```
 
-   Open **http://127.0.0.1:3000**.
+   Open [Traffic](http://127.0.0.1:3000/traffic/) or [Contacts](http://127.0.0.1:3000/).
 
-## Scripts (root `package.json`)
+## Product scripts
 
 | Script | Description |
 |--------|-------------|
 | `npm run dev` | API + contacts Vite (:5173); `/traffic` proxied to Traffic Vite (:8080) |
-| `npm start` | API only (`backend`) |
+| `npm start` | Express API and any built frontend files |
 | `npm run build` | Production build of contacts → `frontend/contacts/dist` |
-| `npm run build:traffic` | Build Traffic Insights → `frontend/traffic/dist` |
-| `npm run dev:traffic` | Vite dev for Traffic Insights only |
-
-## Traffic Insights
-
-Uses **Supabase** for the OSM analysis function. In **`frontend/traffic/`**:
-
-1. Configure `.env` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
-2. Deploy the `osm-traffic-analysis` Edge Function (see `frontend/traffic/supabase/`).
+| `npm run build:traffic` | Build Traffic GeoAI → `frontend/traffic/dist` |
+| `npm run dev:traffic` | Vite dev for Traffic GeoAI only |
+| `npm run build:companion` | Build contacts and Traffic GeoAI |
+| `npm run test:api` | Run the backend Node tests |
 
 ## Environment (MongoDB)
 

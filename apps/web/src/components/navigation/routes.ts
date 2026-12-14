@@ -25,6 +25,7 @@ export type Journey = {
   seconds: number;
   km: number;
 };
+// Valhalla sends latitude first in millionths of a degree. MapLibre expects longitude first.
 export function decode(shape: string) {
   if (typeof shape !== "string" || shape.length > 2_000_000)
     throw Error("Invalid route geometry");
@@ -63,6 +64,7 @@ export function distance(a: Coord, b: Coord) {
       Math.sin(((b[0] - a[0]) * rad) / 2) ** 2;
   return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
 }
+// Offsets are cumulative metres along the shape. The provider summary stays in kilometres.
 export function indexRoute(leg: {
   shape: string;
   maneuvers: Turn[];

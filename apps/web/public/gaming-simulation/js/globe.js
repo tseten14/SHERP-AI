@@ -1,5 +1,9 @@
 // Tseten Sherpa — World Simulation
-// The globe/map view: MapLibre GL (loaded as a global script) with OpenFreeMap's free style,
+import * as gl from '/map-runtime/maplibre-gl/dist/maplibre-gl.mjs';
+import { localStyle, loadDavis } from './local-map.js';
+gl.setWorkerUrl('/map-runtime/worker.mjs');
+
+// The globe/map view: MapLibre GL with OpenFreeMap's free style,
 // plus place search and reverse geocoding via Nominatim.
 
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
@@ -11,9 +15,8 @@ export const WALK_ZOOM = 15; // minimum map zoom for "Walk here"
 export class Globe {
   constructor(container, { lat, lon, zoom = 1.6 }) {
     this.container = container;
-    const gl = window.maplibregl;
-    if (gl.getRTLTextPluginStatus() === 'unavailable') gl.setRTLTextPlugin(RTL_PLUGIN, true).catch((e) => console.warn('RTL text plugin failed', e));
-    this.map = new window.maplibregl.Map({
+    if (gl.getRTLTextPluginStatus() === 'unavailable') gl.setRTLTextPlugin(RTL_PLUGIN, false).catch((e) => console.warn('RTL text plugin failed', e));
+    this.map = new gl.Map({
       container,
       style: STYLE,
       center: [lon, lat],
@@ -21,12 +24,24 @@ export class Globe {
       maxPitch: 70,
       attributionControl: { compact: true },
     });
+    // Keep coordinate selection and local walks usable without the basemap.
+    this.offline = false;
+    this.map.on('error', () => {
+      if (this.offline || this.map.getStyle()?.layers) return;
+      this.offline = true;
+      document.getElementById('map-notice').hidden = false;
+      this.map.once('style.load', () => {
+        if (this.map.getZoom() < WALK_ZOOM) this.map.jumpTo({ zoom: 16.5 });
+        loadDavis(this.map).catch(e => console.warn('Local Davis map unavailable', e));
+      });
+      this.map.setStyle(localStyle(), { diff: false });
+    });
     this.map.on('style.load', () => this.map.setProjection({ type: 'globe' }));
     // The free style references a few icons its sprite lacks; fill them with a blank image.
     this.map.on('styleimagemissing', (e) => {
       if (!this.map.hasImage(e.id)) this.map.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
     });
-    this.map.addControl(new window.maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+    this.map.addControl(new gl.NavigationControl({ visualizePitch: true }), 'bottom-right');
     this.ready = new Promise((r) => this.map.once('load', r));
   }
 

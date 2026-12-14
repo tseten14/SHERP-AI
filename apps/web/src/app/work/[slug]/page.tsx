@@ -2,8 +2,8 @@ import { companions } from "@/lib/companion-apps";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublishedProject, publishedProjects } from "@sherpai/content";
-import { ProjectPlate } from "@/components/project-plates";
-import { FootprintMap } from "@/components/footprint-map";
+import { ProjectPlate } from "@/components/site/project-plates";
+import { FootprintMap } from "@/components/site/footprint-map";
 import { caseStudies } from "@/lib/case-studies";
 import { pageMetadata } from "@/lib/site";
 

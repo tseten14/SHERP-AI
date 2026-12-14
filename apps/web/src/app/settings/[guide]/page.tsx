@@ -1,4 +1,4 @@
-import { GuideContents } from "@/components/guide-contents";
+import { GuideContents } from "../guide-contents";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { docSections, renderDoc } from "@/lib/render-doc";

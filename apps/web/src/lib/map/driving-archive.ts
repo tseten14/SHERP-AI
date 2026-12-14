@@ -35,6 +35,7 @@ async function openArchive() {
   };
 }
 
+// Share one checksum pass across concurrent scene requests and allow a retry on failure.
 let opening: ReturnType<typeof openArchive> | undefined;
 export function drivingArchive() {
   return (opening ??= openArchive().catch((error) => {

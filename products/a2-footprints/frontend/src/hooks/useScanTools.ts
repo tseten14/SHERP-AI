@@ -1,34 +1,10 @@
 /**
- * useScanTools — the CV scan / paint / point toolset, lifted out of App.tsx.
+ * Square and Multi scans produce pending footprints. Paint now confirms a
+ * manually selected roof, while Paint later queues a pin for review.
  *
- * WHAT
- * Owns the map tools and everything they place or produce: the single and
- * multi square scans, the paint segmenter and its preview, the GPS pick point,
- * and the status lines those flows write.
- *
- * WHY
- * ~330 lines of placement state and long-running async handlers sat inline in a
- * 2,500-line component, interleaved with review and grid state that has nothing
- * to do with it.
- *
- * THE CIRCULAR DEPENDENCY (read before reordering the hooks in App)
- * Scanning and reviewing genuinely depend on each other:
- *   - scan/paint results refresh the shared map → needs `getReviewOps`
- *   - review keys must not fire mid-scan    → `useReviewQueue` needs `scanning`
- * Neither hook can be declared first if both take the other by value. Resolved
- * by direction: `useScanTools` runs FIRST and exposes `scanning`/`painting`
- * by value, while the review operations it needs are read back through
- * `getReviewOps()` — a getter App points at a ref it fills after both hooks
- * exist. That is safe because the scan handlers only call it inside `async`
- * bodies at click time, never during render.
- *
- * WHAT DELIBERATELY STAYS IN App
- * `scanVersion`, `showScan`, `merging`, and `mergeIds` are cross-cutting — the
- * map layers, the merge panel, and the review loop all read them. Pushing them
- * in here would move the tangle rather than remove it.
- *
- * Non-technical: the toolbox — place a square and scan it, paint a roof by
- * hand, or drop a pin — and the progress text each of those writes.
+ * The review queue needs this hook’s scanning state to suppress shortcuts.
+ * Read review actions through getReviewOps() only in event handlers, after
+ * App has initialized both hooks and populated the shared ref.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";

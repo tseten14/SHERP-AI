@@ -4,6 +4,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -424,6 +425,19 @@ function SimulationDesk({
       ? Math.round(distance(trip.points.at(-1)!, to.at))
       : 0;
   const sceneName = useRef(initial.location.name);
+  const daylightAt = useRef<number | null>(null);
+  const advanceDaylight = useEffectEvent((seconds: number) => {
+    const last = daylightAt.current;
+    if (!daylightCycle || last === null || seconds < last) {
+      daylightAt.current = seconds;
+      return;
+    }
+    // Refresh lighting once per simulated second, retaining fractional time.
+    const delta = seconds - last;
+    if (delta < 1) return;
+    daylightAt.current = seconds;
+    setHour((hour) => (hour + delta / 60) % 24);
+  });
 
   useEffect(() => {
     let currentCell = -1;
@@ -468,6 +482,7 @@ function SimulationDesk({
           }
           arrived = atDestination;
           capture(snapshot);
+          advanceDaylight(snapshot.simulationSeconds);
         },
         setCamera,
         setLabels,
@@ -616,17 +631,6 @@ function SimulationDesk({
   useEffect(() => {
     engine.current?.setCameraRig(rigHeight, rigAngle);
   }, [rigHeight, rigAngle]);
-  useEffect(() => {
-    if (!daylightCycle || !active || paused) return;
-    let last = performance.now();
-    const id = window.setInterval(() => {
-      const now = performance.now();
-      const elapsed = Math.min(2, (now - last) / 1000);
-      last = now;
-      if (!document.hidden) setHour((h) => (h + elapsed / 60) % 24);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [daylightCycle, active, paused]);
   const transitInRange =
     !offline && !!world && annArbor([...world.center, ...world.center]);
   useEffect(() => {
@@ -926,7 +930,7 @@ function SimulationDesk({
               checked={daylightCycle}
               onChange={(e) => setDaylightCycle(e.target.checked)}
             />{" "}
-            Advance daylight at 60×
+            Advance daylight at 60× simulation time
           </label>
           <PopulationControls value={population} update={setPopulation} />
           <label>

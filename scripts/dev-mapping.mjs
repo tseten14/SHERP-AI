@@ -129,13 +129,20 @@ export async function startMappingServices({
       (await prepareGeoDataSchema(root, worker, prepareMapDatabase));
     const port = await availablePort(geoPort, canConnect);
     const child = worker(
-      "GeoData Engine",
+      "Data Ingestion Pipeline",
       "geodata-engine",
       interpreter,
       [
         "-m",
         "uvicorn",
         "geodata_engine.api:app",
+        // Restart the driver when worker code changes. Spark otherwise imports
+        // new Python modules in workers while the live driver keeps the old ones.
+        "--reload",
+        "--reload-dir",
+        join(root, "products/geodata-engine/backend/geodata_engine"),
+        "--reload-dir",
+        contracts,
         "--host",
         loopback,
         "--port",
@@ -152,7 +159,7 @@ export async function startMappingServices({
         SHERPAI_MAPPING_TOKEN: serviceToken,
       },
     );
-    await waitForService("GeoData Engine", child, port, canConnect);
+    await waitForService("Data Ingestion Pipeline", child, port, canConnect);
     process.env.SHERPAI_GEODATA_URL = `http://${loopback}:${port}`;
   }
 

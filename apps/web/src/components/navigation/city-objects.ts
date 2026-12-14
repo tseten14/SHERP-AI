@@ -38,6 +38,7 @@ export type CityProperties = {
   confidence?: number;
   heading?: number;
   height_basis?: string;
+  height_m?: number;
   drive?: boolean;
 };
 export type SensorGeometry = Extract<GeoJSON.Geometry, {type: "LineString" | "MultiLineString" | "Polygon" | "MultiPolygon"}>;
@@ -100,6 +101,7 @@ export const cityLayerIds: Record<CityClass, string[]> = {
 };
 
 export const cityHitLayers = [
+  "grove", "campus-names", "wing-footprints", "wings",
   ...extraGroups.flatMap(thematicIds),
   "city-cv-review",
   "city-wood",

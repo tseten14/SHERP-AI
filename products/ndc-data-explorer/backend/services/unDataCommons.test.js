@@ -1,3 +1,4 @@
+/* Verify UNData parsing and preserve gaps in observed annual series. */
 import { describe, expect, it } from "vitest";
 import { createUnDataClient, normalizeUnDataObservations, parseMcpResponse } from "./unDataCommons.js";
 import { withDemoNationalReports } from "../../config/dashboardDemoReports.js";

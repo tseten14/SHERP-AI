@@ -1,3 +1,5 @@
+import "./prepare-world.mjs";
+
 // Serve MapLibre's matching ES module worker from the same origin as the page.
 import { copyFile, mkdir } from "node:fs/promises";
 const directory = new URL("../public/map-runtime/", import.meta.url);
@@ -34,4 +36,14 @@ if (
   } finally {
     await rm(temporary, { force: true });
   }
+}
+
+// Serve a small supplement with a single label anchor per academic building.
+if (packedInfo || extractedInfo) {
+  const { exploreFeatures } = await import("./prepare-explore.mjs");
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(
+    new URL("campus.geojson", directory),
+    JSON.stringify(exploreFeatures(extracted)),
+  );
 }

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { StudioIcon } from "@/components/studio-icon";
-import { InventoryPreview } from "@/components/inventory-preview";
-import { WorkspaceIndex } from "@/components/workspace-index";
-import { ProjectGallery } from "@/components/project-plates";
+import { InventoryPreview } from "@/components/site/inventory-preview";
+import { WorkspaceIndex } from "@/components/workspace/workspace-index";
+import { ProjectGallery } from "@/components/site/project-plates";
 import { analysisToolsEnabled, companions } from "@/lib/companion-apps";
 import { workspaceGroups } from "@/lib/workspace-directory";
 
@@ -11,7 +11,6 @@ export default function Home() {
     <>
       <section className="survey-index wrap" aria-labelledby="index-title">
         <div className="survey-intro">
-          <p className="eyebrow">Geospatial engineering studio</p>
           <h1 id="index-title">The spatial workbench.</h1>
           <p>
             {analysisToolsEnabled

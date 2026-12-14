@@ -93,6 +93,9 @@ def roads(path=MAP_DATA / "ann-arbor.mbtiles"):
 
 def bridges(path=MAP_DATA / "ann-arbor-bridges-2025.json"):
     inventory = json.loads(path.read_text(encoding="utf-8"))
+    example = json.loads(
+        (MAP_DATA / "bridge-cleanup-example.json").read_text(encoding="utf-8")
+    )
     stream = io.StringIO(newline="")
     writer = csv.writer(stream)
     writer.writerow(
@@ -106,7 +109,12 @@ def bridges(path=MAP_DATA / "ann-arbor-bridges-2025.json"):
             "length_m",
         )
     )
-    for record in inventory["records"]:
+    records = inventory["records"]
+    # Append the originals so the example contains both exact duplicates
+    # and repeats that match only after normalization.
+    edited = [r | example["edits"].get(r["id"], {}) for r in records]
+    repeats = [r for r in records if r["id"] in example["repeat"]]
+    for record in edited + repeats:
         writer.writerow(
             (
                 record["id"],
@@ -114,12 +122,14 @@ def bridges(path=MAP_DATA / "ann-arbor-bridges-2025.json"):
                 *record["at"],
                 record["facility"],
                 record["crosses"],
-                record["lengthM"],
+                str(record["lengthM"]).removesuffix(".0"),
             )
         )
     return {
         "dataset_id": "ann-arbor-fhwa-nbi-2025",
         "format": "csv",
+        "clean_csv": True,
+        "description": example["description"],
         "purpose": "observation",
         "content": stream.getvalue(),
         "source_crs": "OGC:CRS84",

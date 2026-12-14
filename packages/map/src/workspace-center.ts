@@ -15,6 +15,7 @@ export function listenForWorkspaceCenter(
       !Array.isArray(event.data.center)
     )
       return;
+    // Messages follow GeoJSON order. The receiving map callback takes latitude first.
     const [lon, lat] = event.data.center;
     if (
       event.data.center.length !== 2 ||

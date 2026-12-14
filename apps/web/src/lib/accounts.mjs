@@ -132,6 +132,7 @@ async function prepare() {
         .run(username, await hashPassword(password));
     } else if (!(await passwordMatchesHash(password, existing.password_hash))) {
       const passwordHash = await hashPassword(password);
+      // Rotate the configured password and revoke existing sessions in one transaction.
       database.exec("BEGIN IMMEDIATE");
       try {
         database
@@ -195,6 +196,7 @@ export async function verifyAccount(username, password) {
   return matches && row ? row.username : null;
 }
 
+// Only the browser holds the bearer token. SQLite stores a keyed digest.
 function sessionFingerprint(token) {
   const secret = process.env.SHERPAI_GATE_SECRET;
   return secret && typeof token === "string" && SESSION_TOKEN.test(token)

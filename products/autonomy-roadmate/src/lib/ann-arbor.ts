@@ -14,6 +14,7 @@ export const exampleTrip = {
   to: { label: "Michigan Stadium, Ann Arbor", point: data.to as LatLng },
 };
 export function annArborRoutes() {
+  // Keep candidate features tied to the trip even when the lab changes its trial seed.
   const seed = JSON.stringify([data.from, data.to]);
   const candidates = data.routes.map((route) =>
     buildCandidate(route.id, route.coords as LatLng[], route.distanceM, route.durationS, seed),

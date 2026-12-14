@@ -25,6 +25,7 @@ export class FixedClock {
   }
 
   advance(seconds: number, rate: number, tick: (step: number) => void) {
+    // Cap wall-clock gaps before applying playback speed so returning to a tab cannot replay a long pause.
     this.remainder += Math.max(0, Math.min(0.12, seconds)) * rate;
     while (this.remainder + 1e-9 >= stepSeconds) {
       tick(stepSeconds);

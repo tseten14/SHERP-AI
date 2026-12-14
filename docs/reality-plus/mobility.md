@@ -59,7 +59,7 @@ The drone's 0.15 m offset is its collision half-height. The wheel differences te
 Run the two Playwright suites from `apps/web`. The new suite attaches JSON calibration measurements and per-way survey results to the Playwright report.
 
 ```sh
-npx playwright test tests/reality-plus-mobility.spec.ts tests/realworld-motion.spec.ts
+npx playwright test tests/driving/reality-plus-mobility.spec.ts tests/driving/realworld-motion.spec.ts
 ```
 
 Fifteen deterministic tests passed, including the existing 10 km drone flight, building sweep, routing and ambient braking regressions. Browser rendering and interaction checks are reported separately by the project QA suite.

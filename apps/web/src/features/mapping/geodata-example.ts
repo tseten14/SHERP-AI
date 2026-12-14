@@ -1,29 +1,50 @@
 import inventory from "../../../map-data/ann-arbor-bridges-2025.json";
+import example from "../../../map-data/bridge-cleanup-example.json";
+import { csvText } from "./download";
 import type { SourcePreview } from "./geodata-preview";
 
-// Use the same historical records and CSV contract as scripts/sample_ingestion.py.
-function field(value: string | number) {
-  const text = String(value);
-  return /[",\n\r]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
-}
-
+// Keep the reference inventory intact for the map. The CSV contains both
+// exact repeats and rows that match only after cleaning, as in sample_ingestion.py.
 export const crossings = inventory.records;
+const edits: Record<
+  string,
+  Partial<(typeof crossings)[number]>
+> = example.edits;
+const rows = [
+  ...crossings.map((record) => ({ ...record, ...edits[record.id] })),
+  ...crossings.filter(({ id }) => example.repeat.includes(id)),
+];
+export const exampleRowCount = rows.length;
 export const exampleSource: SourcePreview = {
-  name: "ann-arbor-fhwa-nbi-2025.csv",
+  name: "ann-arbor-fhwa-nbi-2025-raw.csv",
   format: "csv",
   crs: "OGC:CRS84",
-  text: [
-    "id,feature_type,longitude,latitude,facility,crosses,length_m",
-    ...crossings.map(({ id, kind, at, facility, crosses, lengthM }) =>
-      [id, kind, ...at, facility, crosses, lengthM].map(field).join(","),
-    ),
-    "",
-  ].join("\r\n"),
+  text: csvText([
+    [
+      "id",
+      "feature_type",
+      "longitude",
+      "latitude",
+      "facility",
+      "crosses",
+      "length_m",
+    ],
+    ...rows.map(({ id, kind, at, facility, crosses, lengthM }) => [
+      id,
+      kind,
+      ...at,
+      facility,
+      crosses,
+      lengthM,
+    ]),
+  ]),
 };
 
 export const exampleRequest = {
   dataset_id: "ann-arbor-fhwa-nbi-2025",
   format: exampleSource.format,
+  clean_csv: true,
+  description: example.description,
   purpose: "observation",
   content: exampleSource.text,
   source_crs: exampleSource.crs,

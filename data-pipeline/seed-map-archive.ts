@@ -55,6 +55,7 @@ export async function seedMapArchive(
       ),
     );
     await sql.begin(async (tx) => {
+      // Concurrent first launches must agree on a single seed before inspecting the catalog.
       await tx`SELECT pg_advisory_xact_lock(hashtext('sherp-map-archive-seed'))`;
       if ((await tx`SELECT 1 FROM public.map_catalog WHERE id = 1`).length)
         return;

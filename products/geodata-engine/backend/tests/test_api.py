@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from geodata_engine import spark
 from geodata_engine.api import MAX_BODY, create_app
 from geodata_engine.store import PostgisStore
-from sample_ingestion import bridges, roads
+from sample_ingestion import MAP_DATA, bridges, roads
 
 PREFIX = "/api/geodata/v1"
 HEADERS = {
@@ -453,6 +453,7 @@ def test_observation_review(client):
     assert (
         report["status"] == "failed" and client.post(url, json=body).status_code == 409
     )
+    assert client.post(url.replace("/confirm", "/export"), json=body).status_code == 409
     before = client.get(PREFIX + "/observations").json()["total"]
     report, url, body = review(
         client,
@@ -517,10 +518,42 @@ def test_change_counts_and_direction(client):
     )
 
 
-def test_bundled_sources_match_published_records(client):
-    import csv
-    import io
+def test_bridge_cleanup_export_is_complete_private_and_does_not_publish(client):
+    before = client.get(PREFIX + "/observations").json()["total"]
+    result, url, body = review(client, bridges())
+    assert result["status"] == "ready"
+    assert len(result["preview"]) == 25
+    report = result["quality"]
+    assert report["input_count"] == 96
+    assert report["valid_count"] == 91
+    assert report["duplicate_count"] == report["repaired_count"] == 5
+    assert report["error_count"] == report["rejected_count"] == 0
+    assert report["metrics"]["categories"] == {
+        "valid": 86,
+        "csv_normalized": 5,
+        "duplicate_feature": 5,
+    }
+    export = url.replace("/confirm", "/export")
+    assert (
+        client.post(export, json=body, headers={"X-Sherpai-Actor": "other"}).status_code
+        == 404
+    )
+    assert client.post(export, json={"fingerprint": "other"}).status_code == 409
+    rows = client.post(export, json=body).json()["features"]
+    assert len(rows) == len({row["id"] for row in rows}) == 91
+    assert rows[:25] == result["preview"]
+    assert client.get(PREFIX + "/observations").json()["total"] == before
+    saved = client.post(url, json=body).json()
+    assert saved["quality"]["repaired_count"] == 5
+    stored = client.get(PREFIX + "/observations/" + saved["observation_id"]).json()[
+        "features"
+    ]
+    assert sorted(rows, key=lambda row: row["id"]) == sorted(
+        stored, key=lambda row: row["id"]
+    )
 
+
+def test_bundled_sources_match_published_records(client):
     from shapely import total_bounds
     from shapely.geometry import shape
 
@@ -539,19 +572,21 @@ def test_bundled_sources_match_published_records(client):
             data = client.get(
                 PREFIX + f"/observations/{saved['observation_id']}"
             ).json()
-            expected = {}
-            for row in csv.DictReader(io.StringIO(payload["content"])):
-                fid = row.pop("id")
-                expected[fid] = (
+            inventory = json.loads(
+                (MAP_DATA / "ann-arbor-bridges-2025.json").read_text()
+            )
+            expected = {
+                r["id"]: (
+                    {"type": "Point", "coordinates": r["at"]},
                     {
-                        "type": "Point",
-                        "coordinates": [
-                            float(row.pop("longitude")),
-                            float(row.pop("latitude")),
-                        ],
+                        "feature_type": r["kind"],
+                        "facility": r["facility"],
+                        "crosses": r["crosses"],
+                        "length_m": str(r["lengthM"]).removesuffix(".0"),
                     },
-                    row,
                 )
+                for r in inventory["records"]
+            }
         assert data["coverage"] == pytest.approx(
             total_bounds([shape(g) for g, _ in expected.values()])
         )

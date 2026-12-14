@@ -46,6 +46,7 @@ const env = {
 
 async function start() {
   await mkdir(socket, { recursive: true, mode: 0o700 });
+  // Local trust authentication relies on a private socket directory and disabled TCP.
   await chmod(local, 0o700);
   await chmod(socket, 0o700);
   if (!existsSync(join(cluster, "PG_VERSION"))) {

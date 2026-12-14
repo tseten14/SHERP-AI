@@ -1,6 +1,6 @@
 # How it works
 
-This project builds a **complete building footprint layer for Ann Arbor, Michigan** from high-resolution satellite imagery and human review.
+The project combines satellite scans and human review to map buildings. The study grid covers Ann Arbor, Michigan. Scanning a grid cell records coverage but does not guarantee that every building was detected.
 
 ## 1. Scan
 
@@ -13,7 +13,7 @@ This project builds a **complete building footprint layer for Ann Arbor, Michiga
 
 - Pending outlines appear in the **Review** tab and on the map when unconfirmed layers are on.
 - Accept (**Y**), reject (**N**), skip (**Space**), undo (**U**), accept all (**A**). Touch devices get on-map buttons.
-- Hand-painted buildings use a separate **Manually added structures for approval** layer (yellow styling).
+- Paint now saves a confirmed roof. Paint later creates pending roofs for review after processing the queued pins.
 - **Edit footprints**: merge duplicates (Shift+click), **split** with a cutting line, circle erase, or delete.
 
 ## 3. Quality layers
@@ -39,6 +39,6 @@ The right-hand **Agent** panel accepts natural-language requests to query stats,
 | --- | --- |
 | Browser (5181) | Map, tools, review, exports |
 | Review API (8011) | Database, jobs, GIS exports, agent |
-| SAM 3 worker (8012) | GPU/MPS inference only — no direct DB access |
+| SAM 3 worker (8012) | CPU, MPS or CUDA inference without database access |
 
 For technical detail see [ARCHITECTURE.md](ARCHITECTURE.md).

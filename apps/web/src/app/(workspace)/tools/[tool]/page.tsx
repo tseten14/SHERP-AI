@@ -22,6 +22,7 @@ export async function generateMetadata(props: Props) {
 }
 
 export default async function ToolPage(props: Props) {
+  // Validate direct URLs here. WorkspaceShell owns the iframe across route changes.
   await findTool(props);
   return null;
 }

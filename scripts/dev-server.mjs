@@ -384,6 +384,7 @@ async function handleRequest(req, res) {
   if (pathname !== req.url.split("?")[0]) {
     return sendError(res, 400, "Invalid request path.");
   }
+  // Mounted tools bypass the Next.js proxy, so check the same session before dispatch.
   if (pathname.startsWith("/local-tools/")) {
     if (!(await signedIn(req))) return denyGate(req, res);
     // Roadmate serves TanStack server functions from the same full-stack Vite

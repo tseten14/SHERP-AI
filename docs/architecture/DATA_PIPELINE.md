@@ -1,6 +1,6 @@
 # Data pipeline
 
-Two pipelines share the `data-pipeline/` directory. They do not call each other.
+The [inventory pipeline](../../data-pipeline/README.md) builds city releases and offline assets. A [separate property importer](../../data-pipeline/real-estate/ingest.py) stages public records and licensed feeds. For user uploads, see the [Data Ingestion Pipeline](GEODATA_MAPDIFF.md).
 
 ## Inventory
 

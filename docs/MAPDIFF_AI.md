@@ -1,12 +1,18 @@
 # MapDiff AI
 
-MapDiff compares an existing HD-map snapshot with a georeferenced vector observation. It classifies crosswalk polygons and lane-boundary lines as unchanged, added, removed, or modified. Each proposed change is staged in GeoData for human review. Model confidence is an uncalibrated score for the candidate class.
+MapDiff compares a map version with an aligned survey. It classifies crosswalk polygons and lane-boundary lines as unchanged, added, removed or modified. A mapping operator reviews each proposed change before publication. Model confidence is an uncalibrated score for the candidate class.
 
 ## Try the model
 
-Open **Mapping → MapDiff AI**. **Model lab** runs the original and fine-tuned networks in the browser on 114 generated sample inputs. The [training notebook](../products/mapdiff-ai/MapDiff_AI.ipynb) encodes each geometry with the Python service’s vectorizer. The browser calculates the four class scores from the actual weights as you change the sample.
+Open **Workspaces → Mapping → MapDiff AI** at `/tools/mapdiff-ai`. **Model lab** runs the original and fine-tuned networks in the browser on 114 generated sample inputs. The [training notebook](../products/mapdiff-ai/MapDiff_AI.ipynb) encodes each geometry with the Python service’s vectorizer. The browser calculates the four class scores from the actual weights as you change the sample.
 
-**Training & results** shows loss by epoch, held-out scores, a confusion matrix and a downloadable report from the same experiment. See the [evaluation](MODEL_EVALUATION.md) for test construction and limitations. Both views work without a connected database. **Compare maps** connects to the private API and preserves the human publication step. If the operator has configured a different service model, the comparison page identifies it.
+**Training & results** shows loss by epoch, held-out scores, a confusion matrix and a downloadable report from the same experiment. See the [evaluation](MODEL_EVALUATION.md) for test construction and limitations. Both views use the bundled release and work without a connected database.
+
+## Compare your own survey
+
+1. In the [Data Ingestion Pipeline](GEODATA_GUIDE.md), publish a map and save a separate observation of the same area. Use `crosswalk` polygons or `lane_boundary` lines. The bridge example demonstrates cleanup and has no supported road markings.
+2. In **Compare maps**, select the map and observation. Check the version and active service model, which can differ from the bundled lab model. Run the comparison as a mapping operator.
+3. Inspect each proposal against the original geometry and survey. Accepting one publishes a new version. Run the comparison again against that version before accepting another change from the same batch.
 
 ## Inference path
 
@@ -15,18 +21,20 @@ Open **Mapping → MapDiff AI**. **Model lab** runs the original and fine-tuned 
 3. A PyTorch classifier scores pair presence, geometric size, overlap, and displacement. Added and modified proposals use the observation geometry. Removal proposals retain the original geometry for review. Modified proposals also carry centroid shift, shape distance, overlap, and before geometry.
 4. MapDiff submits the complete proposal batch to GeoData. The proposal ID is stable for a map version, observation, model, feature, and change type. GeoData owns approval, stale-version detection, and canonical version creation.
 
-Declare the area actually covered by each vector source. Additions must fall inside the existing map footprint. A removal requires a feature type declared complete for the observation, a registration error between 0 and 2 meters, and a source footprint covering the whole feature with an inward uncertainty margin. Large registration uncertainty and disjoint extents cause the request to fail. MapDiff skips unsupported feature types.
+Declare the area actually covered by each vector source. The [prediction rules](../products/mapdiff-ai/mapdiff_ai/predict.py) skip unsupported types and changed candidates scoring below 0.5. Additions need a new ID and must fall inside the existing map footprint. A removal needs a feature type declared complete for the observation, a registration error between 0 and 2 meters and full coverage of the feature after shrinking the survey boundary by the larger of 0.1 m and the registration error. A modification must exceed the reported registration error. Large registration uncertainty and disjoint extents cause the request to fail.
 
 MapDiff uses aligned vector observations as its input. Sensor metadata and references support provenance. Field estimates of pose, registration uncertainty, and visible coverage must come from an upstream observation process. The service cannot infer absences from camera frames, LiDAR returns, or uncaptured map areas.
 
 ## Local service
 
-Install dependencies as described in the [setup guide](DEPLOYMENT_GUIDE.md). A reviewed [noncommercial research checkpoint](../products/mapdiff-ai/release/README.md) ships with the service. The [training guide](ML_TRAINING_GUIDE.md) explains how to replace it. Start GeoData, then run the following from the repository root with the same `SHERPAI_MAPPING_TOKEN` configured in both processes.
+Use the [integrated launcher](DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) to start both services with the web app. A reviewed [noncommercial research checkpoint](../products/mapdiff-ai/release/README.md) ships with the service. See the [training guide](ML_TRAINING_GUIDE.md) to try another checkpoint and the [architecture](architecture/GEODATA_MAPDIFF.md) for source files.
+
+For a separate service, install both sets of dependencies in the shared environment from the setup guide. Start [standalone GeoData](GEODATA_ENGINE.md#standalone-geodata-service), then run the following from the repository root with the same `SHERPAI_MAPPING_TOKEN` configured in both processes.
 
 ```bash
-cd products/mapdiff-ai
-PYTHONPATH=../../packages/mapping-contracts/python:. \
-  python -m uvicorn mapdiff_ai.api:app --host 127.0.0.1 --port 8768
+PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai \
+  products/geodata-engine/.venv/bin/python -m uvicorn mapdiff_ai.api:app \
+  --host 127.0.0.1 --port 8768
 ```
 
 | Setting | Default or behavior |

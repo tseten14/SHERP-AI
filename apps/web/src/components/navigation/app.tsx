@@ -1,16 +1,21 @@
 "use client";
 import "maplibre-gl/dist/maplibre-gl.css";
-import "@/app/map/map.css";
+import "@/app/(workspace)/map/map.css";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import { type Map as CityMap } from "maplibre-gl";
 import { featureCollection, lineString, point } from "@turf/turf";
 import { controls, empty, update } from "./map-layers";
-import { usePublishWorkspaceGeography, useWorkspacePath } from "@/components/workspace/context";
+import {
+  usePublishWorkspaceGeography,
+  useWorkspacePath,
+} from "@/components/workspace/context";
 import { ViewBookmark } from "./view-bookmark";
 import { SurveyPanel } from "./survey-panel";
 import { maxSurveyPoints, type SurveyMode } from "./survey";
-import { applyBasemap, cityStyle, outsideLocalBuildings } from "./style";
+import { outsideLocalBuildings } from "./style";
+import { applyBasemap, exploreStyle, setRelief } from "./explore-style";
+import { MapIcon, exploreBadges } from "./explore-icons";
 import type { VehicleLayer } from "./car";
 
 import { places, sample, type Place, type Journey, type Coord } from "./routes";
@@ -19,8 +24,6 @@ import { chaseCamera, chaseFrame, turnDirection } from "./chase-camera";
 import { turnGuide } from "./turn-guidance";
 import { streetCamera } from "./street-camera";
 import {
-  cityCircleLowLayerIds,
-  cityDetailSymbolLayerIds,
   cityHitLayers,
   cityIcons,
   cityLayerIds,
@@ -50,6 +53,7 @@ import { CVVerification } from "./cv-verification";
 import { DetectionHUD, TripSummary } from "./detection-hud";
 import { RouteInset } from "./route-inset";
 import { Search } from "./search";
+import { Directions, type DirectionsHandle } from "./directions/panel";
 import { actors, initialLayers } from "./actors";
 import { PerceptionPanel } from "./perception-panel";
 type Mode = "Explore" | "Drive" | "Autonomous";
@@ -76,7 +80,9 @@ export default function NavigationApp() {
   const activePath = useWorkspacePath();
   const setGeography = usePublishWorkspaceGeography();
   const active = activePath === "/map";
+  const [mode, setMode] = useState<Mode>("Explore");
   const [surveyMode, setSurveyMode] = useState<SurveyMode>("Inspect");
+  const directions = useRef<DirectionsHandle>(null);
   const [vertices, setVertices] = useState<Coord[]>([]);
   const [coordinate, setCoordinate] = useState<Coord | null>(null);
   const [buildingOpacity, setBuildingOpacity] = useState(100);
@@ -92,8 +98,10 @@ export default function NavigationApp() {
       return [...current, at];
     });
   }
-  const measure = useEffectEvent((at: Coord) => {
+  const handleMapTool = useEffectEvent((event: maplibregl.MapMouseEvent) => {
     if (mode !== "Explore") return false;
+    if (surveyMode === "Inspect" && directions.current?.click(event)) return true;
+    const at: Coord = [event.lngLat.lng, event.lngLat.lat];
     setCoordinate(at);
     if (surveyMode === "Inspect") return false;
     addVertex(at);
@@ -106,7 +114,6 @@ export default function NavigationApp() {
     car = useRef<VehicleLayer | null>(null);
   const [loadedStyle, setLoadedStyle] = useState<{ map: CityMap } | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
-    [mode, setMode] = useState<Mode>("Explore"),
     [style, setStyle] = useState("Streets"),
     [three, setThree] = useState(false),
     [panel, setPanel] = useState(true);
@@ -156,7 +163,24 @@ export default function NavigationApp() {
     stops: number;
   } | null>(null);
   const sensor = useCitySensor(ready, active && vehicleActive);
-  useCityModels(three ? ready : null, visibleCity);
+  const models = three && !terrain;
+  useCityModels(
+    models ? ready : null,
+    visibleCity,
+    style === "Dark",
+    visibleCity.buildings && buildingOpacity === 100,
+  );
+  useEffect(() => {
+    if (ready)
+      setRelief(
+        ready,
+        style,
+        three,
+        visibleCity.buildings ? buildingOpacity / 100 : 0,
+        visibleCity.greenery,
+        models,
+      );
+  }, [ready, style, three, visibleCity, buildingOpacity, models]);
   useEffect(() => {
     update(
       ready,
@@ -196,124 +220,64 @@ export default function NavigationApp() {
 
   useEffect(() => {
     if (!ready) return;
-    const circleLow = (id: string) =>
-      (cityCircleLowLayerIds as readonly string[]).includes(id);
-    const pointMarker = (id: string) =>
-      id === "city-cv-review" ||
-      id.endsWith("-low") ||
-      id.endsWith("-symbol") ||
-      [
-        "city-trees",
-        "city-traffic",
-        "city-places",
-        "city-transit",
-        "city-furniture",
-      ].includes(id);
-    if (ready.getLayer("city-cv-review"))
+    const photo = style === "Satellite";
+    const show = (layer: string, enabled: boolean) => {
       ready.setLayoutProperty(
-        "city-cv-review",
+        layer,
         "visibility",
-        visibleCity.cv && three ? "visible" : "none",
+        enabled ? "visible" : "none",
       );
-    const hideFlatGroundIn3d = three && !driving;
-    for (const group of groups)
-      for (const layer of cityLayerIds[group]) {
-        const hideLowIn3d =
-          circleLow(layer) ||
-          layer === "city-trees-low" ||
-          layer.endsWith("-low");
-        const flatGroundLayer =
-          layer === "city-land" ||
-          layer === "city-wood" ||
-          layer === "city-parking";
-        const showGeometry = three
-          ? hideLowIn3d
-            ? false
-            : hideFlatGroundIn3d && flatGroundLayer
-              ? false
-              : group !== "buildings" ||
-                (!driving && layer !== "city-building-footprints")
-          : !pointMarker(layer) && layer !== "city-buildings";
-        if (ready.getLayer(layer))
-          ready.setLayoutProperty(
-            layer,
-            "visibility",
-            visibleCity[group] && showGeometry ? "visible" : "none",
+    };
+    // Keep the same inventory on both sides of the pitch transition. Generalized
+    // count markers and street fixtures otherwise obscure whole blocks at city scale.
+    for (const group of groups) {
+      for (const id of cityLayerIds[group]) {
+        const detail =
+          id.endsWith("-symbol") ||
+          ["city-furniture", "city-traffic", "city-transit"].includes(id);
+        const enabled =
+          id === "city-buildings"
+            ? three && !driving
+            : id === "city-building-footprints"
+              ? !three && !photo
+              : id === "city-trees" ||
+                  id === "city-places" ||
+                  id.endsWith("-low")
+                ? false
+                : detail
+                  ? three
+                  : true;
+        show(id, visibleCity[group] && enabled);
+        if (detail)
+          ready.setLayerZoomRange(
+            id,
+            id === "city-addresses-symbol" ? 19.5 : 18.6,
+            24,
           );
       }
-    ready.setFilter("buildings", driving ? null : outsideLocalBuildings);
-    // Explore 3D uses the local inventory only; OSM extrusions overlap at the city bbox edge.
-    const showGlobalBuildings = visibleCity.buildings && three && driving;
-    ready.setLayoutProperty(
-      "buildings",
-      "visibility",
-      showGlobalBuildings ? "visible" : "none",
-    );
-    const extrusionOpacity = three || driving ? 1 : buildingOpacity / 100;
-    ready.setPaintProperty(
-      "buildings",
-      "fill-extrusion-opacity",
-      extrusionOpacity,
-    );
-    if (ready.getLayer("building-footprints")) {
-      ready.setFilter(
-        "building-footprints",
-        three ? outsideLocalBuildings : null,
-      );
-      ready.setLayoutProperty(
-        "building-footprints",
-        "visibility",
-        !three && visibleCity.buildings ? "visible" : "none",
-      );
     }
-    ready.setPaintProperty(
-      "building-footprints",
-      "fill-opacity",
-      buildingOpacity / 100,
-    );
-    ready.setPaintProperty(
-      "city-building-footprints",
-      "fill-opacity",
-      buildingOpacity / 100,
-    );
-    ready.setPaintProperty(
-      "city-buildings",
-      "fill-extrusion-opacity",
-      extrusionOpacity,
-    );
-    ready.setPaintProperty(
-      "buildings",
-      "fill-extrusion-vertical-gradient",
-      false,
-    );
-    ready.setPaintProperty(
-      "city-buildings",
-      "fill-extrusion-vertical-gradient",
-      false,
-    );
-  }, [ready, visibleCity, three, driving, buildingOpacity]);
+    show("campus-names", visibleCity.buildings);
+    show("wings", visibleCity.buildings && three);
+    show("wing-footprints", visibleCity.buildings && !three && !photo);
+    show("city-cv-review", visibleCity.cv && three);
+    ready.setFilter("buildings", driving ? null : outsideLocalBuildings);
+    show("buildings", visibleCity.buildings && three);
+    show("building-footprints", visibleCity.buildings && !three && !photo);
+  }, [ready, visibleCity, three, driving, style]);
   useEffect(() => {
     if (!ready) return;
-    const symbolMinZoom = (id: string) => {
-      if (!three) {
-        if (id === "city-cv-review") return 15;
-        if (id === "city-trees") return 17;
-        if (id.endsWith("-symbol"))
-          return id === "city-addresses-symbol" ? 18 : 16;
-        return 17;
-      }
-      if (id === "city-cv-review") return 15;
-      if (id === "city-trees") return 13;
-      if (id.endsWith("-symbol"))
-        return id === "city-addresses-symbol" ? 17 : 15;
-      return 13;
-    };
-    for (const id of cityDetailSymbolLayerIds) {
-      if (!ready.getLayer(id)) continue;
-      const max = id === "city-trees" && !three ? 18.15 : 24;
-      ready.setLayerZoomRange(id, symbolMinZoom(id), max);
+    const opacity = buildingOpacity / 100;
+    for (const id of ["buildings", "city-buildings", "wings"]) {
+      ready.setPaintProperty(id, "fill-extrusion-opacity", opacity);
+      ready.setPaintProperty(id, "fill-extrusion-vertical-gradient", true);
     }
-  }, [ready, three]);
+    for (const id of [
+      "building-footprints",
+      "city-building-footprints",
+      "wing-footprints",
+    ])
+      ready.setPaintProperty(id, "fill-opacity", opacity);
+  }, [ready, buildingOpacity]);
   useEffect(() => {
     if (!ready) return;
     if (!terrain || mode !== "Explore") {
@@ -368,19 +332,43 @@ export default function NavigationApp() {
     [camera, setCamera] = useState("Chase"),
     [pitch, setPitch] = useState<number>(chaseCamera.pitch),
     [zoom, setZoom] = useState<number>(chaseCamera.zoom);
-  const selected = useRef<Coord | null>(null);
+  const zoomLift = useRef<{ zoom: number; lift: number } | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [pin, setPin] = useState<Place | null>(null);
+  useEffect(() => {
+    if (!ready || !pin || surveyMode !== "Inspect") return;
+    const element = document.createElement("div");
+    element.className = "explore-pin";
+    element.title = pin.name;
+    const marker = new maplibregl.Marker({ element, anchor: "bottom" })
+      .setLngLat(pin.at)
+      .addTo(ready);
+    return () => {
+      marker.remove();
+    };
+  }, [ready, pin, surveyMode]);
   const [inspect, setInspect] = useState(""),
     [hover, setHover] = useState("");
 
   function choose(p: Place) {
-    selected.current = p.at;
+    if (directions.current?.pick(p)) return;
+    if (surveyMode === "Inspect") setToolsOpen(false);
+    setPin(p);
     setCoordinate(p.at);
-    map.current?.flyTo({ center: p.at, zoom: 16, duration: 650 });
+    setObject(null);
+    setInspect(p.name);
+    update(map.current, "selected", empty);
+    map.current?.flyTo({
+      center: p.at,
+      zoom: three ? 17.5 : 17,
+      duration: 700,
+    });
   }
   const canInspect = useEffectEvent(() => mode === "Explore");
-  const click = useEffectEvent((at: Coord, name: string) => {
-    selected.current = at;
+  const click = useEffectEvent((name: string) => {
+    setPin(null);
     setInspect(name);
+    if (name) setPanel(true);
   });
   useEffect(() => {
     if (!host.current) return;
@@ -390,7 +378,8 @@ export default function NavigationApp() {
       m = new maplibregl.Map({
         container: host.current,
         attributionControl: { compact: true },
-        style: cityStyle(),
+        style: exploreStyle(),
+        canvasContextAttributes: { antialias: true },
         center: places[0].at,
         zoom: 16,
         pitch: 0,
@@ -431,6 +420,16 @@ export default function NavigationApp() {
         "bottom-right",
       );
     m.on("moveend", () => publishView(m));
+    m.on("pitch", () => {
+      const pitch = m.getPitch();
+      m.getContainer().style.setProperty(
+        "--distance-haze",
+        String(Math.min(1, Math.max(0, (pitch - 35) / 32))),
+      );
+    });
+    m.on("pitchend", () => {
+      if (canInspect()) setThree(m.getPitch() > 0);
+    });
     m.on("error", (event) => {
       console.warn(
         "Map resource",
@@ -446,9 +445,11 @@ export default function NavigationApp() {
       setLoadedStyle(null);
       setMessage("Restoring the map renderer…");
     });
+    // Reloads discard custom images and layers. Reinstall them before publishing the style.
     m.on("style.load", () => {
       controls(m);
       cityIcons(m);
+      exploreBadges(m);
       publishView(m);
       setLoadedStyle({ map: m });
       setMessage("");
@@ -456,7 +457,13 @@ export default function NavigationApp() {
     function info(x: number, y: number, select = false) {
       if (!m.getLayer("roads")) return "";
       const f = m.queryRenderedFeatures([x, y], {
-        layers: ["buildings", "building-footprints", "names", "roads"],
+        layers: [
+          "landmarks",
+          "buildings",
+          "building-footprints",
+          "names",
+          "roads",
+        ],
       })[0];
       if (select)
         update(
@@ -481,20 +488,27 @@ export default function NavigationApp() {
         .join(" · ");
     }
     m.on("click", (e) => {
-      if (measure([e.lngLat.lng, e.lngLat.lat])) return;
+      // A pin or survey vertex consumes the click before the feature inspector runs.
+      if (handleMapTool(e)) return;
       const layers = cityHitLayers.filter((id) => m.getLayer(id));
-      const hit = layers.length
-        ? m.queryRenderedFeatures(e.point, { layers })[0]
-        : null;
+      const hits = m.queryRenderedFeatures(e.point, { layers });
+      const hit = hits.find((f) => f.properties.name) ?? hits[0];
+      const result = info(e.point.x, e.point.y, canInspect() && !hit);
+      if (hit)
+        update(
+          m,
+          "selected",
+          featureCollection([
+            { type: "Feature", geometry: hit.geometry, properties: {} },
+          ]),
+        );
+      if (hit) setPanel(true);
       setObject(
         hit?.properties?.id && hit.properties.source !== "aggregate"
           ? (hit.properties as CityProperties)
           : null,
       );
-      click(
-        [e.lngLat.lng, e.lngLat.lat],
-        hit?.properties?.name || info(e.point.x, e.point.y, canInspect()),
-      );
+      click(hit?.properties?.name || result);
     });
     let lastHover = 0;
     m.on("mousemove", (e) => {
@@ -522,7 +536,7 @@ export default function NavigationApp() {
     const m = loadedStyle?.map;
     if (!m || m !== map.current || !m.getLayer("paper")) return;
     applyBasemap(m, style);
-  }, [style, three, loadedStyle]);
+  }, [style, loadedStyle]);
   useEffect(() => {
     const m = loadedStyle?.map;
     if (!m || m !== map.current) return;
@@ -850,7 +864,6 @@ export default function NavigationApp() {
       duration: 550,
     });
   }
-  const primary = "Explore";
 
   function resetDrive() {
     completedStops.current.clear();
@@ -895,60 +908,120 @@ export default function NavigationApp() {
   }
   return (
     <section className="nav-app" ref={shell}>
-      <header className="nav-bar">
-        <h1>Map</h1>
-        <nav aria-label="Map modes">
-          {(["Explore"] as const).map((x) => (
-            <button
-              key={x}
-              aria-pressed={primary === x}
-              onClick={() => {
-                setPanel(true);
-              }}
-            >
-              {x}
-            </button>
-          ))}
-        </nav>
-        {mode === "Explore" && <ViewBookmark map={ready} onPitch={setThree} />}
-        <button
-          onClick={() => setPanel(!panel)}
-          aria-controls="map-inspector"
-          aria-expanded={panel}
-        >
-          {panel ? "Hide panel" : "Show panel"}
-        </button>
-      </header>
       <div className="nav-body">
         <div
           className="nav-map"
+          data-basemap={style}
           ref={host}
           aria-label="Interactive map of Ann Arbor"
         />
 
+        {!panel && (
+          <button
+            className="explore-show"
+            aria-controls="map-inspector"
+            aria-expanded={false}
+            aria-label="Show panel"
+            title="Show panel"
+            onClick={() => setPanel(true)}
+          >
+            <MapIcon name="search" />
+          </button>
+        )}
         <aside
           id="map-inspector"
           aria-labelledby="map-inspector-title"
           className="nav-panel"
+          data-tools={toolsOpen}
           style={panel ? undefined : { display: "none" }}
         >
-          <h2 id="map-inspector-title">
-            {mode === "Explore" ? "Ann Arbor" : driving ? "On route" : mode}
-          </h2>
+          <div className="explore-heading">
+            <h2 id="map-inspector-title">
+              {mode === "Explore" ? "Ann Arbor" : driving ? "On route" : mode}
+            </h2>
+            <nav aria-label="Map modes">
+              <button
+                type="button"
+                aria-label="Explore"
+                title="Explore Ann Arbor"
+                onClick={() =>
+                  shell.current
+                    ?.querySelector<HTMLInputElement>(".nav-search input")
+                    ?.focus()
+                }
+              >
+                <MapIcon name="explore" />
+              </button>
+              <button
+                type="button"
+                aria-label="Hide panel"
+                title="Hide panel"
+                aria-expanded={panel}
+                aria-controls="map-inspector"
+                onClick={() => {
+                  directions.current?.cancelPick();
+                  setPanel(false);
+                }}
+              >
+                <MapIcon name="panel" />
+              </button>
+            </nav>
+          </div>
           {mode === "Explore" && (
-            <Search label="Find a place" onPick={choose} />
+            <Search map={ready} label="Find a place" onPick={choose} />
           )}
+          {object && (
+            <CityObjectDetails
+              object={object}
+              close={() => {
+                setObject(null);
+                setInspect("");
+                update(ready, "selected", empty);
+              }}
+            />
+          )}
+          <button
+            className="explore-tools-toggle"
+            aria-expanded={toolsOpen}
+            onClick={() => {
+              directions.current?.cancelPick();
+              setToolsOpen((open) => !open);
+            }}
+          >
+            {toolsOpen ? "Hide map tools" : "Map tools"}
+            <MapIcon name="layers" />
+          </button>
           {mode === "Explore" && (
-            <details>
-              <summary>Campus shortcuts</summary>
+            <details className="campus-shortcuts">
+              <summary>
+                <MapIcon name="campus" />
+                Campus shortcuts
+              </summary>
               <div className="nav-shortcuts">
                 {places.map((p) => (
-                  <button key={p.name} onClick={() => choose(p)}>
+                  <button
+                    key={p.name}
+                    onClick={(e) => {
+                      choose(p);
+                      const menu = e.currentTarget.closest("details");
+                      if (menu) menu.open = false;
+                    }}
+                  >
                     {p.name}
                   </button>
                 ))}
               </div>
             </details>
+          )}
+          {mode === "Explore" && (
+            <Directions
+              ref={directions}
+              style={loadedStyle}
+              active={active}
+              measuring={surveyMode !== "Inspect"}
+              pin={pin}
+              onPickMode={() => setSurveyMode("Inspect")}
+            />
           )}
           {(mode === "Drive" || mode === "Autonomous") && route && (
             <>
@@ -1109,7 +1182,10 @@ export default function NavigationApp() {
                 coordinate={coordinate}
                 vertices={vertices}
                 mode={surveyMode}
-                changeMode={setSurveyMode}
+                changeMode={(next) => {
+                  directions.current?.cancelPick();
+                  setSurveyMode(next);
+                }}
                 add={addVertex}
                 undo={() => setVertices((v) => v.slice(0, -1))}
                 clear={() => setVertices([])}
@@ -1124,13 +1200,27 @@ export default function NavigationApp() {
               />
             </>
           )}
-          {object && (
-            <CityObjectDetails object={object} close={() => setObject(null)} />
-          )}
           {mode === "Explore" && (
-            <output>
-              {inspect || hover || "Select a map object to inspect it."}
-            </output>
+            <>
+              <ViewBookmark map={ready} onPitch={setThree} />
+              {!object && (inspect || hover) && (
+                <output className="explore-selection">
+                  {inspect || hover}
+                  {inspect && (
+                    <button
+                      aria-label="Clear selection"
+                      onClick={() => {
+                        setInspect("");
+                        setPin(null);
+                        update(ready, "selected", empty);
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
+                </output>
+              )}
+            </>
           )}
         </aside>
         {vehicleActive && panel && (
@@ -1142,9 +1232,12 @@ export default function NavigationApp() {
         )}
         <div className="nav-style">
           <button
+            className="explore-reset"
+            aria-label="Reset camera"
+            title="Reset camera"
             onClick={() => {
-              setThree(true);
               if (driving) {
+                setThree(true);
                 setCamera("Chase");
                 setZoom(chaseCamera.zoom);
                 setPitch(chaseCamera.pitch);
@@ -1153,33 +1246,59 @@ export default function NavigationApp() {
               } else
                 map.current?.easeTo({
                   center: places[0].at,
-                  zoom: 16,
-                  pitch: 53,
-                  bearing: -22,
+                  zoom: three ? 17.25 : 16,
+                  pitch: three ? 60 : 0,
+                  bearing: three ? -28 : 0,
                   duration: 600,
                 });
             }}
           >
-            Reset camera
+            <MapIcon name="reset" />
           </button>
           <label>
-            Basemap
-            <select value={style} onChange={(e) => setStyle(e.target.value)}>
+            <MapIcon name="layers" />
+            <select
+              aria-label="Basemap"
+              value={style}
+              onChange={(e) => setStyle(e.target.value)}
+            >
               {["Streets", "Dark", "Satellite"].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </select>
           </label>
           <button
+            className="explore-dimension"
+            aria-label={three ? "Switch to 2D" : "Switch to 3D"}
+            title={three ? "Switch to 2D" : "Switch to 3D"}
             onClick={() => {
-              setThree(!three);
+              // Keep the buildings standing until the camera reaches plan view.
+              if (!three || !ready || !ready.getPitch()) setThree(!three);
               if (driving) setCamera(three ? "Top-down" : "Chase");
-              map.current?.easeTo({ pitch: three ? 0 : 53 });
+              const current = map.current;
+              if (current) {
+                const zoom = current.getZoom();
+                const lift =
+                  zoom >= 14 && zoom < 17.25 ? Math.min(17.25 - zoom, 1.25) : 0;
+                const previous = zoomLift.current;
+                const undo =
+                  previous && Math.abs(previous.zoom - zoom) < 0.01
+                    ? previous.lift
+                    : 0;
+                zoomLift.current = three ? null : { zoom: zoom + lift, lift };
+                current.easeTo({
+                  pitch: three ? 0 : 60,
+                  bearing: three ? 0 : current.getBearing() || -28,
+                  zoom: three ? zoom - undo : zoom + lift,
+                  duration: 750,
+                });
+              }
             }}
           >
-            {three ? "Switch to 2D" : "Switch to 3D"}
+            {three ? "2D" : "3D"}
           </button>
         </div>
+        {three && !driving && <CameraTools map={ready} />}
         {activeGuide?.direction && !activeGuide.passed && (
           <div
             className="nav-maneuver-cue"
@@ -1204,5 +1323,50 @@ export default function NavigationApp() {
         )}
       </div>
     </section>
+  );
+}
+
+function CameraTools({ map }: { map: CityMap | null }) {
+  const tilt = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!map) return;
+    const sync = () => {
+      if (tilt.current) tilt.current.value = String(Math.round(map.getPitch()));
+    };
+    sync();
+    map.on("pitch", sync);
+    return () => {
+      map.off("pitch", sync);
+    };
+  }, [map]);
+  return (
+    <div className="explore-orbit" role="group" aria-label="3D camera">
+      <button
+        title="Rotate left"
+        aria-label="Rotate left"
+        onClick={() => map?.rotateTo(map.getBearing() - 30, { duration: 350 })}
+      >
+        <MapIcon name="left" />
+      </button>
+      <label title="Tilt map">
+        <MapIcon name="tilt" />
+        <input
+          aria-label="Tilt map"
+          ref={tilt}
+          type="range"
+          min="5"
+          max="75"
+          defaultValue="60"
+          onChange={(e) => map?.setPitch(Number(e.target.value))}
+        />
+      </label>
+      <button
+        title="Rotate right"
+        aria-label="Rotate right"
+        onClick={() => map?.rotateTo(map.getBearing() + 30, { duration: 350 })}
+      >
+        <MapIcon name="right" />
+      </button>
+    </div>
   );
 }

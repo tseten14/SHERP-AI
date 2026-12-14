@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 
 function inline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
+  // Render a small inline subset as React nodes. Guide links use app paths or HTTPS.
   const pattern =
     /(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\((\/(?![/\\])[^\s)]*|https:\/\/[^\s)]+)\))/g;
   let last = 0;
