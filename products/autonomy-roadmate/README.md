@@ -2,7 +2,7 @@
 
 <img src="public/favicon.svg" width="64" height="64" alt="Autonomy-Roadmate mark" />
 
-An interactive workspace for autonomous-vehicle route assessment. Compare road-following routes, explore roadway data quality, and see how routing priorities and simulated conditions change a recommendation.
+Test how often a route recommendation changes when priorities or road conditions vary. Compare two routes on a map, inspect the trade-offs and export the simulated choices for analysis.
 
 ## Features
 
@@ -12,9 +12,20 @@ An interactive workspace for autonomous-vehicle route assessment. Compare road-f
 - Save route snapshots, routing profiles, and private road reports to your account.
 - Export data gaps as CSV or GeoJSON and print an assessment report.
 
+## Run a route choice experiment
+
+1. Choose **Try the Ann Arbor experiment** or assess a trip with at least two eligible candidates and select **Experiment with these routes**.
+2. Choose two routes and profiles in **Lab**. Start with Balanced and Conservative on A and F. With seed 426, 500 trials and ±30% variation, Balanced picks A 488 times and Conservative picks F 500 times. These are simulated pairwise decisions.
+3. In **Evidence**, inspect the signed score gap, its bootstrap interval and the direction of switches. **Drivers** shows contributions and sensitivity to individual priorities. **All routes** shows how often each route wins outright and its mean loss in points relative to the best available score.
+4. Change a single factor in **Scenario**, then return to Lab. Export **Trials CSV** for per-trial weights (as multipliers), scores and gaps in points. **Report JSON** includes the settings, normalized feature scores, statistics and trial rows in 0–1 score units. Neither export includes coordinates, place names or private reports.
+
+The default Monte Carlo experiment independently multiplies each weight by a uniform draw between 0.7 and 1.3, then normalizes. Both profiles receive the same draws. A fixed route pair keeps the first-minus-second gap interpretable when the ranking changes. The mean gap interval uses 1,000 percentile bootstrap resamples. The regression uses centered multipliers because normalized weights sum to one.
+
+For the first route’s win share, a [Wilson interval](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm) and an exact two-sided [sign test](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm) exclude ties. The [exact McNemar test](https://www.statsmodels.org/stable/generated/statsmodels.stats.contingency_tables.mcnemar.html) compares opposite switches on the same draws, excluding ties under either profile. Scores within 1e-12 are treated as tied. The intervals measure Monte Carlo error conditional on the model. Exploring multiple pairs is descriptive and cannot establish actual driving behavior.
+
 ## Data and methodology
 
-Road geometry, distance, and travel-time estimates come from OpenStreetMap routing through OSRM. Place search uses OpenStreetMap geocoding. Quality metrics and hazards are deterministic sample data; scenario changes are simulations. Route assessments support comparison and do not guarantee safety.
+New trips use OSRM and OpenStreetMap geocoding. The bundled [Ann Arbor snapshot](src/lib/ann-arbor-routes.json) contains six OSRM routes from Kerrytown to Michigan Stadium, captured December 13, 2026. Geometry is stored in latitude/longitude order with distance in metres and duration in seconds. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Replaying the example requires no routing request. Background map tiles and new trips require a connection. Quality metrics and hazards are deterministic sample data. Route assessments cannot guarantee safety.
 
 The app's `/methodology` page explains the scoring pipeline, source labels, privacy boundaries, and limitations.
 

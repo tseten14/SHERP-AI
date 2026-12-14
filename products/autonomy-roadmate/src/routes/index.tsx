@@ -37,7 +37,6 @@ import {
   CITIES,
   DEFAULT_SCENARIO,
   PROFILE_WEIGHTS,
-  robustness,
   scoreCandidates,
   type AvRoute,
   type LatLng,
@@ -50,7 +49,9 @@ import {
   computeExperimentationStatistics,
   summarizeExperimentation,
   type ExperimentationStatistics,
+  type ExperimentOptions,
 } from "@/lib/experimentation-statistics";
+import { annArborRoutes, exampleTrip } from "@/lib/ann-arbor";
 import type { Basemap, Layer } from "@/components/AvMap";
 import { Link } from "@tanstack/react-router";
 import { Download, Keyboard, BookOpen, Printer } from "lucide-react";
@@ -81,13 +82,13 @@ const AvMap = lazy(() => import("@/components/AvMap"));
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Autonomy-Roadmate | Route assessment" },
+      { title: "Autonomy-Roadmate | Route choice experiments" },
       {
         name: "description",
         content:
-          "Compare road-following routes, routing strategies, data quality, and simulated AV operating scenarios.",
+          "Compare routes and test how travel time and data quality influence simulated route choices.",
       },
-      { property: "og:title", content: "Autonomy-Roadmate | Route assessment" },
+      { property: "og:title", content: "Autonomy-Roadmate | Route choice experiments" },
       {
         property: "og:description",
         content:
@@ -146,6 +147,9 @@ type Snapshot = {
   weights?: RouteWeights;
   scenario?: Scenario;
   pinnedIds?: string[];
+  departHour?: number | null;
+  experiment?: ExperimentOptions;
+  isExample?: boolean;
 };
 
 function Index() {
@@ -159,6 +163,9 @@ function Index() {
     [profile, setProfile] = useState<ProfileId>("balanced");
   const [weights, setWeights] = useState<RouteWeights>(PROFILE_WEIGHTS.balanced),
     [scenario, setScenario] = useState<Scenario>(DEFAULT_SCENARIO);
+  const [experiment, setExperiment] = useState<ExperimentOptions>({});
+  const [isExample, setIsExample] = useState(false);
+  const assessmentRequest = useRef(0);
   const [departHour, setDepartHour] = useState<number | null>(null);
   const [printedAt, setPrintedAt] = useState("");
   useEffect(() => setPrintedAt(new Date().toLocaleString()), []);
@@ -207,9 +214,6 @@ function Index() {
     () => scoreCandidates(rawRoutes, profile, weights, scenario, departHour ?? undefined),
     [rawRoutes, profile, weights, scenario, departHour],
   );
-  const selected =
-    routes.find((route) => route.id === selectedId) ?? routes.find((route) => !route.excluded);
-  const segment = selected?.segments.find((item) => item.id === segmentId);
   const pinned = routes.filter((route) => pinnedIds.includes(route.id));
   useEffect(() => {
     if (routes.length && (!selectedId || routes.find((route) => route.id === selectedId)?.excluded))
@@ -218,10 +222,6 @@ function Index() {
   // Run the trial matrix only for panels that consume its results.
   const inLab = tab === "lab";
   const needsStats = inLab || tab === "scenario";
-  const stability = useMemo(
-    () => (inLab ? robustness(rawRoutes, profile, weights, scenario) : null),
-    [inLab, rawRoutes, profile, weights, scenario],
-  );
   const experimentationStats = useMemo(
     () =>
       needsStats && rawRoutes.length
@@ -231,10 +231,27 @@ function Index() {
             weights,
             scenario,
             departHour ?? undefined,
+            experiment,
           )
         : null,
-    [needsStats, rawRoutes, profile, weights, scenario, departHour],
+    [needsStats, rawRoutes, profile, weights, scenario, departHour, experiment],
   );
+  const mapPair = inLab ? experimentationStats?.pair : undefined;
+  const displayId =
+    mapPair && selectedId !== mapPair.left && selectedId !== mapPair.right
+      ? mapPair.left
+      : selectedId;
+  const selected =
+    routes.find((route) => route.id === displayId && !route.excluded) ??
+    routes.find((route) => !route.excluded);
+  const segment = !mapPair ? selected?.segments.find((item) => item.id === segmentId) : undefined;
+  function inspectRoute(id: string) {
+    if (mapPair && id !== mapPair.left && id !== mapPair.right) {
+      setExperiment({ ...experiment, pair: [mapPair.left, id] });
+    }
+    setSelectedId(id);
+    setSegmentId(null);
+  }
   const experimentationSummary = useMemo(
     () => summarizeExperimentation(experimentationStats),
     [experimentationStats],
@@ -259,9 +276,9 @@ function Index() {
           () => document.querySelector<HTMLInputElement>(".place-input")?.focus(),
           30,
         );
-      } else if (key === "l") setTab("lab");
-      else if (key === "s") setTab("scenario");
-      else if (key === "p") setTab("plan");
+      } else if (key === "l") openPanel("lab");
+      else if (key === "s") openPanel("scenario");
+      else if (key === "p") openPanel("plan");
       else if (key === "c") {
         if (pinnedIds.length) setCompareOpen(true);
       } else if (key === "f") {
@@ -271,6 +288,9 @@ function Index() {
       else if (/^[1-6]$/.test(key)) {
         const route = routes.filter((item) => !item.excluded)[Number(key) - 1];
         if (route) {
+          if (mapPair && route.id !== mapPair.left && route.id !== mapPair.right) {
+            setExperiment((current) => ({ ...current, pair: [mapPair.left, route.id] }));
+          }
           setSelectedId(route.id);
           setSegmentId(null);
         }
@@ -278,8 +298,28 @@ function Index() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [routes, pinnedIds.length]);
+  }, [routes, pinnedIds.length, mapPair]);
+  function loadExampleTrip() {
+    assessmentRequest.current++;
+    setBusy(false);
+    setError("");
+    setFrom(exampleTrip.from);
+    setTo(exampleTrip.to);
+    setMapped(exampleTrip);
+    setRawRoutes(annArborRoutes());
+    setIsExample(true);
+    setSelectedId("A");
+    setPinnedIds([]);
+    setSegmentId(null);
+    setFocusPoint(null);
+    setDepartHour(null);
+    setScenario(DEFAULT_SCENARIO);
+    setExperiment({ pair: ["A", "F"] });
+    chooseProfile("balanced");
+    openPanel("lab");
+  }
   async function analyze(origin = from, destination = to) {
+    const request = ++assessmentRequest.current;
     setBusy(true);
     setError("");
     setSegmentId(null);
@@ -294,17 +334,24 @@ function Index() {
           scenario: DEFAULT_SCENARIO,
         },
       });
+      if (request !== assessmentRequest.current) return;
       if (!result.length)
         throw new Error("No road-following routes found. Try different locations.");
       setRawRoutes(result);
+      setIsExample(false);
+      setExperiment({});
+      // Segment IDs are local to a trip. A closure on A1 must not transfer to a new trip.
+      setScenario((prev) => ({ ...prev, closedSegmentIds: [] }));
+
       setSelectedId(result.find((route) => !route.excluded)?.id ?? null);
       setMapped({ from: origin, to: destination });
       setFocusPoint(null);
-      setTab("plan");
+      setTab((current) => (current === "lab" ? "lab" : "plan"));
     } catch (cause) {
+      if (request !== assessmentRequest.current) return;
       setError(cause instanceof Error ? cause.message : "Assessment failed. Please try again.");
     } finally {
-      setBusy(false);
+      if (request === assessmentRequest.current) setBusy(false);
     }
   }
   // Load only the initial trip, including when Strict Mode replays effects.
@@ -316,6 +363,7 @@ function Index() {
   }, []);
   function openPanel(view: WorkspaceTab) {
     setTab(view);
+    document.getElementById("assessment-panel")?.scrollTo({ top: 0 });
     setSidebarOpen(true);
     if (window.matchMedia("(max-width:760px)").matches) {
       requestAnimationFrame(() =>
@@ -348,7 +396,10 @@ function Index() {
         data: {
           title: `${mapped.from.label.split(",")[0]} → ${mapped.to.label.split(",")[0]}`,
           snapshot: JSON.stringify({
-            version: 2,
+            version: 3,
+            experiment,
+            departHour,
+            isExample,
             mapped,
             from: mapped.from,
             to: mapped.to,
@@ -375,6 +426,14 @@ function Index() {
       toast.error("This assessment cannot be opened");
       return;
     }
+    assessmentRequest.current++;
+    setBusy(false);
+    setError("");
+    setExperiment(snapshot.experiment ?? {});
+    setDepartHour(snapshot.departHour ?? null);
+    setIsExample(snapshot.isExample === true);
+    setFocusPoint(null);
+    setSegmentId(null);
     setFrom(snapshot.from);
     setTo(snapshot.to);
     setMapped({ from: snapshot.from, to: snapshot.to });
@@ -421,13 +480,13 @@ function Index() {
             />
             <div>
               <strong>Autonomy-Roadmate</strong>
-              <span>Route assessment</span>
+              <span>Route experiments</span>
             </div>
           </div>
         )}
         <div className="source-status">
           <span className="live-dot" />
-          <span>OpenStreetMap roads</span>
+          <span>{isExample ? "Ann Arbor · OSRM snapshot" : "OpenStreetMap roads"}</span>
           <span className="status-divider" />
           <span className="sample-status">Sample quality model</span>
         </div>
@@ -465,7 +524,9 @@ function Index() {
           </Button>
         </div>
       </header>
-      <main className={`command-workspace ${sidebarOpen ? "" : "panel-collapsed"}`}>
+      <main
+        className={`command-workspace ${inLab ? "experiment-open" : ""} ${sidebarOpen ? "" : "panel-collapsed"}`}
+      >
         <nav className="command-rail" aria-label="Workspace views">
           <Rail
             icon={<RouteIcon />}
@@ -526,20 +587,35 @@ function Index() {
               saveCurrent={saveCurrent}
               writing={writing}
               openCustom={() => setProfileOpen(true)}
+              openLab={() => openPanel("lab")}
+              example={loadExampleTrip}
             />
           )}
-          {inLab && stability && (
+          {inLab && (
             <LabPanel
               routes={routes}
-              rawRoutes={rawRoutes}
               profile={profile}
-              weights={weights}
-              scenario={scenario}
-              departHour={departHour}
-              onSelect={setSelectedId}
-              stability={stability}
+              chooseProfile={chooseProfile}
+              options={experiment}
+              setOptions={setExperiment}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setSegmentId(null);
+              }}
+              onInspect={(id) => {
+                inspectRoute(id);
+                if (window.matchMedia("(max-width:760px)").matches)
+                  document.querySelector(".map-stage")?.scrollIntoView({ block: "center" });
+              }}
               experimentationStats={experimentationStats}
               experimentationSummary={experimentationSummary}
+              trip={mapped}
+              busy={busy}
+              error={error}
+              isExample={isExample}
+              example={loadExampleTrip}
+              onPlan={() => openPanel("plan")}
+              onScenario={() => openPanel("scenario")}
             />
           )}
           {tab === "scenario" && (
@@ -547,7 +623,10 @@ function Index() {
               scenario={scenario}
               setScenario={setScenario}
               routes={routes}
-              onClear={() => setScenario(DEFAULT_SCENARIO)}
+              onClear={() => {
+                setScenario(DEFAULT_SCENARIO);
+                setDepartHour(null);
+              }}
               departHour={departHour}
               setDepartHour={setDepartHour}
               experimentationStats={experimentationStats}
@@ -568,9 +647,7 @@ function Index() {
           )}
           <div className="model-disclaimer">
             <ShieldCheck />
-            <span>
-              Decision support, not a safety guarantee. Quality signals and scenarios are simulated.
-            </span>
+            <span>Quality and hazards are simulated. Verify road conditions independently.</span>
           </div>
         </aside>
         <section className="map-stage" aria-label="Autonomous route assessment map">
@@ -583,10 +660,8 @@ function Index() {
                 showHazards={hazards}
                 from={mapped.from.point}
                 to={mapped.to.point}
-                onSelectRoute={(id) => {
-                  setSelectedId(id);
-                  setSegmentId(null);
-                }}
+                onSelectRoute={inspectRoute}
+                pair={mapPair ?? null}
                 onSelectSegment={setSegmentId}
                 reports={workspace.data?.reports ?? []}
                 picking={picking}
@@ -601,29 +676,46 @@ function Index() {
             </Suspense>
           </ClientOnly>
           <div className="map-topbar">
-            <div className="map-mode">
-              <Layers3 />
-              {(["confidence", "freshness"] as Layer[]).map((item) => (
+            {mapPair ? (
+              <div className="choice-map-key">
+                {[mapPair.left, mapPair.right].map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={selected?.id === id}
+                    onClick={() => inspectRoute(id)}
+                  >
+                    Route {id}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="map-mode">
+                  <Layers3 />
+                  {(["confidence", "freshness"] as Layer[]).map((item) => (
+                    <Button
+                      key={item}
+                      variant="ghost"
+                      className={layer === item ? "active" : ""}
+                      aria-pressed={layer === item}
+                      onClick={() => setLayer(item)}
+                    >
+                      {item}
+                    </Button>
+                  ))}
+                </div>
                 <Button
-                  key={item}
-                  variant="ghost"
-                  className={layer === item ? "active" : ""}
-                  aria-pressed={layer === item}
-                  onClick={() => setLayer(item)}
+                  variant="outline"
+                  className={hazards ? "tool-active" : ""}
+                  aria-pressed={hazards}
+                  onClick={() => setHazards((value) => !value)}
                 >
-                  {item}
+                  <AlertTriangle />
+                  Hazards
                 </Button>
-              ))}
-            </div>
-            <Button
-              variant="outline"
-              className={hazards ? "tool-active" : ""}
-              aria-pressed={hazards}
-              onClick={() => setHazards((value) => !value)}
-            >
-              <AlertTriangle />
-              Hazards
-            </Button>
+              </>
+            )}
             <div className="map-styles" role="group" aria-label="Map style">
               {(["streets", "night", "satellite"] as Basemap[]).map((item) => (
                 <Button
@@ -695,28 +787,31 @@ function Index() {
               }
             />
           )}
-          <div className="map-legend">
-            <span>
-              <i className="legend-high" />
-              High
-            </span>
-            <span>
-              <i className="legend-mid" />
-              Watch
-            </span>
-            <span>
-              <i className="legend-low" />
-              Low
-            </span>
-            <em>{layer} · sample</em>
-          </div>
+          {!mapPair && (
+            <div className="map-legend">
+              <span>
+                <i className="legend-high" />
+                High
+              </span>
+              <span>
+                <i className="legend-mid" />
+                Watch
+              </span>
+              <span>
+                <i className="legend-low" />
+                Low
+              </span>
+              <em>{layer} · sample</em>
+            </div>
+          )}
           {selected && (
             <div className="route-strip">
               <div>
                 <span className="candidate-id">{selected.id}</span>
                 <strong>{selected.label}</strong>
                 <span>
-                  {selected.distanceKm.toFixed(1)} km · {Math.round(selected.etaMin)} min
+                  {selected.distanceKm.toFixed(1)} km ·{" "}
+                  {Math.round(selected.modeledEtaMin ?? selected.etaMin)} min
                 </span>
               </div>
               <div className="strip-score">
@@ -743,7 +838,7 @@ function Index() {
               ["/", "Search places"],
               ["1–6", "Select ranked route"],
               ["P", "Plan"],
-              ["L", "Algorithm Lab"],
+              ["L", "Route choice lab"],
               ["S", "Scenarios"],
               ["C", "Compare pinned routes"],
               ["F", "Fit routes on map"],
@@ -767,25 +862,26 @@ function Index() {
           setCompareOpen(false);
         }}
       />
-      <CustomProfileDialog
-        open={profileOpen}
-        onOpenChange={setProfileOpen}
-        weights={weights}
-        setWeights={setWeights}
-        onUse={() => {
-          setProfile("custom");
-          setProfileOpen(false);
-        }}
-        onSave={async (name) => {
-          if (!user) {
-            toast.message("Saving routing profiles requires a connected account.");
-            return;
-          }
-          await saveProfile({ data: { name, weights } });
-          await refresh();
-          toast.success("Routing profile saved");
-        }}
-      />
+      {profileOpen && (
+        <CustomProfileDialog
+          onOpenChange={setProfileOpen}
+          initialWeights={weights}
+          onUse={(draft) => {
+            setWeights(draft);
+            setProfile("custom");
+            setProfileOpen(false);
+          }}
+          onSave={async (name, draft) => {
+            if (!user) {
+              toast.message("Saving routing profiles requires a connected account.");
+              return;
+            }
+            await saveProfile({ data: { name, weights: draft } });
+            await refresh();
+            toast.success("Routing profile saved");
+          }}
+        />
+      )}
       <ReportDialog
         point={reportPoint}
         setPoint={setReportPoint}
@@ -813,7 +909,7 @@ function Index() {
       />
       <div className="sr-only" role="status" aria-live="polite">
         {selected
-          ? `Recommended route ${selected.id}, score ${Math.round(selected.suitability * 100)} of 100, ${Math.round(selected.modeledEtaMin ?? selected.etaMin)} minutes, ${selected.distanceKm.toFixed(1)} kilometres.`
+          ? `Selected route ${selected.id}, score ${Math.round(selected.suitability * 100)} of 100, ${Math.round(selected.modeledEtaMin ?? selected.etaMin)} minutes, ${selected.distanceKm.toFixed(1)} kilometres.`
           : "No route assessed yet."}
       </div>
       <div className="print-report">
@@ -828,10 +924,10 @@ function Index() {
         {selected && (
           <>
             <h2>
-              Recommended: Route {selected.id} — {Math.round(selected.suitability * 100)}/100
+              Selected route {selected.id} — {Math.round(selected.suitability * 100)}/100
             </h2>
             <p>
-              {selected.distanceKm.toFixed(1)} km · {Math.round(selected.etaMin)} min live ETA
+              {selected.distanceKm.toFixed(1)} km · {Math.round(selected.etaMin)} min OSRM estimate
               {selected.modeledEtaMin != null
                 ? ` · ${Math.round(selected.modeledEtaMin)} min modeled`
                 : ""}{" "}
@@ -860,12 +956,53 @@ function Index() {
             </ul>
           </>
         )}
+        {inLab && experimentationStats && <PrintedExperiment stats={experimentationStats} />}
         <p className="print-note">
-          Road geometry and travel time: OpenStreetMap / OSRM (real). Quality metrics, hazards and
-          scenarios: simulated sample data. Decision support only — not a safety guarantee.
+          OSRM estimates on © OpenStreetMap data {isExample && "(December 2026 snapshot)"}. Quality
+          metrics, hazards and scenarios are simulated. Roadmate cannot establish route safety.
         </p>
       </div>
     </div>
+  );
+}
+
+function PrintedExperiment({ stats }: { stats: ExperimentationStatistics }) {
+  const {
+    experimentation: e,
+    pair,
+    confidenceIntervals: { suitabilityGap: gap },
+  } = stats;
+  const points = (x: number) => (x * 100).toFixed(2);
+  return (
+    <>
+      <h2>
+        Route choice experiment · {pair.left} vs {pair.right}
+      </h2>
+      <p>
+        {e.trials} simulated trials · ±{Math.round(100 * e.spread)}% weight variation · seed{" "}
+        {e.seed}
+      </p>
+      {(
+        [
+          ["primary", e.profile],
+          ["comparison", e.comparison],
+        ] as const
+      ).map(([key, id]) => (
+        <p key={key}>
+          {id.replace("-", " ")} · {pair.left} won {pair[key].left} · {pair.right} won{" "}
+          {pair[key].right} · {pair[key].ties} ties
+        </p>
+      ))}
+      <p>
+        Mean score difference under {e.profile.replace("-", " ")} ({pair.left} minus {pair.right})
+        was {points(gap.point)} points
+        {gap.lower !== null &&
+          gap.upper !== null &&
+          ` (95% bootstrap interval from ${points(gap.lower)} to ${points(gap.upper)})`}
+        . {pair.toLeft + pair.toRight} of {pair.matched} decisive trials switched choices between
+        profiles. Intervals quantify Monte Carlo error only.
+      </p>
+    </>
   );
 }
 
@@ -887,10 +1024,30 @@ function PlanPanel(props: {
   saveCurrent: () => Promise<void>;
   writing: boolean;
   openCustom: () => void;
+  openLab: () => void;
+  example: () => void;
 }) {
   return (
     <>
       <PanelHeading eyebrow="Plan" title="Compare this trip" />
+      <div className="experiment-entry">
+        <FlaskConical size={18} />
+        <div>
+          <strong>Route choice lab</strong>
+          <p>Test how travel time and road data change the route you would pick.</p>
+          <ClientOnly
+            fallback={
+              <button type="button" disabled>
+                Preparing the Ann Arbor experiment…
+              </button>
+            }
+          >
+            <button type="button" onClick={props.example}>
+              Try the Ann Arbor experiment
+            </button>
+          </ClientOnly>
+        </div>
+      </div>
       <div className="route-search-box">
         <PlaceSearch label="Origin" value={props.from} onChange={props.setFrom} />
         <Button
@@ -963,6 +1120,12 @@ function PlanPanel(props: {
         <p className="panel-error" role="alert">
           {props.error}
         </p>
+      )}
+      {props.routes.filter((r) => !r.excluded).length >= 2 && (
+        <Button className="w-full mt-2" variant="outline" onClick={props.openLab}>
+          <FlaskConical />
+          Experiment with these routes
+        </Button>
       )}
       <div className="section-label results-label">
         <span>Candidates</span>
@@ -1157,44 +1320,52 @@ function exportGaps(route: AvRoute, format: "csv" | "geojson") {
 
 function LabPanel({
   routes,
-  rawRoutes,
   profile,
-  weights,
-  scenario,
-  departHour,
   onSelect,
-  stability,
+  onInspect,
+  chooseProfile,
+  options,
+  setOptions,
   experimentationStats,
   experimentationSummary,
+  trip,
+  example,
+  isExample,
+  busy,
+  error,
+  onPlan,
+  onScenario,
 }: {
   routes: AvRoute[];
-  rawRoutes: AvRoute[];
   profile: ProfileId;
-  weights: RouteWeights;
-  scenario: Scenario;
-  departHour: number | null;
   onSelect: (id: string) => void;
-  stability: { stable: number; trials: number; winnerId: string | null };
+  onInspect: (id: string) => void;
+  options: ExperimentOptions;
+  setOptions: (options: ExperimentOptions) => void;
+  chooseProfile: (profile: ProfileId) => void;
   experimentationStats: ExperimentationStatistics | null;
   experimentationSummary: ReturnType<typeof summarizeExperimentation>;
+  trip: { from: Place; to: Place };
+  example: () => void;
+  isExample: boolean;
+  busy: boolean;
+  error: string;
+  onPlan: () => void;
+  onScenario: () => void;
 }) {
-  const fastest = routes.find((route) => route.fastest),
-    shortest = routes.find((route) => route.shortest),
-    recommended = routes.find((route) => !route.excluded);
-  const [compareId, setCompareId] = useState<ProfileId>("conservative");
-  const [explanation, setExplanation] = useState(""),
-    [explaining, setExplaining] = useState(false);
+  const fastest = routes.find((r) => r.fastest),
+    shortest = routes.find((r) => r.shortest),
+    recommended = routes.find((r) => !r.excluded);
+  const [explanation, setExplanation] = useState<{
+    stats: ExperimentationStatistics;
+    text: string;
+  } | null>(null);
+  const [explaining, setExplaining] = useState(false);
   const explain = useServerFn(explainRoute);
-  const altRoutes = useMemo(
-    () => scoreCandidates(rawRoutes, compareId, weights, scenario, departHour ?? undefined),
-    [rawRoutes, compareId, weights, scenario, departHour],
-  );
-  const altWinner = altRoutes.find((route) => !route.excluded);
-  const divergent = Boolean(recommended && altWinner && altWinner.id !== recommended.id);
   async function runExplain() {
-    if (!recommended) return;
+    if (!recommended || !experimentationStats) return;
     setExplaining(true);
-    setExplanation("");
+    setExplanation(null);
     try {
       const result = await explain({
         data: {
@@ -1215,11 +1386,14 @@ function LabPanel({
             flaggedSegments: recommended.segments.filter((segment) => segment.flags.length).length,
             hazards: recommended.hazards.length,
           },
-          stability,
+          stability: {
+            stable: experimentationSummary?.wins ?? 0,
+            trials: experimentationSummary?.trials ?? 0,
+          },
           ...(experimentationSummary ? { experimentation: experimentationSummary } : {}),
         },
       });
-      setExplanation(result.text);
+      setExplanation({ stats: experimentationStats, text: result.text });
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Route explanation failed");
     } finally {
@@ -1230,157 +1404,156 @@ function LabPanel({
     <>
       <PanelHeading
         eyebrow="Lab"
-        title="Why this route"
-        description="One road network. Several transparent ways to choose."
+        title="Route choice experiment"
+        description={
+          isExample ? "Kerrytown → Michigan Stadium" : `${trip.from.label} → ${trip.to.label}`
+        }
       />
-      <div className="lab-winners">
-        {[
-          { label: "Profile winner", route: recommended, icon: Gauge },
-          { label: "Fastest baseline", route: fastest, icon: Clock3 },
-          { label: "Shortest baseline", route: shortest, icon: Navigation },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <Button
-              key={item.label}
-              variant="ghost"
-              className="lab-winner"
-              disabled={!item.route}
-              onClick={() => item.route && onSelect(item.route.id)}
-            >
-              <Icon />
-              <span>
-                <small>{item.label}</small>
-                <strong>
-                  {item.route?.id ?? "—"} · {item.route?.label ?? "No route"}
-                </strong>
-              </span>
-              <ChevronRight />
-            </Button>
-          );
-        })}
-      </div>
-      <div className="section-label">
-        <span>Pareto</span>
-        <small>time vs confidence</small>
-      </div>
-      <div className="pareto-chart">
-        {routes.map((route) => (
-          <Button
-            key={route.id}
-            variant="ghost"
-            className={`pareto-point ${route.pareto ? "frontier" : ""}`}
-            style={{
-              left: `${10 + route.breakdown.time * 75}%`,
-              bottom: `${10 + route.breakdown.confidence * 72}%`,
-            }}
-            onClick={() => onSelect(route.id)}
-            aria-label={`Route ${route.id}, score ${Math.round(route.suitability * 100)}`}
-          >
-            {route.id}
-          </Button>
-        ))}
-        <span className="axis-y">confidence</span>
-        <span className="axis-x">faster →</span>
-      </div>
-      {experimentationStats ? (
-        <Suspense fallback={<p role="status">Loading experiment charts…</p>}>
-          <ExperimentCharts stats={experimentationStats} />
-        </Suspense>
+      {isExample ? (
+        <p className="choice-source">Six OSRM routes · Ann Arbor snapshot · Dec 2026</p>
       ) : (
-        <div className="empty-panel stat-empty">
-          <FlaskConical />
-          <strong>Need at least two viable routes</strong>
-          <small>Assess a trip with multiple alternatives to run experimentation statistics.</small>
-        </div>
+        <button type="button" className="choice-source" onClick={example}>
+          Try the Ann Arbor experiment
+        </button>
       )}
-      <div className="section-label">
-        <span>What-if</span>
-        <small>another profile</small>
-      </div>
-      <div className="whatif-picker">
-        {PROFILES.filter((item) => item.id !== profile && item.id !== "custom").map((item) => (
-          <Button
-            key={item.id}
-            variant="ghost"
-            size="sm"
-            className={compareId === item.id ? "active" : ""}
-            onClick={() => setCompareId(item.id)}
-          >
-            {item.name}
-          </Button>
-        ))}
-      </div>
-      {altWinner && (
-        <div className="whatif-card">
-          {divergent && recommended ? (
-            <>
-              <strong>Profiles disagree</strong>
-              <span>
-                Route {recommended.id} wins under {profile.replace("-", " ")} (
-                {Math.round(recommended.suitability * 100)}), but Route {altWinner.id} wins under{" "}
-                {compareId.replace("-", " ")} ({Math.round(altWinner.suitability * 100)}).
-              </span>
-              <div className="whatif-actions">
-                <Button variant="outline" size="sm" onClick={() => onSelect(recommended.id)}>
-                  View {recommended.id}
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => onSelect(altWinner.id)}>
-                  View {altWinner.id}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <strong>Same pick</strong>
-              <span>
-                Route {altWinner.id} wins under both {profile.replace("-", " ")} and{" "}
-                {compareId.replace("-", " ")} — the recommendation is not profile-sensitive here.
-              </span>
-            </>
-          )}
-        </div>
-      )}
-      <div className="section-label">
-        <span>Route explanation</span>
-        <small>computed from scores</small>
-      </div>
-      <Button
-        variant="outline"
-        className="w-full"
-        disabled={!recommended || explaining}
-        onClick={() => void runExplain()}
-      >
-        {explaining && <Loader2 className="animate-spin" />}
-        {explaining ? "Preparing explanation…" : "Explain the recommendation"}
-      </Button>
-      {explanation && (
-        <p className="ai-explain">
-          {explanation}
-          <small>
-            Derived from computed scores only. Quality metrics are simulated sample data.
-          </small>
+      {busy && <p role="status">Loading road alternatives…</p>}
+      {error && (
+        <p role="alert">
+          {error} {routes.length > 0 && "The previous trip is still shown."}
         </p>
       )}
-      <div className="section-label">
-        <span>{profile.replace("-", " ")} breakdown</span>
-      </div>
-      {recommended && <Breakdown route={recommended} />}
-      {recommended && (
-        <div className="export-row">
-          <Button variant="outline" size="sm" onClick={() => exportGaps(recommended, "csv")}>
-            <Download />
-            Data gaps CSV
+      {experimentationStats ? (
+        <Suspense fallback={<p role="status">Preparing paired trials…</p>}>
+          <ExperimentCharts
+            stats={experimentationStats}
+            routes={routes}
+            options={options}
+            setOptions={setOptions}
+            chooseProfile={chooseProfile}
+            onSelect={onSelect}
+            onInspect={onInspect}
+          />
+        </Suspense>
+      ) : (
+        !busy && (
+          <div className="empty-panel stat-empty">
+            <FlaskConical />
+            <strong>Choose at least two eligible routes</strong>
+            <p>Try another trip or relax the scenario limits.</p>
+            <Button variant="outline" onClick={onPlan}>
+              Plan a trip
+            </Button>
+            {routes.length > 0 && (
+              <Button variant="outline" onClick={onScenario}>
+                Adjust scenario
+              </Button>
+            )}
+          </div>
+        )
+      )}
+      {experimentationStats && (
+        <>
+          <details className="choice-more">
+            <summary>Route benchmarks and Pareto chart</summary>
+            <div className="lab-winners">
+              {[
+                { label: "Profile winner", route: recommended, icon: Gauge },
+                { label: "Fastest baseline", route: fastest, icon: Clock3 },
+                { label: "Shortest baseline", route: shortest, icon: Navigation },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Button
+                    key={item.label}
+                    variant="ghost"
+                    className="lab-winner"
+                    disabled={!item.route}
+                    onClick={() => item.route && onInspect(item.route.id)}
+                  >
+                    <Icon />
+                    <span>
+                      <small>{item.label}</small>
+                      <strong>
+                        {item.route?.id ?? "—"} · {item.route?.label ?? "No route"}
+                      </strong>
+                    </span>
+                    <ChevronRight />
+                  </Button>
+                );
+              })}
+            </div>
+            <div className="section-label">
+              <span>Pareto</span>
+              <small>time vs confidence</small>
+            </div>
+            <div className="pareto-chart">
+              {routes
+                .filter((r) => !r.excluded)
+                .map((route) => (
+                  <Button
+                    key={route.id}
+                    variant="ghost"
+                    className={`pareto-point ${route.pareto ? "frontier" : ""}`}
+                    style={{
+                      left: `${10 + route.breakdown.time * 75}%`,
+                      bottom: `${10 + route.breakdown.confidence * 72}%`,
+                    }}
+                    onClick={() => onInspect(route.id)}
+                    aria-label={`Route ${route.id}, score ${Math.round(route.suitability * 100)}`}
+                  >
+                    {route.id}
+                  </Button>
+                ))}
+              <span className="axis-y">confidence</span>
+              <span className="axis-x">faster →</span>
+            </div>
+          </details>
+          <div className="section-label">
+            <span>Route explanation</span>
+            <small>computed from scores</small>
+          </div>
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={!recommended || explaining}
+            onClick={() => void runExplain()}
+          >
+            {explaining && <Loader2 className="animate-spin" />}
+            {explaining ? "Preparing explanation…" : "Explain the recommendation"}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => exportGaps(recommended, "geojson")}>
-            <Download />
-            GeoJSON
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
-            <Printer />
-            Report PDF
-          </Button>
-        </div>
+          {explanation?.stats === experimentationStats && (
+            <p className="ai-explain">
+              {explanation.text}
+              <small>
+                Derived from computed scores only. Quality metrics are simulated sample data.
+              </small>
+            </p>
+          )}
+          <div className="section-label">
+            <span>{profile.replace("-", " ")} breakdown</span>
+          </div>
+          {recommended && <Breakdown route={recommended} />}
+          {recommended && (
+            <div className="export-row">
+              <Button variant="outline" size="sm" onClick={() => exportGaps(recommended, "csv")}>
+                <Download />
+                Data gaps CSV
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportGaps(recommended, "geojson")}
+              >
+                <Download />
+                GeoJSON
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => window.print()}>
+                <Printer />
+                Report PDF
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </>
   );
@@ -1485,7 +1658,7 @@ function ScenarioPanel({
         />
         {departHour != null && (
           <Button variant="ghost" size="sm" onClick={() => setDepartHour(null)}>
-            Turn off — use live ETA
+            Use OSRM estimate
           </Button>
         )}
       </div>
@@ -1528,11 +1701,7 @@ function ScenarioPanel({
       )}
       {experimentationStats ? (
         <Suspense fallback={<p role="status">Loading sensitivity charts…</p>}>
-          <ScenarioSensitivityPanel
-            stats={experimentationStats}
-            scenario={scenario}
-            departHour={departHour}
-          />
+          <ScenarioSensitivityPanel stats={experimentationStats} />
         </Suspense>
       ) : (
         <p className="stat-empty-inline">
@@ -1703,7 +1872,10 @@ function ComparisonBoard({
 }) {
   const metrics: { label: string; value: (route: AvRoute) => string }[] = [
     { label: "Profile score", value: (route) => `${Math.round(route.suitability * 100)}/100` },
-    { label: "Travel time", value: (route) => `${Math.round(route.etaMin)} min` },
+    {
+      label: "Travel time",
+      value: (route) => `${Math.round(route.modeledEtaMin ?? route.etaMin)} min`,
+    },
     { label: "Distance", value: (route) => `${route.distanceKm.toFixed(1)} km` },
     { label: "Significant turns", value: (route) => String(route.turns) },
     {
@@ -1773,23 +1945,21 @@ function ComparisonBoard({
 }
 
 function CustomProfileDialog({
-  open,
   onOpenChange,
-  weights,
-  setWeights,
+  initialWeights,
   onUse,
   onSave,
 }: {
-  open: boolean;
   onOpenChange: (value: boolean) => void;
-  weights: RouteWeights;
-  setWeights: (weights: RouteWeights) => void;
-  onUse: () => void;
-  onSave: (name: string) => Promise<void>;
+  initialWeights: RouteWeights;
+  onUse: (weights: RouteWeights) => void;
+  onSave: (name: string, weights: RouteWeights) => Promise<void>;
 }) {
+  const [weights, setWeights] = useState(initialWeights);
   const [name, setName] = useState("My AV profile");
+  const hasWeight = Object.values(weights).some((value) => value > 0);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogTitle>Custom routing profile</DialogTitle>
         <DialogDescription>
@@ -1819,12 +1989,17 @@ function CustomProfileDialog({
           aria-label="Profile name"
           maxLength={80}
         />
+        {!hasWeight && <p role="alert">Give at least one priority a positive weight.</p>}
         <div className="dialog-actions">
-          <Button variant="outline" onClick={() => void onSave(name)}>
+          <Button
+            variant="outline"
+            disabled={!hasWeight}
+            onClick={() => void onSave(name, weights)}
+          >
             <Bookmark />
             Save for later
           </Button>
-          <Button onClick={onUse}>
+          <Button disabled={!hasWeight} onClick={() => onUse(weights)}>
             <Check />
             Use custom profile
           </Button>

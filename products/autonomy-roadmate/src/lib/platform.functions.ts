@@ -230,11 +230,11 @@ const explanationSchema = z.object({
   experimentation: z
     .object({
       winnerId: z.string().max(4),
-      runnerUpId: z.string().max(4).nullable(),
+      left: z.string().max(4),
+      right: z.string().max(4),
       wins: z.number().int().min(0),
       trials: z.number().int().min(1),
       winRateCi: z.object({ lower: z.number(), upper: z.number() }),
-      pValueVsEqual: z.number(),
       gapCi: z.object({
         point: z.number(),
         lower: z.number().nullable(),

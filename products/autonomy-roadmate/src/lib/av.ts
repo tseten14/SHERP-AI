@@ -166,63 +166,13 @@ export const hashString = (str: string) =>
   [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
 const hash = hashString;
 
-export type TrialRecord = {
-  winnerId: string;
-  winnerSuitability: number;
-  runnerUpId: string | null;
-  gap: number;
-  top2Ids: string[];
-  normalizedWeights: RouteWeights;
-  jitteredWeights: RouteWeights;
-};
+export const WEIGHT_KEYS = Object.keys(PROFILE_WEIGHTS.balanced) as WeightKey[];
 
-export function trialSeedKey(candidates: AvRoute[], profile: ProfileId, suffix = "") {
-  return candidates.map((route) => route.id).join("") + profile + suffix;
+/** Used for nominal routing and for each replicate after preparing a scenario once. */
+export function weightedScore(features: ScoreBreakdown, normalized: RouteWeights) {
+  return WEIGHT_KEYS.reduce((total, key) => total + features[key] * normalized[key], 0);
 }
 
-export function profileBaseWeights(profile: ProfileId, weights: RouteWeights): RouteWeights {
-  return profile === "custom" ? weights : PROFILE_WEIGHTS[profile];
-}
-
-/** Deterministic weight-jitter trials shared by robustness and experimentation stats. */
-export function runWeightPerturbationTrials(
-  candidates: AvRoute[],
-  profile: ProfileId,
-  weights: RouteWeights,
-  scenario: Scenario,
-  departHour: number | undefined,
-  trials: number,
-  seedSuffix = "",
-): TrialRecord[] {
-  if (!candidates.length || trials <= 0) return [];
-  const base = profileBaseWeights(profile, weights);
-  const random = rng(hash(trialSeedKey(candidates, profile, seedSuffix)));
-  const records: TrialRecord[] = [];
-  for (let t = 0; t < trials; t++) {
-    const jittered = Object.fromEntries(
-      Object.entries(base).map(([key, value]) => [
-        key,
-        Math.max(0, value * (0.7 + random() * 0.6)),
-      ]),
-    ) as RouteWeights;
-    const ranked = scoreCandidates(candidates, "custom", jittered, scenario, departHour).filter(
-      (route) => !route.excluded,
-    );
-    const winner = ranked[0];
-    const runner = ranked[1];
-    if (!winner) continue;
-    records.push({
-      winnerId: winner.id,
-      winnerSuitability: winner.suitability,
-      runnerUpId: runner?.id ?? null,
-      gap: winner.suitability - (runner?.suitability ?? winner.suitability),
-      top2Ids: ranked.slice(0, 2).map((route) => route.id),
-      normalizedWeights: normalizeWeights(jittered),
-      jitteredWeights: jittered,
-    });
-  }
-  return records;
-}
 const SOURCES: Source[] = [
   "HD map survey",
   "Fleet telemetry",
@@ -256,14 +206,14 @@ function countTurns(coords: LatLng[]) {
   return turns;
 }
 
-function normalizeWeights(weights: RouteWeights): RouteWeights {
+export function normalizeWeights(weights: RouteWeights): RouteWeights {
   const total = Object.values(weights).reduce((sum, value) => sum + Math.max(0, value), 0) || 1;
   return Object.fromEntries(
     Object.entries(weights).map(([key, value]) => [key, Math.max(0, value) / total]),
   ) as RouteWeights;
 }
 
-function buildCandidate(
+export function buildCandidate(
   id: string,
   coords: LatLng[],
   distanceM: number,
@@ -378,8 +328,18 @@ function buildCandidate(
 }
 
 function dominates(a: AvRoute, b: AvRoute) {
-  const av = [a.etaMin, a.distanceKm, 1 - a.breakdown.geometry, 1 - a.breakdown.confidence];
-  const bv = [b.etaMin, b.distanceKm, 1 - b.breakdown.geometry, 1 - b.breakdown.confidence];
+  const av = [
+    a.modeledEtaMin ?? a.etaMin,
+    a.distanceKm,
+    1 - a.breakdown.geometry,
+    1 - a.breakdown.confidence,
+  ];
+  const bv = [
+    b.modeledEtaMin ?? b.etaMin,
+    b.distanceKm,
+    1 - b.breakdown.geometry,
+    1 - b.breakdown.confidence,
+  ];
   return (
     av.every((value, i) => value <= (bv[i] ?? Infinity)) &&
     av.some((value, i) => value < (bv[i] ?? Infinity))
@@ -422,8 +382,7 @@ export function scoreCandidates(
     const adjustedConditions = clamp(
       route.breakdown.conditions -
         route.hazards.reduce(
-          (sum, hazard) =>
-            sum + hazard.confidence * 0.08 * Math.max(0, scenario.hazardSeverity - 1),
+          (sum, hazard) => sum + hazard.confidence * 0.08 * (scenario.hazardSeverity - 1),
           0,
         ),
     );
@@ -434,10 +393,7 @@ export function scoreCandidates(
       freshness: adjustedFreshness,
       conditions: adjustedConditions,
     };
-    const score = (Object.keys(weights) as WeightKey[]).reduce(
-      (sum, key) => sum + breakdown[key] * weights[key],
-      0,
-    );
+    const score = weightedScore(breakdown, weights);
     const lowSegment = route.segments.find(
       (segment) => segment.confidence < scenario.minConfidence,
     );
@@ -503,7 +459,7 @@ export function scoreCandidates(
     .sort((a, b) => Number(a.excluded) - Number(b.excluded) || b.suitability - a.suitability)
     .map((route, index) => ({
       ...route,
-      label: index === 0 && !route.excluded ? "Recommended" : route.label,
+      label: index === 0 && !route.excluded ? "Recommended" : `Candidate ${route.id}`,
       fastest: route.id === fastestId,
       shortest: route.id === shortestId,
       pareto: paretoIds.has(route.id),
@@ -572,28 +528,4 @@ export async function fetchPointAlternatives(
     ),
   );
   return scoreCandidates(candidates, profile, weights, scenario);
-}
-/** Deterministic weight-perturbation test: how often the recommended route stays on top. */
-export function robustness(
-  candidates: AvRoute[],
-  profile: ProfileId,
-  weights: RouteWeights,
-  scenario: Scenario,
-  trials = 20,
-) {
-  if (!candidates.length) return { stable: 0, trials, winnerId: null as string | null };
-  const winnerId =
-    scoreCandidates(candidates, profile, weights, scenario).find((route) => !route.excluded)?.id ??
-    null;
-  if (!winnerId) return { stable: 0, trials, winnerId: null };
-  const records = runWeightPerturbationTrials(
-    candidates,
-    profile,
-    weights,
-    scenario,
-    undefined,
-    trials,
-  );
-  const stable = records.filter((record) => record.winnerId === winnerId).length;
-  return { stable, trials, winnerId };
 }

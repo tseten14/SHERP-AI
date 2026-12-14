@@ -37,6 +37,7 @@ const freshnessColor = (hours: number) =>
 
 export default function AvMap({
   routes,
+  pair,
   selectedId,
   layer,
   showHazards,
@@ -52,6 +53,7 @@ export default function AvMap({
   basemap = "streets",
 }: {
   routes: AvRoute[];
+  pair: { left: string; right: string } | null;
   selectedId: string | null;
   layer: Layer;
   showHazards: boolean;
@@ -68,6 +70,8 @@ export default function AvMap({
 }) {
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
+  const lastFrame = useRef<{ from: LatLng; to: LatLng; key: string } | null>(null);
+  const initialCenter = useRef(from);
   const routeLayers = useRef(new Map<string, L.LayerGroup>());
   const endpointGroup = useRef<L.LayerGroup | null>(null);
   const reportGroup = useRef<L.LayerGroup | null>(null);
@@ -77,8 +81,9 @@ export default function AvMap({
 
   useEffect(() => {
     if (!element.current || map.current) return;
+    const layers = routeLayers.current;
     const instance = L.map(element.current, { zoomControl: false, preferCanvas: false }).setView(
-      from,
+      initialCenter.current,
       13,
     );
     map.current = instance;
@@ -100,7 +105,8 @@ export default function AvMap({
       observer.disconnect();
       instance.remove();
       map.current = null;
-      routeLayers.current.clear();
+      layers.clear();
+      lastFrame.current = null;
     };
   }, []);
 
@@ -126,11 +132,37 @@ export default function AvMap({
         routeLayers.current.delete(id);
       }
     });
-    routes.forEach((route) => {
+    // Draw the dashed comparison last so shared stretches show both choices.
+    const visible = pair
+      ? [pair.left, pair.right].flatMap((id) => routes.filter((r) => r.id === id))
+      : routes;
+    if (pair) routeLayers.current.forEach((group) => group.remove());
+    visible.forEach((route) => {
       routeLayers.current.get(route.id)?.remove();
       const group = L.layerGroup();
       const selected = route.id === selectedId;
-      if (!selected) {
+      if (pair) {
+        const first = route.id === pair.left;
+        if (first)
+          L.polyline(route.coords, {
+            color: "white",
+            weight: 12,
+            opacity: 0.9,
+            interactive: false,
+          }).addTo(group);
+        L.polyline(route.coords, {
+          className: "route-path choice-path",
+          color: css(first ? "--choice-left" : "--choice-right"),
+          weight: first ? 8 : 5,
+          ...(first ? {} : { dashArray: "11 7" }),
+        })
+          .bindTooltip(
+            caption(`Route ${route.id} · ${(route.modeledEtaMin ?? route.etaMin).toFixed(1)} min`),
+            { sticky: true },
+          )
+          .on("click", () => onSelectRoute(route.id))
+          .addTo(group);
+      } else if (!selected) {
         L.polyline(route.coords, {
           className: "route-halo",
           color: css("--route-halo"),
@@ -217,7 +249,7 @@ export default function AvMap({
       group.addTo(instance);
       routeLayers.current.set(route.id, group);
     });
-  }, [routes, selectedId, layer, showHazards, onSelectRoute, onSelectSegment]);
+  }, [routes, pair, selectedId, layer, showHazards, onSelectRoute, onSelectSegment]);
 
   useEffect(() => {
     const group = endpointGroup.current;
@@ -226,7 +258,7 @@ export default function AvMap({
     L.marker(from, {
       icon: L.divIcon({
         className: "",
-        html: '<div class="endpoint-marker origin-marker"><span>A</span></div>',
+        html: '<div class="endpoint-marker origin-marker"><span>↗</span></div>',
         iconSize: [30, 34],
         iconAnchor: [15, 30],
       }),
@@ -234,7 +266,7 @@ export default function AvMap({
     L.marker(to, {
       icon: L.divIcon({
         className: "",
-        html: '<div class="endpoint-marker destination-marker"><span>B</span></div>',
+        html: '<div class="endpoint-marker destination-marker"><span>⚑</span></div>',
         iconSize: [30, 34],
         iconAnchor: [15, 30],
       }),
@@ -261,19 +293,31 @@ export default function AvMap({
     });
   }, [reports]);
 
+  // Fit only on a new trip, a different pair, or an explicit recenter.
+  // Changing a trial setting should preserve zoom and pan.
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
+    const key = [recenter, routes.length, pair?.left, pair?.right].join(":");
+    if (
+      lastFrame.current?.key === key &&
+      lastFrame.current.from === from &&
+      lastFrame.current.to === to
+    )
+      return;
+    lastFrame.current = { from, to, key };
+    const visible = pair ? routes.filter((r) => r.id === pair.left || r.id === pair.right) : routes;
     const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (routes.length)
-      instance.flyToBounds(L.latLngBounds(routes.flatMap((route) => route.coords)), {
-        paddingTopLeft: [90, 100],
-        paddingBottomRight: [90, 150],
-        duration: 0.7,
+    const compact = instance.getSize().y < 450;
+    if (visible.length)
+      instance.flyToBounds(L.latLngBounds(visible.flatMap((route) => route.coords)), {
+        paddingTopLeft: compact ? [28, 90] : [72, 100],
+        paddingBottomRight: compact ? [28, 68] : [72, 125],
+        duration: 0.5,
         animate,
       });
     else instance.setView(from, 13);
-  }, [routes.length, from, recenter]);
+  }, [routes, pair, from, to, recenter]);
   useEffect(() => {
     if (focusPoint)
       map.current?.flyTo(focusPoint, 16, {

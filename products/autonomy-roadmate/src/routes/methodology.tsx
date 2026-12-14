@@ -25,32 +25,36 @@ export const Route = createFileRoute("/methodology")({
 
 const sections = [
   {
-    title: "What is real",
-    body: "Road geometry, distance, and travel-time estimates come live from OpenStreetMap routing (OSRM). Place search uses OpenStreetMap geocoding.",
+    title: "Start with a trip",
+    body: "New trips use OSRM to calculate routes, distances and estimated travel times on OpenStreetMap roads. The Ann Arbor example replays six routes from Kerrytown to Michigan Stadium recorded in December 2026. Travel times are estimates without live traffic.",
   },
   {
-    title: "What is sample",
-    body: "Segment confidence, data age, sources, speed-limit records, quality flags, and hazards are generated deterministically from each route so results are reproducible. They are illustrative, not observed.",
+    title: "Separate estimates from simulations",
+    body: "Roadmate generates repeatable sample values for segment confidence, age, sources, speed limits, quality flags and hazards. Only your account can see your private reports, saved assessments and profiles. Road reports never affect the simulation.",
   },
   {
-    title: "What is simulated",
-    body: "Scenario closures, confidence thresholds, freshness decay, and hazard severity are temporary what-if changes. They never overwrite the base assessment.",
+    title: "Set your priorities",
+    body: "The profile assigns weights to travel time, distance, geometry, confidence, freshness, conditions and predictability. Roadmate scales those weights to sum to one and scores every eligible candidate. The Pareto frontier shows routes where improving one of the compared measures requires a trade-off.",
   },
   {
-    title: "What is private",
-    body: "Your road reports, saved assessments, and routing profiles are visible only to your account and never change sample scores.",
+    title: "Compare the same two routes",
+    body: "In Lab, choose a pair and two profiles. By default, each of 500 trials multiplies each weight by an independent draw between 0.7 and 1.3, with all values equally likely. Both profiles use the same multipliers, then normalize their weights. Keep the seed and settings to repeat a run.",
   },
   {
-    title: "How scoring works",
-    body: "Each candidate gets seven normalized features: travel time, distance, simple geometry, data confidence, freshness, conditions, and predictability. A profile weights them; weights are normalized to sum to one. Candidates not beaten on every axis by another form the Pareto frontier.",
+    title: "Read the gap and win share",
+    body: "A positive gap favors the first route. The histogram includes losses and ties. A 95% bootstrap interval estimates the mean gap from 1,000 resamples. A Wilson interval estimates the first route’s share of decisive trials. If it includes 50%, the result is too close to call. An exact two-sided sign test checks for unequal win rates, excluding ties.",
   },
   {
-    title: "Experimentation",
-    body: "When at least two routes stay viable, the Lab runs 200 deterministic trials: profile weights jitter ±30% per trial with a fixed seed. It reports empirical win probabilities, Wilson 95% confidence intervals on the leader, a binomial test against equal chance among viable routes, bootstrap intervals on the top-two suitability gap, regression of winner score on perturbed weights, and one-at-a-time scenario sensitivity (confidence, data age, hazards, departure hour). Quality inputs remain simulated — this is decision support, not a safety guarantee.",
+    title: "Find out what changes the choice",
+    body: "The exact McNemar test compares switches in opposite directions among trials with a clear choice under both profiles. Drivers breaks down the original score gap and uses a linear regression on the independent weight multipliers to estimate how sensitive the gap is to each priority.",
   },
   {
-    title: "Limits",
-    body: "Strategies are selection logic over one road network, not separate routing engines. Public routing services may return few alternatives. This tool is decision support, not a safety guarantee.",
+    title: "Check other routes and conditions",
+    body: "All routes counts outright wins against every eligible route. Average loss is the mean difference from the best score in each trial. Scenario replays the same draws while changing one input at a time. A closure or confidence threshold can exclude a route. Modeled departure time adjusts the estimated duration.",
+  },
+  {
+    title: "Understand the limits",
+    body: "These intervals measure simulation error for the routes and assumptions you chose. More trials improve numerical precision. They cannot establish actual driver preferences, traffic conditions or safety. Treat comparisons selected after looking at results as exploratory.",
   },
 ];
 
@@ -65,10 +69,10 @@ function Methodology() {
       </div>
       <article className="doc">
         <p className="doc-kicker">Methodology</p>
-        <h1>How a route earns its score</h1>
+        <h1>How Roadmate tests a route choice</h1>
         <p className="doc-lead">
-          Every number on the map is labeled. Geometry and travel time are live. Quality, hazards,
-          and scenarios are simulated.
+          Would you still choose the same route if travel time mattered less, or the road data were
+          older? The lab lets you change those assumptions and measure how often the choice flips.
         </p>
         <ol>
           {sections.map((section, index) => (
