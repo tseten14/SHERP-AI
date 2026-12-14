@@ -1,6 +1,7 @@
 import { defaultBounds, validId } from "@/features/real-estate/model";
 import {
   cityProperty,
+  directory,
   parseBounds,
   parseSearch,
   records,
@@ -13,8 +14,16 @@ export async function GET(request: Request) {
   const p = new URL(request.url).searchParams,
     id = p.get("id"),
     raw = p.get("q"),
+    scope = p.get("collection"),
+    page = p.get("page"),
     rect = p.get("bounds");
   if (
+    (scope !== null &&
+      ((scope !== "apartments" && scope !== "sale") ||
+        id !== null ||
+        raw !== null ||
+        rect !== null)) ||
+    (page !== null && (!scope || !/^\d{1,4}$/.test(page))) ||
     (id !== null && !validId(id)) ||
     (raw !== null && !parseSearch(raw)) ||
     (rect !== null && !parseBounds(rect)) ||
@@ -35,14 +44,26 @@ export async function GET(request: Request) {
         );
       detail.property.listing = imported.listings.get(id) ?? null;
       return Response.json(
-        { ...detail, media: imported.media.get(id) ?? null },
+        {
+          ...detail,
+          buildingAddresses: detail.buildingAddresses?.map((item) => {
+            const listing = imported.listings.get(item.id);
+            return {
+              ...item,
+              forSale: listing?.kind === "sale" && listing.status === "active",
+            };
+          }),
+          media: imported.media.get(id) ?? null,
+        },
         { headers },
       );
     }
-    const result = await records(
-      parseBounds(rect) ?? defaultBounds,
-      raw ? parseSearch(raw) : null,
-    );
+    const result = scope
+      ? await directory(scope, Number(page), imported.listings)
+      : await records(
+          parseBounds(rect) ?? defaultBounds,
+          raw ? parseSearch(raw) : null,
+        );
     return Response.json(
       {
         ...result,

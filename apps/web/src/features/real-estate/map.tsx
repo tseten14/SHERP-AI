@@ -18,6 +18,7 @@ import {
   type Layer,
   type LayerData,
   type Property,
+  type TourPoint,
 } from "./model";
 
 export type View = "2D" | "3D" | "Property" | "Aerial";
@@ -61,6 +62,12 @@ function canvasStyle(): ml.StyleSpecification {
   const paper = style.layers.find((layer) => layer.id === "paper");
   if (paper?.type === "background")
     paper.paint = { "background-color": "#e8eadf" };
+  style.light = {
+    anchor: "viewport",
+    color: "#fff8e9",
+    intensity: 0.48,
+    position: [1.4, 215, 39],
+  };
   return style;
 }
 function register(map: ml.Map) {
@@ -163,6 +170,29 @@ function register(map: ml.Map) {
   );
   map.addLayer(
     {
+      id: "re-building-shadow",
+      type: "fill",
+      source: "re-buildings",
+      paint: {
+        "fill-color": "#273931",
+        "fill-opacity": 0.16,
+        "fill-translate": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          13,
+          ["literal", [1, 1]],
+          18,
+          ["literal", [9, 7]],
+          20,
+          ["literal", [25, 19]],
+        ],
+      },
+    },
+    "names",
+  );
+  map.addLayer(
+    {
       id: "re-building-fill",
       source: "re-buildings",
       type: "fill",
@@ -182,8 +212,24 @@ function register(map: ml.Map) {
       filter: [">", ["coalesce", ["get", "height"], 0], 0],
       paint: {
         "fill-extrusion-height": ["get", "height"],
-        "fill-extrusion-color": "#a1b0ac",
-        "fill-extrusion-opacity": 0.92,
+        "fill-extrusion-color": [
+          "step",
+          ["get", "height"],
+          "#bbb6ab",
+          4,
+          "#e1d2bc",
+          6,
+          "#c5cfd4",
+          8,
+          "#e6d5c4",
+          11,
+          "#d6b3a2",
+          17,
+          "#c4ced2",
+          30,
+          "#a5bcc9",
+        ],
+        "fill-extrusion-opacity": 1,
         "fill-extrusion-vertical-gradient": true,
       },
     },
@@ -289,12 +335,14 @@ const visibility = (m: ml.Map, id: string, value: boolean) => {
 };
 
 type Props = {
+  inert: boolean;
   active: boolean;
   view: View;
   terrain: boolean;
   layerData: Partial<Record<Layer, LayerData>>;
   visible: Set<Layer>;
   records: Property[];
+  tourMap?: TourPoint[];
   market: { kind: "sale" | "rent"; min: number; max: number } | null;
   detail: Detail | null;
   route: Feature<LineString> | null;
@@ -316,6 +364,11 @@ export default function EstateMap(props: Props) {
     current = useRef(props),
     readyRef = useRef(false);
   const lookup = useMemo(() => propertyIndex(props.records), [props.records]);
+  const directory = useMemo(
+    () => new Map(props.tourMap?.map((item) => [item.buildingId, item])),
+    [props.tourMap],
+  );
+  const tours = useRef(directory);
   const index = useRef(lookup);
   const previousView = useRef<View | null>(null);
   const loadedLayers = useRef(new Map<Layer, FeatureCollection>());
@@ -329,8 +382,9 @@ export default function EstateMap(props: Props) {
     } | null>(null);
   useEffect(() => {
     current.current = props;
+    tours.current = directory;
     index.current = lookup;
-  }, [props, lookup]);
+  }, [props, lookup, directory]);
   useEffect(() => {
     if (!container.current) return;
     let map: ml.Map;
@@ -406,7 +460,11 @@ export default function EstateMap(props: Props) {
       if (!readyRef.current) return;
       const hit = map.queryRenderedFeatures(e.point, { layers: pickLayers })[0];
       if (hit && typeof hit.properties.id === "string")
-        current.current.onPick(propertyFor(hit)?.id ?? hit.properties.id);
+        current.current.onPick(
+          tours.current.get(hit.properties.id)?.id ??
+            propertyFor(hit)?.id ??
+            hit.properties.id,
+        );
     });
     let highlighted = "";
     map.on("mousemove", (e) => {
@@ -432,6 +490,7 @@ export default function EstateMap(props: Props) {
           x: e.point.x,
           y: e.point.y,
           title:
+            tours.current.get(id)?.name ||
             record?.address ||
             record?.name ||
             hit.properties.name ||
@@ -486,10 +545,16 @@ export default function EstateMap(props: Props) {
       "re-building-fill",
       props.visible.has("buildings") && props.view !== "Aerial",
     );
+    visibility(
+      map,
+      "re-building-shadow",
+      props.visible.has("buildings") &&
+        (props.view === "3D" || props.view === "Property"),
+    );
     if (props.view === "Aerial" && !map.getSource("orthophoto")) {
       map.addSource("orthophoto", {
         type: "image",
-        url: "/realworld/ann-arbor-naip-2022.webp",
+        url: "/realworld/ann-arbor-naip-2024.webp",
         coordinates: [
           [-83.767, 42.294],
           [-83.721, 42.294],
@@ -524,6 +589,24 @@ export default function EstateMap(props: Props) {
   useEffect(() => {
     const map = ref.current;
     if (!map || !ready) return;
+    if (props.tourMap) {
+      setData(
+        map,
+        "re-records",
+        collection(
+          props.tourMap.map((p) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: p.coordinate },
+            properties: {
+              id: p.id,
+              name: p.name,
+              selected: props.selected === p.id,
+            },
+          })),
+        ),
+      );
+      return;
+    }
     setData(
       map,
       "re-records",
@@ -549,7 +632,7 @@ export default function EstateMap(props: Props) {
         })),
       ),
     );
-  }, [props.records, props.market, props.selected, ready]);
+  }, [props.records, props.tourMap, props.market, props.selected, ready]);
   useEffect(() => {
     const map = ref.current;
     if (!map || !ready) return;
@@ -614,7 +697,7 @@ export default function EstateMap(props: Props) {
       });
   }, [props.command, ready]);
   return (
-    <div className="re-map-surface">
+    <div className="re-map-surface" inert={props.inert}>
       <div ref={container} className="re-map-canvas" data-map-ready={ready} />
       {error && (
         <p className="re-map-error" role="status">

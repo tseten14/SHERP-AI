@@ -1,6 +1,14 @@
 # Ann Arbor Real Estate Explorer QA
 
-## Functional coverage
+## Apartment walkthroughs · December 13, 2026
+
+The local city snapshot contained 39,275 address points, 35,113 footprints and 32,367 parcels. Matching by parcel key, residential use and point containment yielded 3,429 buildings with 11,988 address records. The local check resolved each record through the property lookup and verified the selected footprint. An address count does not indicate the number of apartments available or listed.
+
+With optional neighborhood layers disabled, 3,427 matched footprints supported at least one furnished studio or one-bedroom example. Two used the whole-floor walkthrough. The check sampled an interior 9 × 9 grid in each of 10,217 layout alternatives against the outer walls and any courtyards. A 10 cm flood fill found a route to all 576 room destinations across 144 sampled dimension groups. These checks cover simulated geometry. They cannot establish the actual floor plan of a residence.
+
+The focused browser checks use isolated fixtures to exercise duplicate-address grouping, sale authorization, front entrance, layout changes, switching addresses, keyboard and touch movement, and a return to the map. A production CSS ordering issue could collapse the map container. The regression check compares the map canvas height to its parent before testing pointer selection. A separate local headless check opened a downtown pin, switched addresses in a Northbury building and inspected the furnished layouts.
+
+## Earlier functional coverage
 
 The repository-wide Playwright regression run passed 168 checks in 4.1 minutes. One CV Scan Satellite test was skipped because the local companion gateway was outside the production test server. The focused Real Estate suite passed all six checks after the final aerial-loading and market-label refinements. The production build and TypeScript check passed. The web lint run reported zero errors and 21 warnings in existing files.
 
@@ -37,4 +45,4 @@ The QA run found a redundant mobile landmark, a slow live address lookup, and ad
 
 ## Remaining data and deployment limits
 
-The default install has no authorized market feed, transaction history, property photos, floor plans, tours or permit feed. The context panel shows mapped transit stops. Timetabled transit routing requires an authorized feed and router support. A private persistent store must be configured to accept real enquiries. Local SQLite is intended for a single writer host. The aerial image is a dated central-city crop. Review the [source and coverage register](DATA_SOURCES.md) before changing the coverage or redistribution model.
+The default install has no authorized market feed, transaction history, property photos, floor plans, recorded tours or permit feed. The context panel shows mapped transit stops. Timetabled transit routing requires an authorized feed and router support. A private persistent store must be configured to accept real enquiries. Local SQLite is intended for a single writer host. The aerial image is a dated central-city crop. Review the [source and coverage register](DATA_SOURCES.md) before changing the coverage or redistribution model.

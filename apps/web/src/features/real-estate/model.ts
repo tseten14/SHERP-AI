@@ -75,12 +75,14 @@ export type Property = {
   source: Source;
   parcelSource?: Source;
   listing: Listing | null;
+  tourAddressCount?: number;
 };
 export type Building = Feature<
   Polygon | MultiPolygon,
   {
     id: string;
     height: number | null;
+    garage?: boolean;
     name: string | null;
     parcelId: string | null;
   }
@@ -113,6 +115,7 @@ export type Nearby = {
   source: Source;
 };
 export type Detail = {
+  buildingAddresses?: { id: string; address: string; forSale: boolean }[];
   property: Property;
   parcel: Feature<Polygon | MultiPolygon> | null;
   buildings: Building[];
@@ -122,11 +125,20 @@ export type Detail = {
   flood: "intersects" | "clear" | "unknown";
   sources: Source[];
 };
+export type TourPoint = {
+  id: string;
+  buildingId: string;
+  name: string;
+  coordinate: Coordinate;
+};
 export type RecordResponse = {
+  tourMap?: TourPoint[];
   records: Property[];
   marketConnected: boolean;
   enquiryEnabled: boolean;
   partial: boolean;
+  total?: number;
+  mapped?: boolean;
 };
 export const collection = (
   features: Feature<Geometry>[] = [],

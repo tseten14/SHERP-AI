@@ -127,6 +127,45 @@ export function estateTestEnvironment() {
       pin,
     );
   }
+  // Separate from the map-area fixtures. Two public addresses share a
+  // building, while a third sits on the same parcel outside its footprint.
+  const pin = "090920315105";
+  const apartment = [-83.7132, 42.2609, -83.7128, 42.2611];
+  const parcel = [-83.7134, 42.2608, -83.7126, 42.2612];
+  add(
+    "parcels",
+    105,
+    { PIN: pin, LANDUSE: "Multiple Family" },
+    box(parcel),
+    parcel,
+    "",
+    pin,
+  );
+  add(
+    "buildings",
+    205,
+    { ABG_BLD_HG: 40, PackedPin: pin },
+    box(apartment),
+    apartment,
+    "",
+    pin,
+  );
+  for (const [id, x] of [
+    [105, -83.713],
+    [106, -83.71305],
+    [107, -83.7133],
+  ]) {
+    const address = id + " HILL TEST CT";
+    add(
+      "address",
+      id,
+      { SITUS_ADR: address, PackedPin: pin, OWNERNAME: "QA_PRIVATE_FIELD" },
+      { type: "Point", coordinates: [x, 42.261] },
+      [x, 42.261, x, 42.261],
+      address,
+      pin,
+    );
+  }
   const vacant = [-83.7457, 42.2812, -83.74555, 42.2814];
   add(
     "parcels",

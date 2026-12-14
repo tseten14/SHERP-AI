@@ -398,7 +398,7 @@
   background: #e8eadf;
 }
 .re-map-surface,
-.re-map-canvas {
+.re-map-surface > .re-map-canvas {
   position: absolute;
   inset: 0;
 }
@@ -839,7 +839,7 @@
   border-radius: var(--radius-control);
   overflow: hidden;
 }
-.re-footprint-preview canvas {
+.re-footprint-preview svg {
   display: block;
   width: 100%;
   height: auto;

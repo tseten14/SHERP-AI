@@ -1,6 +1,7 @@
 import "server-only";
 import type { Feature, Geometry, MultiPolygon, Point, Polygon } from "geojson";
 import {
+  bbox,
   booleanIntersects,
   booleanPointInPolygon,
   distance,
@@ -14,12 +15,13 @@ import {
   type Category,
   type Coordinate,
   type Layer,
+  type Listing,
   type LayerData,
   type Nearby,
   type Property,
   type Source,
 } from "@/features/real-estate/model";
-import { snapshotFeed, snapshotSource } from "./snapshot";
+import { housingCandidates, snapshotFeed, snapshotSource } from "./snapshot";
 import { realWorldFeatures } from "@/lib/map/realworld-store";
 
 const base =
@@ -98,6 +100,8 @@ type Row = Feature<Geometry, Record<string, unknown>>;
 type Query = {
   bounds?: Bounds;
   id?: number;
+  ids?: number[];
+  housingPage?: number;
   search?: string;
   vacant?: boolean;
   parcelIds?: string[];
@@ -160,9 +164,10 @@ export function category(p: Record<string, unknown>): Category | null {
   if (use.includes("mixed")) return "Mixed-use";
   if (use.includes("townhouse") || use.includes("town house"))
     return "Townhouse";
-  if (/two.family|duplex/.test(use)) return "Duplex";
-  if (/multi.family|three.family|four.family/.test(use)) return "Multifamily";
   if (p.APARTMENT === "YES" || /apartment/.test(use)) return "Apartment";
+  if (/two.family|duplex/.test(use)) return "Duplex";
+  if (/multi(?:ple)?[ -]?family|three.family|four.family/.test(use))
+    return "Multifamily";
   if (/single.family/.test(use)) return "Single-family";
   if (/commercial|office|retail/.test(use)) return "Commercial";
   return null;
@@ -263,6 +268,10 @@ export async function queryCity(key: Feed, options: Query) {
   let where = "1=1";
   if (options.vacant) where = "UPPER(LANDUSE) LIKE '%VACANT%'";
   if (options.id) where = `OBJECTID = ${options.id}`;
+  if (options.ids) where = `OBJECTID IN (${options.ids.join(",")})`;
+  if (options.housingPage !== undefined)
+    where =
+      "(APARTMENT='YES' OR UPPER(LANDUSE) LIKE '%MULTIPLE FAMILY%' OR (Condo='Y' AND LANDUSE IN ('Two Family','Single Family','Res-NonRes Mixed Use'))) AND UPPER(LANDUSE) NOT LIKE '%VACANT%'";
   if (options.search)
     where = `${key === "address" ? "SITUS_ADR" : "UPPER(Bldg_Name)"} LIKE '${key === "address" && /^\d/.test(options.search) ? "" : "%"}${literal(options.search).replaceAll(" ", "%")}%'`;
   if (options.parcelIds)
@@ -277,6 +286,11 @@ export async function queryCity(key: Feed, options: Query) {
     resultRecordCount: String(options.limit + 1),
     ...(options.order && { orderByFields: options.order }),
   }).toString();
+  if (options.housingPage !== undefined)
+    url.searchParams.set(
+      "resultOffset",
+      String(options.housingPage * options.limit),
+    );
   if (options.bounds) {
     url.searchParams.set("geometry", options.bounds.join(","));
     url.searchParams.set("geometryType", "esriGeometryEnvelope");
@@ -284,7 +298,8 @@ export async function queryCity(key: Feed, options: Query) {
     url.searchParams.set("spatialRel", "esriSpatialRelIntersects");
   }
   const data =
-    snapshotFeed(key, options) ?? (await readFeed(url, options.timeout));
+    (options.housingPage === undefined ? snapshotFeed(key, options) : null) ??
+    (await readFeed(url, options.timeout));
   if (!Array.isArray(data.features) || data.error)
     throw Error("City GIS response invalid");
   const rows: Row[] = [];
@@ -327,6 +342,7 @@ function building(row: Row): Building | null {
     properties: {
       id: `b-${id}`,
       name: text(p.Bldg_Name),
+      ...(text(p.PackedPin)?.toLowerCase() === "garage" && { garage: true }),
       height:
         height && height > 2 && height < 1000
           ? +(height * 0.3048).toFixed(1)
@@ -489,6 +505,35 @@ export const smallBox = ([x, y]: Coordinate, amount = 0.0012): Bounds => [
   x + amount,
   y + amount,
 ];
+
+// A city building may have no PackedPin, even when the address point is
+// inside its outline. The viewport list is capped and cannot resolve this.
+async function siteAddress(
+  site: NonNullable<ReturnType<typeof polygon>>,
+  parcelId: string | null,
+) {
+  const bounds = bbox(site).slice(0, 4) as Bounds;
+  if (!parseBounds(bounds.join(","))) return;
+  const result = await queryCity("address", {
+    bounds,
+    limit: 80,
+    timeout: 3200,
+  });
+  if (result.truncated) return;
+  const matches = result.rows.filter((row) => {
+    const linked = pin(row.properties.PackedPin);
+    return (
+      row.geometry.type === "Point" &&
+      (!linked || !parcelId || linked === parcelId) &&
+      booleanPointInPolygon(row.geometry, site)
+    );
+  });
+  if (matches.length === 1)
+    return {
+      address: text(matches[0].properties.SITUS_ADR),
+      parcel: pin(matches[0].properties.PackedPin),
+    };
+}
 export async function cityProperty(id: string) {
   const feed = id.startsWith("a-")
     ? "address"
@@ -508,7 +553,8 @@ export async function cityProperty(id: string) {
     return null;
   const coord = initial.coordinate;
   const source = citySource("parcels");
-  const [local, district, flood, surroundings] = await Promise.all([
+  const site = polygon(selected);
+  const [local, district, flood, surroundings, address] = await Promise.all([
     Promise.all([
       feed === "parcels"
         ? Promise.resolve(selected)
@@ -528,25 +574,39 @@ export async function cityProperty(id: string) {
       () => null,
     ),
     nearby(coord).catch(() => []),
+    site ? siteAddress(site, initial.parcelId).catch(() => null) : null,
   ]);
   const rawParcel = local[0];
   const parcel = polygon(rawParcel);
   const footprints = (local[1]?.rows ?? []).flatMap(
     (row) => building(row) ?? [],
   );
-  const relevant = footprints.filter(
-    (b) =>
-      feed === "buildings" ||
-      (initial.parcelId && b.properties.parcelId === initial.parcelId) ||
-      (parcel && booleanPointInPolygon(pointOnFeature(b), parcel)) ||
-      booleanPointInPolygon(coord, b),
-  );
+  const relevant = footprints
+    .filter(
+      (b) =>
+        feed === "buildings" ||
+        (initial.parcelId && b.properties.parcelId === initial.parcelId) ||
+        (parcel && booleanPointInPolygon(pointOnFeature(b), parcel)) ||
+        booleanPointInPolygon(coord, b),
+    )
+    .sort(
+      (a, b) =>
+        Number(booleanPointInPolygon(coord, b)) -
+        Number(booleanPointInPolygon(coord, a)),
+    );
   const property = record(
     selected,
     rawParcel?.properties,
     relevant.find((b) => b.properties.name)?.properties.name,
   );
   if (!property) return null;
+  if (
+    address &&
+    (!property.parcelId ||
+      !address.parcel ||
+      address.parcel === property.parcelId)
+  )
+    property.address = address.address;
   const overlaps = (r: Row) => {
     const feature = polygon(r);
     return (
@@ -574,11 +634,22 @@ export async function cityProperty(id: string) {
     property,
     parcel,
     buildings: relevant.slice(0, 24),
+    buildingAddresses:
+      feed === "address" &&
+      relevant.length &&
+      property.category !== "Single-family"
+        ? apartmentBuildings()?.find(
+            (item) =>
+              item.buildingId === relevant[0].properties.id &&
+              item.addresses.some((address) => address.id === id),
+          )?.addresses
+        : undefined,
     surroundings,
     zoning,
     flood: floodStatus,
     sources: [
       property.source,
+      ...(site && property.address ? [citySource("address")] : []),
       ...(rawParcel ? [source] : []),
       ...(relevant.length ? [citySource("buildings")] : []),
       ...(district ? [citySource("zoning")] : []),
@@ -710,5 +781,148 @@ export async function mapLayer(key: Layer, bounds: Bounds): Promise<LayerData> {
     source: citySource(key),
     truncated,
     data: collection(features),
+  };
+}
+
+const pageSize = 40;
+type Residence = {
+  buildingId: string;
+  address: Row;
+  parcel: Record<string, unknown>;
+  name: string | null;
+  addresses: { id: string; address: string }[];
+};
+const housingIndex = new WeakMap<object, Residence[]>();
+
+// Group by physical building, never by parcel. Several apartment buildings
+// may share a single lot, and a tower may have hundreds of unit PINs.
+function apartmentBuildings() {
+  const snapshot = housingCandidates();
+  if (!snapshot) return null;
+  const cached = housingIndex.get(snapshot.key);
+  if (cached) return cached;
+  const groups = new Map<number, Residence>();
+  const collator = new Intl.Collator("en", { numeric: true });
+  for (const {
+    address,
+    point,
+    building,
+    footprint,
+    parcel,
+  } of snapshot.candidates()) {
+    if (
+      !text(address.SITUS_ADR) ||
+      !positive(building.OBJECTID) ||
+      /^garage/i.test(building.PackedPin ?? "") ||
+      !/multiple family|apartment|two family|single family|res-nonres mixed/i.test(
+        parcel.LANDUSE ?? "",
+      ) ||
+      /vacant/i.test(parcel.LANDUSE) ||
+      point.type !== "Point" ||
+      !validPosition(point.coordinates) ||
+      !bounded(point.coordinates[0], cityBounds[0], cityBounds[2]) ||
+      !bounded(point.coordinates[1], cityBounds[1], cityBounds[3]) ||
+      !["Polygon", "MultiPolygon"].includes(footprint.type) ||
+      !booleanPointInPolygon(point, footprint)
+    )
+      continue;
+    const existing = groups.get(building.OBJECTID);
+    const addresses = existing?.addresses ?? [];
+    addresses.push({
+      id: "a-" + address.OBJECTID,
+      address: text(address.SITUS_ADR)!,
+    });
+    if (existing) {
+      if (
+        collator.compare(
+          address.SITUS_ADR,
+          String(existing.address.properties.SITUS_ADR),
+        ) >= 0
+      )
+        continue;
+    }
+    groups.set(building.OBJECTID, {
+      buildingId: "b-" + building.OBJECTID,
+      address: { type: "Feature", properties: address, geometry: point },
+      parcel,
+      name: text(building.Bldg_Name),
+      addresses,
+    });
+  }
+  const group = [...groups.values()].sort((a, b) =>
+    collator.compare(
+      String(a.address.properties.SITUS_ADR),
+      String(b.address.properties.SITUS_ADR),
+    ),
+  );
+  for (const item of group)
+    item.addresses.sort((a, b) => collator.compare(a.address, b.address));
+  housingIndex.set(snapshot.key, group);
+  return group;
+}
+
+export async function directory(
+  scope: "apartments" | "sale",
+  page: number,
+  listings: ReadonlyMap<string, Listing>,
+) {
+  const offset = page * pageSize;
+  if (scope === "sale") {
+    // Match only the provider's exact record key, including individual units.
+    const all = [...listings]
+      .filter(([, l]) => l?.kind === "sale" && l.status === "active")
+      .map(([id]) => id)
+      .sort();
+    const keys = all.slice(offset, offset + pageSize);
+    const result = await Promise.all(
+      (["address", "buildings", "parcels"] as const).map(async (feed, i) => {
+        const ids = keys
+          .filter((id) => id.startsWith(["a-", "b-", "p-"][i]))
+          .map((id) => Number(id.slice(2)));
+        if (!ids.length) return [];
+        const { rows } = await queryCity(feed, { ids, limit: ids.length });
+        return rows.flatMap((row) => record(row) ?? []);
+      }),
+    );
+    const records = result.flat().filter((p) => keys.includes(p.id));
+    return {
+      records,
+      partial: offset + pageSize < all.length,
+      total: all.length,
+    };
+  }
+  const local = apartmentBuildings();
+  if (local) {
+    const records = local.slice(offset, offset + pageSize).flatMap((item) => {
+      const p = record(item.address, item.parcel, item.name);
+      return p ? [{ ...p, tourAddressCount: item.addresses.length }] : [];
+    });
+    return {
+      records,
+      ...(page === 0 && {
+        tourMap: local.map(({ address, buildingId, name }) => ({
+          id: "a-" + address.properties.OBJECTID,
+          buildingId,
+          name: text(address.properties.SITUS_ADR) ?? name,
+          coordinate: (address.geometry as Point).coordinates.slice(0, 2),
+        })),
+      }),
+      total: local.length,
+      mapped: true,
+      partial: offset + pageSize < local.length,
+    };
+  }
+  // Without a complete spatial snapshot, page the residential parcels directly.
+  // The provider does not guarantee a usable footprint for every parcel.
+  const { rows, truncated } = await queryCity("parcels", {
+    housingPage: page,
+    order: "OBJECTID ASC",
+    limit: pageSize,
+    timeout: 13000,
+  });
+  return {
+    records: rows.flatMap((row) => record(row) ?? []),
+    partial: truncated,
+    mapped: false,
   };
 }

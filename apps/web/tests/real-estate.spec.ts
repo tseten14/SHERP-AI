@@ -6,6 +6,20 @@ import {
   initialFilters,
 } from "../src/features/real-estate/filters";
 
+import {
+  contains,
+  makeSite,
+  siteParts,
+  walkable,
+} from "../src/features/real-estate/site-plan";
+import {
+  apartmentInterior,
+  apartmentPlans,
+  toBuilding,
+} from "../src/features/real-estate/apartment";
+import { frame } from "../src/features/realworld/geo";
+import type { Detail } from "../src/features/real-estate/model";
+
 const bbox = "-83.754,42.274,-83.735,42.29";
 const testImage = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAECAIAAAA8r+mnAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQImWPwLMnAihioJwEAJC0koZ4XzRYAAAAASUVORK5CYII=",
@@ -242,6 +256,8 @@ test("workspace supports discovery, 3D, parcels, favorites, comparison, tours an
   const canvas = page.locator(".re-map-canvas .maplibregl-canvas");
   const area = await canvas.boundingBox();
   expect(area).not.toBeNull();
+  const frameBox = await page.locator(".re-map-wrap").boundingBox();
+  expect(area!.height).toBeCloseTo(frameBox!.height, 0);
   // The first fixture address is 0.0001 degrees west of the fixed center.
   const target = { x: area!.width / 2 - 6, y: area!.height / 2 };
   await expect(async () => {
@@ -262,12 +278,12 @@ test("workspace supports discovery, 3D, parcels, favorites, comparison, tours an
     .getByRole("button", { name: "Close property details", exact: true })
     .click();
   const aerial = page.waitForResponse((response) =>
-    response.url().endsWith("/realworld/ann-arbor-naip-2022.webp"),
+    response.url().endsWith("/realworld/ann-arbor-naip-2024.webp"),
   );
   await map.getByRole("button", { name: "Aerial" }).click();
   expect((await aerial).ok()).toBe(true);
   await expect(
-    page.getByText("USDA NAIP · Ann Arbor 2022", { exact: true }),
+    page.getByText("USDA NAIP · Ann Arbor 2024", { exact: true }),
   ).toBeVisible();
   await map.getByRole("button", { name: "3D", exact: true }).click();
   await page.getByText("Layers", { exact: true }).click();
@@ -462,4 +478,261 @@ test("property workspace stays usable at phone width and passes automated access
   expect(
     violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
   ).toEqual([]);
+});
+
+test("a building keeps its identity and a unique address, vacant land stays unmodeled", async ({
+  request,
+  page,
+}) => {
+  const detail = await (
+    await request.get("/api/real-estate/properties?id=b-201")
+  ).json();
+  expect(detail.property).toMatchObject({
+    id: "b-201",
+    name: "QA Cedar House",
+    address: "111 QA ARBOR ST",
+    listing: null,
+  });
+  expect(detail.media).toBeNull();
+  await page.goto("/maps/real-estate?property=p-103");
+  await expect(
+    page.getByText("Vacant land", { exact: true }).last(),
+  ).toBeVisible();
+  await expect(page.locator(".re-scene")).toHaveCount(0);
+  await page.getByRole("button", { name: "Interior", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Walk inside" })).toHaveCount(
+    0,
+  );
+});
+
+test("walkthrough clips movement to actual walls, openings, furniture and courtyards", async ({
+  request,
+}) => {
+  const data: Detail = await (
+    await request.get("/api/real-estate/properties?id=a-101")
+  ).json();
+  const projection = frame(data.property.coordinate);
+  const ring = (d: number) =>
+    [
+      [-d, -d],
+      [d, -d],
+      [d, d],
+      [-d, d],
+      [-d, -d],
+    ].map(([x, z]) => projection.toGeo(x, z));
+  data.buildings[0].geometry = {
+    type: "MultiPolygon",
+    coordinates: [[ring(11), ring(2)], [ring(1)]],
+  };
+  const parts = siteParts(data);
+  expect(parts).toHaveLength(2);
+  const part = parts.find((p) => !p.atAddress)!;
+  expect(part.size).toBeCloseTo(468);
+  const site = makeSite(part, data, [])!;
+  expect(site.height).toBe(9.1);
+  expect(walkable(site, site.walls, site.rooms[0].at)).toBe(true);
+  expect(walkable(site, site.walls, [0, 0])).toBe(false);
+  expect(walkable(site, site.walls, [0, -11])).toBe(false);
+  expect(walkable(site, site.walls, [0, -23])).toBe(false);
+  expect(walkable(site, site.walls, [0, site.rooms[1].start])).toBe(true);
+  expect(walkable(site, site.walls, [3, site.rooms[1].start])).toBe(false);
+  expect(walkable(site, [[-1, -3, 1, -1]], [0, -2])).toBe(false);
+});
+
+test("phone walkthrough supports estimated heights, a local-only scene, movement, room jumps and exit", async ({
+  page,
+}) => {
+  test.setTimeout(55000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && /WebGL|shader/i.test(msg.text()))
+      errors.push(msg.text());
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/realworld/world?*", (r) =>
+    r.fulfill({ json: { features: [] } }),
+  );
+  await page.goto("/maps/real-estate?property=a-102");
+  const scene = page.locator(".re-scene");
+  const enter = scene.getByRole("button", { name: "Enter building" });
+  await expect(enter).toBeVisible({ timeout: 20000 });
+  await expect(scene).toContainText("height and roof");
+  await expect(page.locator(".re-footprint-preview image")).toHaveAttribute(
+    "href",
+    /naip-2024/,
+  );
+  await expect(
+    scene.getByRole("link", { name: /Street View/ }),
+  ).toHaveAttribute("href", /map_action=pano&viewpoint=/);
+  await enter.click();
+  const marker = scene.locator(".re-room-plan g");
+  await expect(marker).toHaveAttribute("transform", /translate/);
+  await expect(scene).toContainText("Simulated interior");
+  const initial = await marker.getAttribute("transform");
+  await page.keyboard.down("w");
+  await expect(marker).not.toHaveAttribute("transform", initial!);
+  await page.keyboard.up("w");
+  const moved = await marker.getAttribute("transform");
+  const forward = scene.getByRole("button", { name: "Walk forward" });
+  await forward.hover();
+  await page.mouse.down();
+  await expect(marker).not.toHaveAttribute("transform", moved!);
+  await page.mouse.up();
+  const beforeJump = await marker.getAttribute("transform");
+  await scene.getByLabel("Jump to room").selectOption("1");
+  await expect(marker).not.toHaveAttribute("transform", beforeJump!);
+  await expect(marker).toHaveAttribute("transform", /translate\(0 -/);
+  await page.keyboard.press("Escape");
+  await expect(enter).toBeVisible();
+  await page.getByRole("button", { name: "Interior", exact: true }).click();
+  await page.getByRole("button", { name: "Walk inside" }).click();
+  await scene.getByRole("button", { name: "Exit building" }).click();
+  await page.getByRole("button", { name: "Back to map" }).click();
+  await expect(page).toHaveURL(/real-estate$/);
+  await expect(scene).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("citywide tours count each footprint once and keep active sales separate", async ({
+  request,
+}) => {
+  const api = "/api/real-estate/properties?";
+  const tours = await (await request.get(api + "collection=apartments")).json();
+  expect(tours).toMatchObject({
+    total: 1,
+    partial: false,
+    mapped: true,
+    records: [
+      {
+        id: "a-105",
+        category: "Multifamily",
+        tourAddressCount: 2,
+        listing: null,
+      },
+    ],
+    tourMap: [{ id: "a-105", buildingId: "b-205", name: "105 HILL TEST CT" }],
+  });
+  expect(JSON.stringify(tours)).not.toContain("QA_PRIVATE_FIELD");
+  const sales = await (await request.get(api + "collection=sale")).json();
+  expect(sales).toMatchObject({
+    total: 1,
+    records: [{ id: "a-101", listing: { status: "active", kind: "sale" } }],
+  });
+  for (const query of [
+    "page=1",
+    "collection=apartments&page=-1",
+    "collection=sale&q=Arbor",
+    "collection=unknown",
+  ]) {
+    expect((await request.get(api + query)).status()).toBe(400);
+  }
+});
+
+test("apartment examples stay inside the exterior and all rooms are connected around furniture", async ({
+  request,
+}) => {
+  const data: Detail = await (
+    await request.get("/api/real-estate/properties?id=a-105")
+  ).json();
+  const projection = frame(data.property.coordinate);
+  const square = (r: number) =>
+    [
+      [-r, -r],
+      [r, -r],
+      [r, r],
+      [-r, r],
+      [-r, -r],
+    ].map(([x, z]) => projection.toGeo(x, z));
+  data.buildings[0].geometry = {
+    type: "Polygon",
+    coordinates: [square(15), square(4)],
+  };
+  const site = makeSite(siteParts(data)[0], data, [])!;
+  const plans = apartmentPlans(site);
+  expect(plans.map((plan) => plan.separate)).toEqual([true, true, false]);
+  for (const plan of plans) {
+    const { blocks } = apartmentInterior(plan, site);
+    const points = Array.from({ length: 9 }, (_, i) => i / 8);
+    for (const x of points)
+      for (const z of points) {
+        const point = toBuilding(plan, [
+          0.01 + x * (plan.width - 0.02),
+          0.01 + z * (plan.depth - 0.02),
+        ]);
+        expect(contains(point, site.rings)).toBe(true);
+      }
+    // A 10 cm flood fill catches inaccessible door gaps as well as bad spawns.
+    const cell = ([x, z]: number[]) => [Math.round(10 * x), Math.round(10 * z)];
+    const queue = [cell(plan.rooms[0].at)];
+    const reachable = new Set([queue[0].join(",")]);
+    for (const [x, z] of queue) {
+      for (const [u, v] of [
+        [x + 1, z],
+        [x - 1, z],
+        [x, z + 1],
+        [x, z - 1],
+      ]) {
+        const key = u + "," + v;
+        if (!reachable.has(key) && walkable(plan, blocks, [u / 10, v / 10])) {
+          reachable.add(key);
+          queue.push([u, v]);
+        }
+      }
+    }
+    for (const room of plan.rooms) {
+      expect(walkable(plan, blocks, room.at), room.name).toBe(true);
+      expect(reachable.has(cell(room.at).join(",")), room.name).toBe(true);
+    }
+  }
+});
+
+test("open a citywide tour, inspect the entrance, switch apartments and return to the map", async ({
+  page,
+}) => {
+  test.setTimeout(65000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/api/realworld/world?*", (route) =>
+    route.fulfill({ json: { features: [] } }),
+  );
+  await page.goto("/maps/real-estate");
+  await page.getByRole("button", { name: "Apartments & condos" }).click();
+  const card = page
+    .locator(".re-open-record")
+    .filter({ hasText: "105 HILL TEST CT" });
+  await expect(card).toContainText("2 mapped addresses");
+  await card.click();
+  const scene = page.locator(".re-scene");
+  await scene
+    .getByRole("button", { name: "Front door" })
+    .click({ timeout: 20000 });
+  await expect(scene.getByRole("button", { name: "Orbit" })).toBeVisible();
+  await scene.getByRole("button", { name: "Enter building" }).click();
+  const space = scene.getByLabel("Simulated space");
+  await expect(space).toContainText("Studio");
+  await space.selectOption("2");
+  await expect(scene.getByLabel("Jump to room")).toContainText("Sleeping area");
+  await scene.getByLabel("Simulated floor").selectOption("1");
+  await scene.getByLabel("Jump to room").selectOption({ label: "Bathroom" });
+  await expect(scene).toContainText("Layout and furnishings are estimated");
+  await space.selectOption("-1");
+  await expect(scene).not.toContainText("sq ft example");
+  await scene.getByRole("button", { name: "Exit building" }).click();
+  const addresses = page.getByLabel(/Addresses in this building/);
+  await expect(addresses.locator("option")).toHaveCount(2);
+  await addresses.selectOption("a-106");
+  await expect(page).toHaveURL(/property=a-106/);
+  await expect(
+    page.getByRole("heading", { name: "106 HILL TEST CT" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back to map" }).click();
+  await expect(card).toBeVisible();
+  await page.getByRole("button", { name: "For sale", exact: true }).click();
+  await expect(page.locator(".re-open-record")).toHaveCount(1);
+  await expect(page.locator(".re-open-record")).toContainText(
+    "111 QA ARBOR ST",
+  );
+  expect(errors).toEqual([]);
 });

@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   currency,
   estatePath,
@@ -63,7 +63,9 @@ export function PropertyCard({
         <span>
           {item.listing
             ? `${item.listing.kind === "rent" ? "Rental" : "Sale"} · ${item.listing.status}`
-            : "Public property record"}
+            : item.tourAddressCount
+              ? "3D walkthrough"
+              : "Public property record"}
         </span>
         <strong>{propertyTitle(item)}</strong>
         {item.name && item.address && <em>{item.name}</em>}
@@ -71,7 +73,9 @@ export function PropertyCard({
           {[
             item.category,
             item.year,
-            displayArea(item) && `${number(displayArea(item)!)} sq ft`,
+            item.tourAddressCount && item.tourAddressCount > 1
+              ? `${item.tourAddressCount} mapped addresses`
+              : displayArea(item) && `${number(displayArea(item)!)} sq ft`,
           ]
             .filter(Boolean)
             .join(" · ") || "City GIS record"}
@@ -105,79 +109,117 @@ export function PropertyCard({
   );
 }
 function FootprintPreview({ detail }: { detail: Detail }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const ctx = canvas.current?.getContext("2d");
-    if (!ctx) return;
-    const polygons = [detail.parcel, ...detail.buildings].flatMap(
-      (shape, i) => {
-        if (!shape) return [];
-        const rings =
-          shape.geometry.type === "Polygon"
-            ? [shape.geometry.coordinates]
-            : shape.geometry.coordinates;
-        return rings.map((ring) => ({ ring, parcel: i === 0 }));
-      },
-    );
-    const xFactor = Math.cos((detail.property.coordinate[1] * Math.PI) / 180);
-    let w = Infinity,
-      s = Infinity,
-      e = -Infinity,
-      n = -Infinity;
-    for (const { ring } of polygons)
-      for (const edge of ring)
-        for (const [lon, lat] of edge) {
-          const x = (lon - detail.property.coordinate[0]) * xFactor;
-          const y = lat - detail.property.coordinate[1];
-          w = Math.min(w, x);
-          e = Math.max(e, x);
-          s = Math.min(s, y);
-          n = Math.max(n, y);
-        }
-    if (!Number.isFinite(w)) return;
-    const scale = Math.min(
-      386 / Math.max(e - w, 0.00001),
-      156 / Math.max(n - s, 0.00001),
-    );
-    ctx.clearRect(0, 0, 440, 200);
-    for (const { ring, parcel } of polygons) {
-      ctx.beginPath();
-      for (const edge of ring) {
-        edge.forEach(([lon, lat], i) => {
-          const x =
-            220 +
-            ((lon - detail.property.coordinate[0]) * xFactor - (w + e) / 2) *
-              scale;
-          const y =
-            100 - (lat - detail.property.coordinate[1] - (s + n) / 2) * scale;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.closePath();
-      }
-      ctx.fillStyle = parcel ? "#f3ddaa" : "#95b5a1";
-      ctx.strokeStyle = parcel ? "#a65d20" : "#31594d";
-      ctx.lineWidth = parcel ? 2 : 1.5;
-      ctx.setLineDash(parcel ? [5, 4] : []);
-      ctx.fill("evenodd");
-      ctx.stroke();
+  const [failed, setFailed] = useState(false);
+  const shapes = [detail.parcel, ...detail.buildings].flatMap((shape, i) => {
+    if (!shape) return [];
+    return (
+      shape.geometry.type === "Polygon"
+        ? [shape.geometry.coordinates]
+        : shape.geometry.coordinates
+    ).map((rings) => ({ rings, parcel: i === 0 }));
+  });
+  if (!shapes.length) return null;
+  const [, lat] = detail.property.coordinate;
+  const aspect = Math.cos((lat * Math.PI) / 180);
+  let west = Infinity,
+    east = -Infinity,
+    south = Infinity,
+    north = -Infinity;
+  for (const { rings, parcel } of shapes) {
+    // A campus or condo parcel can span several blocks. Keep the actual
+    // building visible even when its parcel is much larger than the site.
+    if (parcel && detail.buildings.length) continue;
+    for (const [x, y] of rings[0]) {
+      west = Math.min(west, x);
+      east = Math.max(east, x);
+      south = Math.min(south, y);
+      north = Math.max(north, y);
     }
-  }, [detail]);
-  if (!detail.parcel && !detail.buildings.length) return null;
+  }
+  const scale = Math.min(
+    294 / Math.max((east - west) * aspect, 0.00029),
+    118 / Math.max(north - south, 0.00021),
+  );
+  const x = (v: number) => 220 + (v - (east + west) / 2) * aspect * scale;
+  const y = (v: number) => 100 - (v - (south + north) / 2) * scale;
+  const photo = failed
+    ? null
+    : [
+        {
+          url: "/realworld/capture/naip-2024.webp",
+          w: -83.753,
+          s: 42.272,
+          e: -83.733,
+          n: 42.285,
+        },
+        {
+          url: "/realworld/ann-arbor-naip-2024.webp",
+          w: -83.767,
+          s: 42.26,
+          e: -83.721,
+          n: 42.294,
+        },
+      ].find(
+        ({ w, s, e, n }) =>
+          x(w) <= 0 && x(e) >= 440 && y(n) <= 0 && y(s) >= 200,
+      );
   return (
     <figure className="re-footprint-preview">
-      <canvas
-        width={440}
-        height={200}
+      <svg
+        viewBox="0 0 440 200"
         role="img"
-        aria-label="Verified exterior building and parcel outlines"
-      />
-      <figcaption>Exterior footprint preview</figcaption>
+        aria-label="Mapped building and parcel outlines"
+      >
+        {photo && (
+          <image
+            href={photo.url}
+            x={x(photo.w)}
+            y={y(photo.n)}
+            width={x(photo.e) - x(photo.w)}
+            height={y(photo.s) - y(photo.n)}
+            preserveAspectRatio="none"
+            onError={() => setFailed(true)}
+          />
+        )}
+        {shapes.map(({ rings, parcel }, i) => (
+          <path
+            key={i}
+            d={rings
+              .map(
+                (r) =>
+                  "M" + r.map(([a, b]) => x(a) + " " + y(b)).join("L") + "Z",
+              )
+              .join(" ")}
+            fillRule="evenodd"
+            fill={photo ? "none" : parcel ? "#f3ddaa" : "#95b5a1"}
+            stroke={
+              photo
+                ? parcel
+                  ? "#ffdf81"
+                  : "#a8fff4"
+                : parcel
+                  ? "#a65d20"
+                  : "#31594d"
+            }
+            strokeWidth="2"
+            strokeDasharray={parcel ? "6 4" : undefined}
+          />
+        ))}
+      </svg>
+      <figcaption>
+        {photo ? "USDA NAIP 2024 with city outlines" : "Mapped outlines"}
+      </figcaption>
     </figure>
   );
 }
 
-function MediaPanel({ detail }: { detail: Detail }) {
+function MediaPanel({
+  detail,
+  onEnter,
+}: {
+  detail: Detail;
+  onEnter: () => void;
+}) {
   const media = detail.media;
   const [roomId, setRoom] = useState<string | null>(null),
     [unitId, setUnit] = useState(""),
@@ -186,7 +228,19 @@ function MediaPanel({ detail }: { detail: Detail }) {
   if (!media)
     return (
       <section className="re-empty">
-        <h3>Interior and gallery</h3>
+        {detail.buildings.length > 0 &&
+          detail.property.category !== "Vacant land" && (
+            <>
+              <h3>Simulated walkthrough</h3>
+              <p>
+                The city outline sets the exterior walls. Room divisions,
+                finishes and furniture are estimates.
+              </p>
+              <button type="button" className="re-primary" onClick={onEnter}>
+                Walk inside
+              </button>
+            </>
+          )}
         <FootprintPreview detail={detail} />
         <p>
           Authorized property photos, floor plans and interior tours are
@@ -201,6 +255,12 @@ function MediaPanel({ detail }: { detail: Detail }) {
   const current = media.photos[Math.min(photo, media.photos.length - 1)];
   return (
     <div className="re-media">
+      {detail.buildings.length > 0 &&
+        detail.property.category !== "Vacant land" && (
+          <button className="re-primary" type="button" onClick={onEnter}>
+            Walk inside the 3D simulation
+          </button>
+        )}
       {media.units.length > 0 && (
         <label>
           Available tours
@@ -413,9 +473,11 @@ function EnquiryForm({ id, enabled }: { id: string; enabled: boolean }) {
 }
 export function PropertyDetails({
   detail,
+  onAddress,
   enquiry,
   escape,
   onExterior,
+  onEnter,
   onRoute,
   routeText,
   onSave,
@@ -425,9 +487,11 @@ export function PropertyDetails({
   onShare,
 }: {
   detail: Detail;
+  onAddress: (id: string) => void;
   enquiry: boolean;
   escape: () => void;
   onExterior: () => void;
+  onEnter: () => void;
   onRoute: (near: Nearby, mode: string) => void;
   routeText: string;
   onSave: () => void;
@@ -499,6 +563,24 @@ export function PropertyDetails({
       <div className="re-detail-content">
         {section === "Property" && (
           <>
+            {detail.buildingAddresses &&
+              detail.buildingAddresses.length > 1 && (
+                <label className="re-building-address">
+                  Addresses in this building ({detail.buildingAddresses.length})
+                  <select
+                    value={p.id}
+                    onChange={(e) => onAddress(e.target.value)}
+                  >
+                    {detail.buildingAddresses.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.address}
+                        {a.forSale ? " · For sale" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            <FootprintPreview detail={detail} />
             <dl className="re-facts">
               <div>
                 <dt>Category</dt>
@@ -564,7 +646,9 @@ export function PropertyDetails({
             </details>
           </>
         )}
-        {section === "Interior" && <MediaPanel detail={detail} />}
+        {section === "Interior" && (
+          <MediaPanel detail={detail} onEnter={onEnter} />
+        )}
         {section === "Nearby" && (
           <>
             <h3>Geographic context</h3>

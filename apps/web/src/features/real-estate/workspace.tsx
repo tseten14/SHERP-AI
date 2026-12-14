@@ -1,5 +1,6 @@
 "use client";
 import "maplibre-gl/dist/maplibre-gl.css";
+import dynamic from "next/dynamic";
 import { StudioIcon } from "@/components/studio-icon";
 import {
   useEffect,
@@ -38,6 +39,16 @@ import {
   type RecordResponse,
 } from "./model";
 import "./workspace.css";
+import "./property-scene.css";
+
+const PropertyScene = dynamic(() => import("./property-scene"), {
+  ssr: false,
+  loading: () => (
+    <div className="re-opening" role="status">
+      Preparing the 3D model…
+    </div>
+  ),
+});
 
 const keys = Object.keys(layers) as Layer[];
 const initialVisible = new Set<Layer>(["buildings", "parcels"]);
@@ -318,7 +329,7 @@ function LayerPicker({
           <small>Terrarium DEM · applies in 3D modes</small>
         </div>
         <p className="re-note">
-          Aerial imagery · USDA NAIP 2022 · central Ann Arbor coverage
+          Aerial imagery · USDA NAIP 2024 · central Ann Arbor coverage
         </p>
       </div>
     </Disclosure>
@@ -349,11 +360,13 @@ export default function RealEstate({ active }: { active: boolean }) {
     [routeText, setRouteText] = useState("");
   const [status, setStatus] = useState(""),
     [ready, setReady] = useState(false);
+  const [inside, setInside] = useState(false);
   const previous = useRef<CameraOptions | null>(null),
     browsingView = useRef<Exclude<View, "Property">>("3D"),
     routeAbort = useRef<AbortController | null>(null);
   const incoming = useRef(false);
   function selectProperty(id: string | null) {
+    setInside(false);
     routeAbort.current?.abort();
     routeAbort.current = null;
     setRoute(null);
@@ -398,8 +411,21 @@ export default function RealEstate({ active }: { active: boolean }) {
     };
   }, [active]);
   const [marketKind, setMarketKind] = useState<"sale" | "rent">("sale");
+  const [directory, setDirectory] = useState<"apartments" | "sale" | null>(
+    null,
+  );
+  const [page, setPage] = useState(0);
+  const [tourMap, setTourMap] = useState<RecordResponse["tourMap"]>();
+  function browse(next: typeof directory) {
+    setFilters(initialFilters);
+    setDraft("");
+    setSubmitted("");
+    setPage(0);
+    setDirectory(next);
+    if (next !== directory || submitted || page !== 0) setResults(null);
+  }
   const box = bounds?.join(",") ?? "";
-  const scope = submitted || box;
+  const scope = directory || submitted || box;
   useEffect(() => {
     if (!active || !scope) return;
     const stop = new AbortController();
@@ -410,14 +436,21 @@ export default function RealEstate({ active }: { active: boolean }) {
       }
     });
     const params = new URLSearchParams(
-      submitted ? { q: scope } : { bounds: scope },
+      directory
+        ? { collection: directory, page: String(page) }
+        : submitted
+          ? { q: scope }
+          : { bounds: scope },
     );
     void json<RecordResponse>(
       `/api/real-estate/properties?${params}`,
       stop.signal,
     )
       .then((result) => {
-        if (!stop.signal.aborted) setResults(result);
+        if (!stop.signal.aborted) {
+          if (directory === "apartments" && !page) setTourMap(result.tourMap);
+          setResults(result);
+        }
       })
       .catch((e) => {
         if (!stop.signal.aborted) {
@@ -429,7 +462,7 @@ export default function RealEstate({ active }: { active: boolean }) {
         if (!stop.signal.aborted) setLoading(false);
       });
     return () => stop.abort();
-  }, [active, scope, submitted, retry]);
+  }, [active, scope, submitted, retry, directory, page]);
   // A visibility change only starts or stops requests for affected layers.
   // Keep the other in-flight requests for this viewport intact.
   const requests = useRef(new Map<Layer, AbortController>());
@@ -568,6 +601,7 @@ export default function RealEstate({ active }: { active: boolean }) {
     updateLink(null, compare, true);
   }
   function chooseView(mode: View) {
+    setInside(false);
     if (mode !== "Property") {
       browsingView.current = mode;
       previous.current = null;
@@ -598,6 +632,7 @@ export default function RealEstate({ active }: { active: boolean }) {
   }
   function goRoute(place: Nearby, mode: string) {
     if (!detail) return;
+    chooseView("2D");
     routeAbort.current?.abort();
     const stop = new AbortController();
     routeAbort.current = stop;
@@ -651,11 +686,22 @@ export default function RealEstate({ active }: { active: boolean }) {
       return;
     }
     setStatus("");
+    if (selected) close();
     setTab("Discover");
+    setDirectory(null);
+    setPage(0);
     if (next === submitted) setRetry((n) => n + 1);
     setSubmitted(next);
   }
   const records = tab === "Saved" ? savedRows : matches;
+  const model =
+    active &&
+    view === "Property" &&
+    detail &&
+    detail.buildings.length > 0 &&
+    detail.property.category !== "Vacant land"
+      ? detail
+      : null;
   return (
     <section
       className="re-workspace"
@@ -694,8 +740,11 @@ export default function RealEstate({ active }: { active: boolean }) {
                 const place = workspacePlaces.find(
                   (p) => p.name === e.target.value,
                 );
-                if (place)
+                if (place) {
+                  if (selected) close();
+                  if (directory) browse(null);
                   setCommand({ action: "place", coordinate: place.coordinate });
+                }
               }}
             >
               <option value="" disabled>
@@ -715,7 +764,11 @@ export default function RealEstate({ active }: { active: boolean }) {
           />
         </div>
       </header>
-      <div className="re-body">
+      <div
+        className="re-body"
+        data-model={!!model}
+        data-inside={!!model && inside}
+      >
         <aside className="re-discovery" aria-label="Property discovery">
           <nav className="re-tabs" aria-label="Real estate tools">
             {tabs.map((t) => (
@@ -741,19 +794,56 @@ export default function RealEstate({ active }: { active: boolean }) {
                   <StudioIcon name="buildings" tone="violet" />
                   {tab === "Saved"
                     ? "Saved properties"
-                    : submitted
-                      ? "Search results"
-                      : "Properties in this area"}
+                    : directory === "apartments"
+                      ? "Apartments & condos"
+                      : directory === "sale"
+                        ? "For sale in Ann Arbor"
+                        : submitted
+                          ? "Search results"
+                          : "Properties in this area"}
                 </h2>
                 <p role="status">
                   {tab === "Saved"
                     ? `${saved.length} saved on this browser`
                     : loading
                       ? "Loading city records…"
-                      : `${matches.length} ${matches.length === 1 ? "record" : "records"}${results?.partial ? " shown" : ""}`}
+                      : directory && results?.total !== undefined
+                        ? `${number(results.total)} ${directory === "sale" ? "active sale records" : "mapped buildings across Ann Arbor"}`
+                        : `${matches.length} ${matches.length === 1 ? "record" : "records"}${results?.partial ? " shown" : ""}`}
                 </p>
               </div>
               {tab === "Discover" && (
+                <div
+                  role="group"
+                  aria-label="Property collection"
+                  className="re-collection"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!directory}
+                    onClick={() => browse(null)}
+                  >
+                    Map area
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={directory === "apartments"}
+                    onClick={() => browse("apartments")}
+                  >
+                    Apartments & condos
+                  </button>
+                  {(results?.marketConnected || directory === "sale") && (
+                    <button
+                      type="button"
+                      aria-pressed={directory === "sale"}
+                      onClick={() => browse("sale")}
+                    >
+                      For sale
+                    </button>
+                  )}
+                </div>
+              )}
+              {tab === "Discover" && !directory && (
                 <FilterBar
                   value={filters}
                   onChange={setFilters}
@@ -761,6 +851,7 @@ export default function RealEstate({ active }: { active: boolean }) {
                 />
               )}
               <div
+                key={directory ? directory + page : "browse"}
                 className="re-record-list"
                 aria-busy={tab === "Discover" && loading}
               >
@@ -780,8 +871,11 @@ export default function RealEstate({ active }: { active: boolean }) {
                   !loading &&
                   !records.length && (
                     <p className="re-empty">
-                      No public records match this view. Change filters or move
-                      the map.
+                      {directory === "sale"
+                        ? "No matching active sale records were returned."
+                        : directory
+                          ? "No matching apartment buildings on this page."
+                          : "No public records match this view. Change filters or move the map."}
                     </p>
                   )}
                 {tab === "Saved" && !saved.length && (
@@ -807,8 +901,39 @@ export default function RealEstate({ active }: { active: boolean }) {
                   />
                 ))}
               </div>
+              {tab === "Discover" &&
+                directory &&
+                (page > 0 || results?.partial) && (
+                  <div className="re-pager">
+                    <button
+                      type="button"
+                      disabled={loading || !page}
+                      onClick={() => {
+                        setResults(null);
+                        setPage(page - 1);
+                      }}
+                    >
+                      Previous
+                    </button>
+                    <span>Page {page + 1}</span>
+                    <button
+                      type="button"
+                      disabled={loading || !results?.partial}
+                      onClick={() => {
+                        setResults(null);
+                        setPage(page + 1);
+                      }}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
               {tab === "Discover" && (
                 <p className="re-data-note">
+                  {directory === "apartments" &&
+                    (results?.mapped === false
+                      ? "City parcels. Footprints vary. "
+                      : "Select any pin for a 3D tour. ")}
                   {results?.marketConnected
                     ? "City property records and authorized listings"
                     : "City property records · Live listings not connected"}
@@ -842,11 +967,17 @@ export default function RealEstate({ active }: { active: boolean }) {
         <div className="re-map-wrap">
           <EstateMap
             active={active}
+            inert={!!model}
             view={view}
             terrain={terrain}
             visible={visible}
             layerData={layerData}
             records={matches}
+            tourMap={
+              directory === "apartments" && tab === "Discover"
+                ? tourMap
+                : undefined
+            }
             market={market}
             detail={detail}
             route={route}
@@ -861,7 +992,17 @@ export default function RealEstate({ active }: { active: boolean }) {
             }}
             command={viewCommand}
           />
-          <div className="re-map-toolbar">
+          {model && (
+            <PropertyScene
+              key={model.property.id}
+              detail={model}
+              command={viewCommand}
+              inside={inside}
+              onInside={setInside}
+              onMap={() => chooseView("2D")}
+            />
+          )}
+          <div className="re-map-toolbar" hidden={!!model && inside}>
             <div className="re-modes" role="group" aria-label="Map mode">
               {modes.map((mode) => (
                 <button
@@ -875,21 +1016,22 @@ export default function RealEstate({ active }: { active: boolean }) {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              className="re-reset"
-              onClick={() => setCommand({ action: "reset" })}
-              aria-label="Reset view to downtown"
-            >
-              ⌖
-            </button>
-            {submitted && (
+            {!model && (
+              <button
+                type="button"
+                className="re-reset"
+                onClick={() => setCommand({ action: "reset" })}
+                aria-label="Reset view to downtown"
+              >
+                ⌖
+              </button>
+            )}
+            {(submitted || directory) && !model && (
               <button
                 className="re-area"
                 type="button"
                 onClick={() => {
-                  setSubmitted("");
-                  setDraft("");
+                  browse(null);
                 }}
               >
                 Search this area
@@ -921,7 +1063,7 @@ export default function RealEstate({ active }: { active: boolean }) {
               </div>
             )}
           </div>
-          {market && (
+          {market && !model && (
             <p className="re-price-legend">
               <strong>Active {market.kind} asking prices</strong>
               <span>
@@ -932,9 +1074,10 @@ export default function RealEstate({ active }: { active: boolean }) {
             </p>
           )}
           {view === "Aerial" && (
-            <p className="re-aerial-credit">USDA NAIP · Ann Arbor 2022</p>
+            <p className="re-aerial-credit">USDA NAIP · Ann Arbor 2024</p>
           )}
-          {view !== "Aerial" &&
+          {!model &&
+            view !== "Aerial" &&
             ["buildings", "parcels"].some(
               (k) =>
                 visible.has(k as Layer) &&
@@ -953,9 +1096,15 @@ export default function RealEstate({ active }: { active: boolean }) {
             <PropertyDetails
               key={selected}
               detail={detail}
+              onAddress={pick}
               enquiry={results?.enquiryEnabled ?? false}
               escape={close}
+              onEnter={() => {
+                setView("Property");
+                setInside(true);
+              }}
               onExterior={() => {
+                setInside(false);
                 setView("Property");
                 setCommand({
                   action: "exterior",

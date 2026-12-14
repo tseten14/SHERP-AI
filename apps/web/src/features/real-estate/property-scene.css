@@ -1,0 +1,405 @@
+.re-body[data-model="true"] .re-discovery,
+.re-body[data-inside="true"] .re-detail,
+.re-map-toolbar[hidden] {
+  display: none;
+}
+.re-body[data-model="true"] .re-map-surface {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.re-body[data-model="true"] .re-map-toolbar {
+  right: 12px;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.re-body[data-model="true"] .re-modes {
+  pointer-events: auto;
+  box-shadow: 0 2px 9px #21372d22;
+}
+.re-scene,
+.re-stage,
+.re-opening,
+.re-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.re-scene,
+.re-opening {
+  background: #cfe3f6;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 1;
+}
+.re-opening {
+  color: #19232e;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+}
+.re-stage canvas {
+  touch-action: none;
+  cursor: grab;
+  display: block;
+}
+.re-stage canvas:active {
+  cursor: grabbing;
+}
+.re-stage canvas:focus-visible {
+  outline-offset: -3px;
+  outline-color: var(--re-accent);
+}
+.re-workspace .re-scene button,
+.re-workspace .re-scene select {
+  font-weight: 625;
+  min-height: 40px;
+  font-size: 14px;
+}
+.re-inside-nav,
+.re-closeup,
+.re-scene .re-structures {
+  position: absolute;
+  top: 16px;
+  display: flex;
+  gap: 5px;
+  left: 16px;
+  flex-wrap: wrap;
+}
+.re-scene .re-structures {
+  top: 59px;
+  left: 12px;
+  max-width: 50%;
+  font-size: 13px;
+}
+.re-closeup {
+  right: 12px;
+  top: 59px;
+  left: auto;
+  flex-direction: column;
+  gap: 1px;
+}
+.re-workspace .re-closeup button {
+  font-size: 22px;
+  width: 41px;
+  padding: 0;
+  box-shadow: 0 2px 6px #1c2e2124;
+}
+.re-scene-caption,
+.re-scene-credit,
+.re-room-plan {
+  position: absolute;
+  background: hsl(var(--sherp-dark-raised) / 0.94);
+  color: #fff;
+  backdrop-filter: blur(12px);
+}
+.re-scene-caption {
+  bottom: 39px;
+  left: 18px;
+  display: flex;
+  max-width: calc(100% - 36px);
+  gap: 24px;
+  align-items: center;
+  border-radius: var(--radius-panel);
+  padding: 14px 17px;
+  box-shadow: 0 6px 19px #081a1a33;
+}
+.re-scene-caption strong {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.re-scene-caption p {
+  font-size: 14px;
+  line-height: 1.3;
+  margin: 3px 0;
+}
+.re-scene-caption span {
+  font-size: 13px;
+  color: hsl(var(--sherp-dark-muted));
+}
+.re-scene-credit {
+  bottom: 0;
+  right: 0;
+  font-size: 11px;
+  border-start-start-radius: 6px;
+  padding: 4px 9px;
+}
+.re-scene-actions {
+  display: grid;
+  gap: 7px;
+  text-align: center;
+  flex: none;
+}
+.re-scene a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.re-scene-actions a {
+  font-size: 12px;
+}
+.re-workspace .re-scene-actions .re-primary {
+  background: var(--ui-fill);
+  color: white;
+  border: 0;
+  padding-inline: 20px;
+  font-size: 16px;
+  border-radius: var(--radius-control);
+}
+.re-workspace .re-scene-actions .re-primary:hover {
+  background: var(--ui-fill-hover);
+}
+.re-room-plan {
+  right: 16px;
+  top: 16px;
+  width: clamp(114px, 14vw, 182px);
+  height: clamp(114px, 14vw, 182px);
+  border-radius: var(--radius-panel);
+  padding: 6px;
+  pointer-events: none;
+}
+.re-move {
+  position: absolute;
+  right: 18px;
+  bottom: 39px;
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.re-move button:first-child {
+  grid-column: 2;
+}
+.re-move button:nth-child(2) {
+  grid-column: 1;
+}
+.re-workspace .re-move button {
+  touch-action: none;
+  user-select: none;
+  width: 48px;
+  height: 48px;
+  font-size: 23px;
+  background: hsl(var(--sherp-dark-raised) / 0.94);
+  color: white;
+  border-color: #ffffff78;
+  border-radius: var(--radius-panel);
+}
+.re-workspace .re-move button:active {
+  background: var(--ui-fill);
+}
+.re-body[data-inside="true"] .re-scene-caption {
+  max-width: calc(100% - 218px);
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .re-body[data-model="true"]:not([data-inside="true"]) .re-detail {
+    position: relative;
+    flex: 0 0 278px;
+  }
+  .re-scene-caption {
+    left: 9px;
+    bottom: 30px;
+    padding: 10px 12px;
+    gap: 12px;
+    max-width: calc(100% - 18px);
+  }
+  .re-scene-caption span {
+    display: none;
+  }
+  .re-room-plan {
+    top: 75px;
+    right: 10px;
+    width: 101px;
+    height: 101px;
+  }
+  .re-scene-caption p {
+    font-size: 12px;
+  }
+  .re-scene-caption strong {
+    font-size: 14px;
+  }
+  .re-scene-actions a {
+    font-size: 11px;
+  }
+  .re-workspace .re-scene-actions .re-primary {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 620px) {
+  .re-body[data-model="true"] {
+    grid-template-rows: minmax(0, 56%) minmax(0, 1fr);
+  }
+  .re-body[data-inside="true"] .re-map-wrap {
+    grid-row: 1 / -1;
+  }
+  .re-body[data-model="true"]:not([data-inside="true"]) .re-detail {
+    width: 100%;
+    height: 100%;
+    grid-row: 2;
+  }
+  .re-body[data-model="true"] .re-map-toolbar {
+    right: 6px;
+  }
+  .re-scene .re-structures,
+  .re-closeup {
+    top: 44px;
+  }
+  .re-scene .re-structures {
+    left: 6px;
+    font-size: 11px;
+    min-height: 30px;
+    padding: 4px;
+  }
+  .re-closeup {
+    right: 6px;
+  }
+  .re-workspace .re-closeup button {
+    min-height: 33px;
+    width: 33px;
+  }
+  .re-scene-caption {
+    padding: 6px 9px;
+    left: 6px;
+    right: 6px;
+    bottom: 24px;
+    justify-content: space-between;
+    max-width: none;
+  }
+  .re-scene-caption p {
+    font-size: 11px;
+  }
+  .re-scene-credit {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+  .re-body[data-inside="true"] .re-scene-caption {
+    max-width: none;
+    bottom: 25px;
+  }
+  .re-move {
+    bottom: 114px;
+    right: 12px;
+  }
+  .re-inside-nav {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+  }
+  .re-workspace .re-inside-nav :is(button, select) {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .re-room-plan {
+    display: none;
+  }
+  .re-scene-caption span {
+    display: none;
+  }
+  .re-scene-caption {
+    padding: 6px 9px;
+    bottom: 24px;
+  }
+  .re-scene-caption p {
+    font-size: 12px;
+  }
+}
+
+.re-collection,
+.re-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 12px 9px;
+  gap: 3px;
+  font-size: 13px;
+}
+.re-collection {
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--ui-field, var(--re-soft));
+  flex-wrap: wrap;
+}
+.re-workspace .re-collection button {
+  flex: 1 0 auto;
+  font-size: 12.5px;
+  padding: 4px 6px;
+  border: 0;
+  min-height: 34px;
+  background: transparent;
+}
+.re-workspace .re-collection button[aria-pressed="true"] {
+  background: var(--re-white);
+  box-shadow: 0 1px 4px #102b361c;
+  font-weight: 650;
+  color: var(--re-accent);
+}
+.re-pager {
+  margin-block: 8px;
+}
+.re-workspace .re-pager button {
+  min-height: 32px;
+  font-size: 13px;
+}
+.re-closeup {
+  align-items: end;
+  gap: 4px;
+}
+.re-workspace .re-closeup .re-entrance {
+  width: auto;
+  padding-inline: 12px;
+  font-size: 14px;
+}
+.re-inside-nav {
+  max-width: calc(100% - 221px);
+}
+@media (max-width: 900px) {
+  .re-inside-nav {
+    max-width: calc(100% - 135px);
+  }
+  .re-workspace .re-closeup .re-entrance {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .re-scene .re-room-plan {
+    top: 10px;
+  }
+}
+@media (max-width: 620px) {
+  .re-inside-nav {
+    right: auto;
+    max-width: calc(100% - 120px);
+    gap: 4px;
+  }
+  .re-workspace .re-inside-nav :is(button, select) {
+    min-height: 36px;
+    max-width: 100%;
+  }
+  .re-collection {
+    margin: 0 8px 5px;
+    flex-shrink: 0;
+  }
+  .re-workspace .re-collection button {
+    min-height: 30px;
+  }
+}
+@media (max-height: 620px) and (orientation: landscape) {
+  .re-inside-nav {
+    max-width: calc(100% - 24px);
+  }
+}
+
+.re-building-address {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+  color: var(--re-muted);
+  font-weight: 600;
+}
+.re-building-address select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
