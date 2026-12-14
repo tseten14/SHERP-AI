@@ -297,7 +297,9 @@ test("mapped street detail renders in separate layers and deduplicates point obj
 test("driving workspace loads independently and supports route playback", async ({
   page,
 }) => {
-  test.setTimeout(175_000);
+  // Software WebGL can spend several seconds per interaction across the
+  // full trip, camera changes and workspace round trip. Keep per-step limits.
+  test.setTimeout(310_000);
   await page.setViewportSize({ width: 980, height: 700 });
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
@@ -830,7 +832,8 @@ test("a mapped wall stops route time at 8× without being labelled traffic", asy
 test("a simulated pedestrian crosses the reserved route and the car resumes at 8×", async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 920, height: 560 });
   const local = frame([-83.743153, 42.27467]);
   const points = [local.toGeo(0, 0), local.toGeo(0, -120)];
   // One 34 m walking link. The deterministic population seed starts a
@@ -878,17 +881,27 @@ test("a simulated pedestrian crosses the reserved route and the car resumes at 8
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Pause simulation").click();
+  // Traffic moves while the page loads. Reset the walker while paused so
+  // slow renderers start the same crossing as fast ones.
+  const population = button("Traffic & Pedestrians");
+  const counts = page.getByLabel("Ambient population");
+  await population.click();
+  await expect(counts).toHaveAttribute("data-pedestrians", "0");
+  await population.click();
+  await expect(counts).toHaveAttribute("data-pedestrians", "1");
   await button("Calculate route").click({ timeout: 30000 });
   await page.getByLabel("Playback speed").selectOption("8");
   await button("Start route").click();
-  await button("Resume simulation").click();
-  // At 8× the guidance may be visible for a single HUD update. Check
-  // every animation frame so retry backoff cannot miss the crossing.
-  await page.waitForFunction(
-    () => document.querySelector(".rw-next")?.textContent?.includes("Yielding"),
-    undefined,
-    { polling: "raf", timeout: 10000 },
-  );
+  // At 8× the entire yield can occur before Playwright returns from click().
+  // Start polling before resuming so even a single guidance frame counts.
+  await Promise.all([
+    page.waitForFunction(
+      () => document.querySelector(".rw-next")?.textContent?.includes("Yielding"),
+      undefined,
+      { polling: "raf", timeout: 20_000 },
+    ),
+    button("Resume simulation").click(),
+  ]);
   await expect(page.locator(".rw-next")).toContainText("Destination reached", {
     timeout: 18000,
   });

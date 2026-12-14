@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { StudioIcon } from "@/components/studio-icon";
 import { useMemo, useState } from "react";
 import {
   geodata,
@@ -211,7 +212,8 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
             aria-label={current.name + " map"}
           >
             <div className={styles.stageMapHeading}>
-              <h2>
+              <h2 className="studio-heading">
+                <StudioIcon name="map" tone="blue" />
                 {showingExample
                   ? "Ann Arbor bridges and culverts"
                   : current.name + " map"}
@@ -322,7 +324,8 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
             className={styles.stageActions}
             aria-label="Ingestion pipeline"
           >
-            <h2>
+            <h2 className="studio-heading">
+              <StudioIcon name="layers" tone="mint" />
               {stage === "input"
                 ? source === exampleSource
                   ? "Review the example"

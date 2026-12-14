@@ -114,19 +114,19 @@ body,
 }
 
 .sherp-workspace .nav-bar button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out) {
-  border: 1px solid #688373;
-  background: transparent;
-  color: #f5f7ed;
+  border: 1px solid hsl(var(--sherp-dark-ink) / .16);
+  background: hsl(var(--sherp-dark-ink) / .075);
+  color: hsl(var(--sherp-dark-ink));
   padding: 0.32rem 0.65rem;
-  border-radius: 3px;
+  border-radius: var(--radius-control);
 }
 
 .sherp-workspace .nav-bar [aria-pressed="true"],
 .sherp-workspace .nav-bar-modes button[aria-selected="true"],
 .sherp-workspace .tools-sidebar .nav-primary {
-  background: var(--color-accent);
-  color: #17251a;
-  border-color: #17251a;
+  background: var(--ui-fill);
+  color: white;
+  border-color: transparent;
 }
 
 .sherp-workspace .tools-sidebar.sidebar {
@@ -169,17 +169,18 @@ body,
 }
 
 .map-reopen-chip {
-  border: 1px solid #688373 !important;
-  background: #16261d !important;
-  color: #f5f7ed !important;
+  border: 1px solid var(--ui-edge) !important;
+  background: var(--ui-glass) !important;
+  color: var(--ui-blue) !important;
+  box-shadow: var(--ui-shadow);
   font-weight: 700;
   min-height: 36px;
   padding: 0.32rem 0.75rem;
-  border-radius: 3px;
+  border-radius: var(--radius-control);
 }
 
 .map-reopen-chip:hover {
-  background: #243d30 !important;
+  background: var(--ui-selected) !important;
 }
 
 .map-reopen-chip:focus-visible {

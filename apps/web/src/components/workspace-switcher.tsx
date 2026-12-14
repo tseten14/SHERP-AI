@@ -1,6 +1,6 @@
 "use client";
 
-import { WorkspaceIndex } from "./workspace-index";
+import { switcherId, WorkspaceIndex } from "./workspace-index";
 import { useEffect, useRef } from "react";
 import type { WorkspaceCompanion } from "@/lib/companion-apps";
 import { workspaceGroups } from "@/lib/workspace-directory";
@@ -14,6 +14,13 @@ export function WorkspaceSwitcher({
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
+    // A link used before hydration carries the native summary target.
+    // Consume only that fragment, leaving other navigation and focus alone.
+    if (location.hash === `#${switcherId}`) {
+      if (document.activeElement === document.body)
+        menu.current?.querySelector("summary")?.focus({ preventScroll: true });
+      window.history.replaceState(null, "", location.pathname + location.search);
+    }
     const closeOutside = (event: PointerEvent) => {
       if (menu.current && !menu.current.contains(event.target as Node))
         menu.current.open = false;
@@ -32,7 +39,7 @@ export function WorkspaceSwitcher({
         }
       }}
     >
-      <summary>Workspaces</summary>
+      <summary id={switcherId}>Workspaces</summary>
       <nav className="workspace-menu" aria-label="Project workspace">
         <WorkspaceIndex
           active={active}

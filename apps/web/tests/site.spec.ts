@@ -202,3 +202,36 @@ test("touch layout reflows and the candidate control is usable", async ({
     await page.close();
   }
 });
+
+test("the dark studio, directory and guides reflow at narrow widths", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  const directory = page.getByRole("region", { name: "Workspaces" });
+  const links = directory.getByRole("link");
+  expect(await links.count()).toBeGreaterThan(0);
+  await expect(directory.locator("a svg[aria-hidden=true]")).toHaveCount(
+    await links.count(),
+  );
+  for (const route of [
+    "/",
+    "/work",
+    "/settings",
+    "/settings/user-guide",
+    "/platform",
+  ]) {
+    await page.goto(route);
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      route,
+    ).toBeLessThanOrEqual(320);
+    const audit = await new AxeBuilder({ page })
+      .withRules(["color-contrast"])
+      .analyze();
+    expect(audit.violations, route).toEqual([]);
+  }
+});

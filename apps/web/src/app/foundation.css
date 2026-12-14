@@ -2,7 +2,10 @@
   margin: 0;
   background: var(--color-chart);
   color: hsl(var(--sherp-dark-ink));
-  border: 1px solid var(--color-chart);
+  border: 1px solid var(--ui-edge);
+  border-radius: var(--radius-panel);
+  overflow: clip;
+  box-shadow: var(--ui-shadow);
   min-width: 0;
 }
 .map-heading,
@@ -67,7 +70,9 @@
 }
 .review-panel {
   background: var(--color-raised);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--ui-edge);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--ui-panel-shadow);
   padding: 1.2rem;
   min-width: 0;
 }
@@ -84,16 +89,16 @@
   width: 100%;
   min-height: 44px;
   margin: 0.35rem 0 0;
-  accent-color: var(--color-signal);
+  accent-color: var(--ui-blue);
 }
 .review-panel select {
   display: block;
   width: 100%;
   min-height: 44px;
   margin-top: 0.35rem;
-  border: 1px solid #6f8275;
-  border-radius: 0.12rem;
-  background: var(--color-raised);
+  border: 1px solid var(--ui-edge);
+  border-radius: var(--radius-control);
+  background: var(--ui-field);
   color: var(--color-ink);
   padding: 0.58rem 0.7rem;
 }
@@ -115,7 +120,8 @@
   max-height: 18rem;
   overflow: auto;
   padding: 0.75rem;
-  background: #ebf0eb;
+  background: var(--ui-field);
+  border-radius: var(--radius-control);
   font: 0.85rem/1.5 var(--font-data);
 }
 .sr-live {
@@ -135,6 +141,6 @@
   align-items: center;
 }
 .review-progress { display: flex; align-items: center; gap: .75rem; font: .8rem var(--font-data); }
-.review-progress progress { accent-color: var(--ui-accent); flex: 1; height: 8px; min-width: 0; }
-.review-next { color: var(--ui-accent); background: transparent; border: 0; padding: 0; }
+.review-progress progress { accent-color: var(--ui-blue); flex: 1; height: 8px; min-width: 0; }
+.review-next { color: var(--ui-blue); background: transparent; border: 0; padding: 0; }
 .review-next:hover { text-decoration: underline; }

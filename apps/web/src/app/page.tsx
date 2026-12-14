@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StudioIcon } from "@/components/studio-icon";
 import { InventoryPreview } from "@/components/inventory-preview";
 import { WorkspaceIndex } from "@/components/workspace-index";
 import { ProjectGallery } from "@/components/project-plates";
@@ -18,7 +19,7 @@ export default function Home() {
               : "Explore street-level inventories and simulate journeys through mapped environments."}
           </p>
           <a className="button primary" href="/map">
-            Open Explore Map <span aria-hidden="true">↗</span>
+            Open Explore Map <StudioIcon name="arrow" />
           </a>
         </div>
         <InventoryPreview />

@@ -14,8 +14,10 @@ const workspaceCompanions = companions.map(
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<p role="status">Opening workspace…</p>}>
-      <WorkspaceShell companions={workspaceCompanions}>{children}</WorkspaceShell>
-    </Suspense>
+    <WorkspaceShell companions={workspaceCompanions}>
+      <Suspense fallback={<p role="status">Opening workspace…</p>}>
+        {children}
+      </Suspense>
+    </WorkspaceShell>
   );
 }

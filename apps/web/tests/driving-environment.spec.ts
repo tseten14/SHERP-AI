@@ -305,7 +305,9 @@ test("concrete carriageways retain their width and the far curb of a T junction"
 test("fresh Balanced sessions enable aerial imagery and fetch the campus detail once", async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  // Preserve Balanced graphics while bounding the software-rendered canvas.
+  test.setTimeout(100_000);
+  await page.setViewportSize({ width: 920, height: 560 });
   await page.addInitScript(() =>
     localStorage.setItem("sherpai.realworld.graphics", "Balanced"),
   );

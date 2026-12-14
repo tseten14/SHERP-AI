@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StudioIcon } from "@/components/studio-icon";
 import { cookies } from "next/headers";
 import { GATE_COOKIE, parseGateSession } from "@/lib/site-gate.mjs";
 import { pageMetadata } from "@/lib/site";
@@ -36,7 +37,10 @@ export default async function SettingsPage() {
           className="settings-card settings-card-wide"
           aria-labelledby="settings-account"
         >
-          <h2 id="settings-account">Your account</h2>
+          <h2 id="settings-account" className="studio-heading">
+            <StudioIcon name="account" tone="blue" />
+            Your account
+          </h2>
           {session ? (
             <dl className="settings-dl">
               <div>
@@ -74,7 +78,10 @@ export default async function SettingsPage() {
         </article>
 
         <article className="settings-card" aria-labelledby="settings-users">
-          <h2 id="settings-users">User guide</h2>
+          <h2 id="settings-users" className="studio-heading">
+            <StudioIcon name="guide" tone="violet" />
+            User guide
+          </h2>
           <p className="settings-note">
             Learn how the site is organized, what each workspace does, and how
             to interpret what you see on the map.
@@ -87,7 +94,10 @@ export default async function SettingsPage() {
           className="settings-card"
           aria-labelledby="settings-developers"
         >
-          <h2 id="settings-developers">Developer documentation</h2>
+          <h2 id="settings-developers" className="studio-heading">
+            <StudioIcon name="code" tone="mint" />
+            Developer documentation
+          </h2>
           <p className="settings-note">
             Run the monorepo locally and trace the architecture, data pipelines,
             API contracts, companion services, and deployment setup.

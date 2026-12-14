@@ -1,5 +1,6 @@
 "use client";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { StudioIcon } from "@/components/studio-icon";
 import {
   useEffect,
   useEffectEvent,
@@ -271,7 +272,10 @@ function LayerPicker({
   return (
     <Disclosure title="Layers" className="re-layer-picker">
       <div className="re-layer-sheet">
-        <h2>Map layers</h2>
+        <h2 className="studio-heading">
+          <StudioIcon name="layers" tone="mint" />
+          Map layers
+        </h2>
         {keys.map((k) => {
           const layer = data[k];
           return (
@@ -673,10 +677,12 @@ export default function RealEstate({ active }: { active: boolean }) {
             maxLength={80}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Search address or property name"
+            placeholder="Address or property name"
             type="search"
           />
-          <button type="submit">Search</button>
+          <button type="submit" aria-label="Search" title="Search">
+            <StudioIcon name="search" />
+          </button>
         </form>
         <div className="re-toolbar-tools">
           <label className="re-place">
@@ -731,7 +737,8 @@ export default function RealEstate({ active }: { active: boolean }) {
           {(tab === "Discover" || tab === "Saved") && (
             <>
               <div className="re-discovery-heading">
-                <h2>
+                <h2 className="studio-heading">
+                  <StudioIcon name="buildings" tone="violet" />
                   {tab === "Saved"
                     ? "Saved properties"
                     : submitted

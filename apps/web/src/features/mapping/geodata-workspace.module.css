@@ -1,10 +1,5 @@
 .workspace:global(.mapping-workspace) {
-  --geodata-on-signal: white;
-  --geodata-selection: color-mix(
-    in srgb,
-    var(--color-signal) 9%,
-    var(--color-raised)
-  );
+  --geodata-selection: var(--ui-selected);
   --geodata-control: color-mix(
     in srgb,
     var(--color-ink) 4%,
@@ -12,10 +7,6 @@
   );
   --geodata-edge: color-mix(in srgb, var(--color-ink) 16%, var(--color-raised));
   padding: clamp(1rem, 1.5vw, 1.45rem) max(1rem, calc((100% - 1480px) / 2));
-}
-
-:global(html.dark) .workspace {
-  --geodata-on-signal: hsl(var(--sherp-dark-surface));
 }
 
 .intro {
@@ -28,7 +19,7 @@
 }
 
 .intro h2 {
-  font: 750 clamp(1.45rem, 2.25vw, 2rem)/1.15 var(--font-display);
+  font: 700 clamp(1.45rem, 2.25vw, 2rem)/1.15 var(--font-display);
   margin: 0 0 0.4rem;
   letter-spacing: -0.035em;
 }
@@ -43,7 +34,9 @@
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-bottom: 1px solid var(--geodata-edge);
+  padding: 4px;
+  border-radius: var(--radius-panel);
+  background: var(--ui-field);
   margin-block-end: 1rem;
 }
 
@@ -56,8 +49,7 @@
   padding-inline: 1rem;
   text-align: start;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
+  border-radius: calc(var(--radius-panel) - 4px);
   background: transparent;
   font-size: 0.91rem;
   font-weight: 700;
@@ -65,9 +57,9 @@
 
 .steps button span:first-child {
   color: var(--color-muted);
-  font: 600 0.76rem var(--font-data);
+  font: 600 .81rem var(--font-body);
   border: 1px solid var(--geodata-edge);
-  border-radius: 3px;
+  border-radius: 50%;
   min-width: 1.55rem;
   line-height: 1.5rem;
   text-align: center;
@@ -75,9 +67,9 @@
 
 .steps button[data-complete="true"] span:first-child,
 .steps button[aria-current="step"] span:first-child {
-  color: var(--geodata-on-signal);
-  background: var(--color-signal);
-  border-color: var(--color-signal);
+  color: white;
+  background: var(--ui-fill);
+  border-color: var(--ui-fill);
 }
 
 .stepText small {
@@ -94,9 +86,9 @@
 }
 
 .workspace .steps button[aria-current="step"] {
-  border-bottom-color: var(--color-signal);
-  background: var(--geodata-selection);
-  color: var(--color-ink);
+  box-shadow: 0 1px 4px #10274522;
+  background: var(--ui-raised);
+  color: var(--ui-blue);
 }
 
 .pipeline {
@@ -109,8 +101,9 @@
 .stageMap,
 .stageActions {
   min-width: 0;
-  border: 1px solid var(--geodata-edge);
+  border: 1px solid var(--ui-edge);
   border-radius: var(--radius-panel);
+  box-shadow: var(--ui-panel-shadow);
   background: var(--color-raised);
 }
 
@@ -689,15 +682,11 @@
 .workspace .ingestForm > button:global(.mapping-primary) {
   justify-self: stretch;
   min-height: 2.6rem;
-  color: var(--geodata-on-signal);
+  color: white;
 }
 
 .workspace .ingestForm > button:global(.mapping-primary):not(:disabled):hover {
-  background: color-mix(
-    in srgb,
-    var(--color-signal) 88%,
-    var(--geodata-on-signal)
-  );
+  background: var(--ui-fill-hover);
 }
 
 .ingestResult {
