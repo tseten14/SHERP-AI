@@ -129,16 +129,50 @@ test("recorded positions and daylight follow 8× playback and freeze on pause", 
     localStorage.setItem("sherpai.realworld.graphics", "Low");
   });
   const local = frame([-83.743153, 42.27467]);
-  const points = [local.toGeo(0, 0), local.toGeo(0, -180)];
-  await page.route("**/api/realworld/world?*", (route) =>
+  const length = 500;
+  const points = [local.toGeo(0, 0), local.toGeo(0, -length)];
+  // An empty inventory triggers the live tile fallback. Keep this clock and
+  // recorder check on a single mapped road, independent of tile availability.
+  await page.context().route("**/api/realworld/world?*", (route) =>
     route.fulfill({
-      json: { source: "ann-arbor-archive", truncated: false, features: [] },
+      json: {
+        source: "ann-arbor-archive",
+        truncated: false,
+        features: [
+          {
+            type: "Feature",
+            properties: {
+              id: "recorder-test-road",
+              source: "fixture",
+              class: "ground",
+              subclass: "secondary",
+              drive: true,
+            },
+            geometry: { type: "LineString", coordinates: points },
+          },
+        ],
+      },
     }),
   );
+  await page.context().route("**/api/realworld/tiles/dem/**", (route) =>
+    route.abort(),
+  );
+  await page.context().route("**/realworld/elevation-v1/**", (route) =>
+    route.abort(),
+  );
+  await page.route("**/api/realworld/transit", (route) => route.abort());
   await page.route("**/api/map/route?*", (route) =>
     route.fulfill({
       json: {
-        routes: [{ points, offsets: [0, 180], km: 0.18, seconds: 18, turns: [] }],
+        routes: [
+          {
+            points,
+            offsets: [0, length],
+            km: length / 1000,
+            seconds: 50,
+            turns: [],
+          },
+        ],
       },
     }),
   );
@@ -153,6 +187,12 @@ test("recorded positions and daylight follow 8× playback and freeze on pause", 
     Number((await canvas.getAttribute("data-simulation-seconds")) ?? NaN);
   const time = page.getByLabel("Time of day", { exact: true });
   await button("Pause simulation").click();
+  await expect(
+    page.getByRole("region", { name: "Scene location" }).getByText(
+      "1 road & path segments",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expect(canvas).toHaveAttribute("data-simulation-seconds", /\d/);
   await button("Calculate route").click({ timeout: 30_000 });
   await page.getByLabel("Playback speed").selectOption("8");
@@ -198,6 +238,10 @@ test("recorded positions and daylight follow 8× playback and freeze on pause", 
   const data = JSON.parse(await readFile((await file.path())!, "utf8"));
   const times = data.features.map(
     (feature: { properties: { time_s: number } }) => feature.properties.time_s,
+  );
+  expect(times.length).toBeGreaterThan(1);
+  expect(data.features.at(-1).geometry.coordinates).not.toEqual(
+    data.features[0].geometry.coordinates,
   );
   expect(times[0]).toBe(0);
   for (let i = 1; i < times.length; i++)
