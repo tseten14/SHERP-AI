@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  accountServiceConfigured,
   admitAccountRequest,
   createAccount,
   registrationOpen,
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
   const { form } = await readAccountForm(request);
   if (!form) return fail("invalid");
   next = safeNextPath(String(form.get("next") ?? "/"));
-  if (!process.env.SHERPAI_GATE_SECRET) return fail("unavailable");
+  if (!accountServiceConfigured()) return fail("unavailable");
 
   let created: Awaited<ReturnType<typeof createAccount>>;
   try {

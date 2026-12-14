@@ -8,6 +8,7 @@ import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import { postgresAccounts } from "./account-postgres.mjs";
 
 const scrypt = promisify(scryptCallback);
 const USERNAME = /^[a-z0-9_]{3,32}$/;
@@ -95,7 +96,7 @@ async function openAccounts() {
   return ready;
 }
 
-async function prepare() {
+function sqliteAccounts() {
   const file = databaseFile();
   mkdirSync(/*turbopackIgnore: true*/ dirname(file), {
     recursive: true,
@@ -127,34 +128,77 @@ async function prepare() {
     );
     CREATE INDEX IF NOT EXISTS admission_window_expiry ON admission_windows(expires_at);
   `);
-  const username = normalizeUsername(process.env.SHERPAI_GATE_USER);
-  const password = process.env.SHERPAI_GATE_PASSWORD ?? "";
-  if (username && validNewPassword(password)) {
-    const existing = database
-      .prepare("SELECT id, password_hash FROM accounts WHERE username = ?")
-      .get(username);
-    if (!existing) {
-      database
-        .prepare(
-          "INSERT INTO accounts (username, password_hash) VALUES (?, ?) ON CONFLICT(username) DO NOTHING",
-        )
-        .run(username, await hashPassword(password));
-    } else if (!(await passwordMatchesHash(password, existing.password_hash))) {
-      const passwordHash = await hashPassword(password);
-      // Rotate the configured password and revoke existing sessions in one transaction.
+  const adapter = {
+    get: (query, ...values) => database.prepare(query).get(...values),
+    run: (query, ...values) => database.prepare(query).run(...values),
+    async atomic(action) {
       database.exec("BEGIN IMMEDIATE");
       try {
-        database
-          .prepare("UPDATE accounts SET password_hash = ? WHERE id = ?")
-          .run(passwordHash, existing.id);
-        database
-          .prepare("DELETE FROM gate_sessions WHERE account_id = ?")
-          .run(existing.id);
+        const result = await action(adapter);
         database.exec("COMMIT");
+        return result;
       } catch (error) {
         database.exec("ROLLBACK");
         throw error;
       }
+    },
+  };
+  return adapter;
+}
+
+export function accountServiceConfigured() {
+  return Boolean(
+    process.env.SHERPAI_GATE_SECRET &&
+    (process.env.VERCEL !== "1" || process.env.SHERPAI_ACCOUNTS_DATABASE_URL),
+  );
+}
+
+export async function accountServiceReady() {
+  if (!accountServiceConfigured()) return false;
+  if (process.env.VERCEL !== "1") return true;
+  try {
+    await openAccounts();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function prepare() {
+  const url = process.env.SHERPAI_ACCOUNTS_DATABASE_URL;
+  if (!url && process.env.VERCEL === "1")
+    throw Error("Persistent account storage is not configured.");
+  const database = url ? postgresAccounts(url) : sqliteAccounts();
+  await database.initialize?.();
+  const username = normalizeUsername(process.env.SHERPAI_GATE_USER);
+  const password = process.env.SHERPAI_GATE_PASSWORD ?? "";
+  if (username && validNewPassword(password)) {
+    const existing = await database.get(
+      "SELECT id, password_hash FROM accounts WHERE username = ?",
+      username,
+    );
+    if (!existing) {
+      await database.run(
+        "INSERT INTO accounts (username, password_hash) VALUES (?, ?) ON CONFLICT(username) DO NOTHING",
+        username,
+        await hashPassword(password),
+      );
+    } else if (!(await passwordMatchesHash(password, existing.password_hash))) {
+      const passwordHash = await hashPassword(password);
+      // Invalidate sessions only when this process wins the password rotation.
+      await database.atomic(async (tx) => {
+        const result = await tx.run(
+          "UPDATE accounts SET password_hash = ? WHERE username = ? AND password_hash = ?",
+          passwordHash,
+          username,
+          existing.password_hash,
+        );
+        if (result.changes === 1)
+          await tx.run(
+            "DELETE FROM gate_sessions WHERE account_id = ?",
+            existing.id,
+          );
+      });
     }
   }
   return database;
@@ -169,18 +213,12 @@ export async function createAccount(username, password, confirm) {
   if (isMappingOperator(name)) return { ok: false, error: "taken" };
 
   const database = await openAccounts();
-  const existing = database
-    .prepare("SELECT id FROM accounts WHERE username = ?")
-    .get(name);
-  if (existing) return { ok: false, error: "taken" };
-  try {
-    database
-      .prepare("INSERT INTO accounts (username, password_hash) VALUES (?, ?)")
-      .run(name, await hashPassword(password));
-  } catch (error) {
-    if (String(error).includes("UNIQUE")) return { ok: false, error: "taken" };
-    throw error;
-  }
+  const result = await database.run(
+    "INSERT INTO accounts (username, password_hash) VALUES (?, ?) ON CONFLICT(username) DO NOTHING",
+    name,
+    await hashPassword(password),
+  );
+  if (result.changes !== 1) return { ok: false, error: "taken" };
   return { ok: true, username: name };
 }
 
@@ -194,9 +232,10 @@ export async function verifyAccount(username, password) {
   )
     return null;
   const database = await openAccounts();
-  const row = database
-    .prepare("SELECT username, password_hash FROM accounts WHERE username = ?")
-    .get(name);
+  const row = await database.get(
+    "SELECT username, password_hash FROM accounts WHERE username = ?",
+    name,
+  );
   const matches = await passwordMatchesHash(
     password,
     row?.password_hash ?? dummyPasswordHash,
@@ -217,14 +256,16 @@ export async function createGateSession(username, expiresAt) {
   const fingerprint = sessionFingerprint(token);
   if (!fingerprint) throw new Error("Account sessions are not configured.");
   const database = await openAccounts();
-  database
-    .prepare("DELETE FROM gate_sessions WHERE expires_at <= ?")
-    .run(Date.now());
-  const result = database
-    .prepare(
-      "INSERT INTO gate_sessions (fingerprint, account_id, expires_at) SELECT ?, id, ? FROM accounts WHERE username = ?",
-    )
-    .run(fingerprint, expiresAt, username);
+  await database.run(
+    "DELETE FROM gate_sessions WHERE expires_at <= ?",
+    Date.now(),
+  );
+  const result = await database.run(
+    "INSERT INTO gate_sessions (fingerprint, account_id, expires_at) SELECT ?, id, ? FROM accounts WHERE username = ?",
+    fingerprint,
+    expiresAt,
+    username,
+  );
   if (result.changes !== 1) throw new Error("The account no longer exists.");
   return token;
 }
@@ -233,22 +274,24 @@ export async function readGateSession(token) {
   const fingerprint = sessionFingerprint(token);
   if (!fingerprint) return null;
   const database = await openAccounts();
-  return (
-    database
-      .prepare(
-        "SELECT accounts.username, gate_sessions.expires_at AS expiresAt FROM gate_sessions JOIN accounts ON accounts.id = gate_sessions.account_id WHERE fingerprint = ? AND expires_at > ?",
-      )
-      .get(fingerprint, Date.now()) ?? null
+  const session = await database.get(
+    'SELECT accounts.username, gate_sessions.expires_at AS "expiresAt" FROM gate_sessions JOIN accounts ON accounts.id = gate_sessions.account_id WHERE fingerprint = ? AND expires_at > ?',
+    fingerprint,
+    Date.now(),
   );
+  return session
+    ? { username: session.username, expiresAt: Number(session.expiresAt) }
+    : null;
 }
 
 export async function deleteGateSession(token) {
   const fingerprint = sessionFingerprint(token);
   if (!fingerprint) return;
   const database = await openAccounts();
-  database
-    .prepare("DELETE FROM gate_sessions WHERE fingerprint = ?")
-    .run(fingerprint);
+  await database.run(
+    "DELETE FROM gate_sessions WHERE fingerprint = ?",
+    fingerprint,
+  );
 }
 
 const signInWindow = 15 * 60_000;
@@ -256,19 +299,20 @@ const sharedWindow = 60_000;
 
 export async function admitAccountRequest(action, username, now = Date.now()) {
   const database = await openAccounts();
-  database
-    .prepare("DELETE FROM admission_windows WHERE expires_at <= ?")
-    .run(now);
-  const useWindow = database.prepare(`
-    INSERT INTO admission_windows (bucket, expires_at, attempts) VALUES (?, ?, 1)
-    ON CONFLICT(bucket) DO UPDATE SET attempts = attempts + 1
-      WHERE attempts < ?
+  await database.run(
+    "DELETE FROM admission_windows WHERE expires_at <= ?",
+    now,
+  );
+  const useWindow = `
+    INSERT INTO admission_windows AS counter (bucket, expires_at, attempts) VALUES (?, ?, 1)
+    ON CONFLICT(bucket) DO UPDATE SET attempts = counter.attempts + 1
+      WHERE counter.attempts < ?
     RETURNING attempts
-  `);
-  const claimWindow = (bucket, window, limit) =>
-    Boolean(useWindow.get(bucket, now + window, limit));
+  `;
+  const claimWindow = async (bucket, window, limit) =>
+    Boolean(await database.get(useWindow, bucket, now + window, limit));
   if (action === "signup") return claimWindow("signup", sharedWindow, 20);
-  if (!claimWindow("login", sharedWindow, 120)) return false;
+  if (!(await claimWindow("login", sharedWindow, 120))) return false;
   const name = normalizeUsername(username);
   return name ? claimWindow(`login:${name}`, signInWindow, 10) : true;
 }
@@ -289,9 +333,11 @@ export async function admitApiRequest(action, username, now = Date.now()) {
 
   // Both windows advance in one write. An exhausted account never consumes the
   // installation's remaining capacity, even with concurrent server processes.
-  const admitted = database.prepare(`
-    WITH limits (bucket, max_attempts) AS (VALUES (?, ?), (?, ?))
-    INSERT INTO admission_windows (bucket, expires_at, attempts)
+  const claim = (tx) =>
+    tx.run(
+      `
+    WITH limits (bucket, max_attempts) AS (VALUES (?, CAST(? AS INTEGER)), (?, CAST(? AS INTEGER)))
+    INSERT INTO admission_windows AS counter (bucket, expires_at, attempts)
     SELECT bucket, ?, 1 FROM limits
     WHERE NOT EXISTS (
       SELECT 1 FROM limits AS budget
@@ -299,18 +345,23 @@ export async function admitApiRequest(action, username, now = Date.now()) {
       WHERE used.expires_at > ? AND used.attempts >= budget.max_attempts
     )
     ON CONFLICT(bucket) DO UPDATE SET
-      attempts = CASE WHEN expires_at <= ? THEN 1 ELSE attempts + 1 END,
-      expires_at = CASE WHEN expires_at <= ? THEN excluded.expires_at ELSE expires_at END
-  `).run(
-    `api:${action}:${name}`,
-    accountLimit,
-    `api:${action}`,
-    sharedLimit,
-    now + sharedWindow,
-    now,
-    now,
-    now,
-  );
+      attempts = CASE WHEN counter.expires_at <= ? THEN 1 ELSE counter.attempts + 1 END,
+      expires_at = CASE WHEN counter.expires_at <= ? THEN excluded.expires_at ELSE counter.expires_at END
+  `,
+      `api:${action}:${name}`,
+      accountLimit,
+      `api:${action}`,
+      sharedLimit,
+      now + sharedWindow,
+      now,
+      now,
+      now,
+    );
+  // SQLite serializes the single write itself. Postgres must lock the two
+  // budget checks together so concurrent functions cannot over-admit.
+  const admitted = process.env.SHERPAI_ACCOUNTS_DATABASE_URL
+    ? await database.atomic(claim)
+    : await claim(database);
   return admitted.changes === 2;
 }
 
@@ -318,7 +369,8 @@ export async function clearAccountLoginAttempts(username) {
   const name = normalizeUsername(username);
   if (!name) return;
   const database = await openAccounts();
-  database
-    .prepare("DELETE FROM admission_windows WHERE bucket = ?")
-    .run(`login:${name}`);
+  await database.run(
+    "DELETE FROM admission_windows WHERE bucket = ?",
+    `login:${name}`,
+  );
 }

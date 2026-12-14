@@ -6,9 +6,9 @@ export function companionEnvironment(source) {
   for (const key of Object.keys(env)) {
     if (
       key.startsWith("SHERPAI_GATE_") ||
+      key.startsWith("SHERPAI_ACCOUNTS_") ||
       key.startsWith("SHERPAI_REAL_ESTATE_") ||
       [
-        "SHERPAI_ACCOUNTS_DB",
         "SHERPAI_MAPPING_TOKEN",
         "SHERPAI_GEODATA_DATABASE_URL",
         "SHERPAI_GEODATA_TEST_DATABASE_URL",

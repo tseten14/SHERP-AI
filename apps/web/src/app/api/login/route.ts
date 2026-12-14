@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  accountServiceConfigured,
   admitAccountRequest,
   clearAccountLoginAttempts,
   verifyAccount,
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
     password.length > 200
   )
     return fail("invalid", 400);
-  if (!process.env.SHERPAI_GATE_SECRET) return fail("unavailable", 503);
+  if (!accountServiceConfigured()) return fail("unavailable", 503);
 
   try {
     if (!(await admitAccountRequest("login", username)))

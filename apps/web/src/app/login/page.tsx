@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GATE_COOKIE, gateTokenValid, safeNextPath } from "@/lib/site-gate.mjs";
-import { registrationOpen } from "@/lib/accounts.mjs";
+import { accountServiceReady, registrationOpen } from "@/lib/accounts.mjs";
 import { AccountUnavailable } from "@/components/account/account-unavailable";
 import { AccountLayout } from "@/components/account/account-layout";
 import { SignInForm } from "@/components/account/sign-in-form";
@@ -22,7 +22,7 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const next = safeNextPath(params.next);
-  if (!process.env.SHERPAI_GATE_SECRET)
+  if (!(await accountServiceReady()))
     return (
       <AccountUnavailable retry={"/login?next=" + encodeURIComponent(next)} />
     );

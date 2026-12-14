@@ -1,3 +1,5 @@
+export function accountServiceConfigured(): boolean;
+export function accountServiceReady(): Promise<boolean>;
 export function normalizeUsername(value: string): string;
 export function isMappingOperator(value: string): boolean;
 export function registrationOpen(): boolean;
