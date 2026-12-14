@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
+import { companionEnvironment } from "./companion-boundary.mjs";
 
 const root = new URL("../", import.meta.url);
 const products = new URL("products/", root);
@@ -28,7 +29,7 @@ function stop(signal) {
 function start(group, directory, command, args, env = {}) {
   const child = spawn(command, args, {
     cwd: fileURLToPath(new URL(directory, products)),
-    env: { ...process.env, ...env },
+    env: { ...companionEnvironment(process.env), ...env },
     stdio: "inherit",
     detached: useProcessGroups,
   });

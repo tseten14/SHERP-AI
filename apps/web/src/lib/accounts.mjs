@@ -12,6 +12,7 @@ import { promisify } from "node:util";
 const scrypt = promisify(scryptCallback);
 const USERNAME = /^[a-z0-9_]{3,32}$/;
 const SESSION_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const MAX_PASSWORD_LENGTH = 200;
 const dummyPasswordHash = `scrypt$${Buffer.alloc(16).toString("base64url")}$${Buffer.alloc(32).toString("base64url")}`;
 
 let ready;
@@ -54,6 +55,14 @@ function databaseFile() {
     candidates.find((dir) => existsSync(/*turbopackIgnore: true*/ dir)) ??
     candidates[1];
   return join(directory, "studio-accounts.sqlite");
+}
+
+function validNewPassword(password) {
+  return (
+    typeof password === "string" &&
+    password.length >= 8 &&
+    password.length <= MAX_PASSWORD_LENGTH
+  );
 }
 
 async function hashPassword(password) {
@@ -120,7 +129,7 @@ async function prepare() {
   `);
   const username = normalizeUsername(process.env.SHERPAI_GATE_USER);
   const password = process.env.SHERPAI_GATE_PASSWORD ?? "";
-  if (username && password.length >= 8) {
+  if (username && validNewPassword(password)) {
     const existing = database
       .prepare("SELECT id, password_hash FROM accounts WHERE username = ?")
       .get(username);
@@ -155,8 +164,7 @@ export async function createAccount(username, password, confirm) {
   if (!registrationOpen()) return { ok: false, error: "closed" };
   const name = normalizeUsername(username);
   if (!name) return { ok: false, error: "invalid" };
-  if (String(password).length < 8 || String(password).length > 200)
-    return { ok: false, error: "short" };
+  if (!validNewPassword(password)) return { ok: false, error: "short" };
   if (password !== confirm) return { ok: false, error: "mismatch" };
   if (isMappingOperator(name)) return { ok: false, error: "taken" };
 
@@ -182,7 +190,7 @@ export async function verifyAccount(username, password) {
     !name ||
     typeof password !== "string" ||
     !password ||
-    password.length > 200
+    password.length > MAX_PASSWORD_LENGTH
   )
     return null;
   const database = await openAccounts();

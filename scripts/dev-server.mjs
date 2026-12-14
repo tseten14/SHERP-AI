@@ -1,4 +1,10 @@
 import { existingMongoSocket } from "./local-mongo.mjs";
+import {
+  authorizeUpgrade,
+  companionEnvironment,
+  mountedCookies,
+  stripHostCookie,
+} from "./companion-boundary.mjs";
 import { startMappingServices } from "./dev-mapping.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -58,7 +64,7 @@ const origins = ["127.0.0.1", "localhost"].map(
 const origin = `http://${host}:${port}`;
 process.env.SHERPAI_DEV_ORIGIN = origin;
 process.env.NODE_ENV = "development";
-const workerEnv = { ...process.env };
+const workerEnv = companionEnvironment(process.env);
 const modelCredentialKeys = ["HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HUGGINGFACE_HUB_TOKEN"];
 for (const key of modelCredentialKeys) delete workerEnv[key];
 
@@ -276,12 +282,9 @@ function proxyApi(req, res, mount, socketPath, path, prefix, extraHeaders) {
       const headers = response.headers;
       removeHopHeaders(headers);
       if (headers["set-cookie"]) {
-        headers["set-cookie"] = headers["set-cookie"].map((cookie) =>
-          cookie.replace(
-            /(;\s*Path=)\/([^;]*)/i,
-            (_, attribute, path) => attribute + mount + (path || "api"),
-          ),
-        );
+        const cookies = mountedCookies(headers["set-cookie"], mount);
+        if (cookies.length) headers["set-cookie"] = cookies;
+        else delete headers["set-cookie"];
       }
       if (headers.location) {
         const location = URL.parse(headers.location);
@@ -387,6 +390,7 @@ async function handleRequest(req, res) {
   // Mounted tools bypass the Next.js proxy, so check the same session before dispatch.
   if (pathname.startsWith("/local-tools/")) {
     if (!(await signedIn(req))) return denyGate(req, res);
+    stripHostCookie(req);
     // Roadmate serves TanStack server functions from the same full-stack Vite
     // mount as its framework assets. Validate requests before its SSR handler.
     if (
@@ -444,8 +448,9 @@ async function handleRequest(req, res) {
   return handleNext(req, res);
 }
 
-// Each Vite instance uses this server for hot reload, with its own base path.
-server.prependListener("upgrade", (req, socket) => {
+// Vite registers upgrade listeners here. Only the public server listens on a port.
+const hotReload = createServer();
+server.prependListener("upgrade", (req, socket, head) => {
   if (
     !allowedHost(req) ||
     (req.headers.origin && !origins.includes(req.headers.origin))
@@ -455,10 +460,12 @@ server.prependListener("upgrade", (req, socket) => {
   }
   const path = req.url?.split("?")[0] ?? "";
   if (!path.startsWith("/local-tools/")) return;
-  socket.pause();
-  void signedIn(req).then((ok) => {
-    if (!ok) socket.destroy();
-    else socket.resume();
+  if (
+    !frontends.has(path) ||
+    !["vite-hmr", "vite-ping"].includes(req.headers["sec-websocket-protocol"])
+  ) return socket.destroy();
+  void authorizeUpgrade(req, socket, signedIn, () => {
+    hotReload.emit("upgrade", req, socket, head);
   });
 });
 
@@ -488,7 +495,7 @@ async function frontend(directory, base) {
       base,
       server: {
         middlewareMode: true,
-        hmr: { server, clientPort: port },
+        hmr: { server: hotReload, clientPort: port },
       },
     });
     if (stopping) return vite.close();

@@ -103,6 +103,7 @@ test("serves decodable city vector tiles, inventory, and downtown place search",
 }) => {
   const catalog = await request.get("/api/map/city");
   expect(catalog.ok()).toBe(true);
+  expect(catalog.headers()["cache-control"]).toBe("private, max-age=300");
   const data = await catalog.json();
   expect(
     Object.values(data.counts).reduce<number>((sum, n) => sum + Number(n), 0),
@@ -112,6 +113,10 @@ test("serves decodable city vector tiles, inventory, and downtown place search",
   // A vector tile starts with a length-delimited layer (protobuf field 3).
   expect((await tile.body())[0]).toBe(0x1a);
   const result = await request.get("/api/map/city?q=zingerman");
+  expect(result.headers()["cache-control"]).toBe("private, no-store");
+  const invalid = await request.get("/api/map/city?q=x");
+  expect(invalid.status()).toBe(400);
+  expect(invalid.headers()["cache-control"]).toBe("private, no-store");
   expect(
     (await result.json()).features.some(
       (f: { properties: { name: string } }) =>

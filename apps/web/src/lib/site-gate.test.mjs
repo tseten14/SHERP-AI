@@ -6,10 +6,13 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { createGateSession } from "./accounts.mjs";
 import {
+  browserPostAllowed,
+  gateCookieAttributes,
   gateTokenValid,
   issueGateToken,
   parseGateSession,
   readCookie,
+  requestOrigin,
   revokeGateToken,
   safeNextPath,
 } from "./site-gate.mjs";
@@ -23,10 +26,16 @@ process.env.SHERPAI_GATE_PASSWORD = "gate-test-password";
 process.env.SHERPAI_GATE_SECRET = "gate-test-secret";
 
 test("stored sessions use opaque cookies and support independent expiration and revocation", async () => {
+  const issued = Date.now();
   const token = await issueGateToken("gate_user");
+  const latest = Date.now();
   const second = await issueGateToken("gate_user");
   assert.notEqual(token, second);
-  assert.equal((await parseGateSession(token))?.username, "gate_user");
+  const session = await parseGateSession(token);
+  assert.equal(session?.username, "gate_user");
+  const lifetime = gateCookieAttributes(true).maxAge * 1000;
+  assert.ok(session.expiresAt >= issued + lifetime);
+  assert.ok(session.expiresAt <= latest + lifetime);
   assert.equal(await gateTokenValid(`${token}x`), false);
   assert.equal(await gateTokenValid(""), false);
   assert.equal(
@@ -52,6 +61,45 @@ test("stored sessions use opaque cookies and support independent expiration and 
   assert.equal(await gateTokenValid(second), true);
   process.env.SHERPAI_GATE_SECRET = "gate-test-secret-rotated";
   assert.equal(await gateTokenValid(second), false);
+});
+
+test("gate cookies are host-only and use Secure on HTTPS", () => {
+  const attributes = {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60,
+  };
+  assert.deepEqual(gateCookieAttributes(true), { ...attributes, secure: true });
+  assert.deepEqual(gateCookieAttributes(false), {
+    ...attributes,
+    secure: false,
+  });
+});
+
+test("the configured public origin controls account redirects and browser writes", (t) => {
+  const previous = process.env.SHERPAI_PUBLIC_ORIGIN;
+  const origin = "https://studio.example.test";
+  process.env.SHERPAI_PUBLIC_ORIGIN = origin + "/";
+  t.after(() => {
+    if (previous === undefined) delete process.env.SHERPAI_PUBLIC_ORIGIN;
+    else process.env.SHERPAI_PUBLIC_ORIGIN = previous;
+  });
+
+  const post = (source, site = "same-origin") =>
+    new Request("http://localhost:3000/api/login", {
+      method: "POST",
+      headers: {
+        host: "localhost:3000",
+        "x-forwarded-proto": "http",
+        origin: source,
+        "sec-fetch-site": site,
+      },
+    });
+  assert.equal(requestOrigin(post(origin)), origin);
+  assert.equal(browserPostAllowed(post(origin)), true);
+  assert.equal(browserPostAllowed(post("http://localhost:3000")), false);
+  assert.equal(browserPostAllowed(post(origin, "cross-site")), false);
 });
 
 test("cookie reading and same-site navigation handle ordinary invalid input", () => {

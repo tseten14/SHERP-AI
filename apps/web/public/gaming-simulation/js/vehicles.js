@@ -72,8 +72,8 @@ const fleet = {
   sedan: 'sedan', 'sedan-sports': 'sports', 'hatchback-sports': 'hatchback',
   suv: 'suv', 'suv-luxury': 'suv', taxi: 'taxi', van: 'van',
 };
-async function loadDetailedCar(type) {
-  const { scene } = await loader.loadAsync(`/realworld/mobility/${fleet[type]}/model.gltf`);
+async function loadDetailedCar(model) {
+  const { scene } = await loader.loadAsync(`/realworld/mobility/${model}/model.gltf`);
   const out = { wheels: [] };
   scene.updateMatrixWorld(true);
   scene.traverse(o => {
@@ -93,7 +93,6 @@ async function loadDetailedCar(type) {
     } else if (material.name === 'paint') {
       out.body = geometry;
       out.material = material;
-      if (type === 'suv-luxury') material.color.set('#453b43');
     } else if (material.map) {
       out.detail = geometry;
       out.trim = material;
@@ -104,13 +103,25 @@ async function loadDetailedCar(type) {
   if (!out.detail || !out.body || out.wheels.length !== 4 || !out.tail)
     throw new Error('Incomplete mobility model');
   out.body.computeBoundingBox();
-  cars.set(type, out);
+  return out;
 }
 
 export function loadCars() {
-  carsPromise ??= Promise.all(CAR_TYPES.map(async type => {
-    try { await loadDetailedCar(type); }
-    catch (error) {
+  if (carsPromise) return carsPromise;
+  // Both SUV finishes use one glTF. Share the decode, wheels and textures,
+  // but keep the paint independent and fall back to each type's own kit.
+  const models = new Map();
+  carsPromise = Promise.all(CAR_TYPES.map(async type => {
+    try {
+      const model = fleet[type];
+      if (!models.has(model)) models.set(model, loadDetailedCar(model));
+      const car = await models.get(model);
+      if (type === 'suv-luxury') {
+        const material = contactMaterial(car.material.clone());
+        material.color.set('#453b43');
+        cars.set(type, { ...car, material });
+      } else cars.set(type, car);
+    } catch (error) {
       console.warn('Using lightweight car', type, error);
       await loadKitCar(type).catch(e => console.warn('Car unavailable', type, e));
     }
@@ -207,6 +218,11 @@ function placed(geo, x, y, z) {
 export function parkedCarMesh(type) {
   if (!parked.has(type)) {
     const c = cars.get(type);
+    if (type === 'suv-luxury' && c.body === cars.get('suv')?.body) {
+      const { geometry, material } = parkedCarMesh('suv');
+      parked.set(type, { geometry, material: [c.material, ...material.slice(1)] });
+      return parked.get(type);
+    }
     const tires = c.wheels.map((w) => placed(w.geometry, w.position.x, w.position.y, w.position.z));
     const rims = c.wheels.filter((w) => w.rim).map((w) => placed(w.rim, w.position.x, w.position.y, w.position.z));
     // One instance per car, three draw groups regardless of the wheel count.

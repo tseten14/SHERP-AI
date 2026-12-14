@@ -21,12 +21,14 @@ export default function Panorama({
       { room: string; x: number; y: number }[]
     >([]),
     [status, setStatus] = useState<"loading" | "ready" | "image">("loading");
+  const staticView = status === "image";
   useEffect(() => {
     const host = holder.current;
-    if (!host) return;
+    if (!host || staticView) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      // The sphere fills the viewport. Its edges never need multisampling.
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
     } catch {
       queueMicrotask(() => setStatus("image"));
       return;
@@ -47,15 +49,26 @@ export default function Panorama({
         -Math.cos(pitch * rad) * Math.cos(yaw * rad),
       );
     let frame = 0,
+      lastWidth = 0,
+      lastHeight = 0,
       stopped = false;
+    const fallback = () => {
+      stopped = true;
+      setStatus("image");
+    };
+    renderer.domElement.addEventListener("webglcontextlost", fallback);
     const draw = () => {
       if (frame || stopped) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         const width = host.clientWidth,
           height = host.clientHeight;
-        if (!width || !height) return;
-        renderer.setSize(width, height, false);
+        if (!width || !height || stopped || !material.map) return;
+        if (width !== lastWidth || height !== lastHeight) {
+          renderer.setSize(width, height, false);
+          lastWidth = width;
+          lastHeight = height;
+        }
         camera.aspect = width / height;
         camera.fov = pose.current.fov;
         const direction = vector(pose.current.yaw, pose.current.pitch);
@@ -92,18 +105,18 @@ export default function Panorama({
       },
       undefined,
       () => {
-        if (!stopped) setStatus("image");
+        if (!stopped) fallback();
       },
     );
     Object.assign(texture, { colorSpace: "srgb" });
     sceneRef.current = { draw };
     const resize = new ResizeObserver(draw);
     resize.observe(host);
-    draw();
     return () => {
       stopped = true;
       cancelAnimationFrame(frame);
       resize.disconnect();
+      renderer.domElement.removeEventListener("webglcontextlost", fallback);
       sceneRef.current = null;
       texture.dispose();
       geometry.dispose();
@@ -111,7 +124,7 @@ export default function Panorama({
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [room]);
+  }, [room, staticView]);
   const rotate = (x: number, y: number) => {
     pose.current.yaw += x;
     pose.current.pitch = Math.max(-85, Math.min(85, pose.current.pitch + y));
@@ -121,9 +134,15 @@ export default function Panorama({
     <div
       className="re-panorama"
       ref={holder}
-      tabIndex={0}
-      aria-label={`${room.name} 360-degree view. Use arrow keys to look around.`}
+      style={staticView ? { touchAction: "auto" } : undefined}
+      tabIndex={staticView ? undefined : 0}
+      aria-label={
+        staticView
+          ? undefined
+          : `${room.name} 360-degree view. Use arrow keys to look around.`
+      }
       onPointerDown={(e) => {
+        if (staticView) return;
         if (e.target instanceof HTMLElement && e.target.closest("button"))
           return;
         gesture.current = { x: e.clientX, y: e.clientY };
@@ -155,7 +174,7 @@ export default function Panorama({
       }}
     >
       {status === "loading" && <span role="status">Opening panorama…</span>}
-      {status === "image" && (
+      {staticView && (
         <Image
           unoptimized
           className="re-panorama-image"
@@ -177,37 +196,39 @@ export default function Panorama({
             {names[spot.room]}
           </button>
         ))}
-      <div className="re-panorama-tools">
-        <button
-          type="button"
-          aria-label="Zoom in panorama"
-          onClick={() => {
-            pose.current.fov = Math.max(30, pose.current.fov - 8);
-            sceneRef.current?.draw();
-          }}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom out panorama"
-          onClick={() => {
-            pose.current.fov = Math.min(105, pose.current.fov + 8);
-            sceneRef.current?.draw();
-          }}
-        >
-          −
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (document.fullscreenElement) void document.exitFullscreen();
-            else void holder.current?.requestFullscreen?.();
-          }}
-        >
-          Full screen
-        </button>
-      </div>
+      {!staticView && (
+        <div className="re-panorama-tools">
+          <button
+            type="button"
+            aria-label="Zoom in panorama"
+            onClick={() => {
+              pose.current.fov = Math.max(30, pose.current.fov - 8);
+              sceneRef.current?.draw();
+            }}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom out panorama"
+            onClick={() => {
+              pose.current.fov = Math.min(105, pose.current.fov + 8);
+              sceneRef.current?.draw();
+            }}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen();
+              else void holder.current?.requestFullscreen?.();
+            }}
+          >
+            Full screen
+          </button>
+        </div>
+      )}
     </div>
   );
 }

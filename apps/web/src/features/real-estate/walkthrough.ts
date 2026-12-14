@@ -1,5 +1,6 @@
 import * as T from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { isSoftwareRenderer } from "@/lib/webgl";
 import { Atmosphere } from "../realworld/environment";
 import { garden, plantTrees, sampleSite } from "./landscape";
 import { clamp, type XY } from "../realworld/geo";
@@ -60,6 +61,7 @@ export function walkthrough(
     antialias: true,
     alpha: false,
   });
+  const software = isSoftwareRenderer(renderer.getContext());
   const events = new AbortController(),
     { signal } = events;
   const camera = new T.PerspectiveCamera(50, 1, 0.045, 650);
@@ -77,6 +79,7 @@ export function walkthrough(
   // Match the distant ground haze to the tone-mapped sky at the horizon.
   fog.color.set("#b8cad6");
   const sun = air.sun;
+  if (software) sun.shadow.mapSize.setScalar(512);
   sun.target.position.set(center[0], site.height * 0.35, center[1]);
   sun.position.copy(sun.target.position).add(new T.Vector3(-65, 89, 77));
   sun.intensity = 3.1;
@@ -119,23 +122,26 @@ export function walkthrough(
     textures.set(url, tex);
     return tex;
   }
-  void new HDRLoader()
-    .loadAsync("/realworld/daylight.hdr")
-    .then((hdr) => {
-      if (signal.aborted) {
-        hdr.dispose();
-        return;
-      }
-      hdr.mapping = T.EquirectangularReflectionMapping;
-      scene.environment = hdr;
-      Object.assign(scene, { environmentIntensity: 0.4 });
-      air.setRealitySky(hdr);
-      textures.set("sky", hdr);
-      draw();
-    })
-    .catch(() => {
-      /* Procedural sky and daylight remain available. */
-    });
+  // A CPU reflection bake can stall the map and panorama sharing this tab.
+  if (!software) {
+    void new HDRLoader()
+      .loadAsync("/realworld/daylight.hdr")
+      .then((hdr) => {
+        if (signal.aborted) {
+          hdr.dispose();
+          return;
+        }
+        hdr.mapping = T.EquirectangularReflectionMapping;
+        scene.environment = hdr;
+        Object.assign(scene, { environmentIntensity: 0.4 });
+        air.setRealitySky(hdr);
+        textures.set("sky", hdr);
+        draw();
+      })
+      .catch(() => {
+        /* Procedural sky and daylight remain available. */
+      });
+  }
   const shell = architecture(site, year);
   shell.envelope.finish(scene, texture);
   const glazing = scene.getObjectByName("glass");
@@ -223,7 +229,11 @@ export function walkthrough(
       h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 2, Math.sqrt(3000000 / (w * h))),
+      Math.min(
+        devicePixelRatio,
+        software ? 1 : 2,
+        Math.sqrt((software ? 480000 : 3000000) / (w * h)),
+      ),
     );
     renderer.setSize(w, h, false);
     camera.aspect = w / h;

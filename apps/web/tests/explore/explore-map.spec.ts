@@ -166,6 +166,9 @@ test("Navigation shows all mode times and keeps route choices and map lines in s
         lines: [{ selected: true, via: choice.points[1] }],
       });
   }
+  await modes.getByRole("button", { name: /Car/ }).click();
+  await expect(options.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(options.last()).toContainText("Main Street");
   expect(calls.sort()).toEqual(["bicycle", "car", "pedestrian", "truck"]);
   await panel.getByRole("button", { name: "Clear route" }).click();
   await expect(panel.getByLabel("Starting point")).toHaveValue("");
@@ -174,6 +177,48 @@ test("Navigation shows all mode times and keeps route choices and map lines in s
   );
   await expect(options).toHaveCount(0);
   await expect.poll(() => mappedRoutes(page)).toBeNull();
+});
+
+test("Navigation cancels unfinished comparisons and resumes only missing modes", async ({
+  page,
+}) => {
+  const beta = trip("Beta Street", 4, [-83.742, 42.271]);
+  const alpha = trip("Alpha Street", 4, [-83.744, 42.271]);
+  // Hold the first truck lookup until the app cancels it. A late response
+  // must not replace the result of the second lookup.
+  await page.evaluate(() => {
+    const original = window.fetch;
+    let held = false;
+    window.fetch = async (input, options) => {
+      if (!held && String(input).includes("vehicle=truck")) {
+        held = true;
+        const signal = options!.signal!;
+        document.body.dataset.truck = "waiting";
+        await new Promise<void>((resolve) =>
+          signal.addEventListener("abort", () => resolve(), { once: true }),
+        );
+        document.body.dataset.truck = "cancelled";
+        return Response.json({ error: "Outdated route" }, { status: 422 });
+      }
+      return original(input, options);
+    };
+  });
+  const calls: string[] = [];
+  await page.route("**/api/map/route?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    calls.push(query.get("vehicle") ?? query.get("mode")!);
+    return route.fulfill({ json: { routes: [alpha, beta] } });
+  });
+  const panel = await openTrip(page);
+  const menu = panel.locator(":scope > summary");
+  const estimates = panel.locator(".direction-modes span");
+  await expect(estimates).toHaveText(["4 min", "…", "4 min", "4 min"]);
+  await expect(panel.getByText(/Tied fastest/)).toHaveCount(2);
+  await menu.click();
+  await expect(page.locator("body")).toHaveAttribute("data-truck", "cancelled");
+  await menu.click();
+  await expect(estimates).toHaveText(Array(4).fill("4 min"));
+  expect(calls.sort()).toEqual(["bicycle", "car", "pedestrian", "truck"]);
 });
 
 test("Navigation isolates a provider error, retries only that mode and reverses endpoints", async ({

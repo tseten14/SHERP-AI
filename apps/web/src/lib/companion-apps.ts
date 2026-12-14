@@ -1,4 +1,8 @@
-import { companionMount } from "./companion-mount.mjs";
+import {
+  companionMount,
+  companionTarget,
+  localMountAllowed,
+} from "./companion-mount.mjs";
 
 const mapCompanions = [
   {
@@ -74,42 +78,20 @@ export const companions: readonly Companion[] = analysisToolsEnabled
   ? allCompanions
   : [];
 
-function loopback(url: URL) {
-  return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-}
-
 export function companionUrl(app: Companion) {
-  const published = "published" in app ? app.published : undefined;
-  const configured = app.url?.trim();
-  // A hosted build must not fall back to this machine's loopback address.
-  const candidate =
-    configured || (process.env.VERCEL ? published : undefined) || app.local;
-  try {
-    const url = new URL(candidate);
-    if (process.env.VERCEL && loopback(url)) return null;
-    if (/^https?:$/.test(url.protocol) && !url.username && !url.password) {
-      if (app.id === ndc.id && ["/", "/map", "/map/"].includes(url.pathname)) {
-        url.pathname = ndcMapPath;
-      }
-      return url;
-    }
-  } catch {
-    // Invalid deployment configuration renders the unavailable panel.
+  const url = companionTarget(app);
+  if (
+    url &&
+    app.id === ndc.id &&
+    ["/", "/map", "/map/"].includes(url.pathname)
+  ) {
+    url.pathname = ndcMapPath;
   }
-  return null;
+  return url;
 }
 
 export function mountedCompanionPath(app: Companion) {
-  if (!process.env.SHERPAI_DEV_ORIGIN) return null;
-  const configured = app.url?.trim();
-  if (
-    configured &&
-    !["localhost", "127.0.0.1", "[::1]"].includes(
-      URL.parse(configured)?.hostname ?? "",
-    )
-  ) {
-    return null;
-  }
+  if (!localMountAllowed(app.url)) return null;
   return companionMount(app.id) + new URL(app.local).pathname.slice(1);
 }
 

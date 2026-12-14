@@ -67,7 +67,13 @@ function resultPath(result?: Ingestion) {
   return null;
 }
 
-export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
+export default function GeoDataWorkspace({
+  operator,
+  initialError,
+}: {
+  operator: boolean;
+  initialError: string | null;
+}) {
   const [showSource, setShowSource] = useState(false);
   const [stage, setStage] = useState<EtlStage>(operator ? "input" : "results");
   const [source, setSource] = useState<SourcePreview>();
@@ -86,6 +92,7 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
     etl_engine?: string;
     spark_version?: string;
   }>(geodata + "/health", refresh);
+  const serviceError = runtime.loading ? initialError : runtime.error;
   const maps = useMappingResource<Page<MapRow>>(
     operator ? geodata + "/maps?limit=500" : null,
     refresh,
@@ -145,6 +152,10 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
           <span className={styles.runtime} data-status="failed" role="status">
             PySpark validation interrupted
           </span>
+        ) : runtime.loading && !serviceError ? (
+          <span className={styles.runtime} role="status">
+            Checking PySpark…
+          </span>
         ) : (
           runtime.data?.status === "ready" &&
           runtime.data.etl_engine === "pyspark" && (
@@ -184,11 +195,11 @@ export default function GeoDataWorkspace({ operator }: { operator: boolean }) {
           ))}
         </nav>
       )}
-      {runtime.error && (
+      {serviceError && (
         <div className={styles.serviceNotice} role="alert">
           <div>
             <strong>Data Ingestion Pipeline unavailable</strong>
-            <p>{runtime.error}</p>
+            <p>{serviceError}</p>
           </div>
           <button type="button" onClick={reload}>
             Retry connection

@@ -226,7 +226,7 @@ function precipitation(kind, count) {
 }
 
 export class Atmosphere {
-  constructor({ renderer, scene, materials, mobile = false }) {
+  constructor({ renderer, scene, materials, mobile = false, software = false }) {
     Object.assign(this, { renderer, scene, materials, mobile });
     this.clockMinutes = null;
     this.playDay = false;
@@ -255,7 +255,7 @@ export class Atmosphere {
     scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight('#fff0d8', 3.0);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+    this.sun.shadow.mapSize.setScalar(software ? 256 : mobile ? 1024 : 2048);
     Object.assign(this.sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 400 });
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.04;
@@ -263,7 +263,8 @@ export class Atmosphere {
 
     // Night: a fixed set of lights moved to the nearest street lamps, and a headlight.
     this.lampLights = [];
-    for (let i = 0; i < (mobile ? 4 : LAMP_LIGHTS); i++) {
+    const lampCount = software ? 2 : mobile ? 4 : LAMP_LIGHTS;
+    for (let i = 0; i < lampCount; i++) {
       const l = new THREE.PointLight('#ffcf8a', 0, 30, 1.4);
       scene.add(l);
       this.lampLights.push(l);
@@ -277,9 +278,13 @@ export class Atmosphere {
     scene.add(this.rain, this.snow);
     this.flashT = 0; this.nextFlash = 6;
 
-    this._env = { scene: new THREE.Scene(), mat: skyMaterial() };
-    this._env.scene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this._env.mat));
-    this._pmrem = new THREE.PMREMGenerator(renderer);
+    // Three clamps reflection captures to at least 256 px per face. On a
+    // software renderer, retain the live sky and direct lighting without baking it.
+    if (!software) {
+      this._env = { scene: new THREE.Scene(), mat: skyMaterial() };
+      this._env.scene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this._env.mat));
+      this._pmrem = new THREE.PMREMGenerator(renderer);
+    }
     this._prepareMaterials();
     this.apply(0, true);
   }
@@ -543,6 +548,7 @@ export class Atmosphere {
     M.glass.emissiveIntensity = this.night * 1.4;
 
     // Reflections follow the sky (rebaked when it changed enough, at most every 2 s).
+    if (!this._pmrem) return;
     this.envT -= dt;
     const key = `${top.getHexString()}${horizon.getHexString()}`;
     if (force || (this.envT <= 0 && key !== this._envKey)) {

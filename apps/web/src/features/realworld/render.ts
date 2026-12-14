@@ -2,6 +2,7 @@ import { facadeInventory, fitFacades } from "./facade-layout";
 import { FacadeRelief } from "./facade-relief";
 import { contactShadows } from "./contact-shadows";
 import * as THREE from "three";
+import { isSoftwareRenderer } from "@/lib/webgl";
 import {
   createCarModel,
   wheelRadius,
@@ -420,13 +421,7 @@ export class SceneView {
     });
     if (!context)
       throw Error("This browser needs WebGL 2 to render the simulation.");
-    const rendererInfo = context.getExtension("WEBGL_debug_renderer_info");
-    const device = context.getParameter(
-      rendererInfo?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER,
-    );
-    this.hardwareShadows = !/swiftshader|llvmpipe|software rasterizer/i.test(
-      String(device),
-    );
+    this.hardwareShadows = !isSoftwareRenderer(context);
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       context,

@@ -12,23 +12,31 @@ import {
 
 const pathSearchMetres = 125;
 
+// Even failed requests carry both endpoints in the URL.
+function routeResponse(body: object, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
 function pathUnavailable() {
-  return Response.json(
+  return routeResponse(
     {
       error:
         "No connected path found. Move a pin closer to a public path or entrance.",
     },
-    { status: 422 },
+    422,
   );
 }
 
 function truckRouteUnavailable() {
-  return Response.json(
+  return routeResponse(
     {
       error:
         "No mapped truck route connects these locations. Choose a start or destination closer to a road that allows trucks.",
     },
-    { status: 422 },
+    422,
   );
 }
 
@@ -47,20 +55,17 @@ export async function GET(req: Request) {
     travel = (q.get("mode") ?? "auto") as RouteTravelMode,
     vehicle = (q.get("vehicle") ?? "car") as RouteVehicle;
   if (!a || !b || !["auto", "bicycle", "pedestrian"].includes(travel))
-    return Response.json(
+    return routeResponse(
       { error: "Choose two locations in the Ann Arbor area." },
-      { status: 400 },
+      400,
     );
   if (travel === "auto" && vehicle !== "car" && vehicle !== "truck")
-    return Response.json(
+    return routeResponse(
       { error: "Driving routes need a car or truck profile." },
-      { status: 400 },
+      400,
     );
   if (q.has("avoid") && (!avoid || travel !== "auto"))
-    return Response.json(
-      { error: "Invalid driving exclusion." },
-      { status: 400 },
-    );
+    return routeResponse({ error: "Invalid driving exclusion." }, 400);
   const costing = routeCosting(travel, vehicle);
   const truck = costing.costing === "truck";
   try {
@@ -74,6 +79,7 @@ export async function GET(req: Request) {
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(14000)]);
     const endpoints = [a, b].map(([lon, lat]) => ({ lon, lat }));
     async function route(options: Record<string, unknown>) {
+      signal.throwIfAborted();
       const query = new URL(url);
       query.searchParams.set(
         "json",
@@ -153,20 +159,17 @@ export async function GET(req: Request) {
     });
     if (!usable.length)
       return truck ? truckRouteUnavailable() : pathUnavailable();
-    return Response.json(
-      {
-        routes: usable,
-        vehicle: travel === "auto" ? vehicle : undefined,
-      },
-      { headers: { "Cache-Control": "private, no-store" } },
-    );
+    return routeResponse({
+      routes: usable,
+      vehicle: travel === "auto" ? vehicle : undefined,
+    });
   } catch {
-    return Response.json(
+    return routeResponse(
       {
         error:
           "Valhalla could not return a route. Check the endpoints or try again.",
       },
-      { status: 503 },
+      503,
     );
   }
 }

@@ -259,6 +259,12 @@
   min-height: 38px;
   padding-inline: 0.85rem;
 }
+.mapping-workspace .maplibregl-ctrl-bottom-right {
+  width: 100%;
+}
+.mapping-workspace .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  max-width: calc(100% - 8rem);
+}
 .mapping-workspace .maplibregl-ctrl-group button {
   min-height: 29px;
   border: 0;

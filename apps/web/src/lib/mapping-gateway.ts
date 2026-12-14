@@ -15,6 +15,7 @@ import {
 type Product = "geodata" | "mapdiff";
 const entity = /^(?!\.{1,2}$)[A-Za-z0-9._~-]{1,200}$/;
 const noStore = { "Cache-Control": "private, no-store" };
+const unconfigured = "This mapping service is not configured.";
 const maxRequestBytes = { geodata: 4_500_000, mapdiff: 16 * 1024 };
 
 function failure(status: number, detail: string) {
@@ -70,6 +71,13 @@ function serviceBase(product: Product) {
   }
 }
 
+// Send only the public status to the first render, never the private endpoint.
+export function mappingStartupError(product: Product) {
+  return serviceBase(product) && process.env.SHERPAI_MAPPING_TOKEN
+    ? null
+    : unconfigured;
+}
+
 export async function forwardMappingRequest(
   product: Product,
   request: NextRequest,
@@ -102,8 +110,7 @@ export async function forwardMappingRequest(
     return failure(413, "Mapping request exceeds the supported size.");
   const base = serviceBase(product);
   const token = process.env.SHERPAI_MAPPING_TOKEN;
-  if (!base || !token)
-    return failure(503, "This mapping service is not configured.");
+  if (!base || !token) return failure(503, unconfigured);
 
   const url = new URL(`/api/${product}/v1/${segments.join("/")}`, base);
   url.search = request.nextUrl.search;

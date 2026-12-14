@@ -330,6 +330,8 @@ test("workspace supports discovery, 3D, parcels, favorites, comparison, tours an
     "aria-pressed",
     "true",
   );
+  // The map toolbar mounts before the orbit command has a scene to target.
+  await expect(page.getByLabel(/Exterior model of 111 QA ARBOR/)).toBeVisible();
   await page.getByRole("button", { name: "Orbit right" }).click();
   await expect(panel.getByText("090920315003")).toBeVisible();
   await panel.getByRole("button", { name: "Interior" }).click();
@@ -378,6 +380,28 @@ test("workspace supports discovery, 3D, parcels, favorites, comparison, tours an
   await page.getByRole("link", { name: "Explore Map", exact: true }).click();
   await expect(page).toHaveURL(/\/map$/);
   expect(mapErrors).toEqual([]);
+});
+
+test("losing the panorama renderer keeps the photo and room navigation available", async ({
+  page,
+}) => {
+  await page.route("**/real-estate-media/*.webp", (route) =>
+    route.fulfill({ body: testImage, contentType: "image/png" }),
+  );
+  await page.goto("/maps/real-estate?property=a-101");
+  const panel = page.getByRole("region", { name: "Selected property" });
+  await panel.getByRole("button", { name: "Interior" }).click();
+  const panorama = panel.getByLabel(/QA hall 360-degree view/);
+  await expect(panorama.getByRole("button", { name: "QA study" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await panorama.locator("canvas").dispatchEvent("webglcontextlost");
+  await expect(
+    panel.getByRole("img", { name: "QA hall panoramic photograph" }),
+  ).toBeVisible();
+  await expect(panel.getByLabel("Zoom in panorama")).toHaveCount(0);
+  await panel.getByRole("button", { name: "QA study" }).click();
+  await expect(panel.getByRole("img", { name: "QA study" })).toBeVisible();
 });
 
 test("browser history restores the browsing mode and clears a property route", async ({
@@ -472,6 +496,14 @@ test("property workspace stays usable at phone width and passes automated access
     await attribution.locator("summary").click();
   await expect(links.first()).toBeVisible();
   await expect(links.first()).toHaveCSS("text-decoration-line", "underline");
+  const zoom = page.locator(".re-map-wrap .maplibregl-ctrl-zoom-in");
+  const before = await zoom.boundingBox();
+  await attribution.locator("summary").click();
+  await expect(links.first()).toBeHidden();
+  expect(await zoom.boundingBox()).toEqual(before);
+  await attribution.locator("summary").click();
+  await expect(links.first()).toBeVisible();
+  expect(await zoom.boundingBox()).toEqual(before);
   const { violations } = await new AxeBuilder({ page })
     .include(".re-workspace")
     .analyze();

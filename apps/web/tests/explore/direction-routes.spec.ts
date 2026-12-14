@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { GET } from "../../src/app/api/map/route/route";
 import {
   distanceText,
   durationText,
@@ -122,4 +123,63 @@ test("directions name the main streets and format local distances and times", ()
   expect(durationText(3599)).toBe("1 h");
   expect(distanceText(trip)).toBe("0.8 mi");
   expect(distanceText({ ...trip, km: 0.03048 })).toBe("100 ft");
+});
+
+test("route responses keep endpoints private on success, validation and provider failures", async () => {
+  const url =
+    "http://localhost/api/map/route?from=" +
+    origin.at +
+    "&to=" +
+    destination.at;
+  async function check(query: string, status: number) {
+    const response = await GET(new Request(url + query));
+    expect(response.status).toBe(status);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  }
+  globalThis.fetch = async () =>
+    Response.json({
+      trip: {
+        legs: [
+          {
+            // Valhalla polyline6 for the two fixture endpoints.
+            shape: "{ufsoA`zgv~CwyEufS",
+            maneuvers: [trip.turns[0]],
+            summary: { time: trip.seconds, length: trip.km },
+          },
+        ],
+      },
+    });
+  await check("", 200);
+  await check("&mode=invalid", 400);
+  await check("&vehicle=invalid", 400);
+  await check("&avoid=invalid", 400);
+  globalThis.fetch = async () =>
+    Response.json({ error_code: 441 }, { status: 400 });
+  await check("&vehicle=truck", 422);
+  await check("&mode=pedestrian", 422);
+  globalThis.fetch = async () => {
+    throw Error("Offline");
+  };
+  await check("", 503);
+});
+
+test("an interrupted path lookup skips the provider retry", async () => {
+  const controller = new AbortController();
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests++;
+    controller.abort();
+    return Response.json({ error_code: 442 }, { status: 400 });
+  };
+  await GET(
+    new Request(
+      "http://localhost/api/map/route?from=" +
+        origin.at +
+        "&to=" +
+        destination.at +
+        "&mode=pedestrian",
+      { signal: controller.signal },
+    ),
+  );
+  expect(requests).toBe(1);
 });

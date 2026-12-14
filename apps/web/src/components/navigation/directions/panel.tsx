@@ -1,5 +1,7 @@
 import {
+  useCallback,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useRef,
   useState,
@@ -84,7 +86,16 @@ export function Directions({
   const [stops, setStops] = useState<Stops>({ from: emptyStop, to: emptyStop });
   const [picking, setPicking] = useState<Endpoint | null>(null);
   const [mode, setMode] = useState<DirectionMode>("car");
-  const [selected, setSelected] = useState(0);
+  const [choices, setChoices] = useState<
+    Partial<Record<DirectionMode, number>>
+  >({});
+  const selected = choices[mode] ?? 0;
+  const setSelected = useCallback(
+    (index: number) => {
+      setChoices((prev) => ({ ...prev, [mode]: index }));
+    },
+    [mode],
+  );
   const [results, setResults] = useState<
     Partial<Record<DirectionMode, Result>>
   >({});
@@ -98,8 +109,6 @@ export function Directions({
   const routes = result?.routes ?? emptyRoutes;
   const route = routes[selected];
   const gap = route && from && to ? routeGap(route, from, to) : "";
-
-  useEffect(() => () => pending.current?.abort(), []);
 
   function request(
     start: Place,
@@ -116,20 +125,32 @@ export function Directions({
     );
   }
 
+  // Keep completed comparisons when the panel closes or Explore is hidden.
+  // Reading the latest results here avoids restarting siblings as each mode finishes.
+  const resume = useEffectEvent(
+    (start: Place, end: Place, signal: AbortSignal) => {
+      for (const travel of modes)
+        if (!results[travel]) request(start, end, travel, signal);
+    },
+  );
+
+  useEffect(() => {
+    if (!active || !open || !from || !to || invalid) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    resume(from, to, controller.signal);
+    return () => controller.abort();
+  }, [active, open, from, to, invalid]);
+
   // Only confirmed places trigger routing. Edits immediately invalidate all
   // four estimates, including any late responses for the previous pair.
   function change(next: Stops) {
+    setPicking(null);
+    if (ready && next.from.place === from && next.to.place === to) return;
     pending.current?.abort();
     setStops(next);
-    setPicking(null);
-    setSelected(0);
+    setChoices({});
     setResults({});
-    const start = next.from.place,
-      end = next.to.place;
-    if (!start || !end || placementError(start, end)) return;
-    const controller = new AbortController();
-    pending.current = controller;
-    for (const travel of modes) request(start, end, travel, controller.signal);
   }
 
   function pick(place: Place) {
@@ -182,7 +203,7 @@ export function Directions({
   useEffect(() => {
     if (style && active && open && !measuring && !picking && routes.length)
       return labelRoutes(style.map, routes, selected, setSelected);
-  }, [style, active, open, measuring, picking, routes, selected]);
+  }, [style, active, open, measuring, picking, routes, selected, setSelected]);
 
   // Keep the route choices visible inside the scrollable phone sheet.
   useEffect(() => {
@@ -292,10 +313,7 @@ export function Directions({
                   key={travel}
                   aria-pressed={travel === mode}
                   onClick={() => {
-                    if (mode !== travel) {
-                      setMode(travel);
-                      setSelected(0);
-                    }
+                    setMode(travel);
                     setPicking(null);
                   }}
                 >
@@ -366,7 +384,11 @@ export function Directions({
                     </span>
                     <span className="direction-distance">
                       {distanceText(option)}
-                      {!i && routes.length > 1 && " · Fastest"}
+                      {routes.length > 1 &&
+                        option.seconds === routes[0].seconds &&
+                        (routes[1].seconds === option.seconds
+                          ? " · Tied fastest"
+                          : " · Fastest")}
                     </span>
                     {i === selected && <MapIcon name="check" />}
                   </button>

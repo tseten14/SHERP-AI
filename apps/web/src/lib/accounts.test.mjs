@@ -10,6 +10,9 @@ process.env.SHERPAI_ACCOUNTS_DB = join(
 );
 process.env.SHERPAI_GATE_USER = "seed_user";
 process.env.SHERPAI_GATE_PASSWORD = "seed-password";
+process.env.SHERPAI_GATE_SECRET = "test-only-session-secret";
+process.env.SHERPAI_SIGNUP_MODE = "open";
+process.env.SHERPAI_MAPPING_OPERATORS = "";
 
 test("accounts are stored locally and the initial studio user can sign in", async () => {
   const { createAccount, verifyAccount } = await import("./accounts.mjs");
@@ -47,6 +50,53 @@ test("accounts are stored locally and the initial studio user can sign in", asyn
     .run("scrypt$not-valid$", "new_user");
   database.close();
   assert.equal(await verifyAccount("new_user", "local-pass-1"), null);
+});
+
+test("only a valid password change rotates the configured account and revokes its sessions", async (t) => {
+  const originalFile = process.env.SHERPAI_ACCOUNTS_DB;
+  const originalPassword = process.env.SHERPAI_GATE_PASSWORD;
+  process.env.SHERPAI_ACCOUNTS_DB = originalFile + ".rotation";
+  t.after(() => {
+    process.env.SHERPAI_ACCOUNTS_DB = originalFile;
+    process.env.SHERPAI_GATE_PASSWORD = originalPassword;
+  });
+
+  // A fresh module repeats startup against the same disposable database.
+  let launch = 0;
+  function restart(password) {
+    process.env.SHERPAI_GATE_PASSWORD = password;
+    return import(`./accounts.mjs?rotation=${++launch}`);
+  }
+
+  const expires = Date.now() + 60_000;
+  const tooLong = "x".repeat(201);
+  const initial = await restart(tooLong);
+  await assert.rejects(
+    initial.createGateSession("seed_user", expires),
+    /account no longer exists/,
+  );
+
+  const first = "testpass";
+  const seeded = await restart(first);
+  assert.equal(await seeded.verifyAccount("seed_user", first), "seed_user");
+  const token = await seeded.createGateSession("seed_user", expires);
+  const otherDevice = await seeded.createGateSession("seed_user", expires);
+  await seeded.createAccount("reader", "reader-pass", "reader-pass");
+  const reader = await seeded.createGateSession("reader", expires);
+
+  for (const password of [first, "short", tooLong]) {
+    const kept = await restart(password);
+    assert.equal(await kept.verifyAccount("seed_user", first), "seed_user");
+    assert.equal((await kept.readGateSession(token))?.username, "seed_user");
+  }
+
+  const last = "y".repeat(200);
+  const rotated = await restart(last);
+  assert.equal(await rotated.verifyAccount("seed_user", last), "seed_user");
+  assert.equal(await rotated.verifyAccount("seed_user", first), null);
+  assert.equal(await rotated.readGateSession(token), null);
+  assert.equal(await rotated.readGateSession(otherDevice), null);
+  assert.equal((await rotated.readGateSession(reader))?.username, "reader");
 });
 
 test("reserved operator identities require an existing account and retain normal username handling", async () => {

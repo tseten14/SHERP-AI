@@ -12,7 +12,11 @@ GeoData and MapDiff share a workspace across the signed-in accounts in an instal
 
 Traffic Contacts uses its own provisioned admin credentials and Express session. NDC uses separately configured operator and machine credentials for restricted import workflows. Public companion URLs reach their respective services directly. Configure and verify the permissions at each independently hosted service, including Supabase database roles and storage where used. [NDC security guide](products/ndc-data-explorer/SECURITY.md)
 
+The integrated launcher checks the host session before forwarding a tool request. It strips the host cookie, preserves tool cookies and filters the reserved cookie name from tool API responses. The [launcher helpers](scripts/companion-boundary.mjs) also remove host credentials from child process defaults. Mounted tools share a development origin and must be trusted. Give independently hosted tools their own access controls.
+
 ## API and provider controls
+
+Route requests, city searches and driving scene responses use `private, no-store`, including error responses. The server can reuse [read-only city geometry](docs/REALWORLD_SIMULATION.md#scene-requests) across requests. Keep query strings out of access logs when recording timings.
 
 The application bounds supported account and mapping request bodies, verifies GeoData and MapDiff write privileges, and uses timeouts and redirect restrictions for credentialed provider calls. Routing and authenticated mapping responses use private, uncached headers. Security headers constrain framing and resource origins. The game document has its own WebAssembly policy, and the web policy allows the inline bootstrap code required by the current Next.js build.
 

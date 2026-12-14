@@ -60,11 +60,15 @@ Roads and terrain come from mapped data. The app reconstructs the street scene w
 
 Open [World Simulation](/maps/gaming-simulation). Choose **Car**, **On foot** or **Drone** to explore manually. Use **Globe** → **Walk somewhere new** to change location. Search, remote scenery and live weather require a connection. For a planned trip with simulated traffic, use [Driving Simulation](/maps/realworld-simulation).
 
+Under **Graphics**, **Auto · smoother** adjusts the 3D resolution as you move. On computers using software rendering, it starts at half resolution and uses simpler lighting. **Full resolution** restores display detail and may run more slowly.
+
 ## Ann Arbor Real Estate Explorer
 
 Open [Real Estate](/maps/real-estate) and search an address or select a point, building, or parcel on the map. Use the property information panel to see the city record, nearby features, and available source details. Switch between 2D, 3D, property orbit, and aerial views. Building height appears in 3D where the city supplies it.
 
 Where the city provides a building outline, use **Front door** to see the exterior. Choose **Enter building** and walk with WASD or the on-screen arrows. Use **Exit building** or Escape to return outside. The simulation estimates the finishes and layout. Check the **Interior** tab for any approved photos, plans or tours.
+
+Use the room buttons to move between tour photos. If the panorama loses its graphics connection, you can still view the photo and select other rooms.
 
 Sale and rental listings, history, and enquiries depend on the data and settings available to the installation. Use the displayed source and date to judge what a record covers. For a valuation, boundary, or property decision, verify the record with the appropriate city office or provider.
 

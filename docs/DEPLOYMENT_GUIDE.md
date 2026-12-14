@@ -39,6 +39,8 @@ Set `SHERPAI_SIGNUP_MODE=closed` for restricted workspaces before loading privat
 
 Account sessions and request admission limits use the account database. Point `SHERPAI_ACCOUNTS_DB` at a durable, private, writable SQLite file on a single shared host. All web processes handling this deployment must use the same database. Distributed or serverless instances with separate disks require a shared account and session store before rollout. The audit invalidates older site cookies once, so users sign in again after upgrading.
 
+Set companion URLs before building the website so its frame policy includes the correct origins. On Vercel or with a non-loopback `SHERPAI_PUBLIC_ORIGIN`, companions require HTTPS and cannot fall back to a local server. The emissions explorer has a published default. Other unconfigured tools show an unavailable message. Leave `SHERPAI_DEV_ORIGIN` to the integrated local launcher.
+
 ## 3. Prepare and start MapDiff
 
 Use the [bundled release](../products/mapdiff-ai/release/README.md) for noncommercial TbV research or [train a local model](ML_TRAINING_GUIDE.md#download-and-train). The command uses the combined Python environment from the integrated setup. If you installed MapDiff separately, use that environment’s interpreter. Run from the repository root with the same `SHERPAI_MAPPING_TOKEN` as GeoData.

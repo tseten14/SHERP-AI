@@ -5,7 +5,7 @@ Open **Explore Map** from Home or Workspaces. Select **Navigation** below **Camp
 ## Trace a route
 
 1. [Search](../apps/web/src/components/navigation/search.tsx) recognizes coordinates, shortcuts and loaded campus features. It checks the city catalog before falling back to Photon. Queries are bounded to greater Ann Arbor. Internal coordinates use longitude, latitude.
-2. The [directions panel](../apps/web/src/components/navigation/directions/panel.tsx) waits for two confirmed stops. Edits invalidate pending requests and cached estimates. Switching modes reuses results for the same endpoints.
+2. The [directions panel](../apps/web/src/components/navigation/directions/panel.tsx) waits for two confirmed stops. Each mode remembers its selected route. Closing the panel or leaving Explore cancels unfinished comparisons. Reopening fetches only missing estimates. Changing a stop clears all four choices.
 3. [Requests](../apps/web/src/components/navigation/directions/requests.ts) map car, truck, walking and cycling to the [Next.js route handler](../apps/web/src/app/api/map/route/route.ts). [Costing](../apps/web/src/lib/map-route-costing.ts) applies truck dimensions and load limits. The handler calls Valhalla. Set `VALHALLA_URL` for a dedicated service.
 4. [Map layers](../apps/web/src/components/navigation/directions/layers.ts) draw alternatives, position time labels and resolve map clicks. Route availability depends on the provider and road graph. Estimates exclude live traffic and the gap between a pin and its snapped endpoint.
 

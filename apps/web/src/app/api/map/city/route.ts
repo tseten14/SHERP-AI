@@ -6,7 +6,8 @@ import {
 
 import { releaseProvenance } from "@/lib/map/release-provenance";
 
-const cache = { "Cache-Control": "public, max-age=300" };
+const cache = { "Cache-Control": "private, max-age=300" };
+const noStore = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -16,11 +17,11 @@ export async function GET(request: Request) {
       if (query.length < 2 || query.length > 80)
         return Response.json(
           { error: "Enter 2–80 characters." },
-          { status: 400 },
+          { status: 400, headers: noStore },
         );
       return Response.json(
         { features: await findCityObjects(query) },
-        { headers: cache },
+        { headers: noStore },
       );
     }
     if (params.has("bbox")) {
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
       )
         return Response.json(
           { error: "Choose a bounded Ann Arbor driving area." },
-          { status: 400 },
+          { status: 400, headers: noStore },
         );
       const features = await cityRoadAttributes([west, south, east, north]);
       return Response.json(
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
   } catch {
     return Response.json(
       { error: "Ann Arbor object data is unavailable." },
-      { status: 503 },
+      { status: 503, headers: noStore },
     );
   }
 }

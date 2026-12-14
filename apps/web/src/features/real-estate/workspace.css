@@ -925,6 +925,16 @@
 .re-record button:focus-visible {
   outline-offset: -3px;
 }
+/* Source credits arrive asynchronously. Keep zoom controls above them and
+   leave the lower left clear for the map scale. */
+.re-map-wrap .maplibregl-ctrl-bottom-right {
+  width: 100%;
+}
+.re-map-wrap .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+  position: absolute;
+  bottom: 78px;
+  right: 0;
+}
 .re-map-wrap .maplibregl-ctrl-group {
   overflow: hidden;
   border-radius: var(--radius-control);
@@ -938,8 +948,14 @@
   background: #fff;
 }
 .re-map-wrap .maplibregl-ctrl-attrib {
+  max-width: calc(100% - 9.5rem);
   color: #20312d;
   background: #fffffff2;
+}
+.re-map-wrap .maplibregl-ctrl-attrib-inner {
+  max-height: 64px;
+  overflow: auto;
+  line-height: 16px;
 }
 .re-map-wrap .maplibregl-ctrl-attrib a {
   color: inherit;

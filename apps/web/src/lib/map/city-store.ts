@@ -12,12 +12,13 @@ export const database = databaseUrl
   : null;
 let archive: DatabaseSync | undefined;
 function snapshot() {
+  if (archive) return archive;
   const path = [
     join(process.cwd(), "map-data/ann-arbor.mbtiles"),
     join(process.cwd(), "apps/web/map-data/ann-arbor.mbtiles"),
   ].find(existsSync);
   if (!path) throw Error("Ann Arbor object archive is missing.");
-  return (archive ??= new DatabaseSync(path, { readOnly: true }));
+  return (archive = new DatabaseSync(path, { readOnly: true }));
 }
 
 export { snapshot as readCityArchive };

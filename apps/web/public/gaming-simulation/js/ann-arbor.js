@@ -15,6 +15,14 @@ const surfaces = new Map([
 const paths = new Set(['path', 'steps', 'footway', 'pedestrian', 'cycleway', 'sidewalk', 'crossing', 'track']);
 const extent = 8192;
 
+// PostGIS returns a tag object. The bundled archive stores the same tags as JSON.
+function readTags(value) {
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return {}; }
+  }
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
 export function localCenter(z, x, y) {
   if (z !== 14) return;
   const [lat, lon] = fromMerc((x + 0.5) / 2 ** z, (y + 0.5) / 2 ** z);
@@ -38,7 +46,7 @@ export async function localTile(center, z, x, y, data, category) {
   data.source = 'ann-arbor';
   for (const feature of features) {
     const { properties: p, geometry: g } = feature;
-    const t = p.subclass || '', tags = p.tags || {}, n = p.name || tags.name;
+    const t = p.subclass || '', tags = readTags(p.tags), n = p.name || tags.name;
     // Building styles and procedural details need a numeric, stable seed.
     let id = 2166136261;
     for (const c of String(p.id)) id = Math.imul(id ^ c.charCodeAt(0), 16777619) >>> 0;
@@ -56,12 +64,14 @@ export async function localTile(center, z, x, y, data, category) {
         if (!rings[0]?.length) continue;
         const o = rings[0].map(project), i = rings.slice(1).map(r => r.map(project));
         if (p.class === 'buildings') {
+          // Building parts supply the walls for these parent outlines.
+          if (p.outline_only === true || p.outline_only === 'true') continue;
           const landmark = identifyLandmark(feature);
           const h = landmark === 'Burton Memorial Tower' ? burtonHeight : Number.parseFloat(p.height_m ?? tags.height);
           const l = Number.parseInt(tags['building:levels'], 10);
           data.buildings.push({ id, o, i, n, landmark, t: tags.building || t, a: tags.amenity,
             h: h > 0 && h < 400 ? h : undefined, l: l > 0 && l < 100 ? l : undefined,
-            mh: Number(tags.min_height) || 0, c: tags['building:colour'] });
+            mh: Number(p.base_m ?? tags.min_height) || 0, c: tags['building:colour'] });
         } else if (surfaces.has(t)) {
           data.areas.push({ o, i, n, k: surfaces.get(t), le: t });
         }
@@ -72,11 +82,12 @@ export async function localTile(center, z, x, y, data, category) {
         if (line.length < 2) continue;
         const points = line.map(project);
         const fw = t === 'sidewalk' || t === 'crossing' ? t : tags.footway;
-        if (tags.oneway === '-1') points.reverse();
-        const lanes = Number(tags.lanes);
+        const oneway = String(tags.oneway ?? p.oneway ?? '');
+        if (oneway === '-1') points.reverse();
+        const lanes = Number(tags.lanes ?? p.lanes);
         data.roads.push({ id, n, p: points, fw, t: fw ? 'footway' : t,
-          ow: ['yes','1','-1'].includes(tags.oneway) || tags.junction === 'roundabout',
-          ln: lanes >= 1 && lanes <= 10 ? lanes : undefined, w: Number(tags.width) || undefined,
+          ow: ['yes', '1', '-1', 'true'].includes(oneway) || (!oneway && tags.junction === 'roundabout'),
+          ln: Number.isInteger(lanes) && lanes >= 1 && lanes <= 10 ? lanes : undefined, w: Number(tags.width) || undefined,
           sv: tags.service, tu: tags.tunnel === 'yes', br: tags.bridge === 'yes', ly: Number(tags.layer) || 0 });
       }
     }

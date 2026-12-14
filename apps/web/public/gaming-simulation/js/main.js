@@ -31,7 +31,7 @@ import { Races } from './races.js';
 import { DrivingEffects } from './drivingfx.js';
 import { updateTrees, updateTreeDetail } from './trees.js';
 import { Pedestrians } from './pedestrians.js';
-import { optimizeLighting, RenderQuality } from './rendering.js';
+import { isSoftwareRenderer, optimizeLighting, RenderQuality } from './rendering.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -53,10 +53,13 @@ let travel = 'foot';
 optimizeLighting();
 // Standard depth allows early fragment rejection on GPUs. The former logarithmic
 // fragment depth forced hidden surfaces through expensive lighting as well.
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOBILE ? 1.5 : 2));
+// MSAA is decided before we can inspect the driver. Tests pin both paths
+// explicitly so even a CPU-only host exercises normal rendering too.
+const softwareTest = params.get('test') === 'software';
+const renderer = new THREE.WebGLRenderer({ antialias: !softwareTest, powerPreference: 'high-performance' });
+const software = TEST ? softwareTest : isSoftwareRenderer(renderer.getContext());
+const quality = new RenderQuality(renderer, MOBILE, software);
 renderer.setSize(window.innerWidth, window.innerHeight);
-const quality = new RenderQuality(renderer, MOBILE);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -84,7 +87,7 @@ window.addEventListener('resize', () => {
 
 const materials = makeMaterials(renderer);
 // Sky, sun, fog, weather and night lighting (atmosphere.js).
-const atmo = new Atmosphere({ renderer, scene, materials, mobile: MOBILE });
+const atmo = new Atmosphere({ renderer, scene, materials, mobile: MOBILE, software });
 const drivingFX = new DrivingEffects(scene, MOBILE);
 const pedestrians = new Pedestrians(scene, MOBILE);
 const minimap = new MiniMap($('minimap'));

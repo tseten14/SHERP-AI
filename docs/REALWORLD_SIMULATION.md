@@ -12,6 +12,10 @@ Follow the [development setup](DEVELOPER_GUIDE.md), run `npm run dev` from the r
 | [Ann Arbor Offline, 2 km](http://localhost:3000/maps/realworld-simulation?driving=offline) or [5 km](http://localhost:3000/maps/realworld-simulation?driving=offline&radius=5000) | Choose the radius before planning a car route. Changing radius reloads the scene and clears the route. | A local server supplies the street graph and saved scene. Each square is centered on the Munger start. The route must fit inside with a 40 m margin. The 5 km scene uses considerably more memory. |
 | [World Simulation](http://localhost:3000/maps/gaming-simulation) | Open **Globe → Walk somewhere new**, choose a location, then use **Car**, **On foot** or **Drone**. | Ann Arbor uses the city inventory where covered. The app also bundles one Davis detail tile. Other locations, directions, search and live weather generally need network access. |
 
+## Scene requests
+
+For repeat visits, each web process keeps up to four serialized city archive windows in a [20 MiB cache](../apps/web/src/lib/map/scene-cache.ts). A request must match the center, radius and source mode. The cache excludes live PostGIS queries, detailed downloads and user overlays. It is separate from the offline packs saved in the browser. Restart the server when replacing an archive.
+
 ## Driving controls
 
 Drag to look around. Press **C** to switch cameras or use **Recenter** to restore the camera angle. Playback controls follow the planned route. **Pause** holds the trip while traffic continues at 1×. **Pause simulation** freezes the simulation clock. At 2×, 4× and 8× the driver, ambient vehicles, walkers and signals advance together. A yield can hold the driver while other actors clear the junction.

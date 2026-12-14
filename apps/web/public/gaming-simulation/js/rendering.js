@@ -25,12 +25,22 @@ export function optimizeLighting() {
   THREE.ShaderChunk[key] = chunk;
 }
 
-// Adjust only the 3D drawing buffer. DOM labels/HUD stay at native resolution;
-// models, textures, shadows and the simulation keep their full settings.
+// Match only known CPU rasterizers. A hidden or unavailable driver name
+// should leave the regular graphics settings alone.
+export function isSoftwareRenderer(gl) {
+  try {
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+    return /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(name);
+  } catch { return false; }
+}
+
+// Adapt only the 3D drawing buffer. DOM labels and the HUD stay at native resolution.
 export class RenderQuality {
-  constructor(renderer, mobile = false) {
+  constructor(renderer, mobile = false, software = false) {
     this.renderer = renderer;
     this.mobile = mobile;
+    this.software = software;
     this.mode = 'auto';
     try { if (localStorage.getItem('openworld.quality') === 'native') this.mode = 'native'; } catch { /* private mode */ }
     this.stats = { fps: 0, pixelRatio: 1, targetFPS: 60, limited: false };
@@ -44,9 +54,13 @@ export class RenderQuality {
   }
 
   resize(initial = false) {
-    this.maxRatio = Math.min(devicePixelRatio || 1, this.mobile ? 1.5 : 2);
-    this.minRatio = Math.min(0.75, this.maxRatio);
-    const start = Math.max(this.minRatio, Math.min(this.maxRatio, 1.5, Math.sqrt(2400000 / (innerWidth * innerHeight))));
+    const native = Math.min(devicePixelRatio || 1, this.mobile ? 1.5 : 2);
+    const softwareAuto = this.software && this.mode === 'auto';
+    this.maxRatio = softwareAuto ? Math.min(0.75, native) : native;
+    this.minRatio = Math.min(softwareAuto ? 0.5 : 0.75, this.maxRatio);
+    // Start CPU rendering at the floor so a slow first draw cannot stall
+    // controls before the estimator has enough frames to choose a scale.
+    const start = softwareAuto ? this.minRatio : Math.min(1.5, Math.sqrt(2400000 / (innerWidth * innerHeight)));
     this.setRatio(this.mode === 'native' ? this.maxRatio : initial ? start : Math.min(this.renderer.getPixelRatio(), this.maxRatio));
     this.resetTiming();
   }

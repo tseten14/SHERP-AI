@@ -7,12 +7,13 @@ test("World Simulation auto resolution responds to sustained load and recovers a
   await page.goto("/gaming-simulation/index.html");
   const result = await page.evaluate(async () => {
     const modulePath = "/gaming-simulation/js/rendering.js";
-    const { RenderQuality } = await import(modulePath);
+    const { RenderQuality, isSoftwareRenderer } = await import(modulePath);
     let ratio = 1;
-    const quality = new RenderQuality({
+    const renderer = {
       getPixelRatio: () => ratio,
       setPixelRatio: (value: number) => { ratio = value; },
-    });
+    };
+    let quality = new RenderQuality(renderer);
     const run = (fps: number, duration: number) => {
       for (let frame = 0; frame < fps * duration; frame++) quality.update(1 / fps, true);
       return ratio;
@@ -29,7 +30,17 @@ test("World Simulation auto resolution responds to sustained load and recovers a
     quality.setMode("native");
     const native = ratio;
     const fixed = run(25, 6);
-    return { start, isolated, stressed, floor, resumed, recovered, native, fixed };
+    const detect = (name: string) => isSoftwareRenderer({ getExtension: () => null, getParameter: () => name });
+    const drivers = ["ANGLE (SwiftShader Device)", "llvmpipe", "Apple GPU", "WebKit WebGL"].map(detect);
+    quality = new RenderQuality(renderer, false, drivers[0]);
+    quality.setMode("auto");
+    const cpuStart = ratio;
+    const cpuRecovery = run(60, 35);
+    const cpuFloor = run(25, 6);
+    quality.setMode("native");
+    const cpuNative = run(25, 6);
+    return { start, isolated, stressed, floor, resumed, recovered, native, fixed, drivers,
+      cpuStart, cpuRecovery, cpuFloor, cpuNative };
   });
   expect(result.isolated).toBe(result.start);
   expect(result.stressed).toBeLessThan(result.start);
@@ -37,6 +48,9 @@ test("World Simulation auto resolution responds to sustained load and recovers a
   expect(result.resumed).toBe(result.floor);
   expect(result.recovered).toBeGreaterThan(result.floor);
   expect(result.fixed).toBe(result.native);
+  expect(result.drivers).toEqual([true, true, false, false]);
+  expect([result.cpuStart, result.cpuRecovery, result.cpuFloor]).toEqual([0.5, 0.75, 0.5]);
+  expect(result.cpuNative).toBe(result.native);
 });
 
 test("World Simulation offers recovery if the renderer fails to load", async ({ page }) => {
@@ -63,12 +77,18 @@ test("a local walk works without third-party services, including camera, sunligh
       features: [
         {
           type: "Feature",
-          properties: { class: "ground", subclass: "residential", id: "way/main", drive: true, name: "Campus Street" },
+          properties: {
+            class: "ground", subclass: "residential", id: "way/main", drive: true, name: "Campus Street",
+            tags: JSON.stringify({ lanes: "2", oneway: "yes" }),
+          },
           geometry: { type: "LineString", coordinates: [[-83.743, 42.279], [-83.74, 42.279]] },
         },
         {
           type: "Feature",
-          properties: { class: "buildings", subclass: "apartments", id: "way/home", height_m: 12 },
+          properties: {
+            class: "buildings", subclass: "apartments", id: "way/home", height_m: 12,
+            tags: JSON.stringify({ "building:levels": "3" }),
+          },
           geometry: { type: "Polygon", coordinates: [[
             [-83.741, 42.2791], [-83.7408, 42.2791], [-83.7408, 42.2793],
             [-83.741, 42.2793], [-83.741, 42.2791],
@@ -86,10 +106,10 @@ test("a local walk works without third-party services, including camera, sunligh
       ],
     },
   }));
-  await page.goto("/gaming-simulation/index.html?test&globe");
+  await page.goto("/gaming-simulation/index.html?test=software&globe");
   await expect(page.locator("#map-notice")).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => page.evaluate(() => {
-    const { game } = window as Window & {
+    const { game } = window as typeof window & {
       game?: { globe: { map: { queryRenderedFeatures(): unknown[] } } };
     };
     return game?.globe.map.queryRenderedFeatures().length ?? 0;
@@ -98,12 +118,43 @@ test("a local walk works without third-party services, including camera, sunligh
   await expect(page.locator("html")).toHaveAttribute("data-ready", "true", { timeout: 35_000 });
   await expect(page.locator("#where")).toContainText("Campus Street", { timeout: 10_000 });
   const tower = await page.evaluate(() => {
-    const { game } = window as Window & {
+    const { game } = window as typeof window & {
       game: { scene: { getObjectByName(name: string): { geometry: { attributes: { uv: { count: number } } } } } };
     };
     return game.scene.getObjectByName("campusPhoto")?.geometry.attributes.uv.count;
   });
   expect(tower).toBeGreaterThan(0);
+  const inventory = await page.evaluate(async () => {
+    type Chunk = {
+      roads: { n: string; lanes: { fwd: number; back: number } }[];
+      buildings: { type: string; tagLevels: number }[];
+    };
+    const { game } = window as typeof window & { game: {
+      world: { chunks: Map<string, Chunk> };
+      renderer: { domElement: HTMLCanvasElement; info: { render: { triangles: number } } };
+    } };
+    const chunks = [...game.world.chunks.values()];
+    const road = chunks.flatMap(c => c.roads).find(r => r.n === "Campus Street");
+    const home = chunks.flatMap(c => c.buildings).find(b => b.type === "apartments");
+    const modulePath = "/gaming-simulation/js/vehicles.js";
+    const { loadCars, parkedCarMesh } = await import(modulePath);
+    const fleet = await loadCars();
+    const base = fleet.get("suv"), luxury = fleet.get("suv-luxury");
+    return {
+      // Real WebGL draw with the full-size HUD, even on a CPU-only runner.
+      rendered: game.renderer.info.render.triangles > 0,
+      scaled: game.renderer.domElement.width <= innerWidth * 0.75,
+      forward: road?.lanes.fwd, reverse: road?.lanes.back, floors: home?.tagLevels,
+      sharedBody: base.body === luxury.body,
+      sharedBatch: parkedCarMesh("suv").geometry === parkedCarMesh("suv-luxury").geometry,
+      distinctPaint: !base.material.color.equals(luxury.material.color),
+    };
+  });
+  expect(inventory).toEqual({
+    rendered: true, scaled: true,
+    forward: 2, reverse: 0, floors: 3,
+    sharedBody: true, sharedBatch: true, distinctPaint: true,
+  });
   const modes = page.getByRole("navigation", { name: "Exploration modes" });
   await expect(modes.getByRole("button")).toHaveText(["Car", "On foot", "Drone"]);
   await page.keyboard.press("x");
@@ -125,7 +176,7 @@ test("a local walk works without third-party services, including camera, sunligh
   await expect(page.locator("html")).toHaveAttribute("data-travel", "car");
   await expect(page.locator("body")).toHaveClass(/driving/);
   const car = await page.evaluate(() => {
-    const { game } = window as Window & {
+    const { game } = window as typeof window & {
       game: { player: { vehicle: { body: { material: { name: string } }, wheels: { radius: number }[] } } };
     };
     const { body, wheels } = game.player.vehicle;
@@ -139,13 +190,13 @@ test("a local walk works without third-party services, including camera, sunligh
   // Leave the initial full-detail ring. A paused stream must resume with
   // the frame loop and finish the new neighborhood on a stationary camera.
   await page.evaluate(() => {
-    const { game } = window as Window & { game: { teleport(x: number, z: number): void } };
+    const { game } = window as typeof window & { game: { teleport(x: number, z: number): void } };
     game.teleport(800, 0);
   });
   await page.keyboard.press("g");
   await expect(page.locator("body")).toHaveAttribute("data-mode", "globe");
   await page.evaluate(() => {
-    const { game } = window as Window & { game: { openMap(open: boolean): void } };
+    const { game } = window as typeof window & { game: { openMap(open: boolean): void } };
     game.openMap(false);
   });
   await expect.poll(() => page.evaluate(() => {
@@ -153,7 +204,7 @@ test("a local walk works without third-party services, including camera, sunligh
       state: string;
       rect: { minX: number; maxX: number; minZ: number; maxZ: number };
     };
-    const { game } = window as Window & { game: { chunks: { chunks: Map<string, Chunk> } } };
+    const { game } = window as typeof window & { game: { chunks: { chunks: Map<string, Chunk> } } };
     return [...game.chunks.chunks.values()].find(({ rect }) =>
       rect.minX <= 800 && rect.maxX > 800 && rect.minZ <= 0 && rect.maxZ > 0,
     )?.state;

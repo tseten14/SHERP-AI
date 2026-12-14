@@ -2,6 +2,25 @@
 
 See the [test guide](../apps/web/tests/README.md) for suite names, setup and commands. These results describe local builds.
 
+## December 13, 2026 · Follow-up performance and stability checks
+
+All 341 Playwright cases passed across local runs. The service checks used temporary accounts and databases, PySpark, the MapDiff checkpoint and an isolated development gateway. A final set of 29 browser cases covered property tours, World Simulation and driving recovery after the rendering changes.
+
+The [earlier Linux run](https://github.com/tseten14/SHERP-AI/actions/runs/49204290565) timed out opening a property panorama and changing the weather. After the rendering changes, both tests passed locally in headless Chromium with a 2× CPU slowdown. The full property workflow took 25.2 seconds and the World Simulation walk took 15.8 seconds. These are test durations on a different machine. A Linux rerun is still needed to confirm the fixes there.
+
+All 29 host unit tests and the account outage check passed. The local gateway accepted an authenticated Vite ping and closed an anonymous connection. The mounted API received its own cookie without the host session. The production npm audit for the studio reported no known vulnerabilities. Gitleaks found no secrets in the changed files.
+
+The [API benchmark](../scripts/benchmark-studio.mjs) ran against local production builds before and after the archive response cache. Both runs used the same Ann Arbor archive and a disposable account. After one warm-up, 24 repeat requests per radius produced identical response hashes across builds.
+
+| Archive window | Median before | Median after | 95th percentile before | 95th percentile after |
+| --- | ---: | ---: | ---: | ---: |
+| 500 m | 98.57 ms | 21.24 ms | 103.29 ms | 24.39 ms |
+| 2 km | 553.39 ms | 106.67 ms | 595.35 ms | 114.10 ms |
+
+Across 12 neighboring 500 m windows, median time was nearly unchanged at 105.52 ms before and 105.09 ms after. These timings measure local HTTP responses, excluding scene assembly in the browser and rendering. Cold loads, detailed offline packs and live PostGIS have separate costs.
+
+Headless checks covered 11 pages at desktop and phone widths. A follow-up at 390 × 844 measured layout shift during startup with the mapping service unconfigured. The Data Ingestion Pipeline went from 0.107 to 0.000 after rendering its initial service notice on the server. Real Estate went from 0.088 to 0.004 after anchoring zoom controls separately from map credits.
+
 ## December 13, 2026 · Repository reorganization
 
 All 334 Playwright cases passed across the production run and targeted reruns. The initial run passed 322, skipped 11 that needed additional services and timed out opening one property tour.
