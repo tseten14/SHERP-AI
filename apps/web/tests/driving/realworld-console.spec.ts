@@ -124,6 +124,7 @@ test("recorded positions and daylight follow 8× playback and freeze on pause", 
   page,
 }) => {
   test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1100, height: 720 });
   await page.addInitScript(() => {
     localStorage.setItem("sherpai.realworld.graphics", "Low");
   });
@@ -145,16 +146,27 @@ test("recorded positions and daylight follow 8× playback and freeze on pause", 
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const canvas = page.locator("canvas.rw-world");
+  const recorder = page.locator("details").filter({
+    has: page.getByText("Session recorder", { exact: true }),
+  });
   const elapsed = async () =>
-    Number(await canvas.getAttribute("data-simulation-seconds"));
+    Number((await canvas.getAttribute("data-simulation-seconds")) ?? NaN);
   const time = page.getByLabel("Time of day", { exact: true });
   await button("Pause simulation").click();
+  await expect(canvas).toHaveAttribute("data-simulation-seconds", /\d/);
   await button("Calculate route").click({ timeout: 30_000 });
   await page.getByLabel("Playback speed").selectOption("8");
   await button("Start route").click();
   await page.getByLabel(/Advance daylight/).check();
-  await page.getByText("Session recorder", { exact: true }).click();
-  await button("Record track").click();
+  await recorder.locator("summary").click();
+  await recorder
+    .getByRole("button", { name: "Record track", exact: true })
+    .click();
+  const stop = recorder.getByRole("button", {
+    name: "Stop recording",
+    exact: true,
+  });
+  await expect(stop).toBeVisible();
   // Hold both pauses across multiple HUD refreshes, including a full solar tick.
   await page.waitForTimeout(600);
   const start = await elapsed();
@@ -162,13 +174,27 @@ test("recorded positions and daylight follow 8× playback and freeze on pause", 
   await button("Resume simulation").click();
   await expect.poll(elapsed, { timeout: 15_000 }).toBeGreaterThan(start + 10);
   await button("Pause simulation").click();
+  await expect(button("Resume simulation")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.waitForTimeout(1250);
   const delta = (await elapsed()) - start;
   const solarMinutes = ((Number(await time.inputValue()) - hour + 24) % 24) * 60;
-  await button("Stop recording").click();
-  const download = page.waitForEvent("download");
-  await button("Export GeoJSON").click();
-  const file = await download;
+  // The paused HUD can still shift the scrollable rail while it refreshes.
+  await stop.press("Enter");
+  await expect(
+    recorder.getByRole("button", { name: "Record new track", exact: true }),
+  ).toBeVisible();
+  const exportTrack = recorder.getByRole("button", {
+    name: "Export GeoJSON",
+    exact: true,
+  });
+  await expect(exportTrack).toBeVisible();
+  const [file] = await Promise.all([
+    page.waitForEvent("download", { timeout: 10_000 }),
+    exportTrack.press("Enter"),
+  ]);
   const data = JSON.parse(await readFile((await file.path())!, "utf8"));
   const times = data.features.map(
     (feature: { properties: { time_s: number } }) => feature.properties.time_s,
