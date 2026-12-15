@@ -10,6 +10,7 @@ import { mappingTools } from "@/lib/mapping-tools";
 import { estatePath } from "@/features/real-estate/model";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { SiteAssistant } from "../site/site-assistant";
 import { ThemeToggle } from "../theme-toggle";
 import { StudioIcon } from "../studio-icon";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -115,6 +116,7 @@ export function WorkspaceShell({
               </span>
             )}
             <div className="instrument-header-actions">
+              <SiteAssistant workspace />
               <Link
                 href="/settings"
                 className="instrument-settings"

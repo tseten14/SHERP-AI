@@ -10,6 +10,7 @@ import { estatePath } from "./src/features/real-estate/model";
 const nextConfig: NextConfig = {
   devIndicators: false,
   outputFileTracingIncludes: {
+    "/api/chat": ["../../docs/USER_GUIDE.md"],
     "/api/map/city/**/*": ["./map-data/ann-arbor.mbtiles"],
     "/api/map/city": ["./map-data/ann-arbor.mbtiles"],
     "/api/realworld/world": ["./map-data/ann-arbor.mbtiles"],

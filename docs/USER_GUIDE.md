@@ -2,6 +2,8 @@
 
 SherpAI brings together an Ann Arbor map, two simulations, a real estate explorer, and tools for reviewing maps, imagery, transportation, and emissions data. After signing in, use **Workspaces** to move between tools in the same browser window. Use **Settings** to find this guide or check your session.
 
+Choose **Ask SherpAI** in the header (the speech bubble on smaller screens). Select a suggested question or ask about the current page. Use Enter to send, Shift+Enter for a new line and Escape to close. **Clear chat** removes the conversation. Answers can be wrong, so check important steps against this guide. Chat sends your question, recent exchanges and page name to OpenAI. Leave out passwords and private data. Before sign-in, the button offers account help.
+
 ## How the site is organized
 
 | Where to start | What you can do there |

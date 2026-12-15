@@ -1,5 +1,7 @@
 // Shared by the public directory, the in-tool switcher and the account pages.
 const icons = {
+  chat: "M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-5 3v-3.2A3 3 0 0 1 3 15V7a3 3 0 0 1 3-3Z M8 11h.1m3.9 0h.1m3.9 0h.1",
+  close: "M6 6l12 12M6 18 18 6",
   search: "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0 M16 16l5 5",
   home: "M3 10l9-7 9 7v10H15v-7H9v7H3z",
   map: "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16m6-14v16",

@@ -171,3 +171,15 @@ test("closed registration preserves sign-in for an existing account", async () =
     else process.env.SHERPAI_SIGNUP_MODE = oldMode;
   }
 });
+
+test("chat allows eight questions per minute and forty across accounts", async () => {
+  const { admitApiRequest } = await import("./accounts.mjs");
+  const now = 2_000_000;
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 8; j++)
+      assert.equal(await admitApiRequest("chat", "chat_" + i, now), true);
+    assert.equal(await admitApiRequest("chat", "chat_" + i, now), false);
+  }
+  assert.equal(await admitApiRequest("chat", "another_user", now), false);
+  assert.equal(await admitApiRequest("chat", "chat_0", now + 60_000), true);
+});
