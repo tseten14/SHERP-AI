@@ -4,7 +4,9 @@
 
 ## Companion apps
 
-SherpAI embeds six independently built apps at `/tools/<id>`. Each folder name below is the tool ID. The [companion registry](../apps/web/src/lib/companion-apps.ts) defines local paths, hosted overrides and visibility. The [shared development server](../scripts/dev-server.mjs) mounts each app under `/local-tools/<id>/` and forwards API requests.
+SherpAI embeds independently built apps at `/tools/<id>`. Each folder name below is the tool ID. The [companion registry](../apps/web/src/lib/companion-apps.ts) defines local paths, hosted overrides and visibility. The [shared development server](../scripts/dev-server.mjs) mounts each app under `/local-tools/<id>/` and forwards API requests.
+
+[GeoVideo](geo-video/README.md) uses a separate loopback service for private recordings. After setup, run `npm run dev:geo-video` alongside the workspace and open **Analysis → GeoVideo**. The standalone player listens on [8186](http://127.0.0.1:8186/). It is independent of the six services below.
 
 ## Choose a launcher
 
