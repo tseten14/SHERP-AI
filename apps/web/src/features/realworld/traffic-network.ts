@@ -777,6 +777,7 @@ export class TrafficNetwork {
     this.density = density;
     this.limits = { cars: density * 14, walkers: density * 10, parked: 0 };
     this.actors.length = 0;
+    this.neighborhoodCache = undefined;
     this.reservations.clear();
     const used = new Set<string>();
     if (density && this.shuttlePath.length) {
@@ -896,6 +897,7 @@ export class TrafficNetwork {
     this.density = config.enabled ? 1 : 0;
     if (!config.enabled) {
       this.actors.length = 0;
+      this.neighborhoodCache = undefined;
       this.limits = { cars: 0, walkers: 0, parked: 0 };
       this.reservations.clear();
       this.arrivals = [];
@@ -1986,6 +1988,12 @@ export class TrafficNetwork {
         this.actors.every((a, i) => prior.actors[i] === a &&
           prior.cells[i] === trafficCellId(a.x, a.z))) return prior;
 
+    return this.rebuildNeighborhoods();
+  }
+
+  // Keep the lookup closure out of the scope that captures 'prior' in
+  // every(). Otherwise V8 can retain a chain of old grids on every crossing.
+  private rebuildNeighborhoods() {
     const grid = new Map<number, Agent[]>();
     const cells: number[] = [];
     for (const a of this.actors) {

@@ -1,3 +1,4 @@
+import { queryObjects } from "node:v8";
 import { chooseSceneRadius } from "../fixtures/scene-radius";
 import { expect, test } from "@playwright/test";
 import { defaultPopulation, fleet } from "../../src/features/realworld/population";
@@ -1605,4 +1606,30 @@ test("uncontrolled approaches give a moving route car and cross traffic one shar
   expect(car.z).toBeGreaterThan(6.2);
   for (let i = 0; i < 360; i++) network.step(1 / 60);
   expect(car.x).toBeLessThan(-5);
+});
+
+test("traffic keeps the current neighborhood without retaining earlier grids", () => {
+  const network = new TrafficNetwork(
+    [{ id: "street", drive: true, width: 8, points: [[-300, 0], [300, 0]] }],
+    [],
+  );
+  network.setDensity(2);
+  const seed = network.actors[0];
+  expect(seed).toBeDefined();
+  while (network.actors.length < 25)
+    network.actors.push({ ...seed, id: network.actors.length });
+
+  // A unique prototype lets V8 count only the actors in this test after GC.
+  // Replace one member to invalidate the index without ticking gameplay.
+  class TrackedActor {}
+  for (let i = 0; i < 100; i++) {
+    network.actors[0] = Object.assign(new TrackedActor(), seed, { x: i * 100 });
+    network["neighborhoods"]();
+  }
+  const current = network["neighborhoods"]()!;
+  expect(current.local[0]).toContain(network.actors[0]);
+  expect(network["neighborhoods"]()).toBe(current);
+  // Allow one temporary reference on the test runner's stack.
+  expect(queryObjects(TrackedActor, { format: "count" })).toBeLessThanOrEqual(2);
+  expect(network["neighborhoods"]()).toBe(current);
 });

@@ -656,7 +656,15 @@ async function run(mode) {
             }));
             if (elapsed >= reportAt) {
               console.log(elapsed, JSON.stringify(snapshot));
-              reportAt += 30;
+              // Forced collections deliberately perturb timing. Keep this
+              // diagnostic separate from frame-pacing comparisons.
+              if (process.env.BENCH_GC_PROBE === "1") {
+                await cdp.send("HeapProfiler.collectGarbage");
+                const heap = await cdp.send("Runtime.getHeapUsage");
+                const dom = await cdp.send("Memory.getDOMCounters");
+                console.log("collected", elapsed, heap, dom);
+                reportAt += 20;
+              } else reportAt += 30;
             }
             if (snapshot.routeTime !== lastClock)
               lastMotion = performance.now();
