@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -10,6 +11,11 @@ from telemetry import xy
 
 def site(kind, sample, matched, video, t, index, score):
     coords = [sample["lon"], sample["lat"]] if sample and "lon" in sample else None
+    date = None
+    if coords and sample.get("source") in ("gpx", "nmea") and "source_time" in sample:
+        date = datetime.fromtimestamp(sample["source_time"], UTC).isoformat(
+            timespec="milliseconds"
+        )
     return {
         "type": "Feature",
         "geometry": {"type": "Point", "coordinates": coords} if coords else None,
@@ -19,6 +25,8 @@ def site(kind, sample, matched, video, t, index, score):
             "accuracy_m": sample.get("accuracy_m") if coords else None,
             "source": sample["source"] if coords else None,
             "match": matched,
+            "first_observed_utc": date,
+            "last_observed_utc": date,
             "count": 1,
             "start": t,
             "end": t,
@@ -48,6 +56,9 @@ def combine(a, b, across=False):
             return False
     elif across or bool(a["geometry"]) != bool(b["geometry"]):
         return False
+    for key, select in [("first_observed_utc", min), ("last_observed_utc", max)]:
+        known = [item[key] for item in (p, q) if item.get(key)]
+        p[key] = select(known) if known else None
     p["count"] += q["count"]
     p["max_score"] = max(p["max_score"], q["max_score"])
     if across:

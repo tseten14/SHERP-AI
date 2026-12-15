@@ -95,7 +95,12 @@ def gpx(text):
         dt = datetime.fromisoformat(raw)
         if not dt.tzinfo:
             raise ValueError("GPX needs a timezone")
-        yield {"t": dt.timestamp(), "lat": trk.get("lat"), "lon": trk.get("lon")}
+        yield {
+            "t": dt.timestamp(),
+            "lat": trk.get("lat"),
+            "lon": trk.get("lon"),
+            "accuracy_m": trk.findtext("{*}extensions/{*}accuracy_m"),
+        }
 
 
 class Timeline:
@@ -177,6 +182,7 @@ class Timeline:
             "source": self.source,
             "interpolated": True,
             "bracket": [a["t"], b["t"]],
+            "source_time": a["source_time"] + f * (b["source_time"] - a["source_time"]),
         }
 
 

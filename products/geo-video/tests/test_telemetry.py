@@ -25,6 +25,10 @@ def test_sync():
 def test_formats():
     xml = '<gpx xmlns="test"><trk><trkseg><trkpt lat="42" lon="-83"><time>2020-03-01T00:00:00Z</time></trkpt></trkseg></trk></gpx>'
     assert Timeline(xml, "gpx").at(0)["lat"] == 42
+    accurate = xml.replace(
+        "</trkpt>", "<extensions><accuracy_m>5</accuracy_m></extensions></trkpt>"
+    )
+    assert Timeline(accurate, "gpx").at(0)["accuracy_m"] == 5
     sentence = "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A"
     assert Timeline(sentence, "nmea").at(0)["speed_mps"] == pytest.approx(
         11.52355, abs=0.001
@@ -79,3 +83,30 @@ def test_camera_only():
     assert not combine(a, sample(30, -82), True)
     assert a["properties"]["count"] == 3
     assert site("paint", None, None, "clip", 0, 1, 0.7)["geometry"] is None
+
+
+def test_alignment_utilities_and_survey_clock():
+    from calibrate import clock, camera
+    from audit import site, combine
+
+    fit = clock([(0, 1), (100, 101.02), (200, 201.04)])
+    assert fit["offset_s"] == 1 and fit["drift_ppm"] == 200
+    with pytest.raises(ValueError):
+        clock([(1, 0), (0, 1)])
+    c = camera(640, 360, 90, 180, 1.4)
+    assert c["focal_px"] == pytest.approx(320) and c["pitch_deg"] == 0
+
+    def dated(t):
+        return site(
+            "paint",
+            dict(lat=42, lon=-83, source="gpx", source_time=t, accuracy_m=5),
+            None,
+            "test",
+            0,
+            1,
+            0.7,
+        )
+
+    a = dated(500)
+    assert combine(a, dated(100), True)
+    assert a["properties"]["first_observed_utc"] < a["properties"]["last_observed_utc"]
