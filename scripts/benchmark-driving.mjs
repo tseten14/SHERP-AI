@@ -179,6 +179,7 @@ function summary(s) {
   return {
     frames: frames.length,
     fps: +(1000 / avg(frames)).toFixed(2),
+    medianFps: +(1000 / p(frames)).toFixed(2),
     low: +(1000 / avg(slow)).toFixed(2),
     meanMs: +avg(frames).toFixed(3),
     p95: p(frames, 0.95),
@@ -221,6 +222,16 @@ async function measure(page, cdp, label, ms, action) {
   const s = await page.evaluate(() => {
     const result = window.samples;
     window.samples = null;
+    const drive = window.drive;
+    if (drive) {
+      result.scene = {
+        ...drive.view.renderer.info.memory,
+        source: drive.world.source,
+        acquireMs: drive.world.acquireMs,
+        meshMs: drive.world.meshMs,
+        ...drive.view.traffic.counts,
+      };
+    }
     result.actorDetail = window.drive?.view.population?.animation;
     result.heap = performance.memory?.usedJSHeapSize;
     result.assets = performance
@@ -249,6 +260,7 @@ async function measure(page, cdp, label, ms, action) {
     radius: label.startsWith("offline") ? radius : undefined,
     speed: label.startsWith("offline") ? Number(process.env.SPEED || 1) : undefined,
     actorDetail: s.actorDetail,
+    scene: s.scene,
     uncapped: process.env.BENCH_UNCAPPED === "1",
     retainedMiB: s.retained ? Math.round(s.retained / 1048576) : undefined,
     device: s.device,
@@ -331,6 +343,8 @@ function interactions(trials) {
 // Fixed target, heading, camera height and window radius for repeatable
 // captures. The override exists only in the headless browser's isolated page.
 const viewpoints = [
+  ["main-liberty", -83.74860, 42.27957, 90, 12, 500],
+  ["downtown-aerial", -83.7428, 42.2795, 91, 174, 500],
   ["university", -83.73576, 42.27499, 89, 7, 2000],
   ["church", -83.73461, 42.27501, 89, 14, 2000],
   ["state", -83.74091, 42.27561, 177, 36, 2000],
@@ -642,7 +656,15 @@ async function run(mode) {
             }));
             if (elapsed >= reportAt) {
               console.log(elapsed, JSON.stringify(snapshot));
-              reportAt += 30;
+              // Forced collections deliberately perturb timing. Keep this
+              // diagnostic separate from frame-pacing comparisons.
+              if (process.env.BENCH_GC_PROBE === "1") {
+                await cdp.send("HeapProfiler.collectGarbage");
+                const heap = await cdp.send("Runtime.getHeapUsage");
+                const dom = await cdp.send("Memory.getDOMCounters");
+                console.log("collected", elapsed, heap, dom);
+                reportAt += 20;
+              } else reportAt += 30;
             }
             if (snapshot.routeTime !== lastClock)
               lastMotion = performance.now();

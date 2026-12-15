@@ -777,6 +777,7 @@ export class TrafficNetwork {
     this.density = density;
     this.limits = { cars: density * 14, walkers: density * 10, parked: 0 };
     this.actors.length = 0;
+    this.neighborhoodCache = undefined;
     this.reservations.clear();
     const used = new Set<string>();
     if (density && this.shuttlePath.length) {
@@ -896,6 +897,7 @@ export class TrafficNetwork {
     this.density = config.enabled ? 1 : 0;
     if (!config.enabled) {
       this.actors.length = 0;
+      this.neighborhoodCache = undefined;
       this.limits = { cars: 0, walkers: 0, parked: 0 };
       this.reservations.clear();
       this.arrivals = [];
@@ -1986,6 +1988,12 @@ export class TrafficNetwork {
         this.actors.every((a, i) => prior.actors[i] === a &&
           prior.cells[i] === trafficCellId(a.x, a.z))) return prior;
 
+    return this.rebuildNeighborhoods();
+  }
+
+  // Keep the lookup closure out of the scope that captures 'prior' in
+  // every(). Otherwise V8 can retain a chain of old grids on every crossing.
+  private rebuildNeighborhoods() {
     const grid = new Map<number, Agent[]>();
     const cells: number[] = [];
     for (const a of this.actors) {
@@ -2421,7 +2429,7 @@ export class TrafficNetwork {
           // Keep new arrivals on the curb if their path is physically blocked.
           // Walkers already crossing retain priority over the vehicle.
           if (other.speed > 1 ||
-              (e.signal && !this.walkPathClear(actor, this.vehicleBody(other), 0, e.length)))
+              !this.walkPathClear(actor, this.vehicleBody(other), 0, e.length))
             clearance = 0;
         }
       }
@@ -2795,7 +2803,13 @@ export class TrafficNetwork {
           const setback = this.halfLength(blocker) +
             Math.max(stopSetback, this.halfLength(actor) + crossingClearance / 2);
           const retreat = setback - (approach.length - blocker.along);
-          if (upstream && !blocker.parked && !blocker.shuttle && blocker.speed < 0.15 &&
+          // Two approaches may merge onto the same exit. Once the lead
+          // vehicle turns onto it, backing that vehicle up would keep both
+          // noses in conflict. Ask the stationary follower to make room.
+          const enteringBehind = feeder?.from === priorEdge.from && feeder.to === priorEdge.to &&
+            actor.along < this.halfLength(actor) + crossingClearance;
+          if ((upstream || enteringBehind) &&
+              !blocker.parked && !blocker.shuttle && blocker.speed < 0.15 &&
               !blocker.givingWay && !blocker.yieldingToEgo && blocker.along > 0.05) {
             // Do not send the owner back into the box every retry. Hold the
             // feeder after it has opened up, until the owner can pass.

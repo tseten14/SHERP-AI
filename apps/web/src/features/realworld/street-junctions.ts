@@ -33,6 +33,7 @@ export function pavedJunctions(
   roads: Road[],
   openings?: Map<Road, Map<number, number>>,
   taperWidths = false,
+  returns?: XY[][],
 ) {
   const nodes = new Map<string, Junction>();
   for (const road of roads) {
@@ -108,6 +109,51 @@ export function pavedJunctions(
         const cut = openings.get(road) ?? new Map<number, number>();
         cut.set(point, radius);
         openings.set(road, cut);
+      }
+    }
+    if (
+      returns &&
+      !bend &&
+      approaches.every((a) => a.half <= 10) &&
+      roads.every(
+        ({ road }) =>
+          !/^(motorway|trunk|track|service)/.test(road.kind ?? "") &&
+          !road.roundabout,
+      )
+    ) {
+      // Intersect the inward-facing offset rays in angular order. Only
+      // adjacent arms can share a curb. Skip acute forks and short stubs.
+      approaches.sort(
+        (a, b) => Math.atan2(a.uz, a.ux) - Math.atan2(b.uz, b.ux),
+      );
+      for (const [i, a] of approaches.entries()) {
+        const b = approaches[(i + 1) % approaches.length];
+        const sin = a.ux * b.uz - a.uz * b.ux,
+          cos = a.ux * b.ux + a.uz * b.uz;
+        if (sin < 0.76) continue;
+        const ta = (b.half + cos * a.half) / sin;
+        const tb = (a.half + cos * b.half) / sin;
+        if (Math.min(ta, tb) < 0) continue;
+        const reach = Math.min(
+          3.4,
+          0.78 * Math.min(a.half, b.half),
+          a.length - ta,
+          b.length - tb,
+        );
+        if (reach < 0.65) continue;
+        const x = at[0] + ta * a.ux - a.half * a.uz,
+          z = at[1] + ta * a.uz + a.half * a.ux;
+        const arc: XY[] = [];
+        for (let k = 0; k <= 5; k++) {
+          const u = reach * (1 - k / 5) ** 2,
+            v = reach * (k / 5) ** 2;
+          arc.push([x + a.ux * u + b.ux * v, z + a.uz * u + b.uz * v]);
+        }
+        returns.push(arc);
+        // A single convex hull would cut across the curve. The fan also
+        // masks the straight gutters up to the tangent points.
+        for (let j = 1; j < arc.length; j++)
+          polygons.push([at, arc[j - 1], arc[j]]);
       }
     }
     const corners: XY[] = [];

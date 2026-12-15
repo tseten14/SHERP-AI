@@ -1,3 +1,4 @@
+import { queryObjects } from "node:v8";
 import { chooseSceneRadius } from "../fixtures/scene-radius";
 import { expect, test } from "@playwright/test";
 import { defaultPopulation, fleet } from "../../src/features/realworld/population";
@@ -897,8 +898,10 @@ test("a red light keeps traffic back from a short approach before anyone reserve
   expect(opposing.x).toBeLessThan(4.3);
 });
 
-for (const turnAlreadyBlocked of [false, true]) {
-  test(`Fifth and Liberty traffic clears ${turnAlreadyBlocked ? "a turn blocked by a queued approach" : "an approach at the end of green"}`, () => {
+for (const scenario of ["late green", "queued approach", "shared exit"] as const) {
+  test(`Fifth and Liberty traffic clears a ${scenario}`, () => {
+    const turnAlreadyBlocked = scenario !== "late green";
+    const sharedExit = scenario === "shared exit";
     // The last mapped segments are about nine metres long at this junction.
     const location = frame([-83.74561153797077, 42.279474742589876]);
     const junction: Coord = [-83.7461233, 42.2795071];
@@ -958,7 +961,7 @@ for (const turnAlreadyBlocked of [false, true]) {
       entry: ReturnType<typeof edge>,
       exit: ReturnType<typeof edge>,
       along: number,
-      model: "hatchback" | "suv",
+      model: "hatchback" | "suv" | "pickup" | "sedan",
       laneIndex: number,
       speed: number,
     ) => {
@@ -981,19 +984,19 @@ for (const turnAlreadyBlocked of [false, true]) {
       eastbound,
       edge("liberty-west", true),
       edge("fifth-south", false),
-      turnAlreadyBlocked ? 6.2 : 1,
-      "hatchback",
+      sharedExit ? 8.8 : turnAlreadyBlocked ? 6.2 : 1,
+      sharedExit ? "pickup" : "hatchback",
       0,
       turnAlreadyBlocked ? 0 : 4,
     );
     place(
       southbound,
       edge("fifth-north", true),
-      edge(turnAlreadyBlocked ? "liberty-west" : "fifth-south", false),
-      1.3,
-      "suv",
-      1,
-      4,
+      edge(scenario === "queued approach" ? "liberty-west" : "fifth-south", false),
+      sharedExit ? 5.6 : 1.3,
+      sharedExit ? "sedan" : "suv",
+      sharedExit ? 0 : 1,
+      sharedExit ? 0 : 4,
     );
     network.actors.splice(2);
 
@@ -1195,6 +1198,30 @@ function setupFifthCrossing(positions: readonly [direction: number, along: numbe
   const sedan = { x: 0, z: 0, yaw: 1.60831, radius: 0.91, halfSegment: 1.365, deck: 0 };
   return { network, sedan };
 }
+
+test("walkers wait at both curbs while a pickup straddles an unsignalled crossing", () => {
+  const network = new TrafficNetwork([
+    { id: "walk", drive: false, kind: "crossing", crossingSignal: false, points: [[0, -9], [0, 9]] },
+    { id: "street", drive: true, lanes: 2, width: 6.4, points: [[-50, 0], [50, 0]] },
+  ], []);
+  network.setDensity(2);
+  const [template] = network.actors.splice(0);
+  const street = network.edges.find((edge) => edge.dx === 1)!;
+  const pickup = { ...template, id: 1, kind: "car" as const, model: "pickup" as const,
+    edge: street, x: 0, z: 1.6, yaw: Math.PI / 2, speed: 0, along: 50, parked: true };
+  const walkers = network.edges.filter((edge) => edge.crossing).map((edge, index) => ({
+    ...template, id: 2 + index, edge, kind: "pedestrian" as const, model: undefined,
+    along: 0, x: edge.a[0], z: edge.a[1], speed: 0, yaw: Math.atan2(0, -edge.dz),
+    parked: false, crossingCommitted: false,
+  }));
+  expect(walkers).toHaveLength(2);
+  network.actors.push(pickup, ...walkers);
+  for (let tick = 0; tick < 120; tick++) network.step(1 / 60);
+  expect(walkers.every((walker) => walker.along === 0)).toBe(true);
+  network.actors.splice(0, 1);
+  for (let tick = 0; tick < 120; tick++) network.step(1 / 60);
+  expect(walkers.every((walker) => walker.along > 1)).toBe(true);
+});
 
 test("mapped crossing signals apply beyond the vehicle signal snap radius", () => {
   const center: Coord = [-83.7440528, 42.279437];
@@ -1605,4 +1632,30 @@ test("uncontrolled approaches give a moving route car and cross traffic one shar
   expect(car.z).toBeGreaterThan(6.2);
   for (let i = 0; i < 360; i++) network.step(1 / 60);
   expect(car.x).toBeLessThan(-5);
+});
+
+test("traffic keeps the current neighborhood without retaining earlier grids", () => {
+  const network = new TrafficNetwork(
+    [{ id: "street", drive: true, width: 8, points: [[-300, 0], [300, 0]] }],
+    [],
+  );
+  network.setDensity(2);
+  const seed = network.actors[0];
+  expect(seed).toBeDefined();
+  while (network.actors.length < 25)
+    network.actors.push({ ...seed, id: network.actors.length });
+
+  // A unique prototype lets V8 count only the actors in this test after GC.
+  // Replace one member to invalidate the index without ticking gameplay.
+  class TrackedActor {}
+  for (let i = 0; i < 100; i++) {
+    network.actors[0] = Object.assign(new TrackedActor(), seed, { x: i * 100 });
+    network["neighborhoods"]();
+  }
+  const current = network["neighborhoods"]()!;
+  expect(current.local[0]).toContain(network.actors[0]);
+  expect(network["neighborhoods"]()).toBe(current);
+  // Allow one temporary reference on the test runner's stack.
+  expect(queryObjects(TrackedActor, { format: "count" })).toBeLessThanOrEqual(2);
+  expect(network["neighborhoods"]()).toBe(current);
 });
