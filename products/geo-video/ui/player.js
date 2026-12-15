@@ -131,10 +131,10 @@ $("drop").ondrop = (e) => {
 };
 $("threshold").oninput = () => text("score", $("threshold").value + "%");
 
-function mode(review) {
+function mode(review, requestedTime = video.currentTime || 0) {
   single();
   if (!review && video.src === source) return;
-  const time = video.currentTime || 0;
+  const time = requestedTime;
   if (
     review &&
     video.src.endsWith(path + "/files/review.mp4") &&
@@ -218,6 +218,7 @@ $("config").onsubmit = async (e) => {
     options[key] = check(key);
   const generation = ++revision;
   busy(true, "Queuing analysis…");
+  $("cancel").disabled = true;
   text("error", "");
   $("review").disabled = true;
   pages.clear();
@@ -255,6 +256,7 @@ $("config").onsubmit = async (e) => {
       throw Error("Choose a GPS log for road matching.");
     await dropPeer();
     job = await api(path, "POST", options);
+    $("cancel").disabled = false;
     while (
       generation === revision &&
       ["queued", "processing"].includes(job.status)
@@ -291,7 +293,10 @@ $("config").onsubmit = async (e) => {
   } catch (err) {
     fail(err);
   } finally {
-    if (generation === revision) busy(false);
+    if (generation === revision) {
+      $("cancel").disabled = false;
+      busy(false);
+    }
   }
 };
 $("cancel").onclick = async () => {
@@ -392,7 +397,14 @@ async function complete() {
       ".",
   );
   $("events").replaceChildren();
-  text("eventTitle", job.events.length + " review moments");
+  text(
+    "eventTitle",
+    o.mode === "fast"
+      ? "Review cues off"
+      : job.events.length +
+          (job.events.length === 160 ? "+" : "") +
+          " review moments",
+  );
   for (const [t, events] of job.events) {
     const button = document.createElement("button");
     button.textContent = seconds(t) + " · " + events.join(", ");
@@ -475,7 +487,7 @@ function draw(obs) {
   const { width: w, height: h } = canvas;
   const m = obs.measurements || {},
     s = m.telemetry;
-  drawRaster(m).catch(fail);
+  if (!$("layers").hidden) drawRaster(m).catch(fail);
   text(
     "sensors",
     [

@@ -235,6 +235,10 @@ function listSites() {
   );
   $("reviewed").disabled = !sites.length;
   if (!entry) return;
+  const still = element("canvas", "");
+  still.setAttribute("aria-label", "Evidence from the processed video");
+  still.hidden = true;
+  const caption = element("small", "");
   const p = entry.properties,
     select = document.createElement("select");
   select.setAttribute("aria-label", "Reviewer decision");
@@ -272,10 +276,46 @@ function listSites() {
     ),
     ...p.evidence.map((v) =>
       action("Show evidence · " + seconds(v.time), () => {
-        if ($("layers").hidden) mode(true);
-        seek(v.time);
+        // Capture only a decoded frame of this job's review copy. Never sample the original.
+        const expected = path + "/files/review.mp4";
+        still.hidden = true;
+        caption.textContent = "Loading frame…";
+        video.pause();
+        function capture() {
+          if (
+            !still.isConnected ||
+            !video.currentSrc.endsWith(expected) ||
+            Math.abs(video.currentTime - v.time) > 0.0001 ||
+            video.readyState < 2 ||
+            video.seeking
+          )
+            return;
+          still.width = Math.min(video.videoWidth, 640);
+          still.height = Math.round(
+            (still.width * video.videoHeight) / video.videoWidth,
+          );
+          still
+            .getContext("2d")
+            .drawImage(video, 0, 0, still.width, still.height);
+          still.hidden = false;
+          caption.textContent =
+            "Frame " +
+            (v.frame + 1) +
+            " · " +
+            seconds(v.time) +
+            " · " +
+            (job.options.faces || job.options.vehicles || job.options.plates
+              ? "Check blurring"
+              : "Unblurred");
+        }
+        video.addEventListener("seeked", capture, { once: true });
+        if ($("layers").hidden) mode(true, v.time);
+        else seek(v.time);
+        capture();
       }),
     ),
+    still,
+    caption,
     select,
   );
 }

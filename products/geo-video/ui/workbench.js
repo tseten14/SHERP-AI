@@ -300,6 +300,20 @@ $("clear").onclick = async () => {
     job = await api(path + "/results", "DELETE");
     $("again").click();
     summary = current = null;
+    reviews.clear();
+    fixes = [];
+    sites = [];
+    siteList = [];
+    mapHits = [];
+    mapBase = null;
+    project = null;
+    $("evidence").replaceChildren();
+    $("catalog").replaceChildren();
+    $("track").replaceChildren();
+    $("objects").replaceChildren();
+    map.getContext("2d").clearRect(0, 0, map.width, map.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    clearRaster();
     tracks = [];
     starts = [];
     pages.clear();
@@ -364,6 +378,10 @@ function comparison() {
   show("comparison", true);
   show("swap", true);
   text("compare", "View both models");
+  text(
+    "pairStatus",
+    "GeoVision is experimental. Check both views for false detections.",
+  );
   pairView(true);
 }
 $("compare").onclick = async () => {
@@ -439,14 +457,20 @@ async function loadReport() {
   refreshCatalog();
   $("track").replaceChildren();
   $("totals").replaceChildren();
-  const count = (...keys) =>
-    keys.reduce((total, key) => total + (data.unique_tracks[key] || 0), 0);
+  const count = (groups, ...keys) =>
+    job.options.objects &&
+    (!job.options.groups || groups.some((g) => job.options.groups.includes(g)))
+      ? keys.reduce((total, key) => total + (data.unique_tracks[key] || 0), 0)
+      : null;
   for (const [name, value] of [
-    ["Vehicle tracks", count("car", "bus", "truck", "motorcycle")],
-    ["Person tracks", count("person")],
-    ["Cycle tracks", count("bicycle")],
     [
-      "Review cues",
+      "Vehicle tracks",
+      count(["vehicles", "motorcycles"], "car", "bus", "truck", "motorcycle"),
+    ],
+    ["Person tracks", count(["people"], "person")],
+    ["Cycle tracks", count(["cycles"], "bicycle")],
+    [
+      "Event candidates",
       job.options.mode === "fast" ? null : data.event_candidates.length,
     ],
   ]) {

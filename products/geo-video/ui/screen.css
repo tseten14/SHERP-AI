@@ -793,3 +793,19 @@ td {
 #run:disabled {
   position: static;
 }
+
+#evidence canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 5px;
+}
+@media (min-width: 801px) {
+  #stage:not(:fullscreen) #viewer:has(#secondary:not([hidden])) {
+    aspect-ratio: 32 / 9;
+  }
+}
+@media (min-width: 481px) and (max-width: 800px) {
+  #stage:not(:fullscreen) #viewer:has(#secondary:not([hidden])) {
+    aspect-ratio: 26 / 9;
+  }
+}
