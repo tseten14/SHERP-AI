@@ -157,17 +157,19 @@ class Events:
             x, _, r, _ = d.box
             u = (x + r) / (2 * width)
             previous = self.last.get(d.track)
+            event = None
             if d.track not in self.seen and t - d.first_seen >= 0.15:
                 if d.label in ("stop sign", "traffic light"):
-                    events.append(f"{d.label} visible · #{d.track}")
+                    event = f"{d.label} visible · #{d.track}"
                 elif (
                     d.label in ("person", "bicycle")
                     and previous is not None
                     and (u - 0.5) * (previous - 0.5) <= 0
                     and u != previous
                 ):
-                    events.append(f"{d.label} crossed image center · #{d.track}")
-                if events and events[-1].endswith(f"#{d.track}"):
+                    event = f"{d.label} crossed image center · #{d.track}"
+                if event:
+                    events.append(event)
                     self.seen.add(d.track)
             self.last[d.track] = u
         return events

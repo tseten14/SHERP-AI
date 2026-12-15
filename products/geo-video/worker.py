@@ -19,7 +19,7 @@ def run(root, request, notify=send):
     from models import NanoDet, Observation, Options, Provider
     from render import Redactor, draw
     from scene import Events, Road
-    from tracking import Tracker
+    from tracking import ImageMotion, Tracker
 
     cv2.setNumThreads(1)
     info = request["metadata"]
@@ -31,6 +31,7 @@ def run(root, request, notify=send):
     )
     tracker = Tracker(opts.confidence)
     redactor = Redactor(opts)
+    motion = ImageMotion()
     scene = Road()
     cues = Events()
     preview = Encoder(root / "review.mp4", info)
@@ -66,7 +67,8 @@ def run(root, request, notify=send):
             before = time.monotonic()
             raw = model.infer(image) if model else []
             inference += time.monotonic() - before
-            tracks = tracker.update(raw, t) if opts.objects else []
+            shift = motion.estimate(image, t) if opts.objects else None
+            tracks = tracker.update(raw, t, shift) if opts.objects else []
             lines, center, polygon, lighting = scene.analyze(image, t, raw, opts)
             found = cues.update(tracks, t, info["width"])
             if found and len(events) < 500:
@@ -79,6 +81,7 @@ def run(root, request, notify=send):
                 frame_index=i,
                 timestamp=t,
                 detections=tracks,
+                image_shift_px=shift,
                 boundaries=lines,
                 estimated_center=center,
                 surface_candidate=polygon,

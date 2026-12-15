@@ -79,3 +79,22 @@ def test_job(client, tmp_path):
     assert client.delete(url).status_code == 200
     assert not root.exists()
     assert client.get(url).status_code == 404
+
+
+def test_paged_timeline_and_version(client, tmp_path):
+    data = clip(tmp_path / "long.mp4", range(0, 121 * 3000, 3000)).read_bytes()
+    key = client.post("/videos?ext=mp4", content=data).json()["key"]
+    url = "/videos/" + key
+    client.post(url, json={"objects": False, "faces": False, "vehicles": False})
+    for _ in range(300):
+        state = client.get(url).json()
+        if state["status"] == "complete":
+            break
+        time.sleep(0.1)
+    assert state["status"] == "complete", state
+    assert client.get(url + "/index").json() == [0, 4]
+    assert len(client.get(url + "/frames/0").json()) == 120
+    rows = client.get(url + "/frames/1").json()
+    assert len(rows) == 1 and rows[0]["timestamp"] == 4
+    with pytest.raises(ValueError):
+        Observation.model_validate({**rows[0], "schema_version": "2.0"})

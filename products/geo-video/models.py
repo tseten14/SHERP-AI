@@ -62,6 +62,7 @@ class Detection(BaseModel):
     box: tuple[Pixel, Pixel, Pixel, Pixel]
     track: int | None = None
     first_seen: float | None = None
+    trajectory: list[Point] = Field(default_factory=list, max_length=12)
     signal: Literal["unknown"] | None = None
 
     @model_validator(mode="after")
@@ -88,6 +89,7 @@ class Observation(BaseModel):
     frame_index: Pixel
     timestamp: Annotated[float, Field(ge=0, allow_inf_nan=False)]
     detections: list[Detection]
+    image_shift_px: tuple[float, float] | None = None
     boundaries: list[Boundary]
     estimated_center: list[Point]
     surface_candidate: list[Point]
@@ -162,7 +164,8 @@ class NanoDet:
         keep = cv2.dnn.NMSBoxesBatched(
             [[x, y, r - x, b - y] for x, y, r, b in boxes],
             conf,
-            labels,
+            # Competing bus, truck and car predictions share an NMS group.
+            [2 if label in (2, 5, 7) else label for label in labels],
             self.threshold,
             0.5,
         )
