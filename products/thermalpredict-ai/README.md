@@ -2,6 +2,12 @@
 
 Full-stack project for **RGB → thermal** drone imagery: **React** demo site, **FastAPI** inference service, and **ThermalGen** under `backend/ml/`. Built for the UMich × AWS Hackathon 2026 (urban heat resilience).
 
+## Spatial research checkpoint
+
+[Training and data audit](docs/spatial-training.md) · [Before and after](docs/spatial-benchmark.md)
+
+An optional model estimates relative WhiteHot camera intensity at up to 640 px on the long side with a separate uncertainty map. Its [SegFly](https://huggingface.co/datasets/markus-42/SegFly) training data carries a noncommercial share-alike license. Training is local and opt-in. No model weights or dataset shards are checked in. Existing installations keep their current model unless a spatial checkpoint is installed. Neither model measures temperature in degrees.
+
 ## What you get
 
 | Piece | Role |
@@ -55,7 +61,7 @@ First inference can take minutes while weights load.
 | Variable | Purpose |
 |----------|---------|
 | `THERMALGEN_CHECKPOINT` | Optional explicit path to a `save_pretrained` directory or a supported notebook `.pt` checkpoint. |
-| *(auto)* | Checks exported model directories first, then notebook fold checkpoints, then the hub. See [inference.py](backend/inference.py). |
+| *(auto)* | Checks an intentionally installed `backend/ml/checkpoints/segfly.spatial.pt` first, then exported model directories, notebook fold checkpoints and the hub. See [inference.py](backend/inference.py). |
 | `THERMALGEN_IGNORE_LOCAL_CHECKPOINT` | Set to **`1`** to skip local discovery. An explicit valid `THERMALGEN_CHECKPOINT` still takes precedence. |
 | `THERMALGEN_MODEL_ID` | Hugging Face id when no env checkpoint and no usable local folder (default **`xjh19972/ThermalGen-L-2-concat`**). |
 | `THERMALGEN_DATASET_IDX` | Class / dataset index for conditioning (default **`7`**). |
@@ -73,7 +79,7 @@ With `CFG["AUTO_EXPORT_DEMO_CHECKPOINT"] = True`, a full notebook run exports th
 
 - **`GET /api/health`** reports API liveness with `{ "status": "ok" }`.
 - **`GET /api/model-info`** reports `loaded`, `kind`, `device` and an artifact name or Hugging Face model ID.
-- **`POST /api/predict`** accepts `image` (base64 RGB), optional `metadata`, and optional `ground_truth_thermal` (base64). The response includes a colorized `thermal_image`, the grayscale `intensity_png`, raster metadata and optional `psnr`, `ssim` and `lpips` scores. Model load failures return HTTP 503 with `Retry-After`.
+- **`POST /api/predict`** accepts `image` (base64 RGB), optional `metadata`, and optional `ground_truth_thermal` (base64). The response includes a colorized `thermal_image`, the grayscale `intensity_png`, raster metadata and optional `psnr`, `ssim` and `lpips` scores. Spatial checkpoints also return `interval_radius_png`, `raster.grid_width`, `raster.grid_height` and `raster.outside_training_range`. Model load failures return HTTP 503 with `Retry-After`.
 - **`POST /api/evaluate`** accepts `predicted_image` and `ground_truth_image` as matching-size images encoded in base64. Use intensity images for meaningful comparisons. It computes reference metrics independently of ThermalGen. The LPIPS network is reused across evaluations, and per-request scores are cleared after each use. [TorchMetrics state lifecycle](https://lightning.ai/docs/torchmetrics/stable/user-guide/overview)
 
 See **`frontend/src/pages/ApiReference.tsx`** for example payloads.

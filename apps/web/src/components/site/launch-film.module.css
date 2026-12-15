@@ -1,0 +1,96 @@
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(100%, 26rem);
+  min-height: clamp(5.5rem, 8vw, 7rem);
+  margin-top: 1.4rem;
+  padding: 1rem 0.75rem;
+  border-radius: var(--radius-control);
+  background:
+    linear-gradient(
+      100deg,
+      #102030 max(34%, 8.5rem),
+      #102030db max(42%, 9.5rem),
+      transparent max(66%, 12.5rem)
+    ),
+    #102030 url("/film/physical-world.webp") max(100%, 8.5rem) 53% / 68% auto
+      no-repeat;
+  color: #fff;
+  font: 650 0.9375rem/1.4 var(--font-body);
+  text-decoration: none;
+}
+
+.preview svg {
+  color: var(--color-accent);
+  flex: none;
+}
+
+.preview:is(:hover, :focus-visible) svg {
+  color: #fff;
+}
+
+.preview time {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #d0dce7;
+}
+
+.theater {
+  width: min(94vw, 80rem, calc((100dvh - 5rem) * 16 / 9));
+  max-width: none;
+  max-height: 96dvh;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: white;
+  background: #101923;
+}
+
+.theater::backdrop {
+  background: rgb(3 10 18 / 88%);
+}
+
+.theater video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: black;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
+  font: 1rem/1.25 var(--font-display);
+}
+
+.toolbar button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.toolbar button:hover {
+  background: #ffffff20;
+}
+
+.toolbar button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+@media (max-width: 440px) {
+  .toolbar {
+    font-size: 0.9rem;
+  }
+}

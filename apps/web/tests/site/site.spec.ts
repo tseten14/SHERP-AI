@@ -235,3 +235,19 @@ test("the dark studio, directory and guides reflow at narrow widths", async ({
     expect(audit.violations, route).toEqual([]);
   }
 });
+
+test("the home film opens and closes without leaving the map preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const film = page.getByRole("link", { name: /Watch the film/ });
+  await expect(film).toBeInViewport();
+  await film.click();
+  const dialog = page.getByRole("dialog", { name: /physical world/ });
+  await expect(dialog.locator("video")).toBeInViewport();
+  await dialog.getByRole("button", { name: "Close film" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("region", { name: "Inventory preview" })).toBeVisible();
+  await expect(page).toHaveURL("/");
+});

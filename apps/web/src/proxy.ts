@@ -9,6 +9,9 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/login" ||
     pathname === "/api/signup" ||
     pathname === "/api/logout" ||
+    pathname === "/film/physical-world.mp4" ||
+    pathname === "/film/physical-world.webp" ||
+    pathname === "/film/physical-world.vtt" ||
     pathname === "/art/ann-arbor-inventory.webp"
   )
     return NextResponse.next();

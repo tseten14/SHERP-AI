@@ -1,3 +1,4 @@
+import { LaunchFilm } from "@/components/site/launch-film";
 import Link from "next/link";
 import { StudioIcon } from "@/components/studio-icon";
 import { InventoryPreview } from "@/components/site/inventory-preview";
@@ -20,6 +21,7 @@ export default function Home() {
           <a className="button primary" href="/map">
             Open Explore Map <StudioIcon name="arrow" />
           </a>
+          <LaunchFilm />
         </div>
         <InventoryPreview />
       </section>
