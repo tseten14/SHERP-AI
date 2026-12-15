@@ -1,5 +1,7 @@
 # GeoVideo evaluation, 15 December 2026
 
+Historical Phase 1 report. See [Phase 2 results and current limits](PHASE2.md) for the trained models, moving footage and telemetry work.
+
 ## What the numbers mean
 
 The only photographic test is a 30-frame digital zoom made from [On coming traffic on highway](https://commons.wikimedia.org/wiki/File:On_coming_traffic_on_highway.jpg) by Steve Hillebrand, U.S. Fish and Wildlife Service, public domain. The test uses 840 × 638 pixels, H.264, a 90 kHz clock, nominal 10 fps, an extra 50 ms gap after frame 10, last presentation at 2.95 s and playback duration 3.05 s. Two manually marked boxes, a pickup labeled truck and a distant passenger vehicle labeled car, move with the known transform. See [benchmark.py](benchmark.py) for labels and SHA-256 pins.

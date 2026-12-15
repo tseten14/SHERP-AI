@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 325" role="img" aria-label="Composite loss over training epochs. Solid validation, dashed training."><rect width="780" height="325" rx="12" fill="#102232"/><g font-family="system-ui,sans-serif" font-size="13" fill="#d7e7f7">
+<text x="22" y="28" font-weight="bold">Weighted loss</text><text x="220" y="28" fill="#71e1d7">Shared</text><text x="315" y="28" fill="#ffc674">Separate detection</text><text x="512" y="28">Solid validation · Dashed training</text>
+<path d="M50 278H750" stroke="#324859"/><text x="24" y="283">0</text>
+<path d="M50 224H750" stroke="#324859"/><text x="24" y="229">2</text>
+<path d="M50 170H750" stroke="#324859"/><text x="24" y="175">4</text>
+<path d="M50 116H750" stroke="#324859"/><text x="24" y="121">6</text>
+<path d="M50 62H750" stroke="#324859"/><text x="24" y="67">8</text>
+<text x="50" y="301">1</text>
+<text x="174" y="301">5</text>
+<text x="329" y="301">10</text>
+<text x="484" y="301">15</text>
+<text x="639" y="301">20</text>
+<text x="732" y="301">23</text>
+<text x="360" y="319">Epoch</text>
+<polyline points="50,101.64 81,201.95 112,232.00 143,245.17 174,252.29 205,256.30 236,259.13 267,261.47 298,263.20 329,264.29 360,265.92 391,267.19 422,268.21 453,269.09 484,269.67 515,270.36 546,270.80 577,271.03 608,271.39" stroke="#71e1d7" stroke-width="2.5" fill="none" stroke-dasharray="5 5"/>
+<polyline points="50,149.87 81,198.31 112,214.22 143,216.54 174,218.08 205,224.74 236,222.25 267,225.72 298,223.87 329,222.01 360,222.10 391,222.91 422,226.43 453,225.04 484,223.10 515,225.32 546,224.40 577,222.45 608,222.85" stroke="#71e1d7" stroke-width="2.5" fill="none" />
+<circle cx="422" cy="226.43" r="4" fill="#71e1d7"/>
+<polyline points="50,106.67 81,205.09 112,236.85 143,249.14 174,256.69 205,260.24 236,262.85 267,265.64 298,267.03 329,269.33 360,270.61 391,271.40 422,271.80 453,272.83 484,273.50 515,273.96 546,274.29 577,274.46 608,274.81 639,274.91 670,274.97 701,275.12 732,275.13" stroke="#ffc674" stroke-width="2.5" fill="none" stroke-dasharray="5 5"/>
+<polyline points="50,140.91 81,202.63 112,213.65 143,224.21 174,219.36 205,226.92 236,227.94 267,225.69 298,230.26 329,228.18 360,230.66 391,230.87 422,230.58 453,230.97 484,230.19 515,231.38 546,231.62 577,231.41 608,231.17 639,230.26 670,230.28 701,230.01 732,230.94" stroke="#ffc674" stroke-width="2.5" fill="none" />
+<circle cx="546" cy="231.62" r="4" fill="#ffc674"/>
+</g></svg>

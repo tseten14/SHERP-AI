@@ -1,5 +1,7 @@
 # Phase 1 model and hardware decisions
 
+Historical Phase 1 report. See [Phase 2 results and current limits](PHASE2.md) for the trained models, moving footage and telemetry work.
+
 ## Local audit
 
 Tested on 15 December 2026 with macOS 26.7.3 (25G342), Apple M5 Pro, 24 GiB unified memory, Metal 4 and about 506 GiB free at the start. The default interpreter was Python 3.14.3. GeoVideo has a separate Python 3.11.15 environment. No training, paid inference or changes to other environments were required.
