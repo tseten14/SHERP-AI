@@ -50,3 +50,7 @@ dist-ssr
 *.sw?
 backend/package-lock.json
 backend/ml/ThermalGen/thermalgen_end_to_end_output.ipynb
+
+# Local virtual environments can be symlinks in linked checkouts.
+/.venv
+/backend/ml/study-cache/

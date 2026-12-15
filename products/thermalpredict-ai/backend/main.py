@@ -70,6 +70,9 @@ class RasterInfo(BaseModel):
     kind: str
     units: str
     grid_size: int
+    grid_width: int | None = None
+    grid_height: int | None = None
+    outside_training_range: bool | None = None
     colormap: str
     display_stretch: str
     model: str
@@ -92,6 +95,7 @@ def evaluate_endpoint(body: EvaluateBody):
 class PredictResponse(BaseModel):
     thermal_image: str
     intensity_png: str
+    interval_radius_png: str | None = None
     raster: RasterInfo
     psnr: float | None = None
     ssim: float | None = None
@@ -112,7 +116,7 @@ def model_info():
     return info
 
 
-@app.post("/api/predict", response_model=PredictResponse)
+@app.post("/api/predict", response_model=PredictResponse, response_model_exclude_unset=True)
 def predict_endpoint(body: PredictBody):
     try:
         return predict_rgb_to_thermal(body.image, body.ground_truth_thermal, metadata=body.metadata)

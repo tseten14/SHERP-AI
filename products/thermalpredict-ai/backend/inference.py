@@ -29,6 +29,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torchvision.transforms.functional as TF
 from PIL import Image
+from spatial import MAX_SIDE, load_spatial, outside_domain
 from torchvision.transforms import InterpolationMode
 BACKEND_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = BACKEND_ROOT.parent
@@ -309,13 +310,15 @@ def _find_matching_refiner_checkpoint(base_checkpoint: Path) -> Path | None:
 
 
 def _resolve_pretrained_source() -> tuple[str, str]:
-    """Resolve model path: env override -> local ``save_pretrained`` folder if present -> hub.
+    """Resolve model path: env override -> installed spatial -> local export -> folds -> hub.
 
     Returns ``(source_path_or_id, kind)`` where *kind* is one of:
     ``"env"``, ``"local"`` (HF-style save_pretrained dir), ``"env_pt"``,
-    ``"local_pt"``, or ``"hub"``.
+    ``"local_pt"``, ``"spatial"``, or ``"hub"``.
     """
     ckpt = os.environ.get("THERMALGEN_CHECKPOINT", "").strip()
+    if ckpt.endswith(".spatial.pt"):
+        return ckpt, "spatial"
     if ckpt and Path(ckpt).is_dir():
         return ckpt, "env"
     if ckpt and Path(ckpt).is_file() and ckpt.endswith(".pt"):
@@ -326,6 +329,10 @@ def _resolve_pretrained_source() -> tuple[str, str]:
         "yes",
     )
     if not ignore_local:
+        # Opt-in install location. Training writes runs elsewhere.
+        spatial = BACKEND_ROOT / "ml" / "checkpoints" / "segfly.spatial.pt"
+        if spatial.is_file():
+            return str(spatial), "spatial"
         p = _default_local_checkpoint_dir()
         if p is not None:
             return str(p), "local"
@@ -784,6 +791,8 @@ def _load_model(source: str, kind: str, device: str) -> _LoadedModel:
         raise RuntimeError("The requested MPS device is unavailable")
     if device == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("The requested CUDA device is unavailable")
+    if kind == "spatial":
+        return _LoadedModel(source, kind, device, network=load_spatial(source, device))
     if kind in ("local_pt", "env_pt"):
         notebook = _load_notebook_pt_runtime(Path(source), device)
         return _LoadedModel(source, kind, device, notebook=notebook)
@@ -933,9 +942,66 @@ def _is_mps_float64_error(exc: BaseException) -> bool:
     return "float64" in msg and ("mps" in msg or "metal" in msg)
 
 
+def _encode_png(image: Image.Image) -> str:
+    buf = io.BytesIO()
+    image.save(buf, format="PNG", compress_level=1)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+@torch.inference_mode()
+def _predict_spatial(model: _LoadedModel, image: Image.Image, reference: str | None, cmap: str) -> dict:
+    import matplotlib
+    import numpy as np
+
+    w, h = image.size
+    factor = min(1., MAX_SIDE / max(w, h))
+    size = (max(1, round(w * factor)), max(1, round(h * factor)))
+    rgb = TF.pil_to_tensor(image.resize(size, Image.Resampling.LANCZOS))
+    rgb = rgb.unsqueeze(0).to(model.device).float() / 255
+    network = model.network
+    prediction, scale = network(rgb)
+    # Only the learned grid has independent estimates. Return the original
+    # dimensions for co-registered inspection, downloads and reference metrics.
+    def restore(tensor):
+        if size != (w, h):
+            tensor = F.interpolate(tensor, (h, w), mode="bilinear", align_corners=False)
+        return tensor.clamp(0, 1)
+
+    def grayscale(tensor):
+        return Image.fromarray((tensor[0, 0] * 255).round().byte().cpu().numpy())
+
+    pred = restore(prediction)
+    psnr, ssim, lpips = _maybe_metrics(pred, reference, model.device)
+    intensity = grayscale(pred)
+    radius = grayscale(restore(scale * network.scale))
+    # Use a palette lookup to avoid materializing a full float64 RGBA raster.
+    palette = matplotlib.colormaps[cmap](np.arange(256), bytes=True)[:, :3]
+    color = intensity.copy()
+    color.putpalette(palette.tobytes())
+    return {
+        "thermal_image": _encode_png(color.convert("RGB")),
+        "intensity_png": _encode_png(intensity),
+        "interval_radius_png": _encode_png(radius),
+        "raster": {
+            "width": w, "height": h, "kind": "predicted", "units": "relative intensity",
+            "grid_size": max(size), "grid_width": size[0], "grid_height": size[1],
+            "colormap": cmap, "display_stretch": "fixed 0–255",
+            "model": Path(model.source).name, "temperature_calibration": None,
+            "outside_training_range": bool(outside_domain(network, rgb).item()),
+        },
+        "psnr": psnr, "ssim": ssim, "lpips": lpips,
+    }
+
+
 def _predict_once(
     model: _LoadedModel, pil_rgb: Image.Image, ground_truth_thermal_b64: str | None, metadata: dict | None,
 ) -> dict:
+    cmap = os.environ.get("THERMALGEN_COLORMAP", "inferno").strip().lower() or "inferno"
+    if cmap not in ("inferno", "jet", "turbo", "magma", "plasma", "viridis"):
+        cmap = "inferno"
+
+    if model.kind == "spatial":
+        return _predict_spatial(model, pil_rgb, ground_truth_thermal_b64, cmap)
     device = model.device
     rgb_chw, ow, oh, pad_x, pad_y, cw, ch = _letterbox_rgb_tensor(pil_rgb)
     rgb = rgb_chw.unsqueeze(0).to(device)
@@ -953,10 +1019,6 @@ def _predict_once(
     pred = _uncrop_thermal_to_original(pred, pad_x, pad_y, cw, ch, oh, ow)
 
     psnr_v, ssim_v, lpips_v = _maybe_metrics(pred, ground_truth_thermal_b64, device)
-
-    cmap = os.environ.get("THERMALGEN_COLORMAP", "inferno").strip().lower() or "inferno"
-    if cmap not in ("inferno", "jet", "turbo", "magma", "plasma", "viridis"):
-        cmap = "inferno"
 
     use_normalize = model.notebook is not None
     cpu_prediction = pred[0].detach().cpu()
