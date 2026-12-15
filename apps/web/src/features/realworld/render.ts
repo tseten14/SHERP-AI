@@ -401,8 +401,10 @@ export class SceneView {
   private streetBatches?: ReturnType<typeof planStreetBatches>;
   private preload: "assets" | "upload" | "ready" | null = null;
   private texturesLoading = false;
+  private campusWarmup: "cold" | "pending" | "done" = "cold";
   private readonly textureManager = new THREE.LoadingManager(() => {
     this.texturesLoading = false;
+    if (this.campusWarmup === "pending") this.warmCampus();
   });
   // Start with basic materials until the session applies its rendering profile.
   private graphics: Quality = "Low";
@@ -934,6 +936,47 @@ export class SceneView {
         object.frustumCulled = culled;
       }
     }
+  }
+
+  // Small online windows encounter both assets mid-turn on State Street.
+  // Prepare them during route planning, only for routes entering central campus.
+  prepareRouteMaterials(points: readonly Coord[]) {
+    if (
+      this.campusWarmup !== "cold" ||
+      !this.hardwareShadows ||
+      this.graphics === "Low" ||
+      !points.some(
+        ([lon, lat]) =>
+          Math.abs(lon - campus[0]) < 0.006 &&
+          Math.abs(lat - campus[1]) < 0.005,
+      )
+    )
+      return;
+    this.campusWarmup = "pending";
+    this.surface("landmark-photo");
+    this.groundFinish.brickPaving();
+    if (!this.texturesLoading) this.warmCampus();
+  }
+
+  private warmCampus() {
+    this.campusWarmup = "done";
+    if (this.closed || !this.landmarkPhoto || this.graphics === "Low") return;
+    const materials = [this.landmarkPhoto, this.groundFinish.brickPaving()];
+    for (const { map, normalMap } of materials) {
+      if (map) this.renderer.initTexture(map);
+      if (normalMap) this.renderer.initTexture(normalMap);
+    }
+    // Use the scene's lights and fog without adding a visible mesh or
+    // compiling every actor and landscape batch again.
+    const preview = new THREE.Mesh(new THREE.BufferGeometry(), materials);
+    preview.receiveShadow = true;
+    // Three r187 accepts a target scene. The shared r134 declarations
+    // only list the two-argument overload.
+    const renderer: {
+      compile(object: THREE.Object3D, camera: THREE.Camera, target: THREE.Scene): void;
+    } = this.renderer;
+    renderer.compile(preview, this.camera, this.scene);
+    preview.geometry.dispose();
   }
 
   private async loadLandmarkTexture(material: THREE.MeshStandardMaterial) {
