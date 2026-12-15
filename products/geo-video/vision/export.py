@@ -30,6 +30,8 @@ def bench(call):
 
 @torch.inference_mode()
 def export(name):
+    if not name.isidentifier() or not (LAB / name).resolve().is_relative_to(LAB):
+        raise ValueError("Invalid run name")
     folder = LAB / name
     config = json.loads((folder / "config.json").read_text())
     history = json.loads((folder / "curve.json").read_text())
@@ -39,7 +41,19 @@ def export(name):
     net.load_state_dict(load_file(str(weights)))
     net.eval()
     torch.set_num_threads(2)
-    x = torch.from_numpy(cache("validation")[0][:20]).float() / 255
+    if config["dataset"]:
+        from .records import imported
+        from .train import fingerprint
+
+        data = imported(config["dataset"], "validation")
+        if (
+            fingerprint([torch.from_numpy(a) for a in data])
+            != config["data"]["validation"]
+        ):
+            raise ValueError("Validation set changed")
+    else:
+        data = cache("validation")
+    x = torch.from_numpy(data[0][:20]).float() / 255
     example = x[:1].contiguous()
     timings = {"pytorch_cpu_ms": bench(lambda: net(example))}
     graph = folder / "model.onnx"
@@ -104,6 +118,12 @@ def export(name):
 def publish(names):
     variants = [export(name) for name in names]
     # Select the smallest within 5% of best weighted validation loss.
+    if any(
+        v["config"]["data"] != variants[0]["config"]["data"]
+        or v["config"]["weights"] != variants[0]["config"]["weights"]
+        for v in variants
+    ):
+        raise ValueError("Compare identical data and task weights")
     ceiling = min(r["best"]["score"] for r in variants) * 1.05
     winner = min(
         (v for v in variants if v["best"]["score"] <= ceiling),
@@ -111,7 +131,7 @@ def publish(names):
     )
     record = {
         "version": "GeoVision v1 experimental",
-        "data": VERSION,
+        "data": variants[0]["config"].get("generator", VERSION),
         "selected": winner["run"],
         "variants": variants,
     }

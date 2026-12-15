@@ -56,3 +56,29 @@ def test_partial(tmp_path):
     file.write_text(json.dumps({**record, "width": 1}))
     with pytest.raises(ValueError):
         list(read_manifest(file))
+
+
+def test_coco_sparse_instances(tmp_path):
+    import json
+
+    import cv2
+
+    from vision.records import coco, imported
+
+    doc = {
+        "images": [{"id": 1, "file_name": "example.png", "height": H, "width": W}],
+        "categories": [{"id": 8, "name": "pedestrian"}],
+        "annotations": [
+            {
+                "image_id": 1,
+                "category_id": 8,
+                "bbox": [10, 10, 20, 20],
+                "segmentation": [[10, 10, 30, 10, 30, 30, 10, 30]],
+            }
+        ],
+    }
+    cv2.imwrite(str(tmp_path / "example.png"), scene(1, 0)[0])
+    file = tmp_path / "data.jsonl"
+    file.write_text(json.dumps(coco(doc, "seq1", "train", "fixture")[0]))
+    semantic = imported(file, "train")[2][0]
+    assert semantic[10, 10] == 3 and semantic[0, 0] == 255

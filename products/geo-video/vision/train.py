@@ -7,7 +7,7 @@ import os
 import time
 
 import torch
-from safetensors.torch import save_file
+from safetensors.torch import load_file, save_file
 
 from .data import LAB, VERSION, cache
 from .network import GeoVision, losses
@@ -31,6 +31,25 @@ def fingerprint(arrays):
     return digest.hexdigest()
 
 
+def initialize(net, args):
+    if not args.encoder:
+        return None
+    source = LAB / args.encoder / "best.safetensors"
+    if not source.resolve().is_relative_to(LAB):
+        raise ValueError("Encoder outside local lab")
+    weights = load_file(str(source))
+    shared = {
+        name.removeprefix("shared."): value
+        for name, value in weights.items()
+        if name.startswith("shared.")
+    }
+    for encoder in [net.shared, net.object_encoder]:
+        if encoder is not None:
+            encoder.load_state_dict(shared, strict=True)
+            encoder.requires_grad_(not args.freeze_encoder)
+    return hashlib.sha256(source.read_bytes()).hexdigest()
+
+
 def fit(args):
     if os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK") == "1":
         raise RuntimeError("Disable silent MPS fallback")
@@ -52,7 +71,9 @@ def fit(args):
     if not out.resolve().is_relative_to(LAB) or out.resolve() == LAB:
         raise ValueError("Use a local run name")
     out.mkdir(exist_ok=True, parents=True)
-    net = GeoVision(args.separate).to(device)
+    net = GeoVision(args.separate)
+    source_hash = initialize(net, args)
+    net.to(device)
     opt = (torch.optim.AdamW if args.optimizer == "adamw" else torch.optim.Adam)(
         net.parameters(), lr=args.lr
     )
@@ -63,7 +84,9 @@ def fit(args):
     config = {
         **vars(args),
         "torch": str(torch.__version__),
-        "generator": VERSION,
+        "generator": VERSION if not args.dataset else "manifest",
+        "encoder_sha256": source_hash,
+        "frozen": [k for k, p in net.named_parameters() if not p.requires_grad],
         "parameters": sum(p.numel() for p in net.parameters()),
     }
     config.pop("resume")
@@ -93,6 +116,10 @@ def fit(args):
         g = torch.Generator().manual_seed(args.seed + epoch)
         chunks = torch.randperm(len(train[0]), generator=g).split(args.batch)
         net.train()
+        if args.freeze_encoder:
+            net.shared.eval()
+            if net.object_encoder is not None:
+                net.object_encoder.eval()
         opt.zero_grad(set_to_none=True)
         total = torch.zeros(5, device=device)
         for j, idx in enumerate(chunks):
@@ -159,6 +186,11 @@ def arguments(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("run")
     p.add_argument("--dataset")
+    p.add_argument(
+        "--encoder", help="Trusted local GeoVision run with compatible shared weights"
+    )
+    p.add_argument("--encoder-license", help="Reviewed source and terms")
+    p.add_argument("--freeze-encoder", action="store_true")
     p.add_argument("--device", choices=["cpu", "mps"], default="cpu")
     p.add_argument("--weights", nargs=5, type=float, default=[1.0, 1.5, 2.0, 2.0, 1.0])
     p.add_argument("--optimizer", choices=["adam", "adamw"], default="adamw")
@@ -174,6 +206,14 @@ def arguments(argv=None):
     for flag in ["amp", "separate", "resume"]:
         p.add_argument("--" + flag, action="store_true")
     args = p.parse_args(argv)
+    if (args.encoder or args.freeze_encoder or args.encoder_license) and not (
+        args.encoder and args.encoder_license
+    ):
+        p.error("Transfer needs --encoder and --encoder-license")
+    if not args.run.isidentifier() or (
+        args.encoder and not args.encoder.isidentifier()
+    ):
+        p.error("Use simple local run names")
     if min(args.epochs, args.batch, args.accumulate, args.patience) < 1:
         p.error("positive settings required")
     return args

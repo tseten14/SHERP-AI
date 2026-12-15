@@ -126,6 +126,29 @@ def imported(path, split):
             name = {"passenger vehicle": "car", "pedestrian": "person"}.get(
                 obj["label"], obj["label"]
             )
+            # Preserve instance identity in the manifest and supervise foreground
+            # semantic pixels where the ontology is compatible. Never fill the background.
+            if obj.get("instance") and not row.get("semantic"):
+                semantic_class = (
+                    "vehicle"
+                    if name in ("car", "bus", "truck", "motorcycle", "bicycle")
+                    else name
+                )
+                if semantic_class in MASKS:
+                    polygons = obj["instance"]
+                    if not isinstance(polygons, list):
+                        raise ValueError("Decode RLE to a raster before import")
+                    for polygon in polygons:
+                        points = np.asarray(polygon, dtype=float).reshape(-1, 2)
+                        if len(points) < 3 or not np.all(
+                            (points >= 0) & (points <= [w, h])
+                        ):
+                            raise ValueError("Invalid instance polygon")
+                        cv2.fillPoly(
+                            mask,
+                            [np.floor(points * [W / w, H / h]).astype(np.int32)],
+                            MASKS.index(semantic_class),
+                        )
             if name not in CLASSES:
                 continue
             xy = np.array(obj["box"]) * [W / w, H / h, W / w, H / h]

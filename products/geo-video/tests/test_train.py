@@ -38,3 +38,41 @@ def test_resume_detects_changed_labels():
 
     image = torch.ones(1, 3, 24, 24)
     assert fingerprint([image, torch.zeros(1)]) != fingerprint([image, torch.ones(1)])
+
+
+def test_transfer_resume_and_changed_inputs(tmp_path, monkeypatch):
+    from vision import train
+
+    monkeypatch.setattr(train, "LAB", tmp_path)
+    rows = [pack(*scene(i, 0)) for i in range(3)]
+    arrays = [np.stack(v) for v in zip(*rows)]
+    monkeypatch.setattr(train, "cache", lambda split: arrays)
+    train.fit(train.arguments(["initial", "--epochs", "1"]))
+    args = train.arguments(
+        [
+            "adapted",
+            "--encoder",
+            "initial",
+            "--encoder-license",
+            "own",
+            "--freeze-encoder",
+            "--epochs",
+            "1",
+        ]
+    )
+    train.fit(args)
+    args.resume = True
+    train.fit(args)
+    first = torch.load(
+        tmp_path / "initial/latest.pt", map_location="cpu", weights_only=True
+    )
+    second = torch.load(
+        tmp_path / "adapted/latest.pt", map_location="cpu", weights_only=True
+    )
+    assert second["config"]["frozen"]
+    for k, value in first["model"].items():
+        if k.startswith("shared."):
+            assert torch.equal(value, second["model"][k])
+    arrays[2][0, 0, 0] += 1
+    with pytest.raises(ValueError, match="identical"):
+        train.fit(args)
