@@ -74,7 +74,7 @@ function metadata() {
     }
     $("meta").append(pair);
   }
-  show("gps", !!m.location);
+  show("gps", !!m.location || !!$("telemetry").files.length);
   show("details", true);
 }
 function busy(active, message = "") {
@@ -136,6 +136,9 @@ function mode(review) {
   $("review").setAttribute("aria-pressed", String(review));
   show("layers", review);
   show("overlay", review);
+  show("raster", review);
+  rasterToken++;
+  clearRaster();
   if (review) {
     index = -1;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -185,6 +188,28 @@ $("config").onsubmit = async (e) => {
   $("category").options.length = 1;
   starts = [];
   try {
+    const camera = ["focal_px", "height_m", "pitch_deg"];
+    if (camera.some((k) => $(k).value !== "")) {
+      if (camera.some((k) => $(k).value === ""))
+        throw Error(
+          "Complete all three calibration fields or leave them blank.",
+        );
+      options.camera = Object.fromEntries(camera.map((k) => [k, +$(k).value]));
+    }
+    for (const key of ["offset_s", "drift_ppm", "imu_offset_s"])
+      options[key] = +$(key).value;
+    options.aligned_imu = check("aligned_imu");
+    for (const slot of ["telemetry", "imu", "roads"]) {
+      const file = $(slot).files[0];
+      if (!file) continue;
+      if (file.size > 4194304)
+        throw Error("Each sensor file must be at most 4 MiB.");
+      options[slot] =
+        slot === "telemetry" ? file.name.split(".").pop().toLowerCase() : true;
+      await api(path + "/sidecars/" + slot, "POST", file);
+    }
+    if (options.roads && !options.telemetry)
+      throw Error("Choose a GPS log for road matching.");
     job = await api(path, "POST", options);
     while (
       generation === revision &&
@@ -275,6 +300,23 @@ async function complete() {
   );
   $("mp4").href = path + "/files/annotated.mp4";
   $("json").href = path + "/files/observations.ndjson";
+  $("siteFile").href = path + "/files/sites.geojson";
+  $("eventFile").href = path + "/files/events.json";
+  text(
+    "survey",
+    job.sites +
+      " observation groups · " +
+      job.gps_rejected +
+      " rejected GPS jumps",
+  );
+  show("mapLayer", o.provider === "geovision");
+  $("mapLayer").value = "";
+  $("mapLayer").options[1].disabled = !o.surface;
+  text("legend", "");
+  if (o.provider === "geovision")
+    $("metrics").append(
+      " · Experimental, trained on generated scenes. Verify every result.",
+    );
   const privacy = [
     o.faces && "faces",
     o.vehicles && "lower vehicles",
@@ -369,6 +411,26 @@ video.onpause = () => sync(video.currentTime, true);
 $("layers").oninput = () => sync(shown, true);
 function draw(obs) {
   const { width: w, height: h } = canvas;
+  const m = obs.measurements || {},
+    s = m.telemetry;
+  drawRaster(m).catch(fail);
+  text(
+    "sensors",
+    [
+      s?.speed_mps != null && s.speed_mps.toFixed(1) + " m/s from log",
+      s?.lat != null && "Camera " + s.lat.toFixed(5) + ", " + s.lon.toFixed(5),
+      m.match &&
+        "Segment " +
+          m.match.segment +
+          (m.match.ambiguous ? " (uncertain)" : ""),
+      s?.ax != null && "ax " + s.ax.toFixed(2) + " m/s²",
+      m.visual_offset_lane_widths != null &&
+        "Image offset " + m.visual_offset_lane_widths.toFixed(2) + " lanes",
+      obs.calibration === "supplied" && "Flat-road estimates only",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
   ctx.clearRect(0, 0, w, h);
   ctx.lineWidth = Math.max(2, w / 420);
   function line(points, color, fill = false) {
@@ -421,7 +483,31 @@ function draw(obs) {
       " · " +
       seconds(obs.timestamp - d.first_seen) +
       (d.signal ? " · state unknown" : "");
+    if (d.light_pattern && d.light_pattern !== "unknown")
+      tag.append(" · " + d.light_pattern);
+    if (d.relative_closeness != null)
+      tag.append(" · closeness " + d.relative_closeness.toFixed(2));
+    if (d.range_estimate)
+      tag.append(
+        " · ~" + d.range_estimate.longitudinal_m.toFixed(1) + " m forward",
+      );
+    if (d.closing)
+      tag.append(" · conditional TTC ~" + d.closing.ttc_s.toFixed(1) + " s");
     $("objects").append(tag);
+    if (check("future") && d.forecast) {
+      const end = d.forecast.center_px;
+      ctx.setLineDash([6, 6]);
+      line([[(x + r) / 2, (y + b) / 2], end], "#ffc866");
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(
+        ...end,
+        Math.max(w * 0.012, Math.hypot(...d.forecast.fit_rmse_px)),
+        0,
+        2 * Math.PI,
+      );
+      ctx.stroke();
+    }
     if (check("trails")) line(d.trajectory, "#ffca59");
     if (!check("boxes")) continue;
     ctx.strokeStyle = "#6eece7";
@@ -444,5 +530,84 @@ function draw(obs) {
       (paint || "No visible boundaries reported") +
       (obs.surface_candidate.length ? " · Surface candidate" : "") +
       (obs.events.length ? " · " + obs.events.join(", ") : ""),
+  );
+}
+
+$("telemetry").onchange = () => {
+  if (!$("telemetry").files.length) $("location").checked = false;
+  if (job) metadata();
+};
+api("/capabilities")
+  .then((caps) => {
+    $("model").options[1].disabled = !caps.geovision.available;
+    $("model").onchange = () => {
+      const custom = $("model").value === "geovision";
+      text(
+        "capability",
+        custom
+          ? "Research model trained on generated drives. Weak real-world detection. Includes relative depth and experimental weather labels."
+          : "Road users, lights and stop signs. Visible lane paint and a surface estimate." +
+              (caps.geovision.available
+                ? ""
+                : " GeoVision requires a local training export."),
+      );
+    };
+    $("model").onchange();
+  })
+  .catch(fail);
+
+let rasterToken = 0;
+const layer = $("raster"),
+  context = layer.getContext("2d");
+function clearRaster() {
+  context.clearRect(0, 0, layer.width, layer.height);
+}
+async function drawRaster(m) {
+  const token = ++rasterToken;
+  clearRaster();
+  const key = $("mapLayer").value;
+  text("legend", "");
+  if (!key || !m[key]) return;
+  const data = Uint8Array.from(atob(m[key]), (c) => c.charCodeAt(0));
+  const img = await createImageBitmap(new Blob([data], { type: "image/png" }));
+  if (token !== rasterToken) {
+    img.close();
+    return;
+  }
+  layer.width = img.width;
+  layer.height = img.height;
+  context.drawImage(img, 0, 0);
+  img.close();
+  const rgba = context.getImageData(0, 0, layer.width, layer.height);
+  const classes = [
+    [0, 0, 0],
+    [47, 207, 220],
+    [255, 197, 63],
+    [255, 133, 153],
+    [99, 225, 118],
+    [192, 165, 255],
+  ];
+  const semantic = key === "semantic_png";
+  for (let i = 0; i < rgba.data.length; i += 4) {
+    const n = rgba.data[i];
+    rgba.data.set(semantic ? classes[n] : [n, 115, 255 - n], i);
+    rgba.data[i + 3] =
+      semantic && n === 0 ? 0 : Math.round(2.55 * +$("alpha").value);
+  }
+  // Reproject the network grid to the video's aspect ratio before CSS letterboxing.
+  const colored = await createImageBitmap(rgba);
+  if (token === rasterToken) {
+    layer.width = canvas.width;
+    layer.height = canvas.height;
+    context.imageSmoothingEnabled = !semantic;
+    context.drawImage(colored, 0, 0, layer.width, layer.height);
+  }
+  colored.close();
+  if (token !== rasterToken) return;
+  text(
+    "legend",
+    semantic
+      ? "Cyan road · Gold vehicles · Pink people · Green vegetation · Violet crosswalks"
+      : "Blue to red indicates relative closeness, without metric scale.",
   );
 }

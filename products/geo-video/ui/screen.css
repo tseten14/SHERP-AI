@@ -344,3 +344,37 @@ dd {
 canvas {
   object-fit: contain;
 }
+.setup {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+}
+.setup input[type="file"] {
+  max-width: 100%;
+  font-size: 13px;
+}
+.setup input[type="number"] {
+  width: 94px;
+  margin-left: auto;
+  border: 1px solid #b7ced5;
+  padding: 7px;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+}
+.setup label {
+  justify-content: space-between;
+}
+.setup summary {
+  font-size: 15px;
+}
+#survey,
+#sensors,
+#legend {
+  font-size: 13px;
+  color: #345767;
+  margin: 10px 0;
+}
+#raster {
+  image-rendering: pixelated;
+}

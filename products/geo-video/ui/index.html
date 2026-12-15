@@ -79,7 +79,7 @@
           </div>
           <div id="viewer" hidden>
             <video controls playsinline preload="metadata" id="video"></video
-            ><canvas id="overlay"></canvas>
+            ><canvas id="raster"></canvas><canvas id="overlay"></canvas>
           </div>
         </div>
         <div id="transport" hidden>
@@ -122,9 +122,19 @@
                 value="35" /><output id="level"></output
             ></label>
           </div>
+          <div class="row">
+            <label><input type="checkbox" id="future" />0.5 s forecast</label>
+            <select id="mapLayer" hidden aria-label="Map overlay">
+              <option value="">No heatmap</option>
+              <option value="semantic_png">Scene classes</option>
+              <option value="closeness_png">Relative closeness</option>
+            </select>
+          </div>
+          <small id="legend"></small>
           <h2 id="count"></h2>
           <div id="objects"></div>
           <p id="scene"></p>
+          <p id="sensors"></p>
           <details>
             <summary id="eventTitle">Review cues</summary>
             <div id="events"></div>
@@ -142,8 +152,11 @@
             <label for="model">Pipeline</label>
             <select id="model">
               <option value="open-source">Open-source CV · NanoDet</option>
-              <option disabled>SherpAI GeoVision · Phase 2</option>
+              <option value="geovision" disabled>
+                SherpAI GeoVision v1 · Experimental
+              </option>
             </select>
+            <small id="capability">Checking installed models…</small>
             <label
               ><input id="objectsOn" type="checkbox" checked /> Objects, tracks
               and review cues</label
@@ -166,6 +179,92 @@
               ><input id="surface" type="checkbox" checked /> Road surface
               estimate</label
             >
+            <details class="setup">
+              <summary>GPS, motion &amp; roads</summary>
+              <small
+                >Optional local files up to 4 MiB each. GPS positions refer to
+                the camera. CSV time is in seconds.</small
+              >
+              <label
+                >GPS or combined log<input
+                  id="telemetry"
+                  type="file"
+                  accept=".csv,.nmea,.gpx"
+              /></label>
+              <label>IMU log<input type="file" id="imu" accept=".csv" /></label>
+              <label
+                >Road centerlines<input
+                  type="file"
+                  id="roads"
+                  accept=".geojson,.json"
+              /></label>
+              <label
+                >GPS offset (s)<input
+                  id="offset_s"
+                  type="number"
+                  step="any"
+                  min="-86400"
+                  max="86400"
+                  value="0"
+              /></label>
+              <label
+                >IMU offset (s)<input
+                  id="imu_offset_s"
+                  type="number"
+                  step="any"
+                  min="-86400"
+                  max="86400"
+                  value="0"
+              /></label>
+              <label
+                >Clock drift (ppm)<input
+                  id="drift_ppm"
+                  type="number"
+                  step="any"
+                  min="-5000"
+                  max="5000"
+                  value="0"
+              /></label>
+              <label
+                ><input type="checkbox" id="aligned_imu" />IMU is aligned to
+                vehicle axes</label
+              >
+              <small
+                >Only enable for corrected longitudinal acceleration (m/s²) and
+                yaw (rad/s).</small
+              >
+            </details>
+            <details class="setup">
+              <summary>Camera calibration</summary>
+              <small
+                >Leave empty for image-space analysis. All three measurements
+                are required for flat-road distance estimates.</small
+              >
+              <label
+                >Focal length (px)<input
+                  type="number"
+                  step="any"
+                  id="focal_px"
+                  min="11"
+                  max="20000"
+              /></label>
+              <label
+                >Camera height (m)<input
+                  type="number"
+                  step="any"
+                  id="height_m"
+                  min="0.21"
+                  max="4.99"
+              /></label>
+              <label
+                >Downward pitch (°)<input
+                  type="number"
+                  step="any"
+                  min="-15"
+                  max="30"
+                  id="pitch_deg"
+              /></label>
+            </details>
             <h2>Privacy &amp; export</h2>
             <label
               ><input id="faces" type="checkbox" checked /> Blur faces</label
@@ -175,16 +274,16 @@
               vehicle regions</label
             >
             <label
-              ><input id="plates" type="checkbox" /> Detect and blur plates
-              locally</label
+              ><input id="plates" type="checkbox" checked /> Detect and blur
+              plates locally</label
             >
             <small
               >Enable plate detection only with authorization. Blurring can miss
               details. Review before sharing.</small
             >
             <label id="gps" hidden
-              ><input id="location" type="checkbox" /> Include recording
-              location in data</label
+              ><input id="location" type="checkbox" /> Include GPS coordinates
+              in exports</label
             >
             <label for="retention">Delete after processing</label>
             <select id="retention">
@@ -200,12 +299,15 @@
           <p id="metrics"></p>
           <a id="mp4" download>Annotated MP4</a>
           <a id="json" download>Observations · NDJSON</a>
+          <a id="eventFile" download>Review events · JSON</a
+          ><a id="siteFile" download>Observation sites · GeoJSON</a>
+          <p id="survey"></p>
           <small id="policy"></small>
           <button id="again">Change settings</button>
         </div>
         <p class="note">
-          Use authorized, road-facing footage. The original stays on this
-          computer. Exports are silent.
+          Use authorized, road-facing footage. For retrospective review only.
+          The original stays on this computer. Exports are silent.
         </p>
       </aside>
     </main>
