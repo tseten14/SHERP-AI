@@ -13,10 +13,10 @@ from models import Boundary, Detection
 from .data import CLASSES, LAB, WEATHER, H, W
 
 
-def model_bytes():
+def model_bytes(variant=None):
     manifest = json.loads((LAB / "release.json").read_text())
-    name = manifest["selected"]
-    if not name.isidentifier():
+    name = variant or manifest["selected"]
+    if not name.isidentifier() or not (LAB / name).resolve().is_relative_to(LAB):
         raise ValueError("Invalid run")
     graph = (LAB / name / "model.onnx").read_bytes()
     digest = hashlib.sha256(graph).hexdigest()
@@ -39,8 +39,8 @@ def ready():
 class LocalVision:
     capabilities = CLASSES
 
-    def __init__(self, threshold=0.17):
-        graph, digest = model_bytes()
+    def __init__(self, threshold=0.17, *, variant=None):
+        graph, digest = model_bytes(variant)
         cfg = ort.SessionOptions()
         cfg.intra_op_num_threads = 2
         self.net = ort.InferenceSession(graph, cfg, providers=["CPUExecutionProvider"])

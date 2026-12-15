@@ -55,8 +55,8 @@ def samples(split):
                 yield drive, i / 10, image, boxes, (seg, lane, depth, weather)
 
 
-def evaluate(custom, split):
-    model = LocalVision(0.17) if custom else NanoDet(0.17)
+def evaluate(custom, split, variant=None):
+    model = LocalVision(0.17,variant=variant) if custom else NanoDet(0.17)
     sequence = None
     gt = Counter()
     totals = Counter()
