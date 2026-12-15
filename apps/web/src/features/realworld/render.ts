@@ -7,7 +7,7 @@ import {
   createCarModel,
   wheelRadius,
 } from "@/components/navigation/vehicle/model";
-import { frame, type Coord, type XY } from "./geo";
+import { campus, frame, type Coord, type XY } from "./geo";
 import {
   Atmosphere,
   Precipitation,
@@ -177,7 +177,7 @@ function groundSurface(textureSize: number, amount: number, bias: number) {
   return material;
 }
 
-function asphaltSurface() {
+function asphaltSurface(phase: { value: THREE.Vector2 }) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -187,18 +187,20 @@ function asphaltSurface() {
   });
   material.normalScale.setScalar(0.34);
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.roadPhase = phase;
     shader.vertexShader =
-      "varying vec2 mappedLane;\n" +
+      "uniform vec2 roadPhase; varying vec2 mappedLane;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
         `
       #include <uv_vertex>
       mappedLane=uv;
+      vec2 roadMeters=(modelMatrix*vec4(position,1.)).xz+roadPhase;
       #ifdef USE_MAP
-        vMapUv = position.xz * 0.25;
+        vMapUv = roadMeters * 0.25;
       #endif
       #ifdef USE_NORMALMAP
-        vNormalMapUv = position.xz * 0.25;
+        vNormalMapUv = roadMeters * 0.25;
       #endif
     `,
       );
@@ -209,7 +211,7 @@ function asphaltSurface() {
         "#include <map_fragment>",
         `
       #ifdef USE_MAP
-        diffuseColor.rgb *= mix(vec3(0.34), texture2D(map, vMapUv).rgb, 0.62);
+        diffuseColor.rgb *= mix(vec3(0.23), texture2D(map, vMapUv).rgb, 0.72);
       #endif
       ${roadWear}
     `,
@@ -316,7 +318,10 @@ export class SceneView {
     polygonOffset: true,
     polygonOffsetUnits: -4,
   });
-  private readonly road = asphaltSurface();
+  private readonly roadPhase = { value: new THREE.Vector2() };
+  private readonly road = asphaltSurface(this.roadPhase);
+  private readonly pavementBoxes: THREE.Mesh[] = [];
+  private readonly culledPavement: THREE.Mesh[] = [];
   private readonly asphaltColor: THREE.Texture;
   private readonly asphaltNormal: THREE.Texture;
   private readonly foliageAtlas: THREE.Texture;
@@ -784,6 +789,13 @@ export class SceneView {
     this.signs = world.signs;
     this.grid = world.grid;
     this.center = world.center;
+    const [lon, lat] = world.center;
+    const anchor: Coord =
+      Math.abs(lon - campus[0]) < 0.42 && Math.abs(lat - campus[1]) < 0.42
+        ? campus
+        : [Math.round(lon), Math.round(lat)];
+    this.roadPhase.value.fromArray(frame(anchor).toLocal(world.center));
+    this.pavementBoxes.length = 0;
     this.seatExperimental();
     this.lighting.setWorld(world);
     this.capture.setWindow(world.center, world.radius);
@@ -1169,6 +1181,19 @@ export class SceneView {
       this.setVisible(mesh);
       if (entry.detailKey && !fixture)
         this.tripoStreet.registerFallback(entry.detailKey, mesh);
+      // Thin street batches have loose bounding spheres, especially behind
+      // the camera. Only test untransformed, non-casting ground here.
+      if (
+        !fixture &&
+        !entry.detailKey &&
+        /^(road|road-concrete|concrete|marking|pavers|path|park|terrain|lawn|gravel|brick-paving)$/.test(
+          entry.kind,
+        )
+      ) {
+        geometry.computeBoundingBox();
+        geometry.boundingBox!.expandByScalar(0.05);
+        this.pavementBoxes.push(mesh as THREE.Mesh);
+      }
       this.landscape.add(mesh);
       if (performance.now() - start > budgetMs) break;
     }
@@ -1528,11 +1553,30 @@ export class SceneView {
       this.playerModel.status !== "loading"
     )
       this.uploadDownloadedScene();
-    this.renderer.render(this.scene, this.camera);
+    // Leave picking, upload warmup, shadow casters and the retiring shifted
+    // window alone. Restore layer visibility even on a lost GL context.
+    if (this.traffic && this.landscape.visible) {
+      for (const mesh of this.pavementBoxes) {
+        if (
+          mesh.visible &&
+          !this.trafficFrustum.intersectsBox(mesh.geometry.boundingBox!)
+        ) {
+          mesh.visible = false;
+          this.culledPavement.push(mesh);
+        }
+      }
+    }
+    try {
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      for (const mesh of this.culledPavement) mesh.visible = true;
+      this.culledPavement.length = 0;
+    }
   }
 
   close() {
     this.closed = true;
+    this.pavementBoxes.length = 0;
     this.pendingMeshes = [];
     this.resize.disconnect();
     this.relief.dispose();

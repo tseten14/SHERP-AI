@@ -10,7 +10,10 @@ export const roadWear = `
   float treadWidth=max(.025,fwidth(mappedLane.x));
   float tread=1.-smoothstep(.055,.15+treadWidth,abs(abs(fract(mappedLane.x)-.5)-.26));
   float wheelTrack=tread*mappedLane.y*(1.-smoothstep(.12,.5,treadWidth));
-  diffuseColor.rgb*=1.-.13*wheelTrack;
+  // Broad polished tracks and a narrow seam at each lane boundary.
+  float jointDistance=abs(fract(mappedLane.x+.5)-.5);
+  float seam=(1.-smoothstep(.002,.012+treadWidth,jointDistance))*(1.-smoothstep(.03,.12,treadWidth));
+  diffuseColor.rgb*=1.-.21*wheelTrack-.09*seam*mappedLane.y;
 `;
 
 const fragment = `
