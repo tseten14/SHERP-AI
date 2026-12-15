@@ -1,0 +1,206 @@
+{
+  "data_sha256": "cf7da866d802d0f943ace954c0ecf9baa0c13176bae5ce4317d3ff4345bb2cd4",
+  "device": "mps",
+  "seed": 32,
+  "torch": "2.15.0",
+  "train_seconds": 25.39655083301477,
+  "examples": 1120,
+  "splits": {
+    "India": {
+      "boxes": [
+        129,
+        4,
+        165,
+        269
+      ],
+      "invalid": 0,
+      "duplicates": 0
+    },
+    "Japan": {
+      "boxes": [
+        173,
+        174,
+        272,
+        103
+      ],
+      "invalid": 0,
+      "duplicates": 0
+    },
+    "Czech": {
+      "boxes": [
+        40,
+        15,
+        9,
+        8
+      ],
+      "invalid": 0,
+      "duplicates": 0
+    },
+    "United_States": {
+      "boxes": [
+        219,
+        111,
+        24,
+        5
+      ],
+      "invalid": 0,
+      "duplicates": 0
+    },
+    "China_MotorBike": {
+      "boxes": [
+        216,
+        89,
+        49,
+        23
+      ],
+      "invalid": 0,
+      "duplicates": 0
+    }
+  },
+  "curve": [
+    {
+      "epoch": 1,
+      "train": 0.5372946930783136,
+      "validation_miou": 0.01832236350101252
+    },
+    {
+      "epoch": 2,
+      "train": 0.31980160708938327,
+      "validation_miou": 0.02445790492636963
+    },
+    {
+      "epoch": 3,
+      "train": 0.2856856346130371,
+      "validation_miou": 0.02169055728237875
+    },
+    {
+      "epoch": 4,
+      "train": 0.27819223616804395,
+      "validation_miou": 0.009104410213630296
+    },
+    {
+      "epoch": 5,
+      "train": 0.27254535236528943,
+      "validation_miou": 0.020721701677734485
+    },
+    {
+      "epoch": 6,
+      "train": 0.266539175595556,
+      "validation_miou": 0.023012327208160956
+    },
+    {
+      "epoch": 7,
+      "train": 0.2655616540993963,
+      "validation_miou": 0.008595041447436374
+    }
+  ],
+  "selected_epoch": 2,
+  "validation": {
+    "D00": {
+      "threshold": 0.25,
+      "iou": 0.034703683929524824,
+      "recall": 0.40061633281972264,
+      "precision": 0.0366042517246234,
+      "false_positive_frames": 123,
+      "negative_frames": 126
+    },
+    "D10": {
+      "threshold": 0.35000000000000003,
+      "iou": 0.03681392235609103,
+      "recall": 0.3160919540229885,
+      "precision": 0.04,
+      "false_positive_frames": 109,
+      "negative_frames": 147
+    },
+    "D20": {
+      "threshold": 0.5,
+      "iou": 0.021529324424647365,
+      "recall": 0.26605504587155965,
+      "precision": 0.022888713496448304,
+      "false_positive_frames": 121,
+      "negative_frames": 153
+    },
+    "D40": {
+      "threshold": 0.15000000000000002,
+      "iou": 0.004784688995215311,
+      "recall": 0.05263157894736842,
+      "precision": 0.005235602094240838,
+      "false_positive_frames": 89,
+      "negative_frames": 153
+    }
+  },
+  "test": {
+    "United_States": {
+      "D00": {
+        "threshold": 0.25,
+        "iou": 0.09428387925497753,
+        "recall": 0.1536207618250314,
+        "precision": 0.19620422346966052,
+        "false_positive_frames": 15,
+        "negative_frames": 30
+      },
+      "D10": {
+        "threshold": 0.35000000000000003,
+        "iou": 0.02034001214329083,
+        "recall": 0.02624363493928711,
+        "precision": 0.08292079207920793,
+        "false_positive_frames": 25,
+        "negative_frames": 84
+      },
+      "D20": {
+        "threshold": 0.5,
+        "iou": 0.018333997608609008,
+        "recall": 0.03519510328997705,
+        "precision": 0.03685897435897436,
+        "false_positive_frames": 36,
+        "negative_frames": 137
+      },
+      "D40": {
+        "threshold": 0.15000000000000002,
+        "iou": 0.0,
+        "recall": 0.0,
+        "precision": 0.0,
+        "false_positive_frames": 45,
+        "negative_frames": 156
+      }
+    },
+    "China_MotorBike": {
+      "D00": {
+        "threshold": 0.25,
+        "iou": 0.0030559678686806952,
+        "recall": 0.003115264797507788,
+        "precision": 0.1383399209486166,
+        "false_positive_frames": 8,
+        "negative_frames": 54
+      },
+      "D10": {
+        "threshold": 0.35000000000000003,
+        "iou": 0.0,
+        "recall": 0.0,
+        "precision": 0.0,
+        "false_positive_frames": 3,
+        "negative_frames": 98
+      },
+      "D20": {
+        "threshold": 0.5,
+        "iou": 0.0,
+        "recall": 0.0,
+        "precision": 0.0,
+        "false_positive_frames": 7,
+        "negative_frames": 126
+      },
+      "D40": {
+        "threshold": 0.15000000000000002,
+        "iou": 0.0,
+        "recall": 0.0,
+        "precision": 0.0,
+        "false_positive_frames": 13,
+        "negative_frames": 143
+      }
+    }
+  },
+  "onnx_max_delta": 6.198883056640625e-06,
+  "onnx_sha256": "b76769ca6c4e138cdd7376a34969f27f4ecec3c0f8587a4454d46b514fd2bb61",
+  "checkpoint_sha256": "fc78cde5a3b3d7098213809f69dd02584dc366c82f03f06512d67812a4a01fba",
+  "parameters": 67024
+}

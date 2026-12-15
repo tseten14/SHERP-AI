@@ -1,0 +1,147 @@
+{
+  "test": {
+    "frames": 120,
+    "fps": 42.96837339765989,
+    "inference_ms": 16.552385048513923,
+    "peak_mib": 211.47,
+    "mAP50": 0.22931722131090132,
+    "mAP50_95": 0.15448967672452998,
+    "classes": {
+      "motorcycle": {
+        "truth": 20,
+        "AP50": 0.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "person": {
+        "truth": 35,
+        "AP50": 0.19960472650004685,
+        "precision": 0.32142857142857145,
+        "recall": 0.2571428571428571
+      },
+      "car": {
+        "truth": 83,
+        "AP50": 0.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "bus": {
+        "truth": 37,
+        "AP50": 0.08297972654408296,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      "bicycle": {
+        "truth": 25,
+        "AP50": 0.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "traffic light": {
+        "truth": 25,
+        "AP50": 0.6695275748688235,
+        "precision": 0.3673469387755102,
+        "recall": 0.72
+      },
+      "truck": {
+        "truth": 10,
+        "AP50": 0.0,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      "stop sign": {
+        "truth": 20,
+        "AP50": 0.8824257425742574,
+        "precision": 1.0,
+        "recall": 0.25
+      }
+    },
+    "recall_small": 0.17391304347826086,
+    "id_switches": 0,
+    "IDF1": 0.16040100250626566,
+    "surface_iou": 0.2957578378133147,
+    "lane_iou": 0.2670433830668182
+  },
+  "shift": {
+    "frames": 120,
+    "fps": 41.96619248166365,
+    "inference_ms": 16.771080488494288,
+    "peak_mib": 212.94,
+    "mAP50": 0.06724649113262975,
+    "mAP50_95": 0.04474322706995974,
+    "classes": {
+      "motorcycle": {
+        "truth": 30,
+        "AP50": 0.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "bicycle": {
+        "truth": 36,
+        "AP50": 0.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "traffic light": {
+        "truth": 25,
+        "AP50": 0.10891089108910891,
+        "precision": null,
+        "recall": 0.0
+      },
+      "person": {
+        "truth": 30,
+        "AP50": 0.0010154861640010154,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      "stop sign": {
+        "truth": 55,
+        "AP50": 0.40824357160990826,
+        "precision": 1.0,
+        "recall": 0.16363636363636364
+      },
+      "truck": {
+        "truth": 30,
+        "AP50": 0.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "car": {
+        "truth": 67,
+        "AP50": 0.0,
+        "precision": null,
+        "recall": 0.0
+      },
+      "bus": {
+        "truth": 30,
+        "AP50": 0.019801980198019802,
+        "precision": null,
+        "recall": 0.0
+      }
+    },
+    "recall_small": 0.033582089552238806,
+    "id_switches": 0,
+    "IDF1": 0.05128205128205128,
+    "surface_iou": 0.24728294832813505,
+    "lane_iou": 0.1612735460536538
+  },
+  "kranj": {
+    "frames": 15,
+    "fps": 10.699589385212766,
+    "inference_ms": 22.763849856952827,
+    "peak_mib": 245.69,
+    "mAP50": 0.817051201214153,
+    "mAP50_95": 0.3999056529990005,
+    "classes": {
+      "car": {
+        "truth": 29,
+        "AP50": 0.817051201214153,
+        "precision": 0.7941176470588235,
+        "recall": 0.9310344827586207
+      }
+    },
+    "recall_small": 0.9090909090909091,
+    "id_switches": 0,
+    "IDF1": 0.8571428571428571
+  }
+}

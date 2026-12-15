@@ -79,6 +79,25 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
     };
   }, [active, app.id, attempt, ready]);
 
+  useEffect(() => {
+    const player = frame.current;
+    if (app.id !== "geo-video" || !player || !status?.href || !ready) return;
+    const origin = new URL(status.href, location.href).origin;
+    const syncTheme = () => {
+      player.contentWindow?.postMessage(
+        { type: "sherpai:theme", dark: document.documentElement.classList.contains("dark") },
+        origin,
+      );
+    };
+    syncTheme();
+    player.addEventListener("load", syncTheme);
+    window.addEventListener("sherpai-theme", syncTheme);
+    return () => {
+      player.removeEventListener("load", syncTheme);
+      window.removeEventListener("sherpai-theme", syncTheme);
+    };
+  }, [app.id, ready, status?.href]);
+
   const supportsCenter = [
     "a2-footprints",
     "cv-scan-satellite",
@@ -109,7 +128,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
           allow={
             app.geolocation
               ? "geolocation; clipboard-write"
-              : "clipboard-write"
+              : app.id === "geo-video" ? "fullscreen" : "clipboard-write"
           }
         />
       ) : (
@@ -125,7 +144,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
                   : "Check the service address and connection, then retry."}
               </p>
               {status.localWorkspace && !status.mounted && (
-                <code>npm run dev</code>
+                <code>{app.id === "geo-video" ? "npm run dev:geo-video" : "npm run dev"}</code>
               )}
               <button
                 className="button"

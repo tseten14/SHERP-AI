@@ -579,6 +579,23 @@ try {
     ["-m", "uvicorn", "main:app", "--uds", sockets.satellite],
     { SAM3_SHARED_SOCKET: sockets.sam },
   );
+  // Keep recordings on their own loopback origin. Reuse a standalone player
+  // without taking ownership of its recordings when this stack shuts down.
+  if (
+    existsSync(join(products, "geo-video/.venv/bin/python")) &&
+    !(await canConnect({ host: "127.0.0.1", port: 8186 }))
+  ) {
+    worker("Geo-Video", "geo-video", ".venv/bin/python", [
+      "-m",
+      "uvicorn",
+      "api:app",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "8186",
+      "--no-access-log",
+    ]);
+  }
   worker("ThermalPredict", "thermalpredict-ai/backend", "../.venv/bin/python", [
     "-m",
     "uvicorn",
