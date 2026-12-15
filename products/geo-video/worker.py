@@ -14,9 +14,14 @@ def send(**values):
 
 
 def run(root, request, notify=send):
+    clock = time.monotonic
+    boot = clock()
+    from collections import Counter
+
     import cv2
 
-    from models import NanoDet, Observation, Options, Provider
+    from analysis_report import CATEGORIES, Report
+    from models import DetailNanoDet, NanoDet, Observation, Options, Provider
     from render import Redactor, draw
     from scene import Events, Road
     from sensors import Sensors, dense_layers
@@ -27,6 +32,7 @@ def run(root, request, notify=send):
     cv2.setNumThreads(1)
     info = request["metadata"]
     opts = Options.model_validate(request["options"])
+    fast = opts.mode == "fast"
     custom = opts.provider == "geovision"
     sensors = Sensors(root, opts, request["video_id"])
     review = Review(opts)
@@ -34,7 +40,9 @@ def run(root, request, notify=send):
     if custom:
         model = LocalVision(min(opts.confidence, 0.17))
     elif opts.objects or opts.vehicles or opts.faces:
-        model = NanoDet(min(opts.confidence, 0.17))
+        model = (DetailNanoDet if opts.mode == "detail" else NanoDet)(
+            min(opts.confidence, 0.17)
+        )
     privacy = NanoDet(0.17) if custom and (opts.faces or opts.vehicles) else None
     tracker = Tracker(opts.confidence)
     redactor = Redactor(opts)
@@ -44,6 +52,7 @@ def run(root, request, notify=send):
     preview = Encoder(root / "review.mp4", info)
     export = Encoder(root / "annotated.mp4", info)
     start = time.monotonic()
+    stages = Counter(load=start - boot)
     last_report = start
     last = interval = None
     vfr = False
@@ -62,7 +71,10 @@ def run(root, request, notify=send):
         if not opts.location:
             header["metadata"].pop("location", None)
         log.write((json.dumps(header) + "\n").encode())
+        report = Report(root, header)
+        prior = clock()
         for i, (tick, image) in enumerate(frames(root / "source", info)):
+            stages["decode"] += clock() - prior
             t = float(tick * CLOCK)
             if last is not None:
                 delta = tick - last
@@ -74,12 +86,24 @@ def run(root, request, notify=send):
             before = time.monotonic()
             raw = model.infer(image) if model else []
             inference += time.monotonic() - before
+            mark = clock()
+            selected = (
+                raw
+                if opts.groups is None
+                else [
+                    d
+                    for d in raw
+                    if CATEGORIES.get(d.label, "Animals").lower() in opts.groups
+                ]
+            )
             shift = (
                 motion.estimate(image, t, raw, opts.camera)
-                if opts.objects or opts.camera
+                if not fast and (opts.objects or opts.camera)
                 else None
             )
-            tracks = tracker.update(raw, t, shift) if opts.objects else []
+            tracks = tracker.update(selected, t, shift) if opts.objects else []
+            stages["tracking_flow"] += clock() - mark
+            mark = clock()
             if custom:
                 lines, center, polygon, lighting = model.decode(t)
                 if not opts.lanes:
@@ -88,17 +112,35 @@ def run(root, request, notify=send):
                     polygon = []
             else:
                 lines, center, polygon, lighting = scene.analyze(image, t, raw, opts)
+            stages["road_decode"] += clock() - mark
+            mark = clock()
             sample, match = sensors.at(t)
-            measurements = review.update(
-                image, t, i, tracks, lines, sample, model.closeness if custom else None
+            stages["position"] += clock() - mark
+            mark = clock()
+            measurements = (
+                {}
+                if fast
+                else review.update(
+                    image,
+                    t,
+                    i,
+                    tracks,
+                    lines,
+                    sample,
+                    model.closeness if custom else None,
+                )
             )
             if motion.pose:
                 measurements["relative_pose"] = motion.pose
-            if custom:
+            stages["temporal"] += clock() - mark
+            mark = clock()
+            if custom and not fast:
                 measurements.update(dense_layers(model, opts))
-            found = cues.update(tracks, t, info["width"])
+            stages["dense_maps"] += clock() - mark
+            found = [] if fast else cues.update(tracks, t, info["width"])
             if found and len(events) < 500:
                 events.append([t, found])
+            mark = clock()
             obs = Observation(
                 video_id=request["video_id"],
                 session_id=request["job_id"],
@@ -117,23 +159,37 @@ def run(root, request, notify=send):
                 events=found,
             )
             sensors.observe(obs, sample, match)
+            report.add(obs)
             if i % 120 == 0:
                 pages.append([t, log.tell()])
             log.write((obs.model_dump_json() + "\n").encode())
+            stages["index_audit"] += clock() - mark
+            mark = clock()
             redactor.apply(image, privacy.infer(image) if privacy else raw)
+            stages["privacy"] += clock() - mark
+            mark = clock()
             preview.write(image, tick)
-            draw(image, obs)
+            draw(image, obs, opts)
             export.write(image, tick)
-            now = time.monotonic()
+            now = prior = clock()
+            stages["render_encode"] += prior - mark
             if now - last_report > 0.35 or not i:
                 if peak_mb() > 3000:
                     raise InvalidVideo("Worker memory budget exceeded.")
                 notify(
-                    frames=i + 1, video_time=t, variable_rate=vfr, model_version=version
+                    stage="Analyzing frames",
+                    frames=i + 1,
+                    video_time=t,
+                    variable_rate=vfr,
+                    model_version=version,
                 )
                 last_report = now
+    notify(stage="Finalizing exports")
+    mark = clock()
     preview.close()
     export.close()
+    stages["render_encode"] += clock() - mark
+    stages["primary_inference"] = inference
     if model:
         model.close()
     (root / "index.json").write_text(json.dumps(pages))
@@ -151,6 +207,8 @@ def run(root, request, notify=send):
     )
     stats = {
         **survey,
+        "stages_s": dict(stages),
+        "stage": "Complete",
         "frames": i + 1,
         "video_time": t,
         "variable_rate": vfr,
@@ -160,6 +218,7 @@ def run(root, request, notify=send):
         "peak_mb": peak_mb(),
         "pipeline_seconds": time.monotonic() - start,
     }
+    report.finish(stats, review.events)
     notify(**stats)
     return stats
 

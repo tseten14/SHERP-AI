@@ -45,6 +45,26 @@ Point = tuple[Pixel, Pixel]
 
 class Options(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    mode: Literal["fast", "balanced", "detail"] = "balanced"
+    export_labels: bool = True
+    export_boxes: bool = True
+    export_lanes: bool = True
+    export_surface: bool = True
+    export_trails: bool = False
+    groups: (
+        list[
+            Literal[
+                "vehicles",
+                "people",
+                "cycles",
+                "motorcycles",
+                "animals",
+                "lights",
+                "stop signs",
+            ]
+        ]
+        | None
+    ) = Field(default=None, max_length=7)
     provider: Literal["open-source", "geovision"] = "open-source"
     camera: Camera | None = None
     telemetry: Literal["csv", "gpx", "nmea"] | None = None
@@ -67,6 +87,12 @@ class Options(BaseModel):
     plates: bool = False
     location: bool = False
     retention: Literal[1, 6, 24] = 1
+
+    @model_validator(mode="after")
+    def compatible(self):
+        if self.provider == "geovision" and self.mode == "detail":
+            raise ValueError("Detail pass requires NanoDet")
+        return self
 
 
 class Detection(BaseModel):
@@ -200,3 +226,35 @@ class NanoDet:
 
     def close(self):
         self.net = None
+
+
+class DetailNanoDet(NanoDet):
+    """Add an enlarged center view. Reject edge-clipped candidates before joint NMS."""
+
+    version = NanoDet.version + " + center crop"
+
+    def infer(self, image):
+        detections = super().infer(image)
+        h, w = image.shape[:2]
+        x, y = w // 4, h // 4
+        if min(x, y) < 2:
+            return detections
+        for d in super().infer(image[y : h - y, x : w - x]):
+            l, t, r, b = d.box
+            if l > 1 and t > 1 and r < w - 2 * x - 1 and b < h - 2 * y - 1:
+                d.box = l + x, t + y, r + x, b + y
+                detections.append(d)
+        if not detections:
+            return []
+        groups = {label: i for i, label in enumerate(LABELS.values())}
+        keep = cv2.dnn.NMSBoxesBatched(
+            [[l, t, r - l, b - t] for l, t, r, b in (d.box for d in detections)],
+            [d.confidence for d in detections],
+            [
+                groups["car" if d.label in ("truck", "bus") else d.label]
+                for d in detections
+            ],
+            self.threshold,
+            0.45,
+        )
+        return [detections[j] for j in keep[:120]]

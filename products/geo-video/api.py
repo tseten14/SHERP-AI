@@ -26,6 +26,9 @@ BASE = Path(__file__).resolve().parent
 LIMIT = int(os.getenv("GEOVIDEO_MAX_BYTES", str(2 * 1024**3)))
 ACTIVE = {"queued", "processing"}
 OUTPUTS = {
+    "frames.csv": "text/csv",
+    "summary.json": "application/json",
+    "tracks.json": "application/json",
     "events.json": "application/json",
     "sites.geojson": "application/geo+json",
     "review.mp4": "video/mp4",
@@ -57,7 +60,8 @@ class Job:
             status.update(
                 elapsed=elapsed, fps=status.get("frames", 0) / max(0.001, elapsed)
             )
-        return {**status, "expires": self.expiry}
+        size = sum(p.stat().st_size for p in self.folder.iterdir() if p.is_file())
+        return {**status, "expires": self.expiry, "storage_bytes": size}
 
 
 jobs: dict[str, Job] = {}
@@ -83,7 +87,13 @@ async def reap():
 
 @asynccontextmanager
 async def lifespan(app):
-    with tempfile.TemporaryDirectory(prefix="sherpai-geovideo-") as directory:
+    parent = os.getenv("GEOVIDEO_DATA_DIR")
+    if parent:
+        Path(parent).expanduser().mkdir(mode=0o700, parents=True, exist_ok=True)
+        parent = Path(parent).expanduser().resolve()
+    with tempfile.TemporaryDirectory(
+        prefix="sherpai-geovideo-", dir=parent
+    ) as directory:
         app.state.root = Path(directory)
         app.state.queue = asyncio.Semaphore(1)
         app.state.probe = asyncio.Semaphore(1)
@@ -193,6 +203,7 @@ async def upload(request: Request, ext: str):
             raise HTTPException(400, "Incomplete upload.")
         async with app.state.probe:
             await worker(job, "inspect")
+        job.data["metadata"]["bytes"] = total
         job.data.update(status="ready")
         return {"key": key, **job.snapshot()}
     except (TimeoutError, ValueError) as e:
@@ -206,7 +217,7 @@ async def analyze(job, opts):
     try:
         async with app.state.queue:
             job.started = time.monotonic()
-            job.data.update(status="processing")
+            job.data.update(status="processing", stage="Loading models")
             await worker(job, "analyze")
             job.pages = json.loads((job.folder / "index.json").read_text())
             job.data.update(status="complete")
@@ -232,6 +243,7 @@ async def capabilities():
     except (OSError, ValueError):
         baseline = False
     return {
+        "max_bytes": LIMIT,
         "review": {
             "plate_blur_requires_opt_in": True,
             "ocr_in_worker": False,
@@ -242,11 +254,31 @@ async def capabilities():
         },
         "open-source": {
             "available": baseline,
+            "modes": ["fast", "balanced", "detail"],
+            "version": "NanoDet 2022nov",
+            "benchmark": "Kranj car AP50 61.7% • 15 labeled frames",
+            "unsupported": [
+                "signal state",
+                "speed limits",
+                "damage",
+                "semantic segmentation",
+                "relative depth",
+            ],
             "labels": list(LABELS.values()),
             "layers": ["objects", "paint", "appearance"],
         },
         "geovision": {
             "available": baseline and ready(),
+            "modes": ["fast", "balanced"],
+            "version": "GeoVision v1",
+            "benchmark": "Kranj car AP50 2.0% • 15 labeled frames",
+            "unsupported": [
+                "animals",
+                "signal state",
+                "speed limits",
+                "damage",
+                "detail",
+            ],
             "experimental": True,
             "labels": LocalVision.capabilities,
             "layers": ["objects", "paint", "semantic", "closeness", "conditions"],
@@ -269,6 +301,8 @@ async def sidecar(key: str, slot: str, request: Request):
     job = get(key)
     if job.data["status"] in ACTIVE:
         raise HTTPException(409)
+    if len(data) != int(size):
+        raise HTTPException(400, "Incomplete sidecar.")
     (job.folder / slot).write_bytes(data)
     return {"size": len(data)}
 
@@ -304,6 +338,55 @@ async def start(key: str, opts: Options):
         "video_time": 0,
     }
     job.task = asyncio.create_task(analyze(job, opts))
+    return job.snapshot()
+
+
+@app.post("/videos/{key}/compare")
+async def compare(key: str):
+    original = get(key)
+    if original.data["status"] != "complete":
+        raise HTTPException(409, "Complete the primary run first.")
+    options = Options.model_validate(original.data["options"])
+    if options.mode == "detail":
+        raise HTTPException(
+            422, "Use matching Balanced or Fast scan settings for comparison."
+        )
+    if len(jobs) >= 8 or shutil.disk_usage(app.state.root).free < 1024**3:
+        raise HTTPException(503, "Clear another result or free disk space.")
+    options.provider = "open-source" if options.provider == "geovision" else "geovision"
+    token = secrets.token_urlsafe(32)
+    other = Job(Path(tempfile.mkdtemp(dir=app.state.root)))
+    jobs[token] = other
+    try:
+        (other.folder / "source").hardlink_to(original.folder / "source")
+        for name in ("telemetry", "imu", "roads"):
+            if getattr(options, name):
+                shutil.copyfile(original.folder / name, other.folder / name)
+        other.data.update(
+            status="ready",
+            metadata=original.data["metadata"],
+            video_id=original.data["video_id"],
+        )
+        state = await start(token, options)
+        return {"key": token, **state}
+    except BaseException:
+        await remove(token)
+        raise
+
+
+@app.delete("/videos/{key}/results")
+async def clear_derived(key: str):
+    job = get(key)
+    if job.data["status"] in ACTIVE:
+        raise HTTPException(409)
+    job.clear_outputs()
+    for name in ("telemetry", "imu", "roads"):
+        (job.folder / name).unlink(missing_ok=True)
+    job.data = {
+        "video_id": job.data["video_id"],
+        "metadata": job.data["metadata"],
+        "status": "ready",
+    }
     return job.snapshot()
 
 

@@ -64,23 +64,34 @@ class Redactor:
                 blur(image, (x, y + int((b - y) * 0.48), r, b))
 
 
-def draw(image, obs):
+def draw(image, obs, options=None):
     thickness = max(2, image.shape[1] // 600)
-    if obs.surface_candidate:
+    if obs.surface_candidate and (not options or options.export_surface):
         layer = image.copy()
         cv2.fillPoly(layer, [np.array(obs.surface_candidate, np.int32)], (190, 188, 30))
         cv2.addWeighted(layer, 0.27, image, 0.73, 0, dst=image)
-    for line in obs.boundaries:
+    for line in obs.boundaries if not options or options.export_lanes else ():
         cv2.polylines(
             image, [np.array(line.points, np.int32)], False, (50, 210, 255), thickness
         )
-    if obs.estimated_center:
+    if obs.estimated_center and (not options or options.export_lanes):
         for point in obs.estimated_center:
             cv2.circle(image, point, thickness, (255, 255, 255), -1)
     for d in obs.detections:
         x, y, r, b = d.box
         label = f"{d.label} #{d.track} {d.confidence:.0%}"
-        cv2.rectangle(image, (x, y), (r, b), (255, 224, 72), thickness)
+        if options and options.export_trails and len(d.trajectory) > 1:
+            cv2.polylines(
+                image,
+                [np.array(d.trajectory, np.int32)],
+                False,
+                (60, 192, 250),
+                thickness,
+            )
+        if not options or options.export_boxes:
+            cv2.rectangle(image, (x, y), (r, b), (255, 224, 72), thickness)
+        if options and not options.export_labels:
+            continue
         at = (x, max(16, y - 5))
         for color, stroke in [
             ((0, 0, 0), thickness + 2),
