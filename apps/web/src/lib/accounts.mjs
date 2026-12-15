@@ -323,6 +323,7 @@ const apiBudgets = {
   "drive-runs": [12, 120],
   geodata: [16, 96],
   mapdiff: [12, 60],
+  chat: [8, 40],
 };
 
 export async function admitApiRequest(action, username, now = Date.now()) {

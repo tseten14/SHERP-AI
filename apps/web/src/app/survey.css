@@ -429,9 +429,17 @@ h2,
   .inventory-head svg { width: 17px; }
   .plate-controls button { min-width: 1.8rem; }
 }
-@media (max-width: 360px) {
+@media (max-width: 440px) {
+  .header-settings { width: 32px; justify-content: center; }
+  .header-settings span { display: none; }
   .header-actions { gap: .45rem; }
-  .header-settings svg { display: none; }
+}
+@media (max-width: 365px) {
+  .header-inner { column-gap: .35rem; }
+  .wordmark { font-size: 1rem; }
+  .wordmark .sherp-mark { margin-right: .2rem; width: 1.55rem; }
+  .header-actions { gap: .25rem; }
+  .header-actions .theme-toggle { width: 32px; }
 }
 .case-jumps { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; padding-block: .8rem; border-block: 1px solid var(--ui-line); margin-block: 1.5rem; }
 .case-jumps a { font-size: .92rem; font-weight: 560; display: inline-flex; align-items: center; min-height: 32px; }

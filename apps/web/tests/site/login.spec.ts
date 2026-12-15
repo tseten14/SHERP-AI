@@ -151,3 +151,14 @@ test("the account map moves and can be paused with the keyboard", async ({
   );
   expect(await frame()).toBe(still);
 });
+
+test("account help works before sign-in while the chat API stays private", async ({ page }) => {
+  for (const path of ["/login", "/signup"]) {
+    await page.goto(path);
+    await page.getByRole("button", { name: "Ask SherpAI" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("How do I get an account?")).toBeVisible();
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  }
+  expect((await page.request.post("/api/chat", { data: {} })).status()).toBe(401);
+});

@@ -108,6 +108,7 @@ test("mounted API responses cannot replace the host cookie", () => {
 test("companion child processes do not inherit host credentials", () => {
   const source = {
     PATH: "/usr/bin",
+    OPENAI_API_KEY: "test",
     SHERPAI_GATE_SECRET: "test",
     SHERPAI_GATE_PASSWORD: "test",
     SHERPAI_ACCOUNTS_DB: "test",

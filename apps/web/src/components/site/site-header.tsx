@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { StudioIcon } from "../studio-icon";
+import { SiteAssistant } from "./site-assistant";
 import { ThemeToggle } from "../theme-toggle";
 
 function Wordmark() {
@@ -22,14 +23,16 @@ export function SiteHeader() {
       <div className="wrap header-inner">
         <Wordmark />
         <div className="header-actions">
+          <SiteAssistant />
           {!login && (
             <>
               <Link prefetch={false}
                 href="/settings"
                 className="header-settings"
+                aria-label="Settings" title="Settings"
                 aria-current={path === "/settings" ? "page" : undefined}
               >
-                <StudioIcon name="settings" tone="blue" />Settings
+                <StudioIcon name="settings" tone="blue" /><span>Settings</span>
               </Link>
               <form action="/api/logout" method="post">
                 <button className="sign-out" type="submit">
