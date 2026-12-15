@@ -21,7 +21,7 @@ const mapCompanions = [
   },
   {
     id: "geo-video",
-    label: "GeoVideo",
+    label: "Geo-Video",
     url: undefined,
     local: "http://127.0.0.1:8186",
     launcher: "geo-video",

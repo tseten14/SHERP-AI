@@ -109,7 +109,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
           allow={
             app.geolocation
               ? "geolocation; clipboard-write"
-              : "clipboard-write"
+              : app.id === "geo-video" ? "fullscreen" : "clipboard-write"
           }
         />
       ) : (
