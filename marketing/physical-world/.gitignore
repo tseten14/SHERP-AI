@@ -1,0 +1,12 @@
+cache/
+.venv/
+__pycache__/
+.ruff_cache/
+exports/SHERP-AI-Master.mp4
+*.safetensors
+*.onnx
+*.pt
+*.ckpt
+*.sqlite*
+.DS_Store
+*-motion.json

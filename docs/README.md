@@ -2,6 +2,7 @@
 
 | I want to… | Start here |
 | --- | --- |
+| Watch the SHERP-AI launch film (2 min) | [Web MP4](../marketing/physical-world/exports/SHERP-AI-Web.mp4?raw=true) · [Short cuts, captions and production files](../marketing/physical-world/README.md) |
 | Watch the Driving Simulation film (2 min) | [Mobile MP4](videos/SherpAI-Motion-Mobile.mp4?raw=true) · [4K MP4 with captions](videos/SherpAI-Motion-4K.mp4?raw=true) |
 | Use a workspace | [User guide](USER_GUIDE.md) |
 | Run the project and make a first change | [Developer setup](DEVELOPER_GUIDE.md) · [Find a file by URL](CODEMAP.md) |

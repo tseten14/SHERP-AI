@@ -2,6 +2,8 @@
 
 SherpAI is a geospatial workspace for exploring Ann Arbor, comparing routes, simulating trips and reviewing map data. The same site hosts a property explorer and connects to six analysis apps for imagery, traffic, emissions and route experiments.
 
+**Intelligence for the physical world** · [Watch the two-minute launch film](marketing/physical-world/exports/SHERP-AI-Web.mp4?raw=true) · [Short cuts, captions and production files](marketing/physical-world/README.md)
+
 **Watch the two-minute Driving Simulation film** · [Mobile MP4](docs/videos/SherpAI-Motion-Mobile.mp4?raw=true) · [4K MP4 with captions](docs/videos/SherpAI-Motion-4K.mp4?raw=true)
 
 [User guide](docs/USER_GUIDE.md) · [Find code by URL](docs/CODEMAP.md) · [Developer setup](docs/DEVELOPER_GUIDE.md) · [All documentation](docs/README.md)
