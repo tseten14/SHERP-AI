@@ -1007,3 +1007,26 @@ test("price markers align with city coordinates and clusters expand without losi
   await page.getByRole("button", { name: "2D", exact: true }).click();
   (await pose()).forEach((value, i) => expect(value).toBeCloseTo(before[i], 5));
 });
+
+test("map fullscreen returns to the website fullscreen session", async ({
+  page,
+}) => {
+  await page.goto("/maps/real-estate", { waitUntil: "domcontentloaded" });
+  const map = page.locator(".re-map-wrap");
+  const toggle = map.locator("button.re-expand");
+  await expect(toggle).toBeVisible();
+  await page.evaluate(() => document.documentElement.requestFullscreen());
+  await toggle.click();
+  await expect
+    .poll(() => map.evaluate((el) => document.fullscreenElement === el))
+    .toBe(true);
+  await toggle.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.fullscreenElement === document.documentElement,
+      ),
+    )
+    .toBe(true);
+  await page.evaluate(() => document.exitFullscreen());
+});

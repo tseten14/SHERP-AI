@@ -1,4 +1,5 @@
 "use client";
+import { toggleSurfaceFullscreen } from "./fullscreen";
 import "maplibre-gl/dist/maplibre-gl.css";
 import dynamic from "next/dynamic";
 import { StudioIcon } from "@/components/studio-icon";
@@ -1046,14 +1047,11 @@ export default function RealEstate({ active }: { active: boolean }) {
             <button
               type="button"
               className="re-expand"
-              aria-label="Toggle full screen"
+              aria-label="Toggle map fullscreen"
               onClick={(e) => {
-                if (document.fullscreenElement) void document.exitFullscreen();
-                else
-                  void e.currentTarget
-                    .closest(".re-map-wrap")
-                    ?.requestFullscreen?.()
-                    .catch(() => setStatus("Full screen unavailable."));
+                void toggleSurfaceFullscreen(
+                  e.currentTarget.closest(".re-map-wrap"),
+                ).catch(() => setStatus("Full screen unavailable."));
               }}
             >
               ⛶
