@@ -3,6 +3,10 @@ import { prepareRenderMesh } from "../../src/features/realworld/mesh-upload";
 import { settleRoadWear } from "../../src/features/realworld/road-wear";
 import { roadLift } from "../../src/features/realworld/ground-mesh";
 import type { XY } from "../../src/features/realworld/geo";
+import { geometry, type Road } from "../../src/features/realworld/geometry";
+import { campus, frame } from "../../src/features/realworld/geo";
+import { pavedJunctions } from "../../src/features/realworld/street-junctions";
+import { StreetFootprint } from "../../src/features/realworld/street-footprint";
 
 const grid = { size: 20, steps: 1, heights: Float32Array.of(0, 4, 0, 4) };
 
@@ -73,4 +77,76 @@ test("shared edges, bridge decks and lower junction infill preserve lane detail"
   const meshes = [left, right, bridge, fill];
   settleRoadWear(meshes, grid);
   for (const mesh of meshes) expect([...mesh.uvs]).toEqual([0, 1, 1, 1, 2, 1]);
+});
+
+test("a turn keeps the wear coordinate centered between each pair of mitered edges", () => {
+  const project = frame(campus);
+  const result = geometry(
+    campus,
+    100,
+    [
+      {
+        type: "Feature",
+        properties: {
+          class: "ground",
+          subclass: "secondary",
+          drive: true,
+          tags: { lanes: "2", width: "8" },
+        },
+        geometry: {
+          type: "LineString",
+          coordinates: [project.toGeo(-36, 0), campus, project.toGeo(0, 30)],
+        },
+      },
+    ],
+    () => 0,
+  );
+  const edges = [];
+  for (const { positions: p, uvs } of result.meshes.filter(
+    (m) => m.kind === "road",
+  ))
+    for (let i = 0; i < p.length; i += 3)
+      if (p[i] < -10 && uvs[(2 * i) / 3 + 1]) {
+        expect(uvs[(2 * i) / 3]).toBeCloseTo(1 - p[i + 2] / 4, 4);
+        edges.push(p[i + 2]);
+      }
+  expect(edges.length).toBeGreaterThan(3);
+});
+
+test("curb returns remove only the two inside corners at a connected T", () => {
+  const roads: Road[] = [
+    {
+      drive: true,
+      width: 8,
+      points: [
+        [-20, 0],
+        [0, 0],
+        [20, 0],
+      ],
+    },
+    {
+      drive: true,
+      width: 8,
+      points: [
+        [0, 0],
+        [0, 20],
+      ],
+    },
+  ];
+  const original = structuredClone(roads);
+  const arcs: XY[][] = [];
+  const mask = new StreetFootprint(
+    roads,
+    pavedJunctions(roads, undefined, true, arcs),
+    [],
+  );
+  expect(arcs).toHaveLength(2);
+  for (const x of [-1, 1]) {
+    expect(mask.occupied(4.2 * x, 4.2)).toBe(true);
+    expect(mask.occupied(6 * x, 6)).toBe(false);
+    expect(mask.occupied(4.2 * x, -4.2)).toBe(false);
+  }
+  expect(roads).toEqual(original);
+  roads[1].bridge = true;
+  expect(pavedJunctions(roads, undefined, true, [])).toHaveLength(0);
 });

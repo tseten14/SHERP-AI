@@ -341,14 +341,15 @@ function ribbon(
       } else if (!dashed) strip(previous, cross);
       distance += length;
       if (lanes && builder.roadUV) {
-        // A draped vertex's cross-section coordinate controls the road wear texture.
-        const span2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
-        const sx = ((b[0] - a[0]) * width) / span2,
-          sz = ((b[1] - a[1]) * width) / span2;
+        // Project onto the segment normal. At a miter the end section is
+        // oblique, so projecting against it displaces tracks at the far end.
+        const sx = (z - from[1]) / (length || 1),
+          sz = (from[0] - x) / (length || 1);
         for (let j = start; j < builder.position.length; j += 3) {
           const across = clamp(
-            (builder.position[j] - a[0]) * sx +
-              (builder.position[j + 2] - a[1]) * sz,
+            width / 2 +
+              (builder.position[j] - x) * sx +
+              (builder.position[j + 2] - z) * sz,
             0,
             width,
           );
@@ -380,7 +381,10 @@ export function geometry(
   const entrances = new MappedEntrances(features, project.toLocal, radius);
   const inAnnArbor = annArbor(project.bounds(radius));
   // Keep the 2 km scene's 25 m terrain spacing across the larger window.
-  const steps = Math.min(radius === 5000 ? 400 : 160, Math.ceil((radius * 2) / 7));
+  const steps = Math.min(
+    radius === 5000 ? 400 : 160,
+    Math.ceil((radius * 2) / 7),
+  );
   const grid: SurfaceGrid = {
     size: radius,
     steps,
@@ -456,7 +460,7 @@ export function geometry(
         buildingsOnly,
       );
   const roadSurface = outside(drape(roadLift), true),
-    lanePaint = drape(0.097),
+    lanePaint = outside(drape(0.097), true),
     walkSurface = outside(drape(0.15)),
     plazaSurface = outside(drape(0.135));
   // Paint sits just above the asphalt. The previous 8.5 cm gap read as a floating stripe.
@@ -933,21 +937,25 @@ export function geometry(
             if (
               Math.hypot(endpoint[0] - last[0], endpoint[1] - last[1]) < 0.02
             ) {
-              for (const polygon of turnArrows(
-                retained,
-                tags,
-                width,
-                lanes,
-                oneway,
-              ))
-                flatPolygon(
-                  get("marking", polygon[0]),
-                  [polygon],
-                  (at) => surface(at) + 0.022,
-                  crossStripe,
-                  undefined,
-                  deck ? tri : lanePaint,
-                );
+              const arrows = () => {
+                for (const polygon of turnArrows(
+                  retained,
+                  tags,
+                  width,
+                  lanes,
+                  oneway,
+                ))
+                  flatPolygon(
+                    get("marking", polygon[0]),
+                    [polygon],
+                    (at) => surface(at) + 0.022,
+                    crossStripe,
+                    undefined,
+                    deck ? tri : lanePaint,
+                  );
+              };
+              if (deck) arrows();
+              else groundStrips.push(arrows);
             }
           }
           const count = counts[p.id ?? ""];
@@ -1537,7 +1545,8 @@ export function geometry(
     if (parkingDrawn) streetCounts.parking++;
   }
   const openings = new Map<Road, Map<number, number>>();
-  const junctions = pavedJunctions(roads, openings, true);
+  const returns: XY[][] = [];
+  const junctions = pavedJunctions(roads, openings, true, returns);
   const exclusion = new StreetFootprint(roads, junctions, foundations);
   for (const draw of groundStrips) draw();
   for (const [road, paint] of separators)
@@ -1635,7 +1644,26 @@ export function geometry(
           false,
           lanePaint,
         );
-  const junctionSurface = drape(0.056);
+  // Curve the vertical riser along the same boundary used to cut the walks.
+  // For the cap, extend away from the node into the remaining sidewalk.
+  for (const arc of returns) {
+    const back = offsetLine(arc, -0.28);
+    const at = ([x, z]: XY, h: number): Point => [x, yAt(x, z) + h, z];
+    const batch = concrete(arc[0]);
+    for (let i = 1; i < arc.length; i++) {
+      const a = at(arc[i - 1], 0.15),
+        b = at(arc[i], 0.15);
+      const c = at(back[i - 1], 0.15),
+        d = at(back[i], 0.15);
+      const lowA = at(arc[i - 1], 0.056),
+        lowB = at(arc[i], 0.056);
+      curbFace(batch, a, b, lowA, sidewalk);
+      curbFace(batch, b, lowB, lowA, sidewalk);
+      walkSurface(batch, a, c, b, sidewalk);
+      walkSurface(batch, b, c, d, sidewalk);
+    }
+  }
+  const junctionSurface = outside(drape(0.056), true);
   for (const ring of junctions)
     flatPolygon(
       get("road", ring[0]),
@@ -1709,7 +1737,8 @@ export function geometry(
       lidarHeights,
       estimatedHeights,
       renderedEntrances,
-      pavedJunctions: junctions.length,
+      pavedJunctions:
+        junctions.length - returns.reduce((n, arc) => n + arc.length - 1, 0),
     },
   };
 }
