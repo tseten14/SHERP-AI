@@ -1,0 +1,137 @@
+{
+  "version": "GeoVision v1 experimental",
+  "data": "roadlab-1",
+  "selected": "specialists",
+  "variants": [
+    {
+      "run": "shared",
+      "config": {
+        "run": "shared",
+        "dataset": null,
+        "device": "mps",
+        "weights": [
+          1.0,
+          1.5,
+          2.0,
+          2.0,
+          1.0
+        ],
+        "optimizer": "adamw",
+        "lr": 0.003,
+        "seed": 487,
+        "batch": 24,
+        "epochs": 24,
+        "accumulate": 1,
+        "patience": 6,
+        "amp": false,
+        "separate": false,
+        "torch": "2.15.0",
+        "generator": "roadlab-1",
+        "parameters": 107475,
+        "data": {
+          "train": "670f05102a7d8d94cbe43d2f30e4f4c31f70a54f7e5bcad325174a416b949538",
+          "validation": "aea3e4cec48a4ef3c2ff6ea68c2141cb8db43c55807304554e6c1908908c6a7f"
+        }
+      },
+      "best": {
+        "epoch": 13,
+        "lr": 0.0015750000000000002,
+        "train": [
+          0.06770370900630951,
+          0.048783816397190094,
+          0.012494498863816261,
+          0.021422704681754112,
+          0.15396250784397125
+        ],
+        "validation": [
+          1.4349586963653564,
+          0.13034377992153168,
+          0.01784886233508587,
+          0.02303542010486126,
+          0.1979006677865982
+        ],
+        "score": 1.910143494606018,
+        "seconds": 1.5158317920286208
+      },
+      "epochs": 19,
+      "seconds": 55.63246812403668,
+      "timings": {
+        "pytorch_cpu_ms": 3.3431,
+        "onnx_ms": 1.2952,
+        "mps_ms": 1.951,
+        "mps_max_delta": 7.62939453125e-06
+      },
+      "onnx_max_delta": 1.430511474609375e-05,
+      "checkpoint_sha256": "c3554f3b8a00565520dd03f8011d0184e8487629b43ebc2b61cc49e70e26e9f2",
+      "checkpoint_bytes": 439012,
+      "onnx_sha256": "edcba25529b99da1d14048ca4f09dcd27ee63c6a81af1ed83eaac59648bcba0e",
+      "onnx_bytes": 438922,
+      "process_peak_mib": 365.421875
+    },
+    {
+      "run": "specialists",
+      "config": {
+        "run": "specialists",
+        "dataset": null,
+        "device": "mps",
+        "weights": [
+          1.0,
+          1.5,
+          2.0,
+          2.0,
+          1.0
+        ],
+        "optimizer": "adamw",
+        "lr": 0.003,
+        "seed": 487,
+        "batch": 24,
+        "epochs": 24,
+        "accumulate": 1,
+        "patience": 6,
+        "amp": false,
+        "separate": true,
+        "torch": "2.15.0",
+        "generator": "roadlab-1",
+        "parameters": 165087,
+        "data": {
+          "train": "670f05102a7d8d94cbe43d2f30e4f4c31f70a54f7e5bcad325174a416b949538",
+          "validation": "aea3e4cec48a4ef3c2ff6ea68c2141cb8db43c55807304554e6c1908908c6a7f"
+        }
+      },
+      "best": {
+        "epoch": 17,
+        "lr": 0.0008625000000000004,
+        "train": [
+          0.026432622224092484,
+          0.032655101269483566,
+          0.0075589558109641075,
+          0.014715958386659622,
+          0.017261836677789688
+        ],
+        "validation": [
+          1.4566749334335327,
+          0.11166401207447052,
+          0.01222167257219553,
+          0.017159609124064445,
+          0.03498575836420059
+        ],
+        "score": 1.7179193496704102,
+        "seconds": 1.7922345830593258
+      },
+      "epochs": 23,
+      "seconds": 46.43615924811456,
+      "timings": {
+        "pytorch_cpu_ms": 3.6946,
+        "onnx_ms": 1.5007,
+        "mps_ms": 4.2305,
+        "mps_max_delta": 1.239776611328125e-05
+      },
+      "onnx_max_delta": 1.9073486328125e-05,
+      "checkpoint_sha256": "267c16c98553326f522eb5eda96e148d59f800f9a3652ec01d564c8e4daabe01",
+      "checkpoint_bytes": 675364,
+      "onnx_sha256": "fbd690ffc22a4cb8e1f7ea0492960abf00c00a154682c1ee91a2bc3022d0fd7a",
+      "onnx_bytes": 673918,
+      "process_peak_mib": 365.421875
+    }
+  ]
+}

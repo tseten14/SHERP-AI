@@ -1,0 +1,258 @@
+{
+  "validation": {
+    "shared": {
+      "frames": 120,
+      "fps": 137.14095676024186,
+      "inference_ms": 2.104405633872375,
+      "peak_mib": 148.17,
+      "mAP50": 0.628755246531912,
+      "mAP50_95": 0.3970465161022238,
+      "classes": {
+        "bicycle": {
+          "truth": 15,
+          "AP50": 0.13861386138613863,
+          "precision": 1.0,
+          "recall": 0.13333333333333333
+        },
+        "car": {
+          "truth": 95,
+          "AP50": 0.9380982155072758,
+          "precision": 0.9270833333333334,
+          "recall": 0.9368421052631579
+        },
+        "person": {
+          "truth": 30,
+          "AP50": 0.5120302670661155,
+          "precision": 0.5384615384615384,
+          "recall": 0.4666666666666667
+        },
+        "stop sign": {
+          "truth": 35,
+          "AP50": 0.9846609660966096,
+          "precision": 0.9459459459459459,
+          "recall": 1.0
+        },
+        "truck": {
+          "truth": 30,
+          "AP50": 0.41834288692027094,
+          "precision": 1.0,
+          "recall": 0.43333333333333335
+        },
+        "motorcycle": {
+          "truth": 15,
+          "AP50": 0.5234442901303705,
+          "precision": 0.43478260869565216,
+          "recall": 0.6666666666666666
+        },
+        "traffic light": {
+          "truth": 30,
+          "AP50": 0.6633663366336634,
+          "precision": 0.8,
+          "recall": 0.6666666666666666
+        },
+        "bus": {
+          "truth": 20,
+          "AP50": 0.8514851485148515,
+          "precision": 1.0,
+          "recall": 0.75
+        }
+      },
+      "recall_small": 0.6702127659574468,
+      "id_switches": 0,
+      "IDF1": 0.7810650887573964,
+      "surface_iou": 0.8966817111016695,
+      "lane_iou": 0.40850845506015954,
+      "pixel_accuracy": 0.9723338293650794,
+      "boundary_iou": 0.27763204149062504,
+      "iou": {
+        "background": 0.9842969769003388,
+        "road": 0.9448936371400225,
+        "vehicle": 0.7762170973041119,
+        "person": 0.27806451612903227,
+        "vegetation": 0.9438539874912549,
+        "crosswalk": 0.7054883574327253
+      },
+      "weather_bit_accuracy": 0.915625,
+      "relative_mae": 0.022526400163769722,
+      "miou": 0.7721357620662476
+    },
+    "specialists": {
+      "frames": 120,
+      "fps": 187.35044899212318,
+      "inference_ms": 1.564601708863241,
+      "peak_mib": 148.17,
+      "mAP50": 0.616277076306623,
+      "mAP50_95": 0.3807063331935002,
+      "classes": {
+        "bicycle": {
+          "truth": 15,
+          "AP50": 0.5544554455445546,
+          "precision": 0.6666666666666666,
+          "recall": 0.5333333333333333
+        },
+        "car": {
+          "truth": 95,
+          "AP50": 0.9493986315962742,
+          "precision": 0.883495145631068,
+          "recall": 0.9578947368421052
+        },
+        "person": {
+          "truth": 30,
+          "AP50": 0.4735985069095145,
+          "precision": 0.5882352941176471,
+          "recall": 0.6666666666666666
+        },
+        "stop sign": {
+          "truth": 35,
+          "AP50": 0.8514851485148515,
+          "precision": 1.0,
+          "recall": 0.8571428571428571
+        },
+        "truck": {
+          "truth": 30,
+          "AP50": 0.5022689768976898,
+          "precision": 0.9166666666666666,
+          "recall": 0.36666666666666664
+        },
+        "motorcycle": {
+          "truth": 15,
+          "AP50": 0.034653465346534656,
+          "precision": 0.2,
+          "recall": 0.06666666666666667
+        },
+        "traffic light": {
+          "truth": 30,
+          "AP50": 0.6633663366336634,
+          "precision": 1.0,
+          "recall": 0.6666666666666666
+        },
+        "bus": {
+          "truth": 20,
+          "AP50": 0.900990099009901,
+          "precision": 1.0,
+          "recall": 0.7
+        }
+      },
+      "recall_small": 0.648936170212766,
+      "id_switches": 0,
+      "IDF1": 0.78,
+      "surface_iou": 0.8994075197406166,
+      "lane_iou": 0.39475674893577184,
+      "pixel_accuracy": 0.9748174758184524,
+      "boundary_iou": 0.3014176980180805,
+      "iou": {
+        "background": 0.9870454921310673,
+        "road": 0.9475773480995154,
+        "vehicle": 0.798414569803873,
+        "person": 0.21511454924129722,
+        "vegetation": 0.9504218923361819,
+        "crosswalk": 0.7013399693721286
+      },
+      "weather_bit_accuracy": 0.9895833333333334,
+      "relative_mae": 0.016863932833075523,
+      "miou": 0.7666523034973438
+    }
+  },
+  "test_raw_recall_at_035": {
+    "nano": {
+      "all": {
+        "truth": 255,
+        "recall": 0.11764705882352941
+      },
+      "night": {
+        "truth": 40,
+        "recall": 0.0
+      },
+      "overcast": {
+        "truth": 57,
+        "recall": 0.05263157894736842
+      },
+      "rain": {
+        "truth": 60,
+        "recall": 0.23333333333333334
+      },
+      "low visibility": {
+        "truth": 97,
+        "recall": 0.14432989690721648
+      },
+      "day": {
+        "truth": 215,
+        "recall": 0.13953488372093023
+      },
+      "snow": {
+        "truth": 12,
+        "recall": 0.0
+      },
+      "glare": {
+        "truth": 12,
+        "recall": 0.0
+      },
+      "fog": {
+        "truth": 45,
+        "recall": 0.0
+      },
+      "four_or_more": {
+        "truth": 52,
+        "recall": 0.15384615384615385
+      },
+      "small_stop_sign": {
+        "truth": 15,
+        "recall": 0.3333333333333333
+      },
+      "short_person": {
+        "truth": 10,
+        "recall": 0.1
+      }
+    },
+    "geovision": {
+      "all": {
+        "truth": 255,
+        "recall": 0.6196078431372549
+      },
+      "night": {
+        "truth": 40,
+        "recall": 0.15
+      },
+      "overcast": {
+        "truth": 57,
+        "recall": 0.7543859649122807
+      },
+      "rain": {
+        "truth": 60,
+        "recall": 0.6333333333333333
+      },
+      "low visibility": {
+        "truth": 97,
+        "recall": 0.5979381443298969
+      },
+      "day": {
+        "truth": 215,
+        "recall": 0.7069767441860465
+      },
+      "snow": {
+        "truth": 12,
+        "recall": 0.8333333333333334
+      },
+      "glare": {
+        "truth": 12,
+        "recall": 0.8333333333333334
+      },
+      "fog": {
+        "truth": 45,
+        "recall": 0.6222222222222222
+      },
+      "four_or_more": {
+        "truth": 52,
+        "recall": 0.75
+      },
+      "small_stop_sign": {
+        "truth": 15,
+        "recall": 1.0
+      },
+      "short_person": {
+        "truth": 10,
+        "recall": 0.5
+      }
+    }
+  }
+}

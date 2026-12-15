@@ -1,0 +1,10 @@
+{"name":"urban","frames":12,"workerPeakMiB":242.45,"heapAfterDeleteMiB":1.65}
+{"name":"dense","frames":12,"workerPeakMiB":240.25,"heapAfterDeleteMiB":1.52}
+{"name":"pedestrian","frames":12,"workerPeakMiB":238.19,"heapAfterDeleteMiB":1.52}
+{"name":"cyclist","frames":12,"workerPeakMiB":237.81,"heapAfterDeleteMiB":1.52}
+{"name":"night","frames":12,"workerPeakMiB":238.67,"heapAfterDeleteMiB":1.52}
+{"name":"rain","frames":12,"workerPeakMiB":236.42,"heapAfterDeleteMiB":1.52}
+{"name":"occlusion","frames":12,"workerPeakMiB":241.41,"heapAfterDeleteMiB":1.53}
+{"name":"intersection","frames":12,"workerPeakMiB":241.95,"heapAfterDeleteMiB":1.52}
+{"name":"curve","frames":12,"workerPeakMiB":234.02,"heapAfterDeleteMiB":1.52}
+{"name":"highway","frames":30,"workerPeakMiB":329.44,"heapAfterDeleteMiB":1.52}

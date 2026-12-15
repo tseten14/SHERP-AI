@@ -14,6 +14,7 @@ const icons = {
   layers: "M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",
   compare: "M9 5H3v14h6m6 0h6V5h-6M12 2v20M6 9h3m-3 4h3m6-4h3m-3 7h3",
   footprints: "M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 8l10-1v6h-4v4H7z",
+  video: "M3 5h12v14H3z M15 10l6-4v12l-6-4z M6 8h3",
   satellite:
     "M9 8l7 7-4 4-7-7zM6 11L2 7l5-5 4 4-3 3m7 6 3-3 4 4-5 5-4-4M15 3a6 6 0 0 1 6 6M15 7a2 2 0 0 1 2 2",
   thermal: "M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0ZM12 8v10m6-12h2m-2 4h2",
@@ -41,6 +42,7 @@ const destinations: Record<string, [Icon, Tone]> = {
   "/tools/mapdiff-ai": ["compare", "violet"],
   "/tools/a2-footprints": ["footprints", "blue"],
   "/tools/cv-scan-satellite": ["satellite", "violet"],
+  "/tools/geo-video": ["video", "mint"],
   "/tools/thermalpredict-ai": ["thermal", "amber"],
   "/tools/traffic-geoai": ["traffic", "blue"],
   "/tools/ndc-data-explorer": ["climate", "mint"],

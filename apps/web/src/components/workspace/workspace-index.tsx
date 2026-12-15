@@ -18,6 +18,7 @@ const terms: Record<string, string> = {
   "/maps/real-estate": "property parcels",
   "/tools/geodata-engine": "geodata engine import datasets etl csv pipeline geojson pyspark validate clean duplicates coordinates publish versioned map observation",
   "/tools/mapdiff-ai": "compare changes review proposals machine learning training fine-tuning model notebook",
+  "/tools/geo-video": "dashcam video lanes tracking objects segmentation",
   "/tools/thermalpredict-ai": "heat temperature",
   "/tools/cv-scan-satellite": "imagery detections",
   "/tools/traffic-geoai": "road prediction",
