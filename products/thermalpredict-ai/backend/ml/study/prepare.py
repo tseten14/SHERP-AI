@@ -90,6 +90,11 @@ def pack(images):
     }
 
 
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
 def prepare_shard(root, i, source):
     dest = root / CACHE
     dest.mkdir(exist_ok=True)
@@ -97,7 +102,11 @@ def prepare_shard(root, i, source):
     data = dest / f"{i}.npy"
     if meta.exists() and data.exists():
         result = json.loads(meta.read_text())
-        if result["source"] == source and data.stat().st_size == result["bytes"]:
+        if (
+            result["source"] == source
+            and data.stat().st_size == result["bytes"]
+            and result.get("processed_sha256") == digest(data)
+        ):
             return result
     file = root / f"{i}.parquet"
     with file.open("rb") as f:
@@ -134,10 +143,12 @@ def prepare_shard(root, i, source):
     result = {
         "source": source,
         "bytes": data.stat().st_size,
+        "processed_sha256": digest(data),
         "rows": rows,
         "rejected": rejected,
     }
-    meta.write_text(json.dumps(result))
+    tmp.write_text(json.dumps(result))
+    tmp.replace(meta)
     return result
 
 

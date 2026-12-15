@@ -972,8 +972,13 @@ def _predict_spatial(model: _LoadedModel, image: Image.Image, reference: str | N
         return Image.fromarray((tensor[0, 0] * 255).round().byte().cpu().numpy())
 
     pred = restore(prediction)
-    psnr, ssim, lpips = _maybe_metrics(pred, reference, model.device)
     intensity = grayscale(pred)
+    # Score exactly the bytes served to the inspector and /api/evaluate.
+    metrics = (None, None, None)
+    if reference:
+        delivered = _tensor_from_grayscale_pil(intensity, (h, w), model.device)
+        metrics = _maybe_metrics(delivered, reference, model.device)
+    psnr, ssim, lpips = metrics
     radius = grayscale(restore(scale * network.scale))
     # Use a palette lookup to avoid materializing a full float64 RGBA raster.
     palette = matplotlib.colormaps[cmap](np.arange(256), bytes=True)[:, :3]

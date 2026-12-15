@@ -13,7 +13,7 @@ import torch.nn.functional as F
 
 from spatial import FORMAT, SpatialNet, image_stats
 
-from .prepare import CACHE
+from .prepare import CACHE, digest
 
 SEED = 2415
 TRIALS = {
@@ -180,6 +180,14 @@ def calibrate(root, train, cal, device, checkpoint):
     checkpoint["format"] = FORMAT
 
 
+def completed_trial(results, trial, path):
+    return (
+        trial in results["scores"]
+        and path.is_file()
+        and results.get("checkpoints", {}).get(trial) == digest(path)
+    )
+
+
 def run(root, device, resume=False):
     manifest = (root / CACHE / "manifest.json").read_bytes()
     rows = json.loads(manifest)["rows"]
@@ -201,8 +209,10 @@ def run(root, device, resume=False):
             raise ValueError("Data or configuration changed. Start a new run.")
         results = previous
     results["trials"] = TRIALS_CONFIG
+    results.setdefault("checkpoints", {})
     for trial in TRIALS:
-        if trial in results["scores"] and (out / f"{trial}.pt").is_file():
+        path = out / f"{trial}.pt"
+        if completed_trial(results, trial, path):
             continue
         results["scores"][trial] = fit(
             root,
@@ -214,6 +224,7 @@ def run(root, device, resume=False):
             epochs=TRIALS_CONFIG["epochs"],
             patience=TRIALS_CONFIG["patience"],
         )
+        results["checkpoints"][trial] = digest(path)
         tmp = history.with_suffix(".tmp")
         tmp.write_text(json.dumps(results, indent=2))
         tmp.replace(history)

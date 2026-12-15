@@ -8,8 +8,8 @@ import numpy as np
 
 from .adapt import partition
 from .evaluate import Scores
-from .prepare import CACHE, unique
-from .train import patches, split
+from .prepare import CACHE, digest, unique
+from .train import completed_trial, patches, split
 
 
 class Study(unittest.TestCase):
@@ -35,6 +35,18 @@ class Study(unittest.TestCase):
             (300, "train"),
         ]:
             self.assertEqual(partition({"lon": -83.7435 - offset / 82000}), expected)
+
+    def test_resume_requires_matching_artifact(self):
+        with TemporaryDirectory() as tmp:
+            checkpoint = Path(tmp) / "rgb.pt"
+            checkpoint.write_bytes(b"abc")
+            history = {
+                "scores": {"rgb": [42]},
+                "checkpoints": {"rgb": digest(checkpoint)},
+            }
+            self.assertTrue(completed_trial(history, "rgb", checkpoint))
+            checkpoint.write_bytes(b"xyz")
+            self.assertFalse(completed_trial(history, "rgb", checkpoint))
 
     def test_duplicates(self):
         rows = [

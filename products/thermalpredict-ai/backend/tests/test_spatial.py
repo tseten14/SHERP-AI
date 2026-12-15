@@ -82,3 +82,8 @@ class SpatialAPI(unittest.TestCase):
                 plain["interval_radius_png"], scored["interval_radius_png"]
             )
             self.assertIsNotNone(scored["psnr"])
+            standalone = inference.evaluate_images(
+                scored["intensity_png"], encode(image)
+            )
+            self.assertEqual(scored["psnr"], standalone["psnr"])
+            self.assertEqual(scored["ssim"], standalone["ssim"])
