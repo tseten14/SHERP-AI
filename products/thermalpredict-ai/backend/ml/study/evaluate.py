@@ -79,9 +79,11 @@ class Scores:
         self.intervals = np.zeros(2)
         self.ood = 0
 
-    def add(self, y, p, label, radius=None, flag=False):
+    def add(self, y, p, label, radius=None, flag=False, strata=()):
         stats = errors(y, p)
         self.sums += stats
+        for category in strata:
+            self.groups.setdefault(category, np.zeros(6))[:] += stats
         self.frames.append(float(np.sqrt(stats[-1] / stats[0])))
         truth, pred = hot(y), hot(p)
         self.peaks += [(truth & pred).sum(), truth.sum(), pred.sum()]
@@ -172,6 +174,10 @@ def evaluate(root, rows, name, baseline, heads, model):
             values = {k: to_byte(v) for k, v in output.items()}
             for j, image in enumerate(images):
                 jobs = []
+                row = rows[i + j]
+                strata = [] if isinstance(row, Path) else [row["altitude"]]
+                if not isinstance(row, Path) and row.get("buffered"):
+                    strata.append("buffered")
                 for key, v in values.items():
                     label = image[:, :, 4] if key in {"original", "spatial"} else None
                     jobs.append(
@@ -182,6 +188,7 @@ def evaluate(root, rows, name, baseline, heads, model):
                             label,
                             radii[j] if key == "spatial" else None,
                             flagged[j],
+                            strata,
                         )
                     )
                 for job in jobs:
@@ -204,7 +211,14 @@ def evaluate(root, rows, name, baseline, heads, model):
 
 def run(root, device, local):
     manifest = (root / CACHE / "manifest.json").read_bytes()
-    train, val, _, test = split(json.loads(manifest)["rows"])
+    rows = json.loads(manifest)["rows"]
+    train, val, _, test = split(rows)
+    # Sensitivity check against possible footprint overlap with development.
+    # Local equirectangular approximation near 48.75 degrees north.
+    dev = np.array([[r["lat"], r["lon"]] for r in rows if r["scene"] == "scene_04"])
+    for r in test:
+        delta = (dev - [r["lat"], r["lon"]]) * [111000, 73000]
+        r["buffered"] = np.linalg.norm(delta, axis=1).min() > 150
     path = root / "runs/segfly.spatial.pt"
     if (
         torch.load(path, map_location="cpu", weights_only=True)["manifest"]
