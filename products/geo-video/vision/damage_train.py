@@ -79,9 +79,11 @@ def read(countries, seen):
             seen.add(key)
             rows.append((x.transpose(2, 0, 1), labels))
             counts += n
-        info[country] = dict(
-            boxes=counts.tolist(), invalid=invalid, duplicates=duplicates
-        )
+        info[country] = {
+            "boxes": counts.tolist(),
+            "invalid": invalid,
+            "duplicates": duplicates,
+        }
     print(info, flush=True)
     return [torch.from_numpy(np.stack(values)) for values in zip(*rows)], info
 
@@ -91,19 +93,19 @@ def score(truth, probs, thresholds=None):
     for k, code in enumerate(CODES):
         y = truth[:, k] > 0
 
-        def metric(t):
+        def metric(t, k=k, y=y):
             positive = probs[:, k] >= t
             tp = int((positive & y).sum())
-            return dict(
-                threshold=float(t),
-                iou=tp / max(1, int((positive | y).sum())),
-                recall=tp / max(1, int(y.sum())),
-                precision=tp / int(positive.sum()) if positive.any() else None,
-                false_positive_frames=int(
+            return {
+                "threshold": float(t),
+                "iou": tp / max(1, int((positive | y).sum())),
+                "recall": tp / max(1, int(y.sum())),
+                "precision": tp / int(positive.sum()) if positive.any() else None,
+                "false_positive_frames": int(
                     (positive.any((1, 2)) & ~y.any((1, 2))).sum()
                 ),
-                negative_frames=int((~y.any((1, 2))).sum()),
-            )
+                "negative_frames": int((~y.any((1, 2))).sum()),
+            }
 
         stats[code] = (
             metric(thresholds[code]["threshold"])
@@ -172,7 +174,9 @@ def train(device, epochs):
             ).numpy()
         valid = score(vy.numpy(), preds)
         mean = float(np.mean([m["iou"] for m in valid.values()]))
-        history.append(dict(epoch=ep + 1, train=total / len(y), validation_miou=mean))
+        history.append(
+            {"epoch": ep + 1, "train": total / len(y), "validation_miou": mean}
+        )
         print(history[-1], flush=True)
         if mean > best:
             best, selected, thresholds = mean, ep + 1, valid
@@ -222,23 +226,23 @@ def train(device, epochs):
         info.update(meta)
         results[country] = score(iy.numpy(), predict(ix).sigmoid().numpy(), thresholds)
     digest = lambda file: hashlib.sha256(file.read_bytes()).hexdigest()
-    report = dict(
-        data_sha256=digest(INDEX),
-        device=device,
-        seed=32,
-        torch=str(torch.__version__),
-        train_seconds=elapsed,
-        examples=len(y),
-        splits=info,
-        curve=history,
-        selected_epoch=selected,
-        validation=thresholds,
-        test=results,
-        onnx_max_delta=error,
-        onnx_sha256=digest(graph),
-        checkpoint_sha256=digest(weights),
-        parameters=sum(p.numel() for p in model.parameters()),
-    )
+    report = {
+        "data_sha256": digest(INDEX),
+        "device": device,
+        "seed": 32,
+        "torch": str(torch.__version__),
+        "train_seconds": elapsed,
+        "examples": len(y),
+        "splits": info,
+        "curve": history,
+        "selected_epoch": selected,
+        "validation": thresholds,
+        "test": results,
+        "onnx_max_delta": error,
+        "onnx_sha256": digest(graph),
+        "checkpoint_sha256": digest(weights),
+        "parameters": sum(p.numel() for p in model.parameters()),
+    }
     (ROOT / "release.json").write_text(json.dumps(report, indent=2, allow_nan=False))
 
 

@@ -24,11 +24,11 @@ def clock(anchors):
     ppm = (rate - 1) * 1e6
     if abs(ppm) > 5000 or abs(offset) > 86400:
         raise ValueError("Alignment outside supported range")
-    return dict(
-        offset_s=round(float(offset), 6),
-        drift_ppm=round(float(ppm), 3),
-        residual_max_s=float(abs(y - x * rate - offset).max()),
-    )
+    return {
+        "offset_s": round(float(offset), 6),
+        "drift_ppm": round(float(ppm), 3),
+        "residual_max_s": float(abs(y - x * rate - offset).max()),
+    }
 
 
 def camera(width, height, hfov_deg, horizon_row, mount_m):

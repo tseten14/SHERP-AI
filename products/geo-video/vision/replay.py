@@ -14,6 +14,7 @@ import numpy as np
 from media import CLOCK, Encoder, inspect
 from models import Detection, Options
 from worker import run
+
 from .evaluate import pairs
 from .kranj import FILE, LABELS, verify
 
@@ -95,12 +96,12 @@ def main():
         root = Path(tmp)
         source = root / "source"
         clip(source)
-        request = dict(
-            video_id="kranj",
-            job_id="replay",
-            options=Options(provider=provider, plates=True).model_dump(),
-            metadata=inspect(source),
-        )
+        request = {
+            "video_id": "kranj",
+            "job_id": "replay",
+            "options": Options(provider=provider).model_dump(),
+            "metadata": inspect(source),
+        }
         start = time.perf_counter()
         stats = run(root, request, lambda **kw: None)
         elapsed = time.perf_counter() - start

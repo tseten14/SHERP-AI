@@ -1,0 +1,44 @@
+[
+  {
+    "sites": 1,
+    "gps_rejected": 0,
+    "frames": 157,
+    "video_time": 5.2,
+    "variable_rate": true,
+    "model_version": "NanoDet 2022nov / OpenCV Zoo",
+    "inference_fps": 54.845432353397236,
+    "peak_mb": 249.52,
+    "pipeline_seconds": 9.1646886250237,
+    "worker_s": 9.241733959061094,
+    "worker_fps": 16.988154029912184,
+    "forecast": {
+      "horizon_s": 0.4,
+      "eligible": 21,
+      "matched_predictions": 5,
+      "ADE_px": 41.14948784388753,
+      "FDE_px": 59.44553622093868
+    },
+    "source_sha256": "bea472a27603943be4f7c0880b01b1f3ed870f0c9ddd0af3ac3ea0bea9093833"
+  },
+  {
+    "sites": 3,
+    "gps_rejected": 0,
+    "frames": 157,
+    "video_time": 5.2,
+    "variable_rate": true,
+    "model_version": "SherpAI GeoVision v1 experimental fbd690ffc22a",
+    "inference_fps": 417.0177846271385,
+    "peak_mb": 243.12,
+    "pipeline_seconds": 6.482516958960332,
+    "worker_s": 6.624937042011879,
+    "worker_fps": 23.698338415050326,
+    "forecast": {
+      "horizon_s": 0.4,
+      "eligible": 21,
+      "matched_predictions": 0,
+      "ADE_px": null,
+      "FDE_px": null
+    },
+    "source_sha256": "bea472a27603943be4f7c0880b01b1f3ed870f0c9ddd0af3ac3ea0bea9093833"
+  }
+]

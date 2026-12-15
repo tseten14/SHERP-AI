@@ -1,8 +1,8 @@
 """Repeat surveys of observation sites, never asserted object locations."""
 
 import json
-from pathlib import Path
 from datetime import UTC, datetime
+from pathlib import Path
 
 import numpy as np
 

@@ -86,8 +86,8 @@ def test_camera_only():
 
 
 def test_alignment_utilities_and_survey_clock():
-    from calibrate import clock, camera
-    from audit import site, combine
+    from audit import combine, site
+    from calibrate import camera, clock
 
     fit = clock([(0, 1), (100, 101.02), (200, 201.04)])
     assert fit["offset_s"] == 1 and fit["drift_ppm"] == 200
@@ -99,7 +99,7 @@ def test_alignment_utilities_and_survey_clock():
     def dated(t):
         return site(
             "paint",
-            dict(lat=42, lon=-83, source="gpx", source_time=t, accuracy_m=5),
+            {"lat": 42, "lon": -83, "source": "gpx", "source_time": t, "accuracy_m": 5},
             None,
             "test",
             0,

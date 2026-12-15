@@ -76,15 +76,17 @@ def test_geometry_needs_baseline_and_parallax():
 def test_forecast_evaluation_is_conditional():
     from vision.replay import START, displacements
 
-    obs = dict(
-        label="car",
-        confidence=0.9,
-        box=[293, 200, 310, 215],
-        forecast=dict(
-            fit_center_px=[302, 207.5], center_px=[302, 207.5], horizon_s=0.5
-        ),
-    )
-    row = dict(frame_index=330 - START, detections=[obs])
+    obs = {
+        "label": "car",
+        "confidence": 0.9,
+        "box": [293, 200, 310, 215],
+        "forecast": {
+            "fit_center_px": [302, 207.5],
+            "center_px": [302, 207.5],
+            "horizon_s": 0.5,
+        },
+    }
+    row = {"frame_index": 330 - START, "detections": [obs]}
     report = displacements([row])
     assert report["eligible"] == 2 and report["matched_predictions"] == 1
     assert report["ADE_px"] < 1
