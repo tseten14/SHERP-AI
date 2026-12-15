@@ -1,5 +1,9 @@
+import trim from "./sedan-rear-v1.json";
 import {
   Box3,
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
   Euler,
   Quaternion,
   MeshBasicMaterial,
@@ -42,6 +46,34 @@ function release(root: Object3D) {
     t.image?.close?.();
   });
   root.removeFromParent();
+}
+
+// The trim is ray-fitted to the high-detail sedan in its original local
+// coordinates. One opaque draw, no extra textures or collision extent.
+function rearTrim() {
+  const geometry = new BufferGeometry();
+  const palette = trim.colors.map((hex) => new Color("#" + hex));
+  const positions: number[] = [],
+    colors: number[] = [];
+  for (const [a, b, c, material] of trim.faces) {
+    for (const i of [a, b, c]) {
+      positions.push(...trim.points[i]);
+      palette[material].toArray(colors, colors.length);
+    }
+  }
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  const mesh = new Mesh(
+    geometry,
+    new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.31,
+      metalness: 0.48,
+    }),
+  );
+  mesh.name = "sedan rear trim";
+  return mesh;
 }
 
 export class PlayerModel {
@@ -98,9 +130,9 @@ export class PlayerModel {
               })
               .catch(fallback)
           : fallback();
-      const { scene } = await (
-        id === "sedan" && tripoAsset(id) ? loadTripo(id).catch(model) : model()
-      );
+      const { scene } = await (id === "sedan" && tripoAsset(id)
+        ? loadTripo(id).catch(model)
+        : model());
       if (this.generation !== token) {
         release(scene);
         return;
@@ -131,6 +163,7 @@ export class PlayerModel {
       g.scale.set(sx, sy, sz);
       g.position.set(center.x * sx, -bounds.min.y * sy, centerZ * sz);
     };
+    if (useStudioFinish) scene.add(rearTrim());
     align(scene);
     detail.add(scene);
     if (p.trailer) {
