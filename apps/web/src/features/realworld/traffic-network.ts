@@ -2429,7 +2429,7 @@ export class TrafficNetwork {
           // Keep new arrivals on the curb if their path is physically blocked.
           // Walkers already crossing retain priority over the vehicle.
           if (other.speed > 1 ||
-              (e.signal && !this.walkPathClear(actor, this.vehicleBody(other), 0, e.length)))
+              !this.walkPathClear(actor, this.vehicleBody(other), 0, e.length))
             clearance = 0;
         }
       }
@@ -2803,7 +2803,13 @@ export class TrafficNetwork {
           const setback = this.halfLength(blocker) +
             Math.max(stopSetback, this.halfLength(actor) + crossingClearance / 2);
           const retreat = setback - (approach.length - blocker.along);
-          if (upstream && !blocker.parked && !blocker.shuttle && blocker.speed < 0.15 &&
+          // Two approaches may merge onto the same exit. Once the lead
+          // vehicle turns onto it, backing that vehicle up would keep both
+          // noses in conflict. Ask the stationary follower to make room.
+          const enteringBehind = feeder?.from === priorEdge.from && feeder.to === priorEdge.to &&
+            actor.along < this.halfLength(actor) + crossingClearance;
+          if ((upstream || enteringBehind) &&
+              !blocker.parked && !blocker.shuttle && blocker.speed < 0.15 &&
               !blocker.givingWay && !blocker.yieldingToEgo && blocker.along > 0.05) {
             // Do not send the owner back into the box every retry. Hold the
             // feeder after it has opened up, until the owner can pass.
