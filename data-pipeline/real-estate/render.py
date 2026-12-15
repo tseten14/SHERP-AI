@@ -136,7 +136,11 @@ def wan(image, spec, count, weights):
         folder = Path(weights) / "transformer"
         config = WanTransformer3DModel.load_config(folder, local_files_only=True)
         with init_empty_weights():
-            transformer = WanTransformer3DModel.from_config(config).to(dtype=dtype)
+            transformer = WanTransformer3DModel.from_config(config)
+        # Respect Diffusers' precision exclusions when constructing meta parameters.
+        for name, param in transformer.named_parameters():
+            if not any(part in name for part in transformer._keep_in_fp32_modules):
+                param.data = param.data.to(dtype=dtype)
         state = {}
         for shard in sorted(folder.glob("diffusion_pytorch_model-*.safetensors")):
             state.update(load_file(shard, device="cpu"))
@@ -151,7 +155,12 @@ def wan(image, spec, count, weights):
     pipe.vae.enable_tiling()
     steps = 24 if spec["quality"] == "fine" else 12
 
-    def report(_, i, timestep, kwargs):
+    def report(pipeline, i, timestep, kwargs):
+        if device == "mps" and i + 1 == steps:
+            # Temporal decode needs more working memory than denoising.
+            # Diffusers places latents on the VAE device after this callback.
+            pipeline.vae.to("cpu")
+            torch.mps.empty_cache()
         progress(30+54*(i+1)/steps)
         return kwargs
 
