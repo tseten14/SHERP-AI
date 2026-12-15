@@ -1,0 +1,166 @@
+"""Provider-independent display-space results. Boxes are exclusive xyxy."""
+
+from typing import Annotated, Literal, Protocol
+import cv2
+import numpy as np
+import onnxruntime as ort
+from pydantic import BaseModel, Field, ConfigDict, model_validator
+from scipy.special import softmax
+
+from weights import verified
+
+LABELS = {
+    0: "person",
+    1: "bicycle",
+    2: "car",
+    3: "motorcycle",
+    5: "bus",
+    7: "truck",
+    9: "traffic light",
+    11: "stop sign",
+    **dict(
+        enumerate(
+            "bird cat dog horse sheep cow elephant bear zebra giraffe".split(), 14
+        )
+    ),
+}
+UNIT = Annotated[float, Field(ge=0, le=1)]
+Pixel = Annotated[int, Field(ge=0)]
+Point = tuple[Pixel, Pixel]
+
+
+class Options(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    provider: Literal["open-source"] = "open-source"
+    confidence: UNIT = 0.35
+    objects: bool = True
+    lanes: bool = True
+    surface: bool = True
+    faces: bool = True
+    plates: bool = True
+    location: bool = False
+    retention: Literal[1, 6, 24] = 1
+
+
+class Detection(BaseModel):
+    label: str
+    confidence: UNIT
+    box: tuple[Pixel, Pixel, Pixel, Pixel]
+    track: int | None = None
+    first_seen: float | None = None
+    signal: Literal["unknown"] | None = None
+
+    @model_validator(mode="after")
+    def valid_box(self):
+        x, y, r, b = self.box
+        if x >= r or y >= b or self.label not in LABELS.values():
+            raise ValueError("Invalid detection")
+        return self
+
+
+class Boundary(BaseModel):
+    side: Literal["left", "right"]
+    points: list[Point]
+    confidence: UNIT
+    marking: Literal["white", "yellow", "unknown"]
+
+
+class Observation(BaseModel):
+    schema_version: Literal["1.0"] = "1.0"
+    video_id: str
+    session_id: str
+    provider: str
+    model_version: str
+    frame_index: Pixel
+    timestamp: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    detections: list[Detection]
+    boundaries: list[Boundary]
+    estimated_center: list[Point]
+    surface_candidate: list[Point]
+    lighting: list[str]
+    events: list[str]
+    calibration: Literal["unavailable"] = "unavailable"
+
+
+class Provider(Protocol):
+    version: str
+    capabilities: tuple[str, ...]
+
+    def infer(self, image: np.ndarray) -> list[Detection]: ...
+    def close(self) -> None: ...
+
+
+def letterbox(image):
+    h, w = image.shape[:2]
+    ratio = 416 / max(h, w)
+    nw, nh = max(1, round(w * ratio)), max(1, round(h * ratio))
+    x, y = (416 - nw) // 2, (416 - nh) // 2
+    canvas = np.zeros((416, 416, 3), np.float32)
+    canvas[y : y + nh, x : x + nw] = cv2.resize(image, (nw, nh))
+    canvas -= (103.53, 116.28, 123.675)
+    canvas /= (57.375, 57.12, 58.395)
+
+    def restore(boxes):
+        restored = (boxes - [x, y, x, y]) * [w / nw, h / nh, w / nw, h / nh]
+        return np.rint(np.clip(restored, 0, [w, h, w, h])).astype(int)
+
+    return np.ascontiguousarray(canvas.transpose(2, 0, 1)[None]), restore
+
+
+class NanoDet:
+    version = "NanoDet 2022nov / OpenCV Zoo"
+    capabilities = tuple(LABELS.values())
+
+    def __init__(self, threshold=0.35, device="CPUExecutionProvider"):
+        cfg = ort.SessionOptions()
+        cfg.intra_op_num_threads = 2
+        cfg.log_severity_level = 3
+        self.net = ort.InferenceSession(verified("nanodet"), cfg, providers=[device])
+        self.threshold = threshold
+
+    def infer(self, image):
+        blob, restore = letterbox(image)
+        out = self.net.run(None, {"input.1": blob})
+        return self.decode(out, restore)
+
+    def decode(self, out, restore):
+        predictions = []
+        for stride, scores, dist in zip((8, 16, 32), out[:3], out[3:], strict=True):
+            labels = scores[0].argmax(1)
+            conf = scores[0].max(1)
+            indices = np.where(
+                (conf >= self.threshold) & np.isin(labels, list(LABELS))
+            )[0]
+            if not len(indices):
+                continue
+            row, col = np.divmod(indices, 416 // stride)
+            centers = np.column_stack((col, row, col, row)) * stride + (stride - 1) / 2
+            offsets = softmax(dist[0, indices].reshape(-1, 4, 8), axis=-1) @ np.arange(
+                8
+            )
+            boxes = restore(centers + offsets * stride * [-1, -1, 1, 1])
+            for j, box in zip(indices, boxes.tolist()):
+                if box[2] > box[0] and box[3] > box[1]:
+                    predictions.append((box, float(conf[j]), int(labels[j])))
+        if not predictions:
+            return []
+        boxes, conf, labels = zip(*predictions)
+        keep = cv2.dnn.NMSBoxesBatched(
+            [[x, y, r - x, b - y] for x, y, r, b in boxes],
+            conf,
+            labels,
+            self.threshold,
+            0.5,
+        )
+        return [
+            Detection(
+                label=LABELS[labels[j]],
+                confidence=round(conf[j], 5),
+                box=boxes[j],
+                signal="unknown" if labels[j] == 9 else None,
+            )
+            for j in keep[:120]
+        ]
+
+    def close(self):
+        self.net = None
