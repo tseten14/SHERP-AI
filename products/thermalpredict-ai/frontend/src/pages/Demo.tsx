@@ -248,6 +248,7 @@ export default function Demo() {
             <div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-primary underline underline-offset-4">
               <a download="thermal-prediction.png" href={`data:image/png;base64,${result.thermal_image}`}>Save color PNG</a>
               {result.intensity_png && <a download="predicted-intensity.png" href={`data:image/png;base64,${result.intensity_png}`}>Save 8-bit PNG</a>}
+              {result.interval_radius_png && <a download="interval-radius.png" href={`data:image/png;base64,${result.interval_radius_png}`}>Save uncertainty PNG</a>}
             </div>
           )}
           {result?.interval_radius_png && (

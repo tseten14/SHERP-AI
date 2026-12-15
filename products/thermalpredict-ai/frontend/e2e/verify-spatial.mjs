@@ -32,7 +32,7 @@ try {
   await expect(page.getByAltText("Estimated interval radius")).toBeVisible();
   await page.getByRole("button", { name: "Locate peak" }).click();
   await expect(page.getByText(/Estimated range \d+–\d+/)).toBeVisible();
-  for (const name of ["Save color PNG", "Save 8-bit PNG"]) {
+  for (const name of ["Save color PNG", "Save 8-bit PNG", "Save uncertainty PNG"]) {
     const ready = page.waitForEvent("download");
     await page.getByRole("link", { name }).click();
     expect(await (await ready).failure()).toBeNull();
