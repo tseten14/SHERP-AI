@@ -1,4 +1,9 @@
-import { aerialSample, rasterProjection, rasterUV } from "./raster-projection";
+import {
+  aerialTone,
+  aerialSample,
+  rasterProjection,
+  rasterUV,
+} from "./raster-projection";
 import * as THREE from "three";
 import {
   canopyBounds,
@@ -129,6 +134,7 @@ export class RealityCapture {
       // Project from world coordinates at the end of the base material's
       // color stage, after its original maps and low-resolution orthophoto.
       shader.fragmentShader =
+        aerialTone +
         `varying vec2 captureXZ; uniform vec3 captureU; uniform vec4 captureV;
       uniform sampler2D captureImage; uniform sampler2D captureNormals;
       uniform float captureAmount; uniform float captureNormalAmount;
