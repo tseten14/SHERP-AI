@@ -24,9 +24,12 @@ def location(metadata):
         if match:
             lat, lon = map(float, match.groups())
             if abs(lat) <= 90 and abs(lon) <= 180:
-                return dict(
-                    lat=lat, lon=lon, source="container ISO 6709", uncertainty=None
-                )
+                return {
+                    "lat": lat,
+                    "lon": lon,
+                    "source": "container ISO 6709",
+                    "uncertainty": None,
+                }
     return None
 
 
@@ -86,19 +89,19 @@ def inspect(path):
         w, h = s.width, s.height
         if frame.rotation % 180:
             w, h = h, w
-        return dict(
-            width=w,
-            height=h,
-            duration=duration,
-            frames=frames,
-            fps=fps,
-            rotation=frame.rotation,
-            codec=s.codec_context.name,
-            bitrate=video.bit_rate or None,
-            audio=bool(video.streams.audio),
-            location=location(video.metadata),
-            variable_rate=None,
-        )
+        return {
+            "width": w,
+            "height": h,
+            "duration": duration,
+            "frames": frames,
+            "fps": fps,
+            "rotation": frame.rotation,
+            "codec": s.codec_context.name,
+            "bitrate": video.bit_rate or None,
+            "audio": bool(video.streams.audio),
+            "location": location(video.metadata),
+            "variable_rate": None,
+        }
 
 
 def frames(path, info):

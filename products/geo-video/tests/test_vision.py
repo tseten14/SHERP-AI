@@ -1,10 +1,11 @@
 import cv2
 import numpy as np
 import pytest
+
 from models import Detection, NanoDet, Options, letterbox
-from tracking import Tracker
-from scene import Road
 from render import Redactor, blur
+from scene import Road
+from tracking import Tracker
 
 
 def test_model_scaling_and_privacy():

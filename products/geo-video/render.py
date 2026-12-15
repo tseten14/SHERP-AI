@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+
 from weights import verified
 
 
@@ -15,6 +16,7 @@ def blur(image, box):
 
 class Redactor:
     def __init__(self, options):
+        self.vehicles = options.vehicles
         self.face = (
             cv2.FaceDetectorYN.create(verified("yunet"), "", (320, 320), 0.65)
             if options.faces
@@ -53,7 +55,7 @@ class Redactor:
             x, y, r, b = d.box
             if self.face is not None and d.label == "person":
                 blur(image, (x, y, r, y + (b - y) // 3))
-            if self.plate is not None and d.label in (
+            if self.vehicles and d.label in (
                 "car",
                 "truck",
                 "bus",

@@ -1,10 +1,11 @@
-import pytest
 import numpy as np
-from media import Encoder, frames, inspect, location, InvalidVideo
+import pytest
+
+from media import Encoder, InvalidVideo, frames, inspect, location
 
 
 def clip(path, ticks=(0, 3000, 9000, 12000)):
-    enc = Encoder(path, dict(width=320, height=180, fps=30))
+    enc = Encoder(path, {"width": 320, "height": 180, "fps": 30})
     for i, tick in enumerate(ticks):
         enc.write(np.full((180, 320, 3), 50 * i % 255, np.uint8), tick)
     enc.close()

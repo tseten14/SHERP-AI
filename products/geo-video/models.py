@@ -1,10 +1,11 @@
 """Provider-independent display-space results. Boxes are exclusive xyxy."""
 
 from typing import Annotated, Literal, Protocol
+
 import cv2
 import numpy as np
 import onnxruntime as ort
-from pydantic import BaseModel, Field, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.special import softmax
 
 from weights import verified
@@ -20,7 +21,19 @@ LABELS = {
     11: "stop sign",
     **dict(
         enumerate(
-            "bird cat dog horse sheep cow elephant bear zebra giraffe".split(), 14
+            [
+                "bird",
+                "cat",
+                "dog",
+                "horse",
+                "sheep",
+                "cow",
+                "elephant",
+                "bear",
+                "zebra",
+                "giraffe",
+            ],
+            14,
         )
     ),
 }
@@ -37,7 +50,8 @@ class Options(BaseModel):
     lanes: bool = True
     surface: bool = True
     faces: bool = True
-    plates: bool = True
+    vehicles: bool = True
+    plates: bool = False
     location: bool = False
     retention: Literal[1, 6, 24] = 1
 
