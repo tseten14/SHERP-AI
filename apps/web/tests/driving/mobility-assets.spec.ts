@@ -7,9 +7,21 @@ import { fleet, defaultPopulation } from "../../src/features/realworld/populatio
 import { AmbientTraffic } from "../../src/features/realworld/ambient-traffic";
 import type { World } from "../../src/features/realworld/world.worker";
 import catalog from "../../public/realworld/tripo/catalog.json";
+import trim from "../../src/features/realworld/sedan-rear-v1.json";
 import recipes from "../../public/realworld/tripo/recipes.json";
 import { campus, frame, type WorldFeature } from "../../src/features/realworld/geo";
 import { geometry } from "../../src/features/realworld/geometry";
+
+test("the detailed sedan's rear trim stays on the exterior across panel seams", () => {
+  expect(trim.faces).toHaveLength(120);
+  // The rear panel is behind z = -2.30 m in the glTF's local coordinates.
+  // Keep neighboring samples on the same surface, even at the bumper bend.
+  for (const [a, b, c] of trim.faces) {
+    const depths = [a, b, c].map((index) => trim.points[index][2]);
+    expect(Math.max(...depths) - Math.min(...depths)).toBeLessThan(0.06);
+    expect(Math.max(...depths)).toBeLessThan(-2.3);
+  }
+});
 
 const base = path.join(__dirname, "../../public/realworld/mobility");
 test("every fleet class has a local articulated model and a bounded distance mesh", async () => {

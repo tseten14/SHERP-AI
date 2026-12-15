@@ -36,8 +36,20 @@ tree = BVHTree.FromPolygons(verts, faces, all_triangles=True)
 
 
 def rear(x, y):
-    p = tree.ray_cast((x, y, -3), (0, 0, 1))[0]
-    return round(p.z, 4) if p else 0
+    # The back panel of this glTF is behind z = -2.30 m. Limit ray travel
+    # so a seam cannot return the cabin, roughly 58 cm farther inside.
+    def panel(at):
+        return tree.ray_cast((x, at, -3), (0, 0, 1), 0.70)[0]
+
+    p = panel(y)
+    if p is not None:
+        return round(p.z, 4)
+    # Only bridge narrow seams bounded by matching exterior samples.
+    for offset in (0.001, 0.002, 0.003):
+        lo, hi = panel(y - offset), panel(y + offset)
+        if lo is not None and hi is not None and abs(lo.z - hi.z) < 0.01:
+            return round((lo.z + hi.z) / 2, 4)
+    raise ValueError(f"No continuous rear panel at {x}, {y}")
 
 
 out = pathlib.Path(os.environ.get("DRIVING_OUTPUT", "."))
