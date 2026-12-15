@@ -7,7 +7,7 @@ import {
   createCarModel,
   wheelRadius,
 } from "@/components/navigation/vehicle/model";
-import { campus, frame, type Coord, type XY } from "./geo";
+import { frame, type Coord, type XY } from "./geo";
 import {
   Atmosphere,
   Precipitation,
@@ -177,7 +177,7 @@ function groundSurface(textureSize: number, amount: number, bias: number) {
   return material;
 }
 
-function asphaltSurface(phase: { value: THREE.Vector2 }) {
+function asphaltSurface() {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -187,20 +187,18 @@ function asphaltSurface(phase: { value: THREE.Vector2 }) {
   });
   material.normalScale.setScalar(0.34);
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.roadPhase = phase;
     shader.vertexShader =
-      "uniform vec2 roadPhase; varying vec2 mappedLane;\n" +
+      "varying vec2 mappedLane;\n" +
       shader.vertexShader.replace(
         "#include <uv_vertex>",
         `
       #include <uv_vertex>
       mappedLane=uv;
-      vec2 roadMeters=(modelMatrix*vec4(position,1.)).xz+roadPhase;
       #ifdef USE_MAP
-        vMapUv = roadMeters * 0.25;
+        vMapUv = position.xz * 0.25;
       #endif
       #ifdef USE_NORMALMAP
-        vNormalMapUv = roadMeters * 0.25;
+        vNormalMapUv = position.xz * 0.25;
       #endif
     `,
       );
@@ -211,7 +209,7 @@ function asphaltSurface(phase: { value: THREE.Vector2 }) {
         "#include <map_fragment>",
         `
       #ifdef USE_MAP
-        diffuseColor.rgb *= mix(vec3(0.23), texture2D(map, vMapUv).rgb, 0.72);
+        diffuseColor.rgb *= mix(vec3(0.34), texture2D(map, vMapUv).rgb, 0.62);
       #endif
       ${roadWear}
     `,
@@ -318,10 +316,7 @@ export class SceneView {
     polygonOffset: true,
     polygonOffsetUnits: -4,
   });
-  private readonly roadPhase = { value: new THREE.Vector2() };
-  private readonly road = asphaltSurface(this.roadPhase);
-  private readonly pavementBoxes: THREE.Mesh[] = [];
-  private readonly culledPavement: THREE.Mesh[] = [];
+  private readonly road = asphaltSurface();
   private readonly asphaltColor: THREE.Texture;
   private readonly asphaltNormal: THREE.Texture;
   private readonly foliageAtlas: THREE.Texture;
@@ -401,10 +396,8 @@ export class SceneView {
   private streetBatches?: ReturnType<typeof planStreetBatches>;
   private preload: "assets" | "upload" | "ready" | null = null;
   private texturesLoading = false;
-  private campusWarmup: "cold" | "pending" | "done" = "cold";
   private readonly textureManager = new THREE.LoadingManager(() => {
     this.texturesLoading = false;
-    if (this.campusWarmup === "pending") this.warmCampus();
   });
   // Start with basic materials until the session applies its rendering profile.
   private graphics: Quality = "Low";
@@ -791,13 +784,6 @@ export class SceneView {
     this.signs = world.signs;
     this.grid = world.grid;
     this.center = world.center;
-    const [lon, lat] = world.center;
-    const anchor: Coord =
-      Math.abs(lon - campus[0]) < 0.42 && Math.abs(lat - campus[1]) < 0.42
-        ? campus
-        : [Math.round(lon), Math.round(lat)];
-    this.roadPhase.value.fromArray(frame(anchor).toLocal(world.center));
-    this.pavementBoxes.length = 0;
     this.seatExperimental();
     this.lighting.setWorld(world);
     this.capture.setWindow(world.center, world.radius);
@@ -936,47 +922,6 @@ export class SceneView {
         object.frustumCulled = culled;
       }
     }
-  }
-
-  // Small online windows encounter both assets mid-turn on State Street.
-  // Prepare them during route planning, only for routes entering central campus.
-  prepareRouteMaterials(points: readonly Coord[]) {
-    if (
-      this.campusWarmup !== "cold" ||
-      !this.hardwareShadows ||
-      this.graphics === "Low" ||
-      !points.some(
-        ([lon, lat]) =>
-          Math.abs(lon - campus[0]) < 0.006 &&
-          Math.abs(lat - campus[1]) < 0.005,
-      )
-    )
-      return;
-    this.campusWarmup = "pending";
-    this.surface("landmark-photo");
-    this.groundFinish.brickPaving();
-    if (!this.texturesLoading) this.warmCampus();
-  }
-
-  private warmCampus() {
-    this.campusWarmup = "done";
-    if (this.closed || !this.landmarkPhoto || this.graphics === "Low") return;
-    const materials = [this.landmarkPhoto, this.groundFinish.brickPaving()];
-    for (const { map, normalMap } of materials) {
-      if (map) this.renderer.initTexture(map);
-      if (normalMap) this.renderer.initTexture(normalMap);
-    }
-    // Use the scene's lights and fog without adding a visible mesh or
-    // compiling every actor and landscape batch again.
-    const preview = new THREE.Mesh(new THREE.BufferGeometry(), materials);
-    preview.receiveShadow = true;
-    // Three r187 accepts a target scene. The shared r134 declarations
-    // only list the two-argument overload.
-    const renderer: {
-      compile(object: THREE.Object3D, camera: THREE.Camera, target: THREE.Scene): void;
-    } = this.renderer;
-    renderer.compile(preview, this.camera, this.scene);
-    preview.geometry.dispose();
   }
 
   private async loadLandmarkTexture(material: THREE.MeshStandardMaterial) {
@@ -1224,19 +1169,6 @@ export class SceneView {
       this.setVisible(mesh);
       if (entry.detailKey && !fixture)
         this.tripoStreet.registerFallback(entry.detailKey, mesh);
-      // Thin street batches have loose bounding spheres, especially behind
-      // the camera. Only test untransformed, non-casting ground here.
-      if (
-        !fixture &&
-        !entry.detailKey &&
-        /^(road|road-concrete|concrete|marking|pavers|path|park|terrain|lawn|gravel|brick-paving)$/.test(
-          entry.kind,
-        )
-      ) {
-        geometry.computeBoundingBox();
-        geometry.boundingBox!.expandByScalar(0.05);
-        this.pavementBoxes.push(mesh as THREE.Mesh);
-      }
       this.landscape.add(mesh);
       if (performance.now() - start > budgetMs) break;
     }
@@ -1596,30 +1528,11 @@ export class SceneView {
       this.playerModel.status !== "loading"
     )
       this.uploadDownloadedScene();
-    // Leave picking, upload warmup, shadow casters and the retiring shifted
-    // window alone. Restore layer visibility even on a lost GL context.
-    if (this.traffic && this.landscape.visible) {
-      for (const mesh of this.pavementBoxes) {
-        if (
-          mesh.visible &&
-          !this.trafficFrustum.intersectsBox(mesh.geometry.boundingBox!)
-        ) {
-          mesh.visible = false;
-          this.culledPavement.push(mesh);
-        }
-      }
-    }
-    try {
-      this.renderer.render(this.scene, this.camera);
-    } finally {
-      for (const mesh of this.culledPavement) mesh.visible = true;
-      this.culledPavement.length = 0;
-    }
+    this.renderer.render(this.scene, this.camera);
   }
 
   close() {
     this.closed = true;
-    this.pavementBoxes.length = 0;
     this.pendingMeshes = [];
     this.resize.disconnect();
     this.relief.dispose();

@@ -1,9 +1,4 @@
-import {
-  aerialTone,
-  aerialSample,
-  rasterProjection,
-  rasterUV,
-} from "./raster-projection";
+import { aerialSample, rasterProjection, rasterUV } from "./raster-projection";
 import * as THREE from "three";
 import { frame, type Coord, type XY } from "./geo";
 
@@ -66,7 +61,6 @@ export class Orthophoto {
           "#include <begin_vertex>\n orthoXZ = (modelMatrix * vec4(position,1.)).xz;",
         );
       shader.fragmentShader =
-        aerialTone +
         "varying vec2 orthoXZ; uniform sampler2D orthoImage; uniform vec3 orthoU; uniform vec4 orthoV; uniform float orthoAmount;\n" +
         shader.fragmentShader.replace(
           "#include <color_fragment>",

@@ -515,8 +515,6 @@ export class Explorer {
   ) {
     this.requireRoadCoverage = requireRoadCoverage;
     this.routeOrigin = journey?.points[0];
-    if (journey && requireRoadCoverage && this.world && this.world.radius <= 500)
-      this.view.prepareRouteMaterials(journey.points);
     this.matchWindow = journey && requireRoadCoverage ? streamedLanes(journey) : undefined;
     if (journey && this.world && !this.matchWindow) {
       const lanes = routeLanes(journey, this.world.center, this.world.trafficLayout.edges);

@@ -41,19 +41,7 @@ export function rasterProjection(
 // and exposure in linear space before the scene lights it again. Both crops
 // need the same response where they crossfade on roofs and terrain.
 export const aerialSample = (image: string, uv: string) =>
-  `aerialTone(texture2D(${image},${uv}).rgb)`;
-
-export const aerialTone = `
-#ifndef SHERPAI_AERIAL_TONE
-#define SHERPAI_AERIAL_TONE
-vec3 aerialTone(vec3 photo){
-  vec3 linearColor=max(photo-vec3(.009,.013,.017),vec3(.003));
-  // Preserve contrast on light roofs under the second daylight pass.
-  float luma=dot(linearColor,vec3(.2126,.7152,.0722));
-  return linearColor*(.69/(1.+.48*luma));
-}
-#endif
-`;
+  `max(texture2D(${image},${uv}).rgb - vec3(.009,.013,.017),vec3(.003)) * .65`;
 
 export const rasterUV = (point: string, prefix: string) =>
   `vec2(${prefix}U.x + ${point}.x*(${prefix}U.y + ${point}.y*${prefix}U.z),

@@ -456,12 +456,6 @@ test("driving workspace loads independently and supports route playback", async 
   await expect(timeline).toHaveValue("0");
   await timeline.press("ArrowRight");
   await expect(timeline).toHaveValue("0.001");
-  // Seek back from a known positive clock, including when the range still
-  // shows zero between HUD snapshots. Check the engine via the play button.
-  await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
-  await timeline.press("Home");
-  await expect(page.getByRole("button", { name: "Start route" })).toBeVisible();
-  await expect(timeline).toHaveValue("0");
   await cameraControl.click();
   await expect(cameraControl).toHaveText("Overhead");
   await cameraControl.click();

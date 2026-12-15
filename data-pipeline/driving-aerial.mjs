@@ -68,7 +68,7 @@ await overview
   .webp({ quality: 82, effort: 6 })
   .toFile(join(assets, "ann-arbor-naip-2024.webp"));
 await detail
-  .webp({ quality: 93, effort: 6 })
+  .webp({ quality: 87, effort: 6 })
   .toFile(join(assets, "capture/naip-2024.webp"));
 await sharp(cover, { raw: { width: size, height: size, channels: 1 } })
   .webp({ lossless: true, effort: 6 })
