@@ -66,7 +66,7 @@ import {
   type SurveyField,
 } from "./measured-roof";
 import { area, roof } from "./roof";
-import { surfaceAt, type SurfaceGrid } from "./terrain";
+import { foundationDrop, surfaceAt, type SurfaceGrid } from "./terrain";
 
 type Point = [number, number, number];
 type Triangle = (
@@ -1488,8 +1488,12 @@ export function geometry(
               (base ? bottom : Math.min(bottom - 0.7, yAt(nx, nz) - 1.1));
             const topA = eaves + profile.at(points[j - 1]),
               topB = eaves + profile.at(points[j]);
-            const l: Point = [x, lowA, z],
-              r: Point = [nx, lowB, nz],
+            const drop =
+              base || portico
+                ? 0
+                : foundationDrop(grid, points[j - 1], points[j], lowA, lowB);
+            const l: Point = [x, lowA - drop, z],
+              r: Point = [nx, lowB - drop, nz],
               lt: Point = [x, topA, z],
               rt: Point = [nx, topB, nz];
             if (portico !== undefined && photo) {
@@ -1512,9 +1516,9 @@ export function geometry(
               color,
               [
                 u,
-                lowA / floorHeight - origin,
+                l[1] / floorHeight - origin,
                 v,
-                lowB / floorHeight - origin,
+                r[1] / floorHeight - origin,
                 u,
                 topA / floorHeight - origin,
               ],
@@ -1528,7 +1532,7 @@ export function geometry(
               color,
               [
                 v,
-                lowB / floorHeight - origin,
+                r[1] / floorHeight - origin,
                 v,
                 topB / floorHeight - origin,
                 u,

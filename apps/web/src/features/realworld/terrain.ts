@@ -182,3 +182,41 @@ export function surfaceAt(
     ? a + (b - a) * u + (c - a) * v
     : d + (c - d) * (1 - u) + (b - d) * (1 - v);
 }
+
+/** A wall may cross a terrain trough even when shorter than one cell.
+ * Grade minus the proposed footing is piecewise linear. Its lowest point
+ * must be on a cell edge or diagonal (or at an already anchored endpoint).
+ * Lower both buried corners equally without changing floor or roof datum. */
+export function foundationDrop(
+  grid: SurfaceGrid,
+  a: [number, number],
+  b: [number, number],
+  lowA: number,
+  lowB: number,
+) {
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1];
+  const scale = grid.steps / (2 * grid.size);
+  let drop = 0;
+  for (let axis = 0; axis < 3; axis++) {
+    const from =
+      axis === 0
+        ? a[0] + grid.size
+        : axis === 1
+          ? a[1] + grid.size
+          : a[0] + a[1] + 2 * grid.size;
+    const delta = axis === 0 ? dx : axis === 1 ? dz : dx + dz;
+    const start = from * scale,
+      end = (from + delta) * scale;
+    for (
+      let k = Math.floor(Math.min(start, end)) + 1;
+      k < Math.max(start, end);
+      k++
+    ) {
+      const t = (k - start) / (end - start);
+      const grade = surfaceAt(grid, a[0] + t * dx, a[1] + t * dz);
+      drop = Math.max(drop, lowA + t * (lowB - lowA) + 0.08 - grade);
+    }
+  }
+  return drop;
+}

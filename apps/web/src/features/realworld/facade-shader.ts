@@ -103,6 +103,15 @@ export const streetElevation = `
   masonry=mix(masonry,trim,ledge)*(1.-.35*shade*nearDetail*groundMask);
   masonry*=mix(.58,1.,smoothstep(-.09,.58,frontage.y));
   masonry*=1.-.19*(1.-smoothstep(.0,.13,abs(fitted.w-grid.y-.11)))*step(1.,fitted.w);
+  // Shade the underside of the lintel and brighten the sill return.
+  // Both follow the fitted bay, including split and arched walls.
+  float revealBand=rectangle(cut,opening+rim+.026,aa)-frame;
+  float lip=smoothstep(-.2,.24,cut.y);
+  masonry*=1.+revealBand*nearDetail*groundMask*mix(-.31,.13,lip);
+  if(shop){
+    float bulkhead=1.-smoothstep(.082,.104+aa.y,grid.y);
+    masonry=mix(masonry,vec3(.065,.082,.075)*grit,bulkhead);
+  }
   diffuseColor.rgb=mix(masonry,casing,frame);
 `;
 
@@ -156,7 +165,11 @@ export const glazing = `
   float transom=1.-smoothstep(.006,.012+aa.y,abs(p.y-opening.y*(home?.06:.51)));
   float bars=1.-smoothstep(.005,.012+aa.x,abs(p.x));
   if(college||residence||panel)bars=1.-smoothstep(.005,.013+aa.x,abs(abs(p.x)-opening.x*.347));
-  if(curtain || home || shop)bars=0.;
+  if(curtain || home)bars=0.;
+  if(shop){
+    bars=1.-smoothstep(.004,.009+aa.x,abs(abs(p.x)-.245));
+    transom=1.-smoothstep(.008,.017+aa.y,abs(p.y-.207));
+  }
   if(curtain)transom*=.38;
   windowPane*=1.-max(bars,transom)*nearDetail*.94;
   if(deck){

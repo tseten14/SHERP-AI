@@ -151,3 +151,21 @@ test("a mapped door interrupts the ground sill and the detail pool clears at han
   expect(relief.mesh.count).toBe(0);
   relief.dispose();
 });
+
+test("short foundations span the exact DEM diagonal without moving upper floors", async () => {
+  const { foundationDrop } =
+    await import("../../src/features/realworld/terrain");
+  const grid = { size: 10, steps: 1, heights: Float32Array.of(8, 0, 0, 8) };
+  for (const direction of [1, -1]) {
+    expect(
+      foundationDrop(
+        grid,
+        [-4 * direction, -4 * direction],
+        [4 * direction, 4 * direction],
+        2,
+        2,
+      ),
+    ).toBeCloseTo(2.08);
+  }
+  expect(foundationDrop(grid, [0, -2], [1, -2], -1, -1)).toBe(0);
+});
