@@ -215,6 +215,20 @@ function extract(value: unknown): Import {
       )
         photos.push({ url, caption, kind: photo.kind });
     }
+    const videos: NonNullable<Media["videos"]> = [];
+    for (const raw of Array.isArray(p.videos) ? p.videos.slice(0, 8) : []) {
+      const video = object(raw),
+        caption = safeText(video.caption, 160);
+      if (
+        caption &&
+        (video.kind === "exterior" || video.kind === "interior") &&
+        typeof video.url === "string" &&
+        /^\/real-estate-media\/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}\.(?:mp4|webm)$/.test(
+          video.url,
+        )
+      )
+        videos.push({ url: video.url, kind: video.kind, caption });
+    }
     const tour = tourAssets(p);
     const units: Media["units"] = [];
     const seen = new Set<string>();
@@ -226,10 +240,28 @@ function extract(value: unknown): Import {
       const assets = tourAssets(unit);
       if (!assets.floorPlan && !assets.rooms.length) continue;
       seen.add(id);
-      units.push({ id, name, ...assets });
+      units.push({
+        id,
+        name,
+        floor: safeText(unit.floor, 32) ?? undefined,
+        ...assets,
+      });
     }
-    if (photos.length || tour.rooms.length || tour.floorPlan || units.length)
-      result.media.set(p.propertyId, { photos, ...tour, units, source: s });
+    if (
+      videos.length ||
+      photos.length ||
+      tour.rooms.length ||
+      tour.floorPlan ||
+      units.length
+    )
+      result.media.set(p.propertyId, {
+        photos,
+        videos,
+        allowVisualization: p.allowVisualization === true,
+        ...tour,
+        units,
+        source: s,
+      });
   }
   return result;
 }

@@ -29,3 +29,7 @@ Optional server settings are described in the [property data guide](PROPERTY_DAT
 Sale and rental fields appear when an authorized import is connected. The Market tab plots active asking prices within the current result set, with separate sales and rental views. It shows historical monthly median closed-sale prices separately when transaction records are authorized and configured. An enquiry confirmation means it was saved on this SHERP-AI installation. Handle follow-up through your operator’s intake process.
 
 [QA and performance](TEST_REPORT.md) · [Property data guide](PROPERTY_DATA_GUIDE.md) · [Concept render prompts](RENDER_PROMPTS.md)
+
+## Cinematic views and local video
+
+The map shares Explore's road styling, badges, lighting, imagery and zoom cache. Cluster counts expand on selection. Prices and availability appear only for matched provider records. Select **Camera moves** in the exterior view, or **Interior walkthrough** inside a simulated space. For licensed stills, **Studio** offers local video generation, a source comparison and estimated depth exports. See [model setup, data rights and limitations](LOCAL_VISUALIZATION.md).

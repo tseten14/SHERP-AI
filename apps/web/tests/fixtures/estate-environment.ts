@@ -264,6 +264,14 @@ export function estateTestEnvironment() {
           propertyId: "a-101",
           source,
           authorized: true,
+          allowVisualization: true,
+          videos: [
+            {
+              url: "https://example.com/untrusted.mp4",
+              kind: "exterior",
+              caption: "Rejected",
+            },
+          ],
           photos: [
             {
               url: "/real-estate-media/qa-concept.webp",

@@ -18,6 +18,7 @@ import {
   toBuilding,
 } from "../../src/features/real-estate/apartment";
 import { frame } from "../../src/features/realworld/geo";
+import { selectModel } from "../../src/features/real-estate/visualization";
 import type { Detail } from "../../src/features/real-estate/model";
 
 const bbox = "-83.754,42.274,-83.735,42.29";
@@ -60,6 +61,7 @@ test("authoritative contract joins city addresses, parcels and verified heights 
     zoning: ["QA-R1"],
     flood: "intersects",
   });
+  expect(detail.media.videos).toEqual([]);
   expect(detail.media.photos).toHaveLength(1);
   expect(detail.media.photos[0].kind).toBe("concept");
   const buildings = await (
@@ -119,6 +121,9 @@ test("real estate APIs require authentication and validate identifiers, bounds, 
     (await guest.post("/api/real-estate/enquiries", { data: {} })).status(),
   ).toBe(401);
   expect((await guest.get("/api/real-estate/history?ids=a-101")).status()).toBe(
+    401,
+  );
+  expect((await guest.get("/api/real-estate/visualizations")).status()).toBe(
     401,
   );
   await guest.dispose();
@@ -329,7 +334,9 @@ test("workspace supports discovery, 3D, parcels, favorites and comparison", asyn
   await page.getByRole("button", { name: "Orbit right" }).click();
   await expect(panel.getByText("090920315003")).toBeVisible();
   await page.getByRole("button", { name: "Back to map" }).click();
-  await expect(page.getByLabel(/Exterior model of 111 QA ARBOR/)).toHaveCount(0);
+  await expect(page.getByLabel(/Exterior model of 111 QA ARBOR/)).toHaveCount(
+    0,
+  );
   await page.getByText("Workspaces", { exact: true }).click();
   await page.getByRole("link", { name: "Explore Map", exact: true }).click();
   await expect(page).toHaveURL(/\/map$/, { timeout: 15_000 });
@@ -369,7 +376,15 @@ test("a shared property opens licensed tours, nearby directions and enquiries", 
   await expect(
     panel.getByRole("img", { name: "Authorized floor plan" }),
   ).toBeVisible();
-  await expect(panel.getByText(/AI-generated concept/)).toBeVisible();
+  await expect(
+    panel.locator("figcaption").filter({ hasText: /AI-generated concept/ }),
+  ).toBeVisible();
+  await panel
+    .getByRole("button", { name: "Expand photo", exact: false })
+    .click();
+  const gallery = page.getByRole("dialog", { name: "Expanded gallery" });
+  await expect(gallery).toContainText("AI-generated concept");
+  await gallery.getByRole("button", { name: "Close gallery" }).click();
   await panel.getByLabel("Available tours").selectOption("unit-two");
   await expect(
     panel.getByRole("img", { name: "QA unit living area" }),
@@ -511,7 +526,16 @@ test("property workspace stays usable at phone width and passes automated access
   ).toBeVisible();
   const attribution = page.locator(".re-map-wrap .maplibregl-ctrl-attrib");
   const links = attribution.getByRole("link", { includeHidden: true });
-  await expect(links).toHaveCount(3);
+  // Explore adds local inventory credits alongside the three global credits.
+  for (const href of [
+    "https://openfreemap.org",
+    "https://openmaptiles.org",
+    "https://www.openstreetmap.org/copyright",
+    "/map-licenses/credits.html",
+  ])
+    await expect(
+      attribution.locator('a[href="' + href + '"]').first(),
+    ).toBeAttached();
   if (!(await links.first().isVisible()))
     await attribution.locator("summary").click();
   await expect(links.first()).toBeVisible();
@@ -787,4 +811,222 @@ test("open a citywide tour, inspect the entrance, switch apartments and return t
     "111 QA ARBOR ST",
   );
   expect(errors).toEqual([]);
+});
+
+test("automatic rendering respects the requested task and configured models", () => {
+  expect(selectModel("auto", "gold", ["depth", "wan"])).toBe("depth");
+  expect(selectModel("auto", "stage", ["depth", "wan"])).toBe("wan");
+  expect(selectModel("auto", "sofa", ["depth"])).toBeUndefined();
+  expect(selectModel("depth", "renovate", ["depth", "ltx23"])).toBeUndefined();
+  expect(selectModel("ltx25", "original", ["depth"])).toBeUndefined();
+  expect(selectModel("auto", "original", [])).toBeUndefined();
+});
+
+test("only licensed originals are accepted by the visualization service", async ({
+  request,
+}) => {
+  const endpoint = "/api/real-estate/visualizations";
+  const origin = new URL((await request.get(endpoint)).url()).origin;
+  const data = {
+    property: "a-101",
+    photo: "/real-estate-media/qa-study.webp",
+    model: "auto",
+    motion: "rise",
+    look: "original",
+    seconds: 2,
+    quality: "preview",
+    aspect: "wide",
+  };
+  for (const photo of [
+    "/real-estate-media/qa-concept.webp",
+    "/real-estate-media/qa-hall.webp",
+    "/real-estate-media/qa-plan.webp",
+    "../other.jpg",
+  ]) {
+    const response = await request.post(endpoint, {
+      headers: { Origin: origin },
+      data: { ...data, photo },
+    });
+    expect(response.status()).toBe(403);
+  }
+  expect(
+    (
+      await request.post(endpoint, {
+        headers: { Origin: "https://example.invalid" },
+        data,
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await request.post(endpoint, {
+        headers: { Origin: origin },
+        data: { ...data, property: "a-102" },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await request.post(endpoint, {
+        headers: { Origin: origin },
+        data: { ...data, seconds: 3600 },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await request.post(endpoint, {
+        headers: { Origin: origin },
+        data: { ...data, model: "depth", look: "stage" },
+      })
+    ).status(),
+  ).toBe(503);
+  expect(
+    (await request.get(endpoint + "?id=missing&asset=depth")).status(),
+  ).toBe(404);
+});
+
+test("camera presets stop on user input and the studio keeps concept images separate", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.route("**/api/realworld/world?*", (route) =>
+    route.fulfill({ json: { features: [] } }),
+  );
+  await page.route("**/real-estate-media/*.webp", (route) =>
+    route.fulfill({ body: testImage, contentType: "image/png" }),
+  );
+  await page.route("**/api/real-estate/visualizations*", (route) => {
+    const method = route.request().method();
+    if (method === "GET" && !route.request().url().includes("?"))
+      return route.fulfill({ json: { models: ["depth"] } });
+    if (method === "POST")
+      expect(route.request().postDataJSON()).toMatchObject({
+        property: "a-101",
+        photo: "/real-estate-media/qa-study.webp",
+        model: "auto",
+      });
+    return route.fulfill({
+      json: {
+        id: "test",
+        model: "depth",
+        progress: 24,
+        state: method === "DELETE" ? "cancelled" : "running",
+      },
+    });
+  });
+  await page.goto("/maps/real-estate?property=a-101");
+  const preset = page.getByLabel("Camera preset");
+  await preset.selectOption("Building orbit");
+  const stop = page.getByRole("button", { name: "Stop camera" });
+  await expect(stop).toBeVisible();
+  const canvas = page.locator(".re-stage canvas");
+  await canvas.click({ position: { x: 150, y: 200 } });
+  await expect(stop).toHaveCount(0);
+  await preset.selectOption("Vertical crane");
+  await stop.click();
+  await expect(stop).toHaveCount(0);
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const sources = page.getByLabel("Source photograph");
+  await expect(sources.locator("option")).toHaveCount(2);
+  await expect(sources).not.toContainText("QA staging");
+  await page.getByRole("button", { name: "Generate concept" }).click();
+  await expect(page.locator(".re-studio progress")).toHaveAttribute(
+    "value",
+    "24",
+  );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByText("Generation cancelled.")).toBeVisible();
+});
+
+test("price markers align with city coordinates and clusters expand without losing map state", async ({
+  page,
+}) => {
+  test.setTimeout(45000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    window.addEventListener("estate-map-benchmark", (event) => {
+      window.exploreMap = (event as CustomEvent).detail.map;
+    });
+  });
+  await page.goto("/maps/real-estate");
+  await expect(page.locator(".re-map-canvas")).toHaveAttribute(
+    "data-map-ready",
+    "true",
+    { timeout: 20000 },
+  );
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.exploreMap
+          .queryRenderedFeatures({ layers: ["re-points"] })
+          .map((p) => p.properties.offer),
+      ),
+    )
+    .toContain("$420,000 · For sale");
+  const location = await page.evaluate(() => {
+    const map = window.exploreMap;
+    const record = map
+      .queryRenderedFeatures({ layers: ["re-points"] })
+      .find((f) => f.properties.id === "a-101")!;
+    if (record.geometry.type !== "Point") throw Error("Missing address");
+    map.jumpTo({ zoom: 13, bearing: 19 });
+    return record.geometry.coordinates;
+  });
+  expect(location[0]).toBeCloseTo(-83.7451, 5);
+  expect(location[1]).toBeCloseTo(42.281, 5);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.exploreMap.queryRenderedFeatures({ layers: ["re-clusters"] })
+            .length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  const point = await page.evaluate(() => {
+    const map = window.exploreMap;
+    const g = map.queryRenderedFeatures({ layers: ["re-clusters"] })[0]
+      .geometry;
+    if (g.type !== "Point") throw Error("Missing cluster");
+    const { x, y } = map.project(g.coordinates as [number, number]);
+    return { x, y };
+  });
+  await page.locator(".re-map-canvas canvas").click({ position: point });
+  await expect
+    .poll(() => page.evaluate(() => window.exploreMap.getZoom()))
+    .toBeGreaterThan(13);
+  const pose = () =>
+    page.evaluate(() => {
+      const map = window.exploreMap;
+      return [...map.getCenter().toArray(), map.getZoom(), map.getBearing()];
+    });
+  const before = await pose();
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  (await pose()).forEach((value, i) => expect(value).toBeCloseTo(before[i], 5));
+});
+
+test("map fullscreen returns to the website fullscreen session", async ({
+  page,
+}) => {
+  await page.goto("/maps/real-estate", { waitUntil: "domcontentloaded" });
+  const map = page.locator(".re-map-wrap");
+  const toggle = map.locator("button.re-expand");
+  await expect(toggle).toBeVisible();
+  await page.evaluate(() => document.documentElement.requestFullscreen());
+  await toggle.click();
+  await expect
+    .poll(() => map.evaluate((el) => document.fullscreenElement === el))
+    .toBe(true);
+  await toggle.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.fullscreenElement === document.documentElement,
+      ),
+    )
+    .toBe(true);
+  await page.evaluate(() => document.exitFullscreen());
 });
