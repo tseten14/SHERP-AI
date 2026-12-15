@@ -98,3 +98,61 @@ def test_paged_timeline_and_version(client, tmp_path):
     assert len(rows) == 1 and rows[0]["timestamp"] == 4
     with pytest.raises(ValueError):
         Observation.model_validate({**rows[0], "schema_version": "2.0"})
+
+
+def test_geovision_with_sidecars(client, tmp_path):
+    if not client.get("/capabilities").json()["geovision"]["available"]:
+        pytest.skip("GeoVision weights not installed")
+    data = clip(tmp_path / "drive.mp4", range(0, 15 * 3000, 3000)).read_bytes()
+    key = client.post("/videos?ext=mp4", content=data).json()["key"]
+    url = "/videos/" + key
+    assert client.post(url + "/sidecars/no", content="bad").status_code == 404
+    csv = "t,lat,lon,accuracy_m,speed_mps\n0,42,-83,4,11\n1,42.0001,-83,4,11"
+    imu = "t,ax,gz\n" + "\n".join(f"{i / 10},-5,0" for i in range(6))
+    roads = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "id": "A",
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[-83, 42], [-83, 42.001]],
+                },
+            }
+        ],
+    }
+    for slot, body in [("telemetry", csv), ("imu", imu), ("roads", json.dumps(roads))]:
+        assert client.post(url + "/sidecars/" + slot, content=body).status_code == 200
+    for location in [False, True]:
+        result = client.post(
+            url,
+            json={
+                "provider": "geovision",
+                "location": location,
+                "telemetry": "csv",
+                "roads": True,
+                "imu": True,
+                "aligned_imu": True,
+            },
+        )
+        assert result.status_code == 200
+        for _ in range(600):
+            job = client.get(url).json()
+            if job["status"] not in ("queued", "processing"):
+                break
+            time.sleep(0.1)
+        assert job["status"] == "complete", job
+        row = client.get(url + "/frames/0").json()[1]
+        assert row["provider"] == "geovision"
+        m = row["measurements"]
+        assert "semantic_png" in m and "closeness_png" in m
+        assert ("lon" in m["telemetry"]) == location
+        events = client.get(url + "/files/events.json").json()
+        assert any(
+            e["type"] == "braking candidate" for e in events["review_candidates"]
+        )
+        features = client.get(url + "/files/sites.geojson").json()["features"]
+        assert any(f["geometry"] for f in features) == location
+        if location:
+            assert m["match"]["segment"] == "A"
+    assert client.delete(url).status_code == 200

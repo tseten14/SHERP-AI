@@ -19,16 +19,23 @@ def run(root, request, notify=send):
     from models import NanoDet, Observation, Options, Provider
     from render import Redactor, draw
     from scene import Events, Road
+    from sensors import Sensors, dense_layers
+    from temporal import Review
     from tracking import ImageMotion, Tracker
+    from vision.provider import LocalVision
 
     cv2.setNumThreads(1)
     info = request["metadata"]
     opts = Options.model_validate(request["options"])
-    model: Provider | None = (
-        NanoDet(min(opts.confidence, 0.17))
-        if opts.objects or opts.vehicles or opts.faces
-        else None
-    )
+    custom = opts.provider == "geovision"
+    sensors = Sensors(root, opts, request["video_id"])
+    review = Review(opts)
+    model: Provider | None = None
+    if custom:
+        model = LocalVision(min(opts.confidence, 0.17))
+    elif opts.objects or opts.vehicles or opts.faces:
+        model = NanoDet(min(opts.confidence, 0.17))
+    privacy = NanoDet(0.17) if custom and (opts.faces or opts.vehicles) else None
     tracker = Tracker(opts.confidence)
     redactor = Redactor(opts)
     motion = ImageMotion()
@@ -47,7 +54,7 @@ def run(root, request, notify=send):
     with (root / "observations.ndjson").open("wb") as log:
         header = {
             **request,
-            "schema_version": "1.0",
+            "schema_version": "1.1",
             "model_version": version,
             "device": "CPU",
             "metadata": dict(info),
@@ -67,9 +74,22 @@ def run(root, request, notify=send):
             before = time.monotonic()
             raw = model.infer(image) if model else []
             inference += time.monotonic() - before
-            shift = motion.estimate(image, t) if opts.objects else None
+            shift = motion.estimate(image, t, raw) if opts.objects else None
             tracks = tracker.update(raw, t, shift) if opts.objects else []
-            lines, center, polygon, lighting = scene.analyze(image, t, raw, opts)
+            if custom:
+                lines, center, polygon, lighting = model.decode(t)
+                if not opts.lanes:
+                    lines, center = [], []
+                if not opts.surface:
+                    polygon = []
+            else:
+                lines, center, polygon, lighting = scene.analyze(image, t, raw, opts)
+            sample, match = sensors.at(t)
+            measurements = review.update(
+                image, t, i, tracks, lines, sample, model.closeness if custom else None
+            )
+            if custom:
+                measurements.update(dense_layers(model, opts))
             found = cues.update(tracks, t, info["width"])
             if found and len(events) < 500:
                 events.append([t, found])
@@ -80,6 +100,8 @@ def run(root, request, notify=send):
                 model_version=version,
                 frame_index=i,
                 timestamp=t,
+                measurements=measurements,
+                calibration="supplied" if opts.camera else "unavailable",
                 detections=tracks,
                 image_shift_px=shift,
                 boundaries=lines,
@@ -88,10 +110,11 @@ def run(root, request, notify=send):
                 lighting=lighting,
                 events=found,
             )
+            sensors.observe(obs, sample, match)
             if i % 120 == 0:
                 pages.append([t, log.tell()])
             log.write((obs.model_dump_json() + "\n").encode())
-            redactor.apply(image, raw)
+            redactor.apply(image, privacy.infer(image) if privacy else raw)
             preview.write(image, tick)
             draw(image, obs)
             export.write(image, tick)
@@ -108,11 +131,24 @@ def run(root, request, notify=send):
     if model:
         model.close()
     (root / "index.json").write_text(json.dumps(pages))
+    if privacy:
+        privacy.close()
+    survey = sensors.finish(review.events)
+    # Keep IPC bounded. Full event evidence is in the private job export.
+    moments = sorted(
+        events
+        + [
+            [e["start"], [e["type"]]]
+            for e in review.events
+            if e["type"] not in ("stop sign visible", "traffic light visible")
+        ]
+    )
     stats = {
+        **survey,
         "frames": i + 1,
         "video_time": t,
         "variable_rate": vfr,
-        "events": events,
+        "events": [[ts, labels[:3]] for ts, labels in moments[:160]],
         "model_version": version,
         "inference_fps": (i + 1) / inference if model else None,
         "peak_mb": peak_mb(),

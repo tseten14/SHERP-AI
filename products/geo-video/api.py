@@ -18,12 +18,15 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from models import Options
+from models import LABELS, Options
+from vision.provider import LocalVision, ready
 
 BASE = Path(__file__).resolve().parent
 LIMIT = int(os.getenv("GEOVIDEO_MAX_BYTES", str(2 * 1024**3)))
 ACTIVE = {"queued", "processing"}
 OUTPUTS = {
+    "events.json": "application/json",
+    "sites.geojson": "application/geo+json",
     "review.mp4": "video/mp4",
     "annotated.mp4": "video/mp4",
     "observations.ndjson": "application/x-ndjson",
@@ -106,10 +109,14 @@ async def boundary(request: Request, call_next):
             origin and origin != "http://" + request.headers.get("host", "")
         ):
             return Response(status_code=403)
-        if request.url.path != "/videos" and (
-            not request.headers.get("content-length", "0").isdecimal()
-            or int(request.headers.get("content-length", "0")) > 4096
-            or "transfer-encoding" in request.headers
+        if (
+            request.url.path != "/videos"
+            and "/sidecars/" not in request.url.path
+            and (
+                not request.headers.get("content-length", "0").isdecimal()
+                or int(request.headers.get("content-length", "0")) > 4096
+                or "transfer-encoding" in request.headers
+            )
         ):
             return Response(status_code=413)
     response = await call_next(request)
@@ -215,11 +222,57 @@ async def analyze(job, opts):
         job.data = snapshot
 
 
+@app.get("/capabilities")
+async def capabilities():
+    return {
+        "open-source": {
+            "available": True,
+            "labels": list(LABELS.values()),
+            "layers": ["objects", "paint", "appearance"],
+        },
+        "geovision": {
+            "available": ready(),
+            "experimental": True,
+            "labels": LocalVision.capabilities,
+            "layers": ["objects", "paint", "semantic", "closeness", "conditions"],
+        },
+    }
+
+
+@app.post("/videos/{key}/sidecars/{slot}")
+async def sidecar(key: str, slot: str, request: Request):
+    if slot not in ("telemetry", "imu", "roads"):
+        raise HTTPException(404)
+    size = request.headers.get("content-length", "")
+    if not size.isdecimal() or not 0 < int(size) <= 4194304:
+        raise HTTPException(413, "Use a sidecar up to 4 MiB.")
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > int(size):
+            raise HTTPException(413)
+    job = get(key)
+    if job.data["status"] in ACTIVE:
+        raise HTTPException(409)
+    (job.folder / slot).write_bytes(data)
+    return {"size": len(data)}
+
+
 @app.post("/videos/{key}")
 async def start(key: str, opts: Options):
     job = get(key)
     if job.data["status"] in ACTIVE:
         raise HTTPException(409, "Already queued.")
+    if opts.provider == "geovision" and not ready():
+        raise HTTPException(422, "Train and export a verified GeoVision model first.")
+    if opts.roads and not opts.telemetry:
+        raise HTTPException(422, "Add GPS data to match roads.")
+    for slot in ("roads", "telemetry", "imu"):
+        side = job.folder / slot
+        if getattr(opts, slot) and not side.is_file():
+            raise HTTPException(422, "Missing sensor sidecar.")
+        if not getattr(opts, slot):
+            side.unlink(missing_ok=True)
     job.clear_outputs()
     request = {
         "options": opts.model_dump(),

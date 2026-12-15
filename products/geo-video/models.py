@@ -47,6 +47,10 @@ class Options(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     provider: Literal["open-source", "geovision"] = "open-source"
     camera: Camera | None = None
+    telemetry: Literal["csv", "gpx", "nmea"] | None = None
+    roads: bool = False
+    imu: bool = False
+    imu_offset_s: float = Field(default=0, ge=-86400, le=86400)
     offset_s: float = Field(default=0, ge=-86400, le=86400)
     drift_ppm: float = Field(default=0, ge=-5000, le=5000)
     aligned_imu: bool = False
@@ -95,7 +99,7 @@ class Boundary(BaseModel):
 
 
 class Observation(BaseModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     video_id: str
     session_id: str
     provider: str
