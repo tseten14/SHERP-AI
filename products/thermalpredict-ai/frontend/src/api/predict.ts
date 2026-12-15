@@ -22,8 +22,10 @@ export interface PredictInput {
 export interface PredictOutput {
   thermal_image: string;
   intensity_png?: string;
+  interval_radius_png?: string;
   raster?: {
     width: number; height: number; grid_size: number; model: string;
+    grid_width?: number; grid_height?: number; outside_training_range?: boolean;
     colormap: string; display_stretch: string;
   };
   psnr: number | null;
@@ -72,6 +74,7 @@ export async function predict(input: PredictInput): Promise<PredictOutput> {
     const data = (await res.json()) as PredictOutput;
     return {
       intensity_png: data.intensity_png,
+      interval_radius_png: data.interval_radius_png,
       raster: data.raster,
       thermal_image: data.thermal_image ?? "",
       psnr: data.psnr ?? null,

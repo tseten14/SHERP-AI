@@ -28,7 +28,7 @@ function readImage(file: File) {
 }
 
 export default function Demo() {
-  const [showIntensity, setShowIntensity] = useState(false);
+  const [display, setDisplay] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [reference, setReference] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -51,7 +51,7 @@ export default function Demo() {
   async function handlePredict() {
     if (!file || loading) return;
     setLoading(true);
-    setShowIntensity(false);
+    setDisplay(0);
     setResult(null);
     setError(null);
     try {
@@ -80,7 +80,7 @@ export default function Demo() {
     <main className="mx-auto max-w-6xl px-4 pb-12 pt-24 sm:px-6">
       <header className="mb-6 border-b border-border pb-5">
         <p className="mb-2 font-mono text-sm text-primary">
-          ThermalGen Baseline
+          ThermalPredict AI
         </p>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
           Thermal prediction
@@ -215,10 +215,10 @@ export default function Demo() {
             <h2 id="thermal-output" className="text-lg font-bold">Thermal output</h2>
             {result?.intensity_png && (
               <div role="group" aria-label="Display prediction" className="flex divide-x divide-border rounded border border-border">
-                {["Color", "8-bit intensity"].map((name, i) => (
-                  <button key={name} type="button" aria-pressed={showIntensity === (i === 1)}
+                {(result.interval_radius_png ? ["Color", "8-bit intensity", "Uncertainty"] : ["Color", "8-bit intensity"]).map((name, i) => (
+                  <button key={name} type="button" aria-pressed={display === i}
                     className="px-3 py-2 text-xs font-medium transition-colors aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-                    onClick={() => setShowIntensity(i === 1)}>{name}</button>
+                    onClick={() => setDisplay(i)}>{name}</button>
                 ))}
               </div>
             )}
@@ -234,8 +234,8 @@ export default function Demo() {
               </div>
             ) : result ? (
               <img
-                src={`data:image/png;base64,${showIntensity && result.intensity_png ? result.intensity_png : result.thermal_image}`}
-                alt={showIntensity ? "Predicted relative intensity" : "Predicted thermal"}
+                src={`data:image/png;base64,${[result.thermal_image, result.intensity_png, result.interval_radius_png][display]}`}
+                alt={["Predicted thermal", "Predicted relative intensity", "Estimated interval radius"][display]}
                 className="max-h-96 w-full object-contain"
               />
             ) : (
@@ -250,10 +250,21 @@ export default function Demo() {
               {result.intensity_png && <a download="predicted-intensity.png" href={`data:image/png;base64,${result.intensity_png}`}>Save 8-bit PNG</a>}
             </div>
           )}
-          {result?.raster && result.intensity_png && <RasterInspector raster={result.raster} encoded={result.intensity_png} />}
+          {result?.interval_radius_png && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Brighter uncertainty pixels indicate wider ranges. The model targets 90% coverage on
+              calibration imagery. Coverage may vary on other flights.
+              {result.raster?.outside_training_range && (
+                <strong className="block">RGB brightness or contrast falls outside the training range. Treat estimates with caution.</strong>
+              )}
+            </p>
+          )}
+          {result?.raster && result.intensity_png && (
+            <RasterInspector raster={result.raster} encoded={result.intensity_png} radius={result.interval_radius_png} />
+          )}
           {result && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Color represents relative predicted thermal intensity. Absolute temperatures and per-pixel uncertainty are unavailable.
+              Color represents relative predicted thermal intensity. Absolute temperatures are unavailable.
             </p>
           )}
         </section>
