@@ -172,7 +172,10 @@ class Review:
                 "first_frame": first,
                 "last_frame": index,
                 "support": measurement,
-                "confidence": "review only",
+                "confidence": "low"
+                if track is not None or kind == "possible visual lane departure"
+                else "uncalibrated",
+                "status": "review only",
                 "calibration": "supplied" if self.options.camera else "unavailable",
                 "telemetry": self.sensor,
                 "limitations": "Unverified retrospective cue. No intent or fault inferred.",

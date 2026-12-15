@@ -163,6 +163,8 @@ $("review").onclick = () => mode(true);
 
 $("config").onsubmit = async (e) => {
   e.preventDefault();
+  if ($("model").disabled)
+    return fail(Error("Model files are missing or invalid."));
   const options = {
     provider: $("model").value,
     confidence: +$("threshold").value / 100,
@@ -539,6 +541,14 @@ $("telemetry").onchange = () => {
 };
 api("/capabilities")
   .then((caps) => {
+    if (!caps["open-source"].available) {
+      $("model").disabled = true;
+      text(
+        "capability",
+        "Install verified privacy and detection weights with python weights.py, then reload.",
+      );
+      return;
+    }
     $("model").options[1].disabled = !caps.geovision.available;
     $("model").onchange = () => {
       const custom = $("model").value === "geovision";

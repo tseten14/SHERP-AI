@@ -91,3 +91,25 @@ def test_forecast_evaluation_is_conditional():
     assert report["eligible"] == 2 and report["matched_predictions"] == 1
     assert report["ADE_px"] < 1
     assert displacements([{**row, "detections": []}])["FDE_px"] is None
+
+
+def test_uncertainty_and_event_rearming():
+    review = Review(Options(aligned_imu=True))
+    for i in range(50):
+        active = 2 <= i < 12 or 30 <= i < 44
+        review.update(
+            np.zeros((24, 48, 3), np.uint8),
+            i / 10,
+            i,
+            [],
+            [],
+            {"ax": -5 if active else 0},
+        )
+    assert [(e["first_frame"], e["last_frame"]) for e in review.events] == [
+        (2, 11),
+        (30, 43),
+    ]
+    assert all(
+        e["status"] == "review only" and e["confidence"] == "uncalibrated"
+        for e in review.events
+    )

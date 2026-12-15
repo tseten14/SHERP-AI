@@ -156,3 +156,13 @@ def test_geovision_with_sidecars(client, tmp_path):
         if location:
             assert m["match"]["segment"] == "A"
     assert client.delete(url).status_code == 200
+
+
+def test_missing_privacy_dependency(client, monkeypatch, tmp_path):
+    import weights
+
+    monkeypatch.setattr(weights, "ROOT", tmp_path)
+    caps = client.get("/capabilities").json()
+    assert not caps["open-source"]["available"] and not caps["geovision"]["available"]
+    assert caps["review"]["plate_blur_requires_opt_in"]
+    assert not caps["review"]["ocr_in_worker"]

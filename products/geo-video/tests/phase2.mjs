@@ -13,13 +13,11 @@ try {
   );
   await page.selectOption("#model", "geovision");
   await page.locator("#file").setInputFiles(process.argv[2]);
-  await page
-    .locator("#telemetry")
-    .setInputFiles({
-      name: "track.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from("t,lat,lon,speed_mps\n0,42,-83,8\n1,42.00008,-83,9"),
-    });
+  await page.locator("#telemetry").setInputFiles({
+    name: "track.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("t,lat,lon,speed_mps\n0,42,-83,8\n1,42.00008,-83,9"),
+  });
   assert(!(await page.isChecked("#plates")));
   assert(await page.isChecked("#vehicles"));
   await page.check("#location");

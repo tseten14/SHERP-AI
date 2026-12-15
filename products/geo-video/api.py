@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from models import LABELS, Options
 from vision.provider import LocalVision, ready
+from weights import verified
 
 BASE = Path(__file__).resolve().parent
 LIMIT = int(os.getenv("GEOVIDEO_MAX_BYTES", str(2 * 1024**3)))
@@ -224,6 +225,12 @@ async def analyze(job, opts):
 
 @app.get("/capabilities")
 async def capabilities():
+    try:
+        verified("nanodet")
+        verified("yunet")
+        baseline = True
+    except (OSError, ValueError):
+        baseline = False
     return {
         "review": {
             "plate_blur_requires_opt_in": True,
@@ -234,12 +241,12 @@ async def capabilities():
             "unverified": ["lamps", "visual_lane_departure", "image_forecast"],
         },
         "open-source": {
-            "available": True,
+            "available": baseline,
             "labels": list(LABELS.values()),
             "layers": ["objects", "paint", "appearance"],
         },
         "geovision": {
-            "available": ready(),
+            "available": baseline and ready(),
             "experimental": True,
             "labels": LocalVision.capabilities,
             "layers": ["objects", "paint", "semantic", "closeness", "conditions"],
