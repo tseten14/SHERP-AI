@@ -56,7 +56,7 @@ def samples(split):
 
 
 def evaluate(custom, split, variant=None):
-    model = LocalVision(0.17,variant=variant) if custom else NanoDet(0.17)
+    model = LocalVision(0.17, variant=variant) if custom else NanoDet(0.17)
     sequence = None
     gt = Counter()
     totals = Counter()
