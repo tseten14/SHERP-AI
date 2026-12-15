@@ -1,8 +1,10 @@
-# GeoVideo
+# Geo-Video
 
-Open **Analysis → GeoVideo** in the local SherpAI workspace to review road-facing footage. This local research prototype processes one upload at a time on the local machine. It makes no calls to inference services. Use authorized footage only. Check every redaction before sharing.
+Open **Analysis → Geo-Video** in the local SherpAI workspace to review road-facing footage. This local research prototype processes one upload at a time on the local machine. It makes no calls to inference services. Use authorized footage only. Check every redaction before sharing.
 
 **Open-source CV is the recommended default.** SherpAI GeoVision v1 is a local experiment. It missed most cars on the small real-world evaluation. Read the [model card](PHASE2.md) before interpreting results. Neither pipeline is suitable for live driving decisions.
+
+See the [workbench guide and release measurements](WORKBENCH.md) for screenshots, comparison, GPS review, limitations and reproducible tests.
 
 ## Run locally
 
@@ -24,7 +26,7 @@ npm ci
 npm run dev:site --workspace=@sherpai/web -- --hostname 127.0.0.1 --port 3916
 ```
 
-Sign in and open [GeoVideo in Analysis](http://127.0.0.1:3916/tools/geo-video). The existing Analysis visibility gate applies. The service has its own loopback origin, separate from other companions and their credentials. Do not expose it through a tunnel, reverse proxy or public interface. Use one Uvicorn process with access logging disabled. No hosted URL is configured.
+Sign in and open [Geo-Video in Analysis](http://127.0.0.1:3916/tools/geo-video). The existing Analysis visibility gate applies. The service has its own loopback origin, separate from other companions and their credentials. Do not expose it through a tunnel, reverse proxy or public interface. Use one Uvicorn process with access logging disabled. No hosted URL is configured.
 
 ## Review a drive
 
@@ -46,9 +48,9 @@ Sign in and open [GeoVideo in Analysis](http://127.0.0.1:3916/tools/geo-video). 
 
 See the [Phase 2 model card and reproducible experiments](PHASE2.md), [datasets and licensing](DATASETS.md), [original regression fixtures](BENCHMARKS.md) and [Phase 1 screening](MODELS.md).
 
-## Phase 2 review
+## Model and sensor setup
 
-The pipeline selector checks `GET /capabilities`. The default needs the original verified weights. GeoVision also needs the local release built by [these commands](PHASE2.md). The graph is verified at load. Both providers use the same private upload and export format. Choose **Change settings** to run the other provider on the same source. Save the first exports before rerunning. GeoVision adds six scene classes, relative closeness and experimental day, night, cloud, rain, snow, fog, glare and low-visibility scores. A redder closeness pixel means a stronger relative response. The map has no units. Thresholded scores may be unknown. No supported pavement model is installed into the player.
+The pipeline selector checks `GET /capabilities`. The default needs the original verified weights. GeoVision also needs the local release built by [these commands](PHASE2.md). The graph is verified at load. Both providers use the same private upload and export format. Choose **Compare models** after a Balanced or Fast scan to keep both results and switch between them. Save exports before using **Change settings** to replace a run. GeoVision adds six scene classes, relative closeness and experimental day, night, cloud, rain, snow, fog, glare and low-visibility scores. A redder closeness pixel means a stronger relative response. The map has no units. Thresholded scores may be unknown. No supported pavement model is installed into the player.
 
 **Optional inputs.** Under **GPS, motion & roads**, attach local files up to 4 MiB each. The API streams each to `POST /videos/{key}/sidecars/{slot}` before analysis. Slots are `telemetry`, `imu` and `roads`. The video stays local. The recording and sidecars share deletion and expiry. Keep coordinate export off unless location sharing is authorized. Scrub visible GPS overlays separately. Metadata controls cannot remove text already burned into pixels.
 
