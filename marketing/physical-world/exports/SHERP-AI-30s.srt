@@ -1,0 +1,19 @@
+1
+00:00:00,530 --> 00:00:02,666
+From up here, the world looks still.
+
+2
+00:00:06,640 --> 00:00:08,506
+Welcome to Driving World.
+
+3
+00:00:10,960 --> 00:00:12,736
+Now watch the car ahead.
+
+4
+00:00:14,600 --> 00:00:16,570
+It brakes. The gap closes.
+
+5
+00:00:25,470 --> 00:00:28,999
+SHERP-AI. Intelligence for the physical world.

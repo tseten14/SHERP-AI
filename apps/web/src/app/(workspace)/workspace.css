@@ -141,7 +141,9 @@ body:has(.instrument-shell) {
     padding-left: 0.45rem;
     font-size: 0.78rem;
     min-width: 0;
-    line-height: 1.15;
+    line-height: 1.05;
+    text-wrap: wrap;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -204,7 +206,9 @@ body:has(.instrument-shell) {
 @media (max-width: 355px) {
   .instrument-header { padding-inline: .35rem; gap: .3rem; }
   .instrument-header .workspace-switcher summary { padding-inline: .38rem; }
-  .instrument-title { font-size: .75rem; }
+  .instrument-header-actions { gap: .125rem; }
+  .instrument-header .instrument-settings { width: 28px; }
+  .instrument-title { font-size: .75rem; padding-left: .25rem; }
 }
 .instrument-header .workspace-menu .index-count { text-transform: none; letter-spacing: 0; }
 @media (max-width: 780px) {

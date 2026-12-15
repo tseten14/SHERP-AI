@@ -138,8 +138,11 @@ test("a native workspace link keeps keyboard focus when scripts arrive late", as
 test("a full page load from another tool leaves focus outside the switcher", async ({
   page, baseURL,
 }) => {
+  // This check covers header focus, so keep live map tile requests out of it.
+  await page.route("https://tiles.openfreemap.org/**", (route) => route.abort());
   await page.goto("/map", {
     referer: new URL("/maps/realworld-simulation", baseURL).href,
+    waitUntil: "domcontentloaded",
   });
   // Wait for the hydrated menu before asserting that focus stayed put.
   await expect(page.locator('.workspace-switcher a[href="/tools/mapdiff-ai"]')).toHaveCount(1);
