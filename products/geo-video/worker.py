@@ -189,8 +189,10 @@ def run(root, request, notify=send):
     preview.close()
     export.close()
     stages["render_encode"] += clock() - mark
-    stages["primary_inference"] = inference
     if model:
+        stages["preprocessing"] = model.preprocess_s
+        stages["onnx_graph"] = model.graph_s
+        stages["detector_decode"] = inference - model.preprocess_s - model.graph_s
         model.close()
     (root / "index.json").write_text(json.dumps(pages))
     if privacy:

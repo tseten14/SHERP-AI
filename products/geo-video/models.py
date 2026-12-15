@@ -1,5 +1,6 @@
 """Provider-independent display-space results. Boxes are exclusive xyxy."""
 
+from time import perf_counter
 from typing import Annotated, Literal, Protocol
 
 import cv2
@@ -178,10 +179,15 @@ class NanoDet:
         cfg.log_severity_level = 3
         self.net = ort.InferenceSession(verified("nanodet"), cfg, providers=[device])
         self.threshold = threshold
+        self.preprocess_s = self.graph_s = 0.0
 
     def infer(self, image):
+        started = perf_counter()
         blob, restore = letterbox(image)
+        ready_at = perf_counter()
+        self.preprocess_s += ready_at - started
         out = self.net.run(None, {"input.1": blob})
+        self.graph_s += perf_counter() - ready_at
         return self.decode(out, restore)
 
     def decode(self, out, restore):

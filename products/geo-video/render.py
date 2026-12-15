@@ -36,10 +36,12 @@ class Redactor:
         h, w = image.shape[:2]
         scale = min(1, 960 / max(h, w))
         size = round(w * scale), round(h * scale)
-        small = cv2.resize(image, size)
+        small = image if size == (w, h) else cv2.resize(image, size)
         regions = []
         if self.face is not None:
-            self.face.setInputSize(size)
+            if getattr(self, "_size", None) != size:
+                self.face.setInputSize(size)
+                self._size = size
             _, faces = self.face.detect(small)
             if faces is not None:
                 regions.extend(faces[:, :4])

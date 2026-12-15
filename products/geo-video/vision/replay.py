@@ -91,7 +91,8 @@ def displacements(rows):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("provider", choices=("open-source", "geovision"))
-    provider = p.parse_args().provider
+    p.add_argument("--mode", choices=("balanced", "fast", "detail"), default="balanced")
+    args = p.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         source = root / "source"
@@ -99,7 +100,7 @@ def main():
         request = {
             "video_id": "kranj",
             "job_id": "replay",
-            "options": Options(provider=provider).model_dump(),
+            "options": Options(provider=args.provider, mode=args.mode).model_dump(),
             "metadata": inspect(source),
         }
         start = time.perf_counter()
@@ -114,6 +115,7 @@ def main():
             json.dumps(
                 dict(
                     **stats,
+                    mode=args.mode,
                     worker_s=elapsed,
                     worker_fps=stats["frames"] / elapsed,
                     forecast=predictions,

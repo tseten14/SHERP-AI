@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from models import NanoDet, Options
+from models import DetailNanoDet, NanoDet, Options
 from scene import Road
 from tracking import ImageMotion, Tracker, iou
 from worker import peak_mb
@@ -55,8 +55,12 @@ def samples(split):
                 yield drive, i / 10, image, boxes, (seg, lane, depth, weather)
 
 
-def evaluate(custom, split, variant=None):
-    model = LocalVision(0.17, variant=variant) if custom else NanoDet(0.17)
+def evaluate(custom, split, variant=None, detail=False):
+    model = (
+        LocalVision(0.17, variant=variant)
+        if custom
+        else (DetailNanoDet if detail else NanoDet)(0.17)
+    )
     sequence = None
     gt = Counter()
     totals = Counter()
@@ -200,7 +204,9 @@ if __name__ == "__main__":
     print(
         json.dumps(
             {
-                s: evaluate(sys.argv[1] == "geovision", s)
+                s: evaluate(
+                    sys.argv[1] == "geovision", s, detail=sys.argv[1] == "detail"
+                )
                 for s in ["test", "shift", "kranj"]
             },
             indent=2,

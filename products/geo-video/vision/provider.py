@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from time import perf_counter
 
 import cv2
 import numpy as np
@@ -46,15 +47,20 @@ class LocalVision:
         self.net = ort.InferenceSession(graph, cfg, providers=["CPUExecutionProvider"])
         self.version = "SherpAI GeoVision v1 experimental " + digest[:12]
         self.threshold = threshold
+        self.preprocess_s = self.graph_s = 0.0
         self.last = None
         self.prev = None
 
     def infer(self, image):
+        started = perf_counter()
         h, w = image.shape[:2]
         blob = (
             cv2.resize(image, (W, H)).transpose(2, 0, 1)[None].astype(np.float32) / 255
         )
+        ready_at = perf_counter()
+        self.preprocess_s += ready_at - started
         det, sem, lane, near, sky = self.net.run(None, {"image": blob})
+        self.graph_s += perf_counter() - ready_at
         self.dense = sem[0], lane[0], near[0], expit(sky[0])
         self.shape = h, w
         grid = det[0]

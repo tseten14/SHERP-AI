@@ -47,6 +47,8 @@ def test_profiles(client, tmp_path):  # noqa: F811
             summary["options"]["mode"] == mode and "location" not in summary["metadata"]
         )
         assert summary["stats"]["stages_s"]["decode"] > 0
+        for stage in ("preprocessing", "onnx_graph", "detector_decode"):
+            assert summary["stats"]["stages_s"][stage] > 0
         data = client.get(url + "/files/frames.csv").text
         assert url.split("/")[-1] not in data
         rows = list(csv.DictReader(io.StringIO(data)))
@@ -102,3 +104,36 @@ def test_summary_tracks_once(tmp_path):
     assert row["unique_tracks"] == {"car": 1} and row["detections"] == 50
     assert len(row["bands"]["Vehicles"]) == 1000
     assert sum(row["bands"]["Vehicles"]) == 50
+
+
+def test_duration_limits(tmp_path):
+    from media import InvalidVideo, inspect
+
+    # A sparse variable-rate input exercises the real container duration limit.
+    inside = clip(tmp_path / "within.mp4", [0, 90000, 1799 * 90000])
+    assert 1799 <= inspect(inside)["duration"] <= 1800
+    over = clip(tmp_path / "over.mp4", [0, 90000, 1801 * 90000])
+    with pytest.raises(InvalidVideo, match="30 minutes"):
+        inspect(over)
+
+
+def test_lifecycle_without_models(client, monkeypatch, tmp_path):  # noqa: F811
+    import cv2
+    import onnxruntime
+
+    import api
+
+    def never(*args, **kwargs):
+        pytest.fail("Unexpected inference initialization")
+
+    monkeypatch.setattr(onnxruntime, "InferenceSession", never)
+    monkeypatch.setattr(cv2, "FaceDetectorYN", None)
+    assert client.get("/capabilities").is_success
+    response = client.post(
+        "/videos?ext=mov", content=clip(tmp_path / "drive.mov").read_bytes()
+    )
+    key = response.json()["key"]
+    assert api.jobs[key].task is None
+    assert client.get("/videos/" + key + "/files/source").status_code == 404
+    assert client.delete("/videos/" + key).is_success
+    assert not api.jobs
