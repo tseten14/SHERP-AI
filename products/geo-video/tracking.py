@@ -17,19 +17,66 @@ def iou(a, b):
     return overlap / np.maximum(1, area(a) + area(b) - overlap)
 
 
+def relative_pose(a, b, camera, width, height):
+    """Camera movement in previous camera axes. Reject weak or planar geometry."""
+    if camera is None or len(a) < 32:
+        return None
+    if np.ptp(a[:, 0]) < width * 0.4 or np.ptp(a[:, 1]) < height * 0.25:
+        return None
+    focal = camera.focal_px
+    intrinsics = np.array(
+        [
+            [focal, 0, width * camera.center_fraction],
+            [0, focal, height / 2],
+            [0, 0, 1.0],
+        ]
+    )
+    threshold = max(1.0, width / 640)
+    try:
+        _, planar = cv2.findHomography(a, b, cv2.RANSAC, threshold * 1.5, maxIters=250)
+        if planar is None or planar.mean() > 0.85:
+            return None
+        essential, mask = cv2.findEssentialMat(
+            a, b, intrinsics, cv2.RANSAC, 0.995, threshold, maxIters=300
+        )
+        if essential is None or essential.shape != (3, 3):
+            return None
+        n, r, t, mask = cv2.recoverPose(essential, a, b, intrinsics, mask=mask)
+    except cv2.error:
+        return None
+    if n < 24 or n < 0.65 * len(a) or n <= np.count_nonzero(planar):
+        return None
+    angle = cv2.Rodrigues(r.T)[0].ravel()
+    if (
+        not np.isfinite(angle).all()
+        or not np.isfinite(t).all()
+        or np.linalg.norm(angle) > 0.25
+    ):
+        return None
+    return {
+        "direction_unit": (-r.T @ t).ravel().round(4).tolist(),
+        "rotation_vector_rad": angle.round(5).tolist(),
+        "inliers": n,
+        "samples": len(a),
+        "quality": "two-view estimate, unknown scale, assumes undistorted pinhole",
+    }
+
+
 class ImageMotion:
     """Robust dominant frame displacement. No calibration or metric speed."""
 
     def __init__(self):
         self.previous = None
         self.last = 0
+        self.pose = None
 
-    def estimate(self, image, t, detections=()):
+    def estimate(self, image, t, detections=(), camera=None):
+        self.pose = None
         h, w = image.shape[:2]
         gray = cv2.cvtColor(cv2.resize(image, (320, 180)), cv2.COLOR_BGR2GRAY)
         old, dt = self.previous, t - self.last
         self.previous, self.last = gray, t
-        if old is None or dt > 0.35:
+        if old is None or not 0 < dt <= 0.35:
             return None
         mask = np.full_like(old, 255)
         for d in detections:
@@ -46,6 +93,11 @@ class ImageMotion:
         valid = (status[:, 0] == 1) & (error[:, 0] < 18)
         if valid.sum() < 12:
             return None
+        if camera is not None:
+            scale = np.array([w / 320, h / 180])
+            self.pose = relative_pose(
+                points[valid, 0] * scale, end[valid, 0] * scale, camera, w, h
+            )
         shifts = (end - points)[valid, 0]
         delta = np.median(shifts, axis=0)
         if np.median(np.linalg.norm(shifts - delta, axis=1)) > 4:

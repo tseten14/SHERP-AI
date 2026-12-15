@@ -56,3 +56,36 @@ def test_lamp_sequence(pattern):
     assert pattern in seen
     if pattern == "unknown":
         assert len(seen) == 1
+
+
+def test_geometry_needs_baseline_and_parallax():
+    from tracking import relative_pose
+
+    rng = np.random.default_rng(11)
+    pixels = rng.uniform([30, 20], [610, 340], size=(98, 2))
+    depth = rng.uniform(4, 18, (98, 1))
+    cam = Camera(focal_px=500, height_m=1.5, pitch_deg=1)
+    moved = (pixels - [320, 180]) * depth / (depth - 0.8) + [320, 180]
+    assert relative_pose(pixels, moved, None, 640, 360) is None
+    assert relative_pose(pixels, pixels + 5, cam, 640, 360) is None
+    estimate = relative_pose(pixels, moved, cam, 640, 360)
+    assert estimate["direction_unit"][2] > 0.98
+    assert "speed" not in estimate
+
+
+def test_forecast_evaluation_is_conditional():
+    from vision.replay import START, displacements
+
+    obs = dict(
+        label="car",
+        confidence=0.9,
+        box=[293, 200, 310, 215],
+        forecast=dict(
+            fit_center_px=[302, 207.5], center_px=[302, 207.5], horizon_s=0.5
+        ),
+    )
+    row = dict(frame_index=330 - START, detections=[obs])
+    report = displacements([row])
+    assert report["eligible"] == 2 and report["matched_predictions"] == 1
+    assert report["ADE_px"] < 1
+    assert displacements([{**row, "detections": []}])["FDE_px"] is None

@@ -74,7 +74,11 @@ def run(root, request, notify=send):
             before = time.monotonic()
             raw = model.infer(image) if model else []
             inference += time.monotonic() - before
-            shift = motion.estimate(image, t, raw) if opts.objects else None
+            shift = (
+                motion.estimate(image, t, raw, opts.camera)
+                if opts.objects or opts.camera
+                else None
+            )
             tracks = tracker.update(raw, t, shift) if opts.objects else []
             if custom:
                 lines, center, polygon, lighting = model.decode(t)
@@ -88,6 +92,8 @@ def run(root, request, notify=send):
             measurements = review.update(
                 image, t, i, tracks, lines, sample, model.closeness if custom else None
             )
+            if motion.pose:
+                measurements["relative_pose"] = motion.pose
             if custom:
                 measurements.update(dense_layers(model, opts))
             found = cues.update(tracks, t, info["width"])

@@ -57,6 +57,7 @@ def forecast(points, horizon=0.5):
     base, velocity, error = state
     return {
         "horizon_s": horizon,
+        "fit_center_px": base.round(2).tolist(),
         "center_px": (base + horizon * velocity).round(2).tolist(),
         "fit_rmse_px": error.round(2).tolist(),
         "quality": "linear image extrapolation, camera motion included",
