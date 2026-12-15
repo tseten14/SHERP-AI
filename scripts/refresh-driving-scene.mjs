@@ -160,6 +160,10 @@ world.meshes = world.meshes
   .concat(
     result.meshes.filter((m) => surfaces.has(m.kind)).map(prepareRenderMesh),
   );
+// Mark the regenerated pavement as current even when the donor pack
+// predates the legacy repair. Re-clipping would split the baked batches.
+world.pavementVersion = result.pavementVersion;
+world.counts.pavedJunctions = result.counts.pavedJunctions;
 world.roads = result.roads;
 world.trees = result.trees;
 world.counts.trees = world.trees.length;

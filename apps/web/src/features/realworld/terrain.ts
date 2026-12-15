@@ -208,11 +208,14 @@ export function foundationDrop(
     const delta = axis === 0 ? dx : axis === 1 ? dz : dx + dz;
     const start = from * scale,
       end = (from + delta) * scale;
-    for (
-      let k = Math.floor(Math.min(start, end)) + 1;
-      k < Math.max(start, end);
-      k++
-    ) {
+    // Polygons may extend beyond a streamed window. surfaceAt clamps
+    // there, so only the finite grid and its outer edges can change grade.
+    const first = Math.max(0, Math.floor(Math.min(start, end)) + 1);
+    const last = Math.min(
+      axis === 2 ? 2 * grid.steps : grid.steps,
+      Math.ceil(Math.max(start, end)) - 1,
+    );
+    for (let k = first; k <= last; k++) {
       const t = (k - start) / (end - start);
       const grade = surfaceAt(grid, a[0] + t * dx, a[1] + t * dz);
       drop = Math.max(drop, lowA + t * (lowB - lowA) + 0.08 - grade);

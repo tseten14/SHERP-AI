@@ -169,3 +169,19 @@ test("short foundations span the exact DEM diagonal without moving upper floors"
   }
   expect(foundationDrop(grid, [0, -2], [1, -2], -1, -1)).toBe(0);
 });
+
+test("a foundation crossing the scene edge only samples the finite height grid", async () => {
+  const { foundationDrop } =
+    await import("../../src/features/realworld/terrain");
+  let reads = 0;
+  const grid = {
+    size: 10,
+    steps: 2,
+    get heights() {
+      reads++;
+      return Float32Array.of(3, 3, 3, 0, 3, 3, 3, 3, 3);
+    },
+  };
+  expect(foundationDrop(grid, [-10000, 0], [5, 0], 2, 2)).toBeCloseTo(2.08);
+  expect(reads).toBeLessThanOrEqual(8);
+});
