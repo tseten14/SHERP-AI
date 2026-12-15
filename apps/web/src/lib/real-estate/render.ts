@@ -21,9 +21,11 @@ import {
 import { imports } from "./imports";
 
 const env = process.env;
+// Local executables live outside the web bundle. Never trace the host environment.
 const script = () =>
   resolve(
-    env.ESTATE_RENDER_SCRIPT || "../../data-pipeline/real-estate/render.py",
+    /*turbopackIgnore: true*/ env.ESTATE_RENDER_SCRIPT ||
+      "../../data-pipeline/real-estate/render.py",
   );
 function python(model: Model) {
   return (
@@ -40,6 +42,7 @@ export function available() {
   if (env.VERCEL || !file(script())) return result;
   if (file(python("depth"))) result.push("depth");
   if (
+    env.ESTATE_APPROVED_MODELS?.split(",").includes("wan") &&
     totalmem() >= 23 * 2 ** 30 &&
     file(python("wan")) &&
     file(env.ESTATE_WAN_WEIGHTS) &&
@@ -114,7 +117,7 @@ async function run(record: RecordJob, bytes: Buffer, spec: RenderSpec) {
     stop.signal.throwIfAborted();
     await new Promise<void>((done, fail) => {
       const child = spawn(
-        python(spec.model),
+        /*turbopackIgnore: true*/ python(spec.model),
         [script(), JSON.stringify(spec), path, dir],
         {
           stdio: ["ignore", "pipe", "pipe"],

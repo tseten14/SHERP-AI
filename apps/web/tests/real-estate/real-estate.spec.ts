@@ -18,6 +18,7 @@ import {
   toBuilding,
 } from "../../src/features/real-estate/apartment";
 import { frame } from "../../src/features/realworld/geo";
+import { selectModel } from "../../src/features/real-estate/visualization";
 import type { Detail } from "../../src/features/real-estate/model";
 
 const bbox = "-83.754,42.274,-83.735,42.29";
@@ -375,7 +376,9 @@ test("a shared property opens licensed tours, nearby directions and enquiries", 
   await expect(
     panel.getByRole("img", { name: "Authorized floor plan" }),
   ).toBeVisible();
-  await expect(panel.getByText(/AI-generated concept/).first()).toBeVisible();
+  await expect(
+    panel.locator("figcaption").filter({ hasText: /AI-generated concept/ }),
+  ).toBeVisible();
   await panel
     .getByRole("button", { name: "Expand photo", exact: false })
     .click();
@@ -808,6 +811,15 @@ test("open a citywide tour, inspect the entrance, switch apartments and return t
     "111 QA ARBOR ST",
   );
   expect(errors).toEqual([]);
+});
+
+test("automatic rendering respects the requested task and configured models", () => {
+  expect(selectModel("auto", "gold", ["depth", "wan"])).toBe("depth");
+  expect(selectModel("auto", "stage", ["depth", "wan"])).toBe("wan");
+  expect(selectModel("auto", "sofa", ["depth"])).toBeUndefined();
+  expect(selectModel("depth", "renovate", ["depth", "ltx23"])).toBeUndefined();
+  expect(selectModel("ltx25", "original", ["depth"])).toBeUndefined();
+  expect(selectModel("auto", "original", [])).toBeUndefined();
 });
 
 test("only licensed originals are accepted by the visualization service", async ({

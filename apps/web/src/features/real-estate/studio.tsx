@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   inputs,
   looks,
@@ -45,6 +45,13 @@ export default function Studio({
   const running = job?.state === "running";
   const active = selectModel(model, look, available ?? []);
   const id = job?.id;
+  const preview = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (job?.state === "ready") {
+      const panel = preview.current?.closest(".re-detail-content");
+      if (panel) panel.scrollTop = 0;
+    }
+  }, [job?.state]);
   useEffect(() => {
     const controller = new AbortController();
     void read<{ models: Model[] }>(endpoint, { signal: controller.signal })
@@ -116,6 +123,10 @@ export default function Studio({
       <figure>
         {job?.state === "ready" && !compare ? (
           <video
+            ref={preview}
+            onError={() =>
+              setError("Video unavailable. Generate the preview again.")
+            }
             aria-label="AI-generated concept"
             controls
             playsInline

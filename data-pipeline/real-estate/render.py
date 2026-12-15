@@ -111,8 +111,13 @@ def wan(image, spec, count, weights):
     dtype = torch.bfloat16
     pipe = WanImageToVideoPipeline.from_pretrained(
         weights, transformer=None, image_encoder=None, image_processor=None,
-        local_files_only=True, torch_dtype=dtype, expand_timesteps=True)
-    pipe.text_encoder.to(device)
+        local_files_only=True, dtype=dtype, expand_timesteps=True)
+    if device == "mps":
+        # Leave headroom for the browser and avoid a second copy of UMT5 in Metal.
+        torch.set_num_threads(4)
+        torch.mps.set_per_process_memory_fraction(.28)
+    else:
+        pipe.text_encoder.to(device)
     progress(16)
     with torch.inference_mode():
         embeds, negative = pipe.encode_prompt(
@@ -123,8 +128,25 @@ def wan(image, spec, count, weights):
     if device == "mps":
         torch.mps.empty_cache()
     progress(25)
-    pipe.transformer = WanTransformer3DModel.from_pretrained(
-        weights, subfolder="transformer", local_files_only=True, torch_dtype=dtype).to(device)
+    if device == "mps":
+        # The official FP32 shards are ~20 GB. Map them read-only and let
+        # Accelerate cast and upload individual layers as they execute.
+        from accelerate import cpu_offload, init_empty_weights
+        from safetensors.torch import load_file
+        folder = Path(weights) / "transformer"
+        config = WanTransformer3DModel.load_config(folder, local_files_only=True)
+        with init_empty_weights():
+            transformer = WanTransformer3DModel.from_config(config).to(dtype=dtype)
+        state = {}
+        for shard in sorted(folder.glob("diffusion_pytorch_model-*.safetensors")):
+            state.update(load_file(shard, device="cpu"))
+        if state.keys() != transformer.state_dict().keys():
+            raise ValueError("Incompatible local Wan checkpoint")
+        transformer.rope.to(device)
+        pipe.transformer = cpu_offload(transformer.eval(), torch.device(device), state_dict=state)
+    else:
+        pipe.transformer = WanTransformer3DModel.from_pretrained(
+            weights, subfolder="transformer", local_files_only=True, dtype=dtype).to(device)
     pipe.vae.to(device=device, dtype=torch.float32)
     pipe.vae.enable_tiling()
     steps = 24 if spec["quality"] == "fine" else 12
