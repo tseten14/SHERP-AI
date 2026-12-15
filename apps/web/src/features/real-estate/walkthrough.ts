@@ -55,6 +55,7 @@ export function walkthrough(
   year: number | null,
   track: (pos: XY, angle: number) => void,
   failed: () => void,
+  onShot: (name: string | null) => void,
 ) {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -224,6 +225,85 @@ export function walkthrough(
     pitch = -0.105;
   let position: XY = site.rooms[0].at;
   let transition = 0;
+  let shot: {
+    start: number;
+    duration: number;
+    sample: (t: number) => void;
+  } | null = null;
+  function stopShot() {
+    if (!shot) return;
+    shot = null;
+    onShot(null);
+    resize();
+    draw();
+  }
+  // Interpolate around the measured envelope, never along a chord through it.
+  function play(name: string) {
+    clear();
+    const start = { orbit, elevation, zoom, yaw, pitch };
+    const front = orbit + Math.atan2(-Math.sin(orbit), Math.cos(orbit));
+    const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+    const poses: Record<string, number[]> = {
+      "Fly-in": [front + 0.28, 0.19, 1, 3200],
+      "Building orbit": [orbit + 2 * Math.PI, 0.31, 1.04, 18000],
+      "Street approach": [front, 0.04, 0.64, 4900],
+      "Drone reveal": [orbit + 0.76, 0.94, 1.52, 5700],
+      "Slow push-in": [orbit, elevation, Math.max(0.5, zoom * 0.62), 5400],
+      "Vertical crane": [orbit, 1.25, 1, 5700],
+      "Exterior walkthrough": [front - 0.67, 0.06, 0.78, 7200],
+      "Wide architectural view": [front + 0.55, 0.46, 1.42, 3300],
+      "orbit-left": [orbit - Math.PI / 5, elevation, zoom, 550],
+      "orbit-right": [orbit + Math.PI / 5, elevation, zoom, 550],
+    };
+    if (inside) {
+      // Advance in small steps with the same collision checks as manual walking.
+      let last = 0;
+      shot = {
+        start: performance.now(),
+        duration: 6500,
+        sample(t) {
+          yaw = start.yaw + 0.78 * t;
+          pitch = mix(start.pitch, -0.08, t);
+          for (
+            let remaining = (t - last) * 3.5;
+            remaining > 0;
+            remaining -= 0.04
+          ) {
+            const step = Math.min(remaining, 0.04);
+            const next: XY = [
+              position[0] + Math.sin(yaw) * step,
+              position[1] - Math.cos(yaw) * step,
+            ];
+            if (!walkable(plan ?? site, blocks, next)) break;
+            position = next;
+          }
+          last = t;
+        },
+      };
+    } else {
+      const pose = poses[name];
+      if (!pose) return;
+      entry = false;
+      const [angle, tilt, distance, duration] = pose;
+      shot = {
+        start: performance.now(),
+        duration,
+        sample(t) {
+          orbit = mix(start.orbit, angle, t);
+          elevation = mix(start.elevation, tilt, t);
+          zoom = mix(start.zoom, distance, t);
+        },
+      };
+    }
+    if (reduce.matches) {
+      shot.sample(1);
+      shot = null;
+    } else {
+      onShot(name);
+      resize();
+    }
+    draw();
+  }
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -231,7 +311,7 @@ export function walkthrough(
     renderer.setPixelRatio(
       Math.min(
         devicePixelRatio,
-        software ? 1 : 2,
+        software ? 1 : shot ? 1.35 : 2,
         Math.sqrt((software ? 480000 : 3000000) / (w * h)),
       ),
     );
@@ -273,6 +353,11 @@ export function walkthrough(
   function render(now: number) {
     pending = 0;
     if (signal.aborted) return;
+    if (shot) {
+      const t = clamp((now - shot.start) / shot.duration, 0, 1);
+      shot.sample(t * t * (3 - 2 * t));
+      if (t === 1 || reduce.matches) stopShot();
+    }
     if (held.size) move(clamp((now - previous) / 1000, 0.001, 0.05));
     previous = now;
     if (inside) {
@@ -305,8 +390,18 @@ export function walkthrough(
         w / camera.aspect,
         site.height * Math.cos(elevation) + d * Math.sin(elevation),
       );
-      const distance = Math.max((fit * 1.32 + d * 0.42) * zoom, d * 0.5 + 2.5);
-      const h = site.height * (camera.aspect < 1.19 ? 0.205 : 0.36);
+      // At high pitch keep the eye above the roof if it crosses the facade.
+      const distance = Math.max(
+        (fit * 1.32 + d * 0.42) * zoom,
+        Math.min(
+          (d * 0.5 + 2.5) / Math.cos(elevation),
+          (site.height + 2.5) / Math.sin(elevation),
+        ),
+      );
+      const h = Math.min(
+        site.height * (camera.aspect < 1.19 ? 0.205 : 0.36),
+        1.6 + site.height * Math.max(0, elevation - 0.04) * 2,
+      );
       camera.fov = 51;
       camera.position.set(
         center[0] + sin * distance * Math.cos(elevation),
@@ -319,9 +414,10 @@ export function walkthrough(
     }
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
-    if (held.size || transition) draw();
+    if (held.size || transition || shot) draw();
   }
   function clear() {
+    stopShot();
     held.clear();
     transition = 0;
   }
@@ -383,8 +479,16 @@ export function walkthrough(
     updateShadows();
   }
   switchView(false, 0, 0);
+  function arrive() {
+    if (reduce.matches || inside) return;
+    elevation = 0.94;
+    zoom = 1.54;
+    orbit = -0.36;
+    play("Fly-in");
+  }
   function hold(key: string, pressed: boolean) {
     if (pressed) {
+      stopShot();
       held.add(key);
       transition = 0;
       draw();
@@ -416,7 +520,7 @@ export function walkthrough(
     { signal },
   );
   canvas.addEventListener("keyup", (e) => hold(e.code, false), { signal });
-  canvas.addEventListener("blur", clear, { signal });
+  canvas.addEventListener("blur", () => held.clear(), { signal });
   window.addEventListener("blur", clear, { signal });
   document.addEventListener("visibilitychange", clear, { signal });
   let pointer: XY | undefined;
@@ -424,6 +528,7 @@ export function walkthrough(
     "pointerdown",
     (e) => {
       if (!e.isPrimary) return;
+      stopShot();
       canvas.focus({ preventScroll: true });
       canvas.setPointerCapture(e.pointerId);
       pointer = [e.clientX, e.clientY];
@@ -456,6 +561,11 @@ export function walkthrough(
     { signal },
   );
   function cameraControl(action: string) {
+    if (action === "orbit-left" || action === "orbit-right") {
+      if (!inside) play(action);
+      return;
+    }
+    stopShot();
     if (action === "entry") {
       entry = true;
       yaw = 0;
@@ -468,8 +578,7 @@ export function walkthrough(
       action === "exterior"
     )
       entry = false;
-    if (action === "orbit-left") orbit -= Math.PI / 5;
-    if (action === "orbit-right") orbit += Math.PI / 5;
+
     if (action === "zoom-in" || action === "zoom-out")
       zoom = clamp(zoom * (action === "zoom-in" ? 0.85 : 1 / 0.85), 0.48, 2.4);
     if (action === "exterior") {
@@ -491,6 +600,9 @@ export function walkthrough(
   );
   return {
     switchView,
+    play,
+    stopShot,
+    arrive,
     cameraControl,
     hold,
     dispose() {

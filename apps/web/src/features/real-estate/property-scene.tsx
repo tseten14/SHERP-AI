@@ -87,6 +87,7 @@ function Scene({
   const canvas = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof walkthrough> | null>(null);
   const pin = useRef<SVGGElement>(null);
+  const [shot, setShot] = useState<string | null>(null);
   const [problem, setProblem] = useState(false);
   const [level, setLevel] = useState(0);
   const [room, setRoom] = useState(0);
@@ -127,6 +128,7 @@ function Scene({
           );
         },
         failed,
+        setShot,
       );
     } catch {
       failed();
@@ -147,7 +149,13 @@ function Scene({
     if (inside) canvas.current?.focus({ preventScroll: true });
   }, [inside, level, room, site, plan]);
   useEffect(() => {
-    if (command) {
+    engine.current?.arrive();
+  }, [site]);
+  useEffect(() => {
+    if (
+      command &&
+      ["orbit-left", "orbit-right", "exterior"].includes(command.action)
+    ) {
       engine.current?.cameraControl(command.action);
     }
   }, [command]);
@@ -191,6 +199,11 @@ function Scene({
     <div
       className="re-stage"
       onKeyDown={(e) => {
+        if (e.key === "Escape" && shot) {
+          e.stopPropagation();
+          engine.current?.stopShot();
+          return;
+        }
         if (e.key === "Escape" && inside) {
           e.stopPropagation();
           goIn(false);
@@ -207,6 +220,16 @@ function Scene({
         <div className="re-inside-nav">
           <button type="button" onClick={() => goIn(false)}>
             Exit building
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              shot
+                ? engine.current?.stopShot()
+                : engine.current?.play("Interior walkthrough")
+            }
+          >
+            {shot ? "Stop camera" : "Interior walkthrough"}
           </button>
           {apartments.length > 0 && (
             <select
@@ -262,6 +285,39 @@ function Scene({
         </div>
       ) : (
         <div className="re-closeup">
+          <select
+            aria-label="Camera preset"
+            value=""
+            onChange={(e) => {
+              setEntryCommand(undefined);
+              engine.current?.play(e.target.value);
+            }}
+          >
+            <option value="" disabled>
+              Camera moves
+            </option>
+            {[
+              "Fly-in",
+              "Building orbit",
+              "Street approach",
+              "Drone reveal",
+              "Slow push-in",
+              "Vertical crane",
+              "Exterior walkthrough",
+              "Wide architectural view",
+            ].map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+          {shot && (
+            <button
+              type="button"
+              className="re-entrance"
+              onClick={() => engine.current?.stopShot()}
+            >
+              Stop camera
+            </button>
+          )}
           <button
             type="button"
             className="re-entrance"
@@ -364,7 +420,13 @@ function Scene({
       <div className="re-scene-caption">
         <div>
           <strong>
-            {inside ? title : atDoor ? "Front entrance" : "3D exterior"}
+            {inside
+              ? title
+              : atDoor
+                ? "Front entrance"
+                : shot && !shot.startsWith("orbit-")
+                  ? shot
+                  : "3D exterior"}
           </strong>
           <p>
             {inside

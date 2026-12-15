@@ -4,7 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as ml from "maplibre-gl";
 import type { Feature, FeatureCollection, LineString } from "geojson";
 import { propertyIndex } from "./filters";
-import { cityStyle } from "@/components/navigation/style";
+import {
+  applyBasemap,
+  exploreStyle,
+  setRelief,
+} from "@/components/navigation/explore-style";
+import { cityIcons, cityLayerIds } from "@/components/navigation/city-objects";
+import { exploreBadges } from "@/components/navigation/explore-icons";
 import {
   currency,
   cityBounds,
@@ -24,6 +30,8 @@ import {
 export type View = "2D" | "3D" | "Property" | "Aerial";
 const layerKeys = Object.keys(layers) as Layer[];
 const pickLayers = [
+  "re-clusters",
+  "re-labels",
   "re-points",
   "re-building-3d",
   "re-building-fill",
@@ -31,50 +39,48 @@ const pickLayers = [
 ];
 const empty = collection();
 function canvasStyle(): ml.StyleSpecification {
-  const style = cityStyle();
-  style.layers = style.layers.filter((layer) =>
-    [
-      "paper",
-      "landcover",
-      "landuse",
-      "park",
-      "water",
-      "waterway",
-      "road-case",
-      "roads",
-      "names",
-      "places",
-      "landmarks",
-    ].includes(layer.id),
-  );
-  style.sources = {
-    city: style.sources.city,
-    terrain: {
-      type: "raster-dem",
-      tiles: [location.origin + "/api/realworld/tiles/dem/{z}/{x}/{y}"],
-      minzoom: 8,
-      maxzoom: 15,
-      tileSize: 256,
-      encoding: "terrarium",
-      attribution: "Elevation · AWS Open Data terrain tiles",
-    },
-  };
-  const paper = style.layers.find((layer) => layer.id === "paper");
-  if (paper?.type === "background")
-    paper.paint = { "background-color": "#e8eadf" };
-  style.light = {
-    anchor: "viewport",
-    color: "#fff8e9",
-    intensity: 0.48,
-    position: [1.4, 215, 39],
+  const style = exploreStyle();
+  // Keep Explore's streets, landscape, typography and light. Only the City
+  // survey may supply real estate walls. Never stack OSM guesses on top.
+  const context = new Set([
+    ...cityLayerIds.ground,
+    "city-wood",
+    "city-parking",
+    "grove",
+  ]);
+  for (const layer of style.layers) {
+    if (
+      (layer.id.startsWith("city-") && !context.has(layer.id)) ||
+      [
+        "building-footprints",
+        "buildings",
+        "wing-footprints",
+        "campus-names",
+        "wings",
+      ].includes(layer.id)
+    )
+      layer.layout = { ...layer.layout, visibility: "none" };
+  }
+  style.sources.terrain = {
+    type: "raster-dem",
+    tiles: [location.origin + "/api/realworld/tiles/dem/{z}/{x}/{y}"],
+    minzoom: 8,
+    maxzoom: 15,
+    tileSize: 256,
+    encoding: "terrarium",
+    attribution: "Elevation · AWS Open Data terrain tiles",
   };
   return style;
 }
 function register(map: ml.Map) {
+  cityIcons(map);
+  exploreBadges(map);
+  setRelief(map, "Light", false, 0, true, false);
   for (const key of layerKeys)
     map.addSource("re-" + key, {
       type: "geojson",
       data: empty,
+      ...(key === "buildings" && { promoteId: "id" }),
       maxzoom: 17,
       tolerance: 0.3,
       attribution:
@@ -133,7 +139,38 @@ function register(map: ml.Map) {
   }
   map.addSource("re-selected", { type: "geojson", data: empty });
   map.addSource("re-route", { type: "geojson", data: empty });
-  map.addSource("re-records", { type: "geojson", data: empty });
+  map.addSource("re-records", {
+    type: "geojson",
+    data: empty,
+    cluster: true,
+    clusterMaxZoom: 14,
+    clusterRadius: 38,
+  });
+  map.addLayer({
+    id: "re-clusters",
+    type: "circle",
+    source: "re-records",
+    filter: ["has", "point_count"],
+    paint: {
+      "circle-color": "#184e67",
+      "circle-radius": ["step", ["get", "point_count"], 15, 100, 19, 1000, 23],
+      "circle-stroke-width": 2,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+  map.addLayer({
+    id: "re-count",
+    type: "symbol",
+    source: "re-records",
+    filter: ["has", "point_count"],
+    layout: {
+      "text-field": ["get", "point_count_abbreviated"],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 12,
+      "text-allow-overlap": true,
+    },
+    paint: { "text-color": "#ffffff" },
+  });
   map.addSource("re-district-labels", {
     type: "geojson",
     data: collection(
@@ -168,36 +205,50 @@ function register(map: ml.Map) {
     },
     "names",
   );
-  map.addLayer(
-    {
-      id: "re-building-shadow",
-      type: "fill",
-      source: "re-buildings",
-      paint: {
-        "fill-color": "#273931",
-        "fill-opacity": 0.16,
-        "fill-translate": [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          13,
-          ["literal", [1, 1]],
-          18,
-          ["literal", [9, 7]],
-          20,
-          ["literal", [25, 19]],
+  for (const [low, high, offset] of [
+    [0, 12, 5],
+    [12, 26, 10],
+    [26, 10000, 18],
+  ])
+    map.addLayer(
+      {
+        id: "re-building-shadow-" + low,
+        filter: [
+          "all",
+          [">=", ["get", "height"], low],
+          ["<", ["get", "height"], high],
         ],
+        type: "fill",
+        source: "re-buildings",
+        paint: {
+          "fill-color": "#273931",
+          "fill-opacity": 0.16,
+          "fill-translate-anchor": "map",
+          "fill-translate": [
+            "interpolate",
+            ["exponential", 2],
+            ["zoom"],
+            14,
+            ["literal", [offset * 0.25, offset * 0.13]],
+            20,
+            ["literal", [offset * 16, offset * 8.32]],
+          ],
+        },
       },
-    },
-    "names",
-  );
+      "names",
+    );
   map.addLayer(
     {
       id: "re-building-fill",
       source: "re-buildings",
       type: "fill",
       paint: {
-        "fill-color": "#899897",
+        "fill-color": [
+          "case",
+          ["boolean", ["feature-state", "hover"], false],
+          "#49afcf",
+          "#b7c9dc",
+        ],
         "fill-opacity": 0.6,
         "fill-outline-color": "#617677",
       },
@@ -213,21 +264,22 @@ function register(map: ml.Map) {
       paint: {
         "fill-extrusion-height": ["get", "height"],
         "fill-extrusion-color": [
-          "step",
-          ["get", "height"],
-          "#bbb6ab",
-          4,
-          "#e1d2bc",
-          6,
-          "#c5cfd4",
-          8,
-          "#e6d5c4",
-          11,
-          "#d6b3a2",
-          17,
-          "#c4ced2",
-          30,
-          "#a5bcc9",
+          "case",
+          ["boolean", ["feature-state", "selected"], false],
+          "#4398bd",
+          ["boolean", ["feature-state", "hover"], false],
+          "#8fd3ed",
+          [
+            "interpolate",
+            ["linear"],
+            ["get", "height"],
+            3,
+            "#f5f5fa",
+            16,
+            "#e4e9f1",
+            45,
+            "#b1c7df",
+          ],
         ],
         "fill-extrusion-opacity": 1,
         "fill-extrusion-vertical-gradient": true,
@@ -261,12 +313,12 @@ function register(map: ml.Map) {
     source: "re-district-labels",
     type: "symbol",
     minzoom: 11,
-    maxzoom: 17,
+    maxzoom: 15,
     layout: {
       "text-field": ["get", "name"],
       "text-font": ["Noto Sans Regular"],
       "text-size": 12,
-      "text-offset": [0, 0.4],
+      "text-offset": [0, 1.15],
     },
     paint: {
       "text-color": "#40564d",
@@ -276,6 +328,7 @@ function register(map: ml.Map) {
   });
   map.addLayer({
     id: "re-points",
+    filter: ["!", ["has", "point_count"]],
     source: "re-records",
     type: "circle",
     paint: {
@@ -308,6 +361,43 @@ function register(map: ml.Map) {
       ],
       "circle-stroke-color": "#f8faf5",
       "circle-stroke-width": 1.4,
+    },
+  });
+  map.addLayer({
+    id: "re-labels",
+    type: "symbol",
+    source: "re-records",
+    minzoom: 14,
+    filter: ["!", ["has", "point_count"]],
+    layout: {
+      "text-field": [
+        "step",
+        ["zoom"],
+        ["get", "offer"],
+        16,
+        ["get", "label"],
+        18,
+        ["get", "full"],
+      ],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 14, 11, 18, 14],
+      "symbol-sort-key": [
+        "case",
+        ["==", ["get", "selected"], true],
+        0,
+        ["==", ["get", "listed"], true],
+        1,
+        2,
+      ],
+      "text-variable-anchor": ["bottom", "top", "left", "right"],
+      "text-radial-offset": 0.8,
+      "text-padding": 5,
+      "text-max-width": 13,
+    },
+    paint: {
+      "text-color": "#123d56",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2,
     },
   });
 }
@@ -370,6 +460,7 @@ export default function EstateMap(props: Props) {
   );
   const tours = useRef(directory);
   const index = useRef(lookup);
+  const lastPitch = useRef(49);
   const previousView = useRef<View | null>(null);
   const loadedLayers = useRef(new Map<Layer, FeatureCollection>());
   const [ready, setReady] = useState(false),
@@ -398,7 +489,10 @@ export default function EstateMap(props: Props) {
         maxZoom: 20,
         minZoom: 11,
         pitch: 49,
-        maxPitch: 68,
+        maxPitch: 80,
+        maxTileCacheZoomLevels: 8,
+        cancelPendingTileRequestsWhileZooming: false,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
         maxBounds: [
           [cityBounds[0] - 0.008, cityBounds[1] - 0.008],
           [cityBounds[2] + 0.008, cityBounds[3] + 0.008],
@@ -414,6 +508,10 @@ export default function EstateMap(props: Props) {
       return;
     }
     ref.current = map;
+    if (["localhost", "127.0.0.1"].includes(location.hostname))
+      window.dispatchEvent(
+        new CustomEvent("estate-map-benchmark", { detail: { map } }),
+      );
     // Camera bounds are available before tiles load. Avoid querying an
     // arbitrary rectangle first and reordering the list when the map loads.
     const initial = rect(map);
@@ -437,7 +535,11 @@ export default function EstateMap(props: Props) {
       "bottom-left",
     );
     const motion = () => {
-      if (current.current.active && readyRef.current) {
+      if (
+        current.current.active &&
+        !current.current.inert &&
+        readyRef.current
+      ) {
         const b = rect(map);
         if (b[0] < b[2] && b[1] < b[3]) current.current.onBounds(b);
       }
@@ -459,6 +561,18 @@ export default function EstateMap(props: Props) {
     map.on("click", (e) => {
       if (!readyRef.current) return;
       const hit = map.queryRenderedFeatures(e.point, { layers: pickLayers })[0];
+      if (hit?.layer.id === "re-clusters" && hit.geometry.type === "Point") {
+        const point = hit.geometry.coordinates as [number, number];
+        const source = map.getSource<ml.GeoJSONSource>("re-records");
+        void source
+          ?.getClusterExpansionZoom(hit.properties.cluster_id)
+          .then((zoom) => {
+            if (ref.current === map && source === map.getSource("re-records"))
+              map.easeTo({ center: point, zoom, duration: 550 });
+          })
+          .catch(() => {}); // A new viewport may have replaced this cluster.
+        return;
+      }
       if (hit && typeof hit.properties.id === "string")
         current.current.onPick(
           tours.current.get(hit.properties.id)?.id ??
@@ -469,16 +583,28 @@ export default function EstateMap(props: Props) {
     let highlighted = "";
     map.on("mousemove", (e) => {
       if (!readyRef.current) return;
-      const hit = map.queryRenderedFeatures(e.point, { layers: pickLayers })[0];
+      const hits = map.queryRenderedFeatures(e.point, { layers: pickLayers });
+      const hit = hits[0];
       const id = hit?.properties.id ?? "";
-      map.getCanvas().style.cursor = id ? "pointer" : "";
+      map.getCanvas().style.cursor =
+        id || hit?.properties.cluster ? "pointer" : "";
       const footprint =
-        hit?.layer.id === "re-points"
-          ? (map.queryRenderedFeatures(e.point, {
-              layers: ["re-building-3d", "re-building-fill"],
-            })[0]?.properties.id ?? "")
-          : id;
+        hits.find(
+          (f) =>
+            f.layer.id === "re-building-fill" ||
+            f.layer.id === "re-building-3d",
+        )?.properties.id ?? "";
       if (footprint !== highlighted) {
+        if (highlighted)
+          map.removeFeatureState(
+            { source: "re-buildings", id: highlighted },
+            "hover",
+          );
+        if (footprint)
+          map.setFeatureState(
+            { source: "re-buildings", id: footprint },
+            { hover: true },
+          );
         highlighted = footprint;
         map.setFilter("re-hover", ["==", ["get", "id"], footprint]);
       }
@@ -505,6 +631,11 @@ export default function EstateMap(props: Props) {
       setTip(null);
       if (readyRef.current)
         map.setFilter("re-hover", ["==", ["get", "id"], ""]);
+      if (highlighted)
+        map.removeFeatureState(
+          { source: "re-buildings", id: highlighted },
+          "hover",
+        );
       highlighted = "";
     });
     const resize = new ResizeObserver(() => {
@@ -545,34 +676,13 @@ export default function EstateMap(props: Props) {
       "re-building-fill",
       props.visible.has("buildings") && props.view !== "Aerial",
     );
-    visibility(
-      map,
-      "re-building-shadow",
-      props.visible.has("buildings") &&
-        (props.view === "3D" || props.view === "Property"),
-    );
-    if (props.view === "Aerial" && !map.getSource("orthophoto")) {
-      map.addSource("orthophoto", {
-        type: "image",
-        url: "/realworld/ann-arbor-naip-2024.webp",
-        coordinates: [
-          [-83.767, 42.294],
-          [-83.721, 42.294],
-          [-83.721, 42.26],
-          [-83.767, 42.26],
-        ],
-      });
-      map.addLayer(
-        {
-          id: "re-aerial",
-          type: "raster",
-          source: "orthophoto",
-          paint: { "raster-opacity": 0.96 },
-        },
-        "road-case",
+    for (const low of [0, 12, 26])
+      visibility(
+        map,
+        "re-building-shadow-" + low,
+        props.visible.has("buildings") &&
+          (props.view === "3D" || props.view === "Property"),
       );
-    }
-    visibility(map, "re-aerial", props.view === "Aerial");
     visibility(map, "re-districts", props.view !== "Property");
     const useTerrain =
       props.terrain && (props.view === "3D" || props.view === "Property");
@@ -580,12 +690,12 @@ export default function EstateMap(props: Props) {
       map.setTerrain(
         useTerrain ? { source: "terrain", exaggeration: 1 } : null,
       );
-    map.setPaintProperty(
-      "roads",
-      "line-opacity",
-      props.view === "Aerial" ? 0.38 : 1,
-    );
   }, [props.layerData, props.visible, props.view, props.terrain, ready]);
+  const aerial = props.view === "Aerial";
+  useEffect(() => {
+    if (ready && ref.current)
+      applyBasemap(ref.current, aerial ? "Satellite" : "Light");
+  }, [ready, aerial]);
   useEffect(() => {
     const map = ref.current;
     if (!map || !ready) return;
@@ -600,6 +710,9 @@ export default function EstateMap(props: Props) {
             properties: {
               id: p.id,
               name: p.name,
+              label: p.name,
+              full: p.name,
+              offer: "",
               selected: props.selected === p.id,
             },
           })),
@@ -611,25 +724,46 @@ export default function EstateMap(props: Props) {
       map,
       "re-records",
       collection(
-        props.records.map((p) => ({
-          type: "Feature",
-          geometry: { type: "Point", coordinates: p.coordinate },
-          properties: {
-            id: p.id,
-            listed: p.listing?.status === "active",
-            selected: p.id === props.selected,
-            ...(props.market &&
-              p.listing?.kind === props.market.kind &&
-              p.listing.status === "active" &&
-              p.listing.price !== null && {
-                priceWeight:
-                  props.market.min === props.market.max
-                    ? 0.5
-                    : (p.listing.price - props.market.min) /
-                      (props.market.max - props.market.min),
-              }),
-          },
-        })),
+        props.records.map((p): Feature => {
+          const listing = p.listing;
+          const offer = listing
+            ? [
+                listing.status === "active" && listing.price !== null
+                  ? currency(listing.price) +
+                    (listing.kind === "rent" ? "/mo" : "")
+                  : "",
+                listing.status === "active"
+                  ? listing.kind === "sale"
+                    ? "For sale"
+                    : "For rent"
+                  : listing.status,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : "";
+          return {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: p.coordinate },
+            properties: {
+              id: p.id,
+              offer,
+              label: offer || p.name || "",
+              full: [p.name || p.address, offer].filter(Boolean).join("\n"),
+              listed: p.listing?.status === "active",
+              selected: p.id === props.selected,
+              ...(props.market &&
+                p.listing?.kind === props.market.kind &&
+                p.listing.status === "active" &&
+                p.listing.price !== null && {
+                  priceWeight:
+                    props.market.min === props.market.max
+                      ? 0.5
+                      : (p.listing.price - props.market.min) /
+                        (props.market.max - props.market.min),
+                }),
+            },
+          };
+        }),
       ),
     );
   }, [props.records, props.tourMap, props.market, props.selected, ready]);
@@ -642,6 +776,14 @@ export default function EstateMap(props: Props) {
     for (const b of props.detail?.buildings ?? [])
       features.push({ ...b, properties: { role: "building" } });
     setData(map, "re-selected", collection(features));
+    const ids = props.detail?.buildings.map((b) => b.properties.id) ?? [];
+    for (const id of ids)
+      map.setFeatureState({ source: "re-buildings", id }, { selected: true });
+    return () => {
+      if (ref.current === map)
+        for (const id of ids)
+          map.removeFeatureState({ source: "re-buildings", id }, "selected");
+    };
   }, [props.detail, ready]);
   useEffect(() => {
     const map = ref.current;
@@ -649,16 +791,25 @@ export default function EstateMap(props: Props) {
     setData(map, "re-route", props.route ? collection([props.route]) : empty);
   }, [props.route, ready]);
   const view = props.view,
-    selected = props.detail?.property;
+    selected = props.detail?.property.id;
+  const x = props.detail?.property.coordinate[0],
+    y = props.detail?.property.coordinate[1];
   useEffect(() => {
     const map = ref.current;
     if (!map || !ready) return;
     const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0
       : 900;
+    if (previousView.current === "3D" && view !== "3D")
+      lastPitch.current = map.getPitch();
     const pitch =
-      view === "2D" || view === "Aerial" ? 0 : view === "Property" ? 58 : 49;
-    if (view === "Property" && selected) {
+      view === "2D" || view === "Aerial"
+        ? 0
+        : view === "Property"
+          ? 58
+          : lastPitch.current;
+    if (view === "Property") {
+      if (!selected || x === undefined || y === undefined) return;
       if (previousView.current !== "Property")
         current.current.onExit({
           center: map.getCenter(),
@@ -667,12 +818,18 @@ export default function EstateMap(props: Props) {
           bearing: map.getBearing(),
         });
       previousView.current = view;
-      map.easeTo({ center: selected.coordinate, zoom: 18.4, pitch, duration });
+      map.flyTo({
+        center: [x, y],
+        zoom: 18.4,
+        pitch,
+        duration: duration ? 1250 : 0,
+        curve: 1.18,
+      });
     } else if (previousView.current !== view) {
       previousView.current = view;
       map.easeTo({ pitch, duration });
     }
-  }, [view, selected, ready]);
+  }, [view, selected, x, y, ready]);
   useEffect(() => {
     const m = ref.current,
       c = props.command;

@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   currency,
   estatePath,
@@ -13,7 +13,12 @@ import {
   type Property,
   type Source,
 } from "./model";
+import { inputs } from "./visualization";
 import { displayArea } from "./filters";
+const Studio = dynamic(() => import("./studio"), {
+  ssr: false,
+  loading: () => <p role="status">Opening studio…</p>,
+});
 const Panorama = dynamic(() => import("./panorama"), {
   ssr: false,
   loading: () => <p role="status">Opening panorama…</p>,
@@ -220,6 +225,7 @@ function MediaPanel({
   detail: Detail;
   onEnter: () => void;
 }) {
+  const gallery = useRef<HTMLDialogElement>(null);
   const media = detail.media;
   const [roomId, setRoom] = useState<string | null>(null),
     [unitId, setUnit] = useState(""),
@@ -253,6 +259,36 @@ function MediaPanel({
     (media.rooms.length || media.floorPlan ? media : (media.units[0] ?? media));
   const room = tour.rooms.find((r) => r.id === roomId) ?? tour.rooms[0];
   const current = media.photos[Math.min(photo, media.photos.length - 1)];
+  const advance = (delta: number) =>
+    setPhoto(
+      (index) => (index + media.photos.length + delta) % media.photos.length,
+    );
+  const caption =
+    current &&
+    (current.kind === "concept"
+      ? "AI-generated concept · "
+      : "Authorized photograph · ") + current.caption;
+  const controls = media.photos.length > 1 && (
+    <div className="re-chip-row">
+      <button
+        type="button"
+        aria-label="Previous photograph"
+        onClick={() => advance(-1)}
+      >
+        ←
+      </button>
+      <span aria-live="polite">
+        {photo + 1} / {media.photos.length}
+      </span>
+      <button
+        type="button"
+        aria-label="Next photograph"
+        onClick={() => advance(1)}
+      >
+        →
+      </button>
+    </div>
+  );
   return (
     <div className="re-media">
       {detail.buildings.length > 0 &&
@@ -278,6 +314,7 @@ function MediaPanel({
             {media.units.map((unit) => (
               <option key={unit.id} value={unit.id}>
                 {unit.name}
+                {unit.floor ? " · Floor " + unit.floor : ""}
               </option>
             ))}
           </select>
@@ -318,50 +355,65 @@ function MediaPanel({
           <p>{room.description}</p>
         </section>
       )}
+      {media.videos?.map((video) => (
+        <figure key={video.url}>
+          <video
+            controls
+            playsInline
+            preload="none"
+            aria-label={video.caption}
+            src={video.url}
+          />
+          <figcaption>
+            Authorized {video.kind} video · {video.caption}
+          </figcaption>
+        </figure>
+      ))}
       {current && (
         <section>
           <h3>Photo gallery</h3>
           <figure>
+            <button
+              type="button"
+              className="re-cover"
+              onClick={() => gallery.current?.showModal()}
+            >
+              <Image
+                unoptimized
+                width="500"
+                height="300"
+                loading="lazy"
+                src={current.url}
+                alt={current.caption}
+              />
+              <span>Expand photo</span>
+            </button>
+            <figcaption>{caption}</figcaption>
+          </figure>
+          {controls}
+          <dialog
+            aria-label="Expanded gallery"
+            ref={gallery}
+            className="re-lightbox"
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft") advance(-1);
+              if (event.key === "ArrowRight") advance(1);
+            }}
+          >
+            <button type="button" onClick={() => gallery.current?.close()}>
+              Close gallery
+            </button>
             <Image
               unoptimized
-              width="500"
-              height="300"
-              loading="lazy"
+              width={1440}
+              height={900}
               src={current.url}
               alt={current.caption}
             />
-            <figcaption>
-              {current.kind === "concept"
-                ? "AI-generated concept · "
-                : "Authorized photograph · "}
-              {current.caption}
-            </figcaption>
-          </figure>
-          {media.photos.length > 1 && (
-            <div className="re-chip-row">
-              <button
-                type="button"
-                aria-label="Previous photograph"
-                onClick={() =>
-                  setPhoto(
-                    (photo + media.photos.length - 1) % media.photos.length,
-                  )
-                }
-              >
-                ←
-              </button>
-              <span>
-                {photo + 1} / {media.photos.length}
-              </span>
-              <button
-                type="button"
-                aria-label="Next photograph"
-                onClick={() => setPhoto((photo + 1) % media.photos.length)}
-              >
-                →
-              </button>
-            </div>
-          )}
+            <p>{caption}</p>
+            {controls}
+            <SourceLink item={media.source} />
+          </dialog>
         </section>
       )}
       {tour.floorPlan && (
@@ -502,6 +554,9 @@ export function PropertyDetails({
 }) {
   const [section, setSection] = useState("Property"),
     [travel, setTravel] = useState("pedestrian");
+  const [openedStudio, setOpenedStudio] = useState(false);
+  const studio = detail.media && inputs(detail.media).length > 0;
+  const cover = detail.media?.photos.find((p) => p.kind === "photo");
   const heights = detail.buildings.flatMap((b) =>
     b.properties.height === null ? [] : [b.properties.height],
   );
@@ -510,7 +565,11 @@ export function PropertyDetails({
   const p = detail.property,
     l = p.listing;
   return (
-    <section className="re-detail" aria-label="Selected property">
+    <section
+      className="re-detail"
+      data-section={section}
+      aria-label="Selected property"
+    >
       <header>
         <div className="re-eyebrow">
           {l
@@ -549,18 +608,32 @@ export function PropertyDetails({
         </div>
       </header>
       <nav className="re-tabs" aria-label="Property sections">
-        {["Property", "Interior", "Nearby", "Enquire"].map((v) => (
+        {[
+          "Property",
+          "Interior",
+          ...(studio ? ["Studio"] : []),
+          "Nearby",
+          "Enquire",
+        ].map((v) => (
           <button
             type="button"
             key={v}
             aria-current={section === v ? "page" : undefined}
-            onClick={() => setSection(v)}
+            onClick={() => {
+              setSection(v);
+              if (v === "Studio") setOpenedStudio(true);
+            }}
           >
             {v}
           </button>
         ))}
       </nav>
       <div className="re-detail-content">
+        {openedStudio && studio && detail.media && (
+          <div hidden={section !== "Studio"}>
+            <Studio property={p.id} media={detail.media} />
+          </div>
+        )}
         {section === "Property" && (
           <>
             {detail.buildingAddresses &&
@@ -580,6 +653,22 @@ export function PropertyDetails({
                   </select>
                 </label>
               )}
+            {cover && (
+              <button
+                className="re-cover"
+                type="button"
+                onClick={() => setSection("Interior")}
+              >
+                <Image
+                  unoptimized
+                  width={640}
+                  height={360}
+                  src={cover.url}
+                  alt={cover.caption}
+                />
+                <span>Open photo gallery</span>
+              </button>
+            )}
             <FootprintPreview detail={detail} />
             <dl className="re-facts">
               <div>

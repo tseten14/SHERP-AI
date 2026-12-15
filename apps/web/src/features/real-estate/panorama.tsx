@@ -1,4 +1,5 @@
 "use client";
+import { toggleSurfaceFullscreen } from "./fullscreen";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
@@ -21,6 +22,7 @@ export default function Panorama({
       { room: string; x: number; y: number }[]
     >([]),
     [status, setStatus] = useState<"loading" | "ready" | "image">("loading");
+  const [fullscreenError, setFullscreenError] = useState(false);
   const staticView = status === "image";
   useEffect(() => {
     const host = holder.current;
@@ -221,12 +223,17 @@ export default function Panorama({
           <button
             type="button"
             onClick={() => {
-              if (document.fullscreenElement) void document.exitFullscreen();
-              else void holder.current?.requestFullscreen?.();
+              setFullscreenError(false);
+              void toggleSurfaceFullscreen(holder.current).catch(() =>
+                setFullscreenError(true),
+              );
             }}
           >
             Full screen
           </button>
+          {fullscreenError && (
+            <span role="status">Full screen unavailable.</span>
+          )}
         </div>
       )}
     </div>

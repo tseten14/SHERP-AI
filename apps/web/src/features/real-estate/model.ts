@@ -57,8 +57,10 @@ export type Tour = {
   floorPlan?: string;
 };
 export type Media = Tour & {
+  allowVisualization?: boolean;
+  videos?: { url: string; caption: string; kind: "interior" | "exterior" }[];
   photos: { url: string; caption: string; kind: "photo" | "concept" }[];
-  units: (Tour & { id: string; name: string })[];
+  units: (Tour & { id: string; name: string; floor?: string })[];
   source: Source;
 };
 export type Property = {

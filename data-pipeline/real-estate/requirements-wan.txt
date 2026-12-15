@@ -1,0 +1,14 @@
+# Optional standalone Python 3.11 worker. Keep separate from DA3 and ingestion.
+torch==2.15.0
+torchvision==0.29.2
+diffusers==0.43.0
+accelerate==1.16.0
+transformers==5.27.1
+safetensors==0.8.0
+sentencepiece==0.2.3
+protobuf==7.37.0
+ftfy==6.3.1
+opencv-python==5.1.0.95
+numpy==2.4.6
+Pillow==13.0.0
+imageio-ffmpeg==0.8.2
