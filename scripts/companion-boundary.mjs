@@ -9,6 +9,7 @@ export function companionEnvironment(source) {
       key.startsWith("SHERPAI_ACCOUNTS_") ||
       key.startsWith("SHERPAI_REAL_ESTATE_") ||
       [
+        "OPENAI_API_KEY",
         "SHERPAI_MAPPING_TOKEN",
         "SHERPAI_GEODATA_DATABASE_URL",
         "SHERPAI_GEODATA_TEST_DATABASE_URL",

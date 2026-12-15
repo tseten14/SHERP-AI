@@ -8,7 +8,7 @@ export function admitAccountRequest(
   username?: string,
 ): Promise<boolean>;
 export function admitApiRequest(
-  action: "city-cv" | "drive-runs" | "geodata" | "mapdiff",
+  action: "city-cv" | "drive-runs" | "geodata" | "mapdiff" | "chat",
   username: string,
 ): Promise<boolean>;
 export function clearAccountLoginAttempts(username: string): Promise<void>;

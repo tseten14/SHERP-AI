@@ -122,7 +122,7 @@ export default function Documentation() {
             <SectionHeader id="overview">Overview</SectionHeader>
             <div className="prose-dark space-y-4 text-sm leading-relaxed text-foreground/85">
               <p>GEO-Heat-AI is an AI-powered system that translates RGB drone imagery into thermal images to support urban heat resilience research. The project is conducted in Ann Arbor, Michigan, and organized by the University of Michigan Center for Global Health Equity, MIDAS (Michigan Institute for Data and AI in Society), and AWS Cloud.</p>
-              <p>The broader goal is to enable scalable, cost-effective thermal mapping of urban environments without requiring expensive thermal cameras on every flight. This repository includes a <strong className="text-foreground">working path</strong>: a FastAPI service runs <strong className="text-foreground">ThermalGen</strong> (flow-based RGB→thermal), and the <strong className="text-foreground">/demo</strong> page calls it end to end. Weather metadata and satellite embeddings are passed from the client for future conditioning; the current baseline inference uses RGB only.</p>
+              <p>The demo estimates relative thermal brightness from one RGB image. A matching thermal reference is optional and is used only to evaluate the output. Absolute surface and air temperatures require separate measurements.</p>
             </div>
 
             {/* Repository */}
@@ -131,7 +131,7 @@ export default function Documentation() {
               <p>The monorepo is organized as follows:</p>
               <ul className="list-disc list-inside space-y-2 text-muted-foreground">
                 <li><strong className="text-foreground">frontend/</strong> — Vite + React + TypeScript. Live demo uploads RGB (and optionally a reference thermal for metrics). Vite proxies <code className="font-mono text-xs bg-muted/50 px-1 rounded">/api</code> to the backend during development.</li>
-                <li><strong className="text-foreground">backend/</strong> — FastAPI app: <code className="font-mono text-xs bg-muted/50 px-1 rounded">GET /api/health</code>, <code className="font-mono text-xs bg-muted/50 px-1 rounded">POST /api/predict</code>. Loads <code className="font-mono text-xs bg-muted/50 px-1 rounded">thermalgen_demo.ThermalGenSIT</code> from <code className="font-mono text-xs bg-muted/50 px-1 rounded">backend/ml/ThermalGen/</code>.</li>
+                <li><strong className="text-foreground">backend/</strong> runs the prediction service. Check <code className="font-mono text-xs">GET /api/model-info</code> for the selected model and device.</li>
                 <li><strong className="text-foreground">backend/ml/ThermalGen/</strong> — Model code, configs, and SiT + flow-matching training stack (upstream ThermalGen style).</li>
                 <li><strong className="text-foreground">backend/ml/thermalgen_end_to_end.ipynb</strong> — Main notebook (competition pipeline + Section 12): same letterbox geometry as the API, false-color saves, SiT fine-tune with <code className="font-mono text-xs bg-muted/50 px-1 rounded">save_pretrained</code> to <code className="font-mono text-xs bg-muted/50 px-1 rounded">backend/ml/checkpoints/thermalgen_finetuned</code>, and eval helpers.</li>
                 <li><strong className="text-foreground">backend/Dataset/RGB</strong> and <strong className="text-foreground">.../Thermal</strong> — Paired training files with matching names (e.g. <code className="font-mono text-xs">0.JPG</code> on both sides).</li>
@@ -185,8 +185,9 @@ export default function Documentation() {
             {/* Baseline */}
             <SectionHeader id="baseline">Baseline Model: ThermalGen</SectionHeader>
             <div className="space-y-4 text-sm leading-relaxed text-foreground/85">
-              <p>ThermalGen is a flow-based generative model for RGB-to-thermal translation (SiT backbone, KL-VAE latents, flow matching + ODE sampling). It is the hackathon baseline. In this repo, the API defaults to Hugging Face <code className="font-mono text-xs bg-muted/50 px-1 rounded">xjh19972/ThermalGen-L-2-concat</code>, matching <strong className="text-foreground">backend/ml/thermalgen_end_to_end.ipynb</strong> Section 12.</p>
-              <p><strong className="text-foreground">Inference in production (backend):</strong> RGB is letterboxed to 256×256 (preserving aspect ratio), the model samples a thermal latent conditioned on RGB latents and a dataset index, then output is uncropped to the original resolution. The PNG returned to the browser is a <strong className="text-foreground">false-color</strong> RGB image (matplotlib colormap, default inferno) so the demo matches colored thermal displays—not raw grayscale.</p>
+              <p>ThermalGen is the original flow-based model. Local installations can also load a conditional U-Net trained in the notebook. Both paths fit the RGB image inside a 256 × 256 grid, then restore the output to the upload dimensions.</p>
+              <p>The optional spatial research model uses a multiscale network trained on aligned daytime SegFly pairs. It estimates WhiteHot camera intensity at up to 640 pixels on the long side. Enlarging the returned PNG adds no measured detail. SegFly is licensed for noncommercial use under CC BY-NC-SA 4.0.</p>
+              <p>Use the uncertainty view to find wider estimated intervals. The inspector reports a range in relative intensity units. Other camera palettes, lighting and unfamiliar surfaces can make that range unreliable.</p>
               <p><strong className="text-foreground">Fine-tuning:</strong> Use the v2 notebook to train on your pairs; save with <code className="font-mono text-xs bg-muted/50 px-1 rounded">save_pretrained</code> and point <code className="font-mono text-xs bg-muted/50 px-1 rounded">THERMALGEN_CHECKPOINT</code> at that directory when starting uvicorn.</p>
               <p>Key components (high level):</p>
               <ul className="list-disc list-inside space-y-1 text-muted-foreground">
@@ -199,7 +200,7 @@ export default function Documentation() {
             {/* Satellite */}
             <SectionHeader id="satellite">Satellite Embeddings: AlphaEarth</SectionHeader>
             <div className="space-y-4 text-sm leading-relaxed text-foreground/85">
-              <p className="text-xs text-muted-foreground border-l-2 border-primary/40 pl-3 py-1">The live <code className="font-mono">POST /api/predict</code> handler does <strong className="text-foreground">not</strong> read satellite embeddings yet; the demo still sends a placeholder shape for forward compatibility.</p>
+              <p className="text-xs text-muted-foreground border-l-2 border-primary/40 pl-3 py-1">The spatial model uses RGB alone. It requires neither weather metadata nor satellite embeddings.</p>
               <p>Google DeepMind's AlphaEarth Foundations model produces a 64-dimensional embedding field representing the Earth's surface. It integrates data from multiple sources:</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 my-4">
                 {["Sentinel-2", "Landsat-8/9", "SAR (Sentinel-1)", "LiDAR (GEDI)", "Copernicus DEM", "ERA5 Climate", "GRACE Gravity", "NLCD Landcover", "Wikipedia Text", "GBIF Species"].map(s => (
@@ -239,7 +240,7 @@ export default function Documentation() {
                 <li><strong className="text-foreground">Install &amp; run FastAPI</strong> — <code className="font-mono text-xs bg-muted/50 px-1 py-0.5 rounded">cd backend &amp;&amp; pip install -r requirements.txt &amp;&amp; uvicorn main:app --reload --port 8000</code></li>
                 <li><strong className="text-foreground">Run the frontend</strong> — <code className="font-mono text-xs bg-muted/50 px-1 py-0.5 rounded">cd frontend &amp;&amp; npm run dev</code>; Vite proxies <code className="font-mono text-xs">/api</code> to port 8000.</li>
                 <li><strong className="text-foreground">Optional production URL</strong> — set <code className="font-mono text-xs bg-muted/50 px-1 py-0.5 rounded">VITE_API_URL</code> to your deployed API origin (no trailing slash).</li>
-                <li><strong className="text-foreground">Fine-tune</strong> — run <code className="font-mono text-xs bg-muted/50 px-1 py-0.5 rounded">backend/ml/thermalgen_end_to_end.ipynb</code> Section 12 (or set <code className="font-mono text-xs">THERMALGEN_CHECKPOINT</code> to the <code className="font-mono text-xs">save_pretrained</code> folder).</li>
+                <li><strong className="text-foreground">Choose a checkpoint</strong> by setting <code className="font-mono text-xs">THERMALGEN_CHECKPOINT</code> before starting the API. For the research workflow, see <code className="font-mono text-xs">docs/spatial-training.md</code>.</li>
               </ol>
               <h4 className="font-semibold text-foreground mt-6 mb-3">Request body — <code className="font-mono text-sm">POST /api/predict</code></h4>
               <CopyBlock code={`fetch("/api/predict", {
@@ -263,7 +264,7 @@ export default function Documentation() {
     ground_truth_thermal: optionalBase64ForMetrics,
   }),
 });`} />
-              <p className="text-xs text-muted-foreground">Response: <code className="font-mono text-xs">thermal_image</code> (base64 PNG, RGB false-color), and <code className="font-mono text-xs">psnr</code> / <code className="font-mono text-xs">ssim</code> / <code className="font-mono text-xs">lpips</code> as numbers or <code className="font-mono text-xs">null</code> if <code className="font-mono text-xs">ground_truth_thermal</code> was omitted.</p>
+              <p className="text-xs text-muted-foreground">Read <code>intensity_png</code> for the 8-bit estimate and <code>thermal_image</code> for the color preview. The spatial model also returns <code>interval_radius_png</code>. Subtract and add that radius at each pixel, clipping to 0–255. PSNR, SSIM and LPIPS require an aligned reference.</p>
             </div>
 
             {/* AWS */}

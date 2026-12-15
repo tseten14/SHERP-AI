@@ -1,0 +1,39 @@
+In (s)	Out (s)	Source	Shot prompt and camera direction	Transition
+0	3	Blue Marble / Three.js	Let a thin atmosphere catch the first blue light. Rotate the Americas in from screen right. Keep negative space on the night side.	Accelerate into daylight.
+3	6.6	Blue Marble / Three.js	Center Michigan on a sunlit sphere. Increase angular scale, retain the curvature at the edge, drift high clouds across the approaching Great Lakes.	Fill the lens with cloud.
+6.6	10	NAIP / Driving route	Break through diffuse white into the oblique Ann Arbor mosaic. Bank gently left while the mapped streets and calculated route gain light.	Diagonal reveal of Explore.
+10	12	Explore	Start in plan view in the dark basemap. Frame the Huron River and campus together under the location title.	Carry the zoom into pitch.
+12	15	Explore	Switch to 3D. Move across campus on a narrowing radius. Use the city inventory and keep roads readable between blocks.	Continue the turn.
+15	18	Explore	Descend past extrusions and trees toward the Thompson and Madison junction. Maintain a cool ambient palette.	Overlap the daylight reconstruction.
+18	22	Driving Simulation	Begin a hundred metres above the vehicle. Follow the blue sedan while descending and turning to a side profile in afternoon light.	Hold direction as the vehicle fills frame.
+22	24	Driving Simulation	Track the passenger side at reduced playback speed. Keep the sedan low in the composition and reveal the Driving World title.	Rotate toward the rear wheel.
+24	26	Driving Simulation	Ease behind the sedan in a low three-quarter view. Keep the sidewalk and traffic ahead in sight.	Match on the blue body.
+26	29	Driving Simulation	Elevate to an offset, fixed compass bearing as the car approaches South State. Keep the junction and crossing in frame.	Dolly toward the turn.
+29	32	Driving Simulation	Watch the left turn from a distance of ten metres. Let the car change heading inside the frame.	Match its exit into a chase shot.
+32	35.6	Lead vehicle stop	Keep the orange car and the speed and spacing readout visible together. Use the simulator clock for all data.	Allow the lead vehicle to brake.
+35.6	38	Lead vehicle stop	Hold the view as the gap begins closing. Keep the following car and the approaching intersection centered.	Raise the lens a metre.
+38	41	Lead vehicle stop	Let the view slide to the flank while speed falls to zero. Observe the bar contracting from live scenario values.	Maintain the dolly.
+41	45	Lead vehicle stop	Continue the boom down at rest, with the nine metre center separation visible. Leave room for the score to recede.	Cut inside the car.
+45	47	Driving Simulation	Hide the player body through Driver view. Aim over the road from seat height as the orange car pulls away.	Sweep relative depth across the lane.
+47	51	DA3-Base	Draw range contours in warm near and cool far tones from the moving driver image. Preserve underlying texture and avoid absolute distance units.	Return to visible light.
+51	55	Simulated perception	Rise from chase height, enable the product perception view and hold both directions of traffic in frame.	Tilt to vertical.
+55	58	Driving Simulation	Look nearly straight down between the façades and track both lanes through the block.	Reframe the next stretch.
+58	61	Driving Simulation	Crane rapidly up from the centerline between the parking structures. Hold the blue sedan until it becomes a point.	Bank out over adjacent roofs.
+61	64	Driving Simulation	Keep moving up and back until streets form a continuous grid. Introduce map attribution.	Blend to USDA imagery.
+64	69	Traffic GeoAI context	Project the saved trip onto aerial photography. Extend cyan lines over the street graph. Add moving dashes as illustrative flow only.	Match the roof scale to the scan.
+69	72	NAIP 2024	Move over the downtown and campus crop in natural daylight. Let raw roofs lead the frame before the scan reaches them.	Introduce a traveling edge.
+72	75	CV Scan	Reveal registered SAM 3 building proposals behind the scan edge. Keep the masks translucent to preserve the roofs.	Carry the same rotation and scale.
+75	78	CV Scan	Track across the selected outlines. Let image detail show through the cyan fill. Use candidate wording.	Match to the road center.
+78	81	GeoVideo prototype	Begin with a driver-height recording of the simulation. Reveal a compact track ID above the lead vehicle.	Retain identity across frames.
+81	86	GeoVideo prototype	Follow the growing vehicle box and observed lane candidates as the car slows. Use only returned observations.	Move from a road to a regional map.
+86	89	Emission Maps	Bank above southeast Michigan with the app's actual Climate TRACE beacons. Show sector colors without implying point measurements.	Continue eastward rotation.
+89	92	Emission Maps	Move closer toward the Detroit and Ann Arbor corridor. Keep the year and estimate qualifier in view.	Match the regional view back to the scan crop.
+92	95	ThermalPredict AI	Return to the earlier RGB tile. Move along the same buildings as the thermal pass begins on the left.	Let the model raster take over.
+95	99	ThermalPredict AI	Hold the intensity legend over the inferno color scale, without degree units. Ease into the warm roof colors.	Match the brick façade.
+99	102	Real Estate	Orbit the simulated exterior of the selected city property, dropping to the path under afternoon light.	Align with the front entrance.
+102	103	Real Estate	Take the Front door preset forward on the door axis. Keep facade verticals parallel.	Pass the threshold.
+103	106	Real Estate	Enter the simulated room. Pan from the hallway toward the daylight and sofa. Make the estimated nature of the tour clear.	Cut to the city footprint.
+106	109	GeoData Engine	On the subdued Ann Arbor street map, bring in the FHWA input count and duplicate count as bridge coordinates settle.	Continue east with the validation result.
+109	112	GeoData Engine	Show the final distinct record count while the spatial output lands over the roads. Preserve the map as the visual link.	Return to aerial texture.
+112	115.5	Composite	Bring property, segmentation, simulation, estimated emissions, thermal inference, map and bridge data together in seven moving strips. Keep the car in the widest strip.	Close the strips onto the street graph.
+115.5	120	Brand	Dim the moving aerial plate. Resolve the three gold slashes, the white and gold wordmark, and the full tagline. Allow the last chord to decay.	Fade picture and sound by frame 2880.

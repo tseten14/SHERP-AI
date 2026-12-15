@@ -1,3 +1,4 @@
+import { LaunchFilm } from "@/components/site/launch-film";
 import { AccountLayout } from "./account-layout";
 
 /** Keep credentials out of forms that cannot establish a session. */
@@ -10,6 +11,7 @@ export function AccountUnavailable({ retry }: { retry: string }) {
       <p className="account-switch">
         <a href={retry}>Try again</a>
       </p>
+      <LaunchFilm />
     </AccountLayout>
   );
 }

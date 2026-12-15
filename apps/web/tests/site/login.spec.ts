@@ -151,3 +151,48 @@ test("the account map moves and can be paused with the keyboard", async ({
   );
   expect(await frame()).toBe(still);
 });
+
+test("account help works before sign-in while the chat API stays private", async ({ page }) => {
+  for (const path of ["/login", "/signup"]) {
+    await page.goto(path);
+    await page.getByRole("button", { name: "Ask SherpAI" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("How do I get an account?")).toBeVisible();
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  }
+  expect((await page.request.post("/api/chat", { data: {} })).status()).toBe(401);
+});
+
+test("visitors can watch the captioned film while the workspace stays private", async ({
+  page,
+}) => {
+  const film = "/film/physical-world.mp4";
+  let requested = false;
+  page.on("request", (request) => {
+    if (request.url().endsWith(film)) requested = true;
+  });
+  await page.goto("/");
+  const preview = page.getByRole("link", { name: /Watch the film/ });
+  await expect(preview).toHaveAttribute("href", film);
+  expect(requested).toBe(false);
+  await preview.press("Enter");
+  const dialog = page.getByRole("dialog", { name: /physical world/ });
+  await expect(dialog).toBeVisible();
+  const player = dialog.locator("video");
+  await expect(player).toHaveAttribute("src", film);
+  await expect(player.locator("track")).toHaveAttribute("kind", "captions");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(preview).toBeFocused();
+  await expect(page.locator("video")).not.toHaveAttribute("src", film);
+
+  const range = await page.request.get(film, {
+    headers: { Range: "bytes=0-15" },
+    maxRedirects: 0,
+  });
+  expect(range.status()).toBe(206);
+  expect(range.headers()["content-type"]).toContain("video/mp4");
+  const captions = await page.request.get("/film/physical-world.vtt");
+  expect(await captions.text()).toMatch(/^WEBVTT/);
+  expect((await page.request.get("/map", { maxRedirects: 0 })).status()).toBe(307);
+});

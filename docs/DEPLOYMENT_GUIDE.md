@@ -39,6 +39,8 @@ Set `SHERPAI_SIGNUP_MODE=closed` for restricted workspaces before loading privat
 
 Account sessions and request limits share one store. For a single host, set `SHERPAI_ACCOUNTS_DB` to a private, durable SQLite file. On Vercel, set `SHERPAI_ACCOUNTS_DATABASE_URL` to a pooled Postgres connection with a dedicated role. Create the private `sherpai_auth` schema and grant the role USAGE and CREATE there. The app creates its tables at startup. Keep the schema outside the provider's public API and set `SHERPAI_ACCOUNTS_TLS_CA` to the provider's CA if needed for certificate verification. Keep the connection and `SHERPAI_GATE_SECRET` server-side and redeploy after changing production variables. A new account store starts empty.
 
+For **Ask SherpAI**, set `OPENAI_API_KEY` as a server secret in the web environment and restart or redeploy. Keep it out of public variables. The signed-in chat route uses GPT-5.4 mini through the OpenAI Responses API with response storage disabled. The account store enforces eight requests per account and 40 across the installation per minute. Requests can incur API charges. Without a key, the site still runs and chat points to the user guide.
+
 Set companion URLs before building the website so its frame policy includes the correct origins. On Vercel or with a non-loopback `SHERPAI_PUBLIC_ORIGIN`, companions require HTTPS and cannot fall back to a local server. The emissions explorer has a published default. Other unconfigured tools show an unavailable message. Leave `SHERPAI_DEV_ORIGIN` to the integrated local launcher.
 
 ## 3. Prepare and start MapDiff

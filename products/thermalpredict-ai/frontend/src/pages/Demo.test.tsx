@@ -72,3 +72,28 @@ it("retries with the selected files and clears metrics when the reference change
     screen.queryByRole("heading", { name: "Reference comparison" }),
   ).toBeNull();
 });
+
+it("shows uncertainty only for the calibrated model and flags unusual imagery", async () => {
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = vi.fn(() => "blob:preview");
+    static revokeObjectURL = vi.fn();
+  });
+  vi.mocked(predict).mockResolvedValue({
+    thermal_image: "Yw==", intensity_png: "aQ==", interval_radius_png: "cg==",
+    raster: {
+      width: 640, height: 512, grid_size: 640, grid_width: 640, grid_height: 512,
+      model: "segfly.spatial.pt", colormap: "inferno", display_stretch: "fixed",
+      outside_training_range: true,
+    },
+    psnr: null, ssim: null, lpips: null,
+  });
+  render(<Demo />);
+  fireEvent.change(screen.getByLabelText("Choose or drop an RGB image"), {
+    target: { files: [new File(["rgb"], "rgb.png", { type: "image/png" })] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Generate Thermal Prediction" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Uncertainty" }));
+  expect(screen.getByAltText("Estimated interval radius")).toHaveAttribute("src", "data:image/png;base64,cg==");
+  expect(screen.getByText(/falls outside/)).toBeVisible();
+  expect(screen.getByText(/640 × 512 model input/)).toBeVisible();
+});

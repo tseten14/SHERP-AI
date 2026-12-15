@@ -3,15 +3,12 @@ import type { PredictOutput } from "@/api/predict";
 
 type Raster = NonNullable<PredictOutput["raster"]>;
 
-export function RasterInspector({ raster, encoded }: { raster: Raster; encoded: string }) {
+function useRaster(raster: Raster, encoded?: string) {
   const [context, setContext] = useState<CanvasRenderingContext2D | null>(null);
-  const [x, setX] = useState(0);
-  const [y, setY] = useState(0);
   useEffect(() => {
     let active = true;
     setContext(null);
-    setX(0);
-    setY(0);
+    if (!encoded) return;
     const image = new Image();
     image.onload = () => {
       if (!active || image.width !== raster.width || image.height !== raster.height) return;
@@ -25,6 +22,19 @@ export function RasterInspector({ raster, encoded }: { raster: Raster; encoded: 
     image.src = `data:image/png;base64,${encoded}`;
     return () => { active = false; };
   }, [encoded, raster.width, raster.height]);
+  return context;
+}
+
+export function RasterInspector({ raster, encoded, radius }: { raster: Raster; encoded: string; radius?: string }) {
+  const context = useRaster(raster, encoded);
+  const uncertainty = useRaster(raster, radius);
+  const [x, setX] = useState(0);
+  const [y, setY] = useState(0);
+  useEffect(() => {
+    setX(0);
+    setY(0);
+  }, [encoded, raster.width, raster.height]);
+  const margin = uncertainty?.getImageData(x, y, 1, 1).data[0];
   const value = context?.getImageData(x, y, 1, 1).data[0];
   function selectPeak() {
     if (!context) return;
@@ -59,6 +69,9 @@ export function RasterInspector({ raster, encoded }: { raster: Raster; encoded: 
           ))}
         <output aria-live="polite" className="py-1 font-mono">
           {value == null ? "Intensity unavailable" : `${value} / 255`}
+          {margin != null && value != null && (
+            <span className="block text-xs">Estimated range {Math.max(0, value - margin)}–{Math.min(255, value + margin)}</span>
+          )}
         </output>
         <button type="button" className="min-h-9 rounded border border-border px-2 text-primary disabled:opacity-50"
           onClick={selectPeak} disabled={!context}>Locate peak</button>
@@ -67,7 +80,7 @@ export function RasterInspector({ raster, encoded }: { raster: Raster; encoded: 
         <span>0</span><meter className="w-full" min={0} max={255} value={value} aria-label="Selected predicted intensity, 0 to 255" /><span>255</span>
       </div>}
       <p className="text-xs text-muted-foreground">
-        {raster.width} × {raster.height} px · {raster.model} · {raster.grid_size} × {raster.grid_size} model input.
+        {raster.width} × {raster.height} px · {raster.model} · {raster.grid_width ?? raster.grid_size} × {raster.grid_height ?? raster.grid_size} model input.
         {" "}Color rendering uses {raster.colormap} ({raster.display_stretch}). The inspector reads the underlying 8-bit prediction.
       </p>
     </section>
