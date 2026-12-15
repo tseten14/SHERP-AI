@@ -125,7 +125,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
                   : "Check the service address and connection, then retry."}
               </p>
               {status.localWorkspace && !status.mounted && (
-                <code>npm run dev</code>
+                <code>{app.id === "geo-video" ? "npm run dev:geo-video" : "npm run dev"}</code>
               )}
               <button
                 className="button"

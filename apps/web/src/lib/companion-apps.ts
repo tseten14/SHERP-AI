@@ -20,6 +20,13 @@ const mapCompanions = [
     launcher: "satellite",
   },
   {
+    id: "geo-video",
+    label: "GeoVideo",
+    url: undefined,
+    local: "http://127.0.0.1:8186",
+    launcher: "geo-video",
+  },
+  {
     id: "thermalpredict-ai",
     label: "ThermalPredict AI",
     url: process.env.NEXT_PUBLIC_THERMALPREDICT_URL,
@@ -91,6 +98,8 @@ export function companionUrl(app: Companion) {
 }
 
 export function mountedCompanionPath(app: Companion) {
+  // Private uploads stay on the dedicated loopback service.
+  if (app.id === "geo-video") return null;
   if (!localMountAllowed(app.url)) return null;
   return companionMount(app.id) + new URL(app.local).pathname.slice(1);
 }

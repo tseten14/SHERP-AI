@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GeoVideo · SherpAI</title>
+    <link rel="stylesheet" href="screen.css" />
+    <script type="module" src="player.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg
+          width="29"
+          height="29"
+          viewBox="0 0 30 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          aria-hidden="true"
+        >
+          <rect x="2" y="4" width="26" height="22" rx="5" />
+          <path d="M7 21l5-12m11 12L18 9M15 21v-5m0-3V9" /></svg
+        >GeoVideo
+      </h1>
+      <span>Local processing</span
+      ><button id="remove" hidden>Delete recording</button>
+    </header>
+    <main>
+      <section>
+        <div id="stage">
+          <div id="drop">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 900 440"
+              preserveAspectRatio="none"
+            >
+              <path
+                fill="#1c3649"
+                d="M0 183l110 52 50-10 118 63 70-14 120 41 219-72 59 4 154-69v262H0Z"
+              />
+              <path
+                fill="#25495b"
+                d="M0 239l144 37 104 5 200 44 157-33 120 8 175-64v204H0Z"
+              />
+              <path
+                fill="#36616b"
+                d="M0 272l238 41 227 11 120-3 315-49v168H0Z"
+              />
+              <path
+                fill="#172f43"
+                d="M130 440Q260 356 451 331Q550 316 414 311Q612 316 512 334Q447 352 826 440Z"
+              />
+              <g stroke="#64d5ce" fill="none" stroke-width="2">
+                <path
+                  d="M141 440Q272 356 452 331Q544 316 414 311M810 440Q443 352 510 334Q609 316 414 311"
+                />
+              </g>
+              <path
+                stroke="#ffca66"
+                fill="none"
+                stroke-width="3"
+                stroke-dasharray="21 10 15 8 10 7 6 5 4 4 3 3 2 2"
+                d="M459 440Q390 365 476 334Q560 316 414 311"
+              />
+              <g stroke="#a1e1de" fill="none" stroke-width="2">
+                <path
+                  d="M40 86V40h46M814 40h46v46M40 354v46h46M814 400h46v-46"
+                />
+              </g>
+            </svg>
+            <div>
+              <h2>Review a drive</h2>
+              <p>Drop a dashcam recording here</p>
+              <button id="browse">Choose video</button>
+              <input type="file" id="file" accept=".mp4,.mov,.m4v" hidden />
+              <small>MP4, MOV or M4V · Up to 30 minutes</small>
+            </div>
+          </div>
+          <div id="viewer" hidden>
+            <video controls playsinline preload="metadata" id="video"></video
+            ><canvas id="overlay"></canvas>
+          </div>
+        </div>
+        <div id="transport" hidden>
+          <button id="original" aria-pressed="true">Original</button>
+          <button id="review" aria-pressed="false" disabled>Analyzed</button>
+          <output id="stamp">0.000 s</output>
+          <button aria-label="Previous frame" id="prev" disabled>
+            −1 frame
+          </button>
+          <button aria-label="Next frame" id="next" disabled>+1 frame</button>
+        </div>
+        <p id="error" role="alert"></p>
+        <div id="progress" hidden>
+          <progress></progress><span role="status" id="state"></span
+          ><button id="cancel">Cancel</button>
+        </div>
+        <div id="layers" hidden>
+          <div class="row">
+            <label><input type="checkbox" id="boxes" checked /> Objects</label>
+            <label><input type="checkbox" id="ids" checked /> Track IDs</label>
+            <label><input type="checkbox" id="trails" />Trails</label>
+            <label><input type="checkbox" id="lines" checked /> Lanes</label>
+            <label><input type="checkbox" id="area" checked /> Surface</label>
+            <label
+              >Opacity
+              <input type="range" id="alpha" min="0" max="75" value="27"
+            /></label>
+          </div>
+          <div class="row">
+            <select id="category" aria-label="Class filter">
+              <option value="">All classes</option>
+            </select>
+            <label
+              >Confidence
+              <input
+                id="filter"
+                type="range"
+                min="0"
+                max="100"
+                value="35" /><output id="level"></output
+            ></label>
+          </div>
+          <h2 id="count"></h2>
+          <div id="objects"></div>
+          <p id="scene"></p>
+          <details>
+            <summary id="eventTitle">Review cues</summary>
+            <div id="events"></div>
+          </details>
+        </div>
+        <section id="details" hidden>
+          <h2 id="name"></h2>
+          <dl id="meta"></dl>
+        </section>
+      </section>
+      <aside>
+        <form id="config">
+          <fieldset id="settings">
+            <legend>Analysis</legend>
+            <label for="model">Pipeline</label>
+            <select id="model">
+              <option value="open-source">Open-source CV · NanoDet</option>
+              <option disabled>SherpAI GeoVision · Phase 2</option>
+            </select>
+            <label
+              ><input id="objectsOn" type="checkbox" checked /> Objects, tracks
+              and review cues</label
+            >
+            <label class="slider"
+              >Track threshold
+              <input
+                id="threshold"
+                type="range"
+                min="15"
+                max="85"
+                value="35"
+              /><output id="score">35%</output></label
+            >
+            <label
+              ><input id="lanes" type="checkbox" checked /> Visible lane
+              markings</label
+            >
+            <label
+              ><input id="surface" type="checkbox" checked /> Road surface
+              estimate</label
+            >
+            <h2>Privacy &amp; export</h2>
+            <label
+              ><input id="faces" type="checkbox" checked /> Blur faces</label
+            >
+            <label
+              ><input id="vehicles" type="checkbox" checked /> Blur lower
+              vehicle regions</label
+            >
+            <label
+              ><input id="plates" type="checkbox" /> Detect and blur plates
+              locally</label
+            >
+            <small
+              >Enable plate detection only with authorization. Blurring can miss
+              details. Review before sharing.</small
+            >
+            <label id="gps" hidden
+              ><input id="location" type="checkbox" /> Include recording
+              location in data</label
+            >
+            <label for="retention">Delete after processing</label>
+            <select id="retention">
+              <option value="1">After 1 hour</option>
+              <option value="6">After 6 hours</option>
+              <option value="24">After 24 hours</option>
+            </select>
+          </fieldset>
+          <button id="run" disabled>Analyze video</button>
+        </form>
+        <div id="results" hidden>
+          <h2>Analysis complete</h2>
+          <p id="metrics"></p>
+          <a id="mp4" download>Annotated MP4</a>
+          <a id="json" download>Observations · NDJSON</a>
+          <small id="policy"></small>
+          <button id="again">Change settings</button>
+        </div>
+        <p class="note">
+          Use authorized, road-facing footage. The original stays on this
+          computer. Exports are silent.
+        </p>
+      </aside>
+    </main>
+  </body>
+</html>
