@@ -8,6 +8,7 @@ import onnxruntime as ort
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.special import softmax
 
+from temporal import Camera
 from weights import verified
 
 LABELS = {
@@ -44,7 +45,15 @@ Point = tuple[Pixel, Pixel]
 
 class Options(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    provider: Literal["open-source"] = "open-source"
+    provider: Literal["open-source", "geovision"] = "open-source"
+    camera: Camera | None = None
+    offset_s: float = Field(default=0, ge=-86400, le=86400)
+    drift_ppm: float = Field(default=0, ge=-5000, le=5000)
+    aligned_imu: bool = False
+    acceleration_threshold: float = Field(default=3.5, gt=0, le=100)
+    yaw_threshold: float = Field(default=0.6, gt=0, le=10)
+    ttc_threshold: float = Field(default=2, gt=0, le=6)
+    gap_threshold: float = Field(default=1, gt=0, le=5)
     confidence: UNIT = 0.35
     objects: bool = True
     lanes: bool = True
@@ -63,6 +72,11 @@ class Detection(BaseModel):
     track: int | None = None
     first_seen: float | None = None
     trajectory: list[Point] = Field(default_factory=list, max_length=12)
+    forecast: dict | None = None
+    relative_closeness: UNIT | None = None
+    range_estimate: dict | None = None
+    closing: dict | None = None
+    light_pattern: str | None = None
     signal: Literal["unknown"] | None = None
 
     @model_validator(mode="after")
@@ -95,7 +109,8 @@ class Observation(BaseModel):
     surface_candidate: list[Point]
     lighting: list[str]
     events: list[str]
-    calibration: Literal["unavailable"] = "unavailable"
+    measurements: dict = Field(default_factory=dict)
+    calibration: Literal["unavailable", "supplied"] = "unavailable"
 
 
 class Provider(Protocol):

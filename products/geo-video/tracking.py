@@ -24,14 +24,20 @@ class ImageMotion:
         self.previous = None
         self.last = 0
 
-    def estimate(self, image, t):
+    def estimate(self, image, t, detections=()):
         h, w = image.shape[:2]
         gray = cv2.cvtColor(cv2.resize(image, (320, 180)), cv2.COLOR_BGR2GRAY)
         old, dt = self.previous, t - self.last
         self.previous, self.last = gray, t
         if old is None or dt > 0.35:
             return None
-        points = cv2.goodFeaturesToTrack(old, 100, 0.02, 9)
+        mask = np.full_like(old, 255)
+        for d in detections:
+            x, y, r, b = np.rint(
+                np.array(d.box) * [320 / w, 180 / h, 320 / w, 180 / h]
+            ).astype(int)
+            mask[max(0, y - 4) : b + 4, max(0, x - 4) : r + 4] = 0
+        points = cv2.goodFeaturesToTrack(old, 100, 0.02, 9, mask=mask)
         if points is None or len(points) < 12:
             return None
         end, status, error = cv2.calcOpticalFlowPyrLK(
