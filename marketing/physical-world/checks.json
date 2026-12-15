@@ -1,0 +1,62 @@
+[
+  {
+    "file": "SHERP-AI-Master.mp4",
+    "bytes": 426880778,
+    "seconds": 120,
+    "frames": 2880,
+    "size": [
+      1920,
+      1080
+    ],
+    "lufs": -15.6,
+    "caption_cues": 19,
+    "true_peak_dB": -2.2,
+    "quietest_run_frames": 2,
+    "sha256": "53fd4bb0c6260fecf600519a5377029c50096c89dcf6f57154d6b0c1c0ba0b38"
+  },
+  {
+    "file": "SHERP-AI-Web.mp4",
+    "bytes": 80727128,
+    "seconds": 120,
+    "frames": 2880,
+    "size": [
+      1920,
+      1080
+    ],
+    "lufs": -15.6,
+    "caption_cues": 19,
+    "true_peak_dB": -2.2,
+    "quietest_run_frames": 2,
+    "sha256": "c19b8fb405fdd28092caea8a15d358d66dbfe8f7dc9c0ec288fd91bcba7df0db"
+  },
+  {
+    "file": "SHERP-AI-30s.mp4",
+    "bytes": 26583869,
+    "seconds": 30,
+    "frames": 720,
+    "size": [
+      1920,
+      1080
+    ],
+    "lufs": -17.4,
+    "caption_cues": 5,
+    "true_peak_dB": -2.6,
+    "quietest_run_frames": 1,
+    "sha256": "71e8433966eeaf2f039a42040b26957931ccd70ca5984955057636e1e56b0d43"
+  },
+  {
+    "file": "SHERP-AI-15s.mp4",
+    "bytes": 12797819,
+    "seconds": 15,
+    "frames": 360,
+    "size": [
+      1080,
+      1920
+    ],
+    "lufs": -17.4,
+    "caption_cues": 2,
+    "true_peak_dB": -3.0,
+    "quietest_run_frames": 1,
+    "sha256": "5e28b9bd042fc18f0dc32cef00d5eacea29d258d76e32a489f9b119d912da2a4"
+  }
+]
