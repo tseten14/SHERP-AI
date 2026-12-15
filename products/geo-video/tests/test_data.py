@@ -42,6 +42,10 @@ def test_partial(tmp_path):
         and np.all(depth == -1)
         and np.all(weather == -1)
     )
+    record["polylines"] = [{"side": "left", "points": [[10, 50], [10, 100]]}]
+    file.write_text(json.dumps(record))
+    lanes = imported(file, "train")[3]
+    assert (lanes == 1).any() and np.all(lanes != 0)
     file.write_text(
         json.dumps(record)
         + "\n"

@@ -22,6 +22,15 @@ def batch(arrays, idx, device, augment=None):
     return x, y
 
 
+def fingerprint(arrays):
+    digest = hashlib.sha256()
+    for tensor in arrays:
+        data = tensor.contiguous().numpy()
+        digest.update(str((data.dtype, data.shape)).encode())
+        digest.update(memoryview(data).cast("B"))
+    return digest.hexdigest()
+
+
 def fit(args):
     if os.environ.get("PYTORCH_ENABLE_MPS_FALLBACK") == "1":
         raise RuntimeError("Disable silent MPS fallback")
@@ -59,8 +68,7 @@ def fit(args):
     }
     config.pop("resume")
     config["data"] = {
-        s: hashlib.sha256(a[0].numpy().tobytes()).hexdigest()
-        for s, a in [("train", train), ("validation", val)]
+        s: fingerprint(a) for s, a in [("train", train), ("validation", val)]
     }
     history = []
     best = float("inf")

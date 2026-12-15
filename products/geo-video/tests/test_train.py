@@ -31,3 +31,10 @@ def test_repeatable_gradient():
         return loss
 
     assert torch.equal(step(), step())
+
+
+def test_resume_detects_changed_labels():
+    from vision.train import fingerprint
+
+    image = torch.ones(1, 3, 24, 24)
+    assert fingerprint([image, torch.zeros(1)]) != fingerprint([image, torch.ones(1)])

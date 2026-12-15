@@ -131,6 +131,12 @@ def imported(path, split):
             xy = np.array(obj["box"]) * [W / w, H / h, W / w, H / h]
             boxes.append((CLASSES.index(name), *xy, obj.get("track")))
         values = pack(cv2.resize(img, (W, H)), mask, lane, depth, weather, boxes)
+        # A sparse line must survive downsampling even beside ignored pixels.
+        # Keep background unknown unless every source pixel is explicitly labeled.
+        if np.any(lane == 255):
+            known = np.where(lane == 255, 0, lane)
+            paint = known.reshape(H // 2, 2, W // 2, 2).max(axis=(1, 3))
+            values[3][paint > 0] = paint[paint > 0]
         if not row.get("exhaustive_objects", False):
             grid = values[1][0]
             grid[grid == 0] = -1
