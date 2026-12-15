@@ -353,6 +353,21 @@ details[open] > :not(summary) {
 .invitation p {
   margin: 5px 0 18px;
 }
+.invitation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+#useSample {
+  padding: 11px 18px;
+}
+#sampleCredit a {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+}
 #welcome,
 #details {
   padding: 20px 4px;

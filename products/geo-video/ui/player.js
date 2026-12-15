@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const video = $("video"),
   canvas = $("overlay"),
   ctx = canvas.getContext("2d");
+const sampleName = "kranj-dashcam-sample.mp4";
 const pages = new Map();
 let path = "",
   source = "",
@@ -87,23 +88,43 @@ function busy(active, message = "") {
   document.querySelector("progress").removeAttribute("value");
 }
 
-async function upload(file) {
-  if (!file || loading || path) return;
+async function upload(input) {
+  if (!input || loading || path) return;
+  const sample = input === sampleName;
   text("error", "");
-  if (!file.size || file.size > limit)
-    return fail(Error("Choose a nonempty video up to " + sizeLabel(limit)));
-  const ext = file.name.split(".").pop().toLowerCase();
-  if (!file.name.includes(".") || !["mov", "mp4", "m4v"].includes(ext))
-    return fail(Error("Choose an MP4, M4V or MOV recording."));
   loading = new AbortController();
-  busy(true, "Uploading and checking the recording…");
-  $("browse").disabled = true;
+  busy(
+    true,
+    sample
+      ? "Loading the sample video…"
+      : "Uploading and checking the recording…",
+  );
+  $("browse").disabled = $("useSample").disabled = true;
   try {
+    let file = input;
+    if (sample) {
+      const response = await fetch("/samples/" + sampleName, {
+        signal: loading.signal,
+      });
+      if (!response.ok)
+        throw Error(
+          "The sample video could not be loaded. Try again or choose a recording.",
+        );
+      const data = await response.blob();
+      file = new File([data], sampleName, { type: "video/mp4" });
+      text("state", "Checking the sample video…");
+    }
+    if (!file.size || file.size > limit)
+      throw Error("Choose a nonempty video up to " + sizeLabel(limit));
+    const ext = file.name.split(".").pop().toLowerCase();
+    if (!file.name.includes(".") || !["mov", "mp4", "m4v"].includes(ext))
+      throw Error("Choose an MP4, M4V or MOV recording.");
     job = await api("/videos?ext=" + ext, "POST", file, loading.signal);
     path = "/videos/" + job.key;
     source = URL.createObjectURL(file);
     show("welcome", false);
-    text("name", file.name);
+    text("name", sample ? "Kranj dashcam sample" : file.name);
+    show("sampleCredit", sample);
     show("drop", false);
     for (const id of ["viewer", "transport", "remove"]) show(id, true);
     metadata();
@@ -113,11 +134,12 @@ async function upload(file) {
   } finally {
     loading = null;
     busy(false);
-    $("browse").disabled = false;
+    $("browse").disabled = $("useSample").disabled = false;
     $("file").value = "";
   }
 }
 $("browse").onclick = () => $("file").click();
+$("useSample").onclick = () => upload(sampleName);
 $("file").onchange = (e) => upload(e.target.files[0]);
 $("drop").ondragover = (e) => {
   e.preventDefault();

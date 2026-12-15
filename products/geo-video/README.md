@@ -31,6 +31,10 @@ Sign in and open [Geo-Video in Analysis](http://127.0.0.1:3916/tools/geo-video).
 
 ## Review a drive
 
+Choose **Use sample video** to load the bundled five-second Kranj dashcam clip. Select **Analyze video** to run Open-source CV, then **Compare models** to run the same clip with GeoVision v1 if its model files are installed. **Delete recording** returns you to the video chooser so you can load the sample again.
+
+The sample is from Renato Lozinšek’s [On the Road – Driving through Kranj](https://commons.wikimedia.org/wiki/File:On_the_Road-_Driving_through_Kranj.webm) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The excerpt was trimmed, resized to 640 × 360, and encoded as a silent MP4.
+
 1. Choose or drop an MP4, MOV or M4V. Check duration, display size, codec, rotation and optional file location. Original playback uses the selected local file. Browser codec support varies. Use the H.264 review copy if the original won't play.
 2. Set a confidence threshold for new tracks. Choose objects, markings and the surface estimate independently. Detection may still run privately to blur faces and lower vehicle regions even when object results are off. Plate detection is separate, opt-in and region-specific. The video service never reads identifiers. Authorized reviewers can separately use the single-crop utility below.
 3. Analyze. The worker decodes every frame. Progress uses decoded presentation time and metadata duration. Frame estimates can change. Cancel and rerun from the original if needed. Replacing an analysis removes the previous outputs.

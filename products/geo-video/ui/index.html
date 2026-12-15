@@ -132,7 +132,10 @@
               </svg>
               <h2>Drop a video here</h2>
               <p id="limits">MP4, MOV or M4V</p>
-              <button id="browse">Choose video</button>
+              <div class="invitation-actions">
+                <button id="browse">Choose video</button>
+                <button id="useSample">Use sample video</button>
+              </div>
               <input type="file" id="file" accept=".mp4,.mov,.m4v" hidden />
             </div>
           </div>
@@ -233,6 +236,22 @@
         </section>
         <section id="details" hidden>
           <h2 id="name"></h2>
+          <p id="sampleCredit" hidden>
+            Dashcam excerpt by
+            <a
+              href="https://commons.wikimedia.org/wiki/File:On_the_Road-_Driving_through_Kranj.webm"
+              target="_blank"
+              rel="noreferrer"
+              >Renato Lozinšek</a
+            >
+            under
+            <a
+              href="https://creativecommons.org/licenses/by/3.0/"
+              target="_blank"
+              rel="noreferrer"
+              >CC BY 3.0</a
+            >.
+          </p>
           <dl id="meta"></dl>
         </section>
       </section>

@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.mp4
+!ui/samples/kranj-dashcam-sample.mp4
 *.mov
 *.onnx
 
