@@ -150,3 +150,43 @@ test("curb returns remove only the two inside corners at a connected T", () => {
   roads[1].bridge = true;
   expect(pavedJunctions(roads, undefined, true, [])).toHaveLength(0);
 });
+
+test("the Main Street divider and both directions use the matched lane split", async () => {
+  const { laneGeometry } =
+    await import("../../src/features/realworld/ambient-lanes");
+  const { mappedSplit } =
+    await import("../../src/features/realworld/directional-lanes");
+  const id = "osm/way/441448224",
+    start: [number, number] = [-83.7486026, 42.2795872],
+    end = [-83.7486183, 42.2792752];
+  expect(mappedSplit(id, [end, start], 3)).toBeUndefined();
+  expect(mappedSplit(id, [start, end], 5)).toBeUndefined();
+  const scene = geometry(
+    start,
+    100,
+    [
+      {
+        type: "Feature",
+        properties: {
+          id,
+          class: "ground",
+          subclass: "secondary",
+          drive: true,
+          tags: { lanes: "3" },
+        },
+        geometry: { type: "LineString", coordinates: [start, end] },
+      },
+    ],
+    () => 0,
+  );
+  const road = scene.roads[0];
+  expect(road).toMatchObject({ forwardLanes: 1, backwardLanes: 2 });
+  const a = laneGeometry(road, false),
+    b = laneGeometry(road, true);
+  expect(a.outside).toBeCloseTo(road.width! / 3);
+  expect(b.outside - b.width).toBeCloseTo(0);
+  const paint = scene.meshes.filter((m) => m.kind === "marking");
+  expect(
+    paint.some((m) => m.colors.some((v, i) => i % 3 === 2 && v < 0.15)),
+  ).toBe(true);
+});

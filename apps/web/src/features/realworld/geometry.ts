@@ -9,6 +9,7 @@ import {
 import { localAdvisories, type LocalClosure } from "./traffic-advisories";
 import restrictions from "./turn-rules.json";
 import type { TurnRule } from "./ambient-lanes";
+import { mappedSplit } from "./directional-lanes";
 import volumes from "./traffic-volumes.json";
 import { parseSpeedLimit } from "./population";
 import {
@@ -770,6 +771,20 @@ export function geometry(
             Number.isInteger(laneCount) && laneCount >= 1 && laneCount <= 12
               ? laneCount
               : undefined;
+          const split =
+            drive &&
+            !oneway &&
+            lanes &&
+            !tags["lanes:forward"] &&
+            !tags["lanes:backward"] &&
+            !tags["lanes:both_ways"]
+              ? mappedSplit(p.id, line, lanes)
+              : undefined;
+          const forward = Number(tags["lanes:forward"] ?? split);
+          const backward = Number(
+            tags["lanes:backward"] ??
+              (split && lanes ? lanes - split : undefined),
+          );
           const width = roadWidth(f, tags);
           const deck =
             bridge && hasTerrain
@@ -887,8 +902,6 @@ export function geometry(
             }
           }
           if (drive && lanes && lanes > 1 && tags["lane_markings"] !== "no") {
-            const forward = Number(tags["lanes:forward"]);
-            const backward = Number(tags["lanes:backward"]);
             const side =
               tags.driving_side ?? (inAnnArbor ? "right" : undefined);
             const forwardLanes =
@@ -997,8 +1010,8 @@ export function geometry(
                 tags["parking:" + side] ?? tags["parking:lane:" + side] ?? "",
               ),
             ),
-            forwardLanes: Number(tags["lanes:forward"]) || undefined,
-            backwardLanes: Number(tags["lanes:backward"]) || undefined,
+            forwardLanes: forward || undefined,
+            backwardLanes: backward || undefined,
             turns: tags["turn:lanes"],
             roundabout: tags.junction === "roundabout",
             points: deck ? points : retained,

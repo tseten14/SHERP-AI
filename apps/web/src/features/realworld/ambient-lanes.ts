@@ -14,12 +14,16 @@ export function laneGeometry(road: Road, reverse: boolean): Lane {
     8,
     Math.max(1, Math.floor(directed ?? (oneWay ? total : total / 2))),
   );
-  const width = Math.min(3.2, (road.width ?? total * 3.15) / total);
+  // On an asymmetric road, both directions share the same outer edges.
+  // Counting from the middle moves the narrow side onto the dividing line.
+  const split = !oneWay && !!road.forwardLanes && !!road.backwardLanes &&
+    road.forwardLanes + road.backwardLanes === total && road.forwardLanes !== road.backwardLanes;
+  const width = Math.min(split ? 3.65 : 3.2, (road.width ?? total * 3.15) / total);
   return {
     count,
     width,
-    outside: oneWay
-      ? ((count - 1) * width) / 2
+    outside: oneWay || split
+      ? (((split ? total : count) - 1) * width) / 2
       : total === 1
         ? 0
         : (count - 0.5) * width,
