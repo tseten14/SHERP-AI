@@ -75,6 +75,8 @@ const { surfaceAt } = await import(rw + "terrain.ts");
 
 const source = await openAsBlob(join(data, detailFile(radius)));
 const world = await decodeDetail(source, undefined, radius, revision);
+if (world.renderRevision !== undefined)
+  throw Error("Already preprocessed. Refresh from the original scene file.");
 if (
   world.truncated ||
   world.missing ||
