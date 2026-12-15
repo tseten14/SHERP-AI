@@ -4,13 +4,14 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { StudioIcon } from "../studio-icon";
 import { SiteAssistant } from "./site-assistant";
+import { FullscreenToggle } from "./fullscreen-toggle";
 import { ThemeToggle } from "../theme-toggle";
 
 function Wordmark() {
   return (
     <Link prefetch={false} className="wordmark" href="/" aria-label="SherpAI home">
       <span className="sherp-mark" aria-hidden="true" />
-      Sherp<span className="wordmark-ai">AI</span>
+      <span className="wordmark-name">Sherp<span className="wordmark-ai">AI</span></span>
     </Link>
   );
 }
@@ -41,6 +42,7 @@ export function SiteHeader() {
               </form>
             </>
           )}
+          <FullscreenToggle />
           <ThemeToggle />
         </div>
       </div>

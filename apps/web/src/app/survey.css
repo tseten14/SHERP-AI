@@ -75,10 +75,10 @@
   border-color: transparent;
 }
 .button.primary:hover { background: var(--ui-fill-hover); }
-.button, .header-settings, .sign-out, .theme-toggle {
+.button, .header-settings, .sign-out, .theme-toggle, .site-fullscreen {
   transition: color var(--ui-fast), background-color var(--ui-fast);
 }
-.site-header .theme-toggle:hover { background: var(--ui-selected); }
+.site-header :is(.theme-toggle, .site-fullscreen):hover { background: var(--ui-selected); }
 .inventory-plate {
   position: relative;
   margin: 0;
@@ -439,7 +439,8 @@ h2,
   .wordmark { font-size: 1rem; }
   .wordmark .sherp-mark { margin-right: .2rem; width: 1.55rem; }
   .header-actions { gap: .25rem; }
-  .header-actions .theme-toggle { width: 32px; }
+  .header-actions :is(.theme-toggle, .site-fullscreen) { width: 32px; }
+  .header-inner:has(.site-fullscreen) .wordmark-name { display: none; }
 }
 .case-jumps { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; padding-block: .8rem; border-block: 1px solid var(--ui-line); margin-block: 1.5rem; }
 .case-jumps a { font-size: .92rem; font-weight: 560; display: inline-flex; align-items: center; min-height: 32px; }
