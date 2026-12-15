@@ -360,12 +360,14 @@ export default function RealEstate({ active }: { active: boolean }) {
     [routeText, setRouteText] = useState("");
   const [status, setStatus] = useState(""),
     [ready, setReady] = useState(false);
+  const [arrived, setArrived] = useState<string | null>(null);
   const [inside, setInside] = useState(false);
   const previous = useRef<CameraOptions | null>(null),
     browsingView = useRef<Exclude<View, "Property">>("3D"),
     routeAbort = useRef<AbortController | null>(null);
   const incoming = useRef(false);
   function selectProperty(id: string | null) {
+    if (id !== selected) setArrived(null);
     setInside(false);
     routeAbort.current?.abort();
     routeAbort.current = null;
@@ -603,6 +605,7 @@ export default function RealEstate({ active }: { active: boolean }) {
   }
   function chooseView(mode: View) {
     setInside(false);
+    if (mode !== "Property") setArrived(null);
     if (mode !== "Property") {
       browsingView.current = mode;
       previous.current = null;
@@ -695,10 +698,20 @@ export default function RealEstate({ active }: { active: boolean }) {
     setSubmitted(next);
   }
   const records = tab === "Saved" ? savedRows : matches;
+  const destination = view === "Property" ? detail?.property.id : undefined;
+  useEffect(() => {
+    if (!destination) return;
+    const timer = setTimeout(
+      () => setArrived(destination),
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1200,
+    );
+    return () => clearTimeout(timer);
+  }, [destination]);
   const model =
     active &&
     view === "Property" &&
     detail &&
+    (inside || arrived === detail.property.id) &&
     detail.buildings.length > 0 &&
     detail.property.category !== "Vacant land"
       ? detail
@@ -958,7 +971,7 @@ export default function RealEstate({ active }: { active: boolean }) {
           )}
           {tab === "Market" && (
             <Analytics
-              records={matches}
+              records={records}
               connected={results?.marketConnected ?? false}
               kind={marketKind}
               onKind={setMarketKind}
@@ -973,7 +986,7 @@ export default function RealEstate({ active }: { active: boolean }) {
             terrain={terrain}
             visible={visible}
             layerData={layerData}
-            records={matches}
+            records={records}
             tourMap={
               directory === "apartments" && tab === "Discover"
                 ? tourMap
@@ -993,6 +1006,19 @@ export default function RealEstate({ active }: { active: boolean }) {
             }}
             command={viewCommand}
           />
+          {view === "Property" &&
+            !model &&
+            detail &&
+            detail.buildings.length > 0 &&
+            detail.property.category !== "Vacant land" && (
+              <button
+                className="re-skip"
+                type="button"
+                onClick={() => setArrived(detail.property.id)}
+              >
+                Skip flight
+              </button>
+            )}
           {model && (
             <PropertyScene
               key={model.property.id}
@@ -1017,6 +1043,21 @@ export default function RealEstate({ active }: { active: boolean }) {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="re-expand"
+              aria-label="Toggle full screen"
+              onClick={(e) => {
+                if (document.fullscreenElement) void document.exitFullscreen();
+                else
+                  void e.currentTarget
+                    .closest(".re-map-wrap")
+                    ?.requestFullscreen?.()
+                    .catch(() => setStatus("Full screen unavailable."));
+              }}
+            >
+              ⛶
+            </button>
             {!model && (
               <button
                 type="button"
