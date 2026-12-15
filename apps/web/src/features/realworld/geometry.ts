@@ -9,7 +9,7 @@ import {
 import { localAdvisories, type LocalClosure } from "./traffic-advisories";
 import restrictions from "./turn-rules.json";
 import type { TurnRule } from "./ambient-lanes";
-import { mappedSplit } from "./directional-lanes";
+import { directionalLanes } from "./directional-lanes";
 import volumes from "./traffic-volumes.json";
 import { parseSpeedLimit } from "./population";
 import {
@@ -771,19 +771,12 @@ export function geometry(
             Number.isInteger(laneCount) && laneCount >= 1 && laneCount <= 12
               ? laneCount
               : undefined;
-          const split =
-            drive &&
-            !oneway &&
-            lanes &&
-            !tags["lanes:forward"] &&
-            !tags["lanes:backward"] &&
-            !tags["lanes:both_ways"]
-              ? mappedSplit(p.id, line, lanes)
-              : undefined;
-          const forward = Number(tags["lanes:forward"] ?? split);
-          const backward = Number(
-            tags["lanes:backward"] ??
-              (split && lanes ? lanes - split : undefined),
+          const { forward, backward } = directionalLanes(
+            tags,
+            lanes,
+            drive && !oneway,
+            p.id,
+            line,
           );
           const width = roadWidth(f, tags);
           const deck =
@@ -905,11 +898,9 @@ export function geometry(
             const side =
               tags.driving_side ?? (inAnnArbor ? "right" : undefined);
             const forwardLanes =
-              Number.isInteger(forward) && forward > 0 && forward < lanes
+              forward && forward < lanes && !Number(tags["lanes:both_ways"])
                 ? forward
-                : Number.isInteger(backward) && backward > 0 && backward < lanes
-                  ? lanes - backward
-                  : undefined;
+                : undefined;
             const division =
               forwardLanes && side
                 ? side === "left"
@@ -1010,8 +1001,8 @@ export function geometry(
                 tags["parking:" + side] ?? tags["parking:lane:" + side] ?? "",
               ),
             ),
-            forwardLanes: forward || undefined,
-            backwardLanes: backward || undefined,
+            forwardLanes: forward,
+            backwardLanes: backward,
             turns: tags["turn:lanes"],
             roundabout: tags.junction === "roundabout",
             points: deck ? points : retained,

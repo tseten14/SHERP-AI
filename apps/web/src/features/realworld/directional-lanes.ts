@@ -21,3 +21,38 @@ export function mappedSplit(
     return;
   return row[5];
 }
+
+function count(value: string | undefined) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 && n <= 12 ? n : undefined;
+}
+
+// Normalize once, before producing the lane paint and the traffic graph.
+// Only infer the opposite direction when every lane belongs to one side.
+export function directionalLanes(
+  tags: Record<string, string>,
+  total: number | undefined,
+  twoWay: boolean,
+  id: string | undefined,
+  line: number[][],
+) {
+  const forward = count(tags["lanes:forward"]);
+  const backward = count(tags["lanes:backward"]);
+  if (!twoWay || !total || Number(tags["lanes:both_ways"] ?? 0) !== 0)
+    return { forward, backward };
+
+  if (tags["lanes:forward"] == null && tags["lanes:backward"] == null) {
+    const split = mappedSplit(id, line, total);
+    return { forward: split, backward: split && total - split };
+  }
+  if (
+    (forward && forward >= total) ||
+    (backward && backward >= total) ||
+    (forward && backward && forward + backward !== total)
+  )
+    return { forward: undefined, backward: undefined };
+  return {
+    forward: forward ?? (backward && total - backward),
+    backward: backward ?? (forward && total - forward),
+  };
+}

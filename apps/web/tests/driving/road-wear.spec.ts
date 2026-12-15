@@ -190,3 +190,56 @@ test("the Main Street divider and both directions use the matched lane split", a
     paint.some((m) => m.colors.some((v, i) => i % 3 === 2 && v < 0.15)),
   ).toBe(true);
 });
+
+test("a single live direction count overrides the archived split for both traffic and paint", async () => {
+  const { laneGeometry } =
+    await import("../../src/features/realworld/ambient-lanes");
+  const start: XY = [-83.7486026, 42.2795872];
+  const end: XY = [-83.7486183, 42.2792752];
+  function scene(tags: Record<string, string>) {
+    return geometry(
+      start,
+      100,
+      [
+        {
+          type: "Feature",
+          properties: {
+            id: "osm/way/441448224",
+            class: "ground",
+            subclass: "secondary",
+            drive: true,
+            tags: { lanes: "3", ...tags },
+          },
+          geometry: { type: "LineString", coordinates: [start, end] },
+        },
+      ],
+      () => 0,
+    );
+  }
+
+  const explicit = scene({ "lanes:forward": "2", "lanes:backward": "1" });
+  const markings = (world: typeof explicit) =>
+    world.meshes.filter((mesh) => mesh.kind === "marking");
+  expect(markings(explicit).length).toBeGreaterThan(0);
+  for (const partial of [
+    scene({ "lanes:forward": "2" }),
+    scene({ "lanes:backward": "1" }),
+  ]) {
+    expect(partial.roads[0]).toMatchObject({
+      forwardLanes: 2,
+      backwardLanes: 1,
+    });
+    for (const reverse of [true, false]) {
+      expect(laneGeometry(partial.roads[0], reverse)).toEqual(
+        laneGeometry(explicit.roads[0], reverse),
+      );
+    }
+    expect(markings(partial)).toEqual(markings(explicit));
+  }
+  const shared = scene({ "lanes:forward": "1", "lanes:both_ways": "1" });
+  expect(laneGeometry(shared.roads[0], true).count).toBe(1);
+  expect(scene({ oneway: "yes" }).roads[0].backwardLanes).toBeUndefined();
+  const invalid = scene({ "lanes:forward": "2", "lanes:backward": "2" });
+  expect(invalid.roads[0].forwardLanes).toBeUndefined();
+  expect(invalid.roads[0].backwardLanes).toBeUndefined();
+});
