@@ -13,7 +13,7 @@ from models import Detection, Options
 from vision.provider import ready
 
 
-def done(client, url):
+def done(client, url):  # noqa: F811
     for _ in range(600):
         status = client.get(url).json()
         if status["status"] not in ("queued", "processing"):
@@ -80,12 +80,13 @@ def test_summary_tracks_once(tmp_path):
         label="car", confidence=0.8, box=(1, 2, 22, 24), track=1, first_seen=0
     )
     report = Report(
-        tmp_path, {"metadata": {"duration": 2}, "options": Options().model_dump()}
+        tmp_path,
+        {"metadata": {"duration": 2, "fps": 30}, "options": Options().model_dump()},
     )
     for i in range(50):
         report.add(
             SimpleNamespace(
-                timestamp=i / 30,
+                timestamp=round(i / 30, 3),
                 detections=[d],
                 measurements={},
                 session_id="abc",
@@ -100,3 +101,4 @@ def test_summary_tracks_once(tmp_path):
     row = json.loads((tmp_path / "summary.json").read_text())
     assert row["unique_tracks"] == {"car": 1} and row["detections"] == 50
     assert len(row["bands"]["Vehicles"]) == 1000
+    assert sum(row["bands"]["Vehicles"]) == 50

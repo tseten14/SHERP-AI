@@ -39,13 +39,19 @@ class Report:
         self.counts = Counter()
         self.histogram = [0] * 10
         self.score = self.detections = self.located = self.lanes = 0
-        self.width = max(0.05, header["metadata"]["duration"] / 900)
+        self.nominal = 1 / max(1, header["metadata"].get("fps", 20))
+        self.width = max(
+            self.nominal,
+            header["metadata"]["duration"] / 900,
+        )
         self.bands = {}
         self.last = None
 
     def mark(self, name, t):
         bits = self.bands.setdefault(name, bytearray(1000))
-        bits[min(999, int(t / self.width))] = 1
+        # Millisecond PTS quantization can otherwise split continuous 30 fps tracks.
+        pos = t / self.width
+        bits[min(999, round(pos) if self.width == self.nominal else int(pos))] = 1
 
     def add(self, obs):
         t = obs.timestamp

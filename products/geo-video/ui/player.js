@@ -43,6 +43,7 @@ function metadata() {
   const m = job.metadata;
   $("meta").replaceChildren();
   for (const [key, value] of Object.entries({
+    Size: sizeLabel(m.bytes),
     Resolution: m.width + " × " + m.height,
     Codec: m.codec.toUpperCase(),
     Duration: seconds(m.duration),
@@ -79,6 +80,7 @@ function metadata() {
 }
 function busy(active, message = "") {
   show("progress", active);
+  text("stageName", "");
   text("state", message);
   $("settings").disabled = active;
   $("run").disabled = active || !path;
@@ -88,6 +90,8 @@ function busy(active, message = "") {
 async function upload(file) {
   if (!file || loading || path) return;
   text("error", "");
+  if (!file.size || file.size > limit)
+    return fail(Error("Choose a nonempty video up to " + sizeLabel(limit)));
   const ext = file.name.split(".").pop().toLowerCase();
   if (!file.name.includes(".") || !["mov", "mp4", "m4v"].includes(ext))
     return fail(Error("Choose an MP4, M4V or MOV recording."));
@@ -98,6 +102,7 @@ async function upload(file) {
     job = await api("/videos?ext=" + ext, "POST", file, loading.signal);
     path = "/videos/" + job.key;
     source = URL.createObjectURL(file);
+    show("welcome", false);
     text("name", file.name);
     show("drop", false);
     for (const id of ["viewer", "transport", "remove"]) show(id, true);
@@ -127,14 +132,25 @@ $("drop").ondrop = (e) => {
 $("threshold").oninput = () => text("score", $("threshold").value + "%");
 
 function mode(review) {
+  single();
   if (!review && video.src === source) return;
   const time = video.currentTime || 0;
+  if (
+    review &&
+    video.src.endsWith(path + "/files/review.mp4") &&
+    !$("layers").hidden
+  ) {
+    sync(time, true);
+    return;
+  }
   video.pause();
   text("error", "");
   pending++;
   $("original").setAttribute("aria-pressed", String(!review));
   $("review").setAttribute("aria-pressed", String(review));
   show("layers", review);
+  show("analysis", job.status === "complete" && !$("results").hidden);
+  $("split").disabled = job.status !== "complete";
   show("overlay", review);
   show("raster", review);
   rasterToken++;
@@ -143,8 +159,11 @@ function mode(review) {
     index = -1;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
-  $("prev").disabled = $("next").disabled = !review;
+  $("prev").disabled = $("next").disabled = job.status !== "complete";
   video.onloadedmetadata = () => {
+    video.playbackRate = parseFloat($("rate").value);
+    text("duration", seconds(video.duration));
+    $("scrub").max = video.duration;
     video.currentTime = Math.min(time, video.duration);
     sync(video.currentTime);
   };
@@ -165,7 +184,19 @@ $("config").onsubmit = async (e) => {
   e.preventDefault();
   if ($("model").disabled)
     return fail(Error("Model files are missing or invalid."));
+  if (!check("faces") || !check("vehicles")) {
+    if (
+      !confirm(
+        "Reduced blurring can expose private details. Continue with these settings?",
+      )
+    )
+      return;
+  }
   const options = {
+    mode: $("profile").value,
+    groups: [...$("classes").querySelectorAll("input:checked:enabled")].map(
+      (e) => e.value,
+    ),
     provider: $("model").value,
     confidence: +$("threshold").value / 100,
     retention: +$("retention").value,
@@ -178,6 +209,11 @@ $("config").onsubmit = async (e) => {
     "vehicles",
     "plates",
     "location",
+    "export_labels",
+    "export_boxes",
+    "export_surface",
+    "export_trails",
+    "export_lanes",
   ])
     options[key] = check(key);
   const generation = ++revision;
@@ -190,13 +226,18 @@ $("config").onsubmit = async (e) => {
   $("category").options.length = 1;
   starts = [];
   try {
+    if ($("calibration").files.length && !cameraValid)
+      throw Error("Remove or correct the calibration file.");
     const camera = ["focal_px", "height_m", "pitch_deg"];
     if (camera.some((k) => $(k).value !== "")) {
       if (camera.some((k) => $(k).value === ""))
         throw Error(
           "Complete all three calibration fields or leave them blank.",
         );
-      options.camera = Object.fromEntries(camera.map((k) => [k, +$(k).value]));
+      options.camera = {
+        ...Object.fromEntries(camera.map((k) => [k, +$(k).value])),
+        center_fraction: centerFraction,
+      };
     }
     for (const key of ["offset_s", "drift_ppm", "imu_offset_s"])
       options[key] = +$(key).value;
@@ -212,11 +253,13 @@ $("config").onsubmit = async (e) => {
     }
     if (options.roads && !options.telemetry)
       throw Error("Choose a GPS log for road matching.");
+    await dropPeer();
     job = await api(path, "POST", options);
     while (
       generation === revision &&
       ["queued", "processing"].includes(job.status)
     ) {
+      progressLabel(job);
       text(
         "state",
         job.status === "queued"
@@ -254,7 +297,7 @@ $("config").onsubmit = async (e) => {
 $("cancel").onclick = async () => {
   try {
     if (loading) loading.abort();
-    else await api(path + "/cancel", "POST");
+    else await api((comparing || path) + "/cancel", "POST");
   } catch (err) {
     fail(err);
   }
@@ -263,7 +306,9 @@ $("remove").onclick = async () => {
   if (!confirm("Delete the local recording, analysis and both video outputs?"))
     return;
   try {
-    await api(path, "DELETE");
+    if (comparing) await removeRun(comparing);
+    await dropPeer();
+    await removeRun(path);
     revision++;
     URL.revokeObjectURL(source);
     location.reload();
@@ -276,11 +321,16 @@ $("again").onclick = () => {
   show("config", true);
   show("results", false);
   $("review").disabled = true;
+  show("analysis", false);
+  $("split").disabled = true;
   text("run", "Replace analysis");
 };
 
 async function complete() {
+  pages.clear();
+  index = -1;
   starts = await api(path + "/index");
+  await loadReport();
   await page(0);
   metadata();
   const o = job.options;
@@ -290,6 +340,7 @@ async function complete() {
   if (video.src === source) video.pause();
   show("config", false);
   show("results", true);
+  show("analysis", true);
   text(
     "metrics",
     job.frames +
@@ -311,7 +362,12 @@ async function complete() {
       job.gps_rejected +
       " rejected GPS jumps",
   );
-  show("mapLayer", o.provider === "geovision");
+  show("mapLayer", o.provider === "geovision" && o.mode !== "fast");
+  $("future").disabled = o.mode === "fast";
+  $("ranges").disabled = !o.camera || o.mode === "fast";
+  $("cues").disabled = o.mode === "fast";
+  $("lines").disabled = !o.lanes;
+  $("area").disabled = !o.surface;
   $("mapLayer").value = "";
   $("mapLayer").options[1].disabled = !o.surface;
   text("legend", "");
@@ -383,8 +439,9 @@ $("next").onclick = () => step(1).catch(fail);
 let pending = 0;
 async function sync(t, force = false) {
   shown = t;
+  clockTick(t);
   text("stamp", seconds(t));
-  if ($("layers").hidden || !starts.length) return;
+  if ($("results").hidden || !starts.length) return;
   const token = ++pending;
   try {
     const n = floorIndex(starts, t);
@@ -395,7 +452,10 @@ async function sync(t, force = false) {
     if (local >= 90 && n + 1 < starts.length) page(n + 1).catch(fail);
     if (force || index !== obs.frame_index) {
       index = obs.frame_index;
+      const begin = performance.now();
       draw(obs);
+      inspectFrame(obs);
+      lastDrawMs = performance.now() - begin;
     }
   } catch (err) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -434,6 +494,7 @@ function draw(obs) {
       .join(" · "),
   );
   ctx.clearRect(0, 0, w, h);
+  ctx.globalAlpha = +$("alpha").value / 100;
   ctx.lineWidth = Math.max(2, w / 420);
   function line(points, color, fill = false) {
     if (!points.length) return;
@@ -443,12 +504,7 @@ function draw(obs) {
     if (fill) ctx.fill();
     else ctx.stroke();
   }
-  if (check("area"))
-    line(
-      obs.surface_candidate,
-      "rgba(43,219,200," + +$("alpha").value / 100 + ")",
-      true,
-    );
+  if (check("area")) line(obs.surface_candidate, "rgba(43,219,200,.27)", true);
   if (check("lines")) {
     for (const side of obs.boundaries) line(side.points, "#ffca59");
     ctx.setLineDash([w / 70, w / 90]);
@@ -461,6 +517,8 @@ function draw(obs) {
       select.add(new Option(d.label, d.label));
   const detections = obs.detections.filter(
     (d) =>
+      (check("signals") || d.label !== "traffic light") &&
+      (check("signs") || d.label !== "stop sign") &&
       (!select.value || select.value === d.label) &&
       100 * d.confidence >= +$("filter").value,
   );
@@ -472,29 +530,30 @@ function draw(obs) {
   $("objects").replaceChildren();
   const font = Math.max(11, Math.round(w / 55));
   ctx.font = "600 " + font + "px system-ui";
+  visible = detections;
+  const used = [];
   for (const d of detections) {
     const [x, y, r, b] = d.box;
-    const label =
-      d.label +
-      (check("ids") ? " #" + d.track : "") +
-      " " +
-      percent(d.confidence);
-    const tag = document.createElement("span");
+    const label = [
+      check("labels") ? d.label : "",
+      check("ids") ? "#" + d.track : "",
+      check("scores") ? percent(d.confidence) : "",
+      check("ranges") && d.range_estimate
+        ? "~" + d.range_estimate.longitudinal_m.toFixed(1) + " m"
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const tag = document.createElement("button");
     tag.textContent =
-      label +
+      d.label +
+      " #" +
+      d.track +
       " · " +
-      seconds(obs.timestamp - d.first_seen) +
+      percent(d.confidence) +
       (d.signal ? " · state unknown" : "");
-    if (d.light_pattern && d.light_pattern !== "unknown")
-      tag.append(" · " + d.light_pattern);
-    if (d.relative_closeness != null)
-      tag.append(" · closeness " + d.relative_closeness.toFixed(2));
-    if (d.range_estimate)
-      tag.append(
-        " · ~" + d.range_estimate.longitudinal_m.toFixed(1) + " m forward",
-      );
-    if (d.closing)
-      tag.append(" · conditional TTC ~" + d.closing.ttc_s.toFixed(1) + " s");
+    tag.onclick = () => pick(d.track);
+    tag.setAttribute("aria-pressed", String(selected === d.track));
     $("objects").append(tag);
     if (check("future") && d.forecast) {
       const end = d.forecast.center_px;
@@ -511,15 +570,25 @@ function draw(obs) {
       ctx.stroke();
     }
     if (check("trails")) line(d.trajectory, "#ffca59");
-    if (!check("boxes")) continue;
-    ctx.strokeStyle = "#6eece7";
-    ctx.strokeRect(x, y, r - x, b - y);
+    ctx.strokeStyle = d.track === selected ? "#ffffff" : colorFor(d.label);
+    if (d.confidence < 0.5) ctx.setLineDash([5, 4]);
+    if (check("boxes")) ctx.strokeRect(x, y, r - x, b - y);
+    ctx.setLineDash([]);
+    if (!label) continue;
     const tw = ctx.measureText(label).width + 10,
       tx = Math.max(0, Math.min(w - tw, x)),
       ty = Math.max(font + 6, y);
-    ctx.fillStyle = "#142b3e";
+    if (
+      d.track !== selected &&
+      used.some(
+        ([a, c, z]) => Math.abs(c - ty) < font + 5 && tx < a + z && a < tx + tw,
+      )
+    )
+      continue;
+    used.push([tx, ty, tw]);
+    ctx.fillStyle = "#091726ea";
     ctx.fillRect(tx, ty - font - 6, tw, font + 6);
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = ctx.strokeStyle;
     ctx.fillText(label, tx + 5, ty - 4);
   }
   const paint = obs.boundaries
@@ -531,7 +600,7 @@ function draw(obs) {
       " · " +
       (paint || "No visible boundaries reported") +
       (obs.surface_candidate.length ? " · Surface candidate" : "") +
-      (obs.events.length ? " · " + obs.events.join(", ") : ""),
+      (check("cues") && obs.events.length ? " · " + obs.events.join(", ") : ""),
   );
 }
 
@@ -539,33 +608,6 @@ $("telemetry").onchange = () => {
   if (!$("telemetry").files.length) $("location").checked = false;
   if (job) metadata();
 };
-api("/capabilities")
-  .then((caps) => {
-    if (!caps["open-source"].available) {
-      $("model").disabled = true;
-      text(
-        "capability",
-        "Install verified privacy and detection weights with python weights.py, then reload.",
-      );
-      return;
-    }
-    $("model").options[1].disabled = !caps.geovision.available;
-    $("model").onchange = () => {
-      const custom = $("model").value === "geovision";
-      text(
-        "capability",
-        custom
-          ? "Research model trained on generated drives. Weak real-world detection. Includes relative depth and experimental weather labels."
-          : "Road users, lights and stop signs. Visible lane paint and a surface estimate." +
-              (caps.geovision.available
-                ? ""
-                : " GeoVision requires a local training export."),
-      );
-    };
-    $("model").onchange();
-  })
-  .catch(fail);
-
 let rasterToken = 0;
 const layer = $("raster"),
   context = layer.getContext("2d");
@@ -602,7 +644,7 @@ async function drawRaster(m) {
     const n = rgba.data[i];
     rgba.data.set(semantic ? classes[n] : [n, 115, 255 - n], i);
     rgba.data[i + 3] =
-      semantic && n === 0 ? 0 : Math.round(2.55 * +$("alpha").value);
+      semantic && n === 0 ? 0 : Math.round(1.1 * +$("alpha").value);
   }
   // Reproject the network grid to the video's aspect ratio before CSS letterboxing.
   const colored = await createImageBitmap(rgba);

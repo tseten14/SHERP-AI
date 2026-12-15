@@ -34,18 +34,18 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#count").textContent.startsWith("Frame 1 "),
   );
-  await page.locator("video").evaluate((v) => {
+  await page.locator("#video").evaluate((v) => {
     v.currentTime = 1.17;
   });
   await page.waitForFunction(() =>
     document.querySelector("#count").textContent.startsWith("Frame 12 "),
   );
   await page.screenshot({ path: "/tmp/geov-review.png", fullPage: true });
-  await page.locator("video").evaluate((v) => v.play());
+  await page.locator("#video").evaluate((v) => v.play());
   await page.waitForFunction(
     () => document.querySelector("video").currentTime > 1.6,
   );
-  await page.locator("video").evaluate((v) => v.pause());
+  await page.locator("#video").evaluate((v) => v.pause());
   await page.click("#original");
   await page.click("#review");
   await page.uncheck("#boxes");
