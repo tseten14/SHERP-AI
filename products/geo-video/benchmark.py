@@ -1,4 +1,4 @@
-"""Local, non-distributable test outputs. See BENCHMARKS.md for scope."""
+"""Local test outputs. See BENCHMARKS.md for scope."""
 
 import argparse
 import hashlib
@@ -25,7 +25,8 @@ LABELS = {"truck": [394, 334, 535, 459], "car": [618, 372, 659, 407]}
 
 
 def highway(photo, path):
-    assert hashlib.sha256(photo.read_bytes()).hexdigest() == PHOTO
+    if hashlib.sha256(photo.read_bytes()).hexdigest() != PHOTO:
+        raise ValueError("Photo checksum mismatch")
     image = cv2.resize(cv2.imread(str(photo)), (840, 638))
     enc = Encoder(path, {"width": 840, "height": 638, "fps": 10})
     labels = []
@@ -129,7 +130,8 @@ def measure(path, truth, variant, quant):
         cfg.log_severity_level = 3
         cfg.intra_op_num_threads = 2
         if variant == "int8":
-            assert hashlib.sha256(quant.read_bytes()).hexdigest() == QUANT
+            if quant is None or hashlib.sha256(quant.read_bytes()).hexdigest() != QUANT:
+                raise ValueError("INT8 checksum mismatch")
             model.net = ort.InferenceSession(
                 str(quant), cfg, providers=["CPUExecutionProvider"]
             )
@@ -243,6 +245,17 @@ def main():
             return
         road_cases(root)
         geometry(root)
+        # The remaining scenes are stress fixtures, with no object accuracy claims.
+        for case in sorted(root.glob("*.mp4")):
+            road = Road()
+            count = 0
+            for tick, image in frames(case, inspect(case)):
+                road.analyze(image, tick / 90000, [], Options())
+                count += 1
+            if count != 12:
+                raise ValueError(f"Incomplete fixture {case.stem}")
+            print(case.stem, count, "frames")
+
         metadata = inspect(path)
         start = perf_counter()
         stats = run(

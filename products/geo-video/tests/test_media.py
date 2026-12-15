@@ -22,3 +22,34 @@ def test_vfr(tmp_path):
     path.write_bytes(b"not a video")
     with pytest.raises(InvalidVideo):
         inspect(path)
+
+
+def test_quicktime_rotation_and_private_metadata(tmp_path):
+    import av
+
+    path = tmp_path / "dashboard.mov"
+    with av.open(
+        str(path), mode="w", format="mov", options={"movflags": "use_metadata_tags"}
+    ) as video:
+        stream = video.add_stream("libx264", rate=30)
+        stream.width = 320
+        stream.height = 180
+        stream.pix_fmt = "yuv420p"
+        stream.set_display_rotation(90)
+        video.metadata["com.apple.quicktime.location.ISO6709"] = (
+            "+42.2000-083.7000+000.000/"
+        )
+        image = np.zeros((180, 320, 3), np.uint8)
+        image[:60, :60] = 255
+        for i in range(3):
+            frame = av.VideoFrame.from_ndarray(image, format="bgr24")
+            frame.pts = i
+            video.mux(stream.encode(frame))
+        video.mux(stream.encode())
+    info = inspect(path)
+    assert info["rotation"] == 90
+    assert info["width"] == 180 and info["height"] == 320
+    assert info["location"]["lon"] == -83.7
+    _, display = next(frames(path, info))
+    assert display.shape[:2] == (320, 180)
+    assert display[-30, 30].min() > 240
