@@ -1,3 +1,4 @@
+import { LaunchFilm } from "@/components/site/launch-film";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -45,6 +46,7 @@ export default async function LoginPage({
           New here? <Link href={signupHref}>Create an account</Link>
         </p>
       )}
+      <LaunchFilm />
     </AccountLayout>
   );
 }
