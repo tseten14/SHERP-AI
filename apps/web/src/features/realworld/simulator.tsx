@@ -985,6 +985,12 @@ function SimulationDesk({
       rigAngle,
     ],
   );
+  function seekTimeline(next: number) {
+    setPlaying(false);
+    const timeline = engine.current?.seekRoute(next) ?? next;
+    setHud((current) => current && { ...current, timeline });
+  }
+
   const fraction = hud?.progress ?? 0;
   const timeline = hud?.timeline ?? 0;
   const duration = hud?.duration || trip?.seconds || 0;
@@ -1550,13 +1556,13 @@ function SimulationDesk({
                 max={1}
                 step={0.001}
                 value={timeline}
-                onChange={(event) => {
-                  const next = event.currentTarget.valueAsNumber;
-                  setPlaying(false);
-                  const timeline = engine.current?.seekRoute(next) ?? next;
-                  setHud(
-                    (current) => current && { ...current, timeline },
-                  );
+                onChange={(event) => seekTimeline(event.currentTarget.valueAsNumber)}
+                onKeyDown={(event) => {
+                  // The HUD can lag the simulation by one snapshot. A range
+                  // already showing an endpoint emits no native change there.
+                  if (event.key !== "Home" && event.key !== "End") return;
+                  event.preventDefault();
+                  seekTimeline(event.key === "Home" ? 0 : 1);
                 }}
               />
               <small>
