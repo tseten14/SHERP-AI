@@ -444,4 +444,14 @@ async def output(key: str, name: str):
     )
 
 
+@app.get("/theme/{stylesheet}")
+def theme(stylesheet: str):
+    if stylesheet not in {"companion.css", "chrome.css", "styles.css"}:
+        raise HTTPException(404)
+    return FileResponse(
+        BASE.parents[1] / "packages" / "tokens" / "src" / stylesheet,
+        media_type="text/css",
+    )
+
+
 app.mount("/", StaticFiles(directory=BASE / "ui", html=True), name="player")

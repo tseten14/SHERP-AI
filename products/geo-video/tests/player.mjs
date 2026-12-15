@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({
+    colorScheme: "light",
     viewport: { width: 1240, height: 895 },
   });
   const errors = [];
@@ -13,6 +14,18 @@ try {
   });
   await page.goto("http://127.0.0.1:8186/");
   await page.screenshot({ path: "/tmp/geov-home.png" });
+  await page.click("#theme");
+  await page.reload();
+  assert(await page.locator("html.dark").count());
+  await page.click("#theme");
+  await page.locator("#privacySummary").click();
+  await page.uncheck("#faces");
+  assert.equal(
+    await page.innerText("#blurStatus"),
+    "Blur lower vehicle regions",
+  );
+  await page.check("#faces");
+  await page.locator("#privacySummary").click();
   await page.setViewportSize({ width: 390, height: 820 });
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   await page.screenshot({ path: "/tmp/geov-mobile.png" });
@@ -26,6 +39,15 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#count").textContent.startsWith("Frame 1 "),
   );
+  await page.setViewportSize({ width: 1440, height: 720 });
+  assert(
+    await page.evaluate(
+      () =>
+        document.querySelector("#viewer").clientWidth ===
+        document.querySelector("#stage").clientWidth,
+    ),
+  );
+  await page.setViewportSize({ width: 1240, height: 895 });
   await page.click("#next");
   await page.waitForFunction(() =>
     document.querySelector("#count").textContent.startsWith("Frame 2 "),

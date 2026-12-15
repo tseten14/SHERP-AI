@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Geo-Video · SherpAI</title>
+    <link rel="stylesheet" href="/theme/companion.css" />
     <link rel="stylesheet" href="screen.css" />
     <script defer src="player.js"></script>
     <script defer src="workbench.js"></script>
@@ -11,64 +12,107 @@
     <script defer src="survey.js"></script>
   </head>
   <body>
-    <header>
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        aria-hidden="true"
+    <header class="sherp-bar">
+      <span class="sherp-brand"
+        ><span class="sherp-mark" aria-hidden="true"></span>SherpAI</span
       >
-        <rect x="2" y="5" width="14" height="14" rx="3" />
-        <path d="M16 10 22 6v12l-6-4Z" />
-      </svg>
       <h1>Geo-Video</h1>
-      <span class="sub">Dashcam analysis</span
-      ><span class="local">On this device</span>
-      <button
-        id="theme"
-        aria-label="Switch color theme"
-        title="Switch color theme"
-      >
-        ◐
+      <button id="theme" aria-label="Switch color theme">
+        <svg
+          width="19"
+          height="19"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <g class="sun">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"
+            />
+          </g>
+          <path
+            class="moon"
+            d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5Z"
+          />
+        </svg>
       </button>
-      <button id="remove" hidden>Delete recording</button>
     </header>
     <main>
+      <div class="toolbar">
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          aria-hidden="true"
+        >
+          <rect x="2" y="5" width="14" height="14" rx="3" />
+          <path d="M16 10 22 6v12l-6-4Z" />
+        </svg>
+        <h2>Dashcam analysis</h2>
+        <span class="local">On this device</span>
+        <button id="remove" hidden>Delete recording</button>
+      </div>
       <section class="desk">
         <div id="stage">
           <div id="drop">
             <svg
               id="road"
-              viewBox="0 0 820 420"
+              viewBox="0 0 900 210"
               preserveAspectRatio="xMidYMax slice"
               aria-hidden="true"
             >
-              <g fill="none" stroke="currentColor" stroke-width="1.2">
+              <defs>
+                <g id="street">
+                  <path
+                    fill="currentColor"
+                    opacity=".08"
+                    d="M0 47h56v52h49V76h17V60h22v40h43V86h35v20h51V90h27v15h32v12H0Z"
+                  />
+                  <path
+                    d="M0 113V80h27V33h40v80h15V77h48v36h11V95h26V66h31v47h25V89h19v24h14v-10h29v10h54V99h16v14h14v-6h20v6h60"
+                  />
+                  <path
+                    opacity=".55"
+                    d="M37 41v62m9-62v62m9-62v62M90 88h32M90 97h32M90 106h32M177 76v31m10-31v31"
+                  />
+                  <path
+                    d="M0 126 435 115M0 149l436-33M0 182l438-65"
+                    opacity=".4"
+                  />
+                  <path stroke-width="2" d="M74 210 436 115M135 210 438 115" />
+                  <path
+                    stroke-width="3"
+                    stroke-dasharray="34 14 24 10 17 8 10 6 7 5 5 3 3 2 2 2"
+                    d="M331 210 446 115"
+                  />
+                  <path
+                    d="M210 166V56q0-8 8-8h33M310 140V87q0-5 5-5h19M371 127v-24q0-3 4-3h8"
+                  />
+                  <path stroke-width="4" d="M237 48h15m72 34h11" />
+                </g>
+              </defs>
+              <g
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              >
                 <path
-                  d="M0 262h820M0 286H820M0 334H820M0 399H820"
-                  opacity=".22"
+                  fill="currentColor"
+                  opacity=".09"
+                  stroke="none"
+                  d="M74 210 436 115h28l362 95Z"
                 />
-                <path
-                  d="M0 257h33v-45h38v45h12v-18h18v-42h44v60h26v-12h38v12h38v-31h18v31h36v-11h32v11h150v-9h33v9h32v-36h13v-24h34v60h8v-37h44v37h29v-64h34v-20h10v84h23v-32h29v32h22v-43h36v43h40"
-                  opacity=".45"
-                />
-                <path
-                  d="M-40 454 Q225 321 401 260 M860 454 Q572 311 428 260M45 420Q229 326 405 260M771 420Q601 317 425 260"
-                  stroke-width="2"
-                />
-                <path
-                  d="M191 420Q338 296 410 260 M623 420Q490 307 420 260"
-                  stroke-dasharray="39 14 22 9 14 7 9 5 7 4 5 3 3 2 2 1"
-                  stroke-width="3"
-                />
-                <path
-                  d="M144 348v-58h33M676 348v-58h-33M144 363v24h33M676 363v24h-33"
-                  stroke-width="2"
-                  opacity=".6"
-                />
+                <use href="#street" />
+                <use href="#street" transform="translate(900) scale(-1 1)" />
               </g>
             </svg>
             <div class="invitation">
@@ -86,7 +130,7 @@
                   d="M4 13V6h8m16 0h8v7M4 27v7h8m16 0h8v-7M20 27V12m-7 7 7-7 7 7"
                 />
               </svg>
-              <h2>Drop dashcam footage here</h2>
+              <h2>Drop a video here</h2>
               <p id="limits">MP4, MOV or M4V</p>
               <button id="browse">Choose video</button>
               <input type="file" id="file" accept=".mp4,.mov,.m4v" hidden />
@@ -147,14 +191,14 @@
           ><button id="cancel">Cancel</button>
         </div>
         <section id="welcome">
-          <h2>Review a drive locally</h2>
+          <h2>Review your drive</h2>
           <p>
-            Inspect tracked road users, lane markings and changes over time. Add
-            a GPS log to connect observations to the route.
+            Track road users and inspect lane markings frame by frame. Add a GPS
+            log to see observations along your route.
           </p>
           <small
-            >Use authorized footage. Files stay on your computer. Silent exports
-            omit audio and source metadata.</small
+            >Use authorized footage only. Video stays on your device. Check
+            blurred areas before sharing silent exports.</small
           >
         </section>
         <section id="analysis" hidden>
@@ -195,7 +239,7 @@
       <aside>
         <form id="config">
           <fieldset id="settings">
-            <legend>Set up analysis</legend>
+            <legend>Analysis settings</legend>
             <label for="model">Model</label
             ><select id="model">
               <option value="open-source">Open-source CV</option>
@@ -213,13 +257,11 @@
               <summary>Analysis tasks</summary>
               <div class="taskGrid">
                 <label
-                  ><input
-                    id="objectsOn"
-                    type="checkbox"
-                    checked
-                  />Tracking</label
+                  ><input id="objectsOn" type="checkbox" checked />Object
+                  tracking</label
                 ><label
-                  ><input id="lanes" type="checkbox" checked />Lane paint</label
+                  ><input id="lanes" type="checkbox" checked />Lane
+                  markings</label
                 ><label
                   ><input id="surface" type="checkbox" checked />Road
                   surface</label
@@ -340,8 +382,12 @@
                   id="pitch_deg"
               /></label>
             </details>
-            <details class="setup" open>
-              <summary>Privacy &amp; storage</summary>
+            <details class="setup">
+              <summary>
+                <span id="privacySummary"
+                  >Privacy &amp; storage<small id="blurStatus"></small
+                ></span>
+              </summary>
               <label
                 ><input id="faces" type="checkbox" checked /> Blur faces</label
               >

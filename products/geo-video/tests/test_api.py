@@ -18,6 +18,14 @@ def client():
         yield c
 
 
+def test_workspace_theme(client):
+    for name in ("companion.css", "chrome.css", "styles.css"):
+        response = client.get("/theme/" + name)
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/css")
+    assert client.get("/theme/package.json").status_code == 404
+
+
 def test_untrusted(client):
     url = "/videos?ext=mp4"
     assert (

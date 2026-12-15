@@ -79,6 +79,25 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
     };
   }, [active, app.id, attempt, ready]);
 
+  useEffect(() => {
+    const player = frame.current;
+    if (app.id !== "geo-video" || !player || !status?.href || !ready) return;
+    const origin = new URL(status.href, location.href).origin;
+    const syncTheme = () => {
+      player.contentWindow?.postMessage(
+        { type: "sherpai:theme", dark: document.documentElement.classList.contains("dark") },
+        origin,
+      );
+    };
+    syncTheme();
+    player.addEventListener("load", syncTheme);
+    window.addEventListener("sherpai-theme", syncTheme);
+    return () => {
+      player.removeEventListener("load", syncTheme);
+      window.removeEventListener("sherpai-theme", syncTheme);
+    };
+  }, [app.id, ready, status?.href]);
+
   const supportsCenter = [
     "a2-footprints",
     "cv-scan-satellite",

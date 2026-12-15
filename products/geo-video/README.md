@@ -16,10 +16,11 @@ uv venv --python 3.11
 uv pip install -r requirements-dev.txt
 .venv/bin/python weights.py
 cd ../..
-npm run dev:geo-video
 ```
 
-The standalone [local player](http://127.0.0.1:8186/) is ready when Uvicorn reports startup. Keep the service in its own terminal. In a second terminal run the normal SherpAI stack, or just the web workspace with local test accounts configured per the [web guide](../../apps/web/README.md).
+After setup, run `npm run dev` from the repository root. SherpAI starts the local player if port 8186 is free. Open **Workspaces → Analysis → Geo-Video** directly below **CV Scan Satellite**. The player follows the website theme.
+
+For the standalone [local player](http://127.0.0.1:8186/), run `npm run dev:geo-video`. A separately started player stays running when the main stack closes. To pair it with just the web workspace, configure local test accounts per the [web guide](../../apps/web/README.md) and run these commands in a second terminal.
 
 ```sh
 npm ci

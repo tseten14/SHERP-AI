@@ -6,7 +6,7 @@ This is a local research application for retrospective review. Its estimates can
 
 ## Review a recording
 
-Open **Analysis → Geo-Video** at `/tools/geo-video` or use the [standalone player](http://127.0.0.1:8186/). Local development normally enables Analysis. For a production-mode local test, set `SHERPAI_ENABLE_ANALYSIS=1` at both build and start. A normal hosted build keeps the laptop tools hidden. Start the local worker service separately with `npm run dev:geo-video`.
+Open **Analysis → Geo-Video** at `/tools/geo-video` or use the [standalone player](http://127.0.0.1:8186/). Local development normally enables Analysis. For a production-mode local test, set `SHERPAI_ENABLE_ANALYSIS=1` at both build and start. A normal hosted build keeps the laptop tools hidden. The full local stack starts the player when its Python environment is installed. For web-only development or a production-mode local test, run `npm run dev:geo-video` separately.
 
 1. Drop an authorized road-facing MP4, MOV or M4V. Review the probed display size, duration, rotation, codec, audio, timing and location tag. The tag alone cannot locate frames. See [input limits and accepted telemetry](README.md).
 2. Select the provider, mode, object groups, confidence and MP4 overlays. Open-source CV uses NanoDet 2022nov and OpenCV paint and appearance estimates. GeoVision v1 uses the verified local ONNX export of the SherpAI PyTorch model. Run the [training and export commands](PHASE2.md) if it is unavailable. The UI checks installed assets through `GET /capabilities`. Each run records the actual provider version and settings.
@@ -103,6 +103,6 @@ For site checks follow [CI](../../.github/workflows/ci.yml). Set `TEST_GEOVIDEO_
 
 ### Screenshots
 
-[Setup](docs/screenshots/setup.png) · [Track inspection](docs/screenshots/inspection.png) · [Comparison](docs/screenshots/comparison.png) · [Map fixture](docs/screenshots/map-fixture.png) · [Mobile audit fixture](docs/screenshots/review-mobile.png)
+[Analysis menu](docs/screenshots/workspace-menu.png) · [Setup](docs/screenshots/setup.png) · [Track inspection](docs/screenshots/inspection.png) · [Comparison](docs/screenshots/comparison.png) · [Map fixture](docs/screenshots/map-fixture.png) · [Mobile audit fixture](docs/screenshots/review-mobile.png)
 
 The inspection and comparison screenshots show resized, blurred and annotated frames from Renato Lozinšek's [On the Road – Driving through Kranj](https://commons.wikimedia.org/wiki/File:On_the_Road-_Driving_through_Kranj.webm), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The visible mistakes are real model outputs. The map and mobile screenshots use a generated road, a synthetic GPS log and a test reviewer decision. No original videos, private telemetry or model binaries are included.

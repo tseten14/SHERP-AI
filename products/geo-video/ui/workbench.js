@@ -43,14 +43,47 @@ function colorFor(label) {
 }
 function appearance(dark) {
   document.documentElement.classList.toggle("dark", dark);
+  const label = dark ? "Switch to light mode" : "Switch to dark mode";
+  $("theme").title = label;
+  $("theme").setAttribute("aria-label", label);
   if (summary) {
     paintBands(shown, true);
     paintMap();
   }
 }
-appearance(matchMedia("(prefers-color-scheme: dark)").matches);
-$("theme").onclick = () =>
-  appearance(!document.documentElement.classList.contains("dark"));
+// Only the parent SherpAI window can set an embedded player's theme.
+const scheme = matchMedia("(prefers-color-scheme: dark)");
+if (window.self !== window.top) {
+  document.querySelector("header").hidden = true;
+  appearance(scheme.matches);
+  window.addEventListener("message", (event) => {
+    if (
+      event.source === window.parent &&
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(event.origin) &&
+      event.data?.type === "sherpai:theme" &&
+      typeof event.data.dark === "boolean"
+    )
+      appearance(event.data.dark);
+  });
+} else {
+  let dark = scheme.matches;
+  try {
+    const saved = localStorage.getItem("theme");
+    if (saved) dark = saved === "dark";
+  } catch {
+    // Storage may be disabled.
+  }
+  appearance(dark);
+  $("theme").onclick = () => {
+    dark = !dark;
+    appearance(dark);
+    try {
+      localStorage.setItem("theme", dark ? "dark" : "light");
+    } catch {
+      // Keep the theme for this document.
+    }
+  };
+}
 for (const group of [
   "Vehicles",
   "People",
@@ -68,6 +101,22 @@ for (const group of [
   label.prepend(box);
   $("classes").append(label);
 }
+function updateBlurStatus() {
+  const regions = [
+    check("faces") && "faces",
+    check("vehicles") && "lower vehicle regions",
+    check("plates") && "plates",
+  ].filter(Boolean);
+  text(
+    "blurStatus",
+    regions.length ? "Blur " + regions.join(", ") : "Blurring off",
+  );
+}
+for (const key of ["faces", "vehicles", "plates"]) {
+  $(key).addEventListener("change", updateBlurStatus);
+}
+updateBlurStatus();
+
 function configuration() {
   if (!capabilities) return;
   const model = capabilities[$("model").value],
