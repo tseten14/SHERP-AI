@@ -83,7 +83,7 @@ class Sensors:
             match if self.options.location else None,
         )
 
-    def finish(self, events):
+    def finish(self, events, *, last_frame_s):
         (self.root / "events.json").write_text(
             json.dumps(
                 {"schema_version": "1.1", "review_candidates": events}, allow_nan=False
@@ -94,6 +94,7 @@ class Sensors:
             self.audit,
             self.route if self.options.location else None,
             self.matcher,
+            last_frame_s=last_frame_s,
         )
         return {
             "sites": len(self.audit.features),

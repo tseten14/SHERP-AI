@@ -197,7 +197,7 @@ def run(root, request, notify=send):
     (root / "index.json").write_text(json.dumps(pages))
     if privacy:
         privacy.close()
-    survey = sensors.finish(review.events)
+    survey = sensors.finish(review.events, last_frame_s=t)
     # Keep IPC bounded. Full event evidence is in the private job export.
     moments = sorted(
         events

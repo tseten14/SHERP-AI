@@ -101,7 +101,7 @@ class Audit:
             }
 
 
-def export(path, audit, timeline, matcher):
+def export(path, audit, timeline, matcher, *, last_frame_s):
     with path.open("w") as file:
         file.write('{"type":"FeatureCollection","features":[')
         first = True
@@ -117,7 +117,11 @@ def export(path, audit, timeline, matcher):
             if matcher:
                 matcher.last = None
             for sample in timeline.samples:
-                if "lon" not in sample:
+                # The log can span a much longer trip than the selected clip.
+                # Filter aligned times before matching or serializing raw fixes.
+                if sample["t"] > last_frame_s:
+                    break
+                if sample["t"] < 0 or "lon" not in sample:
                     continue
                 props = {
                     **sample,

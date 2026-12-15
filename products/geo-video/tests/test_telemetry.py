@@ -110,3 +110,21 @@ def test_alignment_utilities_and_survey_clock():
     a = dated(500)
     assert combine(a, dated(100), True)
     assert a["properties"]["first_observed_utc"] < a["properties"]["last_observed_utc"]
+
+
+@pytest.mark.parametrize(
+    "share,offset,expected", [(True, -10, [0, 1]), (True, 10, []), (False, -10, [])]
+)
+def test_clip_route_after_clock_alignment(tmp_path, share, offset, expected):
+    from models import Options
+    from sensors import Sensors
+
+    (tmp_path / "telemetry").write_text(
+        "t,lat,lon\n0,42,-83\n10,42.0001,-83\n11,42.0002,-83\n60,42.0003,-83"
+    )
+    sensors = Sensors(
+        tmp_path, Options(telemetry="csv", location=share, offset_s=offset), "clip"
+    )
+    sensors.finish([], last_frame_s=1)
+    features = json.loads((tmp_path / "sites.geojson").read_text())["features"]
+    assert [f["properties"]["t"] for f in features] == expected

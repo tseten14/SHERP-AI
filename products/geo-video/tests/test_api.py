@@ -107,7 +107,7 @@ def test_geovision_with_sidecars(client, tmp_path):
     key = client.post("/videos?ext=mp4", content=data).json()["key"]
     url = "/videos/" + key
     assert client.post(url + "/sidecars/no", content="bad").status_code == 404
-    csv = "t,lat,lon,accuracy_m,speed_mps\n0,42,-83,4,11\n1,42.0001,-83,4,11"
+    csv = "t,lat,lon,accuracy_m,speed_mps\n-1,41.9999,-83,4,11\n0,42,-83,4,11\n1,42.0001,-83,4,11"
     imu = "t,ax,gz\n" + "\n".join(f"{i / 10},-5,0" for i in range(6))
     roads = {
         "type": "FeatureCollection",
@@ -153,6 +153,12 @@ def test_geovision_with_sidecars(client, tmp_path):
         )
         features = client.get(url + "/files/sites.geojson").json()["features"]
         assert any(f["geometry"] for f in features) == location
+        fixes = [
+            f["properties"]["t"]
+            for f in features
+            if f["properties"]["role"] == "recording vehicle"
+        ]
+        assert fixes == ([0] if location else [])
         if location:
             assert m["match"]["segment"] == "A"
     assert client.delete(url).status_code == 200
