@@ -225,6 +225,14 @@ async def analyze(job, opts):
 @app.get("/capabilities")
 async def capabilities():
     return {
+        "review": {
+            "plate_blur_requires_opt_in": True,
+            "ocr_in_worker": False,
+            "pavement": "disabled after evaluation",
+            "camera_required": ["longitudinal_range", "closing_path", "relative_pose"],
+            "sensor_required": ["headway", "acceleration", "yaw", "camera_position"],
+            "unverified": ["lamps", "visual_lane_departure", "image_forecast"],
+        },
         "open-source": {
             "available": True,
             "labels": list(LABELS.values()),

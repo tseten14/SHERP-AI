@@ -20,6 +20,8 @@ try {
       mimeType: "text/csv",
       buffer: Buffer.from("t,lat,lon,speed_mps\n0,42,-83,8\n1,42.00008,-83,9"),
     });
+  assert(!(await page.isChecked("#plates")));
+  assert(await page.isChecked("#vehicles"));
   await page.check("#location");
   await page
     .locator("details.setup")
