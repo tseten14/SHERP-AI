@@ -37,6 +37,7 @@ export type World = Omit<ReturnType<typeof geometry>, "meshes"> & {
   trafficLayout: TrafficLayout;
   objects: SceneObject[];
   requestedCenter?: Coord;
+  renderRevision?: number;
   quality: InventoryQuality;
   center: Coord;
   radius: Radius;
@@ -199,8 +200,10 @@ scope.onmessage = async ({
 
 function send(id: number, world: World, saved = false) {
   const start = performance.now();
-  settleRoadWear(world.meshes, world.grid);
-  world.meshes = batchStaticMeshes(world.meshes, saved);
+  if (!saved || world.renderRevision !== 1) {
+    settleRoadWear(world.meshes, world.grid);
+    world.meshes = batchStaticMeshes(world.meshes, saved);
+  }
   world.meshMs += performance.now() - start;
   // Transferring detaches the worker's buffers. Finish scene caching and
   // any mesh repairs before this handoff.
