@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from .adapt import partition
 from .evaluate import Scores
 from .prepare import CACHE, unique
 from .train import patches, split
@@ -23,6 +24,17 @@ class Study(unittest.TestCase):
         self.assertEqual({r["scene"] for r in test}, {"scene_09"})
         self.assertEqual({r["scene"] for r in val + cal}, {"scene_04"})
         self.assertLess(max(r["lon"] for r in val), min(r["lon"] for r in cal))
+
+    def test_corridor_exclusion(self):
+        for offset, expected in [
+            (30, "test"),
+            (80, "buffer"),
+            (110, "calibration"),
+            (170, "validation"),
+            (225, "buffer"),
+            (300, "train"),
+        ]:
+            self.assertEqual(partition({"lon": -83.7435 - offset / 82000}), expected)
 
     def test_duplicates(self):
         rows = [

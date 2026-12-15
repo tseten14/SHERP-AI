@@ -64,6 +64,9 @@ def load_spatial(source, device):
     scale = float(ckpt["scale"])
     if not math.isfinite(scale) or scale <= 0:
         raise ValueError("Invalid uncertainty calibration")
+    model.palette = ckpt.get("palette", "WhiteHot")
+    if model.palette not in ("WhiteHot", "IronRed"):
+        raise ValueError("Unsupported training palette")
     model.scale = scale
     model.bounds = torch.tensor(ckpt["bounds"], dtype=torch.float32)
     if (

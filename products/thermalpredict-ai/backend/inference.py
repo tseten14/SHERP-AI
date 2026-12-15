@@ -988,6 +988,7 @@ def _predict_spatial(model: _LoadedModel, image: Image.Image, reference: str | N
             "grid_size": max(size), "grid_width": size[0], "grid_height": size[1],
             "colormap": cmap, "display_stretch": "fixed 0–255",
             "model": Path(model.source).name, "temperature_calibration": None,
+            "training_palette": network.palette,
             "outside_training_range": bool(outside_domain(network, rgb).item()),
         },
         "psnr": psnr, "ssim": ssim, "lpips": lpips,

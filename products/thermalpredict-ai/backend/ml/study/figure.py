@@ -75,7 +75,11 @@ def figure(root, name):
     label = (
         "SegFly  ·  held-out scene 09"
         if name == "test"
-        else "Ann Arbor  ·  palette transfer audit"
+        else (
+            "Ann Arbor  ·  IronRed adaptation"
+            if name == "corridor"
+            else "Ann Arbor  ·  palette transfer audit"
+        )
     )
     fig.text(0.03, 0.946, label, fontsize=19, weight="bold", color="white")
     fig.text(
@@ -88,7 +92,7 @@ def figure(root, name):
     credit = (
         "SegFly imagery by Gross et al. (2026), adapted under CC BY-NC-SA 4.0."
         if name == "test"
-        else "Local audit only. Approximate field alignment and different camera palette."
+        else "Private local audit only. Approximate field alignment."
     )
     fig.text(
         0.03,
@@ -104,6 +108,6 @@ def figure(root, name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("name", choices=["test", "ann-arbor"])
+    parser.add_argument("name", choices=["test", "ann-arbor", "corridor"])
     args = parser.parse_args()
     figure(args.root, args.name)

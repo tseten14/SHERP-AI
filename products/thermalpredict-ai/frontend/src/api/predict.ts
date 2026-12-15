@@ -25,7 +25,7 @@ export interface PredictOutput {
   interval_radius_png?: string;
   raster?: {
     width: number; height: number; grid_size: number; model: string;
-    grid_width?: number; grid_height?: number; outside_training_range?: boolean;
+    grid_width?: number; grid_height?: number; outside_training_range?: boolean; training_palette?: string;
     colormap: string; display_stretch: string;
   };
   psnr: number | null;

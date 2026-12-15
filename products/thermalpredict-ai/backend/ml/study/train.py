@@ -118,11 +118,15 @@ def validate(model, root, val, device):
     return torch.cat(mse).mean().sqrt().item() * 255
 
 
-def fit(root, train, val, device, trial, out, epochs=8, patience=3):
+def fit(root, train, val, device, trial, out, epochs=8, patience=3, initialize=None):
     torch.manual_seed(SEED)
     random.seed(SEED)
     veg, lr, gradient = TRIALS[trial]
     model = SpatialNet(veg).to(device)
+    if initialize is not None:
+        source = torch.load(initialize, map_location="cpu", weights_only=True)
+        model.load_state_dict(source["weights"])
+        lr *= 0.5
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.001)
     best = float("inf")
     scores = []

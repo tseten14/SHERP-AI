@@ -70,3 +70,17 @@ Run `npm run dev` from the frontend as usual. Check `/api/model-info` for kind `
 The original API fields remain available. The new model returns a PNG of symmetric interval radii in the same 0–255 units as `intensity_png`. Clip endpoints to the valid range. Bright uncertainty pixels indicate a wider interval. The inspector reports the interval at the selected pixel. The color display uses a fixed scale for the spatial model. The model uses the native aspect ratio up to 640 px on the long side, never enlarging the input before prediction. A larger delivered PNG is resized for alignment. Only the reported model grid has predictions. Ground resolution depends on the flight geometry.
 
 The warning compares visible-channel means and standard deviations against training percentiles. It cannot identify every novel location, material, season or lighting condition. No bounds are guaranteed on an individual pixel or a new flight. The model does not support night, extreme heat, thermometry, human heat risk decisions or forecasting. The research model and example figure use SegFly by Markus Gross, Sai Bharadhwaj Matha, Rui Song, Viswanathan Muthuveerappan, Conrad Christoph, Julius Huber and Daniel Cremers (ECCV 2026). The adapted figure is distributed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). No imagery from the private competition set is included.
+
+## Validation follow-up and optional camera adaptation
+
+From the backend, run the validation-only ensemble check after training. With the private data available, the following also trains separate scratch and transfer candidates for the IronRed rendering. Use an aligned visible field, such as the registered crop from the local audit, at inference. The API never silently crops arbitrary photographs to one camera's field.
+
+```sh
+python -m ml.study.ensemble_check "$STUDY" --device mps
+python -m ml.study.adapt "$STUDY" /path/to/Dataset --device mps
+python -m ml.study.figure "$STUDY/ironred" corridor
+```
+
+The optional output is `$STUDY/ironred/runs/ironred.spatial.pt`. Point `THERMALGEN_CHECKPOINT` to it explicitly. Both profiles identify their target through `raster.training_palette`. Neither converts between camera palettes. Use the noncommercial profile only as authorized. The private data's original restrictions still apply.
+
+For the end-to-end check, start the backend with the desired checkpoint, run the frontend as documented and install the root Playwright dependencies and headless runtime. In the product directory run `node frontend/e2e/verify-spatial.mjs /path/to/rgb.png /path/to/aligned-gray.png http://127.0.0.1:8080/demo`. Use a matching reference at least 64 pixels on either side, with AlexNet weights cached for LPIPS. The script checks metrics, the pixel inspector, uncertainty, downloads, mobile width and reference clearing.

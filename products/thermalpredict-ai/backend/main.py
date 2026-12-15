@@ -72,6 +72,7 @@ class RasterInfo(BaseModel):
     grid_size: int
     grid_width: int | None = None
     grid_height: int | None = None
+    training_palette: str | None = None
     outside_training_range: bool | None = None
     colormap: str
     display_stretch: str

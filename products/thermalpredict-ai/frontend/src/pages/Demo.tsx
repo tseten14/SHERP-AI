@@ -253,8 +253,11 @@ export default function Demo() {
           )}
           {result?.interval_radius_png && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Brighter uncertainty pixels indicate wider ranges. The model targets 90% coverage on
-              calibration imagery. Coverage may vary on other flights.
+              {result.raster?.training_palette && (
+                <span className="block">Training target is {result.raster.training_palette} preview intensity. Match the reference palette and field of view.</span>
+              )}
+              Brighter uncertainty pixels indicate wider ranges. Calibration targets 90% coverage.
+              Other flights may have lower coverage.
               {result.raster?.outside_training_range && (
                 <strong className="block">RGB brightness or contrast falls outside the training range. Treat estimates with caution.</strong>
               )}

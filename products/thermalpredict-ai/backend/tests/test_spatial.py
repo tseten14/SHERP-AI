@@ -55,6 +55,7 @@ class SpatialAPI(unittest.TestCase):
             info = output["raster"]
             self.assertEqual((info["grid_width"], info["grid_height"]), (640, 240))
             self.assertIsNone(info["temperature_calibration"])
+            self.assertEqual(info["training_palette"], "WhiteHot")
             self.assertTrue(info["outside_training_range"])
             for key, mode in [
                 ("intensity_png", "L"),
