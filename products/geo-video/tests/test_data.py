@@ -12,3 +12,43 @@ def test_split_integrity():
         assert pack(*a)[1].shape == (6, H // 8, W // 8)
         for _, x, y, r, b, _ in a[-1]:
             assert 0 <= x < r <= W and 0 <= y < b <= H
+
+
+def test_partial(tmp_path):
+    import json
+
+    import cv2
+    import pytest
+
+    from vision.records import imported, read_manifest
+
+    file = tmp_path / "manifest.jsonl"
+    cv2.imwrite(str(tmp_path / "a.png"), scene(0, 0)[0])
+    record = {
+        "image": "a.png",
+        "license": "fixture",
+        "drive": "d1",
+        "split": "train",
+        "width": W,
+        "height": H,
+        "objects": [{"label": "car", "box": [10, 3, 24, 22]}],
+    }
+    file.write_text(json.dumps(record))
+    _, obj, mask, lanes, depth, weather = imported(file, "train")
+    assert (obj[:, 0] == 1).sum() == 1 and (obj[:, 0] == 0).sum() == 0
+    assert (
+        np.all(mask == 255)
+        and np.all(lanes == 255)
+        and np.all(depth == -1)
+        and np.all(weather == -1)
+    )
+    file.write_text(
+        json.dumps(record)
+        + "\n"
+        + json.dumps({**record, "split": "test", "drive": "d2"})
+    )
+    with pytest.raises(ValueError, match="Duplicate"):
+        list(read_manifest(file))
+    file.write_text(json.dumps({**record, "width": 1}))
+    with pytest.raises(ValueError):
+        list(read_manifest(file))
