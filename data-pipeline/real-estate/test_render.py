@@ -3,11 +3,11 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import cv2
 import numpy as np
 from PIL import Image
 
 import render
+from measure_video import measure
 
 
 class RenderTest(unittest.TestCase):
@@ -38,13 +38,11 @@ class RenderTest(unittest.TestCase):
             path = Path(directory) / "concept.mp4"
             frames = render.parallax(self.image, self.depth, "push", "gold", 24)
             render.encode(frames, self.image.size, 24, 24, path, 48)
-            capture = cv2.VideoCapture(str(path))
-            try:
-                self.assertEqual(capture.get(cv2.CAP_PROP_FRAME_COUNT), 24)
-                self.assertEqual(capture.get(cv2.CAP_PROP_FPS), 24)
-                self.assertTrue(capture.read()[0])
-            finally:
-                capture.release()
+            stats = measure(path)
+            self.assertEqual(stats["frames"], 24)
+            self.assertEqual(stats["fps"], 24)
+            self.assertEqual(stats["seconds"], 1)
+            self.assertEqual(stats["tracked"], 0)
 
 
 if __name__ == "__main__":
