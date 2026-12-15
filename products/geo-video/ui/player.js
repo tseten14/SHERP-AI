@@ -326,6 +326,9 @@ $("again").onclick = () => {
   show("config", true);
   show("results", false);
   $("review").disabled = true;
+  // Frame stepping depends on the completed run's timestamp index.
+  $("prev").disabled = $("next").disabled = true;
+  pending++;
   show("analysis", false);
   $("split").disabled = true;
   text("run", "Replace analysis");
@@ -442,9 +445,11 @@ function seek(t) {
   sync(t, true);
 }
 async function step(delta) {
+  if ($("results").hidden || !starts.length) return;
+  const run = job;
   const target = Math.max(0, Math.min(job.frames - 1, index + delta));
   const rows = await page(Math.floor(target / 120));
-  seek(rows[target % 120].timestamp);
+  if (run === job && !$("results").hidden) seek(rows[target % 120].timestamp);
 }
 $("prev").onclick = () => step(-1).catch(fail);
 $("next").onclick = () => step(1).catch(fail);

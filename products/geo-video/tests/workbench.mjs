@@ -277,10 +277,31 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await checkWidth();
   await snap("review-mobile");
+  await page.click("#original");
+  await page.waitForFunction(() =>
+    document.querySelector("#video").currentSrc.startsWith("blob:"),
+  );
   await tab("exports");
   page.once("dialog", (d) => d.accept());
   await page.click("#clear");
   await page.locator("#run").waitFor();
+  for (const control of ["prev", "next", "split", "review"])
+    assert(
+      await page.isDisabled("#" + control),
+      control + " requires completed results",
+    );
+  await page.selectOption("#profile", "fast");
+  await run();
+  assert(await page.isDisabled("#future"));
+  assert(await page.isDisabled("#cues"));
+  assert(await page.isEnabled("#next"));
+  await page.click("#again");
+  assert(await page.isDisabled("#next"));
+  await page.selectOption("#profile", "detail");
+  await run();
+  assert(await page.isDisabled("#compare"));
+  assert(await page.isEnabled("#next"));
+  assert.match(await page.innerText("#pairStatus"), /Balanced/);
   await remove();
   console.log(
     "GPS synchronization, map match, camera JSON, human review and cleanup passed",
