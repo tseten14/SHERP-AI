@@ -101,7 +101,8 @@ svg {
 .wordmark-ai {
   color: var(--color-signal);
 }
-.theme-toggle {
+.theme-toggle,
+.site-fullscreen {
   display: inline-grid;
   width: 2.5rem;
   height: 2.5rem;
@@ -113,9 +114,22 @@ svg {
   background: var(--ui-field);
   color: var(--ui-blue);
 }
-.theme-toggle svg {
+.theme-toggle svg,
+.site-fullscreen svg {
   width: 1.05rem;
   height: 1.05rem;
+}
+.site-fullscreen-error {
+  position: fixed;
+  z-index: 50;
+  inset: 4.25rem 1rem auto auto;
+  max-width: calc(100vw - 2rem);
+  padding: .55rem .75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-raised);
+  color: var(--color-ink);
+  font: 500 .875rem/1.4 var(--font-body);
 }
 .button {
   display: inline-flex;

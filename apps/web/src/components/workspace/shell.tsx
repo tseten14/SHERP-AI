@@ -11,6 +11,7 @@ import { estatePath } from "@/features/real-estate/model";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { SiteAssistant } from "../site/site-assistant";
+import { FullscreenToggle } from "../site/fullscreen-toggle";
 import { ThemeToggle } from "../theme-toggle";
 import { StudioIcon } from "../studio-icon";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -126,6 +127,7 @@ export function WorkspaceShell({
                 <StudioIcon name="settings" />
                 <span>Settings</span>
               </Link>
+              <FullscreenToggle />
               <ThemeToggle />
             </div>
           </header>
