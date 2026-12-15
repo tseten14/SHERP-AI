@@ -46,3 +46,28 @@ The QA run found a redundant mobile landmark, a slow live address lookup, and ad
 ## Remaining data and deployment limits
 
 The default install has no authorized market feed, transaction history, property photos, floor plans, recorded tours or permit feed. The context panel shows mapped transit stops. Timetabled transit routing requires an authorized feed and router support. A private persistent store must be configured to accept real enquiries. Local SQLite is intended for a single writer host. The aerial image is a dated central-city crop. Review the [source and coverage register](DATA_SOURCES.md) before changing the coverage or redistribution model.
+
+## Cinematic viewer measurements, 15 December 2026
+
+Apple M5 Pro, 24 GiB unified memory, macOS, Node 26, production Next build, headless Chromium. Browser automation used the existing isolated synthetic provider. No test offers or derived assets ship in the catalog.
+
+### Camera comparison
+
+Each pass started over downtown at zoom 15.3, pitch 49°, in a 1280 × 800 browser. After warming the view, a 40° bearing change over 3.5 seconds measured intervals between MapLibre render events. Chromium reported ANGLE Metal on Apple M5 Pro. The two workspace layouts produce different canvas sizes. Explore used its own data and the property layer used the small QA fixture.
+
+| Pass | Canvas | Render events | Median interval | 95th percentile |
+| --- | --- | ---: | ---: | ---: |
+| Explore | 1280 × 758 | 211 | 16.6 ms | 18.0 ms |
+| Real Estate | 938 × 691 | 211 | 16.7 ms | 18.2 ms |
+| Real Estate after submitting DA3 job | 938 × 691 | 211 | 16.7 ms | 17.9 ms |
+
+One warm motion per case, with other tests running. This checks responsiveness during job startup. It does not isolate the model forward pass, prove dense-city throughput or measure native presentation times. The first software-rendered run under concurrent load produced only 3–6 render events per move. Hardware acceleration matters. Repeat with a populated authorized city snapshot and equal canvas sizes before drawing production comparisons.
+
+### Local generation
+
+The input was the repository's [campus texture atlas](../../apps/web/public/realworld/capture/campus-facades-license.txt) for pipeline QA only. Its rectified surfaces are unsuitable for validating physical room geometry.
+
+* DA3-BASE on MPS, fine quality, landscape side glide, 504 processing resolution. A four-second 1280 × 720 H.264 clip decoded to 96 frames at 24 fps. The first generation without point export took 5.75 seconds. A repeat with PLY export took 8.80 seconds including Python startup and encoding, 0.65 seconds for the inference call, 2.58 GB peak process footprint from macOS time -l, and 1.58 GB driver allocation sampled after prediction. The depth map produced 31,752 relative points.
+* Of 300 Shi–Tomasi corners outside the disclosure strip, Lucas–Kanade tracked 299 from first to last frame. A single RANSAC homography with a 3 px threshold retained 226. Median residual was 1.13 px and p90 was 10.35 px. Parallax and the atlas invalidate a single-plane assumption. This is a drift diagnostic, not proof of architectural consistency.
+* The authenticated endpoint returned 202 on submission, 206 for bytes 0–31 of the video, 200 with the same job ID for a cache hit, and cancelled a second job. A separate completed run returned 595,586 video bytes, 113,143 depth bytes and 792,316 PLY bytes. The worker also passed four offline projection and encoding tests.
+* The official comfy-mcp 0.13.0 stdio server initialized with the Python MCP 2.3.0 client, exposed run_workflow, job and fetch_outputs with the expected arguments, and rejected an empty job ID. No licensed local ComfyUI graph was installed. LTX-2.3 Q4, LTX-2.5 and HunyuanVideo 1.5 have no inference, timing, memory or fidelity results here. These optional backends remain disabled without explicit local configuration. See [model and license review](LOCAL_VISUALIZATION.md).

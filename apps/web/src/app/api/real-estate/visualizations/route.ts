@@ -111,4 +111,6 @@ async function handle(req: NextRequest) {
   }
   return send(record.job);
 }
-export { handle as GET, handle as POST, handle as DELETE };
+export const GET = handle;
+export const POST = handle;
+export const DELETE = handle;
