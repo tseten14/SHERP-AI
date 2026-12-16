@@ -16,6 +16,10 @@ type Status = {
   localWorkspace: boolean;
 };
 
+function localWorkspaceHost() {
+  return /^(localhost|127\.0\.0\.1)(?::\d+)?$/i.test(location.host);
+}
+
 function GeographyTransfer({
   onSend,
 }: {
@@ -41,9 +45,11 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
   const active = activePath === app.href;
   const [status, setStatus] = useState<Status | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const ready = status?.ready;
+  const iframeHref = status?.ready ? status.href : null;
+  const loaded = iframeHref !== null && loadedSrc === iframeHref;
   useEffect(() => {
     // Hidden panes stay mounted, but only the visible tool should poll during startup.
     if (!active || ready) return;
@@ -66,7 +72,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
         setStatus({
           ready: false,
           href: null,
-          localWorkspace: false,
+          localWorkspace: localWorkspaceHost(),
           mounted: false,
         });
       }
@@ -125,7 +131,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
           title={app.label}
           className="workspace-frame"
           src={status.href}
-          onLoad={() => setLoaded(true)}
+          onLoad={() => setLoadedSrc(iframeHref)}
           referrerPolicy="strict-origin"
           allow={
             app.geolocation
@@ -153,6 +159,7 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
               <button
                 className="button"
                 onClick={() => {
+                  setLoadedSrc(null);
                   setStatus(null);
                   setAttempt((n) => n + 1);
                 }}

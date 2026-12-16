@@ -332,6 +332,25 @@ export class Explorer {
     this.distance = world.radius * 1.36;
     this.view.setWorld(world);
     if (preload) this.view.prepareDownloadedScene();
+    if (this.journey) {
+      // Routing can finish before the first world upload. Do not discard it.
+      let journey = this.journey;
+      if (!this.matchWindow) {
+        const lanes = routeLanes(
+          journey,
+          world.center,
+          world.trafficLayout.edges,
+        );
+        journey = lanes === journey ? downtownLanes(journey) : lanes;
+        if (journey !== this.journey) {
+          this.journey = journey;
+          if (!this.traffic) this.profile = routeProfile(journey, this.player);
+        }
+      }
+      this.updateRouteContext();
+      this.seekRoute(this.duration ? this.routeClock / this.duration : 0);
+      return;
+    }
     this.setJourney(undefined);
   }
 

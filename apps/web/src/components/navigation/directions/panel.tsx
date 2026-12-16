@@ -89,7 +89,6 @@ export function Directions({
   const [choices, setChoices] = useState<
     Partial<Record<DirectionMode, number>>
   >({});
-  const selected = choices[mode] ?? 0;
   const setSelected = useCallback(
     (index: number) => {
       setChoices((prev) => ({ ...prev, [mode]: index }));
@@ -107,6 +106,9 @@ export function Directions({
   const ready = !!from && !!to && !invalid;
   const result = results[mode];
   const routes = result?.routes ?? emptyRoutes;
+  const selected = routes.length
+    ? Math.min(choices[mode] ?? 0, routes.length - 1)
+    : 0;
   const route = routes[selected];
   const gap = route && from && to ? routeGap(route, from, to) : "";
 
@@ -355,7 +357,9 @@ export function Directions({
             <button
               className="direction-retry"
               onClick={() => {
-                if (!from || !to || !pending.current) return;
+                if (!from || !to) return;
+                if (!pending.current || pending.current.signal.aborted)
+                  pending.current = new AbortController();
                 setResults((prev) => ({ ...prev, [mode]: undefined }));
                 request(from, to, mode, pending.current.signal);
               }}

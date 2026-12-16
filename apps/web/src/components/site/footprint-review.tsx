@@ -87,7 +87,7 @@ export function FootprintReview() {
             Reset decision
           </button>
         </div>
-        {next && <button className="text-link review-next" onClick={() => {
+        {next && <button type="button" className="text-link review-next" onClick={() => {
           setSelected(next.id);
           setReveal(100);
         }}>Next pending outline →</button>}

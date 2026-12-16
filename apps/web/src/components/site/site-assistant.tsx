@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   historyTurns,
   questionLimit,
@@ -63,7 +63,30 @@ const prompts: Record<string, string[]> = {
   ],
 };
 
-function AccountHelp() {
+function subscribeAccountSearch() {
+  return () => {};
+}
+
+function accountSearch() {
+  return window.location.search;
+}
+
+function accountSignupHref(next: string | null) {
+  if (
+    typeof next !== "string" ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.includes("\\") ||
+    next === "/login" ||
+    next.startsWith("/login/") ||
+    next === "/signup" ||
+    next.startsWith("/signup/")
+  )
+    return "/signup";
+  return `/signup?next=${encodeURIComponent(next)}`;
+}
+
+function AccountHelp({ signupHref }: { signupHref: string }) {
   return (
     <>
       <h2>Need help signing in?</h2>
@@ -71,7 +94,7 @@ function AccountHelp() {
       <details>
         <summary>How do I get an account?</summary>
         Choose{" "}
-        <Link href="/signup" prefetch={false}>
+        <Link href={signupHref} prefetch={false}>
           Create account
         </Link>{" "}
         and use 3–32 letters, numbers or underscores for your username. Choose a
@@ -91,6 +114,14 @@ function AccountHelp() {
 export function SiteAssistant({ workspace = false }: { workspace?: boolean }) {
   const path = usePathname();
   const account = path === "/login" || path === "/signup";
+  const search = useSyncExternalStore(
+    subscribeAccountSearch,
+    accountSearch,
+    () => "",
+  );
+  const signupHref = account
+    ? accountSignupHref(new URLSearchParams(search).get("next"))
+    : "/signup";
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -205,7 +236,7 @@ export function SiteAssistant({ workspace = false }: { workspace?: boolean }) {
           </div>
           <div className={styles.scroll} ref={log}>
             {account ? (
-              <AccountHelp />
+              <AccountHelp signupHref={signupHref} />
             ) : (
               <>
                 {!turns.length && !pending && !error && (

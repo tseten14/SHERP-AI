@@ -150,8 +150,13 @@ export function renderDirections(
     // concentric walking dots aligned at the same screen-space interval.
     const dash = walking ? [0.1 / width, 14 / width] : undefined;
     if (map.getLayer(id)) {
-      if (Boolean(map.getPaintProperty(id, "line-dasharray")) !== walking)
-        map.setPaintProperty(id, "line-dasharray", dash);
+      const dashed = Boolean(
+        (map.getPaintProperty(id, "line-dasharray") as number[] | undefined)
+          ?.length,
+      );
+      if (dashed !== walking)
+        // null removes the dash so car, truck and cycle lines are solid again.
+        map.setPaintProperty(id, "line-dasharray", (walking ? dash : null) as typeof dash);
       continue;
     }
     map.addLayer({
@@ -200,7 +205,9 @@ export function directionAt(map: CityMap, point: PointLike): number | null {
       ],
       { layers },
     )[0];
-  return hit?.properties.route ?? null;
+  const raw = hit?.properties?.route;
+  const index = typeof raw === "number" ? raw : Number(raw);
+  return Number.isInteger(index) && index >= 0 ? index : null;
 }
 
 export function fitDirections(

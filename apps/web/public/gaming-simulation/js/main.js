@@ -991,6 +991,7 @@ actions.Escape = () => {
 };
 actions.KeyV = () => summon('car');
 actions.KeyB = () => summon('bike');
+actions.KeyX = () => setTravel('foot');
 actions.KeyF = useVehicle;
 actions.KeyH = () => { if (playing && player?.vehicle?.kind === 'car') sound.horn(); };
 // Time and weather: live (the real ones there) or picked.

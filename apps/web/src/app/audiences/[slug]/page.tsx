@@ -36,7 +36,7 @@ const audiences: Record<
   government: {
     title: "For government and energy agencies",
     intro:
-      "Make source limits and assumptions visible in a energy or infrastructure analysis.",
+      "Make source limits and assumptions visible in an energy or infrastructure analysis.",
     input:
       "Bring a policy or planning question, the reporting geography and approved sources.",
     output:

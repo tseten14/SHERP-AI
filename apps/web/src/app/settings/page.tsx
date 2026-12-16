@@ -2,6 +2,7 @@ import Link from "next/link";
 import { StudioIcon } from "@/components/studio-icon";
 import { cookies } from "next/headers";
 import { GATE_COOKIE, parseGateSession } from "@/lib/site-gate.mjs";
+import { registrationOpen } from "@/lib/accounts.mjs";
 import { pageMetadata } from "@/lib/site";
 import { guides } from "@/lib/site-guides.mjs";
 import "./settings.css";
@@ -68,12 +69,19 @@ export default async function SettingsPage() {
               You are not signed in.{" "}
               <Link className="text-link" href="/login?next=/settings">
                 Sign in
-              </Link>{" "}
-              or{" "}
-              <Link className="text-link" href="/signup">
-                create an account
               </Link>
-              .
+              {registrationOpen() ? (
+                <>
+                  {" "}
+                  or{" "}
+                  <Link className="text-link" href="/signup?next=/settings">
+                    create an account
+                  </Link>
+                  .
+                </>
+              ) : (
+                ". Ask your workspace administrator for access."
+              )}
             </p>
           )}
         </article>

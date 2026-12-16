@@ -28,7 +28,14 @@ jobs:
       - name: Verify documentation links and web routes
         if: matrix.shard == 1
         run: npm run docs:check
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium for browser tests
+        run: |
+          # ubuntu-latest can ship a Microsoft apt source that returns 403 and
+          # aborts Playwright's system-package install before any test runs.
+          sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -print0 |
+            xargs -0 grep -l 'packages.microsoft.com' |
+            xargs -r sudo rm -f
+          npx playwright install --with-deps chromium
       - name: Configure loopback test accounts
         run: |
           password="$(openssl rand -hex 24)"

@@ -691,13 +691,18 @@ export default function MapDiffWorkspace({ operator }: { operator: boolean }) {
         </div>
         <div className="mapping-heading-actions">
           {loadError && (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => setRefresh((value) => value + 1)}
-            >
-              Retry loading data
-            </button>
+            <>
+              <p className="mapping-message" role="alert">
+                {loadError}
+              </p>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setRefresh((value) => value + 1)}
+              >
+                Retry loading data
+              </button>
+            </>
           )}
           <Link href="/tools/geodata-engine">Open Data Ingestion Pipeline →</Link>
         </div>

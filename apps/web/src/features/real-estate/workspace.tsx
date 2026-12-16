@@ -352,7 +352,8 @@ export default function RealEstate({ active }: { active: boolean }) {
     [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<string | null>(null),
     [detail, setDetail] = useState<Detail | null>(null),
-    [detailError, setDetailError] = useState("");
+    [detailError, setDetailError] = useState(""),
+    [detailRetry, setDetailRetry] = useState(0);
   const [saved, setSaved] = useState<string[]>([]),
     [compare, setCompare] = useState<string[]>([]),
     [stored, setStored] = useState<Record<string, Detail>>({});
@@ -424,6 +425,7 @@ export default function RealEstate({ active }: { active: boolean }) {
     setDraft("");
     setSubmitted("");
     setPage(0);
+    if (next !== directory) setTourMap(undefined);
     setDirectory(next);
     if (next !== directory || submitted || page !== 0) setResults(null);
   }
@@ -442,7 +444,7 @@ export default function RealEstate({ active }: { active: boolean }) {
       directory
         ? { collection: directory, page: String(page) }
         : submitted
-          ? { q: scope }
+          ? { q: submitted }
           : { bounds: scope },
     );
     void json<RecordResponse>(
@@ -523,7 +525,7 @@ export default function RealEstate({ active }: { active: boolean }) {
         if (!stop.signal.aborted) setDetailError(e.message);
       });
     return () => stop.abort();
-  }, [selected, active, retry]);
+  }, [selected, active, detailRetry]);
   useEffect(() => {
     if (!active || (tab !== "Compare" && tab !== "Saved")) return;
     const ids = (tab === "Compare" ? compare : saved)
@@ -1180,7 +1182,7 @@ export default function RealEstate({ active }: { active: boolean }) {
                   type="button"
                   onClick={() => {
                     setDetailError("");
-                    setRetry((n) => n + 1);
+                    setDetailRetry((n) => n + 1);
                   }}
                 >
                   Retry property
