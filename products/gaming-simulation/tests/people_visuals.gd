@@ -4,6 +4,7 @@ const People = preload("res://free_roam/people.gd")
 const Store = preload("res://world/store.gd")
 const DT = 1. / 60.
 var errors = []
+var max_slip = 0.
 
 
 func _initialize():
@@ -13,6 +14,24 @@ func _initialize():
 func check(ok, message):
 	if not ok:
 		errors.append(message)
+
+
+func check_stance(a, skeleton, side, phase):
+	# In the middle of stance the foot moves backward in the rig as fast
+	# as the navigation body moves forward. Check the actual skinned rig's
+	# animation at both ends of this interval, including the outfit scale.
+	var foot = skeleton.find_bone("foot_" + side)
+	check(foot >= 0, "missing foot")
+	if foot < 0:
+		return
+	a.anim.seek(phase, true)
+	var start = skeleton.global_transform * skeleton.get_bone_global_pose(foot).origin
+	a.anim.seek(phase + .2, true)
+	var end = skeleton.global_transform * skeleton.get_bone_global_pose(foot).origin
+	var travel = .2 * a.speed / a.anim.get_playing_speed()
+	var slip = absf(end.z + travel - start.z)
+	max_slip = maxf(max_slip, slip)
+	check(slip < .006, "foot slide %.4f m" % slip)
 
 
 func sample_population(people):
@@ -39,15 +58,27 @@ func run():
 	var catalog = JSON.parse_string(FileAccess.get_file_as_string(city.path_join("free-roam.json")))
 	var people = People.new()
 	root.add_child(people)
-	people.setup(city.path_join(catalog.directory), city, null, null)
+	# Stand the navigation bodies 15 cm above physical pavement, as in
+	# the streamed city. The visible soles should reach the pavement.
+	var ground = StaticBody3D.new()
+	var floor_shape = CollisionShape3D.new()
+	floor_shape.shape = BoxShape3D.new()
+	ground.add_child(floor_shape)
+	ground.position.y = -.65
+	root.add_child(ground)
+	people.setup(city.path_join(catalog.directory), city, people, null)
+	await physics_frame
+	await physics_frame
 	var state = people.rng.state
 	var counts = {}
 	var rates = {}
 	var phases = {}
+	var idle_clips = {}
 	for a in people.agents:
 		a.node.show()
 		rates[a.idle_rate] = true
 		phases[a.walk_time] = true
+		idle_clips[a.idle_clip] = true
 		var start = a.node.transform
 		var walking_speed = a.speed
 		people.walking(a, true)
@@ -70,17 +101,22 @@ func run():
 			if distance < 100:
 				steps += 120
 			var length = a.anim.current_animation_length
-			var phase = fposmod(initial + (steps * DT - a.pose_dt) * a.speed / 1.22, length)
+			var phase = fposmod(
+				initial + (steps * DT - a.pose_dt) * a.speed / (1.30 * a.rig.scale.z), length
+			)
 			var drift = absf(a.anim.current_animation_position - phase)
 			check(minf(drift, length - drift) < .0001, "stride phase %s" % drift)
 			counts[distance] = count
 			tick_count += count
 		check(tick_count == 330, "total evaluations")
+		check(a.motion.grounded and absf(a.rig.global_position.y + .15) < .03, "floating rig")
+		check_stance(a, skeleton, "L", .17)
+		check_stance(a, skeleton, "R", .67)
 		var previous = a.anim.current_animation_position
 		people.walking(a, false)
 		for frame in 25:
 			people._pose(a, DT, 4.)
-		check(a.anim.current_animation == "idle", "idle")
+		check(a.anim.current_animation == a.idle_clip, "idle")
 		people.walking(a, true)
 		check(absf(a.anim.current_animation_position - previous) < .0001, "resumed gait")
 		people._face(a, Vector3(.001, 0, -1.), DT)
@@ -90,13 +126,26 @@ func run():
 		before = a.heading
 		people._face(a, Vector3.RIGHT, DT)
 		check(absf(angle_difference(before, a.heading)) <= 5. * DT + .0001, "turn cap")
+		a.orient = true
+		a.path = PackedVector3Array([Vector3(0, 0, .2), Vector3(2, 0, .2)])
+		people._face(a, Vector3.BACK, DT)
+		check(a.heading > .1 and a.heading < PI / 4., "turn anticipation")
 		check(a.node.transform == start and walking_speed == a.speed, "body changed")
 	check(rates.size() > 3 and phases.size() > 8, "synchronized crowd")
+	check(idle_clips.size() >= 2, "idle variety")
 	check(people.rng.state == state, "routing RNG changed")
 	var costs = sample_population(people)
 	print(
 		"PEOPLE_VISUALS ",
-		JSON.stringify({"calls_per_120": counts, "median_pool_usec": costs, "failures": errors})
+		JSON.stringify(
+			{
+				"calls_per_120": counts,
+				"max_stance_slip_mm": max_slip * 1000.,
+				"median_pool_usec": costs,
+				"failures": errors
+			}
+		)
 	)
+	ground.free()
 	people.free()
 	quit(0 if errors.is_empty() else 1)

@@ -1,5 +1,7 @@
 extends Node3D
 
+const Motion = preload("res://free_roam/pedestrian_motion.gd")
+
 var regions = {}
 var loading = {}
 var absent = {}
@@ -45,15 +47,14 @@ func setup(dir, city, car, street):
 				if not crossing_index.has(bucket):
 					crossing_index[bucket] = []
 				crossing_index[bucket].append(segment)
+	var wardrobe = preload("res://free_roam/wardrobe.gd").new(dir)
 	for i in 16:
 		var model = AnimatableBody3D.new()
 		model.sync_to_physics = false
 		model.collision_layer = 4
 		model.collision_mask = 2
 		add_child(model)
-		var rig = (
-			load(dir.path_join(["walker", "hiker", "pedestrian"][i % 3] + ".scn")).instantiate()
-		)
+		var rig = wardrobe.create(i)
 		model.add_child(rig)
 		var capsule = CapsuleShape3D.new()
 		capsule.height = 1.55
@@ -69,19 +70,28 @@ func setup(dir, city, car, street):
 		var anim = model.find_children("*", "AnimationPlayer", true, false)[0]
 		for clip in ["walk", "idle"]:
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		# The supplied glance clip shifts weight and checks either side.
+		# Vary it across the pool without changing the route random stream.
+		var idle = "idle"
+		if i % 4 in [1, 2] and anim.has_animation("look_around"):
+			idle = "look_around"
+			anim.get_animation(idle).loop_mode = Animation.LOOP_LINEAR
 		# Evaluate skeletons on the simulation clock. Initial phases use the pool
 		# index so presentation never draws from the routing RNG.
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		var idle_time = fposmod(i * .618034, 1.) * anim.get_animation("idle").length
+		var idle_time = fposmod(i * .618034, 1.) * anim.get_animation(idle).length
 		var idle_rate = .88 + (i * 7 % 13) * .02
-		anim.play("idle", 0., idle_rate)
-		anim.seek(idle_time, false)
+		anim.play(idle, 0., idle_rate)
+		# The first distant update can be four ticks away. Hide the bind pose.
+		anim.seek(idle_time, true)
 		model.hide()
 		agents.append(
 			{
 				"node": model,
 				"anim": anim,
 				"rig": rig,
+				"motion": Motion.new(rig),
+				"idle_clip": idle,
 				"base_yaw": rig.rotation.y,
 				"heading": 0.,
 				"orient": true,
@@ -164,8 +174,8 @@ func walking(a, enabled):
 	a["walk_time" if a.walking else "idle_time"] = fposmod(phase, a.anim.current_animation_length)
 	a.pose_dt = 0.
 	a.walking = enabled
-	var rate = a.speed / 1.22 if enabled else a.idle_rate
-	a.anim.play("walk" if enabled else "idle", .22, rate)
+	var rate = a.speed / a.motion.stride if enabled else a.idle_rate
+	a.anim.play("walk" if enabled else a.idle_clip, .22, rate)
 	a.anim.seek(a.walk_time if enabled else a.idle_time, false)
 
 
@@ -180,6 +190,8 @@ func _pose(a, dt, distance_sq):
 	if a.pose_tick % cadence != 0:
 		return false
 	a.anim.advance(a.pose_dt)
+	if player != null:
+		a.motion.align_to_ground(a, a.pose_dt, distance_sq)
 	a.pose_dt = 0.
 	return true
 
@@ -187,6 +199,13 @@ func _pose(a, dt, distance_sq):
 func _face(a, direction, dt):
 	# Turn the visual child only. The collision body keeps its original transform.
 	var target = atan2(direction.x, direction.z)
+	# Start the visual turn just before the waypoint. The route and
+	# collision orientation still follow the current segment exactly.
+	if a.step + 1 < a.path.size():
+		var corner = a.path[a.step]
+		var next = corner.direction_to(a.path[a.step + 1])
+		var advance = 1. - smoothstep(.06, .5, a.node.position.distance_to(corner))
+		target += clampf(angle_difference(target, atan2(next.x, next.z)), -1.3, 1.3) * .48 * advance
 	if a.orient:
 		a.heading = target
 		a.orient = false
@@ -240,6 +259,7 @@ func plan(a):
 	a.node.position = path[0]
 	if fresh:
 		a.orient = true
+		a.motion.align_to_ground(a, 0., INF)
 	a.node.show()
 
 
@@ -336,8 +356,8 @@ func step(dt):
 					):
 						blocked = true
 		walking(a, not blocked)
-		_pose(a, dt, distance_sq)
 		if blocked:
+			_pose(a, dt, distance_sq)
 			a.blocked_for += dt
 			if a.blocked_for > 5. and roads.near_control(p, 15.) == "":
 				a.path = PackedVector3Array()
@@ -348,6 +368,7 @@ func step(dt):
 		a.node.position = p.move_toward(a.path[a.step], dt * a.speed)
 		a.node.rotation.y = lerp_angle(a.node.rotation.y, atan2(dir.x, dir.z), 1. - exp(-dt * 6.))
 		_face(a, dir, dt)
+		_pose(a, dt, distance_sq)
 		animated_steps += int(a.anim.is_playing())
 		if a.node.position.distance_to(a.path[a.step]) < .08:
 			a.step += 1

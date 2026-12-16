@@ -24,11 +24,11 @@ The 2025 Census place for Ann Arbor, Michigan, GEOID 2603000, covers 75.832217 k
 | Navigation | 6,031 crossing edges and 2,734 cells with baked walking regions |
 | Raster inputs | 32 checked USGS 3DEP and USDA NAIP tiles, 97,276,168 bytes |
 | Runtime assets | 700,646,056-byte city pack plus 2,751 checked gameplay files |
-| Private standalone folder | 2,876 checksummed files, about 883 MB expanded, 727,402,845-byte ZIP |
+| Private standalone folder | 2,879 checksummed files, about 908 MB expanded, 749,147,370-byte ZIP |
 
 A local MBTiles snapshot supplies geometry and OSM attributes. The builder uses a read-only connection. The original precise pilot coordinates and elevation samples take precedence where available. Regional elevation has 3.25 m sample spacing and the prepared aerial mosaic has 1.625 m spacing. Outside the core the terrain, paving, paint and water use one grid of triangular planes. A shared lane section places paint, and junction masks keep stripes off crossings. House ridges follow the footprint orientation. Roofs and terrain carry aerial colour. A seeded forest fill supplements mapped trees.
 
-See [building and tree detail](streets.md) for the municipal height matches, individual downtown façades and 11 tree growth forms. Street-facing materials, unmeasured buildings, tree dimensions, weather and residential details are estimates. Buildings can repeat. Aerial coverage does not establish exact façade appearance. Outside the original pilot, the road surface follows the elevation model, including grade-separated roads. Overpasses and tunnels can therefore meet at the same height. Some roads and walking islands are disconnected. The source analysis found 18 unsupported turn restrictions. Very small or narrow areas can disappear during navigation baking. This simulation is unsuitable for real-world navigation.
+See [pedestrians](people.md) for the local character bake, motion checks and current performance figures. See [building and tree detail](streets.md) for the municipal height matches, individual downtown façades and 11 tree growth forms. Street-facing materials, unmeasured buildings, tree dimensions, weather and residential details are estimates. Buildings can repeat. Aerial coverage does not establish exact façade appearance. Outside the original pilot, the road surface follows the elevation model, including grade-separated roads. Overpasses and tunnels can therefore meet at the same height. Some roads and walking islands are disconnected. The source analysis found 18 unsupported turn restrictions. Very small or narrow areas can disappear during navigation baking. This simulation is unsuitable for real-world navigation.
 
 ## Runtime and storage
 
@@ -40,7 +40,7 @@ The private archive lives at `builds/Ann Arbor.zip`, with a matching SHA-256 fil
 
 ## Reproduce in a fresh authoring profile
 
-These commands are for rebuilding a map, never for starting a game. Run from `products/gaming-simulation` on the prepared Mac with the world Python environment and repository Node dependencies. Use a newly named profile. Keep the active profile unchanged. Allow 5 GB of scratch space in addition to the existing engine, GIS archive and pilot. The optional raster fetch has a 168 MB combined file limit. The existing local cache avoids this download.
+These commands are for rebuilding a map, never for starting a game. Run from `products/gaming-simulation` on the prepared Mac with the world Python environment and repository Node dependencies. Use a newly named profile. Keep the active profile unchanged. The character pass also uses Blender and five verified GLBs (8.12 MB total). Allow 5 GB of scratch space in addition to the existing engine, GIS archive and pilot. The optional raster fetch has a 168 MB combined file limit. The existing local cache avoids this download.
 
 ```sh
 set -eu
@@ -78,11 +78,27 @@ offline_check() { /usr/bin/sandbox-exec -f tests/offline.sb "$@"; }
 offline_check "$G" --headless --path native --script res://free_roam/bake.gd -- "$nav" "$A/city-build" --navigation-only
 offline_check "$G" --path native --disable-render-loop --script res://ann_arbor/pack_city.gd -- "$S"
 "$P" worldbuild/city_play.py --pilot "$S" --publish
+# Reuse the verified character bake for geography-only comparisons.
+people="$SHERPAI_GAME_DATA/people"
+reference="$D/profiles/full-city/people"
+if test -d "$reference/staged"; then
+  mkdir -p "$people"
+  cp -cR "$reference/src" "$reference/staged" "$people/"
+  cp "$reference/sources.json" "$reference/rigs.json" "$people/"
+else
+  node scripts/people_sources.mjs --fetch
+  offline_check /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python worldbuild/asset_library.py -- --people
+  offline_check "$G" --headless --path native --script free_roam/bake_people.gd -- "$A/characters" "$people/staged"
+fi
+"$P" worldbuild/publish_people.py
+offline_check "$G" --headless --path native --script ../tests/people_assets.gd
+offline_check "$G" --headless --path native --fixed-fps 60 --script ../tests/people_visuals.gd
 "$P" tests/city_coverage.py
 offline_check "$G" --headless --path native --script ../tests/finish_pack.gd
 offline_check "$G" --headless --path native --script ../tests/city_trees.gd
 offline_check "$G" --path native res://ann_arbor/world.tscn -- --landmark-qa --street-review
-# The following comparison requires an installed, independent full-city baseline.
+# Use the same published pedestrian files as the baseline for this geography-only comparison.
+# For a character-only update, use the separate comparison in people.md.
 offline_check "$P" tests/compare_geography.py --full-city --godot "$G" "$D/profiles/full-city/ann-arbor" "$A"
 for check in spawn network spatial quality; do
   offline_check "$G" --headless --path native --fixed-fps 60 --script "../tests/roam_$check.gd"

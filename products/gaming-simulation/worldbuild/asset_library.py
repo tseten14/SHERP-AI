@@ -1,4 +1,4 @@
-"""Prepare a metric cabinet and verify three licensed skinned characters in Blender."""
+"""Prepare a metric cabinet and verify licensed skinned characters in Blender."""
 
 from pathlib import Path
 import hashlib
@@ -86,9 +86,9 @@ def cabinet():
     )
 
 
-def character(name):
+def character(name, library=MOBILITY):
     reset()
-    source = MOBILITY / name / "model.gltf"
+    source = library / name / "model.gltf"
     bpy.ops.import_scene.gltf(filepath=str(source))
     rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
     meshes = [
@@ -169,11 +169,17 @@ def character(name):
     )
 
 
-report = (
-    json.loads((ROOT / "library-report.json").read_text())
-    if "--characters-only" in sys.argv
-    else {"cabinet": cabinet()}
-)
-for n in ("pedestrian", "hiker", "walker"):
-    report[n] = character(n)
-(ROOT / "library-report.json").write_text(json.dumps(report, indent=2))
+if "--people" in sys.argv:
+    people = ROOT.parent / "people"
+    names = ("walker", "hiker", "pedestrian", "worker", "cyclist")
+    report = {n: character(n, people / "decoded") for n in names}
+    (people / "rigs.json").write_text(json.dumps(report, indent=2))
+else:
+    report = (
+        json.loads((ROOT / "library-report.json").read_text())
+        if "--characters-only" in sys.argv
+        else {"cabinet": cabinet()}
+    )
+    for n in ("pedestrian", "hiker", "walker"):
+        report[n] = character(n)
+    (ROOT / "library-report.json").write_text(json.dumps(report, indent=2))

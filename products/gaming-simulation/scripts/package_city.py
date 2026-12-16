@@ -158,12 +158,7 @@ def city_credits(city, dest):
     )
 
 
-def city_files(city, dest):
-    def catalog(name):
-        return json.loads(copy_file(city, name, dest).read_text())
-
-    world = catalog("world.json")
-    roam = catalog("free-roam.json")
+def validate_catalog(world, roam):
     pack = world["cityPack"]
     directory = roam["directory"]
     if (
@@ -183,10 +178,22 @@ def city_files(city, dest):
     expected = ROAM | {key + ".res" for key in nav}
     if expected != roam["sha256"].keys():
         raise ValueError("Incomplete or unexpected gameplay file list")
-    copy_file(city, "native/" + pack, dest, pack[5:-4])
     for name, sha in roam["sha256"].items():
         if not re.fullmatch("[0-9a-f]{64}", sha):
             raise ValueError(f"Invalid digest for {name}")
+
+
+def city_files(city, dest):
+    def catalog(name):
+        return json.loads(copy_file(city, name, dest).read_text())
+
+    world = catalog("world.json")
+    roam = catalog("free-roam.json")
+    validate_catalog(world, roam)
+    pack = world["cityPack"]
+    directory = roam["directory"]
+    copy_file(city, "native/" + pack, dest, pack[5:-4])
+    for name, sha in roam["sha256"].items():
         copy_file(city, f"{directory}/{name}", dest, sha)
     for name in ("views.json", "network.json", "furniture.json", "landmarks.json"):
         copy_file(city, name, dest)
