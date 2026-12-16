@@ -21,7 +21,7 @@ var spin = 0.
 var wheels = []
 var mounts = []
 var lights = []
-var bulbs = []
+var finish = preload("res://free_roam/vehicle_finish.gd").new()
 var lamps_on = false
 var indicator = 0
 var braking = false
@@ -76,31 +76,16 @@ func setup(dir, kind):
 			beam.light_color = Color("#fff0d5")
 			lamps.add_child(beam)
 			lights.append(beam)
-			for end in [-1, 1]:
-				var lamp = MeshInstance3D.new()
-				var mesh = BoxMesh.new()
-				mesh.size = Vector3(.21, .075, .06)
-				lamp.mesh = mesh
-				lamp.material_override = StandardMaterial3D.new()
-				lamp.position = Vector3(side * .72, .73, end * 2.14)
-				lamps.add_child(lamp)
-				bulbs.append([lamp, side, end])
+	# The beams remain siblings of the exterior so cockpit visibility cannot cut their light.
+	finish.fit(visual, kind, lights)
 	update_lights()
 
 
 func update_lights():
 	for beam in lights:
 		beam.visible = lamps_on
-	for item in bulbs:
-		var blink = indicator == item[1] and Time.get_ticks_msec() % 780 < 390
-		var bright = blink or (item[2] < 0 and braking) or lamps_on
-		var color = (
-			Color("#ffae29") if blink else (Color("#ee342b") if item[2] < 0 else Color("#fff1d7"))
-		)
-		var material = item[0].material_override
-		material.albedo_color = color.darkened(.55 if not bright else .1)
-		material.emission_enabled = bright
-		material.emission = color
+	var flashing_side = indicator if Time.get_ticks_msec() % 780 < 390 else 0
+	finish.illuminate(lamps_on, braking, gear < 0, flashing_side)
 
 
 func _physics_process(dt):

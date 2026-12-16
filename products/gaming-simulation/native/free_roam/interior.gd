@@ -9,6 +9,11 @@ var trim
 var lining
 var glass
 var dial
+var ink
+var accent
+var readout
+var hood_paint
+var last_model = ""
 
 
 func material(color, metallic = 0.):
@@ -35,33 +40,180 @@ func block(parent, size, m, where):
 	return part(parent, box, m, where)
 
 
+func disc(parent, r, depth, finish, where):
+	var face = CylinderMesh.new()
+	face.top_radius = r
+	face.bottom_radius = r
+	face.height = depth
+	face.rings = 1
+	face.radial_segments = 48
+	var node = part(parent, face, finish, where)
+	node.rotation.x = PI / 2.
+
+
+func ring(parent, radius, tube, finish, where):
+	var torus = TorusMesh.new()
+	torus.inner_radius = radius - tube
+	torus.outer_radius = radius + tube
+	torus.rings = 64
+	torus.ring_segments = 12
+	var node = part(parent, torus, finish, where)
+	node.rotation.x = PI / 2.
+
+
+func lettering(parent, text, where, size):
+	var label = Label3D.new()
+	label.layers = 4
+	label.font_size = 48
+	label.outline_size = 0
+	label.pixel_size = size / 48.
+	label.modulate = Color("#c8dadd")
+	label.text = text
+	label.position = where
+	label.rotation.y = PI
+	parent.add_child(label)
+	return label
+
+
+func fascia(finish, profile):
+	# Sweep the hand-shaped dashboard section around the passenger compartment.
+	var tool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var last = []
+	for i in range(-8, 9):
+		var x = i * .104
+		var current = []
+		for p in profile:
+			current.append(Vector3(x, p.y, p.x - .10 * x * x))
+		if last.size() > 0:
+			for j in range(profile.size() - 1):
+				for v in [
+					last[j], current[j], current[j + 1], last[j], current[j + 1], last[j + 1]
+				]:
+					tool.add_vertex(v)
+		last = current
+	tool.generate_normals()
+	part(self, tool.commit(), finish, Vector3.ZERO)
+
+
+func instruments():
+	# A canted instrument binnacle keeps the needles clear of the upholstered brow.
+	for x in [-.067, .067]:
+		var dial_root = Node3D.new()
+		add_child(dial_root)
+		dial_root.position = Vector3(.33 + x, .945, .542)
+		dial_root.rotation.x = .36
+		disc(dial_root, .066, .032, ink, Vector3.ZERO)
+		ring(dial_root, .062, .0026, trim, Vector3(0, 0, -.016))
+		for i in 13:
+			var angle = -2.1 + i * .35
+			var tick = block(
+				dial_root,
+				Vector3(.002, .009 if i % 2 == 0 else .005, .001),
+				accent if x > 0 and i >= 11 else dial,
+				Vector3(-.054 * sin(angle), .054 * cos(angle), -.017)
+			)
+			tick.rotation.z = angle
+			if i % 2 == 0:
+				var number = i * 10 if x < 0 else i / 2
+				lettering(
+					dial_root,
+					str(number),
+					Vector3(-.041 * sin(angle), .041 * cos(angle), -.018),
+					.010
+				)
+		lettering(dial_root, "MPH" if x < 0 else "RPM x 1000", Vector3(0, -.025, -.018), .0075)
+		var arm = Node3D.new()
+		dial_root.add_child(arm)
+		arm.position.z = -.020
+		block(arm, Vector3(.0028, .055, .002), accent, Vector3(0, .020, 0))
+		disc(dial_root, .006, .004, trim, Vector3(0, 0, -.023))
+		needles.append(arm)
+
+
+func steering_wheel():
+	add_child(wheel)
+	wheel.position = Vector3(.33, .904, .435)
+	var leather = material("#1c2025")
+	leather.roughness = .48
+	ring(wheel, .158, .016, leather, Vector3.ZERO)
+	ring(wheel, .147, .0017, lining, Vector3(0, 0, -.012))
+	for side in [-1, 1]:
+		var spoke = block(wheel, Vector3(.113, .032, .024), dash, Vector3(.095 * side, .001, 0))
+		spoke.rotation.z = side * .12
+		block(spoke, Vector3(.108, .004, .003), trim, Vector3(0, -.014, -.012))
+		block(spoke, Vector3(.061, .021, .004), ink, Vector3(0, 0, -.013))
+		for k in [-1, 0, 1]:
+			block(spoke, Vector3(.010, .002, .001), dial, Vector3(k * .017, 0, -.016))
+		var lower = block(wheel, Vector3(.014, .125, .014), trim, Vector3(.024 * side, -.092, 0))
+		lower.rotation.z = side * .24
+	disc(wheel, .061, .032, leather, Vector3.ZERO)
+	ring(wheel, .058, .002, trim, Vector3(0, 0, -.016))
+	disc(wheel, .018, .004, ink, Vector3(0, 0, -.018))
+	for side in [-1, 1]:
+		var mark = block(wheel, Vector3(.016, .003, .002), trim, Vector3(side * .006, 0, -.021))
+		mark.rotation.z = side * .58
+
+
 func _ready():
 	dash = material("#262b2e")
-	trim = material("#767f81", .55)
+	trim = material("#a7acae", .72)
+	trim.roughness = .29
 	lining = material("#393a3b")
 	glass = material("#2c424c", .38)
-	dial = material("#ded7bc")
+	dial = material("#c8dadd")
+	ink = material("#090d11")
+	accent = material("#de4a27")
+	for m in [dial, accent]:
+		m.emission_enabled = true
+		m.emission = m.albedo_color
+		m.emission_energy_multiplier = .82
 	# A closed footwell, cowl and door tops keep the roadway below the windshield.
-	block(self, Vector3(1.69, .56, .48), dash, Vector3(0, .61, .70))
+	fascia(
+		lining, [Vector2(.45, .30), Vector2(.442, .674), Vector2(.466, .718), Vector2(.486, .744)]
+	)
+	fascia(ink, [Vector2(.486, .744), Vector2(.498, .776), Vector2(.5, .806)])
+	fascia(trim, [Vector2(.5, .806), Vector2(.504, .815)])
+	fascia(
+		dash,
+		[
+			Vector2(.504, .815),
+			Vector2(.505, .86),
+			Vector2(.516, .888),
+			Vector2(.538, .904),
+			Vector2(.582, .917),
+			Vector2(.653, .924),
+			Vector2(.785, .928),
+			Vector2(1.09, .887)
+		]
+	)
 	block(self, Vector3(1.66, .08, 1.48), lining, Vector3(0, .27, .12))
 	block(self, Vector3(.22, .31, .76), lining, Vector3(0, .48, .14))
-	var bonnet = block(
-		self, Vector3(1.52, .045, 1.0), material("#1d2e48", .63), Vector3(0, .83, 1.52)
-	)
+	hood_paint = material("#1d2e48", .63)
+	hood_paint.clearcoat_enabled = true
+	hood_paint.roughness = .24
+	var bonnet = block(self, Vector3(1.52, .045, 1.0), hood_paint, Vector3(0, .83, 1.52))
 	bonnet.rotation.x = .07
-	block(self, Vector3(1.47, .06, .23), lining, Vector3(0, 1.50, .44))
+	block(self, Vector3(1.58, .083, .57), lining, Vector3(0, 1.548, .30))
 	for side in [-1, 1]:
 		var door = block(self, Vector3(.095, .53, 1.32), lining, Vector3(side * .79, .66, .09))
 		block(door, Vector3(.05, .031, .61), trim, Vector3(-side * .05, .115, -.04))
 		block(door, Vector3(.14, .07, .48), dash, Vector3(-side * .055, -.03, .06))
-	var top = block(self, Vector3(1.66, .16, .46), dash, Vector3(0, .87, .80))
-	top.rotation.x = -.12
-	block(self, Vector3(1.55, .023, .025), trim, Vector3(0, .84, .57))
+		block(door, Vector3(.111, .021, .17), trim, Vector3(-side * .041, .144, .23))
+	for x in [-.56, .58]:
+		block(self, Vector3(.152, .057, .018), ink, Vector3(x, .857, .459))
+		for k in range(-2, 3):
+			block(self, Vector3(.143, .003, .012), lining, Vector3(x, .856 + k * .01, .445))
+		block(self, Vector3(.024, .006, .013), trim, Vector3(x, .856, .442))
+	var console = block(self, Vector3(.244, .11, .026), ink, Vector3(.004, .87, .478))
+	console.rotation.x = .34
+	readout = lettering(console, "", Vector3(0, .014, -.015), .032)
+	lettering(console, "ANN ARBOR    /    MI", Vector3(0, -.024, -.015), .012)
 	for side in [-1, 1]:
 		var pillar = block(self, Vector3(.066, .77, .085), lining, Vector3(.71 * side, 1.18, .65))
 		pillar.rotation.x = -.46
 		pillar.rotation.z = side * .22
-		block(self, Vector3(.27, .038, .025), dash, Vector3(.59 * side, .91, .563))
+		block(pillar, Vector3(.005, .74, .091), dash, Vector3(side * .034, 0, 0))
 	block(self, Vector3(.218, .082, .027), lining, Vector3(-.01, 1.42, .64))
 	rear_view.size = Vector2i(320, 96)
 	rear_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -81,41 +233,20 @@ func _ready():
 	var surface = part(self, mirror, glass, Vector3(-.01, 1.42, .622))
 	surface.rotation.y = PI
 	block(self, Vector3(.015, .07, .024), lining, Vector3(-.01, 1.47, .648))
-	for x in [-.067, .067]:
-		var gauge = CylinderMesh.new()
-		gauge.top_radius = .064
-		gauge.bottom_radius = .064
-		gauge.height = .013
-		var disc = part(self, gauge, lining, Vector3(.33 + x, .936, .65))
-		disc.rotation.x = PI / 2.
-		for i in 9:
-			var angle = -2.1 + i * .51
-			var tick = block(
-				self,
-				Vector3(.004, .009, .003),
-				dial,
-				Vector3(.33 + x + .052 * sin(angle), .936 + .052 * cos(angle), .64)
-			)
-			tick.rotation.z = -angle
-		var arm = Node3D.new()
-		arm.position = Vector3(.33 + x, .936, .637)
-		add_child(arm)
-		block(arm, Vector3(.003, .047, .002), material("#d66940"), Vector3(0, .023, 0))
-		needles.append(arm)
-	add_child(wheel)
-	wheel.position = Vector3(.33, .914, .435)
-	var torus = TorusMesh.new()
-	torus.inner_radius = .147
-	torus.outer_radius = .173
-	var rim = part(wheel, torus, dash, Vector3.ZERO)
-	rim.rotation.x = PI / 2.
-	block(wheel, Vector3(.272, .026, .028), lining, Vector3.ZERO)
-	block(wheel, Vector3(.037, .14, .024), lining, Vector3(0, -.072, 0))
-	var hub = block(wheel, Vector3(.092, .072, .045), dash, Vector3.ZERO)
-	block(hub, Vector3(.033, .007, .002), trim, Vector3(0, 0, -.023))
+	instruments()
+	steering_wheel()
 
 
 func step(car):
+	if last_model != car.model_name:
+		last_model = car.model_name
+		hood_paint.albedo_color = Color(
+			{"sedan-detail": "#35455f", "suv": "#7c242b", "pickup": "#e7e7e6"}[last_model]
+		)
+	var gear = "R" if car.gear < 0 else "D" + str(car.gear)
+	var speed_label = "%s    %03d  MPH" % [gear, roundi(absf(car.speed) * 2.236936)]
+	if speed_label != readout.text:
+		readout.text = speed_label
 	var tick = Time.get_ticks_msec()
 	if tick - mirror_age > 65:
 		mirror_age = tick
@@ -124,5 +255,5 @@ func step(car):
 		)
 		rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	wheel.rotation.z = car.steering * 4.2
-	needles[0].rotation.z = 2.1 - clampf(absf(car.speed) / 55., 0, 1) * 4.2
-	needles[1].rotation.z = 2.1 - clampf(car.rpm / 6500., 0, 1) * 4.2
+	needles[0].rotation.z = -2.1 + clampf(absf(car.speed) / 53.6448, 0, 1) * 4.2
+	needles[1].rotation.z = -2.1 + clampf(car.rpm / 6000., 0, 1) * 4.2
