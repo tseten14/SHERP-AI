@@ -61,6 +61,20 @@ var switches = -1
 var revision = ""
 var startup_ms = 0
 var init_time = Time.get_ticks_msec()
+var worst_interval = {}
+var late_frames = 0
+var stalls = 0
+var compiling_at_start = {}
+
+
+func pipeline_counts():
+	return {
+		"draw": int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		"mesh": int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		"surface": int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		"specialization":
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)),
+	}
 
 
 func _ready():
@@ -117,7 +131,7 @@ func set_population(count, walkers):
 
 func begin_case():
 	case_index += 1
-	if case_index == CASES.size():
+	if case_index == CASES.size() or (mode == "startup" and case_index == 1):
 		retire = true
 		report_file = FileAccess.open(output.path_join("scenarios.json"), FileAccess.WRITE)
 		report_file.store_string(
@@ -151,6 +165,10 @@ func begin_case():
 		shutdown()
 		return
 	var name_case = CASES[case_index]
+	worst_interval = {}
+	late_frames = 0
+	stalls = 0
+	compiling_at_start = pipeline_counts()
 	get_window().mode = (
 		Window.MODE_FULLSCREEN if name_case == "fullscreen" else Window.MODE_WINDOWED
 	)
@@ -276,8 +294,15 @@ func percentile(a, p):
 
 
 func stats():
+	var compiled = pipeline_counts()
+	for field in compiled:
+		compiled[field] -= compiling_at_start[field]
 	return {
 		"scenario": CASES[case_index],
+		"pipeline_counts": compiled,
+		"above_60hz_budget": late_frames,
+		"over_50_ms": stalls,
+		"slowest": worst_interval,
 		"samples": frames_seen,
 		"mean_fps": 1000. * frames_seen / maxf(.01, interval_sum),
 		"median_ms": percentile(sample, .5),
@@ -394,6 +419,18 @@ func _process(dt):
 		distance_start = km
 	elif last_tick > 0:
 		var interval = (tick - last_tick) / 1000.
+		# Preserve rare spikes even when the percentile reservoir discards them.
+		# A respawn can include frames waiting for new colliders to arrive.
+		late_frames += int(interval > 1000. / 60.)
+		stalls += int(interval > 50.)
+		if interval > worst_interval.get("ms", 0.):
+			worst_interval = {
+				"ms": interval,
+				"simulation_s": snappedf(elapsed_case, .001),
+				"pending": pending.size(),
+				"preset": PRESETS[preset],
+				"weather": WEATHERS[weather]
+			}
 		interval_sum += interval
 		frames_seen += 1
 		var slot = (

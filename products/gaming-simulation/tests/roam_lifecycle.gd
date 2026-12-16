@@ -32,6 +32,9 @@ func tick():
 	for i in game.WEATHERS.size():
 		game.set_weather(i)
 		check(game.weather == i, "weather selection")
+		game.fx.step(game.car, i, 1. / 60., game.preset)
+		check(game.fx.snow.visible == (i == 7), "snow isolated to snow preset")
+		check(game.fx.rain.visible == (i in [4, 5, 8]), "rain isolated to wet presets")
 	game.set_weather(4)
 	check(game.car.grip < 1 and game.car.lamps_on, "rain handling and lighting")
 	for i in 5:

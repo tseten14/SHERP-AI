@@ -105,6 +105,11 @@ func setup(car):
 func step(car, weather, dt, preset):
 	var wet = weather in [4, 5, 8]
 	var budget = [.35, .65, 1., 1., 1.][preset]
+	# Turning emission off lets the last flakes live for another 3.8 seconds.
+	# Hide that tail when the player switches to a different weather preset.
+	snow.visible = weather == 7
+	rain.visible = wet
+	spray.visible = wet
 	snow.position = car.position + car.linear_velocity * .92 + Vector3(0, 9, 0)
 	snow.emitting = weather == 7
 	snow.amount_ratio = budget
