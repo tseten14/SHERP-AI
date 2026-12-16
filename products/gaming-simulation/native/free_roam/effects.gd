@@ -1,5 +1,6 @@
 extends Node3D
 var rain
+var snow
 var spray
 var dust
 var motor
@@ -38,22 +39,32 @@ func cloud(color, amount, life, extent, velocity, direction, size):
 
 func setup(car):
 	rain = cloud(
-		Color(.76, .82, .85, .34),
+		Color(.68, .76, .84, .235),
 		750,
 		.85,
 		Vector3(9, .1, 9),
 		16.,
 		Vector3.DOWN,
-		Vector3(.013, .21, .013)
+		Vector3(.007, .137, .007)
 	)
+	snow = cloud(
+		Color(.9, .95, 1., .71),
+		1050,
+		3.8,
+		Vector3(13, .4, 15),
+		2.6,
+		Vector3(.36, -1, .09),
+		Vector3.ONE * .039
+	)
+	snow.process_material.gravity = Vector3(0, -.27, 0)
 	spray = cloud(
-		Color(.67, .69, .70, .23),
+		Color(.58, .63, .69, .095),
 		85,
 		.6,
 		Vector3(.75, .08, .12),
 		2.5,
 		Vector3(0, 1, -1),
-		Vector3(.07, .05, .07)
+		Vector3(.027, .015, .023)
 	)
 	dust = cloud(
 		Color(.56, .55, .52, .23),
@@ -91,7 +102,14 @@ func setup(car):
 	noise.seed = 241
 
 
-func step(car, wet, dt):
+func step(car, weather, dt, preset):
+	var wet = weather in [4, 5, 8]
+	var budget = [.35, .65, 1., 1., 1.][preset]
+	snow.position = car.position + car.linear_velocity * .92 + Vector3(0, 9, 0)
+	snow.emitting = weather == 7
+	snow.amount_ratio = budget
+	rain.amount_ratio = budget * (.36 if weather == 5 else 1.)
+	spray.amount_ratio = budget * clampf(absf(car.speed) * .07, .12, 1.)
 	age += dt
 	rain.position = car.position + Vector3(noise.get_noise_1d(age) * 2., 9., 0)
 	rain.emitting = wet

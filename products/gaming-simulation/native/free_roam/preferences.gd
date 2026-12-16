@@ -2,7 +2,7 @@ extends RefCounted
 
 const FILE = "user://free-roam.cfg"
 const VEHICLES = ["sedan", "suv", "pickup"]
-const GRAPHICS = ["auto", "low", "medium", "high", "ultra"]
+const GRAPHICS = ["auto", "low", "medium", "high", "ultra", "cinematic"]
 const BUSES = ["Master", "Vehicle", "Environment", "Effects"]
 const DEFAULT_KEYS = {
 	"accelerate": KEY_W,
@@ -68,7 +68,7 @@ func restore(source):
 				if value >= -1 and value < GRAPHICS.size() - 1:
 					graphics = value
 			"camera", "weather":
-				if value >= 0 and value < 5:
+				if value >= 0 and value < (5 if key == "camera" else 10):
 					set(key, value)
 			"traffic":
 				if value in [4, 8, 16]:

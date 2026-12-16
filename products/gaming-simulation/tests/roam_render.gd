@@ -8,9 +8,10 @@ const VARIANTS = [
 	"No screen reflections",
 	"No multisampling",
 	"No fog",
-	"Low",
-	"Medium",
+	"Performance",
+	"Balanced",
 	"Ultra",
+	"Cinematic",
 	"High repeat"
 ]
 var game
@@ -62,12 +63,14 @@ func next_variant():
 			root.msaa_3d = Viewport.MSAA_DISABLED
 		"No fog":
 			game.environment.fog_enabled = false
-		"Low":
+		"Performance":
 			game.set_graphics(0)
-		"Medium":
+		"Balanced":
 			game.set_graphics(1)
 		"Ultra":
 			game.set_graphics(3)
+		"Cinematic":
+			game.set_graphics(4)
 	game.track_finishes()
 	gpu.clear()
 	intervals.clear()

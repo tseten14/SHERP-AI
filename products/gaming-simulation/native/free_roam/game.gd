@@ -6,9 +6,21 @@ const People = preload("res://free_roam/people.gd")
 const Sound = preload("res://free_roam/sound.gd")
 const Effects = preload("res://free_roam/effects.gd")
 const MapPanel = preload("res://free_roam/minimap.gd")
-const WEATHERS = ["Clear", "Cloudy", "Golden hour", "Night", "Rain"]
+const Daylight = preload("res://free_roam/daylight.gd")
+const WEATHERS = [
+	"Clear",
+	"Cloudy",
+	"Golden hour",
+	"Night",
+	"Rain",
+	"Light rain",
+	"Fog",
+	"Snow",
+	"Night rain",
+	"Twilight"
+]
 const CAMERAS = ["Chase", "Hood", "Cockpit", "Orbit", "Cinematic"]
-const PRESETS = ["Low", "Medium", "High", "Ultra"]
+const PRESETS = ["Performance", "Balanced", "High", "Ultra", "Cinematic"]
 const MODELS = ["sedan-detail", "suv", "pickup"]
 const Preferences = preload("res://free_roam/preferences.gd")
 var car = Vehicle.new()
@@ -227,41 +239,14 @@ func reset_to(id):
 
 func set_weather(value):
 	weather = value
-	var dark = weather == 3
-	var wet = weather == 4
-	sunlight.rotation_degrees = Vector3(
-		[-49, -58, -12, -25, -46][value], [-65, -45, -76, 110, -45][value], 0
-	)
-	sunlight.light_color = Color(["#fff1db", "#e6eef2", "#ffc695", "#a8bee0", "#dae3ee"][value])
-	sunlight.light_energy = [1.05, .45, .89, .085, .32][value]
-	environment.background_energy_multiplier = [1., .74, .76, .075, .53][value]
-	environment.ambient_light_energy = [.47, .58, .43, .18, .48][value]
-	environment.fog_density = [.0008, .0016, .0013, .002, .005][value]
-	environment.fog_light_color = Color(
-		["#ccd9df", "#bdc3c7", "#f4c9a1", "#273649", "#8995a2"][value]
-	)
-	car.grip = .74 if wet else 1.
-	car.lamps_on = dark or wet
-	update_road_finish()
-	for lamp in street_lights.values():
-		lamp.visible = dark
-	car.update_lights()
-
-
-func update_road_finish():
+	Daylight.apply(value, sunlight, environment)
+	# Keep the validated rainy traction curve only in its original state.
+	car.grip = .74 if weather == 4 else 1.
+	car.lamps_on = weather >= 3
 	for m in wet_materials:
-		m.roughness = .33 if weather == 4 else material_state[m]
-	if environment and environment.sky:
-		environment.sky.sky_material.set_shader_parameter(
-			"weather_tint",
-			[
-				Vector3.ONE,
-				Vector3(.78, .83, .91),
-				Vector3(1.03, .81, .64),
-				Vector3(.13, .19, .36),
-				Vector3(.6, .68, .76)
-			][weather]
-		)
+		m.roughness = .33 if weather in [4, 5, 8] else material_state[m]
+	refresh_street_lights()
+	car.update_lights()
 
 
 func track_finishes():
@@ -276,7 +261,7 @@ func track_finishes():
 				var name_s = str(group.name)
 				if name_s.begins_with("tree_mid") or name_s.begins_with("TreeCanopy"):
 					group.multimesh.visible_instance_count = ceili(
-						group.multimesh.instance_count * [.62, .82, 1., 1.][preset]
+						group.multimesh.instance_count * [.62, .82, 1., 1., 1.][preset]
 					)
 		if chunk.has_meta("roam_finish"):
 			continue
@@ -287,7 +272,7 @@ func track_finishes():
 			if m is StandardMaterial3D and not material_state.has(m):
 				material_state[m] = m.roughness
 				wet_materials.append(m)
-				if weather == 4:
+				if weather in [4, 5, 8]:
 					m.roughness = .33
 	# Streamed meshes may have distinct material instances. Retain only resident ones.
 	if material_state.size() > 45:
@@ -307,20 +292,42 @@ func track_finishes():
 
 func refresh_street_lights():
 	var nearby = {}
-	if weather == 3:
-		for fixture in roads.streetlamps:
-			if fixture.distance_squared_to(car.position) > 1600.:
+	if weather in [3, 8, 9]:
+		var candidates = []
+		var baked = false
+		for key in resident:
+			var chunk = resident[key]
+			if not chunk.has_meta("fixture_positions"):
 				continue
+			baked = true
+			for local in chunk.get_meta("fixture_positions"):
+				var point = chunk.position + local
+				if point.distance_squared_to(car.position) < 4900.:
+					candidates.append(point)
+		if not baked:
+			for pole in roads.streetlamps:
+				if pole.distance_squared_to(car.position) < 4900.:
+					candidates.append(pole + Vector3.UP * 5.76)
+		candidates.sort_custom(
+			func(a, b):
+				return a.distance_squared_to(car.position) < b.distance_squared_to(car.position)
+		)
+		for i in mini(candidates.size(), [4, 8, 14, 18, 24][preset]):
+			var fixture = candidates[i]
 			nearby[fixture] = true
-			if street_lights.has(fixture):
-				continue
-			var lamp = OmniLight3D.new()
-			lamp.position = fixture + Vector3.UP * 5.2
-			lamp.light_color = Color("#ffdaaa")
-			lamp.omni_range = 12.
-			lamp.light_energy = 2.4
-			add_child(lamp)
-			street_lights[fixture] = lamp
+			if not street_lights.has(fixture):
+				var lamp = SpotLight3D.new()
+				lamp.position = fixture
+				lamp.rotation_degrees.x = -90
+				lamp.light_color = Color("#ffd5a0")
+				lamp.spot_range = 18.
+				lamp.spot_angle = 71.
+				lamp.spot_attenuation = 1.08
+				lamp.spot_angle_attenuation = .46
+				add_child(lamp)
+				street_lights[fixture] = lamp
+			var fade = 1. - smoothstep(47., 70., fixture.distance_to(car.position))
+			street_lights[fixture].light_energy = (3. if weather == 9 else 9.5) * fade
 	for fixture in street_lights.keys():
 		if not nearby.has(fixture):
 			street_lights[fixture].queue_free()
@@ -330,18 +337,28 @@ func refresh_street_lights():
 func set_graphics(value):
 	preset = value
 	var vp = get_viewport()
-	vp.texture_mipmap_bias = [1.1, .5, 0., -.25][value]
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][value], true)
-	eye.far = [280., 420., 650., 780.][value]
+	vp.texture_mipmap_bias = [1.1, .5, 0., -.18, -.18][value]
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096, 8192][value], true)
+	eye.far = [280., 420., 650., 780., 780.][value]
 	applied_quality.clear()
-	roads.simulation_radius = [95., 125., 145., 165.][value]
-	vp.scaling_3d_scale = [.65, .82, 1., 1.][value]
+	roads.simulation_radius = [95., 125., 145., 165., 165.][value]
+	vp.scaling_3d_scale = [.65, .82, 1., 1., 1.2][value]
 	vp.msaa_3d = Viewport.MSAA_DISABLED if value < 2 else Viewport.MSAA_2X
-	vp.use_taa = value == 3
+	vp.use_taa = value >= 3
+	environment.ssil_enabled = value >= 3
+	environment.ssil_radius = 3.0
+	environment.ssil_intensity = .62
+	environment.ssao_radius = 1.75
+	environment.ssao_intensity = 2.12
+	environment.ssao_light_affect = .14
+	environment.ssr_max_steps = [16, 24, 48, 64, 96][value]
+	environment.glow_enabled = value >= 2
+	environment.glow_intensity = .29
+	environment.glow_hdr_threshold = 1.52
 	environment.ssao_enabled = value >= 2
 	environment.ssr_enabled = value >= 2
-	sunlight.directional_shadow_max_distance = [60., 95., 140., 200.][value]
-	get_viewport().mesh_lod_threshold = [2.5, 1.8, 1., .7][value]
+	sunlight.directional_shadow_max_distance = [60., 95., 140., 200., 220.][value]
+	get_viewport().mesh_lod_threshold = [2.5, 1.8, 1., .7, .45][value]
 
 
 func apply_preferences():
@@ -445,7 +462,7 @@ func build_menu():
 	button(
 		"Graphics   ·   " + PRESETS[preset],
 		func():
-			set_graphics((preset + 1) % 4)
+			set_graphics((preset + 1) % PRESETS.size())
 			preferences.graphics = preset
 			save_preferences()
 			build_menu()
@@ -752,9 +769,9 @@ func _physics_process(dt):
 	people.step(dt)
 	if profile_timing:
 		last_ai_usec = Time.get_ticks_usec() - ai_start
-	sound.step(weather == 4, Input.is_key_pressed(preferences.controls.horn))
+	sound.step(weather in [4, 5, 8], Input.is_key_pressed(preferences.controls.horn))
 	sound.traffic(roads, dt)
-	fx.step(car, weather == 4, dt)
+	fx.step(car, weather, dt, preset)
 	wheel_ticks += int(car.contacts >= 3)
 	km += minf(2., car.position.distance_to(last_position))
 	last_position = car.position

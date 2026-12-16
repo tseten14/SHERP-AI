@@ -29,11 +29,12 @@ func tick():
 	if not game.active or game.car.contacts < 3 or game.people.paths == 0:
 		return
 	physics_frame.disconnect(tick)
-	for i in 5:
+	for i in game.WEATHERS.size():
 		game.set_weather(i)
 		check(game.weather == i, "weather selection")
+	game.set_weather(4)
 	check(game.car.grip < 1 and game.car.lamps_on, "rain handling and lighting")
-	for i in 4:
+	for i in 5:
 		game.set_graphics(i)
 		check(game.preset == i, "graphics preset")
 	for i in 5:
