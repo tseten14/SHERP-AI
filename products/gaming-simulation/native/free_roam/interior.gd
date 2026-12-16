@@ -353,12 +353,12 @@ func step(car, dt = 0., weather = 0):
 	if first or tick - mirror_age >= 32:
 		mirror_age = tick
 		if first or mirror_side:
-			side_camera.global_transform = car.global_transform * Transform3D(
+			side_camera.global_transform = global_transform * Transform3D(
 				Basis(Vector3.UP,-.32),Vector3(.98,1.05,.47)
 			)
 			side_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		if first or not mirror_side:
-			rear_camera.global_transform = car.global_transform.translated_local(
+			rear_camera.global_transform = global_transform.translated_local(
 				Vector3(0, 1.27, -2.16)
 			)
 			rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE

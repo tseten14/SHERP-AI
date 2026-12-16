@@ -22,7 +22,7 @@ const WEATHERS = [
 	"Wet dusk"
 ]
 const CAMERAS = ["Chase", "Hood", "Cockpit", "Orbit", "Cinematic"]
-const PRESETS = ["Performance", "Balanced", "High", "Ultra", "Cinematic"]
+const PRESETS = ["Performance", "Balanced", "Quality", "Ultra", "Cinematic"]
 const MODELS = ["sedan-detail", "suv", "pickup"]
 const Quality = preload("res://free_roam/quality.gd")
 const Preferences = preload("res://free_roam/preferences.gd")
@@ -39,6 +39,11 @@ var preferences = Preferences.new()
 var journey
 var player_session = false
 var web_player
+var last_offscreen_draw = -1
+var offscreen_draws = 0
+var fps_from_ms = -1
+var fps_from_draw = 0
+var fps_text = "…"
 var adaptive
 var quality_benchmark
 var measured_frame = -1
@@ -66,6 +71,10 @@ var preset = 2
 var camera_mode = 0
 var orbit = .65
 var camera_snap = true
+var previous_pose := Transform3D.IDENTITY
+var current_pose := Transform3D.IDENTITY
+var exterior_rest := Transform3D.IDENTITY
+var exterior_id := 0
 var last_render_tick = 0
 var frames = []
 var km = 0.
@@ -95,6 +104,43 @@ var wet_materials = []
 var camera_fov = [66., 72., 76., 59., 48.]
 
 
+# The budget controls automatic scaling only. Present at display cadence
+# in a window, or as fast as the bounded loopback stream can consume frames.
+func render_cap():
+	return 0
+
+
+func draw_offscreen():
+	# Called before the next camera update, only with --disable-render-loop.
+	# Metal can still draw after a resource upload (e.g. the minimap). Use
+	# that completed frame once, or draw the last scene update ourselves.
+	# Forced draws don't advance the engine's automatic draw counter.
+	var automatic = Engine.get_frames_drawn()
+	var fresh = last_offscreen_draw >= 0 and automatic != last_offscreen_draw
+	last_offscreen_draw = automatic
+	if not fresh:
+		eye.force_update_transform()
+		RenderingServer.force_draw(false)
+	offscreen_draws += 1
+	return fresh
+
+
+func render_count():
+	return Engine.get_frames_drawn() if RenderingServer.render_loop_enabled else offscreen_draws
+
+
+func native_fps():
+	# Use actual draw advances. A process tick need not produce a frame.
+	var now = Time.get_ticks_msec()
+	var elapsed = now - fps_from_ms
+	if fps_from_ms < 0 or elapsed >= 1000:
+		var count = render_count()
+		fps_text = "…" if fps_from_ms < 0 else str(roundi((count - fps_from_draw) * 1000. / elapsed))
+		fps_from_draw = count
+		fps_from_ms = now
+	return fps_text
+
+
 func _enter_tree():
 	if OS.has_environment("SHERPAI_GAME_SECRET") and not RenderingServer.render_loop_enabled:
 		web_player = preload("res://free_roam/web_player.gd").new()
@@ -116,6 +162,9 @@ func _ready():
 	if not manifest or not eye.is_inside_tree():
 		report_stage("failed")
 		return
+	var frontage = preload("res://free_roam/munger_front.gd").new()
+	add_child(frontage)
+	frontage.setup(self)
 	if FileAccess.file_exists(Liberty.PATH):
 		liberty = Liberty.new()
 		preferences.file_path = "user://liberty.cfg"
@@ -220,7 +269,7 @@ func _ready():
 	if journey:
 		add_child(journey)
 	if player_session or quality_benchmark:
-		Engine.max_fps = Quality.FPS
+		Engine.max_fps = render_cap()
 		get_window().size_changed.connect(settle_quality)
 	if web_player:
 		add_child(web_player)
@@ -262,6 +311,7 @@ func reset_to(id):
 	car.pedal = 0.
 	active = false
 	camera_snap = true
+	reset_render_pose()
 	qa_lane = id
 	current_lane = id
 	last_position = car.position
@@ -411,7 +461,7 @@ func settle_quality():
 
 
 func measure_quality():
-	var frame = web_player.draws if web_player else Engine.get_frames_drawn()
+	var frame = render_count()
 	var gpu_ms = 0.
 	var vp = get_viewport()
 	var scale_before = vp.scaling_3d_scale
@@ -527,6 +577,10 @@ func start_liberty(state):
 func set_pause(on):
 	settle_quality()
 	paused = on
+	if not paused:
+		# Discard the old fraction so the first unpaused frame cannot step backwards.
+		previous_pose = current_pose
+		fps_from_ms = -1
 	binding = ""
 	get_tree().paused = on
 	report_stage("paused" if on else ("playable" if playable_reported else "world"))
@@ -757,6 +811,7 @@ func _physics_process(dt):
 		active = true
 		last_position = car.position
 		camera_snap = true
+		reset_render_pose()
 	if roam_qa or quality_benchmark or (journey and journey.driving):
 		qa_drive(dt)
 	else:
@@ -787,12 +842,43 @@ func _physics_process(dt):
 	last_position = car.position
 	sample_max_speed = maxf(sample_max_speed, absf(car.speed))
 	qa_cells[cell_key(car.position)] = true
+	previous_pose = current_pose
+	current_pose = car.transform
 
 
-func camera_update(dt):
-	var basis_car = car.basis
+func reset_render_pose():
+	# The imported model may have a non-identity local transform. Preserve it
+	# when switching vehicles and never recapture a previous frame's offset.
+	if exterior_id != car.visual.get_instance_id():
+		exterior_id = car.visual.get_instance_id()
+		exterior_rest = car.visual.transform
+	previous_pose = car.transform
+	current_pose = previous_pose
+	render_pose(1.)
+
+
+func render_pose(fraction: float) -> Transform3D:
+	# Follow the two most recent simulation poses without predicting through
+	# collisions. Only the visible children move relative to the rigid body.
+	var pose: Transform3D = car.transform
+	var offset := Transform3D.IDENTITY
+	if active and previous_pose != current_pose and fraction < 1.:
+		pose = previous_pose.interpolate_with(current_pose, maxf(fraction, 0.))
+		var inverse_rotation: Basis = car.basis.transposed()
+		offset = Transform3D(
+			inverse_rotation * pose.basis, inverse_rotation * (pose.origin - car.position)
+		)
+	car.visual.transform = offset * exterior_rest
+	interior.transform = offset
+	car.lamps.transform = offset
+	return pose
+
+
+func camera_update(dt, fraction = 1.):
+	var pose := render_pose(fraction)
+	var basis_car = pose.basis
 	var f = basis_car.z
-	var target = car.position + Vector3.UP * .95
+	var target = pose.origin + Vector3.UP * .95
 	interior.visible = camera_mode == 2
 	car.visual.visible = camera_mode != 2
 	if interior.visible:
@@ -801,13 +887,8 @@ func camera_update(dt):
 	var aim = target + f * 3.
 	match camera_mode:
 		1, 2:
-			desired = car.to_global(
-				Vector3(
-					.33 if camera_mode == 2 else 0.,
-					1.19 if camera_mode == 2 else 1.10,
-					-.02 if camera_mode == 2 else 1.94
-				)
-			)
+			var seat = Vector3(.33, 1.19, -.02) if camera_mode == 2 else Vector3(0., 1.10, 1.94)
+			desired = pose * seat
 			aim = desired + f * 18. - basis_car.y * (.9 if camera_mode == 2 else .15)
 		3:
 			desired = target + Vector3(sin(orbit) * 5.8, 1.55, cos(orbit) * 5.8)
@@ -857,7 +938,7 @@ func _process(dt):
 	travel = car.linear_velocity
 	refresh()
 	people.sync_tiles(resident)
-	camera_update(dt)
+	camera_update(dt, Engine.get_physics_interpolation_fraction())
 	if liberty:
 		liberty.lights(self)
 	if not active and spawn_timed_out(Time.get_ticks_msec()):
@@ -899,7 +980,7 @@ func _process(dt):
 				gear_name,
 				CAMERAS[camera_mode],
 				"    ·    Lights on" if car.lamps_on else "",
-				"" if web_player else "    ·    Esc menu"
+				"" if web_player else "    ·    %s fps    ·    Esc menu" % native_fps()
 			]
 		)
 		hud.reset_size()

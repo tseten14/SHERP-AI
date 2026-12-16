@@ -23,7 +23,6 @@ DATA = Path(
         Path.home() / "Library/Application Support/SherpAI/Gaming Simulation",
     )
 )
-ENGINE = Path(os.getenv("SHERPAI_GODOT", DATA / "tools/Godot.app/Contents/MacOS/Godot"))
 
 
 def port():
@@ -59,14 +58,29 @@ def service(cwd, env, args, url):
                     os.killpg(process.pid, signal.SIGKILL)
 
 
-def run(scratch, web_only=False):
+def run(scratch, web_only=False, web_fps=False, web_munger=False):
     with socket.socket() as probe:
         probe.settimeout(1)
         assert probe.connect_ex(("192.0.2.1", 443)) in (
             errno.EPERM,
             errno.EACCES,
         ), "Run with tests/offline.sb"
-    city = DATA / "ann-arbor"
+    data = DATA
+    if web_fps or web_munger:
+        web_only = True
+        if "SHERPAI_GAME_DATA" not in os.environ:
+            data = DATA / "profiles/downloaded"
+            if not (data / ".installed").is_file():
+                raise RuntimeError(
+                    "Install Ann Arbor or set SHERPAI_GAME_DATA to a Liberty profile"
+                )
+        (scratch / (".web-munger" if web_munger else ".web-fps")).touch()
+        (scratch / ".liberty").touch()
+        if (data / "prototypes").is_dir():
+            (scratch / "prototypes").symlink_to(
+                data / "prototypes", target_is_directory=True
+            )
+    city = data / "ann-arbor"
     target = scratch / "ann-arbor"
     target.mkdir()
     catalog = json.loads((city / "free-roam.json").read_text())
@@ -86,7 +100,10 @@ def run(scratch, web_only=False):
         shutil.copyfile(city / name, target / name)
     for name in ("native", catalog["directory"]):
         (target / name).symlink_to(city / name, target_is_directory=True)
-    (scratch / "godot").symlink_to(ENGINE)
+    engine = Path(
+        os.getenv("SHERPAI_GODOT", data / "tools/Godot.app/Contents/MacOS/Godot")
+    )
+    (scratch / "godot").symlink_to(engine)
     wrapper = scratch / "journey"
     shutil.copyfile(PRODUCT / "tests/native_runner.py", wrapper)
     wrapper.chmod(0o700)
@@ -160,6 +177,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--web-only", action="store_true", help="Run just the in-page drive"
     )
+    measurements = parser.add_mutually_exclusive_group()
+    measurements.add_argument(
+        "--web-fps",
+        action="store_true",
+        help="Measure 12 stationary seconds at Liberty before the in-page drive (implies --web-only)",
+    )
+    measurements.add_argument(
+        "--web-munger",
+        action="store_true",
+        help="Measure the complete Munger to Hadley drive in Play here (implies --web-only)",
+    )
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="sherpai-qa-") as directory:
-        run(Path(directory), options.web_only)
+        run(Path(directory), options.web_only, options.web_fps, options.web_munger)

@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { useLauncher, worlds, type Preferences, type World } from "./launcher";
 import { Player } from "./player";
+import playerStyles from "./player.module.css";
 import s from "./showcase.module.css";
 
 const packageUrl = "/api/gaming-simulation/download";
@@ -220,9 +221,10 @@ export function GameActions({
               </select>
               <Icon name="down" />
             </label>
-            <label>
+            <label className={playerStyles.graphics}>
               Graphics quality
               <select
+                aria-describedby={local ? "graphics-hint" : undefined}
                 disabled={game.locked || !local}
                 value={graphics}
                 onChange={(event) => {
@@ -235,9 +237,9 @@ export function GameActions({
                 }}
               >
                 <option value="auto">Automatic</option>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
+                <option value="low">Performance</option>
+                <option value="medium">Balanced</option>
+                <option value="high">Quality</option>
                 <option value="ultra">Ultra</option>
                 <option value="cinematic">Cinematic</option>
               </select>
@@ -246,6 +248,11 @@ export function GameActions({
           </>
         )}
       </div>
+      {game.mode === "roam" && local && (
+        <small id="graphics-hint" className={playerStyles.hint}>
+          Performance and Balanced lower resolution and shadow detail.
+        </small>
+      )}
       <div className={s.buttons}>
         {game.mode === "roam" && local && (
           <button

@@ -219,7 +219,18 @@ static func route_to(map_id, start, destination):
 	var goal = NavigationServer3D.map_get_closest_point(map_id, destination)
 	if goal.distance_squared_to(destination) > 1.:
 		return PackedVector3Array()
-	var path = NavigationServer3D.map_get_path(map_id, start, goal, true)
+	# The default search budget can expire again while finding a fallback
+	# on the disconnected Church sidewalks. Bound the search and still
+	# reject partial routes. Only the streamed navigation regions participate.
+	var options = NavigationPathQueryParameters3D.new()
+	options.map = map_id
+	options.start_position = start
+	options.target_position = goal
+	options.metadata_flags = 0
+	options.path_search_max_polygons = 16384
+	var result = NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(options, result)
+	var path = result.path
 	if path.size() < 2 or path[-1].distance_to(goal) > 1.:
 		return PackedVector3Array()
 	return path

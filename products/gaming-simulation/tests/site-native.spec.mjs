@@ -258,12 +258,184 @@ function stage() {
   return last && JSON.parse(last.slice("SHERPAI_GAME ".length)).stage;
 }
 
+// Count successful submissions to the actual game canvas. Native draws, received
+// JPEGs and display refreshes are separate measurements.
+async function canvasTiming(canvas, durationMs) {
+  const timer = await beginCanvasTrace(canvas);
+  const { elapsedMs, marks } = await timer.evaluate(async (stop, duration) => {
+    await new Promise((resolve) => setTimeout(resolve, duration));
+    return stop();
+  }, durationMs);
+  await timer.dispose();
+  return summarizeFrames(marks, elapsedMs);
+}
+
+function beginCanvasTrace(canvas) {
+  return canvas.evaluateHandle((element) => {
+    const context = element.getContext("2d");
+    const draw = context.drawImage;
+    const marks = [];
+    context.drawImage = function (...args) {
+      draw.apply(this, args);
+      marks.push(performance.now());
+    };
+    const begin = performance.now();
+    return () => {
+      context.drawImage = draw;
+      return {
+        elapsedMs: performance.now() - begin,
+        origin: performance.timeOrigin,
+        marks,
+      };
+    };
+  });
+}
+
+function summarizeFrames(marks, elapsedMs) {
+  expect(elapsedMs).toBeGreaterThan(0);
+  expect(marks.length).toBeGreaterThan(2);
+  const intervals = marks.slice(1).map((end, i) => end - marks[i]);
+  const sorted = [...intervals].sort((a, b) => a - b);
+  const percentile = (p) => sorted[Math.floor(sorted.length * p)];
+  const slow = sorted.slice(-Math.ceil(sorted.length * 0.01));
+  return {
+    frames: marks.length,
+    elapsedMs,
+    averageFps: (1000 * marks.length) / elapsedMs,
+    onePercentLowFps: (1000 * slow.length) / slow.reduce((a, b) => a + b, 0),
+    medianMs: percentile(0.5),
+    p95Ms: percentile(0.95),
+    p99Ms: percentile(0.99),
+    worstMs: sorted.at(-1),
+    intervals,
+  };
+}
+
+function nativeSamples(log) {
+  // Drop the first native reporting window, which overlaps the warm-up.
+  const prefix = "WEB_FRAME_STATS ";
+  return log
+    .split("\n")
+    .filter((line) => line.startsWith(prefix))
+    .slice(1)
+    .map((line) => JSON.parse(line.slice(prefix.length)));
+}
+
+async function libertyTiming(canvas, prefs) {
+  // A fresh home gets this file only when Godot loaded the Liberty scene.
+  expect(existsSync(join(prefs, "liberty.cfg"))).toBe(true);
+  await canvas.evaluate(
+    () => new Promise((resolve) => setTimeout(resolve, 2000)),
+  );
+  expect(stage()).toBe("playable");
+  const offset = readEvents().length;
+  const { intervals, ...timing } = await canvasTiming(canvas, 12000);
+  const events = readEvents();
+  const window = events.slice(offset);
+  expect(events).not.toContain("WEB_DRIVE_MOVING");
+  expect(window).not.toContain('"stage":"paused"');
+  expect(stage()).toBe("playable");
+  const result = {
+    scene: "Liberty",
+    vehicle: "sedan",
+    graphics: "high",
+    ...timing,
+    native: nativeSamples(window),
+  };
+  console.log("BROWSER_CANVAS_12S", JSON.stringify(result));
+  const folder = process.env.SHERPAI_WEB_CAPTURES;
+  if (folder)
+    writeFileSync(
+      join(folder, "liberty-fps.json"),
+      JSON.stringify({ ...result, intervals }),
+    );
+}
+
+async function mungerTiming(canvas) {
+  const timer = await beginCanvasTrace(canvas);
+  let trace;
+  try {
+    // Arm the canvas recorder before allowing the first scripted physics tick.
+    writeFileSync(join(scratch, "web-drive-ready"), "");
+    let lastProgress;
+    await expect
+      .poll(
+        () => {
+          const log = readEvents();
+          const progress = log
+            .split("\n")
+            .findLast((line) => line.startsWith("WEB_PROGRESS "));
+          if (progress && progress !== lastProgress) {
+            console.log(progress);
+            lastProgress = progress;
+          }
+          return (
+            log.includes("WEB_ROUTE ") || !existsSync(join(scratch, ".playing"))
+          );
+        },
+        { timeout: 420000, intervals: [1000] },
+      )
+      .toBe(true);
+  } finally {
+    trace = await timer.evaluate((stop) => stop());
+    await timer.dispose();
+  }
+  const log = readEvents();
+  const line = log.split("\n").find((row) => row.startsWith("WEB_ROUTE "));
+  expect(line, "Native driver must reach the end of the route").toBeTruthy();
+  const route = JSON.parse(line.slice("WEB_ROUTE ".length));
+  console.log("WEB_ROUTE", JSON.stringify(route));
+  expect(route).toMatchObject({
+    done: true,
+    failed: false,
+    turns: 6,
+    physicsHz: 60,
+  });
+  expect(route.finish_gap_m).toBeLessThan(1.5);
+  expect(route.preset).toBe("Cinematic");
+  expect(route.gpuMedianMs).toBeGreaterThan(0);
+  expect(route.drawCallsMedian).toBeGreaterThan(0);
+  expect(route.trianglesMedian).toBeGreaterThan(0);
+  // Use the two native wall-clock boundaries on this same Mac. Polling delay
+  // after arrival and streamed frames from spawn preparation must not count.
+  const marks = trace.marks.filter((time) => {
+    const wall = trace.origin + time;
+    return wall >= route.departureMs && wall < route.arrivalMs;
+  });
+  const { intervals, ...timing } = summarizeFrames(
+    marks,
+    route.arrivalMs - route.departureMs,
+  );
+  const native = nativeSamples(
+    log.slice(log.indexOf("WEB_DEPARTURE "), log.indexOf("WEB_ROUTE ")),
+  );
+  console.log(
+    "BROWSER_CANVAS_ROUTE",
+    JSON.stringify({ ...timing, nativeWindows: native.length }),
+  );
+  const folder = process.env.SHERPAI_WEB_CAPTURES;
+  if (folder)
+    writeFileSync(
+      join(folder, "munger-fps.json"),
+      JSON.stringify({ route, ...timing, intervals, native }),
+    );
+}
+
+async function exitPlayer(page, player) {
+  await player.getByRole("button", { name: "Exit game" }).click();
+  await expect(player).toBeHidden();
+  await finish(page, { web: true });
+  await expect(playHere(page)).toBeEnabled();
+}
+
 test("7. Play here drives the installed city, pauses and exits inside SherpAI", async ({
   page,
 }) => {
+  const route = existsSync(join(scratch, ".web-munger"));
+  if (route) test.setTimeout(540000);
   await expect(playHere(page)).toBeEnabled();
   await capture(page, "launcher");
-  await startDrive(page, "web");
+  await startDrive(page, "web", "sedan", route ? "cinematic" : "high");
   const player = page.getByRole("dialog", { name: "Gaming Simulation" });
   const canvas = player.getByRole("img", { name: "Ann Arbor Free Roam" });
   await expect(canvas).toBeVisible({ timeout: 15000 });
@@ -274,6 +446,22 @@ test("7. Play here drives the installed city, pauses and exits inside SherpAI", 
   await expect
     .poll(async () => new Set(await sample(canvas)).size)
     .toBeGreaterThan(32);
+  await expect(player.getByText(/^[1-9]\d* FPS$/)).toBeVisible({
+    timeout: 10000,
+  });
+  const prefs = join(
+    scratch,
+    "Library/Application Support/Godot/app_userdata/SherpAI Gaming Simulation",
+  );
+  if (route) {
+    try {
+      await mungerTiming(canvas);
+    } finally {
+      await exitPlayer(page, player);
+    }
+    return;
+  }
+  if (existsSync(join(scratch, ".web-fps"))) await libertyTiming(canvas, prefs);
   const startFrame = await sample(canvas);
   await capture(page, "ready");
   await player.getByRole("button", { name: "Fullscreen" }).click();
@@ -288,33 +476,8 @@ test("7. Play here drives the installed city, pauses and exits inside SherpAI", 
     await expect
       .poll(readEvents, { timeout: 10000 })
       .toContain("WEB_DRIVE_MOVING");
-    // Sample decoded canvas submissions, independently of Metal timing.
-    const timing = await canvas.evaluate(async (element) => {
-      const context = element.getContext("2d");
-      const draw = context.drawImage;
-      const marks = [];
-      context.drawImage = function (...args) {
-        draw.apply(this, args);
-        marks.push(performance.now());
-      };
-      try {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-      } finally {
-        context.drawImage = draw;
-      }
-      const intervals = marks
-        .slice(1)
-        .map((end, i) => end - marks[i])
-        .sort((a, b) => a - b);
-      const percentile = (p) => intervals[Math.floor(intervals.length * p)];
-      return {
-        frames: marks.length,
-        medianMs: percentile(0.5),
-        p95Ms: percentile(0.95),
-      };
-    });
-    expect(timing.frames).toBeGreaterThan(2);
-    console.log("BROWSER_CANVAS_3S", timing);
+    const { frames, medianMs, p95Ms } = await canvasTiming(canvas, 3000);
+    console.log("BROWSER_CANVAS_3S", { frames, medianMs, p95Ms });
   } finally {
     await page.keyboard.up("w");
   }
@@ -331,10 +494,6 @@ test("7. Play here drives the installed city, pauses and exits inside SherpAI", 
   await page.keyboard.press("c");
   // A camera change proves C reached Godot and that preferences are written
   // to the disposable home, even on a Mac with personal settings.
-  const prefs = join(
-    scratch,
-    "Library/Application Support/Godot/app_userdata/SherpAI Gaming Simulation",
-  );
   await expect
     .poll(() =>
       ["liberty.cfg", "free-roam.cfg"].some((name) => {
@@ -372,8 +531,5 @@ test("7. Play here drives the installed city, pauses and exits inside SherpAI", 
   await expect.poll(stage).toBe("playable");
   await page.keyboard.press("Escape");
   await expect.poll(stage).toBe("paused");
-  await player.getByRole("button", { name: "Exit game" }).click();
-  await expect(player).toBeHidden();
-  await finish(page, { web: true });
-  await expect(playHere(page)).toBeEnabled();
+  await exitPlayer(page, player);
 });

@@ -2,7 +2,7 @@
 
 Gaming Simulation is an offline, single-player driving game for one prepared Apple Silicon Mac. The in-page player and separate window both use local Godot 4.8, Forward+ on Metal and Jolt physics. The [city installation](docs/full-city.md) covers the Ann Arbor municipal boundary and retains the downtown pilot’s detailed interior blocks.
 
-[Building and tree detail](docs/streets.md) · [Project Photorealism](docs/photorealism.md) · [Driving, traffic and controls](docs/free-roam.md) · [GIS and art pipeline](docs/ann-arbor.md) · [Visual and performance audit](docs/gameplay-quality.md) · [Tool matrix](docs/tool-matrix.md) · [Licenses](docs/license-manifest.md) · [Release checks and rollback](docs/release.md)
+[Munger–Hadley benchmark](docs/munger-benchmark.md) · [Munger block](docs/munger-block.md) · [Building and tree detail](docs/streets.md) · [Project Photorealism](docs/photorealism.md) · [Driving, traffic and controls](docs/free-roam.md) · [GIS and art pipeline](docs/ann-arbor.md) · [Visual and performance audit](docs/gameplay-quality.md) · [Tool matrix](docs/tool-matrix.md) · [Licenses](docs/license-manifest.md) · [Release checks and rollback](docs/release.md)
 
 ## Play on this Mac
 

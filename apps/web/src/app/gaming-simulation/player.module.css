@@ -1,3 +1,12 @@
+.graphics {
+  min-width: 9rem;
+}
+.hint {
+  display: block;
+  margin-bottom: 0.85rem;
+  color: #e0e6ea;
+  font-size: 0.84rem;
+}
 .player {
   position: fixed;
   inset: 0;
@@ -96,6 +105,18 @@
   height: auto;
   outline: none;
   touch-action: none;
+}
+.fps {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  pointer-events: none;
+  padding: 0.3rem 0.55rem;
+  border-radius: var(--radius-control);
+  color: #fff;
+  background: #0b1016db;
+  font: 600 0.8rem/1.25 var(--font-data);
+  font-variant-numeric: tabular-nums;
 }
 .progress {
   position: absolute;

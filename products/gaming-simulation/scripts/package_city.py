@@ -122,10 +122,15 @@ def checksum(path, *, check_paths=False):
         return digest.hexdigest()
 
 
-def copy_file(source, relative, dest, expected=None):
+def source_file(source, relative):
     path = source / relative
     if path.resolve() != path or not path.is_relative_to(source) or not path.is_file():
         raise ValueError(f"Missing or unsafe build input: {relative}")
+    return path
+
+
+def copy_file(source, relative, dest, expected=None):
+    path = source_file(source, relative)
     target = dest / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, target)
@@ -146,6 +151,10 @@ def city_credits(city, dest):
         copy_file(city, "credits/" + name, dest)
     manifest = city / "raw/city-rasters/manifest.json"
     if not manifest.exists():
+        # An installed profile already contains the filtered provenance records.
+        for name in ("city-map-sources.json", "city-raster-sources.json"):
+            if (city / "credits" / name).is_file():
+                copy_file(city, "credits/" + name, dest)
         return
     raster = json.loads(manifest.read_text())
     notes = {
@@ -249,6 +258,28 @@ def project(dest):
         )
 
 
+def munger_files(profile, root):
+    """Include just the requested frontage and its external shader dependency."""
+    source = profile.expanduser().resolve(strict=True)
+    world = Path("ann-arbor/world.json")
+    pack = json.loads((root / "data" / world).read_text())["cityPack"]
+    if json.loads(source_file(source, world).read_text()).get("cityPack") != pack:
+        raise ValueError("Munger profile and packaged city must use the same pack")
+    scene = copy_file(source, "prototypes/munger-v1.scn", root / "data")
+    with scene.open("rb") as handle:
+        if handle.read(4) != b"RSCC":
+            raise ValueError("Expected a compressed Munger scene")
+    # The binary scene references this resource outside the GDScript import graph.
+    copy_file(PRODUCT / "native", "free_roam/munger_finish.gdshader", root / "native")
+    (root / "data/ann-arbor/credits/munger.txt").write_text(
+        "540 Thompson Street, Ann Arbor. Original, approximate reconstruction.\n"
+        "Footprint © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/way/382245086\n"
+        "Roof elevations derived from USGS 3DEP, Washtenaw County.\n"
+        "Architectural reference https://www.hartmancox.com/munger-graduate-residences-residential\n"
+        "No reference photography included. Private local use only.\n"
+    )
+
+
 def engine(data, root):
     # Authoring profiles may share the same signed tools directory via a symlink.
     src = (data / APP).resolve(strict=True)
@@ -296,7 +327,7 @@ def engine(data, root):
         raise ValueError("Incomplete engine notices")
 
 
-def package(data, output, archive=False):
+def package(data, output, archive=False, munger_profile=None):
     data = data.resolve(strict=True)
     output = output.expanduser().resolve()
     if any(
@@ -314,7 +345,9 @@ def package(data, output, archive=False):
         cells = city_files(
             (data / "ann-arbor").resolve(strict=True), root / "data/ann-arbor"
         )
-        if (data / "ann-arbor/native/staging/liberty.scn").is_file():
+        if (data / ".liberty").is_file() or (
+            data / "ann-arbor/native/staging/liberty.scn"
+        ).is_file():
             (root / "data/.liberty").touch()
         fixture = (data / "fixture-v1").resolve()
         if (fixture / "catalog.json").is_file():
@@ -323,6 +356,8 @@ def package(data, output, archive=False):
             )):
                 copy_file(fixture, name, root / "data/fixture-v1")
         project(root / "native")
+        if munger_profile is not None:
+            munger_files(munger_profile, root)
         shutil.copyfile(PRODUCT / "tests/offline.sb", root / "offline.sb")
         engine(data, root)
         (root / "Read me.txt").write_text(GUIDE)
@@ -365,6 +400,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument(
+        "--munger-profile",
+        type=Path,
+        help="Also package the baked Munger frontage from this matching private profile",
+    )
     parser.add_argument(
         "--zip",
         dest="archive",

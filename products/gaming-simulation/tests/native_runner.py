@@ -22,6 +22,16 @@ if mode == "web":
     ):
         raise ValueError("Expected an interactive, offscreen Free Roam session")
     env["SHERPAI_WEB_QA"] = "1"
+    route = (root / ".web-munger").is_file()
+    if route or (root / ".web-fps").is_file():
+        env["SHERPAI_WEB_FPS"] = "1"
+    if route:
+        project = Path(args[args.index("--path") + 1])
+        scene = args.index("res://free_roam/game.tscn")
+        args[scene : scene + 1] = [
+            "--script",
+            str(project.parent / "tests/web_munger.gd"),
+        ]
 else:
     if "--" not in args:
         args.append("--")

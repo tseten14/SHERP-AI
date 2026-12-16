@@ -34,6 +34,7 @@ export function Player({
   const dialog = useRef<HTMLDialogElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const counter = useRef<HTMLSpanElement>(null);
   const connection = useRef<ReturnType<typeof attachPlayer> | null>(null);
   const [ready, setReady] = useState(false);
   const [muted, setMuted] = useState(initiallyMuted);
@@ -41,6 +42,7 @@ export function Player({
   const [lost, setLost] = useState(false);
   const [retry, setRetry] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  const driving = ready && !paused && !lost && !leaving;
   useEffect(() => {
     const modal = dialog.current!;
     const screen = canvas.current!;
@@ -64,6 +66,22 @@ export function Player({
       modal.close();
     };
   }, [path, token, retry, closePlayer]);
+  useEffect(() => {
+    const client = connection.current;
+    const label = counter.current;
+    if (!driving || !client || !label) return;
+    let start = performance.now();
+    let frames = client.frames;
+    // Sample independently of frame arrival so a stalled stream reads zero.
+    const timer = window.setInterval(() => {
+      const end = performance.now();
+      const fps = (1000 * (client.frames - frames)) / (end - start);
+      label.textContent = Math.round(fps) + " FPS";
+      start = end;
+      frames = client.frames;
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [driving, path, token, retry, closePlayer]);
   useEffect(() => {
     if (lost) refresh();
   }, [lost, refresh]);
@@ -155,6 +173,11 @@ export function Player({
             height={720}
             tabIndex={0}
           />
+          {driving && (
+            <span className={s.fps} ref={counter} aria-live="off">
+              – FPS
+            </span>
+          )}
           {(!ready || lost || leaving) && (
             <div className={s.progress} role="status">
               <strong>

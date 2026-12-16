@@ -8,7 +8,7 @@ import {
   vehicles,
 } from "./session.mjs";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,10 +59,10 @@ function trackAvailable() {
   }
 }
 
-function cityAvailable() {
+function cityAvailable(manifest) {
   try {
     const directory = join(root, "ann-arbor");
-    const manifest = JSON.parse(
+    manifest ??= JSON.parse(
       readFileSync(join(directory, "world.json"), "utf8"),
     );
     const keys = Object.keys(manifest.chunks);
@@ -108,27 +108,68 @@ function cityAvailable() {
   }
 }
 
-function roamAvailable() {
-  if (!cityAvailable()) return false;
+// The status poll shares the event loop with the frame stream. For a packed
+// city, the flat gameplay directory changes whenever a required name changes.
+// Keep only a positive GET result. Every launch still checks all files and
+// startGame verifies their digests independently.
+let ready;
+function revision(path) {
+  const { dev, ino, size, ctimeNs, mtimeNs } = statSync(path, { bigint: true });
+  return [dev, ino, size, ctimeNs, mtimeNs].join(":");
+}
+
+function roamAvailable(poll = false) {
   try {
     const dir = join(root, "ann-arbor");
-    const world = JSON.parse(readFileSync(join(dir, "world.json"), "utf8"));
-    const catalog = JSON.parse(
-      readFileSync(join(dir, "free-roam.json"), "utf8"),
-    );
-    return (
-      catalog.version === 1 &&
-      catalog.cityPack === world.cityPack &&
-      /^roam-[a-zA-Z0-9_-]+$/.test(catalog.directory) &&
-      Array.isArray(catalog.navigation) &&
-      catalog.navigation.length > 0 &&
-      catalog.navigation.every(
-        (key) =>
-          Object.hasOwn(world.chunks, key) &&
-          existsSync(join(dir, catalog.directory, key + ".res")),
-      ) &&
-      roamFiles.every((file) => existsSync(join(dir, catalog.directory, file)))
-    );
+    const manifest = join(dir, "world.json");
+    const file = join(dir, "free-roam.json");
+    const catalogs = poll && revision(manifest) + "/" + revision(file);
+    if (
+      poll &&
+      ready?.catalogs === catalogs &&
+      revision(ready.folder) === ready.generation
+    )
+      return (
+        existsSync(engine) &&
+        existsSync(join(dir, "views.json")) &&
+        existsSync(ready.pack)
+      );
+
+    const world = JSON.parse(readFileSync(manifest, "utf8"));
+    if (!cityAvailable(world)) return false;
+    const catalog = JSON.parse(readFileSync(file, "utf8"));
+    if (
+      catalog.version !== 1 ||
+      catalog.cityPack !== world.cityPack ||
+      !/^roam-[a-zA-Z0-9_-]+$/.test(catalog.directory) ||
+      !Array.isArray(catalog.navigation) ||
+      !catalog.navigation.length ||
+      !catalog.navigation.every((key) => Object.hasOwn(world.chunks, key))
+    )
+      return false;
+    const folder = join(dir, catalog.directory);
+    const generation = poll && world.cityPack && revision(folder);
+    let cacheable = !!generation;
+    const present = (name) => {
+      const path = join(folder, name);
+      // A symlink target could disappear without changing this directory.
+      if (cacheable && lstatSync(path).isFile()) return true;
+      cacheable = false;
+      return existsSync(path);
+    };
+    if (
+      !catalog.navigation.every((key) => present(key + ".res")) ||
+      !roamFiles.every(present)
+    )
+      return false;
+    if (cacheable)
+      ready = {
+        catalogs,
+        folder,
+        generation,
+        pack: join(dir, "native", world.cityPack),
+      };
+    return true;
   } catch {
     return false;
   }
@@ -162,7 +203,8 @@ export async function gamingRequest(req, res) {
       if (status >= 400) state.error = message;
       return res.end(
         JSON.stringify({
-          available: available(),
+          available:
+            roam && req.method === "GET" ? roamAvailable(true) : available(),
           ...(roam && { supportsPlayer: true }),
           ...state,
           playerToken,

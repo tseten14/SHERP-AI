@@ -23,6 +23,14 @@ var outgoing = PackedByteArray()
 var offset = 0
 var task = -1
 var encoded = PackedByteArray()
+var measure = OS.get_environment("SHERPAI_WEB_FPS") == "1"
+var sample_start = 0
+var sampled = 0
+var automatic_draws = 0
+var draw_us = 0
+var readback_us = 0
+var encode_us = 0
+var last_encode_us = 0
 var qa_motion = OS.get_environment("SHERPAI_WEB_QA") == "1"
 @onready var game = get_parent()
 
@@ -37,8 +45,8 @@ func prepare(window):
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Capture after the vehicle, camera, menu and map have all updated.
-	process_priority = 100
+	# Consume the completed scene before the next camera and HUD update.
+	process_priority = -100
 	peer.big_endian = true
 	var port = OS.get_environment("SHERPAI_GAME_PORT").to_int()
 	if port < 1 or port > 65535 or peer.connect_to_host("127.0.0.1", port) != OK:
@@ -140,12 +148,54 @@ func receive():
 
 func encode(image):
 	# Only the worker touches this detached CPU image. Publish after wait_for_task_completion.
+	var started = Time.get_ticks_usec() if measure else 0
 	var jpeg = image.save_jpg_to_buffer(.91)
 	var packet = StreamPeerBuffer.new()
 	packet.big_endian = true
 	packet.put_u32(jpeg.size())
 	packet.put_data(jpeg)
 	encoded = packet.data_array
+	if measure:
+		last_encode_us = Time.get_ticks_usec() - started
+
+
+func record_sample(started, rendered, copied):
+	if not sample_start:
+		sample_start = started
+	draw_us += rendered - started
+	readback_us += copied - rendered
+	encode_us += last_encode_us
+	sampled += 1
+	if copied - sample_start >= 1000000:
+		var divisor = sampled * 1000.
+		print("WEB_FRAME_STATS ", JSON.stringify({
+			"frames": sampled, "elapsedMs": (copied - sample_start) * .001,
+			"drawMs": draw_us / divisor, "readbackMs": readback_us / divisor,
+			"jpegMs": encode_us / divisor, "automaticDraws": automatic_draws
+		}))
+		sample_start = copied
+		sampled = 0
+		automatic_draws = 0
+		draw_us = 0
+		readback_us = 0
+		encode_us = 0
+
+
+# Only the main thread touches the socket. Never replace a partial packet.
+func flush_frame():
+	if task >= 0 and WorkerThreadPool.is_task_completed(task):
+		WorkerThreadPool.wait_for_task_completion(task)
+		task = -1
+		outgoing = encoded
+		encoded = PackedByteArray()
+		offset = 0
+	if offset < outgoing.size():
+		var result = peer.put_partial_data(outgoing if offset == 0 else outgoing.slice(offset))
+		if result[0] != OK:
+			game.shutdown(1)
+			return false
+		offset += result[1]
+	return offset == outgoing.size()
 
 
 func _process(_dt):
@@ -159,26 +209,14 @@ func _process(_dt):
 	if game.playable_reported and pause_when_ready:
 		pause_when_ready = false
 		game.set_pause(true)
-	if task >= 0 and WorkerThreadPool.is_task_completed(task):
-		WorkerThreadPool.wait_for_task_completion(task)
-		task = -1
-		outgoing = encoded
-		encoded = PackedByteArray()
-		offset = 0
-	if offset < outgoing.size():
-		var result = peer.put_partial_data(outgoing if offset == 0 else outgoing.slice(offset))
-		if result[0] != OK:
-			game.shutdown(1)
-			return
-		offset += result[1]
-	# Bound CPU and memory when the tab can't consume frames. No queue of stale frames.
-	if offset < outgoing.size() or task >= 0:
+	if not flush_frame():
 		return
 	if game.paused and redraw == 0 and Time.get_ticks_msec() - last_frame < 1000:
 		return
 	redraw = maxi(0, redraw - 1)
-	game.eye.force_update_transform()
-	RenderingServer.force_draw(false)
+	var started = Time.get_ticks_usec() if measure else 0
+	if game.draw_offscreen() and measure:
+		automatic_draws += 1
 	draws += 1
 	if not game.playable_reported:
 		return
@@ -186,7 +224,16 @@ func _process(_dt):
 		print("WEB_DRIVE_MOVING")
 		qa_motion = false
 	last_frame = Time.get_ticks_msec()
+	var rendered = Time.get_ticks_usec() if measure else 0
 	var image = get_viewport().get_texture().get_image()
+	# Overlap the previous JPEG with this draw and Metal readback. Keep at
+	# most one encoder job and one packet. If either is late, skip this
+	# image instead of blocking input or accumulating stale frames.
+	var copied = Time.get_ticks_usec() if measure else 0
+	if not flush_frame() or task >= 0:
+		return
+	if measure:
+		record_sample(started, rendered, copied)
 	task = WorkerThreadPool.add_task(encode.bind(image))
 
 

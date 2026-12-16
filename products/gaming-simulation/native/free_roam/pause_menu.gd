@@ -279,6 +279,8 @@ func roam(selected = "Resume driving"):
 	button("Audio and controls", controls, Rect2(0, footer, width, 42), "keyboard", "plain")
 	if game.web_player == null:
 		button("Fullscreen    F11", game.toggle_fullscreen, Rect2(246, footer, HALF, 42), "expand", "plain")
+	label(choices, "Performance and Balanced lower resolution and shadow detail.",
+		Rect2(0, footer + 47, WIDTH, 22), body, 14, muted)
 	select_focus(selected)
 
 

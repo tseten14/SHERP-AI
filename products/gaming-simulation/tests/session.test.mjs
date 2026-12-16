@@ -2,8 +2,16 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import fs, { existsSync } from "node:fs";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
@@ -250,6 +258,77 @@ test("native launcher protects its request, asset and process boundaries", async
       const liberty = gameState(join(root, "profiles/liberty"));
       assert.equal(liberty.vehicle, "pickup");
       assert.equal(liberty.graphics, "cinematic");
+    },
+  );
+
+  await t.test(
+    "Free Roam status skips repeat scans and sees changes and repairs on the next poll",
+    async (t) => {
+      const city = join(root, "ann-arbor");
+      const available = async () =>
+        (await request({}, roamRoute, "GET")).body.available;
+      assert.equal(await available(), true);
+      const read = t.mock.method(fs, "readFileSync");
+      const exists = t.mock.method(fs, "existsSync");
+      const inspect = t.mock.method(fs, "lstatSync");
+      syncBuiltinESMExports();
+      try {
+        assert.equal(await available(), true);
+        assert.equal(
+          read.mock.calls.some(
+            ({ arguments: [file] }) =>
+              file === join(city, "world.json") ||
+              file === join(city, "free-roam.json"),
+          ),
+          false,
+        );
+        for (const method of [exists, inspect])
+          assert.equal(
+            method.mock.calls.some(
+              ({ arguments: [file] }) => file === join(game, "0_0.res"),
+            ),
+            false,
+          );
+      } finally {
+        for (const method of [read, exists, inspect]) method.mock.restore();
+        syncBuiltinESMExports();
+      }
+      for (const file of [
+        engine,
+        pack,
+        join(city, "views.json"),
+        join(game, "0_0.res"),
+        join(game, "motor.wav"),
+      ]) {
+        await rename(file, file + ".away");
+        assert.equal(await available(), false);
+        await rename(file + ".away", file);
+        assert.equal(await available(), true);
+      }
+      await writeCity("world.json", { ...world, version: 2 });
+      assert.equal(await available(), false);
+      await writeCity("world.json", world);
+      assert.equal(await available(), true);
+      await writeCity("free-roam.json", { ...catalog, navigation: ["0_1"] });
+      assert.equal(await available(), false);
+      await writeCity("free-roam.json", catalog);
+      assert.equal(await available(), true);
+      assert.equal(existsSync(join(root, "arguments")), false);
+    },
+  );
+
+  await t.test(
+    "a linked resource disappearing outside the gameplay directory is detected",
+    async () => {
+      const file = join(game, "0_0.res");
+      const target = join(root, "external.res");
+      await rename(file, target);
+      await symlink(target, file);
+      assert.equal((await request({}, roamRoute, "GET")).body.available, true);
+      await rename(target, target + ".away");
+      assert.equal((await request({}, roamRoute, "GET")).body.available, false);
+      await rename(target + ".away", file);
+      assert.equal((await request({}, roamRoute, "GET")).body.available, true);
     },
   );
 

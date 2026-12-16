@@ -28,7 +28,7 @@ func run():
 	check(Preferences.automatic_graphics("Apple M1", "vulkan", true) == 2, "non-Metal driver")
 	check(Preferences.automatic_graphics("", "dummy", true) == 1, "unknown adapter")
 	var control = Quality.new()
-	check(control.scale() == 1.2 and Quality.FPS == 60, "maximum initial scale and pacing")
+	check(control.scale() == 1.2 and Quality.FPS == 60, "maximum initial scale and GPU budget")
 	for ms in [0., NAN, INF, -10.]:
 		feed(control, ms, 120)
 	check(
@@ -64,6 +64,10 @@ func run():
 	var original_fps = Engine.max_fps
 	var game = load("res://free_roam/game.tscn").instantiate()
 	root.add_child(game)
+	check(game.render_cap() == 0 and Engine.physics_ticks_per_second == 60,
+		"independent render rate with unchanged 60 Hz physics")
+	check(game.PRESETS.slice(0, 3) == ["Performance", "Balanced", "Quality"],
+		"launcher and native preset labels")
 	# Exercise the QA selection without initializing the capture directory.
 	game.roam_qa = true
 	game.apply_preferences()

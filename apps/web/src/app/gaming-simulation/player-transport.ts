@@ -41,7 +41,7 @@ export function attachPlayer(
   const context = canvas.getContext("2d", { alpha: false })!;
   let latest: Blob | undefined;
   let decoding = false;
-  let started = false;
+  let painted = 0;
   // A slow display skips superseded frames. Never queue a city drive in RAM.
   async function paint() {
     decoding = true;
@@ -52,10 +52,9 @@ export function attachPlayer(
       try {
         if (signal.aborted) return;
         context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        if (!started) {
-          started = true;
-          ready();
-        }
+        // Count only successful canvas submissions. The decoder can skip packets.
+        painted++;
+        if (painted === 1) ready();
       } finally {
         bitmap.close();
       }
@@ -190,5 +189,11 @@ export function attachPlayer(
   canvas.addEventListener("pointerup", pointer, { signal });
   canvas.addEventListener("pointerdown", pointer, { signal });
   canvas.addEventListener("pointercancel", blur, { signal });
-  return { send, close: () => abort.abort() };
+  return {
+    send,
+    close: () => abort.abort(),
+    get frames() {
+      return painted;
+    },
+  };
 }
