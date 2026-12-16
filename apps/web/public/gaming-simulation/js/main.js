@@ -306,7 +306,7 @@ async function enterStreet(lat, lon, bearing = 0) {
   window.game.ready = true;
   document.documentElement.dataset.ready = 'true';
   if (window.parent !== window) {
-    window.parent.postMessage({ type: 'sherp-street', ready: true }, '*');
+    window.parent.postMessage({ type: 'sherp-street', ready: true }, location.origin);
   }
   return true;
 }
@@ -1099,13 +1099,13 @@ async function beginSimulation(data) {
     showRouteLine(nav.route.pts);
     flash(data.play ? 'Driving to the destination' : 'Route ready');
     if (window.parent !== window)
-      window.parent.postMessage({ type: 'sherp-route-status', ok: true }, '*');
+      window.parent.postMessage({ type: 'sherp-route-status', ok: true }, location.origin);
   } catch (error) {
     driveSim = null;
     const message = error instanceof Error ? error.message : 'The trip could not be driven.';
     flash(message);
     if (window.parent !== window)
-      window.parent.postMessage({ type: 'sherp-route-status', ok: false, error: message }, '*');
+      window.parent.postMessage({ type: 'sherp-route-status', ok: false, error: message }, location.origin);
   }
 }
 
@@ -1214,7 +1214,7 @@ function loop(now) {
       if (cmd.arrived) {
         driveSim.playing = false;
         if (window.parent !== window)
-          window.parent.postMessage({ type: 'sherp-route-progress', fraction: 1, arrived: true }, '*');
+          window.parent.postMessage({ type: 'sherp-route-progress', fraction: 1, arrived: true }, location.origin);
       }
     }
     mouseDX = 0; mouseDY = 0; zoomAcc = 0; jumpQueued = false;
@@ -1296,7 +1296,7 @@ function loop(now) {
           type: 'sherp-route-progress',
           fraction: driveSim.fraction || 0,
           arrived: !driveSim.playing && driveSim.fraction >= 1,
-        }, '*');
+        }, location.origin);
       const conditions = atmo.label;
       if ($('conditions-text').textContent !== conditions) $('conditions-text').textContent = conditions;
       updateSkyPanel();
@@ -1339,8 +1339,17 @@ function loop(now) {
 let activePane = true;
 let animationFrame = requestAnimationFrame(loop);
 let exploreCenter;
+function trustedAppMessage(event) {
+  return event.origin === location.origin &&
+    (event.source === window || event.source === window.parent);
+}
+function routePoint(value) {
+  return Array.isArray(value) && value.length === 2 &&
+    Number.isFinite(value[0]) && Number.isFinite(value[1]) &&
+    Math.abs(value[0]) <= 180 && Math.abs(value[1]) <= 90;
+}
 window.addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== window.parent ||
+  if (!trustedAppMessage(event) || event.source !== window.parent ||
       event.data?.type !== 'sherp-world') return;
   exploreCenter = event.data.center;
   $('explore-center').classList.toggle('hidden', !exploreCenter);
@@ -1421,9 +1430,11 @@ if (REALWORLD) {
   const about = document.querySelector('#about h1');
   if (about) about.textContent = 'RealWorld Simulation';
   window.addEventListener('message', (event) => {
+    if (!trustedAppMessage(event)) return;
     const data = event.data;
     if (!data || data.type === 'sherp-route') {
-      if (data?.type === 'sherp-route') beginSimulation(data);
+      if (data?.type === 'sherp-route' && routePoint(data.from) && routePoint(data.to))
+        beginSimulation(data);
       return;
     }
     if (data.type === 'sherp-route-play') {

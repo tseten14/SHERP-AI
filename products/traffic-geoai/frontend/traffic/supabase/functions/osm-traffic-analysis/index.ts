@@ -144,8 +144,14 @@ Deno.serve(async (req) => {
 
   try {
     const { lat, lon, radiusMiles = 0.1 } = await req.json();
-
-    if (!lat || !lon) {
+    const latitude = Number(lat);
+    const longitude = Number(lon);
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      Math.abs(latitude) > 90 ||
+      Math.abs(longitude) > 180
+    ) {
       return new Response(
         JSON.stringify({ success: false, error: 'Latitude and longitude are required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -157,9 +163,9 @@ Deno.serve(async (req) => {
     const radiusMeters = milesToMeters(effectiveRadius);
     const areaKm2 = Math.PI * (effectiveRadius * 1.60934) ** 2;
 
-    console.log(`Analyzing traffic around (${lat}, ${lon}) with radius ${effectiveRadius} miles (${Math.round(radiusMeters)}m)`);
+    console.log(`Analyzing traffic around (${latitude}, ${longitude}) with radius ${effectiveRadius} miles (${Math.round(radiusMeters)}m)`);
 
-    const queryAreaStr = `(around:${radiusMeters},${lat},${lon})`;
+    const queryAreaStr = `(around:${radiusMeters},${latitude},${longitude})`;
     const roadsQuery = `
       [out:json][timeout:60];
       way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|service|unclassified|living_street)$"]${queryAreaStr};
@@ -298,7 +304,7 @@ Deno.serve(async (req) => {
         success: true,
         data: analysis,
         metadata: {
-          center: { lat, lon },
+          center: { lat: latitude, lon: longitude },
           radiusMiles: effectiveRadius,
           radiusKm: Math.round(effectiveRadius * 1.60934 * 100) / 100,
           areaKm2: Math.round(areaKm2 * 100) / 100,
