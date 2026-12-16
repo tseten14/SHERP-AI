@@ -37,3 +37,7 @@ apps/web/public/map-runtime/
 /data-pipeline/.venv-florence2/
 /data-pipeline/triposr-cache/
 /apps/web/public/realworld/da3-pilot/
+
+# Prepared Ann Arbor views belong in SHERPAI_GAME_DATA/gallery.
+/apps/web/public/gaming-preview/ann-arbor.webp
+/apps/web/public/gaming-preview/free-roam-*.webp

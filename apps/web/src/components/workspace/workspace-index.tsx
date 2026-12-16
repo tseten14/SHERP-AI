@@ -14,6 +14,7 @@ const subscribe = () => () => {};
 const terms: Record<string, string> = {
   "/map": "layers streets measure objects survey",
   "/maps/realworld-simulation": "route traffic car truck offline ann arbor",
+  "/gaming-simulation": "native offline game godot metal test track",
   "/maps/gaming-simulation": "earth 3d camera",
   "/maps/real-estate": "property parcels",
   "/tools/geodata-engine": "geodata engine import datasets etl csv pipeline geojson pyspark validate clean duplicates coordinates publish versioned map observation",
@@ -118,7 +119,8 @@ export function WorkspaceIndex({ groups, active, onSelect }: {
               <a href="/"><WorkspaceIcon href="/" />Home</a>
             )}
             {links.map(({ href, label }) =>
-              onSelect ? (
+              // Crossing the native launcher's boundary requires the destination document's CSP.
+              onSelect && (active === "/gaming-simulation") === (href === "/gaming-simulation") ? (
                 <Link key={href} href={nativeMenu ? `${href}#${switcherId}` : href}
                   prefetch={false} onNavigate={onSelect}
                   aria-current={active === href ? "page" : undefined}>

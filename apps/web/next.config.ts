@@ -9,6 +9,17 @@ import { mappingTools } from "./src/lib/mapping-tools";
 import { estatePath } from "./src/features/real-estate/model";
 const nextConfig: NextConfig = {
   devIndicators: false,
+  env: {
+    NEXT_PUBLIC_SHERPAI_LOCAL_GAME:
+      process.env.VERCEL ||
+      process.env.SHERPAI_DISABLE_GAME === "1" ||
+      (process.env.SHERPAI_PUBLIC_ORIGIN &&
+        !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(
+          process.env.SHERPAI_PUBLIC_ORIGIN,
+        ))
+        ? "0"
+        : "1",
+  },
   outputFileTracingIncludes: {
     "/api/chat": ["../../docs/USER_GUIDE.md"],
     "/api/map/city/**/*": ["./map-data/ann-arbor.mbtiles"],
@@ -98,8 +109,9 @@ const nextConfig: NextConfig = {
     ].join("; ");
     return [
       ...common,
-      ...["/gaming-simulation", "/gaming-simulation/:path*"].map((source) => ({
-        source,
+      // Only the existing embedded World Simulation needs its WASM policy.
+      {
+        source: "/gaming-simulation/:path+",
         headers: [
           { key: "Content-Security-Policy", value: gamingPolicy },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
@@ -108,7 +120,7 @@ const nextConfig: NextConfig = {
             value: "camera=(), microphone=(), geolocation=(self)",
           },
         ],
-      })),
+      },
       ...[
         "/map",
         "/maps/realworld-simulation",

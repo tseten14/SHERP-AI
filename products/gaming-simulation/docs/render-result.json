@@ -1,0 +1,13 @@
+{
+  "frames": 59,
+  "viewport": [
+    800,
+    450
+  ],
+  "medianMs": 16.699999928474426,
+  "p95Ms": 17.299999952316284,
+  "drawCalls": 242,
+  "triangles": 2972,
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+  "webgpuAdapter": false
+}

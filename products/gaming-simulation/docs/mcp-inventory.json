@@ -1,0 +1,47 @@
+[
+  {
+    "name": "blender",
+    "enabled": true,
+    "auth_status": "unsupported",
+    "transport": "stdio",
+    "executable": "uvx",
+    "args": [
+      "mcp-for-blender"
+    ]
+  },
+  {
+    "name": "codex_app",
+    "enabled": false,
+    "auth_status": "unsupported",
+    "transport": "stdio",
+    "executable": "launch_codex_app_tools_mcp"
+  },
+  {
+    "name": "computer-use",
+    "enabled": false,
+    "auth_status": "unsupported",
+    "transport": "stdio",
+    "executable": "SkyComputerUseClient"
+  },
+  {
+    "name": "cua_repl",
+    "enabled": true,
+    "auth_status": "unsupported",
+    "transport": "stdio",
+    "executable": "node_repl"
+  },
+  {
+    "name": "node_repl",
+    "enabled": true,
+    "auth_status": "unsupported",
+    "transport": "stdio",
+    "executable": "node_repl"
+  },
+  {
+    "name": "vercel",
+    "enabled": true,
+    "auth_status": "not_logged_in",
+    "transport": "streamable_http",
+    "url": "https://mcp.vercel.com"
+  }
+]

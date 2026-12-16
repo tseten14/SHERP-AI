@@ -10,14 +10,20 @@ type WorkspaceGroup = {
 export function workspaceGroups(
   companions: readonly Pick<WorkspaceCompanion, "href" | "label">[],
 ): readonly WorkspaceGroup[] {
+  const localGame = process.env.NEXT_PUBLIC_SHERPAI_LOCAL_GAME === "1";
+  const explore = { href: "/map", label: "Explore Map" };
   return [
     {
       title: "Geography",
       links: [
-        { href: "/map", label: "Explore Map" },
+        ...(localGame ? [] : [explore]),
         { href: "/maps/realworld-simulation", label: "Driving Simulation" },
+        ...(localGame
+          ? [{ href: "/gaming-simulation", label: "Gaming Simulation" }]
+          : []),
         { href: "/maps/gaming-simulation", label: "World Simulation" },
         { href: estatePath, label: "Real Estate" },
+        ...(localGame ? [explore] : []),
       ],
     },
     { title: "Mapping", links: mappingTools },

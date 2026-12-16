@@ -4,6 +4,18 @@ import { GATE_COOKIE, gateTokenValid } from "@/lib/site-gate.mjs";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (
+    (pathname === "/gaming-simulation" ||
+      pathname.startsWith("/gaming-preview/") ||
+      pathname.startsWith("/api/gaming-simulation/")) &&
+    (process.env.NEXT_PUBLIC_SHERPAI_LOCAL_GAME !== "1" ||
+      process.env.VERCEL ||
+      process.env.SHERPAI_DISABLE_GAME === "1" ||
+      !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(
+        request.headers.get("host") ?? "",
+      ))
+  )
+    return new NextResponse(null, { status: 404 });
+  if (
     pathname === "/login" ||
     pathname === "/signup" ||
     pathname === "/api/login" ||

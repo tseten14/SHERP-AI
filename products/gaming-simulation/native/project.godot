@@ -1,0 +1,30 @@
+config_version=5
+[application]
+config/name="SherpAI Gaming Simulation"
+run/main_scene="res://fixture.tscn"
+[display]
+window/size/viewport_width=800
+window/size/viewport_height=450
+[physics]
+3d/physics_engine="Jolt Physics"
+[rendering]
+rendering_device/driver.macos="metal"
+renderer/rendering_method="forward_plus"
+
+[shader_globals]
+facade_night={
+"type": "float",
+"value": 0.0
+}
+road_wetness={
+"type": "float",
+"value": 0.0
+}
+wind_strength={
+"type": "float",
+"value": 0.35
+}
+snow_cover={
+"type": "float",
+"value": 0.0
+}

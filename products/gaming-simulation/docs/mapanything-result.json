@@ -1,0 +1,18 @@
+{
+  "model": "map",
+  "device": "mps",
+  "load_seconds": 11.996957958093844,
+  "inference_and_export_seconds": 3.5248242499073967,
+  "peak_rss_bytes": 8253374464,
+  "sampled_peak_mps_driver_bytes": 5658017792,
+  "quality": {
+    "foreground_points": 26925,
+    "predicted_camera_travel_m": 1.637939453125,
+    "known_camera_travel_m": 2.8071337695236402,
+    "bounds_m": [
+      2.0257084369659424,
+      1.3871638774871826,
+      1.4878244400024414
+    ]
+  }
+}

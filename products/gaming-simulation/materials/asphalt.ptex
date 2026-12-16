@@ -1,0 +1,89 @@
+{
+  "name": "asphalt",
+  "label": "Asphalt",
+  "type": "graph",
+  "node_position": {
+    "x": 0,
+    "y": 0
+  },
+  "parameters": {},
+  "nodes": [
+    {
+      "name": "aggregate",
+      "type": "voronoi",
+      "node_position": {
+        "x": 0,
+        "y": 0
+      },
+      "parameters": {
+        "scale_x": 128,
+        "scale_y": 128,
+        "randomness": 1
+      }
+    },
+    {
+      "name": "bitumen",
+      "type": "colorize",
+      "node_position": {
+        "x": 250,
+        "y": 0
+      },
+      "parameters": {
+        "gradient": {
+          "type": "Gradient",
+          "interpolation": 1,
+          "points": [
+            {
+              "pos": 0,
+              "r": 0.035,
+              "g": 0.035,
+              "b": 0.035,
+              "a": 1
+            },
+            {
+              "pos": 0.7,
+              "r": 0.13,
+              "g": 0.13,
+              "b": 0.13,
+              "a": 1
+            },
+            {
+              "pos": 1,
+              "r": 0.24,
+              "g": 0.24,
+              "b": 0.24,
+              "a": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Material",
+      "type": "material",
+      "node_position": {
+        "x": 500,
+        "y": 0
+      },
+      "parameters": {
+        "size": 9,
+        "roughness": 0.94,
+        "metallic": 0
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from": "aggregate",
+      "from_port": 1,
+      "to": "bitumen",
+      "to_port": 0
+    },
+    {
+      "from": "bitumen",
+      "from_port": 0,
+      "to": "Material",
+      "to_port": 0
+    }
+  ]
+}
