@@ -1,12 +1,12 @@
 # Gaming Simulation
 
-Gaming Simulation is an offline, single-player driving game for one prepared Apple Silicon Mac. SherpAI starts a native Godot 4.8 window running Forward+ on Metal with Jolt physics. The 1.687 km² pilot connects downtown Ann Arbor and Central Campus.
+Gaming Simulation is an offline, single-player driving game for one prepared Apple Silicon Mac. SherpAI starts a native Godot 4.8 window running Forward+ on Metal with Jolt physics. The [city installation](docs/full-city.md) covers the Ann Arbor municipal boundary and retains the downtown pilot’s detailed interior blocks.
 
 [Project Photorealism](docs/photorealism.md) · [Driving, traffic and controls](docs/free-roam.md) · [GIS and art pipeline](docs/ann-arbor.md) · [Visual and performance audit](docs/gameplay-quality.md) · [Tool matrix](docs/tool-matrix.md) · [Licenses](docs/license-manifest.md) · [Release checks and rollback](docs/release.md)
 
 ## Play on this Mac
 
-Start SherpAI from the repository root with `npm run dev` and open its printed localhost address. On the homepage, select **Gaming Simulation** immediately below **Driving Simulation**, choose **Ann Arbor Free Roam**, **Ann Arbor fly-through** or **Physics test track**, then press **Launch Game**. SherpAI shows the running world until the native process exits. **Download Game** shows the standalone release status.
+Start SherpAI from the repository root with `npm run dev` and open its printed localhost address. On the homepage, select **Gaming Simulation** immediately below **Driving Simulation**, choose **Ann Arbor Free Roam**, **Ann Arbor fly-through** or **Physics test track**, then press **Launch Game**. SherpAI shows the running world until the native process exits. **Download Game** offers a private copy if this Mac has the verified local ZIP. The game is already installed on the prepared Mac. Keep graphics on **Auto** for adaptive Cinematic quality on Apple Silicon.
 
 In Free Roam, drive with WASD or the arrow keys. C changes camera, R recovers the car, F11 toggles fullscreen and Esc opens the pause menu. Choose **Exit to SherpAI** to close the game. Selecting a new vehicle or graphics quality in the launcher overrides those saved choices at launch. The game also saves camera, weather, density, controls and audio preferences locally.
 

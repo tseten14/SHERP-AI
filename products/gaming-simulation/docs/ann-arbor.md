@@ -2,7 +2,7 @@
 
 In the local SherpAI website, open **Gaming Simulation** directly below **Driving Simulation**. Choose **Ann Arbor fly-through**, then **Launch Game**. WASD moves, Q/E changes altitude, the arrow keys look around, Shift accelerates, Tab changes streets, C shows credits and Esc exits. The city opens at Main and Liberty. The next two stations frame Angell Hall and Burton Memorial Tower. Ten additional street stations support repeatable visual comparison. The other launcher options are the drivable [Ann Arbor Free Roam](free-roam.md) and the separate physics test track. This report describes the geographic fly-through.
 
-For the current material layers, pack size and verification steps, see [Project Photorealism](photorealism.md).
+This document records the original downtown pilot. See [the full city](full-city.md) for current coverage and [Project Photorealism](photorealism.md) for the pilot material pass.
 
 ## Coverage and scale
 

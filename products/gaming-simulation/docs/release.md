@@ -18,7 +18,7 @@ The repository contains source, tests, six original concepts in three sizes and 
 | Optional signed-in gallery | `gallery/ann-arbor.webp`, `gallery/free-roam-drive.webp`, `gallery/free-roam-cabin.webp` |
 | Test and comparison evidence | `profiles/`, `ann-arbor/free-roam-qa/` |
 
-The reviewed city pack is 45,259,328 bytes. The 102 checksummed gameplay files total 8,336,633 bytes. The build also reads local metadata. The working city including intermediates and review media occupied about 1.8 GiB. Budget 4 GiB for replacement builds before adding tools or weights. Prepared gameplay needs no AI, model loading, CDN, external account service or external map provider. Standalone distribution is unavailable.
+The [full-city installation](full-city.md) supersedes the pilot measurements below. The original pilot city pack was 45,259,328 bytes. The 102 checksummed gameplay files total 8,336,633 bytes. The build also reads local metadata. The working city including intermediates and review media occupied about 1.8 GiB. Budget 4 GiB for replacement builds before adding tools or weights. Prepared gameplay needs no AI, model loading, CDN, external account service or external map provider. A private offline folder and ZIP are available on the prepared Mac. Public distribution remains disabled.
 
 ## Start and verify
 

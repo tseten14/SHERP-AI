@@ -113,6 +113,14 @@ func seam():
 func run():
 	game = load("res://free_roam/game.tscn").instantiate()
 	root.add_child(game)
+	# A cold first frame can consume the old 30 s timeout while the spawn
+	# scene is still loading. Recovery after launch keeps the shorter limit.
+	check(not game.spawn_timed_out(game.started + 41000), "cold launch")
+	check(game.spawn_timed_out(game.started + 80001), "bounded cold launch")
+	game.playable_reported = true
+	check(game.spawn_timed_out(game.spawn_started + 30001), "stalled recovery")
+	game.playable_reported = false
+	game.reset_to(game.spawn_lane)
 	check(not game.player_session and not game.roam_qa, "isolated script")
 	check(game.roads.lanes[game.spawn_lane].street == "South Main Street", "default spawn")
 	if await ready_at("South Main Street"):

@@ -43,6 +43,8 @@ var first_frame_ms = 0
 var playable_reported = false
 var launch_frame = 0
 var spawn_started = 0
+var spawn_frames = 0
+var spawn_progress = 0
 var stage = ""
 var returning_to_maximized = false
 var binding = ""
@@ -226,6 +228,8 @@ func cell_key(p):
 
 func reset_to(id):
 	spawn_started = Time.get_ticks_msec()
+	spawn_progress = 0
+	spawn_frames = 0
 	var lane = roads.lanes[id]
 	spawn_point = lane.a.lerp(lane.b, .46)
 	car.freeze = true
@@ -435,7 +439,7 @@ func restore_defaults():
 
 
 func report_stage(value):
-	if not player_session and not journey:
+	if not player_session and not journey and not quality_benchmark:
 		return
 	stage = value
 	print(
@@ -880,6 +884,21 @@ func camera_update(dt):
 	camera_snap = false
 
 
+func spawn_timed_out(now: int) -> bool:
+	# A fresh Metal cache can delay the first frame and the first threaded
+	# scene load independently. Use the full startup budget only on launch.
+	# Recovering a car in an already-running game keeps the shorter limit.
+	spawn_frames += 1
+	var progress = 2 if resident.has(cell_key(spawn_point)) else int(not pending.is_empty())
+	if progress > spawn_progress:
+		spawn_progress = progress
+		if quality_benchmark:
+			print("SPAWN_PROGRESS ", progress, " frame ", spawn_frames, " ms ", now - spawn_started)
+	if not playable_reported:
+		return now - started > 80000
+	return now - spawn_started > 30000
+
+
 func _process(dt):
 	if closing or paused or directory == "":
 		return
@@ -887,7 +906,13 @@ func _process(dt):
 	refresh()
 	people.sync_tiles(resident)
 	camera_update(dt)
-	if not active and Time.get_ticks_msec() - spawn_started > 30000:
+	if not active and spawn_timed_out(Time.get_ticks_msec()):
+		push_error(
+			(
+				"No drivable surface at %s after %d frames, loading stage %d"
+				% [cell_key(spawn_point), spawn_frames, spawn_progress]
+			)
+		)
 		report_stage("failed")
 		shutdown(1)
 		return
