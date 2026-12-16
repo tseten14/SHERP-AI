@@ -14,6 +14,8 @@ function hosted(env) {
   return !url || !loopback(url);
 }
 
+// A loopback iframe on a hosted page would point at the visitor's machine.
+// Only local deployments may fall back to a companion's development port.
 export function companionTarget(app, env = process.env) {
   const managed = hosted(env);
   const candidate = app.url?.trim() || (managed ? app.published : app.local);

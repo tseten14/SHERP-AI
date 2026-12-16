@@ -78,7 +78,8 @@ export function attachPlayer(
     const header = new Uint8Array(4);
     let packet = header;
     let offset = 0;
-    // TCP and HTTP chunks can split even the four-byte length.
+    // Each JPEG follows a four-byte big-endian payload length. A read can
+    // split the length itself or deliver multiple frames, so retain the offset.
     while (!signal.aborted) {
       const { done, value } = await reader.read();
       if (done) return lost();

@@ -4,6 +4,7 @@ import {
   localhostAlias,
   mountedCompanionPath,
 } from "@/lib/companion-apps";
+import { geoVideoReady } from "@/lib/geo-video-readiness.mjs";
 import { GATE_COOKIE } from "@/lib/site-gate.mjs";
 import type { NextRequest } from "next/server";
 
@@ -48,6 +49,8 @@ export async function GET(
   const url = companionUrl(app);
   const mounted = mountedCompanionPath(app);
   const localOrigin = new URL(app.local).origin;
+  // Only the development gateway needs the session cookie for its probe.
+  // Direct loopback probes must keep the host session private.
   const probe = mounted
     ? new URL(mounted, process.env.SHERPAI_DEV_ORIGIN)
     : url?.origin === localOrigin
@@ -58,10 +61,12 @@ export async function GET(
   const ready =
     Boolean(url) &&
     (probe
-      ? await isReady(
-          probe,
-          mounted ? request.cookies.get(GATE_COOKIE)?.value : undefined,
-        )
+      ? app.id === "geo-video"
+        ? await geoVideoReady(probe)
+        : await isReady(
+            probe,
+            mounted ? request.cookies.get(GATE_COOKIE)?.value : undefined,
+          )
       : true);
   const host = request.headers.get("host") ?? new URL(request.url).host;
   const alias =

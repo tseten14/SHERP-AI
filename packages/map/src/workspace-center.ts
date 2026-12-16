@@ -1,4 +1,8 @@
-/** Apply explicit geographic handoffs from an authorized embedding workspace. */
+/**
+ * Receive a center from the embedding SherpAI window. A separately hosted
+ * tool must supply the exact host origin. Call the returned cleanup function
+ * when its map unmounts to avoid dispatching to a stale map instance.
+ */
 export function listenForWorkspaceCenter(
   apply: (lat: number, lon: number) => void,
   allowedOrigin?: string,

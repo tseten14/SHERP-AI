@@ -108,6 +108,8 @@ export function useCitySensor(map: CityMap | null, enabled: boolean) {
     }: {
       data: { run: number; reading: Detection[]; record: boolean; t: number };
     }) => {
+      // A reset clears the log while the worker may still be sampling the
+      // previous drive. Discard its replies before changing counts or the HUD.
       if (data.run !== generation.current) return;
       if (data.record) {
         const start = log.current.length;
@@ -126,6 +128,7 @@ export function useCitySensor(map: CityMap | null, enabled: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       process.postMessage({ type: "index", objects: tileObjects(map, true) });
+      // Newly loaded tiles can change detections even for a stationary car.
       lastPose.current = null;
     };
     const sourcedata = (event: MapSourceDataEvent) => {

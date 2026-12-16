@@ -126,6 +126,8 @@ export function IngestForm({
       setPending(false);
     }
   }
+  // Confirm the exact validation the user reviewed. Retrying with its ID
+  // and fingerprint lets the service recover a result after a lost response.
   async function confirmReview() {
     if (!review || pending || review.status !== "ready") return;
     setPending(true);

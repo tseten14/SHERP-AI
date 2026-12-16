@@ -19,6 +19,8 @@ function canonicalOrigin() {
 }
 
 export const siteOrigin = canonicalOrigin();
+// Page metadata and sitemap generation share this opt-in. A canonical URL
+// alone should never turn on indexing for a preview deployment.
 export const indexable = Boolean(
   siteOrigin &&
   process.env.SITE_INDEXABLE === "true" &&

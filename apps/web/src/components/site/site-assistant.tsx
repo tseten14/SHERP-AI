@@ -25,6 +25,10 @@ const prompts: Record<string, string[]> = {
     "How do I start my first route?",
     "How can I improve frame rate?",
   ],
+  "/gaming-simulation": [
+    "How do I play Free Roam in this tab?",
+    "How do I recover my car or exit the game?",
+  ],
   "/maps/gaming-simulation": [
     "How do I explore on foot?",
     "How do I change location?",
@@ -33,6 +37,10 @@ const prompts: Record<string, string[]> = {
     "How do I walk inside a building?",
     "Which details are estimated?",
   ],
+  "/tools/geo-video": [
+    "How can I try a sample recording?",
+    "What should I check before exporting a video?",
+  ],
   "/tools/geodata-engine": [
     "How do I validate a CSV?",
     "How do I compare map versions?",
@@ -40,6 +48,14 @@ const prompts: Record<string, string[]> = {
   "/tools/mapdiff-ai": [
     "How do I try the model lab?",
     "How do I review proposed changes?",
+  ],
+  "/settings/user-guide": [
+    "How do I find a button in the guide?",
+    "Which simulation should I choose?",
+  ],
+  "/settings/developer-guide": [
+    "Where can I find the user instructions?",
+    "Why are some tools only available locally?",
   ],
   "/settings": [
     "Where can I see when my session ends?",

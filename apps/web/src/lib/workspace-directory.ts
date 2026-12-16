@@ -10,6 +10,8 @@ type WorkspaceGroup = {
 export function workspaceGroups(
   companions: readonly Pick<WorkspaceCompanion, "href" | "label">[],
 ): readonly WorkspaceGroup[] {
+  // next.config.ts sets shortcut visibility at build time. The proxy checks
+  // the host on every request, including direct links to the launcher.
   const localGame = process.env.NEXT_PUBLIC_SHERPAI_LOCAL_GAME === "1";
   const explore = { href: "/map", label: "Explore Map" };
   return [

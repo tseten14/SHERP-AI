@@ -240,3 +240,13 @@
   border-radius: var(--radius-control);
 }
 .settings-guide-body h2:target { color: var(--ui-blue); }
+
+.settings-excerpt {
+  display: block;
+  margin-top: .25rem;
+  color: var(--color-muted);
+  font-size: .82rem;
+  font-weight: 400;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}

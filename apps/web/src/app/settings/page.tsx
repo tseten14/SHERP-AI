@@ -3,6 +3,7 @@ import { StudioIcon } from "@/components/studio-icon";
 import { cookies } from "next/headers";
 import { GATE_COOKIE, parseGateSession } from "@/lib/site-gate.mjs";
 import { pageMetadata } from "@/lib/site";
+import { guides } from "@/lib/site-guides.mjs";
 import "./settings.css";
 
 export const metadata = pageMetadata(
@@ -82,10 +83,7 @@ export default async function SettingsPage() {
             <StudioIcon name="guide" tone="violet" />
             User guide
           </h2>
-          <p className="settings-note">
-            Learn how the site is organized, what each workspace does, and how
-            to interpret what you see on the map.
-          </p>
+          <p className="settings-note">{guides["user-guide"].description}</p>
           <Link className="text-link" href="/settings/user-guide">
             Read the user guide
           </Link>
@@ -98,10 +96,7 @@ export default async function SettingsPage() {
             <StudioIcon name="code" tone="mint" />
             Developer documentation
           </h2>
-          <p className="settings-note">
-            Run the monorepo locally and trace the architecture, data pipelines,
-            API contracts, companion services, and deployment setup.
-          </p>
+          <p className="settings-note">{guides["developer-guide"].description}</p>
           <Link className="text-link" href="/settings/developer-guide">
             Read the developer guide
           </Link>

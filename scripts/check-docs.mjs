@@ -1,6 +1,10 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  guides as siteGuides,
+  headingId,
+} from "../apps/web/src/lib/site-guides.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const source = "apps/web/src";
@@ -80,18 +84,69 @@ const guides = [
   ...readdirSync(join(root, "products"), { withFileTypes: true })
     .filter((item) => item.isDirectory() && !item.name.startsWith("."))
     .map((item) => join("products", item.name, "README.md")),
-  ...readdirSync(join(root, "docs"), { recursive: true })
-    .filter((file) => file.endsWith(".md"))
-    .map((file) => join("docs", file)),
+  ...[
+    "docs",
+    "products/gaming-simulation/docs",
+    "marketing/physical-world",
+  ].flatMap((dir) =>
+    readdirSync(join(root, dir), { recursive: true })
+      .filter((file) => file.endsWith(".md"))
+      .map((file) => join(dir, file)),
+  ),
+  ...readdirSync(join(root, "products/geo-video"))
+    .filter((file) => file.endsWith(".md") && file !== "README.md")
+    .map((file) => join("products/geo-video", file)),
 ];
 
-// Settings renders only application paths and HTTPS links as clickable links.
-const inApp = new Set(
-  ["docs/USER_GUIDE.md", "docs/SYSTEM_DESIGN.md"].map((path) =>
-    join(root, path),
-  ),
-);
+// Settings uses a small Markdown subset. Check the rendered heading IDs before
+// following links so the order of the two documents doesn't matter.
+const inApp = new Set();
+const guideAnchors = new Map();
+const withoutExamples = (text) => text.replace(/^```[^]*?^```/gm, "");
+for (const [slug, { file }] of Object.entries(siteGuides)) {
+  const guide = join("docs", file);
+  inApp.add(guide);
+  if (!guides.includes(guide)) {
+    problems.push("Missing Settings guide " + guide);
+    continue;
+  }
+  const source = read(guide);
+  if ((source.match(/^```/gm)?.length ?? 0) % 2)
+    problems.push(guide + " has an unclosed code block");
+  const text = withoutExamples(source);
+  if (text.match(/^# .+/gm)?.length !== 1 || !/^## .+/m.test(text))
+    problems.push(guide + " needs one title and at least one section");
+  const anchors = new Set();
+  for (const [, title] of text.matchAll(/^#{1,3}[ \t]+(.+)$/gm)) {
+    const id = headingId(title);
+    if (
+      !id ||
+      anchors.has(id) ||
+      id === "guide-contents" ||
+      id === "guide-matches"
+    )
+      problems.push(
+        guide + " has an empty or repeated heading ID for " + title,
+      );
+    anchors.add(id);
+  }
+  guideAnchors.set("/settings/" + slug, anchors);
+  let columns;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.startsWith("|")) {
+      columns = undefined;
+      continue;
+    }
+    const width = line.split("|").length - 2;
+    columns ??= width;
+    if (!line.trimEnd().endsWith("|") || width !== columns || width < 1)
+      problems.push(guide + " has an inconsistent table row " + line);
+  }
+}
+
 function matchesPage(path) {
+  // Next's dynamic [guide] segment has a fixed set of generated pages.
+  if (path.startsWith("/settings/")) return guideAnchors.has(path);
   const segments = path.split("/");
   return [...pages].some((page) => {
     const parts = page.split("/");
@@ -123,16 +178,22 @@ for (const file of guides) {
     problems.push("Missing guide " + file);
     continue;
   }
-  const text = read(file).replace(/^```[^]*?^```/gm, "");
+  const text = withoutExamples(read(file));
   // Allow parenthesized Next.js groups in local Markdown destinations.
   for (const [, target] of text.matchAll(
     /\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,
   )) {
     const [location, fragment] = target.split("#");
     const [path] = location.split("?");
-    if (inApp.has(join(root, file)) && !target.startsWith("https://")) {
+    if (inApp.has(file) && !target.startsWith("https://")) {
       if (!matchesPage(path))
         problems.push(file + " has an invalid app link " + target);
+      else if (
+        fragment &&
+        guideAnchors.has(path) &&
+        !guideAnchors.get(path).has(fragment)
+      )
+        problems.push(file + " links to a missing guide section " + target);
       continue;
     }
     if (/^(?:[a-z]+:|\/)/i.test(path)) continue;

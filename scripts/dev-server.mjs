@@ -26,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import next from "next";
 import { companionMount } from "../apps/web/src/lib/companion-mount.mjs";
+import { geoVideoReady } from "../apps/web/src/lib/geo-video-readiness.mjs";
 import {
   GATE_COOKIE,
   gateTokenValid,
@@ -60,7 +61,8 @@ if (
   );
 }
 
-// Offline game sessions can omit the mapping databases and companion workers.
+// Standalone Next.js forwards local launch requests to this loopback service.
+// Return before loading the site environment, databases and companion workers.
 if (flags["game-only"]) {
   const local = createServer((req, res) => {
     if (!["localhost", "127.0.0.1"].some((name) => req.headers.host === name + ":" + port)) {
@@ -99,6 +101,8 @@ const origins = ["127.0.0.1", "localhost"].map(
 const origin = `http://${host}:${port}`;
 process.env.SHERPAI_DEV_ORIGIN = origin;
 process.env.NODE_ENV = "development";
+// Take the shared worker environment before reading the site's .env files.
+// Add model credentials back only for the worker that downloads the weights.
 const workerEnv = companionEnvironment(process.env);
 const modelCredentialKeys = ["HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HUGGINGFACE_HUB_TOKEN"];
 for (const key of modelCredentialKeys) delete workerEnv[key];
@@ -182,6 +186,8 @@ function canConnect(options) {
   });
 }
 
+// Auto-start only the cluster belonging to this checkout. A configured
+// external database has its own lifecycle, even when it runs on localhost.
 async function prepareMapDatabase(connection = process.env.MAP_DATABASE_URL) {
   const configured = URL.parse(connection || "");
   const socket = join(root, ".local-db", "socket");
@@ -420,6 +426,8 @@ async function handleRequest(req, res) {
     return sendError(res, 400, "Use a relative request path.");
   }
   const { pathname, search } = new URL(req.url, origin);
+  // Check the original spelling before dispatch. URL normalization can move
+  // a path across a mount boundary by resolving a dot segment.
   if (pathname !== req.url.split("?")[0]) {
     return sendError(res, 400, "Invalid request path.");
   }
@@ -551,6 +559,8 @@ async function shutdown(code) {
   stopGame();
   server.close();
   server.closeAllConnections();
+  // Each detached worker owns a process group. Signal its descendants too,
+  // while leaving independently started services out of this shutdown.
   for (const child of children) {
     if (!child.pid) continue;
     try {
@@ -586,6 +596,18 @@ process.once("SIGTERM", () => void shutdown(0));
 try {
   server.listen(port, host);
   await once(server, "listening");
+  // Next can exit while acquiring its checkout lock. Prepare it before
+  // spawning detached workers that would outlive that exit.
+  await nextApp.prepare();
+  // An existing player owns its recordings and lifecycle. Start our own
+  // worker only when the port is free, while Next and the other tools load.
+  if (!(await canConnect({ host: "127.0.0.1", port: 8186 }))) {
+    worker("Geo-Video", "geo-video", "bash", ["dev.sh"]);
+  } else if (await geoVideoReady("http://127.0.0.1:8186")) {
+    console.log("[Geo-Video] Using the existing player on port 8186.");
+  } else {
+    console.error("[Geo-Video] Port 8186 is in use and the Geo-Video capabilities endpoint did not respond.");
+  }
   worker("SAM 3", "a2-footprints", "bash", ["scripts/dev/dev-model.sh"], {
     ...sam3Env,
     SAM3_SOCKET: sockets.sam,
@@ -597,7 +619,6 @@ try {
   } catch (error) {
     console.warn(`[Mapping] ${error.message}`);
   }
-  await nextApp.prepare();
   webReady = true;
 
   worker(
@@ -620,23 +641,6 @@ try {
     ["-m", "uvicorn", "main:app", "--uds", sockets.satellite],
     { SAM3_SHARED_SOCKET: sockets.sam },
   );
-  // Keep recordings on their own loopback origin. Reuse a standalone player
-  // without taking ownership of its recordings when this stack shuts down.
-  if (
-    existsSync(join(products, "geo-video/.venv/bin/python")) &&
-    !(await canConnect({ host: "127.0.0.1", port: 8186 }))
-  ) {
-    worker("Geo-Video", "geo-video", ".venv/bin/python", [
-      "-m",
-      "uvicorn",
-      "api:app",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      "8186",
-      "--no-access-log",
-    ]);
-  }
   worker("ThermalPredict", "thermalpredict-ai/backend", "../.venv/bin/python", [
     "-m",
     "uvicorn",
@@ -668,7 +672,7 @@ try {
 
   console.log(`\nSherpAI running at ${origin}`);
   console.log(
-    "Starting analysis tools: A2, CV Scan, ThermalPredict, Traffic GeoAI, NDC, Autonomy Roadmate.\n",
+    "Analysis tools: A2, CV Scan, Geo-Video, ThermalPredict, Traffic GeoAI, NDC, Autonomy Roadmate.\n",
   );
   // Traffic Insights has a nested base and must be matched before contact pages.
   await frontend("traffic-geoai/frontend/traffic", traffic + "traffic/");

@@ -29,7 +29,7 @@ export async function gateTokenValid(token) {
   return Boolean(await parseGateSession(token));
 }
 
-/** @returns {{ username: string, expiresAt: number } | null} */
+/** @returns {Promise<{ username: string, expiresAt: number } | null>} */
 export async function parseGateSession(token) {
   try {
     return await readGateSession(token);

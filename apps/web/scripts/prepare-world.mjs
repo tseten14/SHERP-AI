@@ -1,4 +1,5 @@
-// Keep the standalone street engine on the same locked versions as the app.
+// World Simulation runs in a browser frame and imports modules outside Next.
+// Keep its dependencies on the same locked versions as the host application.
 // Copy only its browser entry points, transitive ES modules and licenses.
 import ts from "typescript";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";

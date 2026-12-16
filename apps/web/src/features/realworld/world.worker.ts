@@ -95,6 +95,9 @@ scope.onmessage = async ({
         return;
       } catch (error) {
         signal.throwIfAborted();
+        // A missing local window must surface to the driver. Explicit detail
+        // preparation can rebuild a pack, and an online cache miss can continue
+        // through the ordinary inventory path.
         if (prepared === "local") throw error;
         detailBake = prepared === "detail";
       }

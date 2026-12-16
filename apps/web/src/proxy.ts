@@ -3,6 +3,8 @@ import { GATE_COOKIE, gateTokenValid } from "@/lib/site-gate.mjs";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // Check the local launcher before sign-in. World Simulation embeds
+  // /gaming-simulation/index.html, so gating the whole prefix would hide it too.
   if (
     (pathname === "/gaming-simulation" ||
       pathname.startsWith("/gaming-preview/") ||
@@ -21,6 +23,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/api/login" ||
     pathname === "/api/signup" ||
     pathname === "/api/logout" ||
+    // Signed-out playback needs the film, its poster and its captions.
     pathname === "/film/physical-world.mp4" ||
     pathname === "/film/physical-world.webp" ||
     pathname === "/film/physical-world.vtt" ||

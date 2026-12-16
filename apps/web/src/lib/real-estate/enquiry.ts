@@ -64,11 +64,15 @@ export function submitEnquiry(
   address: string,
   data: NonNullable<ReturnType<typeof parseEnquiry>>,
 ) {
+  // The HMAC identifies repeat submissions without storing the account name.
+  // The enquiry still contains the contact details the user supplied.
   const subject = createHmac("sha256", process.env.SHERPAI_GATE_SECRET!)
     .update("real-estate-enquiry\0" + account)
     .digest("hex");
   const db = database(),
     now = Date.now();
+  // Acquire the write lock before counting so concurrent submissions cannot
+  // both claim the last available slot in the hourly quota.
   db.exec("BEGIN IMMEDIATE");
   try {
     const usage = db

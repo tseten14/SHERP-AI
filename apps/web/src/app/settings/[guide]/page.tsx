@@ -1,26 +1,13 @@
 import { GuideContents } from "../guide-contents";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { docSections, renderDoc } from "@/lib/render-doc";
+import { renderDoc } from "@/lib/render-doc";
 import { readRepoDoc } from "@/lib/read-repo-doc";
 import { pageMetadata } from "@/lib/site";
+import { guides } from "@/lib/site-guides.mjs";
 import "../settings.css";
 
-const guides = {
-  "user-guide": {
-    file: "USER_GUIDE.md",
-    title: "User guide",
-    description:
-      "Find your way around SherpAI and understand its maps, simulations, and analysis tools.",
-  },
-  "developer-guide": {
-    file: "SYSTEM_DESIGN.md",
-    title: "Developer guide",
-    description:
-      "Local setup, system design, data sources, and deployment for the SherpAI monorepo.",
-  },
-};
-
+// Only registered slugs become pages. A request path never becomes a filename.
 export const dynamicParams = false;
 export function generateStaticParams() {
   return Object.keys(guides).map((guide) => ({ guide }));
@@ -44,32 +31,28 @@ export async function generateMetadata({ params }: Props) {
 export default async function GuidePage({ params }: Props) {
   const { guide } = await params;
   const { file } = guideFor(guide);
-  const markdown = readRepoDoc(file);
+  const { blocks, sections } = renderDoc(readRepoDoc(file));
   return (
     <section className="page wrap settings-page">
       <nav className="settings-guide-nav" aria-label="Documentation">
         <Link className="text-link" href="/settings">
           Settings
         </Link>
-        <Link
-          className="text-link"
-          href="/settings/user-guide"
-          aria-current={guide === "user-guide" ? "page" : undefined}
-        >
-          User guide
-        </Link>
-        <Link
-          className="text-link"
-          href="/settings/developer-guide"
-          aria-current={guide === "developer-guide" ? "page" : undefined}
-        >
-          Developer guide
-        </Link>
+        {Object.entries(guides).map(([slug, { title }]) => (
+          <Link
+            key={slug}
+            className="text-link"
+            href={`/settings/${slug}`}
+            aria-current={guide === slug ? "page" : undefined}
+          >
+            {title}
+          </Link>
+        ))}
       </nav>
       <div className="settings-guide-layout">
-        <GuideContents key={guide} sections={docSections(markdown)} />
+        <GuideContents key={guide} sections={sections} />
         <article className="settings-prose settings-guide-body">
-          {renderDoc(markdown)}
+          {blocks}
         </article>
       </div>
     </section>

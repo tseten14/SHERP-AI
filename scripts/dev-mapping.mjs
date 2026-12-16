@@ -43,6 +43,8 @@ async function prepareGeoDataSchema(root, worker, prepareMapDatabase) {
   const ownerUrl = readFileSync(envFile, "utf8")
     .match(/^MAP_PIPELINE_DATABASE_URL=(.+)$/m)?.[1]
     ?.trim();
+  // Schema initialization uses the local owner socket. Only the restricted
+  // runtime role returned at the end of this function reaches the API worker.
   const owner = URL.parse(ownerUrl ?? "");
   if (
     owner?.username !== "sherp_map_owner" ||
@@ -100,6 +102,8 @@ export async function startMappingServices({
     SHERPAI_MAPDIFF_URL: map,
     SHERPAI_MAPPING_TOKEN: token,
   } = process.env;
+  // An existing service must already know the token. A fresh token can be
+  // shared automatically only when this launcher starts both services.
   if ((geo || map) && !token)
     throw Error(
       "Set SHERPAI_MAPPING_TOKEN when using a configured mapping service.",

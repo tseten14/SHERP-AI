@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
         : "1",
   },
   outputFileTracingIncludes: {
+    // Keep this aligned with site-guides.mjs. Only chat needs Markdown after
+    // the build. Both Settings articles have already been rendered by then.
     "/api/chat": ["../../docs/USER_GUIDE.md"],
     "/api/map/city/**/*": ["./map-data/ann-arbor.mbtiles"],
     "/api/map/city": ["./map-data/ann-arbor.mbtiles"],

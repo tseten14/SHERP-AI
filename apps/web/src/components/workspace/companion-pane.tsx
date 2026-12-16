@@ -98,6 +98,8 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
     };
   }, [app.id, ready, status?.href]);
 
+  // Offer coordinate transfer only to tools that handle this message.
+  // Send on user action and restrict delivery to the resolved iframe origin.
   const supportsCenter = [
     "a2-footprints",
     "cv-scan-satellite",
@@ -138,13 +140,15 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
               <h2 role="alert">Workspace unavailable</h2>
               <p>
                 {status.localWorkspace && status.href
-                  ? status.mounted
-                    ? "The local service may still be starting."
-                    : "Start the local service and retry."
+                  ? app.id === "geo-video"
+                    ? "Geo-Video may still be setting up. Check the SherpAI terminal for startup details."
+                    : status.mounted
+                      ? "The local service may still be starting."
+                      : "Start the local service and retry."
                   : "Check the service address and connection, then retry."}
               </p>
               {status.localWorkspace && !status.mounted && (
-                <code>{app.id === "geo-video" ? "npm run dev:geo-video" : "npm run dev"}</code>
+                <code>npm run dev</code>
               )}
               <button
                 className="button"
@@ -155,7 +159,15 @@ export function CompanionPane({ app }: { app: WorkspaceCompanion }) {
               >
                 Try again
               </button>
-              <Link prefetch={false} className="text-link" href="/settings/user-guide">Open user guide</Link>
+              <Link
+                prefetch={false}
+                className="text-link"
+                href={app.id === "geo-video"
+                  ? "/settings/user-guide#geo-video-recordings-and-exports"
+                  : "/settings/user-guide"}
+              >
+                Open user guide
+              </Link>
             </>
           ) : (
             <p className="workspace-loading-state" role="status">

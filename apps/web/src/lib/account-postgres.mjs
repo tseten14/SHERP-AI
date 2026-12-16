@@ -11,7 +11,9 @@ export function postgresAccounts(url) {
   });
   function adapter(connection) {
     function query(statement, parameters) {
-      // Only statements defined in accounts.mjs reach this adapter.
+      // Translate the fixed SQLite statements in accounts.mjs for Postgres.
+      // These substitutions also match inside SQL literals. Keep all variable
+      // values in bound parameters and reserve question marks for placeholders.
       let index = 0;
       const qualified = statement
         .replace(

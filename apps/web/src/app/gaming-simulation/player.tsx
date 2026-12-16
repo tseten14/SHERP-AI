@@ -72,7 +72,8 @@ export function Player({
     if (!driving || !client || !label) return;
     let start = performance.now();
     let frames = client.frames;
-    // Sample independently of frame arrival so a stalled stream reads zero.
+    // This counter measures frames painted in the browser. Godot renders
+    // and steps physics separately. A wall-clock sample lets a stall read zero.
     const timer = window.setInterval(() => {
       const end = performance.now();
       const fps = (1000 * (client.frames - frames)) / (end - start);

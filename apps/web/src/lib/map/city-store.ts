@@ -6,6 +6,9 @@ import postgres from "postgres";
 import { gunzipSync } from "node:zlib";
 import type { Feature } from "geojson";
 
+// City tiles, search and the catalog use PostGIS when configured. Otherwise
+// they share a read-only MBTiles handle. The driving inventory has its own
+// fallback on query failure in realworld-store.ts.
 const databaseUrl = process.env.MAP_DATABASE_URL;
 export const database = databaseUrl
   ? postgres(databaseUrl, { max: 3, connect_timeout: 5 })

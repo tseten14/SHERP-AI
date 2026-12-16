@@ -19,6 +19,8 @@ async function verify(data: ArrayBuffer, manifest: Manifest) {
   return new OfflineNetwork(rows, restrictions.ways);
 }
 
+// Offline routing still asks the SherpAI server for the current manifest.
+// A matching cache entry saves the larger street download on repeat drives.
 async function loadNetwork(signal: AbortSignal) {
   const response = await fetch(endpoint, { signal });
   if (!response.ok)

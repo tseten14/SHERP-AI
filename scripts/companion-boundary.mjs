@@ -52,6 +52,8 @@ export function stripHostCookie(req) {
   else delete req.headersDistinct.cookie;
 }
 
+// A mounted service may set cookies for its own paths. Drop attempts to
+// replace the site session, and scope explicit root paths to this tool's API.
 export function mountedCookies(cookies, mount) {
   return cookies
     .filter((cookie) => !isGateCookie(cookie))

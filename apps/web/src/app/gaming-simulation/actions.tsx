@@ -64,7 +64,8 @@ const keys = {
     ["Weather", "F"],
     ["Recover vehicle", "R"],
     ["Fullscreen", "F11"],
-    ["Pause or exit to SherpAI", "Esc"],
+    ["Credits", "F1"],
+    ["Pause or resume", "Esc"],
   ],
   city: [
     ["Fly", "W A S D"],
@@ -72,6 +73,7 @@ const keys = {
     ["Descend or ascend", "Q / E"],
     ["Fly faster", "Shift"],
     ["Next street", "Tab"],
+    ["Credits", "C"],
     ["Return to SherpAI", "Esc"],
   ],
   track: [
@@ -132,8 +134,10 @@ function Controls({ mode }: { mode: World }) {
           </dl>
           {mode === "roam" && (
             <p>
-              On a controller, steer with the left stick and use the triggers
-              for the pedals. Press Start to pause.
+              To leave, pause and choose Exit to SherpAI, or use Exit game in
+              the browser toolbar. On a controller, steer with the left stick
+              and use the triggers for the pedals. Press Y to change camera,
+              Back to recover and Start to pause.
             </p>
           )}
         </div>

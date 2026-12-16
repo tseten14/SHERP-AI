@@ -10,19 +10,11 @@ See the [workbench guide and release measurements](WORKBENCH.md) for screenshots
 
 ## Run locally
 
-Use Python 3.11 on macOS or Linux, uv and the repository's Node installation. From the repository root run the following once. The installer fetches about 4.04 MB of model files and checks their SHA-256 digests. Nothing downloads at inference time.
+Run `npm run dev` from the repository root. The integrated launcher starts Geo-Video on port 8186. On the first run it uses uv to prepare a Python 3.11 environment and fetches about 4.04 MB of verified model weights. Install uv or make it available on your PATH if the launcher reports it missing. Later starts reuse the local files. Nothing downloads at inference time.
 
-```sh
-cd products/geo-video
-uv venv --python 3.11
-uv pip install -r requirements-dev.txt
-.venv/bin/python weights.py
-cd ../..
-```
+Open [Geo-Video](http://localhost:3000/tools/geo-video) under **Workspaces → Analysis**, directly below **CV Scan Satellite**. If you open it while setup is running, wait for the Geo-Video startup message in the terminal and select **Try again**. If an unrelated service occupies port 8186, the terminal reports the conflict. The player follows the website theme.
 
-After setup, run `npm run dev` from the repository root. SherpAI starts the local player if port 8186 is free. Open [Geo-Video](http://localhost:3000/tools/geo-video) under **Workspaces → Analysis**, directly below **CV Scan Satellite**. The player follows the website theme.
-
-For the standalone [local player](http://127.0.0.1:8186/), run `npm run dev:geo-video`. A separately started player stays running when the main stack closes. To pair it with just the web workspace, configure local test accounts per the [web guide](../../apps/web/README.md) and run these commands in a second terminal.
+For the standalone [local player](http://127.0.0.1:8186/), run `npm run dev:geo-video`. It uses the same setup and stays running when the main stack closes. To pair it with just the web workspace, configure local test accounts per the [web guide](../../apps/web/README.md) and run these commands in a second terminal.
 
 ```sh
 npm ci

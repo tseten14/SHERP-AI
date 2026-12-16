@@ -60,6 +60,8 @@ function uvicorn(start, directory, python, port) {
   ]);
 }
 
+// Standalone ports must match the local targets in companion-apps.ts.
+// Geo-Video has a separate launcher so this default set can run without it.
 const tools = {
   a2: (start) =>
     start("a2-footprints", "npm", ["run", "dev", "--", "--port", "8181"], {

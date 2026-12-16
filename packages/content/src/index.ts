@@ -18,6 +18,9 @@ type Project<Slug extends string = string> = {
   featured?: boolean;
 };
 
+// Slugs also key the case studies in apps/web. Keep existing links working
+// with a redirect when renaming a published project. Featured selects the
+// homepage subset only after the publication filter below.
 export const projects = [
   {
     slug: "molokai-footprints",

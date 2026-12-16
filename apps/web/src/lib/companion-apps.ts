@@ -74,8 +74,8 @@ export type WorkspaceCompanion = Pick<Companion, "id" | "label" | "href"> & {
   geolocation: boolean;
 };
 
-// Analysis companions need the laptop dev stack (SAM 3, PostGIS, local iframes).
-// Enable them by default only in local development.
+// This flag controls which tools appear in the workspace. Each iframe needs a
+// target that companionTarget allows for the current deployment.
 export const analysisToolsEnabled =
   process.env.SHERPAI_ENABLE_ANALYSIS === "1" ||
   process.env.NEXT_PUBLIC_ANALYSIS_TOOLS === "1" ||

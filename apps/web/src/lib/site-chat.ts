@@ -60,6 +60,8 @@ export function readReply(
   try {
     const { answer, destination } = JSON.parse(text);
     if (!validText(answer, 3000)) return null;
+    // Keep the plain answer for "none" or an unknown destination. Only the
+    // server's page directory can supply a clickable path and its label.
     const label = pages.get(destination);
     return {
       answer: answer.trim(),

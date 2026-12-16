@@ -22,6 +22,8 @@ if (
   packedInfo &&
   (!extractedInfo || packedInfo.mtimeMs > extractedInfo.mtimeMs)
 ) {
+  // A running map reader must see a complete SQLite file. Expand alongside
+  // the destination so rename can publish the finished snapshot atomically.
   const temporary = new URL(
     `../map-data/ann-arbor-${process.pid}.tmp`,
     import.meta.url,

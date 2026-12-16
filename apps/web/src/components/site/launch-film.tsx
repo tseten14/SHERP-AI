@@ -50,6 +50,8 @@ export function LaunchFilm() {
         onClose={() => {
           const player = video.current;
           if (!player) return;
+          // Closing the dialog leaves the video mounted. Reset the media
+          // element to stop buffering and release the current download.
           player.pause();
           player.removeAttribute("src");
           player.load();

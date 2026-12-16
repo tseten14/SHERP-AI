@@ -86,6 +86,8 @@ async function passwordMatchesHash(password, stored) {
   }
 }
 
+// Concurrent requests share one initialization per process. Clear a rejected
+// promise so the next request can retry after a transient database outage.
 async function openAccounts() {
   if (!ready) {
     ready = prepare().catch((error) => {
@@ -243,7 +245,8 @@ export async function verifyAccount(username, password) {
   return matches && row ? row.username : null;
 }
 
-// Only the browser holds the bearer token. SQLite stores a keyed digest.
+// SQLite and Postgres store only the token's HMAC. Rotating SHERPAI_GATE_SECRET
+// invalidates existing cookies because their fingerprints no longer match.
 function sessionFingerprint(token) {
   const secret = process.env.SHERPAI_GATE_SECRET;
   return secret && typeof token === "string" && SESSION_TOKEN.test(token)

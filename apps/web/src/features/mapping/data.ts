@@ -132,6 +132,8 @@ export function safeLink(value: string | null | undefined) {
   }
 }
 
+// Pin the overlay to the reviewed map version even if a newer one is published.
+// Coverage supplies an optional starting point in longitude, latitude order.
 export function simulationLink(
   mapId: string,
   versionId: string,
@@ -204,6 +206,8 @@ export function useMappingResource<T>(url: string | null, refresh = 0) {
     );
     return () => controller.abort();
   }, [url, refresh]);
+  // Keep the current data visible during a refresh of the same URL. Switching
+  // URLs must hide the previous result immediately, before the effect runs.
   const current = url && state?.url === url ? state : undefined;
   return {
     data: current?.data,

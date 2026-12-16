@@ -76,6 +76,8 @@ function geometry(value: unknown, mercator: boolean): Geometry | undefined {
   if (coordinates) return { type, coordinates } as Geometry;
 }
 
+// The browser plots up to 2,000 input rows and skips unsupported geometry.
+// Use the service validation report for counts and publication decisions.
 export function sourceFeatures(source?: SourcePreview): FeatureCollection {
   const collection: FeatureCollection = {
     type: "FeatureCollection",

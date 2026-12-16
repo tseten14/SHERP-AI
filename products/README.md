@@ -4,9 +4,9 @@
 
 ## Companion apps
 
-SherpAI embeds independently built apps at `/tools/<id>`. Each folder name below is the tool ID. The [companion registry](../apps/web/src/lib/companion-apps.ts) defines local paths, hosted overrides and visibility. The [shared development server](../scripts/dev-server.mjs) mounts each app under `/local-tools/<id>/` and forwards API requests.
+The [companion registry](../apps/web/src/lib/companion-apps.ts) lists seven Analysis tools at `/tools/<id>`. Use the product folder name as the ID. The [shared development server](../scripts/dev-server.mjs) mounts six tools under `/local-tools/<id>/` and forwards their API requests. [Target selection](../apps/web/src/lib/companion-mount.mjs) prevents a hosted page from falling back to a service on the visitor’s computer. A menu entry alone does not mean a service is ready.
 
-[Geo-Video](geo-video/README.md) uses a separate loopback service for private recordings. After setup, run `npm run dev:geo-video` alongside the workspace and open **Analysis → Geo-Video**. The standalone player listens on [8186](http://127.0.0.1:8186/). It is independent of the six services below.
+[Geo-Video](geo-video/README.md) processes private recordings at [127.0.0.1:8186](http://127.0.0.1:8186/). `npm run dev` prepares its Python environment and verified weights on first launch and starts the player. The initial setup needs uv and an internet connection. Open **Analysis → Geo-Video**. For website-only development, run `npm run dev:geo-video` in a second terminal. A separately started player continues running when the main server exits.
 
 ## Choose a launcher
 
@@ -30,6 +30,7 @@ Install the dependencies and any required model files described in the product g
 | --- | --- | --- |
 | Scan and review footprints | [Area routing](a2-footprints/frontend/src/AreaApp.tsx), [map](a2-footprints/frontend/src/App.tsx) | [Review API and model worker](a2-footprints/backend/README.md) |
 | Image detections and transit entrances | [CV Scan routes](cv-scan-satellite/frontend/src/App.tsx) | [Detection and entrance API](cv-scan-satellite/backend/main.py) |
+| Road recordings and exports | [Geo-Video player](geo-video/ui/) | [Local API](geo-video/api.py), [workbench](geo-video/WORKBENCH.md) and [model release](geo-video/ROAD_MODEL.md) |
 | RGB to thermal prediction | [Demo](thermalpredict-ai/frontend/src/pages/Demo.tsx) | [Inference](thermalpredict-ai/backend/inference.py) |
 | Street inventory and route comparison | [Inspector and map](traffic-geoai/frontend/traffic/src/pages/Index.tsx) | [Local city data](traffic-geoai/frontend/traffic/src/lib/api/city.ts), [public network](traffic-geoai/backend/routes/traffic-api.js) |
 | Emissions atlas | [Explorer](ndc-data-explorer/frontend/src/pages/MapExplorer.tsx) | [Source rendering](ndc-data-explorer/frontend/src/components/map/beacons.ts), [API](ndc-data-explorer/backend/server.js) |
@@ -37,4 +38,8 @@ Install the dependencies and any required model files described in the product g
 
 [GeoData Engine](../docs/GEODATA_ENGINE.md) and [MapDiff AI](../docs/MAPDIFF_AI.md) also live here. Their workspaces render directly in SherpAI. See the [Mapping deployment guide](../docs/DEPLOYMENT_GUIDE.md) for their shared gateway.
 
-Keep credentials, local databases, model checkpoints and licensed datasets out of Git.
+## Local Mac game
+
+[Gaming Simulation](gaming-simulation/README.md) has a [dedicated site launcher](../apps/web/src/app/gaming-simulation/) at `/gaming-simulation` under Geography. Free Roam uses the installed native game whether you choose **Play here** or **Launch Game**. The separate [World Simulation browser runtime](../apps/web/public/gaming-simulation/) uses its own data and controls.
+
+Keep credentials, local databases, model checkpoints, private recordings and licensed datasets out of Git.

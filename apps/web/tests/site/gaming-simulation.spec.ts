@@ -239,7 +239,15 @@ test.describe("mobile preview", () => {
     ]) {
       await world.selectOption(mode);
       await controls.click();
-      await expect(page.getByRole("dialog").getByText(key)).toBeVisible();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByText(key)).toBeVisible();
+      if (mode === "roam") {
+        await expect(dialog.getByText("Pause or resume")).toBeVisible();
+        await expect(dialog.getByText("F1", { exact: true })).toBeVisible();
+        await expect(dialog).toContainText("Exit to SherpAI");
+      }
+      if (mode === "city")
+        await expect(dialog.getByText("Credits")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(controls).toBeFocused();
     }

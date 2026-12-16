@@ -282,6 +282,8 @@ export async function imports() {
   }
 }
 
+// "connected" describes the whole transaction feed. An area with no matching
+// sales can still have a connected feed. Leave unsampled months out of medians.
 export async function historyFor(ids: Set<string>): Promise<MarketHistory> {
   const { transactions } = await imports();
   const prices = new Map<string, number[]>();

@@ -75,8 +75,11 @@ export function WorkspaceShell({
   const current =
     mappingTool ?? companions.find((item) => item.href === activePath);
   const simulator = "/maps/realworld-simulation";
+  // World Simulation uses this legacy path. The local game opens at /gaming-simulation.
   const gaming = "/maps/gaming-simulation";
-  // Keep visited map and companion panes mounted. Mapping tools render through route children.
+  // Stable path keys preserve maps and iframes across workspace switches.
+  // Hidden panes stay mounted, so each must pause its own background work.
+  // Mapping tools use route children and skip this cache.
   const [visited, setVisited] = useState<string[]>(
     mappingTool ? [] : [activePath],
   );

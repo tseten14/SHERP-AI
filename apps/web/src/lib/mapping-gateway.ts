@@ -39,7 +39,8 @@ function supported(product: Product, method: string, segments: string[]) {
       /^maps\/[^/]+\/(snapshot|versions|compare|history)$/.test(path)
     );
   }
-  // Keep staging private to the services. Browsers only submit review decisions.
+  // Browsers can validate, export, ingest, roll back and review. Only the
+  // services may stage a proposal for review.
   return (
     method === "POST" &&
     (path === "validations" ||
@@ -126,6 +127,8 @@ export async function forwardMappingRequest(
       : undefined;
     if (body === null)
       return failure(413, "Mapping request exceeds the supported size.");
+    // Derive the actor from the verified session. Forwarding the caller's
+    // headers here would let the browser choose its own audit identity.
     const upstream = await fetch(url, {
       method: request.method,
       headers: {

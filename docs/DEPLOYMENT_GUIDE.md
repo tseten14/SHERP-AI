@@ -1,6 +1,13 @@
-# Run Data Ingestion Pipeline and MapDiff AI with SherpAI
+# Deploy SherpAI and connect the Mapping services
 
-Use the SherpAI Next.js workspace and PostgreSQL database. GeoData runs its ingest transforms in PySpark and requires JDK 17 or 21. Both Python services use local loopback for this setup. Open Workspaces at `http://127.0.0.1:3000` and look under **Mapping** for **Data Ingestion Pipeline** and **MapDiff AI**.
+Choose the setup that matches the work.
+
+| Goal | Start here |
+| --- | --- |
+| Run Next.js with the bundled city archive | [First run](DEVELOPER_GUIDE.md#first-run). The browser model lab, Settings and account pages work independently of the Mapping services. |
+| Develop locally with GeoData and MapDiff | [Integrated launcher](#use-the-integrated-local-launcher). GeoData needs PostGIS, PySpark and JDK 17 or 21. |
+| Connect existing private services | [Separate setup](#1-prepare-the-database-and-geodata). Keep the Python services private and expose the authenticated web gateway. |
+| Deploy the website | [Environment](#2-set-the-application-environment) and [managed verification](#managed-deployment-verification). Include the Mapping checks when enabling ingestion and prediction. |
 
 ## Use the integrated local launcher
 
@@ -15,7 +22,9 @@ products/geodata-engine/.venv/bin/python -m pip install \
 npm run dev
 ```
 
-The integrated launcher initializes the GeoData schema in the local map database, starts both Python services on loopback, and routes them through the same SherpAI address. The launcher uses the combined environment above, or the absolute interpreter path set in `SHERPAI_MAPPING_PYTHON`. It locates Homebrew JDK 17 on macOS, with `JAVA_HOME` available for other installations. Real Estate is available in the same menu and can read city records directly. See the [Real Estate guide](real-estate/README_REAL_ESTATE.md) for its optional data and enquiry settings.
+With the service URLs unset, the [Mapping launcher](../scripts/dev-mapping.mjs) prepares the GeoData schema in the local map database, starts both Python services on loopback and connects the web gateway. The launcher uses the combined environment above or the absolute interpreter path in `SHERPAI_MAPPING_PYTHON`. It locates Homebrew JDK 17 on macOS and accepts `JAVA_HOME` for other installations. Open the printed SherpAI address and choose **Workspaces → Mapping → Data Ingestion Pipeline** or **MapDiff AI**.
+
+If a service URL is already configured, the launcher expects `SHERPAI_MAPPING_TOKEN` and leaves that service under your control. With both URLs set, start both services separately. [Real Estate](real-estate/README_REAL_ESTATE.md) reads city records directly and has its own feed and enquiry settings.
 
 The steps below cover separate service configuration for another database or deployment.
 
@@ -25,7 +34,7 @@ From the repository root, install Node dependencies and follow [GeoData setup](G
 
 ## 2. Set the application environment
 
-Configure `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD` and `SHERPAI_GATE_SECRET` in an ignored `apps/web/.env.local` or the web server environment. Add these server-side values and use the same mapping token in GeoData and MapDiff.
+Configure `SHERPAI_GATE_USER`, `SHERPAI_GATE_PASSWORD` and `SHERPAI_GATE_SECRET` in an ignored `apps/web/.env.local` or the web server environment. For separately managed Mapping services, add the server-side values below. Replace the example addresses with the private URLs reachable from Next.js. Supply the same mapping token to both Python processes through their own environments.
 
 ```dotenv
 SHERPAI_GEODATA_URL=http://127.0.0.1:8767
@@ -37,11 +46,21 @@ SHERPAI_MAPPING_TOKEN=<same_random_token_in_all_three_processes>
 
 Set `SHERPAI_SIGNUP_MODE=closed` for restricted workspaces before loading private datasets. Existing accounts can still sign in. Create accounts before granting them mapping operator access. Registration cannot claim an identity already reserved for an operator. Set `SHERPAI_PUBLIC_ORIGIN` to the managed HTTPS origin for sign-in and request-origin validation. Configure the reverse proxy to overwrite forwarded scheme headers and enforce the expected host.
 
-Account sessions and request limits share one store. For a single host, set `SHERPAI_ACCOUNTS_DB` to a private, durable SQLite file. On Vercel, set `SHERPAI_ACCOUNTS_DATABASE_URL` to a pooled Postgres connection with a dedicated role. Create the private `sherpai_auth` schema and grant the role USAGE and CREATE there. The app creates its tables at startup. Keep the schema outside the provider's public API and set `SHERPAI_ACCOUNTS_TLS_CA` to the provider's CA if needed for certificate verification. Keep the connection and `SHERPAI_GATE_SECRET` server-side and redeploy after changing production variables. A new account store starts empty.
+### Account storage
+
+Accounts, session fingerprints and request limits share one store. On a single host, use a private, durable SQLite file in `SHERPAI_ACCOUNTS_DB`. A nonempty `SHERPAI_ACCOUNTS_DATABASE_URL` selects PostgreSQL even when a file is configured. Vercel requires the URL. Changing the store does not copy accounts or active sessions.
+
+For managed PostgreSQL, use a pooled connection with a dedicated role. Create the private `sherpai_auth` schema and grant that role USAGE and CREATE there. Keep this schema outside the provider's public API. The [adapter](../apps/web/src/lib/account-postgres.mjs) creates tables on first initialization. If the provider requires a custom CA, supply its certificate contents in `SHERPAI_ACCOUNTS_TLS_CA`. Keep credentials, the connection URL and `SHERPAI_GATE_SECRET` server-side. Redeploy after changing production variables and verify sign-in and sign-out against the intended store.
+
+### Optional services and build settings
 
 For **Ask SherpAI**, set `OPENAI_API_KEY` as a server secret in the web environment and restart or redeploy. Keep it out of public variables. The signed-in chat route uses GPT-5.4 mini through the OpenAI Responses API with response storage disabled. The account store enforces eight requests per account and 40 across the installation per minute. Requests can incur API charges. Without a key, the site still runs and chat points to the user guide.
 
-Set companion URLs before building the website so its frame policy includes the correct origins. On Vercel or with a non-loopback `SHERPAI_PUBLIC_ORIGIN`, companions require HTTPS and cannot fall back to a local server. The emissions explorer has a published default. Other unconfigured tools show an unavailable message. Leave `SHERPAI_DEV_ORIGIN` to the integrated local launcher.
+For **Analysis**, enable `SHERPAI_ENABLE_ANALYSIS=1` or `NEXT_PUBLIC_ANALYSIS_TOOLS=1` and set the [companion URLs](../apps/web/.env.example) before building. Keep these settings consistent at runtime. The [frame policy](../apps/web/next.config.ts) includes enabled origins at build time. Managed deployments require non-loopback HTTPS destinations. The emissions explorer has a published default. Other unconfigured tools show an unavailable message. Leave `SHERPAI_DEV_ORIGIN` to the integrated launcher.
+
+Keep **Gaming Simulation** and **Geo-Video** local. Vercel or a non-loopback public origin disables the game at build time. Set `SHERPAI_DISABLE_GAME=1` at build and runtime to explicitly disable it elsewhere. Keep the native helper, ZIP, world files, video service and uploads off hosted infrastructure. Geo-Video has no managed URL.
+
+Ship the [film assets](../apps/web/public/film/) and both [Settings guides](../apps/web/src/lib/site-guides.mjs) with the build. The chat endpoint reads `docs/USER_GUIDE.md` at runtime. Retain its file tracing rule in [next.config.ts](../apps/web/next.config.ts).
 
 ## 3. Prepare and start MapDiff
 
@@ -58,9 +77,11 @@ The default model directory is `products/mapdiff-ai/release`. Override the servi
 
 ## 4. Start the workspace and exercise the integration
 
+Once both services are running, start just the website. Run these commands from the repository root after `npm ci`.
+
 ```sh
-npm ci
-npm run dev
+node apps/web/scripts/prepare-map.mjs
+npm run dev:site --workspace=@sherpai/web -- --hostname 127.0.0.1 --port 3000
 ```
 
 For a production-mode local check, run `npm run build` and `npm run start --workspace=@sherpai/web -- --hostname 127.0.0.1 --port 3000`. The two private services must be running for the mapping tools. The existing companion tools continue to use their usual launch commands.
@@ -85,9 +106,12 @@ For a production-mode local check, run `npm run build` and `npm run start --work
 
 ## Managed deployment verification
 
-Provision a separate database runtime login, keep both Python services private to the gateway, and use HTTPS for non-loopback upstream URLs. Apply the database migration and install the licensed checkpoint before enabling the gateway. Provide a durable account store before opening registration. Confirm the deployment has the managed origin, both service URLs and the corresponding mapping token in server-side settings.
+1. Confirm the managed HTTPS origin, durable account store and registration policy. Match the deployed commit to the intended release. Use a test account in staging.
+2. While signed out, check that login offers the film, its MP4 supports a byte-range request and its captions load. A protected page should redirect to login and a protected API should return 401. The game page and game APIs should return 404.
+3. Sign in, reload Settings, open both guides and sign out. Check that a request with the old session now returns 401. Verify each configured companion in its frame. A remote URL alone can satisfy the [readiness endpoint](API_REFERENCE.md#account-maps-and-workspace).
+4. For Mapping deployments, use a separate database runtime login, keep both Python services private to the gateway and use HTTPS for non-loopback upstream URLs. Apply the migration and install the licensed checkpoint. Confirm the service URLs and shared token in server-side settings.
 
-Verify login and session persistence across requests before exercising the signed-in GeoData and MapDiff health endpoints. In staging, run a known ingest-to-review workflow with a disposable dataset. Match the deployed commit to the release SHA and record the health and workflow results separately from the frontend build status.
+Record the frontend build, account checks and service checks separately. If a release fails verification, restore the previous known-good build and compatible environment. Check [storage recovery](PLATFORM_REFERENCE.md#storage-and-recovery) before rolling back any database change.
 
 ### Run the readiness check
 
@@ -97,7 +121,9 @@ Run the configuration check in the web process environment, or inject the same s
 node scripts/check-deployment.mjs
 ```
 
-The default command checks the managed HTTPS origin, account secret and configured account store location separately from both private mapping service URLs and the shared service token. It reports variable names and validation results. It sends no network requests. A present setting confirms its shape or presence. Verify storage durability, account provisioning, proxy settings and database grants in the deployment environment.
+The default command checks the managed origin, account secret, SQLite path, both private Mapping URLs and the shared token without making network requests. It reports variable names and validation results.
+
+**Known limitation.** The [configuration check](../scripts/check-deployment.mjs) requires `SHERPAI_ACCOUNTS_DB` and ignores `SHERPAI_ACCOUNTS_DATABASE_URL`. A PostgreSQL-only deployment can report `configuration_incomplete` even with working accounts. Leave the unused file variable unset and verify the private schema, grants and session lifecycle directly. The check also expects both Mapping services even when the site runs without them.
 
 Run the live check from an authorized network. Set `SHERPAI_CHECK_ORIGIN` to the trusted deployment's exact HTTPS origin. Supply the value of an existing `sherpai_gate` cookie from that origin as `SHERPAI_CHECK_SESSION` through your approved secret mechanism. Keep the session value out of command arguments, shell history and logs. Unset it when finished.
 

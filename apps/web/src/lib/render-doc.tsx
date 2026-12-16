@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from "react";
+import { headingId } from "./site-guides.mjs";
 
 function inline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
@@ -93,21 +94,12 @@ function table(rows: string[][], key: string) {
   );
 }
 
-const headingId = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
-export function docSections(markdown: string) {
-  return Array.from(markdown.matchAll(/^## (.+)$/gm), ([, label]) => ({
-    label,
-    id: headingId(label),
-  }));
-}
-
-/** Render the two SherpAI guides. Supports the markdown those files use. */
-export function renderDoc(markdown: string): ReactNode[] {
+/**
+ * Build the contents while parsing the article so headings inside fenced code
+ * stay examples. Only section labels and IDs cross into the search component.
+ */
+export function renderDoc(markdown: string) {
+  const sections: { id: string; label: string }[] = [];
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let index = 0;
@@ -163,11 +155,13 @@ export function renderDoc(markdown: string): ReactNode[] {
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
     if (heading) {
       const level = heading[1].length;
+      const id = headingId(heading[2]);
+      if (level === 2) sections.push({ id, label: heading[2] });
       const tag = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
       blocks.push(
         createElement(
           tag,
-          { key: `h${index}`, id: headingId(heading[2]) },
+          { key: `h${index}`, id, tabIndex: level === 2 ? -1 : undefined },
           inline(heading[2], `h${index}`),
         ),
       );
@@ -240,5 +234,5 @@ export function renderDoc(markdown: string): ReactNode[] {
     pushParagraph(paragraph.join(" "));
   }
 
-  return blocks;
+  return { blocks, sections };
 }

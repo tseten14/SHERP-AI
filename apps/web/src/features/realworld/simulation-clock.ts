@@ -1,4 +1,4 @@
-/** Advance dynamics in SI seconds; interpolation uses the unconsumed fraction. */
+/** Advance in fixed 60 Hz ticks. The leftover fraction drives render interpolation. */
 export class SimulationClock {
   readonly step = 1 / 60;
   private remainder = 0;
