@@ -14,8 +14,10 @@
       #102030db max(42%, 9.5rem),
       transparent max(66%, 12.5rem)
     ),
-    #102030 url("/film/physical-world.webp") max(100%, 8.5rem) 53% / 68% auto
-      no-repeat;
+    #102030 image-set(
+      url("/film/physical-world-preview.webp") 1x,
+      url("/film/physical-world-preview-2x.webp") 2x
+    ) max(100%, 8.5rem) 53% / 68% auto no-repeat;
   color: #fff;
   font: 650 0.9375rem/1.4 var(--font-body);
   text-decoration: none;

@@ -29,6 +29,8 @@ The first command through the project’s stdio MCP lists cached frames and weig
 
 For the homepage, copy the approved `SHERP-AI-Web.mp4` and `SHERP-AI.vtt` from `$CACHE/exports/` into `apps/web/public/film/` as `physical-world.mp4` and `physical-world.vtt`. Keep matching copies in `exports/` alongside `SHERP-AI.srt`. The `film` stage renders only the two long versions. The short editions use [their own script](project/voice.py). Regenerating them with `exports` will incorporate the latest picture and music. For an unchanged short campaign, copy its original MP4 and SRT files into the working export folder and run `verify` to refresh the four-file hash report.
 
+After replacing `physical-world.webp`, run `node apps/web/scripts/prepare-film-preview.mjs` from the repository root to refresh the two thumbnails used on Home and sign-in.
+
 Pass each listed sequence after `python project/produce.py`. Use `python project/edit.py resume` only to finish an interrupted render with unchanged sources. To inspect a rendered edition by second use `python project/review.py Master` or substitute Web, 30s or 15s. The finished cuts use baked editorial labels and optional spoken captions.
 
 [MCP server](project/studio.py) and [queue client](project/produce.py) run locally over stdin/stdout. Another MCP host can launch the venv Python with the absolute path to studio.py, CACHE and the same PATH. ROOT is required for the atlas stages. The tools are inventory, shot and render. The render tool accepts only named stages and serializes jobs in one server. A weight file count does not establish readiness. Raw browser capture and product inference run separately through [record.sh](project/record.sh).

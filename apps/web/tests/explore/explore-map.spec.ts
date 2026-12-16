@@ -42,6 +42,56 @@ test.beforeEach(async ({ page }) => {
 const union = [-83.74079, 42.27506];
 const stadium = [-83.7492, 42.2657];
 
+test("Explore skips hover queries during a camera move and resumes them when stationary", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const map = window.exploreMap;
+    const query = map.queryRenderedFeatures;
+    let calls = 0;
+    map.queryRenderedFeatures = function (...args: Parameters<typeof query>) {
+      calls++;
+      return query.apply(this, args);
+    };
+    const at = map.getCenter();
+    const point = map.project(at);
+    const done = new Promise<void>((resolve) => map.once("moveend", () => resolve()));
+    try {
+      map.easeTo({ center: [at.lng + 0.002, at.lat], duration: 300, essential: true });
+      const moving = map.isMoving();
+      map.fire("mousemove", { point, lngLat: at });
+      const whileMoving = calls;
+      await done;
+      map.fire("mousemove", { point, lngLat: at });
+      return { moving, whileMoving, whenStopped: calls - whileMoving };
+    } finally {
+      map.queryRenderedFeatures = query;
+    }
+  });
+  expect(result).toEqual({ moving: true, whileMoving: 0, whenStopped: 1 });
+});
+
+test("Explore resolves a detailed city icon on demand", async ({ page }) => {
+  const icon = "city-icon-utilities";
+  expect(await page.evaluate((id) => window.exploreMap.hasImage(id), icon)).toBe(false);
+  await page.evaluate((id) => {
+    const map = window.exploreMap;
+    map.addSource("icon-check", {
+      type: "geojson",
+      data: {
+        type: "Feature",
+        geometry: { type: "Point", coordinates: map.getCenter().toArray() },
+        properties: {},
+      },
+    });
+    map.addLayer({
+      id: "icon-check",
+      type: "symbol",
+      source: "icon-check",
+      layout: { "icon-image": id, "icon-allow-overlap": true },
+    });
+  }, icon);
+  await expect.poll(() => page.evaluate((id) => window.exploreMap.hasImage(id), icon)).toBe(true);
+});
+
 async function openTrip(page: Page) {
   const panel = page.locator(".directions");
   await panel.getByText("Navigation", { exact: true }).click();

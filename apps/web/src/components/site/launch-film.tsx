@@ -25,6 +25,7 @@ export function LaunchFilm() {
           event.preventDefault();
           dialog.current.showModal();
           // Start the request within the user's gesture, including on iOS.
+          player.poster = "/film/physical-world.webp";
           player.src = movie;
           void player.play().catch(() => {
             // Native controls remain available when playback needs another tap.
@@ -73,7 +74,6 @@ export function LaunchFilm() {
           playsInline
           preload="none"
           aria-label={title}
-          poster="/film/physical-world.webp"
         >
           <track
             kind="captions"

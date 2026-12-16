@@ -2,22 +2,31 @@
 
 import Image from "next/image";
 import { StudioIcon } from "../studio-icon";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 /** Keep the front page lightweight. Pan the actual survey plate using native scrolling. */
 export function InventoryPreview() {
   const [zoom, setZoom] = useState(1);
   const view = useRef<HTMLDivElement>(null);
+  const center = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = view.current;
+    const target = center.current;
+    if (!el || !target) return;
+    center.current = null;
+    // Recenter after the new size is committed, before the browser paints it.
+    el.scrollLeft = el.scrollWidth * target.x - el.clientWidth / 2;
+    el.scrollTop = el.scrollHeight * target.y - el.clientHeight / 2;
+  }, [zoom]);
   function change(next: number) {
-    const el = view.current!;
+    const el = view.current;
+    if (!el || next === zoom) return;
     // Preserve the geographic center as the image changes size.
-    const x = (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth;
-    const y = (el.scrollTop + el.clientHeight / 2) / el.scrollHeight;
+    center.current = {
+      x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth,
+      y: (el.scrollTop + el.clientHeight / 2) / el.scrollHeight,
+    };
     setZoom(next);
-    requestAnimationFrame(() => {
-      el.scrollLeft = el.scrollWidth * x - el.clientWidth / 2;
-      el.scrollTop = el.scrollHeight * y - el.clientHeight / 2;
-    });
   }
   return (
     <figure className="inventory-plate">

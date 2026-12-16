@@ -158,7 +158,7 @@ function shades(): LayerSpecification[] {
   }));
 }
 
-export function exploreStyle(): StyleSpecification {
+export function exploreStyle(basemap?: string): StyleSpecification {
   const style = cityStyle();
   // Finish all ground layers before any 3D depth is written. In particular,
   // a later circle layer would draw tree shadows on top of the roofs.
@@ -377,6 +377,16 @@ export function exploreStyle(): StyleSpecification {
       };
     }
   }
+  if (basemap) {
+    style.sky = basemapSky(basemap);
+    const layers = new Map(style.layers.map((layer) => [layer.id, layer]));
+    paintBasemap(basemap, (id, props) => {
+      const layer = layers.get(id);
+      if (layer && "paint" in layer)
+        Object.assign(layer, { paint: { ...layer.paint, ...props } });
+      else if (layer) Object.assign(layer, { paint: props });
+    });
+  }
   return style;
 }
 
@@ -427,29 +437,40 @@ function localImagery(map: CityMap, enabled: boolean) {
   }
 }
 
-export function applyBasemap(map: CityMap, style: string) {
-  const dark = style === "Dark",
-    photo = style === "Satellite";
-  const p = dark ? night : day,
-    text = photo ? night : p;
-  map.setSky({
+function basemapSky(style: string): NonNullable<StyleSpecification["sky"]> {
+  const dark = style === "Dark";
+  return {
     "sky-color": dark ? "#0e1729" : "#90c6ef",
     "horizon-color": dark ? "#31415a" : "#f5f9ff",
     "fog-color": dark ? "#233348" : "#e6f1ff",
     "sky-horizon-blend": 0.62,
     "horizon-fog-blend": 0.36,
     "fog-ground-blend": 0.75,
-  });
+  };
+}
+
+type PaintProperty = Parameters<CityMap["setPaintProperty"]>;
+type LayerPaint = Partial<Record<PaintProperty[1], PaintProperty[2]>>;
+
+export function applyBasemap(map: CityMap, style: string) {
+  const photo = style === "Satellite";
+  map.setSky(basemapSky(style));
   map.setLayoutProperty("satellite", "visibility", photo ? "visible" : "none");
   localImagery(map, photo);
-  type Property = Parameters<CityMap["setPaintProperty"]>;
-  const paint = (
-    id: string,
-    props: Partial<Record<Property[1], Property[2]>>,
-  ) => {
+  paintBasemap(style, (id, props) => {
     for (const [key, value] of Object.entries(props))
-      map.setPaintProperty(id, key as Property[1], value);
-  };
+      map.setPaintProperty(id, key as PaintProperty[1], value);
+  });
+}
+
+function paintBasemap(
+  style: string,
+  paint: (id: string, props: LayerPaint) => void,
+) {
+  const dark = style === "Dark",
+    photo = style === "Satellite";
+  const p = dark ? night : day,
+    text = photo ? night : p;
   const land = (key: string) =>
     match(
       key,

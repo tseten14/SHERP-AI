@@ -194,12 +194,13 @@ export function useCityModels(
     if (!map || !map.getSource(citySource)) return;
     let model:
       ReturnType<typeof import("./city-models").cityModels> | undefined;
-    let lastBounds = "";
     let creating = false;
     let closed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     function refresh() {
-      if (!map || closed || !map.getSource(citySource)) return;
+      // Keep the current instances while navigating. A camera gesture can fire
+      // several tile events before its viewport settles.
+      if (!map || closed || map.isMoving() || !map.getSource(citySource)) return;
       const zoom = map.getZoom();
       if (zoom < 16) {
         if (model && zoom < 15.5) {
@@ -212,7 +213,7 @@ export function useCityModels(
         creating = true;
         void import("./city-models")
           .then(({ cityModels }) => {
-            if (closed || !map.getSource(citySource) || map.getZoom() < 16)
+            if (closed || map.isMoving() || !map.getSource(citySource) || map.getZoom() < 16)
               return;
             model = cityModels(dark, buildings);
             map.addLayer(model.layer, "city-trees-low");
@@ -255,28 +256,13 @@ export function useCityModels(
     const source = (event: MapSourceDataEvent) => {
       if (cityDataChanged(event)) queue();
     };
-    map.on("zoom", queue);
-    const moved = () => {
-      const c = map.getCenter();
-      const key = [
-        c.lng.toFixed(3),
-        c.lat.toFixed(3),
-        Math.round(map.getBearing() / 20),
-        map.getZoom().toFixed(1),
-      ].join(",");
-      if (key !== lastBounds) {
-        lastBounds = key;
-        queue();
-      }
-    };
-    map.on("moveend", moved);
+    map.on("moveend", queue);
     map.on("sourcedata", source);
     refresh();
     return () => {
       closed = true;
       clearTimeout(timer);
-      map.off("zoom", queue);
-      map.off("moveend", moved);
+      map.off("moveend", queue);
       map.off("sourcedata", source);
       if (model && map.getLayer(model.layer.id))
         map.removeLayer(model.layer.id);

@@ -96,6 +96,9 @@ export function WorkspaceShell({
 
   return (
     <WorkspaceRoute.Provider value={activePath}>
+      {activePath === "/map" && (
+        <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
+      )}
       <GeographyProvider>
         <div className="instrument-shell">
           <header className="instrument-header sherp-bar">

@@ -57,6 +57,7 @@ import { Directions, type DirectionsHandle } from "./directions/panel";
 import { actors, initialLayers } from "./actors";
 import { PerceptionPanel } from "./perception-panel";
 type Mode = "Explore" | "Drive" | "Autonomous";
+const initialBasemap = "Streets";
 
 function resizeMap(map: CityMap) {
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -114,7 +115,7 @@ export default function NavigationApp() {
     car = useRef<VehicleLayer | null>(null);
   const [loadedStyle, setLoadedStyle] = useState<{ map: CityMap } | null>(null),
     [message, setMessage] = useState("Loading Ann Arbor…"),
-    [style, setStyle] = useState("Streets"),
+    [style, setStyle] = useState(initialBasemap),
     [three, setThree] = useState(false),
     [panel, setPanel] = useState(true);
   const ready = loadedStyle?.map ?? null;
@@ -365,6 +366,9 @@ export default function NavigationApp() {
     });
   }
   const canInspect = useEffectEvent(() => mode === "Explore");
+  const canHover = useEffectEvent(
+    () => active && panel && mode === "Explore" && !inspect && !object,
+  );
   const click = useEffectEvent((name: string) => {
     setPin(null);
     setInspect(name);
@@ -378,7 +382,7 @@ export default function NavigationApp() {
       m = new maplibregl.Map({
         container: host.current,
         attributionControl: { compact: true },
-        style: exploreStyle(),
+        style: exploreStyle(initialBasemap),
         canvasContextAttributes: { antialias: true },
         center: places[0].at,
         zoom: 16,
@@ -403,6 +407,11 @@ export default function NavigationApp() {
       return;
     }
     map.current = m;
+    // Detailed city pins only appear in close 3D views. Generate each icon
+    // when a visible tile asks for it.
+    m.setMissingStyleImageResolver((id) => {
+      if (id.startsWith("city-icon-")) cityIcons(m, id);
+    });
     if (["localhost", "127.0.0.1"].includes(window.location.hostname))
       window.dispatchEvent(
         new CustomEvent("map-drive-benchmark", {
@@ -445,10 +454,9 @@ export default function NavigationApp() {
       setLoadedStyle(null);
       setMessage("Restoring the map renderer…");
     });
-    // Reloads discard custom images and layers. Reinstall them before publishing the style.
+    // Restore eager badges and controls before publishing the new style.
     m.on("style.load", () => {
       controls(m);
-      cityIcons(m);
       exploreBadges(m);
       publishView(m);
       setLoadedStyle({ map: m });
@@ -512,11 +520,13 @@ export default function NavigationApp() {
     });
     let lastHover = 0;
     m.on("mousemove", (e) => {
-      if (canInspect() && performance.now() - lastHover > 100) {
-        lastHover = performance.now();
+      const now = performance.now();
+      if (!m.isMoving() && canHover() && now - lastHover > 100) {
+        lastHover = now;
         setHover(info(e.point.x, e.point.y));
       }
     });
+    m.on("mouseout", () => setHover(""));
     const ro = new ResizeObserver(() => resizeForMode(m));
     ro.observe(host.current);
     return () => {
@@ -532,10 +542,19 @@ export default function NavigationApp() {
     if (ready && active) resizeMap(ready);
     if (ready && !active) ready.stop();
   }, [ready, active]);
+  const installedBasemap = useRef<{
+    loaded: typeof loadedStyle;
+    style: string;
+  } | null>(null);
   useEffect(() => {
     const m = loadedStyle?.map;
     if (!m || m !== map.current || !m.getLayer("paper")) return;
-    applyBasemap(m, style);
+    const previous = installedBasemap.current;
+    // The initial style already has the Streets palette. Reapply only after a
+    // selection change or when a selected palette needs restoring after reload.
+    if ((previous?.loaded === loadedStyle ? previous.style : initialBasemap) !== style)
+      applyBasemap(m, style);
+    installedBasemap.current = { loaded: loadedStyle, style };
   }, [style, loadedStyle]);
   useEffect(() => {
     const m = loadedStyle?.map;

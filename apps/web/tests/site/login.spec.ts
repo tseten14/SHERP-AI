@@ -168,18 +168,23 @@ test("visitors can watch the captioned film while the workspace stays private", 
 }) => {
   const film = "/film/physical-world.mp4";
   let requested = false;
+  let requestedFullPoster = false;
   page.on("request", (request) => {
     if (request.url().endsWith(film)) requested = true;
+    if (request.url().endsWith("/film/physical-world.webp"))
+      requestedFullPoster = true;
   });
   await page.goto("/");
   const preview = page.getByRole("link", { name: /Watch the film/ });
   await expect(preview).toHaveAttribute("href", film);
   expect(requested).toBe(false);
+  expect(requestedFullPoster).toBe(false);
   await preview.press("Enter");
   const dialog = page.getByRole("dialog", { name: /physical world/ });
   await expect(dialog).toBeVisible();
   const player = dialog.locator("video");
   await expect(player).toHaveAttribute("src", film);
+  await expect(player).toHaveAttribute("poster", "/film/physical-world.webp");
   await expect(player.locator("track")).toHaveAttribute("kind", "captions");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

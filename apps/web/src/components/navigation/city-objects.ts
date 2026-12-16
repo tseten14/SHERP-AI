@@ -626,7 +626,7 @@ function drawMapPin(
   c.fill();
 }
 
-export function cityIcons(map: CityMap) {
+export function cityIcons(map: CityMap, requested?: string) {
   const icons: { group: string; color: string; icon: string }[] =
     Object.entries(cityClasses).map(([group, { color, icon }]) => ({
       group,
@@ -643,12 +643,19 @@ export function cityIcons(map: CityMap) {
     { group: "lamp", color: "#866037", icon: "✦" },
     { group: "cv", color: "#ac4a86", icon: "✓" },
   );
+  let context: CanvasRenderingContext2D | undefined;
   for (const { group, color, icon } of icons) {
     const id = "city-icon-" + group;
-    if (map.hasImage(id)) continue;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 32;
-    const c = canvas.getContext("2d")!;
+    if ((requested && requested !== id) || map.hasImage(id)) continue;
+    if (!context) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 32;
+      const created = canvas.getContext("2d", { willReadFrequently: true });
+      if (!created) return;
+      context = created;
+    }
+    const c = context;
+    c.clearRect(0, 0, 32, 32);
     drawMapPin(c, color);
     c.fillStyle = color;
     c.font = "bold 14px system-ui";

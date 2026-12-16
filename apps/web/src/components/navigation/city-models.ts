@@ -5,6 +5,18 @@ import { places } from "./routes";
 
 import { campusRelief, standardHeight } from "./explore-landmarks";
 
+function updateInstances(attribute: THREE.InstancedBufferAttribute, count: number) {
+  if (!count) return;
+  // Three r187 supports update ranges. The project's shared types predate them.
+  const buffer = attribute as typeof attribute & {
+    clearUpdateRanges(): void;
+    addUpdateRange(start: number, count: number): void;
+  };
+  buffer.clearUpdateRanges();
+  buffer.addUpdateRange(0, count * attribute.itemSize);
+  buffer.needsUpdate = true;
+}
+
 export function cityModels(dark: boolean, buildings: boolean) {
   const scene = new THREE.Scene();
   const relief = buildings ? campusRelief(dark) : null;
@@ -26,6 +38,7 @@ export function cityModels(dark: boolean, buildings: boolean) {
       new THREE.MeshLambertMaterial({ color }),
       limit,
     );
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0;
     mesh.frustumCulled = false;
     scene.add(mesh);
@@ -192,8 +205,10 @@ export function cityModels(dark: boolean, buildings: boolean) {
       } else if (o.subclass === "bus_stop" || o.subclass === "bench")
         place(bench, 0.45);
     }
-    if (canopy.instanceColor) canopy.instanceColor.needsUpdate = true;
-    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+    // The renderer draws only the populated prefix. Update those entries
+    // instead of uploading every mesh's reserved buffer on each refresh.
+    if (canopy.instanceColor) updateInstances(canopy.instanceColor, canopy.count);
+    for (const mesh of meshes) updateInstances(mesh.instanceMatrix, mesh.count);
   }
   return { layer, set };
 }

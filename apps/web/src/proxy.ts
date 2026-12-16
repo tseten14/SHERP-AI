@@ -26,6 +26,8 @@ export async function proxy(request: NextRequest) {
     // Signed-out playback needs the film, its poster and its captions.
     pathname === "/film/physical-world.mp4" ||
     pathname === "/film/physical-world.webp" ||
+    pathname === "/film/physical-world-preview.webp" ||
+    pathname === "/film/physical-world-preview-2x.webp" ||
     pathname === "/film/physical-world.vtt" ||
     pathname === "/art/ann-arbor-inventory.webp"
   )
