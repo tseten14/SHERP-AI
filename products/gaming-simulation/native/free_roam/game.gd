@@ -22,6 +22,7 @@ const WEATHERS = [
 const CAMERAS = ["Chase", "Hood", "Cockpit", "Orbit", "Cinematic"]
 const PRESETS = ["Performance", "Balanced", "High", "Ultra", "Cinematic"]
 const MODELS = ["sedan-detail", "suv", "pickup"]
+const Quality = preload("res://free_roam/quality.gd")
 const Preferences = preload("res://free_roam/preferences.gd")
 var car = Vehicle.new()
 var roads = Streets.new()
@@ -35,6 +36,9 @@ var interior = preload("res://free_roam/interior.gd").new()
 var preferences = Preferences.new()
 var journey
 var player_session = false
+var adaptive
+var quality_benchmark
+var measured_frame = -1
 var first_frame_ms = 0
 var playable_reported = false
 var launch_frame = 0
@@ -82,8 +86,6 @@ var reset_requested = false
 var street_lights = {}
 var material_state = {}
 var wet_materials = []
-var local_lane_ids = []
-var last_bucket = Vector2i(999, 999)
 var camera_fov = [66., 72., 76., 59., 48.]
 
 
@@ -92,6 +94,9 @@ func _ready():
 	if "--journey-qa" in args or "--journey-smoke" in args or "--journey-hold" in args:
 		journey = load("res://free_roam/journey.gd").new()
 	player_session = not roam_qa and journey == null and "--script" not in OS.get_cmdline_args()
+	if player_session and "--quality-benchmark" in args:
+		player_session = false
+		quality_benchmark = preload("res://free_roam/quality_benchmark.gd").new()
 	if player_session:
 		preferences.read_file()
 	if not roam_qa:
@@ -194,7 +199,10 @@ func _ready():
 	)
 	if journey:
 		add_child(journey)
-	if (player_session or journey) and DisplayServer.get_name() != "headless":
+	if player_session or quality_benchmark:
+		Engine.max_fps = Quality.FPS
+		get_window().size_changed.connect(settle_quality)
+	if (player_session or journey or quality_benchmark) and DisplayServer.get_name() != "headless":
 		get_window().min_size = Vector2i(660, 450)
 		get_window().mode = Window.MODE_MAXIMIZED
 	if roam_qa:
@@ -305,7 +313,7 @@ func refresh_street_lights():
 				if point.distance_squared_to(car.position) < 4900.:
 					candidates.append(point)
 		if not baked:
-			for pole in roads.streetlamps:
+			for pole in roads.lamp_cells.get(roads.bucket(car.position), []):
 				if pole.distance_squared_to(car.position) < 4900.:
 					candidates.append(pole + Vector3.UP * 5.76)
 		candidates.sort_custom(
@@ -342,7 +350,14 @@ func set_graphics(value):
 	eye.far = [280., 420., 650., 780., 780.][value]
 	applied_quality.clear()
 	roads.simulation_radius = [95., 125., 145., 165., 165.][value]
-	vp.scaling_3d_scale = [.65, .82, 1., 1., 1.2][value]
+	adaptive = null
+	if player_session or quality_benchmark:
+		if preferences.graphics < 0 and value == PRESETS.size() - 1:
+			adaptive = Quality.new()
+		RenderingServer.viewport_set_measure_render_time(
+			vp.get_viewport_rid(), adaptive != null or quality_benchmark != null
+		)
+	vp.scaling_3d_scale = [.65, .82, 1., 1., Quality.SCALES[-1]][value]
 	vp.msaa_3d = Viewport.MSAA_DISABLED if value < 2 else Viewport.MSAA_2X
 	vp.use_taa = value >= 3
 	environment.ssil_enabled = value >= 3
@@ -361,11 +376,42 @@ func set_graphics(value):
 	get_viewport().mesh_lod_threshold = [2.5, 1.8, 1., .7, .45][value]
 
 
+func settle_quality():
+	if adaptive:
+		adaptive.settle()
+
+
+func measure_quality():
+	var frame = Engine.get_frames_drawn()
+	var gpu_ms = 0.
+	var vp = get_viewport()
+	var scale_before = vp.scaling_3d_scale
+	if frame != measured_frame:
+		measured_frame = frame
+		gpu_ms = RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
+		if adaptive and adaptive.sample(gpu_ms):
+			vp.scaling_3d_scale = adaptive.scale()
+	if quality_benchmark:
+		quality_benchmark.record(self, gpu_ms, scale_before)
+
+
+func graphics_label():
+	if adaptive:
+		return "Auto · %s %d%%" % [PRESETS[preset], roundi(adaptive.scale() * 100)]
+	if player_session and preferences.graphics < 0:
+		return "Auto · " + PRESETS[preset]
+	return PRESETS[preset]
+
+
+func selected_graphics():
+	return preferences.effective_graphics(player_session or quality_benchmark != null)
+
+
 func apply_preferences():
 	camera_mode = preferences.camera
 	camera_snap = true
 	set_weather(preferences.weather)
-	set_graphics(2 if roam_qa else preferences.effective_graphics())
+	set_graphics(2 if roam_qa else selected_graphics())
 	apply_density()
 	for bus in Preferences.BUSES:
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus), preferences.volume[bus])
@@ -460,10 +506,10 @@ func build_menu():
 			build_menu()
 	)
 	button(
-		"Graphics   ·   " + PRESETS[preset],
+		"Graphics   ·   " + graphics_label(),
 		func():
-			set_graphics((preset + 1) % PRESETS.size())
-			preferences.graphics = preset
+			preferences.graphics = (preferences.graphics + 2) % Preferences.GRAPHICS.size() - 1
+			set_graphics(selected_graphics())
 			save_preferences()
 			build_menu()
 	)
@@ -516,6 +562,7 @@ func settings_menu():
 
 
 func set_pause(on):
+	settle_quality()
 	paused = on
 	binding = ""
 	get_tree().paused = on
@@ -696,7 +743,7 @@ func qa_drive(dt):
 	if qa_clock > 21. and qa_clock < 24.:
 		car.throttle = 0.
 		car.pedal = .88 if car.speed > .2 else 0.
-	if journey:
+	if journey or quality_benchmark:
 		return
 	if qa_clock > qa_step * 3.4 + 2 and qa_step < 12:
 		camera_mode = [0, 3, 2, 0, 1, 0, 3, 0, 2, 4, 0, 0][qa_step]
@@ -754,7 +801,7 @@ func _physics_process(dt):
 		active = true
 		last_position = car.position
 		camera_snap = true
-	if roam_qa or (journey and journey.driving):
+	if roam_qa or quality_benchmark or (journey and journey.driving):
 		qa_drive(dt)
 	else:
 		drive_input()
@@ -762,8 +809,15 @@ func _physics_process(dt):
 	if not resident.has(cell_key(ahead)):
 		car.throttle = 0.
 		car.pedal = 1. if car.speed > .4 else 0.
-	if car.position.y < spawn_point.y - 30. or not manifest.chunks.has(cell_key(car.position)):
+	# A legitimate descent across the city can exceed 30 m. Detect falls
+	# below the local road profile instead of below the original spawn.
+	var lane = roads.lanes[current_lane]
+	if (
+		car.position.y < minf(lane.a.y, lane.b.y) - 30.
+		or not manifest.chunks.has(cell_key(car.position))
+	):
 		reset_to(current_lane)
+		return
 	var ai_start = Time.get_ticks_usec() if profile_timing else 0
 	roads.step(dt)
 	people.step(dt)
@@ -846,14 +900,14 @@ func _process(dt):
 			if player_session:
 				preferences.save_file()
 			report_stage("playable")
+	if active and playable_reported and (adaptive or quality_benchmark):
+		measure_quality()
+		if closing:
+			return
 	hud_timer -= dt
 	if hud_timer <= 0:
 		hud_timer = .18
-		var k = roads.bucket(car.position)
-		if last_bucket != k:
-			last_bucket = k
-			local_lane_ids = roads.nearby(car.position)
-		var nearest = roads.nearest(car.position, local_lane_ids)
+		var nearest = roads.nearest(car.position, roads.nearby(car.position))
 		if nearest >= 0:
 			current_lane = nearest
 		var gear_name = "R" if car.gear < 0 else "D%d" % car.gear
@@ -866,7 +920,7 @@ func _process(dt):
 				CAMERAS[camera_mode],
 				"Lights on" if car.lamps_on else "Lights off",
 				WEATHERS[weather],
-				PRESETS[preset]
+				graphics_label()
 			]
 		)
 		var side = 370 if map_panel.expanded else 154

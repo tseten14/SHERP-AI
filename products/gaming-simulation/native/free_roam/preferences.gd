@@ -55,7 +55,7 @@ func valid_key(code):
 
 func restore(source):
 	# Older builds saved zero-based integers for models and graphics.
-	# Automatic graphics uses -1 so all four existing preset numbers stay valid.
+	# Automatic graphics uses -1 so the existing preset numbers stay valid.
 	for key in ["vehicle", "graphics", "camera", "weather", "traffic"]:
 		var value = source.get_value("game", key, get(key))
 		if not value is int:
@@ -104,10 +104,20 @@ func apply_launch(args):
 				graphics = selection - 1
 
 
-func effective_graphics():
+static func automatic_graphics(adapter, driver, player):
+	if not adapter.contains("Apple M"):
+		return 1
+	return 4 if player and driver == "metal" else 2
+
+
+func effective_graphics(player = false):
 	if graphics >= 0:
 		return graphics
-	return 2 if RenderingServer.get_video_adapter_name().contains("Apple M") else 1
+	return automatic_graphics(
+		RenderingServer.get_video_adapter_name(),
+		RenderingServer.get_current_rendering_driver_name(),
+		player
+	)
 
 
 func save_file():

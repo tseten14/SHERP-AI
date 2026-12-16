@@ -6,7 +6,13 @@ var intersections = {}
 var approaches = {}
 var widths = {}
 var fixtures = {}
-var streetlamps = []
+var control_cells = {}
+var fixture_cells = {}
+const CONTROL_RADIUS = 15.
+const FIXTURE_RADIUS = 120.
+var lamp_cells = {}
+var cached_bucket
+var cached_lanes = []
 var parallel_lanes = {}
 var signal_mesh = SphereMesh.new()
 var signal_materials = []
@@ -36,37 +42,117 @@ func bucket(p):
 	return Vector2i(floori(p.x / 64.), floori(p.z / 64.))
 
 
+# The city graph is resident, but the original per-lane JSON dictionaries and
+# arrays are not. The builder emits consecutive ordinals for each travel direction.
+class Lane:
+	var a: Vector3
+	var b: Vector3
+	var dir: Vector3
+	var length: float
+	var next: PackedInt32Array
+	var street: StringName
+	var limit: float
+	var end: String
+	var control: StringName
+	var ordinal: int
+	var parallel: Vector2i
+
+
+func append_lane(row):
+	var id = lanes.size()
+	var lane = Lane.new()
+	lane.a = vector(row.a)
+	lane.b = vector(row.b)
+	lane.length = lane.a.distance_to(lane.b)
+	lane.dir = (lane.b - lane.a).normalized()
+	lane.next = PackedInt32Array(row.next)
+	lane.street = row.street
+	lane.limit = row.limit
+	lane.end = row.end
+	lane.control = row.control
+	lane.ordinal = int(row.ordinal)
+	# Only roads with side-by-side lanes need a lane-change lookup.
+	lane.parallel = Vector2i(
+		int(row.edge),
+		int(lane.dir.x > 0 if absf(lane.dir.x) > absf(lane.dir.z) else lane.dir.z > 0)
+	)
+	if lane.ordinal > 0:
+		if id == 0 or lanes[-1].parallel != lane.parallel or lanes[-1].ordinal != lane.ordinal - 1:
+			return false
+		if lane.ordinal == 1:
+			parallel_lanes[lane.parallel] = [id - 1]
+		parallel_lanes[lane.parallel].append(id)
+	if lane.control == &"traffic_signals":
+		intersections[lane.end] = lane.b
+	if lane.control == &"traffic_signals" or lane.control == &"stop":
+		widths[lane.end] = maxf(widths.get(lane.end, 0.), row.get("width", 6.3))
+	var slices = maxi(1, ceili(lane.length / 45.))
+	for n in slices + 1:
+		var k = bucket(lane.a.lerp(lane.b, float(n) / slices))
+		if not cells.has(k):
+			cells[k] = []
+		if cells[k].is_empty() or cells[k][-1] != id:
+			cells[k].append(id)
+	lanes.append(lane)
+	return true
+
+
+func read_roads(path):
+	var source = FileAccess.open(path, FileAccess.READ)
+	if not source:
+		return -1
+	var first = source.get_line()
+	var spawn = -1
+	if first.ends_with('"lanes":['):
+		# City catalogs are regular JSON with a header, one lane per line and
+		# a final ]}. Read bounded batches, splitting at newlines so a UTF-8
+		# character in a street name cannot straddle two records.
+		var header = JSON.parse_string(first + "]}")
+		if not header is Dictionary or not header.has("spawn"):
+			return -1
+		spawn = int(header.spawn)
+		var length = source.get_length()
+		while source.get_position() < length:
+			var data = source.get_buffer(64 * 1024)
+			if source.get_position() < length:
+				var newline = data.rfind(10)
+				if newline < 0:
+					return -1
+				source.seek(source.get_position() - data.size() + newline + 1)
+				data.resize(newline)
+			var text = data.get_string_from_utf8().strip_edges()
+			if source.get_position() == length:
+				if not text.ends_with("]}"):
+					return -1
+				text = text.trim_suffix("]}")
+			var block = JSON.parse_string("[" + text.trim_suffix(",") + "]")
+			if not block is Array:
+				return -1
+			for row in block:
+				if not row is Dictionary or not append_lane(row):
+					return -1
+	else:
+		# The original pilot is stored on one line.
+		var catalog = JSON.parse_string(first)
+		if not catalog is Dictionary or not catalog.get("lanes") is Array:
+			return -1
+		spawn = int(catalog.get("spawn", -1))
+		for row in catalog.lanes:
+			if not append_lane(row):
+				return -1
+	if spawn < 0 or spawn >= lanes.size():
+		return -1
+	build_approaches()
+	widths.clear()
+	return spawn
+
+
 func setup(dir, city, car, people):
 	player = car
 	crowd = people
-	var catalog = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("roads.json")))
-	lanes = catalog.lanes
-	var index = 0
-	for lane in lanes:
-		lane.a = vector(lane.a)
-		lane.b = vector(lane.b)
-		lane.length = lane.a.distance_to(lane.b)
-		lane.dir = (lane.b - lane.a).normalized()
-		var slices = 1 + ceili(lane.length / 45.)
-		for n in slices:
-			var k = bucket(lane.a.lerp(lane.b, float(n) / maxi(1, slices - 1)))
-			if not cells.has(k):
-				cells[k] = []
-			if index not in cells[k]:
-				cells[k].append(index)
-		var parallel_key = Vector2i(
-			int(lane.edge),
-			int(lane.dir.x > 0 if absf(lane.dir.x) > absf(lane.dir.z) else lane.dir.z > 0)
-		)
-		if not parallel_lanes.has(parallel_key):
-			parallel_lanes[parallel_key] = []
-		parallel_lanes[parallel_key].append(index)
-		lane.parallel = parallel_key
-		if lane.control == "traffic_signals":
-			intersections[lane.end] = lane.b
-		widths[lane.end] = maxf(widths.get(lane.end, 0.), lane.get("width", 6.3))
-		index += 1
-	build_approaches()
+	var spawn = read_roads(dir.path_join("roads.json"))
+	if spawn < 0:
+		return -1
 	for kind in ["sedan-detail", "suv", "pickup"]:
 		models.append(load(dir.path_join(kind + ".scn")))
 		distant_models.append(load(dir.path_join(kind + "-far.scn")))
@@ -78,7 +164,7 @@ func setup(dir, city, car, people):
 		for f in furniture[key]:
 			var pole = vector(f.position) + Vector3(float(tile[0]) * 160, 0, -float(tile[1]) * 160)
 			if f.kind == "street_lamp":
-				streetlamps.append(pole)
+				index_radius(lamp_cells, pole, pole, 70.)
 			if not f.mast:
 				continue
 			var frame = (
@@ -90,6 +176,7 @@ func setup(dir, city, car, people):
 			if not intersections.has(id):
 				continue
 			fixtures[id] = frame
+	index_signals()
 	signal_mesh.radius = .112
 	signal_mesh.height = .224
 	signal_mesh.radial_segments = 10
@@ -147,18 +234,22 @@ func setup(dir, city, car, people):
 				"cooldown": 0.
 			}
 		)
-	return int(catalog.spawn)
+	return spawn
 
 
 func nearby(p):
-	var out = []
 	var k = bucket(p)
+	if cached_bucket == k:
+		return cached_lanes
+	var out = {}
 	for x in range(-2, 3):
 		for z in range(-2, 3):
 			for id in cells.get(k + Vector2i(x, z), []):
-				if id not in out:
-					out.append(id)
-	return out
+				out[id] = true
+	cached_bucket = k
+	cached_lanes = out.keys()
+	cached_lanes.make_read_only()
+	return cached_lanes
 
 
 func nearest(p, ids):
@@ -189,24 +280,54 @@ func walk_signal(id):
 	return fposmod(elapsed + float(str(id).hash() % 14), 38.) >= 30.
 
 
+# Index the cells whose observers could be within range of this control.
+# Preserving insertion order keeps an exact tie on the original signal.
+func index_radius(grid, id, point, radius):
+	var low = bucket(point - Vector3.ONE * radius)
+	var high = bucket(point + Vector3.ONE * radius)
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
+			var k = Vector2i(x, z)
+			if not grid.has(k):
+				grid[k] = []
+			grid[k].append(id)
+
+
+func index_signals():
+	control_cells.clear()
+	fixture_cells.clear()
+	for id in intersections:
+		index_radius(control_cells, id, intersections[id], CONTROL_RADIUS)
+	for id in fixtures:
+		index_radius(fixture_cells, id, fixtures[id].origin, FIXTURE_RADIUS)
+
+
 func near_control(p, radius):
 	var best = ""
-	for id in intersections:
-		var d = intersections[id].distance_to(p)
-		if d < radius:
-			radius = d
+	if radius <= 0.:
+		return best
+	var limit = radius * radius
+	var candidates = control_cells.get(bucket(p), []) if radius <= CONTROL_RADIUS else intersections
+	for id in candidates:
+		var d = intersections[id].distance_squared_to(p)
+		if d < limit:
+			limit = d
 			best = id
 	return best
 
 
 func refresh_lights():
-	for id in fixtures:
+	var max_sq = FIXTURE_RADIUS * FIXTURE_RADIUS
+	var position_now = player.position
+	# Retire stale lenses even after a reset jumps completely beyond the old cells.
+	for id in active_signals.keys():
+		if fixtures[id].origin.distance_squared_to(position_now) > max_sq:
+			for lens in active_signals[id]:
+				lens.queue_free()
+			active_signals.erase(id)
+	for id in fixture_cells.get(bucket(position_now), []):
 		var frame = fixtures[id]
-		if frame.origin.distance_squared_to(player.position) > 14400:
-			if active_signals.has(id):
-				for lens in active_signals[id]:
-					lens.queue_free()
-				active_signals.erase(id)
+		if frame.origin.distance_squared_to(position_now) > max_sq:
 			continue
 		var state = light(id, frame.basis.z)
 		if not active_signals.has(id):
@@ -259,14 +380,12 @@ func build_approaches():
 
 func populate():
 	var local = nearby(player.position)
-	if local.is_empty():
-		return
 	for a in fleets:
 		if a.active:
 			if a.node.position.distance_to(player.position) > simulation_radius + 36:
 				release(a)
 			continue
-		if a.id >= density:
+		if local.is_empty() or a.id >= density:
 			continue
 		for n in 20:
 			serial += 1
@@ -325,7 +444,7 @@ func gap(point, except):
 func change_lane(a, l):
 	if a.cooldown > 0 or a.along < 6 or l.length - a.along < maxf(10., a.speed * 3.):
 		return false
-	for id in parallel_lanes[l.parallel]:
+	for id in parallel_lanes.get(l.parallel, []):
 		var other = lanes[id]
 		if id == a.lane or absi(int(other.ordinal - l.ordinal)) != 1:
 			continue
