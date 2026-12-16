@@ -18,8 +18,10 @@ const sizeLabel = (n) =>
     : n >= 1048576
       ? (n / 1048576).toFixed(1) + " MiB"
       : Math.ceil(n / 1024) + " KiB";
-const providerName = (o) =>
-  o.provider === "geovision" ? "SherpAI GeoVision v1" : "Open-source CV";
+function providerName(run) {
+  if (run.options.provider !== "geovision") return "Open-source CV";
+  return run.model_version?.match(/SherpAI GeoVision v\d+/)?.[0] || "SherpAI GeoVision";
+}
 function element(name, value) {
   const node = document.createElement(name);
   node.textContent = value;
@@ -129,11 +131,11 @@ function configuration() {
   text(
     "capability",
     (custom
-      ? "Experimental · Trained on generated drives. "
+      ? "PyTorch-trained on real road scenes. "
       : "NanoDet · Established road-user detector. ") +
-      model.benchmark +
+      (custom && model.version !== "GeoVision v2" ? "" : model.benchmark) +
       (!capabilities.geovision.available
-        ? " GeoVision needs a verified local export."
+        ? " Restore the bundled GeoVision v2 checkpoints to enable it."
         : ""),
   );
   text(
@@ -230,7 +232,7 @@ function progressLabel(info) {
       : "";
   text(
     "stageName",
-    providerName(info.options) +
+    providerName(info) +
       " · " +
       (info.stage || "Queued") +
       " · " +
@@ -305,10 +307,10 @@ function pairView(compare) {
   single();
   show("secondary", true);
   show("primaryName", true);
-  text("primaryName", compare ? providerName(job.options) : "Analyzed");
+  text("primaryName", compare ? providerName(job) : "Analyzed");
   text(
     "peerName",
-    compare ? providerName(other.job.options) : "Original · unblurred",
+    compare ? providerName(other.job) : "Original · unblurred",
   );
   peer.src = compare ? other.path + "/files/annotated.mp4" : source;
   peer.playbackRate = video.playbackRate;
@@ -376,7 +378,7 @@ $("clear").onclick = async () => {
 function comparison() {
   const table = document.createElement("table");
   for (const row of [
-    ["Measured", providerName(job.options), providerName(other.job.options)],
+    ["Measured", providerName(job), providerName(other.job)],
     ["Worker seconds", job.elapsed.toFixed(2), other.job.elapsed.toFixed(2)],
     ["Frames/s", job.fps.toFixed(1), other.job.fps.toFixed(1)],
     [

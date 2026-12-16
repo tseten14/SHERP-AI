@@ -2,7 +2,6 @@ const $ = (id) => document.getElementById(id);
 const video = $("video"),
   canvas = $("overlay"),
   ctx = canvas.getContext("2d");
-const sampleName = "kranj-dashcam-sample.mp4";
 const pages = new Map();
 let path = "",
   source = "",
@@ -88,9 +87,8 @@ function busy(active, message = "") {
   document.querySelector("progress").removeAttribute("value");
 }
 
-async function upload(input) {
-  if (!input || loading || path) return;
-  const sample = input === sampleName;
+async function upload(file, sample) {
+  if ((!file && !sample) || loading || path) return;
   text("error", "");
   loading = new AbortController();
   busy(
@@ -101,9 +99,8 @@ async function upload(input) {
   );
   $("browse").disabled = $("useSample").disabled = true;
   try {
-    let file = input;
     if (sample) {
-      const response = await fetch("/samples/" + sampleName, {
+      const response = await fetch("/samples/" + sample.file, {
         signal: loading.signal,
       });
       if (!response.ok)
@@ -111,7 +108,7 @@ async function upload(input) {
           "The sample video could not be loaded. Try again or choose a recording.",
         );
       const data = await response.blob();
-      file = new File([data], sampleName, { type: "video/mp4" });
+      file = new File([data], sample.file, { type: "video/mp4" });
       text("state", "Checking the sample video…");
     }
     if (!file.size || file.size > limit)
@@ -123,8 +120,14 @@ async function upload(input) {
     path = "/videos/" + job.key;
     source = URL.createObjectURL(file);
     show("welcome", false);
-    text("name", sample ? "Kranj dashcam sample" : file.name);
-    show("sampleCredit", sample);
+    text("name", sample?.title ?? file.name);
+    if (sample) {
+      $("sampleAuthor").href = sample.source;
+      text("sampleAuthor", sample.author);
+      $("sampleLicense").href = sample.licenseUrl;
+      text("sampleLicense", sample.license);
+    }
+    show("sampleCredit", Boolean(sample));
     show("drop", false);
     for (const id of ["viewer", "transport", "remove"]) show(id, true);
     metadata();
@@ -139,7 +142,43 @@ async function upload(input) {
   }
 }
 $("browse").onclick = () => $("file").click();
-$("useSample").onclick = () => upload(sampleName);
+$("useSample").onclick = async () => {
+  const dialog = $("samplePicker"),
+    choices = $("sampleChoices");
+  dialog.showModal();
+  if (choices.childElementCount) return;
+  $("useSample").disabled = true;
+  text("sampleStatus", "Loading sample videos…");
+  try {
+    const response = await fetch("/samples/catalog.json");
+    if (!response.ok) throw Error("Sample catalog unavailable");
+    const samples = await response.json();
+    choices.replaceChildren(
+      ...samples.map((sample) => {
+        const button = document.createElement("button"),
+          title = document.createElement("strong"),
+          description = document.createElement("small");
+        button.type = "button";
+        title.textContent = sample.title;
+        description.textContent = sample.focus;
+        button.append(title, description);
+        button.onclick = () => {
+          dialog.close();
+          upload(null, sample);
+        };
+        return button;
+      }),
+    );
+    text("sampleStatus", "");
+  } catch {
+    text(
+      "sampleStatus",
+      "Could not open the sample library. Close it and try again.",
+    );
+  } finally {
+    $("useSample").disabled = false;
+  }
+};
 $("file").onchange = (e) => upload(e.target.files[0]);
 $("drop").ondragover = (e) => {
   e.preventDefault();

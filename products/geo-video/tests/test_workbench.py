@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import time
+from pathlib import Path
 
 import pytest
 from test_api import client  # noqa: F401
@@ -10,7 +11,7 @@ from test_media import clip
 from analysis_report import Report
 from api import jobs
 from models import Detection, Options
-from vision.provider import ready
+from vision.road_provider import ready
 
 
 def done(client, url):  # noqa: F811
@@ -73,6 +74,33 @@ def test_profiles(client, tmp_path):  # noqa: F811
     assert client.get(url + "/files/summary.json").status_code == 404
     assert client.get(url + "/index").json() == []
     assert client.delete(url).is_success
+
+
+def test_kranj_dashboard_is_not_a_car_track(client):  # noqa: F811
+    sample = Path(__file__).resolve().parents[1] / "ui/samples/kranj-dashcam-sample.mp4"
+    response = client.post("/videos?ext=mp4", content=sample.read_bytes())
+    assert response.is_success
+    url = "/videos/" + response.json()["key"]
+    try:
+        assert client.post(url, json={"mode": "balanced"}).is_success
+        assert done(client, url)["frames"] == 157
+        rows = client.get(url + "/files/observations.ndjson").text.splitlines()
+        observations = [json.loads(row) for row in rows[1:]]
+        cars = [
+            item["box"]
+            for item in observations[132]["detections"]
+            if item["label"] == "car"
+        ]
+        assert any(198 <= x <= 212 and 239 <= r <= 249 for x, _, r, _ in cars)
+        assert any(283 <= x <= 293 and 303 <= r <= 312 for x, _, r, _ in cars)
+        assert all(
+            item["box"][2] - item["box"][0] < 320
+            for row in observations
+            for item in row["detections"]
+            if item["label"] == "car"
+        )
+    finally:
+        assert client.delete(url).is_success
 
 
 def test_summary_tracks_once(tmp_path):

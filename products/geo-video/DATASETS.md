@@ -1,6 +1,6 @@
 # GeoVideo data register
 
-Reviewed 2026-12-15. Only the three sources below entered this experiment. Local files live in ignored `lab/`. Version and rights review apply to each release individually. Keep personal recordings out of the training pipeline.
+Reviewed 2026-12-15. The original v1 experiment used the three sources below. The [v2 data and evaluation record](ROAD_MODEL.md) covers COCO and comma10k. Local files live in ignored `lab/`. Version and rights review apply to each release individually. Keep personal recordings out of the training pipeline.
 
 ## Sources used
 

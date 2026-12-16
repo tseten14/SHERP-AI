@@ -134,7 +134,9 @@
               <p id="limits">MP4, MOV or M4V</p>
               <div class="invitation-actions">
                 <button id="browse">Choose video</button>
-                <button id="useSample">Use sample video</button>
+                <button id="useSample" aria-haspopup="dialog">
+                  Browse samples
+                </button>
               </div>
               <input type="file" id="file" accept=".mp4,.mov,.m4v" hidden />
             </div>
@@ -237,20 +239,9 @@
         <section id="details" hidden>
           <h2 id="name"></h2>
           <p id="sampleCredit" hidden>
-            Dashcam excerpt by
-            <a
-              href="https://commons.wikimedia.org/wiki/File:On_the_Road-_Driving_through_Kranj.webm"
-              target="_blank"
-              rel="noreferrer"
-              >Renato Lozinšek</a
-            >
-            under
-            <a
-              href="https://creativecommons.org/licenses/by/3.0/"
-              target="_blank"
-              rel="noreferrer"
-              >CC BY 3.0</a
-            >.
+            Excerpt by
+            <a id="sampleAuthor" target="_blank" rel="noreferrer"></a> under
+            <a id="sampleLicense" target="_blank" rel="noreferrer"></a>.
           </p>
           <dl id="meta"></dl>
         </section>
@@ -259,10 +250,14 @@
         <form id="config">
           <fieldset id="settings">
             <legend>Analysis settings</legend>
-            <label for="model">Model</label
+            <label for="model">Analysis model</label
             ><select id="model">
-              <option value="open-source">Open-source CV</option>
-              <option value="geovision" disabled>SherpAI GeoVision v1</option>
+              <option value="open-source">
+                Open-source CV (NanoDet + OpenCV)
+              </option>
+              <option value="geovision" disabled>
+                SherpAI GeoVision v2 (PyTorch-trained)
+              </option>
             </select>
             <small id="capability">Checking installed models…</small>
             <label for="profile">Processing mode</label>
@@ -624,5 +619,13 @@
         </p>
       </aside>
     </main>
+    <dialog id="samplePicker" aria-labelledby="sampleHeading">
+      <form method="dialog" class="sample-header">
+        <h2 id="sampleHeading">Dashcam samples</h2>
+        <button autofocus>Close</button>
+      </form>
+      <p id="sampleStatus" role="status"></p>
+      <div id="sampleChoices"></div>
+    </dialog>
   </body>
 </html>

@@ -21,13 +21,20 @@ def run(root, request, notify=send):
     import cv2
 
     from analysis_report import CATEGORIES, Report
-    from models import DetailNanoDet, NanoDet, Observation, Options, Provider
+    from models import (
+        DetailNanoDet,
+        NanoDet,
+        Observation,
+        Options,
+        Provider,
+        is_dashcam_foreground,
+    )
     from render import Redactor, draw
     from scene import Events, Road
     from sensors import Sensors, dense_layers
     from temporal import Review
     from tracking import ImageMotion, Tracker
-    from vision.provider import LocalVision
+    from vision.road_provider import RoadVision
 
     cv2.setNumThreads(1)
     info = request["metadata"]
@@ -38,7 +45,7 @@ def run(root, request, notify=send):
     review = Review(opts)
     model: Provider | None = None
     if custom:
-        model = LocalVision(min(opts.confidence, 0.17))
+        model = RoadVision(min(opts.confidence, 0.17))
     elif opts.objects or opts.vehicles or opts.faces:
         model = (DetailNanoDet if opts.mode == "detail" else NanoDet)(
             min(opts.confidence, 0.17)
@@ -87,17 +94,22 @@ def run(root, request, notify=send):
             raw = model.infer(image) if model else []
             inference += time.monotonic() - before
             mark = clock()
+            observed = [
+                detection
+                for detection in raw
+                if not is_dashcam_foreground(detection, info["width"], info["height"])
+            ]
             selected = (
-                raw
+                observed
                 if opts.groups is None
                 else [
                     d
-                    for d in raw
+                    for d in observed
                     if CATEGORIES.get(d.label, "Animals").lower() in opts.groups
                 ]
             )
             shift = (
-                motion.estimate(image, t, raw, opts.camera)
+                motion.estimate(image, t, observed, opts.camera)
                 if not fast and (opts.objects or opts.camera)
                 else None
             )
@@ -111,7 +123,9 @@ def run(root, request, notify=send):
                 if not opts.surface:
                     polygon = []
             else:
-                lines, center, polygon, lighting = scene.analyze(image, t, raw, opts)
+                lines, center, polygon, lighting = scene.analyze(
+                    image, t, observed, opts
+                )
             stages["road_decode"] += clock() - mark
             mark = clock()
             sample, match = sensors.at(t)

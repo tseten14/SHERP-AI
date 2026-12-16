@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from models import LABELS, Options
-from vision.provider import LocalVision, ready
+from vision.road_provider import RoadVision, ready
 from weights import verified
 
 BASE = Path(__file__).resolve().parent
@@ -270,8 +270,8 @@ async def capabilities():
         "geovision": {
             "available": baseline and ready(),
             "modes": ["fast", "balanced"],
-            "version": "GeoVision v1",
-            "benchmark": "Kranj car AP50 2.0% • 15 labeled frames",
+            "version": "GeoVision v2",
+            "benchmark": "Kranj car AP50 78.6% • 15 labeled frames",
             "unsupported": [
                 "animals",
                 "signal state",
@@ -280,7 +280,7 @@ async def capabilities():
                 "detail",
             ],
             "experimental": True,
-            "labels": LocalVision.capabilities,
+            "labels": RoadVision.capabilities,
             "layers": ["objects", "paint", "semantic", "closeness", "conditions"],
         },
     }
@@ -313,7 +313,7 @@ async def start(key: str, opts: Options):
     if job.data["status"] in ACTIVE:
         raise HTTPException(409, "Already queued.")
     if opts.provider == "geovision" and not ready():
-        raise HTTPException(422, "Train and export a verified GeoVision model first.")
+        raise HTTPException(422, "Restore the bundled GeoVision v2 checkpoints and manifest.")
     if opts.roads and not opts.telemetry:
         raise HTTPException(422, "Add GPS data to match roads.")
     for slot in ("roads", "telemetry", "imu"):

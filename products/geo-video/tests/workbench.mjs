@@ -71,7 +71,9 @@ try {
   );
   await snap("mobile");
   await page.setViewportSize({ width: 1380, height: 1000 });
-  await page.getByRole("button", { name: "Use sample video" }).click();
+  await page.getByRole("button", { name: "Browse samples" }).click();
+  const catalog = page.getByRole("dialog", { name: "Dashcam samples" });
+  await catalog.getByRole("button", { name: /Kranj dashcam sample/ }).click();
   await page.getByRole("heading", { name: "Kranj dashcam sample" }).waitFor();
   await page.locator("#sampleCredit").waitFor();
   await page.click("#run");

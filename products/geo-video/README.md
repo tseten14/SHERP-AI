@@ -1,8 +1,10 @@
 # Geo-Video
 
+The GeoVision option runs the locally trained v2 road release. It includes a fine-tuned YOLO11n object detector and the GeoVision lane and road network. [Training, held-out results and model sources](ROAD_MODEL.md).
+
 Open **Analysis → Geo-Video** in the local SherpAI workspace to review road-facing footage. This local research prototype processes one upload at a time on the local machine. It makes no calls to inference services. Use authorized footage only. Check every redaction before sharing.
 
-**Open-source CV is the recommended default.** SherpAI GeoVision v1 is a local experiment. It missed most cars on the small real-world evaluation. Read the [model card](PHASE2.md) before interpreting results. Neither pipeline is suitable for live driving decisions.
+**Open-source CV is the recommended default.** GeoVision v2 is available for comparison. The [v1 experiment](PHASE2.md) documents the original generated-data baseline. Neither pipeline is suitable for live driving decisions.
 
 See the [workbench guide and release measurements](WORKBENCH.md) for screenshots, comparison, GPS review, limitations and reproducible tests.
 
@@ -31,9 +33,9 @@ Sign in and open [Geo-Video in Analysis](http://127.0.0.1:3916/tools/geo-video).
 
 ## Review a drive
 
-Choose **Use sample video** to load the bundled five-second Kranj dashcam clip. Select **Analyze video** to run Open-source CV, then **Compare models** to run the same clip with GeoVision v1 if its model files are installed. **Delete recording** returns you to the video chooser so you can load the sample again.
+Choose **Browse samples** to load one of ten road-scene excerpts or the original Kranj fixture. Each locally bundled clip describes what to inspect. Select **Open-source CV (NanoDet + OpenCV)** or **SherpAI GeoVision v2 (PyTorch-trained)**, then **Analyze video**. **Compare models** reuses the recording for a second run when both providers are installed. GeoVision executes the verified ONNX export of the trained model on the local CPU.
 
-The sample is from Renato Lozinšek’s [On the Road – Driving through Kranj](https://commons.wikimedia.org/wiki/File:On_the_Road-_Driving_through_Kranj.webm) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The excerpt was trimmed, resized to 640 × 360, and encoded as a silent MP4.
+The [sample catalog](ui/samples/catalog.json) credits each recording and links to its source and license. The excerpts were trimmed, resized where needed, and encoded as silent MP4s under their listed footage licenses. These recordings have no reviewed object, lane, or weather ground truth for scoring either model.
 
 1. Choose or drop an MP4, MOV or M4V. Check duration, display size, codec, rotation and optional file location. Original playback uses the selected local file. Browser codec support varies. Use the H.264 review copy if the original won't play.
 2. Set a confidence threshold for new tracks. Choose objects, markings and the surface estimate independently. Detection may still run privately to blur faces and lower vehicle regions even when object results are off. Plate detection is separate, opt-in and region-specific. The video service never reads identifiers. Authorized reviewers can separately use the single-crop utility below.
@@ -55,7 +57,7 @@ See the [Phase 2 model card and reproducible experiments](PHASE2.md), [datasets 
 
 ## Model and sensor setup
 
-The pipeline selector checks `GET /capabilities`. The default needs the original verified weights. GeoVision also needs the local release built by [these commands](PHASE2.md). The graph is verified at load. Both providers use the same private upload and export format. Choose **Compare models** after a Balanced or Fast scan to keep both results and switch between them. Save exports before using **Change settings** to replace a run. GeoVision adds six scene classes, relative closeness and experimental day, night, cloud, rain, snow, fog, glare and low-visibility scores. A redder closeness pixel means a stronger relative response. The map has no units. Thresholded scores may be unknown. No supported pavement model is installed into the player.
+The pipeline selector checks `GET /capabilities`. Both options require the verified weights from the setup step. GeoVision v2 also verifies its three bundled ONNX graphs at load. Both providers use the same private upload and export format. Choose **Compare models** after a Balanced or Fast scan to keep both results and switch between them. Save exports before using **Change settings** to replace a run. GeoVision adds six scene classes, relative closeness and experimental day, night, cloud, rain, snow, fog, glare and low-visibility scores. A redder closeness pixel means a stronger relative response. The map has no units. Thresholded scores may be unknown. No supported pavement model is installed into the player.
 
 **Optional inputs.** Under **GPS, motion & roads**, attach local files up to 4 MiB each. The API streams each to `POST /videos/{key}/sidecars/{slot}` before analysis. Slots are `telemetry`, `imu` and `roads`. The video stays local. The recording and sidecars share deletion and expiry. Keep coordinate export off unless location sharing is authorized. Scrub visible GPS overlays separately. Metadata controls cannot remove text already burned into pixels.
 

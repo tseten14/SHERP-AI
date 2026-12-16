@@ -118,6 +118,21 @@ class Detection(BaseModel):
         return self
 
 
+def is_dashcam_foreground(detection: Detection, width: int, height: int) -> bool:
+    """Reject broad, shallow car proposals that run into the dashboard area."""
+    left, top, right, bottom = detection.box
+    box_width = right - left
+    # A partial hood can exceed the track confidence threshold while spanning
+    # most of the lower frame. Keep full-height and high-confidence detections.
+    return (
+        detection.label == "car"
+        and detection.confidence < 0.65
+        and bottom >= 0.92 * height
+        and box_width >= 0.55 * width
+        and box_width >= 2.6 * (bottom - top)
+    )
+
+
 class Boundary(BaseModel):
     side: Literal["left", "right"]
     points: list[Point]

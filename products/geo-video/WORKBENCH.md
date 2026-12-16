@@ -9,7 +9,7 @@ This is a local research application for retrospective review. Its estimates can
 Open **Analysis → Geo-Video** at `/tools/geo-video` or use the [standalone player](http://127.0.0.1:8186/). Local development normally enables Analysis. For a production-mode local test, set `SHERPAI_ENABLE_ANALYSIS=1` at both build and start. A normal hosted build keeps the laptop tools hidden. The full local stack starts the player when its Python environment is installed. For web-only development or a production-mode local test, run `npm run dev:geo-video` separately.
 
 1. Drop an authorized road-facing MP4, MOV or M4V. Review the probed display size, duration, rotation, codec, audio, timing and location tag. The tag alone cannot locate frames. See [input limits and accepted telemetry](README.md).
-2. Select the provider, mode, object groups, confidence and MP4 overlays. Open-source CV uses NanoDet 2022nov and OpenCV paint and appearance estimates. GeoVision v1 uses the verified local ONNX export of the SherpAI PyTorch model. Run the [training and export commands](PHASE2.md) if it is unavailable. The UI checks installed assets through `GET /capabilities`. Each run records the actual provider version and settings.
+2. Select the provider, mode, object groups, confidence and MP4 overlays. Open-source CV uses NanoDet 2022nov and OpenCV paint and appearance estimates. GeoVision v2 runs the bundled trained object, lane and context graphs. See the [road model card](ROAD_MODEL.md) for data sources and current results. The UI checks installed assets through `GET /capabilities`. Each run records the actual provider version and settings.
 3. Attach a timed GPS log, local road lines, an aligned IMU or calibration as available. Camera JSON expects numeric `focal_px`, `height_m`, `pitch_deg` and optional `center_fraction`. Verify the units and camera mount. Select **Include location in map and exports** only when authorized. Review the privacy controls before starting.
 4. Analyze. All modes decode every frame. **Balanced** runs temporal analysis. **Fast scan** skips optical flow, event analysis, forecasts and saved dense layers. The custom network still computes its joint outputs. **High Accuracy** adds a center crop and suppresses duplicate boxes on NanoDet only. Its benefit depends on the scene. The progress bar uses processed presentation time. The ETA starts after three seconds and 5% coverage. A cancelled worker discards partial results. Retry from the retained source. No crash resume or partial review is available.
 5. Use **Analyzed** to inspect the processed video. **Original** and original split view can show unblurred footage. Click a box or jump to a temporary track, step by frame, or use its first and last times. Dashed boxes mark scores below 50%. Trails show recent observed centers. The dashed gold forecast and residual circle describe an uncertain image-plane prediction. Select semantic or relative closeness layers on compatible GeoVision runs. The overlay controls only change interactive display.
@@ -31,7 +31,9 @@ Face and lower-vehicle blurring default on. Dedicated regional plate detection r
 
 Do not expose this service publicly. A future hosted design would need authenticated job ownership, tenant-scoped encrypted storage, an isolated decode sandbox, quotas, audited deletion, monitored dependency patching, model licensing and privacy review. No sensitive staging deployment is configured.
 
-## Evaluation on 15 December 2026
+## GeoVision v1 evaluation on 15 December 2026
+
+For the current player, see the [GeoVision v2 results](ROAD_MODEL.md).
 
 **Keep Open-source CV Balanced as the default.** On the public Kranj recording, GeoVision missed 28 of 29 labeled cars at the tracking operating point. The extra NanoDet pass recovered more small cars there, at higher cost and with worse performance on the standard generated test. One small real-world sample cannot establish that High Accuracy improves every drive.
 
@@ -53,7 +55,7 @@ GeoVision was trained from scratch on 1,000 generated frames across 200 drives. 
 
 No reliable real-road lane, segmentation, metric depth, traffic-event or weather scores are available. The [temporal tests](tests/test_temporal.py) cover known input sequences, including missing inputs. The integration test checks aligned braking candidates. The [replay](reports/release/replay.json) found five matched forecasts out of 21 eligible instances for Balanced NanoDet, with 59.45 px final displacement error at 0.4 s. GeoVision had no matched forecasts. No validated near-miss, collision, traffic-state, traffic violation or fault determination exists. GeoVision crosswalk pixels have no independent site validation. The RDD2022 [pavement experiment](PHASE2.md) failed acceptance, so the workbench cannot assess potholes, cracks, deterioration or guardrail defects. Never interpret an unavailable capability as a negative finding.
 
-## Performance and verification
+## GeoVision v1 performance and verification
 
 A fresh process per mode ran the same 157-frame 640 × 360 Kranj segment on an Apple M5 Pro with CPU ONNX, default privacy, tracking and both MP4 encodes. Worker time includes model construction and processing, excluding fixture preparation, interpreter startup, upload and queueing. Throughput uses 5.2 seconds between first and last timestamps. Peak RSS includes libraries and clip preparation. No GPU allocation is inferred.
 
@@ -105,4 +107,4 @@ For site checks follow [CI](../../.github/workflows/ci.yml). Set `TEST_GEOVIDEO_
 
 [Analysis menu](docs/screenshots/workspace-menu.png) · [Setup](docs/screenshots/setup.png) · [Track inspection](docs/screenshots/inspection.png) · [Comparison](docs/screenshots/comparison.png) · [Map fixture](docs/screenshots/map-fixture.png) · [Mobile audit fixture](docs/screenshots/review-mobile.png)
 
-The inspection and comparison screenshots show resized, blurred and annotated frames from Renato Lozinšek's [On the Road – Driving through Kranj](https://commons.wikimedia.org/wiki/File:On_the_Road-_Driving_through_Kranj.webm), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The visible mistakes are real model outputs. The map and mobile screenshots use a generated road, a synthetic GPS log and a test reviewer decision. No original videos, private telemetry or model binaries are included.
+The inspection and comparison screenshots show resized, blurred and annotated frames from Renato Lozinšek's [On the Road – Driving through Kranj](https://commons.wikimedia.org/wiki/File:On_the_Road-_Driving_through_Kranj.webm), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The visible mistakes are real model outputs. The map and mobile screenshots use a generated road, a synthetic GPS log and a test reviewer decision. The v2 player bundles the [sample excerpts](ui/samples/catalog.json) and [model graphs](vision/checkpoints/road_v2/manifest.json).

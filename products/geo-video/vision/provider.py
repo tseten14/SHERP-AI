@@ -51,7 +51,7 @@ class LocalVision:
         self.last = None
         self.prev = None
 
-    def infer(self, image):
+    def infer_context(self, image):
         started = perf_counter()
         h, w = image.shape[:2]
         blob = (
@@ -63,7 +63,11 @@ class LocalVision:
         self.graph_s += perf_counter() - ready_at
         self.dense = sem[0], lane[0], near[0], expit(sky[0])
         self.shape = h, w
-        grid = det[0]
+        return det[0]
+
+    def infer(self, image):
+        h, w = image.shape[:2]
+        grid = self.infer_context(image)
         prob = softmax(grid[5:], axis=0)
         confidence = expit(grid[0]) * prob.max(0)
         boxes = []
@@ -102,8 +106,7 @@ class LocalVision:
                 )
         return output
 
-    def decode(self, t):
-        h, w = self.shape
+    def decode_context(self, t):
         current = self.dense
         if self.last is not None and 0 < t - self.last < 0.3:
             current = tuple(
@@ -119,6 +122,12 @@ class LocalVision:
         lighting = [name for name, p in self.conditions.items() if p >= 0.72]
         if "day" in lighting and "night" in lighting:
             lighting = [name for name in lighting if name not in ("day", "night")]
+
+        return lanes, lighting or ["unknown"]
+
+    def decode(self, t):
+        lanes, lighting = self.decode_context(t)
+        h, w = self.shape
 
         def pixel(x, y):
             return (

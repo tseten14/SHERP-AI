@@ -1,0 +1,192 @@
+{
+  "v1": {
+    "objects": {
+      "stop sign": {
+        "truth": 10,
+        "pred": 4,
+        "tp": 0,
+        "ap50_above_floor": 0.0
+      },
+      "truck": {
+        "truth": 28,
+        "pred": 17,
+        "tp": 0,
+        "ap50_above_floor": 0.0
+      },
+      "car": {
+        "truth": 122,
+        "pred": 98,
+        "tp": 0,
+        "ap50_above_floor": 0.0
+      },
+      "bus": {
+        "truth": 32,
+        "pred": 11,
+        "tp": 0,
+        "ap50_above_floor": 0.0
+      },
+      "person": {
+        "truth": 349,
+        "pred": 15,
+        "tp": 0,
+        "ap50_above_floor": 0.0
+      },
+      "motorcycle": {
+        "truth": 28,
+        "pred": 17,
+        "tp": 0,
+        "ap50_above_floor": 0.0
+      },
+      "traffic light": {
+        "truth": 65,
+        "pred": 7,
+        "tp": 0,
+        "ap50_above_floor": 0.0
+      },
+      "bicycle": {
+        "truth": 45,
+        "pred": 10,
+        "tp": 0,
+        "ap50_above_floor": 0.0
+      }
+    },
+    "kranj": {
+      "truth": 29,
+      "pred": 16,
+      "matches": 1,
+      "raw_AP50": 0.019801980198019802
+    },
+    "lane_road_iou": [
+      0.09009421950598422,
+      0.13178659668784287
+    ],
+    "boundary_pixels": 645,
+    "boundary_pixels_within_two_cells_of_paint": 521,
+    "frames_with_boundaries": 30,
+    "frames": 96
+  },
+  "v2": {
+    "objects": {
+      "stop sign": {
+        "truth": 10,
+        "pred": 6,
+        "tp": 5,
+        "ap50_above_floor": 0.504950495049505
+      },
+      "truck": {
+        "truth": 28,
+        "pred": 11,
+        "tp": 6,
+        "ap50_above_floor": 0.20297029702970298
+      },
+      "car": {
+        "truth": 122,
+        "pred": 86,
+        "tp": 56,
+        "ap50_above_floor": 0.46494757254511787
+      },
+      "bus": {
+        "truth": 32,
+        "pred": 26,
+        "tp": 23,
+        "ap50_above_floor": 0.7461011542609359
+      },
+      "person": {
+        "truth": 349,
+        "pred": 228,
+        "tp": 170,
+        "ap50_above_floor": 0.546441581583853
+      },
+      "motorcycle": {
+        "truth": 28,
+        "pred": 19,
+        "tp": 16,
+        "ap50_above_floor": 0.5570215579718077
+      },
+      "traffic light": {
+        "truth": 65,
+        "pred": 31,
+        "tp": 18,
+        "ap50_above_floor": 0.3067360830230951
+      },
+      "bicycle": {
+        "truth": 45,
+        "pred": 14,
+        "tp": 12,
+        "ap50_above_floor": 0.32882200546118645
+      }
+    },
+    "kranj": {
+      "truth": 29,
+      "pred": 31,
+      "matches": 25,
+      "raw_AP50": 0.7855374823196604
+    },
+    "lane_road_iou": [
+      0.5242161527931687,
+      0.8213037954581547
+    ],
+    "boundary_pixels": 2806,
+    "boundary_pixels_within_two_cells_of_paint": 2713,
+    "frames_with_boundaries": 62,
+    "frames": 96
+  },
+  "upstream_yolo11n": {
+    "objects": {
+      "stop sign": {
+        "truth": 10,
+        "pred": 4,
+        "tp": 4,
+        "ap50_above_floor": 0.504950495049505
+      },
+      "truck": {
+        "truth": 28,
+        "pred": 14,
+        "tp": 5,
+        "ap50_above_floor": 0.1516177933582832
+      },
+      "car": {
+        "truth": 122,
+        "pred": 73,
+        "tp": 54,
+        "ap50_above_floor": 0.4815789616926152
+      },
+      "bus": {
+        "truth": 32,
+        "pred": 25,
+        "tp": 22,
+        "ap50_above_floor": 0.7605374823196606
+      },
+      "person": {
+        "truth": 349,
+        "pred": 190,
+        "tp": 166,
+        "ap50_above_floor": 0.5735448782331019
+      },
+      "motorcycle": {
+        "truth": 28,
+        "pred": 16,
+        "tp": 15,
+        "ap50_above_floor": 0.6462146214621463
+      },
+      "traffic light": {
+        "truth": 65,
+        "pred": 21,
+        "tp": 16,
+        "ap50_above_floor": 0.3178011150475165
+      },
+      "bicycle": {
+        "truth": 45,
+        "pred": 15,
+        "tp": 13,
+        "ap50_above_floor": 0.37722772277227723
+      }
+    },
+    "kranj": {
+      "truth": 29,
+      "pred": 31,
+      "matches": 25,
+      "raw_AP50": 0.8325876501990128
+    }
+  }
+}

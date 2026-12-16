@@ -1,0 +1,123 @@
+[
+  {
+    "file": "krakow-crosswalk.mp4",
+    "title": "Kraków streets and crosswalks",
+    "focus": "Pedestrians, crossing paint, side streets, and parked-car occlusion.",
+    "author": "Relaxing Roads 4K",
+    "source": "https://commons.wikimedia.org/wiki/File:City_Driving_4K-_Krak%C3%B3w_Poland_2024.webm",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "excerptSeconds": [36, 47],
+    "frames": 330
+  },
+  {
+    "file": "wonju-signals.mp4",
+    "title": "Wonju signalized approach",
+    "focus": "Signal heads, queued vehicles, turn lanes, and dusk exposure.",
+    "author": "Choi Kwang-mo",
+    "source": "https://commons.wikimedia.org/wiki/File:2020-04-16_%EC%9B%90%EC%A3%BC%EC%8B%9C_%EB%8F%84%EB%A1%9C%EC%A3%BC%ED%96%89.webm",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "excerptSeconds": [13, 24],
+    "frames": 264
+  },
+  {
+    "file": "maryland-freeway-split.mp4",
+    "title": "Maryland freeway split",
+    "focus": "Vehicles at different distances and lane markings across a split.",
+    "author": "Illegitimate Barrister",
+    "source": "https://commons.wikimedia.org/wiki/File:Driving_eastbound_on_I-495_from_the_I-270_Spur_to_Cedar_Lane_(1_June_2026).webm",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "excerptSeconds": [8, 19],
+    "frames": 157
+  },
+  {
+    "file": "annapolis-traffic-queue.mp4",
+    "title": "Annapolis traffic queue",
+    "focus": "Close and overlapping vehicles, queue tracking, and partial occlusion.",
+    "author": "Illegitimate Barrister",
+    "source": "https://commons.wikimedia.org/wiki/File:Driving_from_Broad_Creek_to_Jennifer_Road_in_Annapolis%2C_Maryland_(1_June_2026).webm",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "excerptSeconds": [6, 17],
+    "frames": 157
+  },
+  {
+    "file": "west-virginia-mountain-bends.mp4",
+    "title": "West Virginia mountain bends",
+    "focus": "Curved yellow centerlines, moving shadows, and oncoming traffic.",
+    "author": "Andy Arthur",
+    "source": "https://commons.wikimedia.org/wiki/File:US_33_in_West_Virginia_1-ftOd1hgDi5c.webm",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "excerptSeconds": [11, 23],
+    "frames": 360
+  },
+  {
+    "file": "grunburg-tunnel.mp4",
+    "title": "Grünburg tunnel traffic",
+    "focus": "Tunnel entry, oncoming vehicles, a truck, and artificial lighting.",
+    "author": "Christoph Waghubinger (Lewenstein)",
+    "source": "https://commons.wikimedia.org/wiki/File:Fahrt_durch_den_Tunnel_Gruenburg_1.webm",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "excerptSeconds": [1, 17],
+    "frames": 400
+  },
+  {
+    "file": "steyr-wet-tunnel.mp4",
+    "title": "Steyr wet tunnel at night",
+    "focus": "Wet reflections, taillights, and a dark tunnel exit.",
+    "author": "Christoph Waghubinger (Lewenstein)",
+    "source": "https://commons.wikimedia.org/wiki/File:Fahrt_durch_den_Tomitztunnel_1.webm",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "excerptSeconds": [10, 23],
+    "frames": 325
+  },
+  {
+    "file": "ljubljana-fog.mp4",
+    "title": "Ljubljana fog at night",
+    "focus": "Low contrast, lamp halos, and road users among parked cars.",
+    "author": "Renato Lozinšek",
+    "source": "https://commons.wikimedia.org/wiki/File:On_the_Road-_Foggy_Ljubljana.webm",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "excerptSeconds": [6, 18],
+    "frames": 360
+  },
+  {
+    "file": "oregon-winter-storm.mp4",
+    "title": "Oregon winter storm",
+    "focus": "Snow-covered markings and a narrow portrait windshield view.",
+    "author": "Oregon Department of Transportation",
+    "source": "https://commons.wikimedia.org/wiki/File:US_26_in_the_snow.webm",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "excerptSeconds": [1, 13],
+    "frames": 360
+  },
+  {
+    "file": "gansu-sunset.mp4",
+    "title": "Gansu sunset highway",
+    "focus": "Low sun, sparse traffic, long sightlines, and dark lane paint.",
+    "author": "Liuxingy",
+    "source": "https://commons.wikimedia.org/wiki/File:%E8%82%83%E5%8C%97_%E8%82%83%E9%98%BF%E5%85%AC%E8%B7%AF%E4%B9%8B%E6%97%A5%E8%90%BD%E5%A4%A7%E9%81%93.webm",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "excerptSeconds": [27, 39],
+    "frames": 359
+  },
+  {
+    "file": "kranj-dashcam-sample.mp4",
+    "title": "Kranj dashcam sample",
+    "focus": "Original reference clip for a quick vehicle-tracking check.",
+    "author": "Renato Lozinšek",
+    "source": "https://commons.wikimedia.org/wiki/File:On_the_Road-_Driving_through_Kranj.webm",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "excerptSeconds": [10.4, 15.633],
+    "frames": 157
+  }
+]

@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
-from models import Detection, NanoDet, Options, letterbox
+from models import Detection, NanoDet, Options, is_dashcam_foreground, letterbox
 from render import Redactor, blur
 from scene import Road
 from tracking import Tracker
@@ -17,6 +17,19 @@ def test_model_scaling_and_privacy():
     image[28:31, 28:31] = 255
     blur(image, (20, 20, 40, 40))
     assert image.max() < 100
+
+
+def test_dashcam_foreground_does_not_remove_nearby_vehicles():
+    hood = Detection(label="car", box=(147, 211, 638, 360), confidence=0.457)
+    approaching = Detection(label="car", box=(207, 199, 242, 223), confidence=0.535)
+    close_car = Detection(label="car", box=(70, 135, 570, 360), confidence=0.56)
+    truck = Detection(label="truck", box=(10, 180, 640, 360), confidence=0.55)
+    high_confidence_car = Detection(label="car", box=hood.box, confidence=0.86)
+    assert is_dashcam_foreground(hood, 640, 360)
+    assert not any(
+        is_dashcam_foreground(detection, 640, 360)
+        for detection in (approaching, close_car, truck, high_confidence_car)
+    )
 
 
 def test_track_gap_and_schema():

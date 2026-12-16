@@ -362,6 +362,44 @@ details[open] > :not(summary) {
 #useSample {
   padding: 11px 18px;
 }
+#samplePicker {
+  width: min(660px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 18px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--ui-panel-shadow);
+}
+#samplePicker::backdrop {
+  background: #0c1522a8;
+}
+.sample-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+#sampleStatus:empty {
+  display: none;
+}
+#sampleChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 8px;
+}
+#sampleChoices button {
+  display: grid;
+  gap: 3px;
+  padding: 9px 12px;
+  text-align: left;
+}
+#sampleChoices small {
+  color: var(--sub);
+  font-weight: 400;
+}
 #sampleCredit a {
   background: none;
   border: 0;
