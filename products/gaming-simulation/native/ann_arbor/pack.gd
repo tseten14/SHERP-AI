@@ -40,8 +40,18 @@ func packed_texture(texture, role="albedo_texture"):
 		return null
 	var path = output.path_join("textures").path_join(key+".res")
 	var packed = ImageTexture.create_from_image(img)
-	if ResourceSaver.save(packed,path,ResourceSaver.FLAG_CHANGE_PATH) != OK:
+	# Sparse wear maps contain long runs of identical S3TC blocks. Compress
+	# those runs for disk without changing any blocks sent to the GPU.
+	var flags = ResourceSaver.FLAG_CHANGE_PATH
+	if role == "linear":
+		flags |= ResourceSaver.FLAG_COMPRESS
+	if ResourceSaver.save(packed,path,flags) != OK:
 		return null
+	if role == "linear":
+		var check = ResourceLoader.load(path, "ImageTexture", ResourceLoader.CACHE_MODE_IGNORE)
+		if not check or check.get_image().get_data() != img.get_data():
+			push_error("Street texture failed its storage round trip: " + key)
+			return null
 	register_resource(packed,"textures/"+key+".res")
 	baked_textures[key] = packed
 	return packed
