@@ -67,7 +67,11 @@ func instances(root, mesh, transforms, label, distance=0.0, begin=0.0):
 		node.multimesh.set_instance_transform(i,transforms[i])
 		var pos = transforms[i].origin
 		var amount = .95 + .05 * variation.get_noise_2d(pos.x,pos.z)
-		node.multimesh.set_instance_color(i,Color(amount,amount,amount,1))
+		var tint = Color(amount,amount,amount,1)
+		if label.begins_with("tree") or label.begins_with("TreeCanopy"):
+			var hue = .5 + .5 * variation.get_noise_2d(pos.x * 5.,pos.z * 5.)
+			tint = Color(.54,.78,.70).lerp(Color(1.24,1.07,.57), hue)
+		node.multimesh.set_instance_color(i,tint)
 	root.add_child(node)
 	node.owner = root
 
@@ -155,7 +159,8 @@ func replace_canopies(scene, trees, near_view):
 			var placements=[]
 			for tree in groups[key]:
 				var scale_factor=(4.0+1.55*tree[3])/4.76
-				var basis=Basis(Vector3.UP,tree[4]).scaled(Vector3.ONE*scale_factor)
+				var stretch = variation.get_noise_2d(tree[0] * 2.,tree[2] * 2.) * .23
+				var basis=Basis(Vector3.UP,tree[4]).scaled(Vector3(1.+stretch,1.,1.-stretch)*scale_factor)
 				placements.append(Transform3D(basis,Vector3(tree[0],tree[1],tree[2])))
 			var suffix="_%d_%d"%[key.x,key.y]
 			add_asset(scene,"tree",placements,44.,0.,suffix)

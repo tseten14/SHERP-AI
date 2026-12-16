@@ -19,6 +19,9 @@ from shops import prepare as shops
 from furniture import prepare as furniture
 from frontages import prepare as frontages
 from provenance import record
+from asset_registry import publish
+from facade_detail import prepare as facade_detail
+from street_finish import prepare as street_finish
 from free_roam import prepare as prepare_free_roam
 
 
@@ -64,7 +67,11 @@ def main():
     run(["node", "worldbuild/parked_cars.mjs"])
     build()
     road_detail()
+    facade_detail()
+    street_finish()
     run(["node", "worldbuild/optimize.mjs"])
+    record()
+    publish()
     run([engine, "--path", "native", "--script", "res://ann_arbor/pack.gd"])
     run(
         [
@@ -76,7 +83,6 @@ def main():
             "res://ann_arbor/validate.gd",
         ]
     )
-    record()
     prepare_free_roam()
     run(
         [

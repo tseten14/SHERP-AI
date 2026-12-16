@@ -8,7 +8,7 @@ from shapely import constrained_delaunay_triangles, get_parts, segmentize
 from shapely.geometry import LineString, Polygon, box, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
-from build import BASE, CELL, EXCLUDE, WALK, Batch, material, number, polygons
+from build import BASE, CELL, EXCLUDE, WALK, Batch, material, polygons
 from geography import DATA, Terrain
 from road_surface import conform_paint
 from lane_width import section, right_offset

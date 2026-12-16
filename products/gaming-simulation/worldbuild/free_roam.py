@@ -15,6 +15,7 @@ from shapely.ops import unary_union
 import trimesh
 from geography import DATA, Terrain
 from lane_width import section
+from asset_registry import publish
 
 PRODUCT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +26,10 @@ def audio(directory):
     t = np.arange(rate * 4) / rate
     noise = rng.normal(0, 1, len(t))
     grain = np.convolve(noise, np.ones(11) / 11, mode="same")
-    sine = lambda hz: np.sin(2 * np.pi * hz * t)
+
+    def sine(hz):
+        return np.sin(2 * np.pi * hz * t)
+
     clips = {
         "motor": (0.42 * sine(36) + 0.20 * sine(72) + 0.10 * sine(108))
         * (0.88 + 0.12 * sine(18))
@@ -92,10 +96,10 @@ def prepare():
     spawn = min(
         (
             i
-            for i, l in enumerate(data)
-            if l["street"] == "South Main Street"
-            and l["b"][2] < l["a"][2]
-            and l["ordinal"] == 0
+            for i, lane in enumerate(data)
+            if lane["street"] == "South Main Street"
+            and lane["b"][2] < lane["a"][2]
+            and lane["ordinal"] == 0
         ),
         key=lambda i: LineString([lanes[i]["line"][0], lanes[i]["line"][1]]).distance(
             shapely.Point(-455, 207)
@@ -133,6 +137,21 @@ def prepare():
         buildings.buffer(0.25),
         grid_size=0.03,
     )
+    # Keep pedestrian routes clear of decorative objects without changing the road graph.
+    detail = DATA / "street-finish/cells.json"
+    if detail.exists():
+        obstacles = []
+        for key, record in json.loads(detail.read_text()).items():
+            x, n = world["chunks"][key]["origin"]
+            for item in record["placements"]:
+                u, _, v = item["position"]
+                radius = {"bench": 1.12, "planter": 0.72}.get(item["kind"], 0.5)
+                obstacles.append(
+                    shapely.Point(x + u, n - v).buffer(radius, quad_segs=3)
+                )
+        pedestrian = shapely.difference(
+            pedestrian, unary_union(obstacles), grid_size=0.03
+        )
     for key, cell in world["chunks"].items():
         x, n = cell["origin"]
         # Pad tile bounds to give Recast room for erosion before cutting the tile edges.
@@ -161,6 +180,7 @@ def prepare():
     if flagship.exists():
         model_command.append(str(DATA / json.loads(flagship.read_text())["asset"]))
     subprocess.run(model_command, cwd=PRODUCT, check=True)
+    publish(directory)
     engine = os.environ.get(
         "SHERPAI_GODOT", str(DATA.parent / "tools/Godot.app/Contents/MacOS/Godot")
     )

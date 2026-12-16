@@ -92,7 +92,7 @@ def prepare():
                     if width > 10:
                         part(
                             "metal",
-                            width * 0.46,
+                            width * 0.5 - 0.14,
                             cornice * 0.50,
                             0.095,
                             0.11,
@@ -101,28 +101,22 @@ def prepare():
                         )
                     bays = max(1, round(width / 5.8))
                     spacing = width / bays
-                    part("trim", 0, 3.77, 0.12, width, 0.15, 0.24)
+                    # Do not span an entire elevation with a sign rail. At
+                    # a sloped shopfront it would run through the upper sash.
+                    # The baked opening frames already supply vertical trim.
                     for i in range(bays):
                         u = -width / 2 + (i + 0.5) * spacing
-                        part(
-                            "awning" + str(seed % 3),
-                            u,
-                            3.07,
-                            0.58,
-                            spacing * 0.9,
-                            0.18,
-                            1.2,
-                        )
-                        part(
-                            "awning" + str(seed % 3),
-                            u,
-                            2.89,
-                            1.12,
-                            spacing * 0.9,
-                            0.29,
-                            0.08,
-                        )
-                        part("trim", u - spacing * 0.46, 1.55, 0.07, 0.16, 3.1, 0.16)
+                        # Adjacent pairs of storefronts may share a canopy.
+                        # Leave room for a bare entrance and the corner pipe.
+                        if bays >= 3 and (seed + i) % 4 == 0:
+                            continue
+                        fabric = "awning" + str((seed + i // 2) % 3)
+                        depth = (0.82, 1.05, 1.22)[(seed // 3 + i // 2) % 3]
+                        span = min(spacing - 0.62, spacing * 0.87)
+                        drop = 0.16 if seed % 2 else 0.23
+                        part(fabric, u, 3.04, depth / 2 - 0.02, span, 0.11, depth)
+                        part(fabric, u, 3 - drop / 2, depth - 0.07, span, drop, 0.06)
+                        part("metal", u, 3 - drop, depth - 0.07, span, 0.025, 0.065)
                 elif (
                     kind in ("apartments", "residential", "dormitory")
                     and width > 9
@@ -136,6 +130,27 @@ def prepare():
                             part("metal", u + offset, 4.12, 1.05, 0.045, 0.93, 0.045)
                 elif kind in ("university", "office", "parking") and width > 9:
                     part("trim", 0, 3.55, 0.10, width, 0.23, 0.23)
+    # Each sign is 22 cm in front of its source wall. Mount it directly
+    # behind the board and limit the brackets to the width of the sign.
+    signs = json.loads((DATA / "shop-signs.json").read_text())
+    for key, entries in signs.items():
+        for sign in entries:
+            x, y, z = sign["position"]
+            yaw = sign["yaw"]
+            for side in (-1, 1):
+                offset = side * sign["width"] * 0.34
+                out[key].append(
+                    [
+                        "metal",
+                        round(x + math.cos(yaw) * offset - math.sin(yaw) * 0.20, 3),
+                        round(y, 3),
+                        round(z - math.sin(yaw) * offset - math.cos(yaw) * 0.20, 3),
+                        round(yaw, 5),
+                        0.08,
+                        0.17,
+                        0.34,
+                    ]
+                )
     (DATA / "frontages.json").write_text(json.dumps(out, separators=(",", ":")))
     print(sum(map(len, out.values())), "modular facade elements")
 

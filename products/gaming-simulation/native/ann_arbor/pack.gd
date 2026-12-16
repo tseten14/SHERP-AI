@@ -17,7 +17,7 @@ func imported(path):
 		return null
 	return doc.generate_scene(state)
 
-func packed_texture(texture):
+func packed_texture(texture, role="albedo_texture"):
 	if texture == null:
 		return null
 	if texture.resource_path.begins_with(CityPack.PREFIX+"textures/"):
@@ -27,6 +27,7 @@ func packed_texture(texture):
 		return null
 	var hash_context = HashingContext.new()
 	hash_context.start(HashingContext.HASH_SHA256)
+	hash_context.update(("%s:%d:%d:%d" % [role,img.get_width(),img.get_height(),img.get_format()]).to_utf8_buffer())
 	hash_context.update(img.get_data())
 	var key = hash_context.finish().hex_encode()
 	if baked_textures.has(key):
@@ -34,7 +35,7 @@ func packed_texture(texture):
 	if img.is_compressed() and img.decompress() != OK:
 		return null
 	img.convert(Image.FORMAT_RGBA8)
-	img.generate_mipmaps()
+	img.generate_mipmaps(role == "normal_texture")
 	if img.compress(Image.COMPRESS_S3TC) != OK:
 		return null
 	var path = output.path_join("textures").path_join(key+".res")
@@ -87,7 +88,7 @@ func bake_materials(mesh):
 			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		for slot in ["albedo_texture","normal_texture","roughness_texture","metallic_texture","ao_texture"]:
 			if material.get(slot) == null: continue
-			var texture = packed_texture(material.get(slot))
+			var texture = packed_texture(material.get(slot),slot)
 			if texture == null: return false
 			material.set(slot,texture)
 	return true
@@ -131,8 +132,24 @@ func bake_asset(path, kind):
 			if parent is Node3D: transform = parent.transform * transform
 			parent = parent.get_parent()
 		var mesh = node.mesh
+		# Give instanced leaf cards and the lamp diffuser separate material responses.
 		var target = output.path_join("street-art/%s-%d.res" % [kind,parts.size()])
-		if not bake_materials(mesh) or ResourceSaver.save(mesh,target,ResourceSaver.FLAG_CHANGE_PATH | ResourceSaver.FLAG_COMPRESS) != OK:
+		if not bake_materials(mesh):
+			scene.free()
+			return []
+		for surface in mesh.get_surface_count():
+			var source = mesh.surface_get_material(surface)
+			if kind in ["tree","tree_mid"] and source is StandardMaterial3D and source.resource_name.ends_with("_leaves"):
+				var leaf = ShaderMaterial.new()
+				leaf.shader = preload("res://ann_arbor/leaves.gdshader")
+				leaf.set_shader_parameter("leaves",source.albedo_texture)
+				leaf.set_shader_parameter("leaf_tint",source.albedo_color)
+				mesh.surface_set_material(surface, leaf)
+			elif kind=="street_lamp" and mesh.surface_get_array_index_len(surface)==108:
+				var lens = ShaderMaterial.new()
+				lens.shader = preload("res://ann_arbor/lamp.gdshader")
+				mesh.surface_set_material(surface, lens)
+		if ResourceSaver.save(mesh,target,ResourceSaver.FLAG_CHANGE_PATH | ResourceSaver.FLAG_COMPRESS) != OK:
 			scene.free()
 			return []
 		register_resource(mesh,"street-art/"+target.get_file())
@@ -166,6 +183,8 @@ func pack():
 	var cabinet_mesh = imported_cabinet.find_children("*","MeshInstance3D",true,false)[0].mesh
 	var furniture = preload("res://ann_arbor/furniture.gd").new(cabinet_mesh, assets)
 	imported_cabinet.free()
+	var facade_detail = preload("res://ann_arbor/facade_detail.gd").new(root_dir,packed_texture)
+	var finish = preload("res://ann_arbor/street_finish.gd").new(root_dir,packed_texture)
 	var masts = preload("res://ann_arbor/signal_masts.gd").new()
 	for key in catalog.chunks:
 		var base = root_dir.path_join("optimized").path_join(key)
@@ -177,6 +196,9 @@ func pack():
 			return
 		furniture.replace_canopies(near_view,trees.get(key,[]),true)
 		furniture.replace_canopies(far_view,trees.get(key,[]),false)
+		if not facade_detail.glaze(far_view) or not finish.apply(far_view,key,catalog.chunks[key].sha256):
+			quit(1)
+			return
 		var distant = PackedScene.new()
 		if distant.pack(far_view) != OK or ResourceSaver.save(distant,output.path_join(key+"-far.scn"),ResourceSaver.FLAG_COMPRESS) != OK:
 			quit(1)
@@ -203,9 +225,12 @@ func pack():
 						return
 					if child.name=="approach":child.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		masts.apply(near_view,props.get(key,[]),furniture)
-		furniture.apply(near_view,props.get(key,[]))
+		finish.furnish(near_view,key,props.get(key,[]),furniture)
 		furniture.add_frontages(near_view,frontages.get(key,[]))
 		furniture.add_signs(near_view,signs.get(key,[]))
+		if not facade_detail.apply(near_view,key) or not finish.apply(near_view,key,catalog.chunks[key].sha256):
+			quit(1)
+			return
 		var packed = PackedScene.new()
 		if packed.pack(near_view) != OK or ResourceSaver.save(packed,output.path_join(key+".scn"),ResourceSaver.FLAG_COMPRESS) != OK:
 			quit(1)
