@@ -2,6 +2,8 @@
 
 The [city build](full-city.md) runs on the personal Mac. Only the packaged cells, local materials, shared tree meshes and gameplay files are needed to play. The authoring database, imagery, lookup tables and Python tools stay outside the game. The downloadable ZIP and native review captures stay outside Git.
 
+The separate [Main and Liberty drive](liberty.md) documents its evidence, replay, rendering trials and remaining review gates. It leaves the installed city intact.
+
 ## What was checked at street level
 
 I compared the game with Google Maps Street View at [Main and Liberty facing north](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.2795983,-83.7487076&heading=352.98&pitch=5.45), [looking toward the eastern corners](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.2795983,-83.7487076&heading=107.2&pitch=5.45) and [from West Liberty](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=42.2796027,-83.7488314&heading=137&pitch=7). The April 2024 views show a low blue-gray canopy and bell, orange trim on the Fritz Building, pale masonry at the Binder Block and grouped upper windows on the southwest corner. The four façades now have individual storefront finishes, projecting detail and distinct upper openings. The first native review showed an unwanted extra row of windows over the bell and repeated wood shop frames. A second pass removed the openings there and adjusted the paint, posts, doors and signage.
