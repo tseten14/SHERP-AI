@@ -5,6 +5,10 @@ var materials = {}
 var canopies = {}
 var cabinet: Mesh
 var furniture
+var tree_baker = preload("res://ann_arbor/city_trees.gd").new()
+var walls = preload("res://ann_arbor/city_walls.gd").new()
+var landmarks = preload("res://ann_arbor/city_landmarks.gd").new(root_dir)
+var tower = preload("res://ann_arbor/bank_shell.gd").new(build)
 var masts = preload("res://ann_arbor/signal_masts.gd").new()
 
 
@@ -71,6 +75,8 @@ func add_mesh(scene, label, stream, material):
 	arrays[Mesh.ARRAY_VERTEX] = stream.get_buffer(12 * count).to_vector3_array()
 	arrays[Mesh.ARRAY_NORMAL] = stream.get_buffer(12 * count).to_vector3_array()
 	arrays[Mesh.ARRAY_TEX_UV] = stream.get_buffer(8 * count).to_vector2_array()
+	if label in ["elevation", "slate"]:
+		arrays[Mesh.ARRAY_TEX_UV2] = stream.get_buffer(8 * count).to_vector2_array()
 	if label == "asphalt":
 		var tangent = PackedFloat32Array()
 		tangent.resize(count * 4)
@@ -90,6 +96,21 @@ func add_mesh(scene, label, stream, material):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	scene.add_child(node)
 	node.owner = scene
+	return true
+
+
+func save_pilot(key):
+	for suffix in ["-far.scn", ".scn"]:
+		var scene = load(CityPack.PREFIX + key + suffix).instantiate()
+		if not tower.apply(scene, key, walls.finish) or not walls.reface(scene, key):
+			return false
+		var near_view = suffix == ".scn"
+		tree_baker.apply(scene, key, near_view)
+		if near_view and not landmarks.apply(scene, key):
+			return false
+		if not save_cell(scene, key + suffix):
+			return false
+		scene.free()
 	return true
 
 
@@ -122,15 +143,7 @@ func save_landscape(key, record):
 			push_error("Missing surface " + label)
 			return false
 	stream.close()
-	for axis in canopies:
-		var transforms = []
-		for t in record.trees:
-			var size = 4. + 1.55 * t[3]
-			var basis = (
-				Basis(Vector3.UP, t[4] + axis * PI / 2) * Basis.from_scale(Vector3(size, size, 1))
-			)
-			transforms.append(Transform3D(basis, Vector3(t[0], t[1] + size * .5, t[2])))
-		furniture.instances(scene, canopies[axis], transforms, "TreeCanopy%d" % axis, 0., 110.)
+	tree_baker.apply(scene, key, false)
 	# Distant cells have the same silhouettes, but omit physics, props and full tree meshes.
 	if not save_cell(scene, key + "-far.scn"):
 		return false
@@ -140,7 +153,11 @@ func save_landscape(key, record):
 			and not attach_collision(node, scene)
 		):
 			return false
-	furniture.replace_canopies(scene, record.trees, true)
+	tree_baker.apply(scene, key, true)
+	if not landmarks.apply(scene, key):
+		return false
+	if not record.trim.is_empty():
+		landmarks.add_batches(scene, {"fascia": record.trim})
 	masts.apply(scene, record.props, furniture)
 	furniture.apply(scene, record.props)
 	var lights = PackedVector3Array()
@@ -161,6 +178,15 @@ func make_city():
 	if not templates(pilot, catalog) or canopies.size() != 2 or not cabinet:
 		quit(1)
 		return
+	if (
+		not tree_baker.setup(root_dir, output, furniture, canopies, register_resource)
+		or not walls.setup(build, materials.red.get_shader_parameter("rooms"), packed_texture)
+	):
+		push_error("Missing city tree or wall assets")
+		quit(1)
+		return
+	materials.elevation = walls.finish
+	materials.slate = walls.finish
 	var river = ShaderMaterial.new()
 	river.shader = preload("res://ann_arbor/river.gdshader")
 	materials.water = river
@@ -173,6 +199,10 @@ func make_city():
 		var key = cell[0]
 		catalog.chunks[key] = {"origin": [cell[1], cell[2]]}
 		if cell[3]:
+			if not save_pilot(key):
+				push_error("Failed to prepare downtown " + key)
+				quit(1)
+				return
 			street_props[key] = mapped.get(key, [])
 			continue
 		var record = read_json(build.path_join(key + ".json"))
@@ -195,7 +225,8 @@ func make_city():
 	var file = FileAccess.open(root_dir.path_join("furniture.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(street_props))
 	file.close()
-	if not publish(catalog):
+	print("Pilot wall triangles mapped ", walls.matched, " fallback ", walls.fallback)
+	if walls.matched == 0 or not publish(catalog):
 		push_error("Failed publishing city pack")
 		quit(1)
 		return

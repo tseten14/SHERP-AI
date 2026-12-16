@@ -15,7 +15,9 @@ import shapely as sh
 from shapely.geometry import shape, box, LineString
 from shapely.ops import split
 
-from geography import DATA, CLIP
+import city_styles as styles
+from city_identity import identities
+from geography import DATA, CLIP, REPO
 from city_extent import local_boundary
 from city_rasters import CityTerrain, CityOrtho
 from lane_width import section
@@ -51,13 +53,6 @@ def triangles(polys):
     return coords.reshape(-1, 4, 2)[:, :3]
 
 
-def numeric(value, default):
-    try:
-        return float(str(value).split()[0])
-    except (ValueError, IndexError):
-        return default
-
-
 class Cell:
     def __init__(self, x, y):
         self.base = np.array([x, y])
@@ -66,6 +61,7 @@ class Cell:
         self.grid = terrain(*np.meshgrid(x + axis, y + axis)) - 240
         self.planes = sh.polygons(GRID + self.base)
         self.batches = defaultdict(list)
+        self.trim = []
 
     def z(self, xy):
         relative = np.clip((xy - self.base) / STEP, 0, CELL / STEP)
@@ -106,33 +102,18 @@ class Cell:
             uv[:, 1] = 1 - uv[:, 1]
         self.batches[label].append((self.vertices(xy, z), uv))
 
-    def building(self, g, f, seed):
-        tags = f["tags"]
+    def building(self, g, f):
+        d = designs[f["id"]]
         centroid = g.representative_point()
         floor = float(terrain(centroid.x, centroid.y)) - 240
-        kind = tags.get("building")
-        house = kind in {
-            "house",
-            "detached",
-            "bungalow",
-            "terrace",
-            "residential",
-            "garage",
-        } or (kind == "yes" and g.area < 280)
-        levels = numeric(
-            tags.get("building:levels"),
-            1 if kind in {"garage", "shed"} or g.area < 65 else (2 if house else 3),
-        )
-        h = np.clip(
-            numeric(f.get("height_m", tags.get("height")), levels * 3.35), 2.4, 120
-        )
-        label = (
-            str(seed % 5)
-            if house
-            else ("office" if h >= 20 else ("red" if seed % 3 else "cream"))
-        )
+        if d.get("seam"):
+            floor = float(terrain.pilot(centroid.x, centroid.y)) - 240
+        h = d["height"]
         shell = sh.orient_polygons(g.intersection(self.tile))
-        pitched = house and tags.get("roof:shape") not in ("flat", "terrace")
+        pitched = d["pitched"]
+        # Heights describe the roof. Allow room for a pitched attic without
+        # adding three metres to every survey and double counting that space.
+        rise = 0.0
         parts = [shell]
         if pitched:
             # GEOS can test parallel calipers during the minimum-area search.
@@ -145,6 +126,11 @@ class Cell:
             span = max(0.1, np.linalg.norm(side))
             axis = side / span
             center = rect.mean(axis=0)
+            rise = min(h * 0.29, 3.4, span * (0.37 if d["variant"] % 3 == 0 else 0.27))
+            if d.get("seam"):
+                rise = min(3.5, span * 0.32)
+            else:
+                h -= rise
             along = np.array([-axis[1], axis[0]]) * 1000
             ridge = LineString([center - along, center + along])
             parts = [
@@ -157,16 +143,25 @@ class Cell:
         def top(xy):
             z = np.full(len(xy), floor + h)
             if pitched:
-                z += min(3.2, span * 0.31) * np.maximum(
-                    0, 1 - 2 * np.abs((xy - center) @ axis) / span
-                )
+                z += rise * np.maximum(0, 1 - 2 * np.abs((xy - center) @ axis) / span)
             return z
 
         segments = []
         for part in parts:
             if part.area < 0.005:
                 continue
-            self.surface("roof", part, roof=top)
+            if pitched:
+                self.surface("slate", part, roof=top)
+                v, _ = self.batches["slate"][-1]
+                plan = v[:, [0, 2]] * [1, -1] + self.base - center
+                uv = np.column_stack((plan @ (along / 1000), abs(plan @ axis))) / 3.2
+                self.batches["slate"][-1] = (
+                    v,
+                    uv,
+                    np.tile([d["roof"], styles.ROOF * 256 + d["variant"]], (len(v), 1)),
+                )
+            else:
+                self.surface("roof", part, roof=top)
             for ring in sh.get_rings(sh.orient_polygons(sh.get_parts(part))):
                 p = sh.get_coordinates(ring)
                 segments.extend(zip(p[:-1], p[1:]))
@@ -183,32 +178,172 @@ class Cell:
         keep = (length > 0.02) & ~cut
         a, b, length = a[keep], b[keep], length[keep]
         low = np.minimum(np.minimum(self.z(a), self.z(b)), floor) - 0.55
-        u = np.maximum(1, np.rint(length / (7 if house else 9)))
+        if not len(length):
+            return
+        # Bay origins and counts follow the uncut rings (including across
+        # city-cell and ridge splits). Do not restart a window at a seam.
+        edges = [sh.get_coordinates(r) for r in sh.get_rings(sh.orient_polygons(g))]
+        start = np.vstack([r[:-1] for r in edges])
+        delta = np.vstack([np.diff(r, axis=0) for r in edges])
+        spans = np.maximum(0.001, np.linalg.norm(delta, axis=1))
+        tangent = delta / spans[:, None]
+        mid = (a + b) * 0.5
+        rel = mid[:, None, :] - start
+        t = np.clip((rel * tangent).sum(axis=2), 0.0, spans)
+        edge = ((rel - t[:, :, None] * tangent) ** 2).sum(axis=2).argmin(axis=1)
+        spacing = {
+            styles.SIDING: 3.45,
+            styles.PAIRED: 3.32,
+            styles.PANEL: 4.2,
+            styles.SHED: 3.7,
+            styles.GLASS: 1.88,
+            styles.PARKING: 5.2,
+            styles.STONE: 2.75,
+        }.get(d["style"], 2.34)
+        count = np.maximum(
+            1, np.rint(spans / (spacing * (0.91 + 0.06 * (d["variant"] % 4))))
+        )
+        ratio = count[edge] / spans[edge]
+        u0 = ((a - start[edge]) * tangent[edge]).sum(axis=1) * ratio
+        u1 = ((b - start[edge]) * tangent[edge]).sum(axis=1) * ratio
         xy = np.stack((a, a, b, a, b, b), axis=1).reshape(-1, 2)
-
-        def walls(mat, base, ha, hb):
-            z = np.stack((base, ha, hb, base, hb, base), axis=1).ravel()
-            v = np.maximum(1, np.rint(((ha + hb) * 0.5 - base) / 3.4))
-            uv = np.stack(
-                (u[:, None] * [0, 0, 1, 0, 1, 1], v[:, None] * [1, 0, 0, 1, 0, 1]),
-                axis=2,
+        style = np.where(spans[edge] < 1.5, 9, d["style"])
+        # Pick a single home entrance on a wide edge facing a nearby street.
+        entry = -1
+        if d["home"] and d["style"] != styles.SHED and np.max(spans) > 3.5:
+            centerline = sh.shortest_line(
+                centroid, streets.geometries[streets.nearest(centroid)]
             )
-            self.batches[mat].append((self.vertices(xy, z), uv.reshape(-1, 2)))
+            road = sh.get_coordinates(centerline)[-1]
+            toward = road - (start + delta * 0.5)
+            outward = tangent[:, [1, 0]] * [1, -1]
+            score = np.linalg.norm(toward, axis=1) - np.minimum(spans, 12) * 0.35
+            score[(spans < 3.5) | ((outward * toward).sum(axis=1) <= 0)] = np.inf
+            if np.isfinite(score.min()):
+                entry = int(score.argmin())
+                # Centre the doorway in a complete bay, even on split edges.
+                u0[edge == entry] -= count[entry] // 2
+                u1[edge == entry] -= count[entry] // 2
+                style[edge == entry] += 16
 
-        if (
-            not house
-            and h > 6
-            and kind in ("retail", "commercial", "office", "apartments")
-        ):
-            sill = np.full(len(a), floor + 3.4)
-            walls("storefront", low, sill, sill)
+        def walls(base, ha, hb, bottom, levels, mode):
+            z = np.stack((base, ha, hb, base, hb, base), axis=1).ravel()
+            uv = np.column_stack(
+                (
+                    np.stack((u0, u0, u1, u0, u1, u1), axis=1).ravel(),
+                    (z - bottom) * levels,
+                )
+            )
+            attr = np.column_stack(
+                (np.full(len(a), d["rgb"]), mode * 256 + d["variant"])
+            )
+            self.batches["elevation"].append(
+                (self.vertices(xy, z), uv, attr.repeat(6, axis=0))
+            )
+
+        terrace = d["shop"]
+        floors = d["floors"]
+        bottom = floor
+        if terrace:
+            storey = min(h, max(3.1, min(4.7, h / floors))) if floors > 1 else h
+            if d["landmark"] in {"way/485972927", "way/493526521"}:
+                storey = 3.35
+            sill = np.full(len(a), floor + storey)
+            walls(
+                low, sill, sill, floor, 1.0 / storey, np.where(spans[edge] < 1.45, 9, 8)
+            )
             low = sill
-        walls(label, low, top(a), top(b))
+            bottom += storey
+            floors -= 1
+        if d["landmark"] == "way/485972927":
+            style[:] = 9
+        if floors > 0 and floor + h > bottom:
+            walls(low, top(a), top(b), bottom, floors / (floor + h - bottom), style)
+        # Contiguous roof edges, fascias and porch posts are decoration only.
+        # Serialize as transforms, with one shared box mesh per near cell.
+        for i in np.flatnonzero(length > 0.65):
+            j = edge[i]
+            direction = tangent[j]
+            normal = np.array([direction[1], -direction[0]])
+            yaw = math.atan2(direction[1], direction[0])
+
+            def trim(point, level, offset, w, height, depth, color, roll=0.0):
+                x, y = point + normal * offset - self.base
+                self.trim.append(
+                    [
+                        *(
+                            round(float(v), 4)
+                            for v in (x, level, -y, yaw, roll, w, height, depth)
+                        ),
+                        color,
+                    ]
+                )
+
+            cream = "e0d8c5" if d["variant"] % 3 else "52463e"
+            if pitched:
+                z0, z1 = top(np.stack((a[i], b[i])))
+                trim(
+                    mid[i],
+                    (z0 + z1) * 0.5 - 0.04,
+                    0.105,
+                    math.hypot(length[i], z1 - z0) + 0.09,
+                    0.17,
+                    0.28,
+                    cream,
+                    math.atan2(z1 - z0, length[i]),
+                )
+            elif d["style"] != styles.SHED:
+                trim(
+                    mid[i],
+                    floor + h - 0.08,
+                    0.055,
+                    length[i],
+                    0.23,
+                    0.22,
+                    "554e48" if d["variant"] % 2 else "c7bda8",
+                )
+                if terrace and floors:
+                    trim(mid[i], bottom - 0.08, 0.15, length[i], 0.18, 0.4, "413938")
+            if entry != j:
+                continue
+            point = start[j] + delta[j] * ((count[j] // 2 + 0.5) / count[j])
+            if not (np.all(point >= self.base) and np.all(point < self.base + CELL)):
+                continue
+            if (
+                abs(np.dot(point - mid[i], direction)) >= length[i] / 2 + 0.001
+                or np.dot(point - b[i], direction) >= -1e-6
+            ):
+                continue
+            width = min(spans[j] / count[j] * 0.91, 3.75)
+            depth = 1.2 if d["variant"] % 3 else 0.66
+            trim(point, floor + 0.13, depth / 2, width, 0.24, depth, "978779")
+            trim(
+                point, floor + 2.47, depth / 2, width + 0.28, 0.22, depth + 0.25, cream
+            )
+            trim(
+                point,
+                floor + 2.62,
+                depth / 2,
+                width + 0.37,
+                0.11,
+                depth + 0.31,
+                "574e47",
+            )
+            for side in (-1, 1):
+                trim(
+                    point + side * direction * (width / 2 - 0.13),
+                    floor + 1.26,
+                    depth - 0.13,
+                    0.14,
+                    2.35,
+                    0.14,
+                    cream,
+                )
 
     def save(self, path):
         with path.open("wb") as file:
             for label, items in self.batches.items():
-                verts, uv = map(np.concatenate, zip(*items))
+                verts, uv, *extra = map(np.concatenate, zip(*items))
                 if not len(verts):
                     continue
                 if not np.isfinite(verts).all() or not np.isfinite(uv).all():
@@ -221,7 +356,7 @@ class Cell:
                     + label.encode()
                     + struct.pack("<I", len(verts))
                 )
-                for data in (verts, norms.repeat(3, axis=0), uv):
+                for data in (verts, norms.repeat(3, axis=0), uv, *extra):
                     file.write(data.astype("<f4").tobytes())
 
 
@@ -323,7 +458,7 @@ def build(job):
                     and part.area > 1
                     and part.intersects(cell.tile)
                 ):
-                    cell.building(part, f, seed)
+                    cell.building(part, f)
                     groups["building"].append(part)
                     count += 1
         elif kind == "area":
@@ -455,13 +590,28 @@ def build(job):
         mask.filter(ImageFilter.GaussianBlur(0.62)).save(
             BUILD / (key + ".png"), compress_level=1
         )
-    record = dict(trees=trees, props=props, buildings=count, road=round(road.area, 2))
+    record = dict(
+        trim=cell.trim,
+        trees=trees,
+        props=props,
+        buildings=count,
+        road=round(road.area, 2),
+    )
     (BUILD / (key + ".json")).write_text(json.dumps(record, separators=(",", ":")))
     return count, len(trees), road.area
 
 
 def main():
-    global terrain, ortho, features, geoms, spatial, junctions, junction_index
+    global \
+        designs, \
+        streets, \
+        terrain, \
+        ortho, \
+        features, \
+        geoms, \
+        spatial, \
+        junctions, \
+        junction_index
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument(
@@ -492,6 +642,63 @@ def main():
     junction_index = sh.STRtree(junctions)
     del network
     terrain, ortho = CityTerrain(), CityOrtho()
+    streets = sh.STRtree(
+        [
+            g
+            for g, f in zip(geoms, features)
+            if f["kind"] == "road"
+            and f["tags"].get("highway")
+            in {
+                "residential",
+                "unclassified",
+                "living_street",
+                "primary",
+                "secondary",
+                "tertiary",
+            }
+        ]
+    )
+    designs = styles.prepare(features, geoms, identities(features, ortho=ortho), BUILD)
+    # Join the same building across the surveyed core and exterior ring.
+    # The old pilot uses terrain under its representative point plus the
+    # measured eave height. Both halves must use the same roof plane.
+    from build import building_height
+
+    heights = json.loads(
+        (REPO / "apps/web/public/realworld/capture/building-evidence.json").read_text()
+    )
+    boundary = sh.coverage_union_all(
+        [box(x, y, x + CELL, y + CELL) for _, x, y, inside in jobs if inside]
+    ).boundary
+    seam_count = 0
+    for index in spatial.query(boundary, predicate="intersects"):
+        f, g = features[index], geoms[index]
+        if f["kind"] != "building":
+            continue
+        d = designs[f["id"]]
+        d.update(
+            height=building_height(dict(f), g, heights),
+            seam=True,
+            pitched=f["tags"].get("building") in {"house", "detached", "bungalow"}
+            and f["tags"].get("roof:shape", "gabled") not in {"flat", "terrace"},
+        )
+        if d["landmark"] in {"way/485972927", "way/493526521"}:
+            d.update(
+                home=False,
+                shop=True,
+                floors=2 if d["landmark"] == "way/485972927" else 3,
+            )
+        seam_count += 1
+    print(seam_count, "matched building envelopes on pilot edges", flush=True)
+    for key, x, y, pilot in jobs:
+        if pilot:
+            tile = box(x, y, x + CELL, y + CELL)
+            candidates = [
+                (geoms[i], designs[features[i]["id"]])
+                for i in sorted(spatial.query(tile, predicate="intersects"))
+                if features[i]["kind"] == "building"
+            ]
+            styles.pilot_lookup(key, x, y, candidates, BUILD)
     # The read-only rasters and index are shared copy-on-write by authoring workers.
     with multiprocessing.get_context("fork").Pool(args.jobs) as pool:
         for i, _ in enumerate(pool.imap_unordered(build, work, chunksize=3), 1):

@@ -6,10 +6,12 @@ uniform sampler2D wall : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D rooms : source_color, filter_linear_mipmap, repeat_disable;
 uniform int style;
 varying flat float address;
+varying flat float shop_finish;
 
 // Keep an entire plane's masonry in the same family. Depth varies by 12 cm
 // inside the recessed windows. Quantizing to metres limits that influence.
 void vertex() {
+	shop_finish = UV2.y;
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
 	vec3 n = MODEL_NORMAL_MATRIX * NORMAL;
 	address = floor(dot(p.xz, n.xz) + .5) + floor(n.x * 24.) * 7.;
@@ -122,6 +124,27 @@ void fragment() {
 		vec3 timber = warm < .55 ? vec3(.16,.33,.29) : vec3(.46,.25,.20);
 		if (style == 4) stone = mix(stone, grain * timber, .86 * step(.34,tenant));
 		window *= .5 + .5 * smoothstep(.31,.55,p.y);
+		// UV2 only exists on the full city's surveyed shopfronts. Keep
+		// the original letterforms, handles and window-interior relief.
+		if (shop_finish > .5) {
+			float paint = variation(vec2(shop_finish,.6));
+			vec3 stain = vec3(.32,.28,.24);
+			if (paint < .25) stain = vec3(.059,.064,.069);
+			else if (paint < .48) stain = vec3(.106,.204,.161);
+			else if (paint < .70) stain = vec3(.68,.623,.49);
+			else if (paint < .82) stain = vec3(.44,.113,.055);
+			else stain = vec3(.126,.175,.237);
+			if (shop_finish == 1.) stain=vec3(.079,.148,.186);
+			if (shop_finish == 2.) stain=vec3(.070,.058,.048);
+			if (shop_finish == 3.) stain=vec3(.723,.685,.597);
+			if (shop_finish == 4.) stain=vec3(.068,.142,.096);
+			float bronze = clamp((base.r-base.b)*4.,0.,1.);
+			vec3 painted = stain * clamp(grain*5.1+.066,.06,1.24);
+			stone = mix(stone,painted,.81+.15*bronze);
+			window = mix(window,interior*tint,.44*display_case);
+			float pane_edge=1.-smoothstep(.006,.011+aa.x,abs(fract(p.x*(paint>.52 ? 6.:4.))-.5)/5.);
+			glass *= 1.-pane_edge*step(.27,paint)*.88*display_case;
+		}
 	}
 	ALBEDO = mix(stone, window, glass);
 	ROUGHNESS = mix(.85, .16 + .13*tenant, glass);

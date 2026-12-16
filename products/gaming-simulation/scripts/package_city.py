@@ -140,6 +140,9 @@ def city_credits(city, dest):
     archive["attribution"] = [
         "© OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright",
         "City of Ann Arbor, Street Trees. https://data.a2gov.org/city-of-ann-arbor/street-trees",
+        "City of Ann Arbor, BaseMapTopoMercator building heights and EnerGov parcel context (local evaluation only).",
+        "USGS 3DEP Washtenaw 2016 survey estimates, USDA NAIP 2022 and 2024 roof samples.",
+        "Downtown landmark relief and procedural surfaces are original approximations. No street-view media included.",
         "City of Ann Arbor, Park Amenities. https://data.a2gov.org/city-of-ann-arbor/park-amenities",
     ]
     archive["scope"] = (

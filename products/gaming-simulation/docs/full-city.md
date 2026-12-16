@@ -17,18 +17,18 @@ The 2025 Census place for Ann Arbor, Michigan, GEOID 2603000, covers 75.832217 k
 | Layer | Checked result |
 | --- | --- |
 | Geographic cells | 3,568 squares of 160 m, each with near and distant scenes |
-| Preserved downtown art | 51 complete original cells, with the formerly clipped perimeter rebuilt |
+| Preserved downtown art | 51 original cells with updated elevations and foliage, plus the rebuilt perimeter |
 | Local road and path sources | 32,967 features |
 | Mapped buildings and trees | 33,736 footprint records and 78,288 tree records before decoration |
 | Motor network including the buffer | 1,256.57 km of distinct motor edge records, 115,294 directed lane segments after access filtering |
 | Navigation | 6,031 crossing edges and 2,734 cells with baked walking regions |
 | Raster inputs | 32 checked USGS 3DEP and USDA NAIP tiles, 97,276,168 bytes |
-| Runtime assets | 652,633,816-byte city pack plus 2,751 checked gameplay files |
-| Private standalone folder | 2,875 checksummed files, about 835 MB expanded, 685,205,684-byte ZIP |
+| Runtime assets | 700,646,056-byte city pack plus 2,751 checked gameplay files |
+| Private standalone folder | 2,876 checksummed files, about 883 MB expanded, 727,402,845-byte ZIP |
 
 A local MBTiles snapshot supplies geometry and OSM attributes. The builder uses a read-only connection. The original precise pilot coordinates and elevation samples take precedence where available. Regional elevation has 3.25 m sample spacing and the prepared aerial mosaic has 1.625 m spacing. Outside the core the terrain, paving, paint and water use one grid of triangular planes. A shared lane section places paint, and junction masks keep stripes off crossings. House ridges follow the footprint orientation. Roofs and terrain carry aerial colour. A seeded forest fill supplements mapped trees.
 
-Street-facing materials, building heights without tags, plant species, weather and residential details are estimates. Buildings can repeat. Aerial coverage does not establish exact façade appearance. Outside the original pilot, the road surface follows the elevation model, including grade-separated roads. Overpasses and tunnels can therefore meet at the same height. Some roads and walking islands are disconnected. The source analysis found 18 unsupported turn restrictions. Very small or narrow areas can disappear during navigation baking. This simulation is unsuitable for real-world navigation.
+See [building and tree detail](streets.md) for the municipal height matches, individual downtown façades and 11 tree growth forms. Street-facing materials, unmeasured buildings, tree dimensions, weather and residential details are estimates. Buildings can repeat. Aerial coverage does not establish exact façade appearance. Outside the original pilot, the road surface follows the elevation model, including grade-separated roads. Overpasses and tunnels can therefore meet at the same height. Some roads and walking islands are disconnected. The source analysis found 18 unsupported turn restrictions. Very small or narrow areas can disappear during navigation baking. This simulation is unsuitable for real-world navigation.
 
 ## Runtime and storage
 
@@ -67,6 +67,12 @@ fi
 "$P" worldbuild/city_sources.py --pilot "$S" --output "$A"
 "$P" worldbuild/city_play.py --pilot "$S" --prepare
 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 "$P" worldbuild/city_mesh.py
+"$P" worldbuild/masonry.py
+"$P" worldbuild/city_landmarks.py --pilot "$S"
+"$P" worldbuild/city_trees.py --pilot "$S"
+"$P" tests/street_stations.py --pilot "$S"
+"$P" tests/city_architecture.py
+"$P" tests/city_tree_inventory.py
 nav="$(cat "$A/city-build/roam-path.txt")"
 offline_check() { /usr/bin/sandbox-exec -f tests/offline.sb "$@"; }
 offline_check "$G" --headless --path native --script res://free_roam/bake.gd -- "$nav" "$A/city-build" --navigation-only
@@ -74,6 +80,10 @@ offline_check "$G" --path native --disable-render-loop --script res://ann_arbor/
 "$P" worldbuild/city_play.py --pilot "$S" --publish
 "$P" tests/city_coverage.py
 offline_check "$G" --headless --path native --script ../tests/finish_pack.gd
+offline_check "$G" --headless --path native --script ../tests/city_trees.gd
+offline_check "$G" --path native res://ann_arbor/world.tscn -- --landmark-qa --street-review
+# The following comparison requires an installed, independent full-city baseline.
+offline_check "$P" tests/compare_geography.py --full-city --godot "$G" "$D/profiles/full-city/ann-arbor" "$A"
 for check in spawn network spatial quality; do
   offline_check "$G" --headless --path native --fixed-fps 60 --script "../tests/roam_$check.gd"
 done
@@ -86,7 +96,9 @@ offline_check "$G" --path native res://free_roam/game.tscn -- --quality-benchmar
 
 Baking instanced transforms uses Metal with the render loop disabled. The headless backend is appropriate for Recast and inspection. Keep packaging and acceptance separate from runtime. A fresh profile can be selected explicitly for QA before promoting any build.
 
-## Validation on the personal M5 Pro
+## Initial full-city baseline on the personal M5 Pro
+
+The results in this section describe the earlier release. See [street-detail verification](streets.md) for the current build.
 
 All game processes used the macOS network-denial policy with loopback available. The 800 × 450 fly-through traversed 1,314 m, visited 91 distinct cells, peaked at 25 resident cells and recorded 87 contact probes with zero waiting frames. The 1920 × 1080 High reference drive travelled 299 m through three cells, logged 2,575 wheel-contact ticks, 68 traffic edge transitions, 16 pedestrian arrivals, 32,082 animation ticks and seven audio tracks. This is a functional reference at a different resolution from the maximized player window.
 
@@ -102,4 +114,4 @@ The final 30-second Cinematic benchmark drove 182.23 m at a maximized 3024 × 18
 
 The earlier 3024 × 1834 repeat reported 59.99 FPS and 1,621 GPU samples with a maximum 20.47 ms interval. Another run of the extracted package before the startup adjustment had a single 1,016.6 ms stall near 16 seconds. That stall did not repeat on the final drive. Its cause remains uncertain. None of these short runs guarantee a fixed frame rate in all traffic, weather or thermal conditions.
 
-The final ZIP has SHA-256 `4b7123fb316c4905627e204d425496c8330dd6cccb0d1673055baf15139b6d88`. All 2,875 installed file checksums matched. Only the game script and checksum list changed from the extraction test. The signed Godot engine and verified PCK stayed byte-identical.
+The baseline ZIP had SHA-256 `4b7123fb316c4905627e204d425496c8330dd6cccb0d1673055baf15139b6d88`. All 2,875 installed file checksums matched. Only the game script and checksum list changed from the extraction test. The signed Godot engine and verified PCK stayed byte-identical.

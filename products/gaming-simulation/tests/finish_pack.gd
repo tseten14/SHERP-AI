@@ -11,6 +11,11 @@ var fixtures = 0
 var roads = 0
 var walls = 0
 var crowns = 0
+var architecture = 0
+var ornaments = 0
+var bank_shells = 0
+var families = {}
+var finishes = {}
 
 
 func _initialize():
@@ -59,6 +64,32 @@ func inspect(scene, needs_mask):
 			var required = Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT
 			if (node.mesh.surface_get_format(0) & required) != required:
 				failures.append("Asphalt tangent frame")
+		elif node.name in ["slate", "elevation"] or str(node.name).begins_with("Elevation_"):
+			architecture += 1
+			if node.name == "Elevation_FirstNational":
+				var faces = node.mesh.surface_get_arrays(0)
+				var heights = {}
+				for j in faces[Mesh.ARRAY_VERTEX].size():
+					if faces[Mesh.ARRAY_NORMAL][j].y > .99:
+						heights[roundi(faces[Mesh.ARRAY_VERTEX][j].y * 10)] = true
+				if heights.size() != 3:
+					failures.append("First National tower and rear wings")
+				bank_shells += 1
+			if not uses(material, "city_walls.gdshader"):
+				failures.append("Missing building finish")
+				continue
+			for slot in ["brick", "ashlar", "panel", "siding", "shingles", "rooms"]:
+				verify_map(material, slot)
+			var attr = node.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+			if not attr or attr.size() % 3 != 0:
+				failures.append("Missing per-triangle facade codes")
+				continue
+			for k in range(0, attr.size(), 3):
+				if attr[k] != attr[k + 1] or attr[k] != attr[k + 2] or not attr[k].is_finite():
+					failures.append("Mixed elevations in one triangle")
+					break
+				families[(int(attr[k].y) >> 8) & 15] = true
+				finishes[int(attr[k].x)] = true
 		elif style >= 0:
 			walls += 1
 			if (
@@ -71,6 +102,8 @@ func inspect(scene, needs_mask):
 			verify_map(material, "rooms")
 	var anchors = Array(scene.get_meta("fixture_positions", PackedVector3Array()))
 	for node in scene.find_children("*", "MultiMeshInstance3D", true, false):
+		if str(node.name).begins_with("Landmark_") and node.name != "Landmark_fascia":
+			ornaments += node.multimesh.instance_count
 		var batch = node.multimesh
 		var mesh = batch.mesh
 		for surface in mesh.get_surface_count():
@@ -122,11 +155,27 @@ func run():
 			tile.free()
 	if min(min(roads, walls), min(crowns, fixtures)) == 0:
 		failures.append("Expected streets, walls, trees and lamps")
+	if (
+		world.chunks.size() > 3000
+		and (
+			architecture < 1000
+			or families.size() < 12
+			or finishes.size() < 100
+			or ornaments < 1000
+			or bank_shells != 2
+		)
+	):
+		failures.append("Incomplete city architecture or landmark relief")
 	print(
 		"FINISH_PACK ",
 		JSON.stringify(
 			{
 				"cells": world.chunks.size(),
+				"ornaments": ornaments,
+				"bank_shells": bank_shells,
+				"wall_batches": architecture,
+				"families": families.size(),
+				"finishes": finishes.size(),
 				"roads": roads,
 				"walls": walls,
 				"crowns": crowns,
