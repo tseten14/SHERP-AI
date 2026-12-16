@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as scratch:
     scratch = Path(scratch)
     output = scratch / "result.log"
     wrapper = scratch / "test-runtime"
-    wrapper.write_text("#!/bin/sh\nexec " + quote(str(engine)) + ' "$@" -- ' + runtime_args + ' >' + quote(str(output)) + " 2>&1\n")
+    wrapper.write_text("#!/bin/sh\nexec " + quote(str(engine)) + ' --audio-driver Dummy "$@" -- ' + runtime_args + ' >' + quote(str(output)) + " 2>&1\n")
     wrapper.chmod(0o700)
     # Pick an available loopback port for a real SherpAI game-only session.
     with socket.socket() as listener:

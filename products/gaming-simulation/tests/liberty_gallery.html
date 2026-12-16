@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Main &amp; Liberty · Private drive review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101417;color:#f2f0eb;font:16px/1.5 system-ui,sans-serif}main{width:min(1400px,94vw);margin:3rem auto}header,nav,.marks{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}h1{font-size:clamp(2.3rem,5vw,5rem);line-height:1;margin:.4rem 0 1rem;letter-spacing:-.055em}small,figcaption{letter-spacing:.11em;text-transform:uppercase;font-size:.75rem;font-weight:650;color:#f8ba7f}p,footer{max-width:74ch;color:#bac1ca}select,button{border:1px solid #47505a;border-radius:6px;padding:.62em 1em;font:inherit;color:inherit;background:#1b2128;cursor:pointer}button:hover,select:hover{border-color:#f8ba7f}label{display:grid;gap:.3rem}label,output{font-size:.89rem;font-weight:600}nav{justify-content:start;margin:2rem 0 1rem}.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:black}.stage img,.stage video{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}.stage #left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}.stage i{position:absolute;top:0;bottom:0;background:#fff;width:1px;left:var(--split)}input{accent-color:#f8ba7f;width:100%}.marks{margin-top:.6rem}.clips{margin-top:3rem}footer{margin-top:2rem;font-size:.82rem}a{color:inherit}figure{margin:0}[hidden]{display:none!important}video{background:#000}
+</style>
+<main>
+<small>SherpAI &nbsp; / &nbsp; Gaming Simulation &nbsp; / &nbsp; Private review</small>
+<header><h1>Main &amp; Liberty</h1><a href="#drive">Watch the drive ↓</a></header>
+<p>South Main, looking north. Compare the parked sedan at the same position and lens. Drag the slider to inspect the signal, shopfront shadows and hood reflections.</p>
+<nav>
+<label>View<select id="view"><option value="2">Cockpit</option><option value="0">Chase</option><option value="5">Pretzel Bell curb</option></select></label>
+<label>Weather<select id="weather"><option value="0">Clear</option><option value="8">Night rain</option><option value="3">Night</option><option value="9">Twilight</option><option value="10">Wet dusk</option></select></label>
+<label>Left image<select id="reference"><option value="baseline">Installed draft</option><option value="raster">New raster lighting</option></select></label>
+</nav>
+<figure>
+<div class="stage" id="stage"><img id="right" alt="Candidate with baked street lighting"><img id="left" alt="Reference"><i></i></div>
+<figcaption class="marks"><span id="source"></span><span>Candidate · baked field + probes</span></figcaption>
+<input id="split" aria-label="Show more of the reference" type="range" min="0" max="100" value="49">
+</figure>
+<p>Wet dusk is new. Its comparison uses the same candidate with the baked field disabled. Vehicle positions, foliage, mirror refreshes and temporal samples can vary between runs.</p>
+<section class="clips" id="drive">
+<small>Uncut replay &nbsp; / &nbsp; 24 fps &nbsp; / &nbsp; Silent capture</small>
+<h2>Drive north toward Huron</h2>
+<nav><label>Recording<select id="clip">
+<option value="review/10-2">Wet dusk · cockpit</option><option value="review/10-0">Wet dusk · chase</option>
+<option value="review/0-2">Clear · cockpit</option><option value="review/0-0">Clear · chase</option>
+<option value="review/0-6">Curb · pedestrian crossing</option><option value="review/0-5">Liberty · daylight</option><option value="review/10-5">Liberty · evening traffic</option>
+<option value="review/8-0">Night rain · chase</option><option value="control/0-2">Draft · clear cockpit</option><option value="control/8-0">Draft · night rain chase</option>
+</select></label></nav>
+<div class="stage"><video id="player" controls playsinline preload="metadata" poster="final/10-2.jpg"></video></div>
+<div class="marks"><button data-time="8">Approach</button><button data-time="19">Stop line</button><button data-time="29">Cross Liberty</button><button data-time="39">Washington</button><button data-time="68">Northbound exit</button><output id="stamp"></output></div>
+<p>Traffic and the signal clock can change the timing. Pause and use the left and right arrows to inspect individual frames. The videos use a fixed simulation clock. See the timing report for actual frame intervals.</p>
+<p id="review-note"></p>
+</section>
+<footer>Local evaluation only. Geography © OpenStreetMap contributors, ODbL 1.0. USGS elevation, USDA NAIP imagery, City of Ann Arbor trees, Tevy models and Poly Haven materials. See the installed credits for complete terms. Keep this gallery on the private Mac.</footer>
+</main>
+<script>
+const byId = id => document.getElementById(id)
+const [view, weather, reference, split, player, clip] = ['view','weather','reference','split','player','clip'].map(byId)
+function compare(){
+  const file = '/' + weather.value + '-' + view.value + '.jpg'
+  reference.disabled = weather.value === '10'
+  const raster = reference.disabled || reference.value === 'raster'
+  if (reference.disabled) reference.value = 'raster'
+  byId('left').src = (raster ? 'final-raster' : 'baseline') + file
+  byId('right').src = 'final' + file
+  byId('source').textContent = raster ? 'New raster lighting' : 'Installed draft'
+}
+for (const el of [view,weather,reference]) el.onchange=compare
+split.oninput = () => byId('stage').style.setProperty('--split',split.value+'%')
+clip.onchange = () => {
+  player.removeAttribute('poster')
+  player.src = clip.value + '.mp4'
+  byId('review-note').textContent = clip.value.endsWith('-2')
+    ? 'Watch the mirror edges, instrument legibility and traffic light against the sky.'
+    : /-[56]$/.test(clip.value) ? 'Check the crossing, the signal phase and turning traffic.'
+    : 'Watch the rear glass and roof as the car passes the awnings and the shopfronts leave the frame.'
+}
+player.onloadedmetadata = () => {
+  for (const button of document.querySelectorAll('[data-time]')) button.hidden = Number(button.dataset.time) >= player.duration
+}
+player.ontimeupdate = () => byId('stamp').value = player.currentTime.toFixed(2)+' s'
+for (const button of document.querySelectorAll('[data-time]')) button.onclick=()=>{player.pause();player.currentTime=Number(button.dataset.time)}
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('select,input') || !['ArrowLeft','ArrowRight'].includes(e.key))return
+ e.preventDefault()
+ player.pause()
+ player.currentTime += (e.key === 'ArrowLeft' ? -1 : 1)/24
+})
+compare()
+split.oninput()
+clip.onchange()
+</script>
+</html>
