@@ -2,7 +2,7 @@
 // server mounts the same launcher directly and does not need this bridge.
 async function forward(
   request: Request,
-  context: RouteContext<"/api/gaming-simulation/[mode]">,
+  context: { params: Promise<{ mode: string }> },
 ) {
   const { mode } = await context.params;
   const host = request.headers.get("host");

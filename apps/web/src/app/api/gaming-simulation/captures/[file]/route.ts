@@ -4,7 +4,7 @@ import { capturePath } from "@/app/gaming-simulation/captures";
 
 export async function GET(
   request: Request,
-  context: RouteContext<"/api/gaming-simulation/captures/[file]">,
+  context: { params: Promise<{ file: string }> },
 ) {
   const path = capturePath((await context.params).file);
   if (
