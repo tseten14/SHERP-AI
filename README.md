@@ -26,6 +26,12 @@ npm run dev:site --workspace=@sherpai/web
 
 Sign in at [localhost:3000](http://localhost:3000). Open **Workspaces → Explore Map** to search the bundled inventory. Under **Campus shortcuts**, choose **Navigation** to compare car, truck, walk and cycle times. Online basemaps, routing and some searches require a connection.
 
+## Gaming Simulation on the prepared Mac
+
+On localhost, open **Workspaces → Gaming Simulation** below Driving Simulation. Choose **Ann Arbor Free Roam**, a car and graphics quality, then **Launch Game**. F11 toggles fullscreen. Press Esc to pause or return to SherpAI. The game opens in a native Metal window and uses only prepared local data. The website-only command above needs a second terminal with `npm run dev -- --game-only --port 3267`. The integrated development server includes the launcher.
+
+See [Mac setup and controls](products/gaming-simulation/README.md), [coverage and gameplay](products/gaming-simulation/docs/free-roam.md) and [verification and rollback](products/gaming-simulation/docs/release.md). The hosted site keeps the original workspace list. The city, captures and model weights stay on the Mac.
+
 ## Choose a development mode
 
 | Goal | Command from the root | Requirements |

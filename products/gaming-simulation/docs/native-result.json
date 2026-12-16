@@ -1,0 +1,12 @@
+{
+  "audio": true,
+  "chunks": 6,
+  "distance_m": 86.3069610595703,
+  "frames": 955,
+  "gpu": "Apple M5 Pro (Apple9)",
+  "median_ms": 6.963,
+  "p95_ms": 7.941,
+  "peak_resident": 4,
+  "render_driver": "metal",
+  "texture_width": 128
+}

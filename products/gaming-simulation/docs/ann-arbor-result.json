@@ -1,0 +1,125 @@
+{
+  "contacts": 10,
+  "device": "Apple M5 Pro (Apple9)",
+  "distinct_chunks": 79,
+  "elapsed_ms": 72536,
+  "median_ms": 6.899,
+  "p95_ms": 8.149,
+  "peak_chunks": 25,
+  "static_memory_peak": 140869210,
+  "traversal_contacts": 87,
+  "traversal_frames": 5273,
+  "traversal_m": 1314.26303814608,
+  "traversal_median_ms": 6.912,
+  "traversal_p95_ms": 8.41,
+  "views": 10,
+  "waiting_frames": 0,
+  "viewport": [
+    800,
+    450
+  ],
+  "timed_native_run": {
+    "maximum_rss_bytes": 364969984,
+    "peak_memory_footprint_bytes": 594445608,
+    "traversal_p95_ms": 8.451
+  },
+  "post_crown_offline_traversal": {
+    "device": "Apple M5 Pro (Apple9)",
+    "views": 10,
+    "contacts": 10,
+    "distinct_chunks": 79,
+    "peak_chunks": 25,
+    "traversal_m": 1314.26303716749,
+    "traversal_p95_ms": 7.706,
+    "waiting_frames": 0
+  },
+  "street_art_pass": {
+    "date": "2026-12-15",
+    "pack": "city-43e53f3412d43044303f59d1220b28ba0831dbfce26837fd6ee928487dadb2a0.pck",
+    "pack_bytes": 43515948,
+    "source_triangles": 316116,
+    "far_triangles": 283137,
+    "shared_textures": 130,
+    "shared_mesh_parts": 13,
+    "curb_meshes_with_collision": 74,
+    "offline_800": {
+      "contacts": 10,
+      "device": "Apple M5 Pro (Apple9)",
+      "distinct_chunks": 79,
+      "elapsed_ms": 42072,
+      "forced_route_draws": 0,
+      "median_ms": 8.33,
+      "p95_ms": 8.465,
+      "peak_chunks": 25,
+      "static_memory_peak": 151462008,
+      "traversal_contacts": 87,
+      "traversal_frames": 4503,
+      "traversal_m": 1314.26303713303,
+      "traversal_median_ms": 8.332,
+      "traversal_p95_ms": 8.457,
+      "viewport": [
+        800,
+        450
+      ],
+      "views": 10,
+      "waiting_frames": 0
+    },
+    "offline_1440": {
+      "contacts": 10,
+      "device": "Apple M5 Pro (Apple9)",
+      "distinct_chunks": 79,
+      "elapsed_ms": 44588,
+      "forced_route_draws": 5165,
+      "median_ms": 7.729,
+      "p95_ms": 8.424,
+      "peak_chunks": 25,
+      "static_memory_peak": 151558289,
+      "traversal_contacts": 87,
+      "traversal_frames": 5411,
+      "traversal_m": 1314.26303881488,
+      "traversal_median_ms": 6.901,
+      "traversal_p95_ms": 7.703,
+      "viewport": [
+        1440,
+        810
+      ],
+      "views": 10,
+      "waiting_frames": 0
+    },
+    "fixture": {
+      "audio": true,
+      "chunks": 6,
+      "distance_m": 86.3069610595703,
+      "frames": 781,
+      "gpu": "Apple M5 Pro (Apple9)",
+      "median_ms": 8.283,
+      "p95_ms": 9.011,
+      "peak_resident": 4,
+      "render_driver": "metal",
+      "texture_width": 128
+    },
+    "interpretation": "Native Metal frame intervals during an automatic street traversal. In the 1440x810 run macOS suppressed some window presentations, so QA explicitly issued unswapped GPU draws. These samples do not measure input-to-display latency.",
+    "runtime_only_offline": {
+      "contacts": 10,
+      "device": "Apple M5 Pro (Apple9)",
+      "distinct_chunks": 79,
+      "elapsed_ms": 41651,
+      "forced_route_draws": 0,
+      "median_ms": 8.328,
+      "p95_ms": 8.471,
+      "peak_chunks": 25,
+      "static_memory_peak": 151568487,
+      "traversal_contacts": 87,
+      "traversal_frames": 4519,
+      "traversal_m": 1314.26187968161,
+      "traversal_median_ms": 8.33,
+      "traversal_p95_ms": 8.615,
+      "viewport": [
+        800,
+        450
+      ],
+      "views": 10,
+      "waiting_frames": 0
+    }
+  }
+}

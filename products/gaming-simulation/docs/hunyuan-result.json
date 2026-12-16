@@ -1,0 +1,19 @@
+{
+  "model": "hunyuan",
+  "device": "mps",
+  "load_seconds": 44.05355262500234,
+  "inference_and_export_seconds": 25.979529833071865,
+  "peak_rss_bytes": 9884057600,
+  "sampled_peak_mps_driver_bytes": 6753632256,
+  "quality": {
+    "vertices": 48912,
+    "faces": 97820,
+    "watertight": true,
+    "bounds_model_units": [
+      1.9852327108383179,
+      1.330040454864502,
+      1.273122787475586
+    ],
+    "components": 1
+  }
+}

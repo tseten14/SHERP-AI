@@ -1,0 +1,62 @@
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /accessibility
+├ ƒ /api/geodata/v1/[...segments]
+├ ƒ /api/login
+├ ƒ /api/logout
+├ ƒ /api/map/city
+├ ƒ /api/map/city/cv
+├ ƒ /api/map/city/runs
+├ ƒ /api/map/city/tiles/[z]/[x]/[y]
+├ ƒ /api/map/route
+├ ƒ /api/mapdiff/v1/[...segments]
+├ ƒ /api/real-estate/enquiries
+├ ƒ /api/real-estate/history
+├ ƒ /api/real-estate/layer
+├ ƒ /api/real-estate/properties
+├ ƒ /api/realworld/offline
+├ ƒ /api/realworld/tiles/[source]/[z]/[x]/[y]
+├ ƒ /api/realworld/transit
+├ ƒ /api/realworld/world
+├ ƒ /api/signup
+├ ƒ /api/workspace/[tool]
+├ ○ /approach
+├   /audiences/[slug]
+│ ├ ● /audiences/development
+│ ├ ● /audiences/mapping
+│ └ ● /audiences/government
+├ ○ /capabilities
+├ ƒ /login
+├ ○ /map
+├ ○ /maps/gaming-simulation
+├ ○ /maps/real-estate
+├ ○ /maps/realworld-simulation
+├ ○ /opengraph-image
+├ ○ /platform
+├ ○ /privacy
+├ ○ /robots.txt
+├ ƒ /settings
+├   /settings/[guide]
+│ ├ ● /settings/user-guide
+│ └ ● /settings/developer-guide
+├ ƒ /signup
+├ ○ /sitemap.xml
+├ ○ /terms
+├ ƒ /tools/[tool]
+├ ƒ /tools/geodata-engine
+├ ƒ /tools/mapdiff-ai
+├ ○ /work
+├   /work/[slug]
+│ ├ ● /work/ndc-data-explorer
+│ ├ ● /work/thermalpredict-ai
+│ ├ ● /work/cv-scan-satellite
+│ └ ● [+2 more paths]
+└ ƒ /work/[slug]/opengraph-image
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
