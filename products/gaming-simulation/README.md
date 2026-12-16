@@ -2,7 +2,7 @@
 
 Gaming Simulation is an offline, single-player driving game for one prepared Apple Silicon Mac. SherpAI starts a native Godot 4.8 window running Forward+ on Metal with Jolt physics. The 1.687 km² pilot connects downtown Ann Arbor and Central Campus.
 
-[Driving, traffic and controls](docs/free-roam.md) · [GIS and art pipeline](docs/ann-arbor.md) · [Visual and performance audit](docs/gameplay-quality.md) · [Tool matrix](docs/tool-matrix.md) · [Licenses](docs/license-manifest.md) · [Release checks and rollback](docs/release.md)
+[Project Photorealism](docs/photorealism.md) · [Driving, traffic and controls](docs/free-roam.md) · [GIS and art pipeline](docs/ann-arbor.md) · [Visual and performance audit](docs/gameplay-quality.md) · [Tool matrix](docs/tool-matrix.md) · [Licenses](docs/license-manifest.md) · [Release checks and rollback](docs/release.md)
 
 ## Play on this Mac
 

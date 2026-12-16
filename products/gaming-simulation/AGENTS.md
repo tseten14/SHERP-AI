@@ -8,6 +8,8 @@ Free Roam uses the accepted street art, the prepared city pack and the version-m
 
 For street or renderer changes, retain matching native captures and report application frame intervals alongside measured viewport GPU time. Use worldbuild/measure_paint.py on the baked intersection surfaces and keep large comparison media under the external data root.
 
+Project Photorealism is scoped to the existing Ann Arbor pilot. Compare the original and staged ann-arbor directories with tests/compare_geography.py and check source, near and far paint. Use tests/finish_pack.gd to verify the local shader bindings after packaging. Keep the weather sweep in its own profile directory so it cannot replace the matched gallery. See docs/photorealism.md for the offline review, isolated cache tests and rollback.
+
 Keep the authenticated local launcher at /gaming-simulation. The older World Simulation still owns /maps/gaming-simulation and its embedded /gaming-simulation/index.html. Preserve its headers and isolation. Set SHERPAI_DISABLE_GAME=1 at build and run time for a build without local game access. Never enable native launch on a hosted origin.
 
 After changing the session protocol or launch UI, build the host and run the headless site tests and the separate network-denied site_native.py journeys in docs/release.md. Require real child exit, a released session lock and native telemetry before claiming a successful journey. Never place actual city screenshots or the geographic pack in public, the repository or a PR. Keep local evidence in the private profiles directory. Obtain explicit release approval before any merge or production deployment.
