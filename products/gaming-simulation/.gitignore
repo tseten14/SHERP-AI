@@ -1,0 +1,16 @@
+node_modules/
+generated/
+
+.godot/
+__pycache__/
+*.pyc
+*.pck
+*.blend*
+*.safetensors
+*.ckpt
+*.pt
+*.mbtiles
+*.tif
+*.las
+*.laz
+*.osm

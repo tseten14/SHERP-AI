@@ -1,3 +1,10 @@
+import {
+  roamRoute,
+  cityRoute,
+  gameRoute,
+  gamingRequest,
+} from "../products/gaming-simulation/scripts/launcher.mjs";
+import { stopGame } from "../products/gaming-simulation/scripts/session.mjs";
 import { existingMongoSocket } from "./local-mongo.mjs";
 import {
   authorizeUpgrade,
@@ -27,6 +34,7 @@ import {
 
 const { values: flags } = parseArgs({
   options: {
+    "game-only": { type: "boolean", default: false },
     hostname: { type: "string", short: "H", default: "127.0.0.1" },
     port: { type: "string", short: "p", default: process.env.PORT || "3000" },
     help: { type: "boolean", short: "h" },
@@ -50,6 +58,33 @@ if (
   throw Error(
     "Use a loopback hostname (127.0.0.1 or localhost) and a valid port.",
   );
+}
+
+// Offline game sessions can omit the mapping databases and companion workers.
+if (flags["game-only"]) {
+  const local = createServer((req, res) => {
+    if (!["localhost", "127.0.0.1"].some((name) => req.headers.host === name + ":" + port)) {
+      res.writeHead(403).end();
+    } else if (req.url === "/" && req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" });
+      res.end('<!doctype html><html lang="en"><title>SherpAI local games</title><main><h1>SherpAI</h1><a href="/local-games/gaming-simulation">Gaming Simulation</a></main></html>');
+    } else if (req.url === gameRoute || req.url === cityRoute || req.url === roamRoute) {
+      gamingRequest(req, res).catch(() => res.writeHead(500).end());
+    } else {
+      res.writeHead(404).end();
+    }
+  });
+  local.listen(port, host);
+  await once(local, "listening");
+  console.log("SherpAI local games at http://" + host + ":" + port);
+  const closeLauncher = () => {
+    stopGame();
+    local.close();
+  };
+  process.once("SIGTERM", closeLauncher);
+  process.once("SIGINT", closeLauncher);
+  await once(local, "close");
+  process.exit(0);
 }
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -100,6 +135,7 @@ const sam3Env = Object.fromEntries(
 process.chdir(web);
 // Turbopack can repeatedly reload the shell on an HMR hash mismatch in this
 // custom development server. Use Webpack Fast Refresh for the integrated app.
+process.env.SHERPAI_NATIVE_GAME_LAUNCHER = "mounted";
 const nextApp = next({
   dev: true,
   webpack: true,
@@ -387,6 +423,10 @@ async function handleRequest(req, res) {
   if (pathname !== req.url.split("?")[0]) {
     return sendError(res, 400, "Invalid request path.");
   }
+  if (pathname === gameRoute || pathname === cityRoute || pathname === roamRoute) {
+    if (!(await signedIn(req))) return denyGate(req, res);
+    return gamingRequest(req, res);
+  }
   // Mounted tools bypass the Next.js proxy, so check the same session before dispatch.
   if (pathname.startsWith("/local-tools/")) {
     if (!(await signedIn(req))) return denyGate(req, res);
@@ -508,6 +548,7 @@ async function frontend(directory, base) {
 async function shutdown(code) {
   if (stopping) return;
   stopping = true;
+  stopGame();
   server.close();
   server.closeAllConnections();
   for (const child of children) {

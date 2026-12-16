@@ -1,0 +1,307 @@
+extends Node3D
+
+var regions = {}
+var loading = {}
+var absent = {}
+var crossing_index = {}
+var agents = []
+var directory
+var map
+var roads
+var player
+var rng = RandomNumberGenerator.new()
+var budget = 0.
+var completions = 0
+var paths = 0
+var rejected = 0
+var animated_steps = 0
+var latency_us = []
+var lost_regions = {}
+
+
+func setup(dir, city, car, street):
+	directory = dir
+	player = car
+	roads = street
+	rng.seed = 418
+	map = get_world_3d().navigation_map
+	NavigationServer3D.map_set_cell_height(map, .125)
+	var network = JSON.parse_string(FileAccess.get_file_as_string(city.path_join("network.json")))
+	for e in network.edges:
+		if not e.crossing:
+			continue
+		var a = network.nodes[e.a]
+		var b = network.nodes[e.b]
+		var from = Vector2(a[0], -a[1])
+		var to = Vector2(b[0], -b[1])
+		if from == to:
+			continue
+		var segment = [from, to]
+		var low = from.min(to) - Vector2.ONE * 3.
+		var high = from.max(to) + Vector2.ONE * 3.
+		for x in range(floori(low.x / 16.), floori(high.x / 16.) + 1):
+			for z in range(floori(low.y / 16.), floori(high.y / 16.) + 1):
+				var bucket = Vector2i(x, z)
+				if not crossing_index.has(bucket):
+					crossing_index[bucket] = []
+				crossing_index[bucket].append(segment)
+	for i in 16:
+		var model = AnimatableBody3D.new()
+		model.sync_to_physics = false
+		model.collision_layer = 4
+		model.collision_mask = 2
+		add_child(model)
+		var rig = (
+			load(dir.path_join(["walker", "hiker", "pedestrian"][i % 3] + ".scn")).instantiate()
+		)
+		model.add_child(rig)
+		var capsule = CapsuleShape3D.new()
+		capsule.height = 1.55
+		capsule.radius = .24
+		var collider = CollisionShape3D.new()
+		collider.shape = capsule
+		collider.disabled = true
+		collider.position.y = .79
+		model.add_child(collider)
+		model.visibility_changed.connect(
+			func(): collider.set_deferred("disabled", not model.visible)
+		)
+		var anim = model.find_children("*", "AnimationPlayer", true, false)[0]
+		for clip in ["walk", "idle"]:
+			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		anim.play("idle")
+		model.hide()
+		agents.append(
+			{
+				"node": model,
+				"anim": anim,
+				"path": PackedVector3Array(),
+				"step": 0,
+				"wait": 0.,
+				"speed": .95 + .05 * (i % 10),
+				"walking": false,
+				"blocked_for": 0.,
+				"id": i
+			}
+		)
+
+
+func sync_tiles(resident):
+	for key in regions.keys():
+		if resident.has(key):
+			continue
+		regions[key].queue_free()
+		regions.erase(key)
+		lost_regions[key] = true
+	for key in loading.keys():
+		var path = loading[key]
+		var state = ResourceLoader.load_threaded_get_status(path)
+		if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		loading.erase(key)
+		if state != ResourceLoader.THREAD_LOAD_LOADED:
+			push_error("Navigation resource failed: " + path)
+			absent[key] = true
+			continue
+		var mesh = ResourceLoader.load_threaded_get(path)
+		if not resident.has(key):
+			continue
+		var region = NavigationRegion3D.new()
+		region.navigation_mesh = mesh
+		region.position = resident[key].position
+		add_child(region)
+		regions[key] = region
+	for key in resident:
+		if (
+			key.ends_with("-far")
+			or regions.has(key)
+			or loading.has(key)
+			or absent.has(key)
+			or loading.size() >= 2
+		):
+			continue
+		var path = directory.path_join(key + ".res")
+		if not ResourceLoader.exists(path):
+			absent[key] = true
+		elif ResourceLoader.load_threaded_request(path) == OK:
+			loading[key] = path
+
+
+func _exit_tree():
+	for path in loading.values():
+		ResourceLoader.load_threaded_get(path)
+	loading.clear()
+
+
+func active_positions():
+	var out = []
+	for a in agents:
+		if a.node.visible:
+			out.append(a.node.position)
+	return out
+
+
+func walking(a, enabled):
+	if enabled == a.walking:
+		return
+	a.walking = enabled
+	a.anim.play("walk" if enabled else "idle", .22)
+	a.anim.speed_scale = a.speed / 1.22 if enabled else 1.
+
+
+static func route_to(map_id, start, destination):
+	var goal = NavigationServer3D.map_get_closest_point(map_id, destination)
+	if goal.distance_squared_to(destination) > 1.:
+		return PackedVector3Array()
+	var path = NavigationServer3D.map_get_path(map_id, start, goal, true)
+	if path.size() < 2 or path[-1].distance_to(goal) > 1.:
+		return PackedVector3Array()
+	return path
+
+
+func plan(a):
+	var p = player.position
+	var fresh = not a.node.visible
+	if fresh:
+		var sample = p + Vector3(rng.randf_range(-60, 60), 0, rng.randf_range(-60, 60))
+		p = NavigationServer3D.map_get_closest_point(map, sample)
+		if p.distance_to(sample) > 13 or p.distance_to(player.position) < 6:
+			return
+		if (
+			roads.elapsed > 4
+			and get_viewport().get_camera_3d().is_position_in_frustum(p)
+			and p.distance_to(player.position) < 35
+		):
+			return
+	else:
+		p = a.node.position
+	var target = p + Vector3(rng.randf_range(-22, 22), 0, rng.randf_range(-22, 22))
+	target = NavigationServer3D.map_get_closest_point(map, target)
+	if target.distance_to(p) < 5:
+		return
+	var t = Time.get_ticks_usec()
+	var path = route_to(map, p, target)
+	latency_us.append(Time.get_ticks_usec() - t)
+	if latency_us.size() > 512:
+		latency_us.pop_front()
+	if path.is_empty():
+		rejected += 1
+		return
+	paths += 1
+	a.path = path
+	a.step = 1
+	a.node.position = path[0]
+	a.node.show()
+
+
+func step(dt):
+	if regions.is_empty() or NavigationServer3D.map_get_iteration_id(map) == 0:
+		return
+	if not lost_regions.is_empty():
+		for a in agents:
+			for point in a.path:
+				var tile = "%d_%d" % [floori(point.x / 160.), floori(-point.z / 160.)]
+				if lost_regions.has(tile):
+					a.path = PackedVector3Array()
+					break
+		lost_regions.clear()
+	budget += dt
+	if budget > .12:
+		budget = 0.
+		for a in agents:
+			if a.path.is_empty() and a.wait <= 0:
+				plan(a)
+				if a.path.is_empty():
+					a.wait = .35
+				break
+	for a in agents:
+		a.wait -= dt
+		a.anim.active = (
+			a.node.visible and a.node.position.distance_squared_to(player.position) < 10000
+		)
+		if not a.node.visible:
+			continue
+		var p = a.node.position
+		if p.distance_to(player.position) > 138:
+			a.node.hide()
+			a.path = PackedVector3Array()
+			walking(a, false)
+			continue
+		if a.path.is_empty() or a.wait > 0:
+			walking(a, false)
+			continue
+		var dir = p.direction_to(a.path[a.step])
+		var blocked = false
+		for b in agents:
+			if b.id >= a.id or not b.node.visible:
+				continue
+			var delta = b.node.position - p
+			if delta.length_squared() < .55 and delta.dot(dir) > .1:
+				blocked = true
+		var to_car = player.position - p
+		if (
+			to_car.length() < 3.5
+			or (
+				player.linear_velocity.length() > 1
+				and (to_car + player.linear_velocity * .7).length() < 3
+			)
+		):
+			blocked = true
+		for v in roads.fleets:
+			if not v.active or v.node.position.distance_squared_to(p) > 64.:
+				continue
+			# A walker may pass a stopped car along its side. Use its actual box
+			# plus capsule clearance and sweep the nose for moving traffic.
+			var relative = v.node.to_local(p + dir * minf(.35, a.speed * .25))
+			if (
+				absf(relative.y) < 1.8
+				and absf(relative.x) < 1.24
+				and relative.z > -2.55
+				and relative.z < 2.55 + v.speed * .45
+			):
+				blocked = true
+		if not blocked:
+			var control = roads.near_control(p, 14.)
+			if control != "" and not roads.walk_signal(control):
+				var point = Vector2(p.x, p.z)
+				var next = point + Vector2(dir.x, dir.z) * .8
+				for crossing in crossing_index.get(
+					Vector2i(floori(point.x / 16.), floori(point.y / 16.)), []
+				):
+					if point.distance_squared_to(crossing[0]) > 550 or crossing[0] == crossing[1]:
+						continue
+					var d = (
+						Geometry2D
+						. get_closest_point_to_segment(point, crossing[0], crossing[1])
+						. distance_to(point)
+					)
+					if (
+						d > 1.2
+						and (
+							(
+								Geometry2D
+								. get_closest_point_to_segment(next, crossing[0], crossing[1])
+								. distance_to(next)
+							)
+							<= 1.2
+						)
+					):
+						blocked = true
+		walking(a, not blocked)
+		if blocked:
+			a.blocked_for += dt
+			if a.blocked_for > 5. and roads.near_control(p, 15.) == "":
+				a.path = PackedVector3Array()
+				a.blocked_for = 0.
+				a.wait = .5
+			continue
+		a.blocked_for = 0.
+		a.node.position = p.move_toward(a.path[a.step], dt * a.speed)
+		a.node.rotation.y = lerp_angle(a.node.rotation.y, atan2(dir.x, dir.z), 1. - exp(-dt * 6.))
+		animated_steps += int(a.anim.is_playing())
+		if a.node.position.distance_to(a.path[a.step]) < .08:
+			a.step += 1
+			if a.step >= a.path.size():
+				completions += 1
+				a.path = PackedVector3Array()
+				a.wait = rng.randf_range(.4, 2.3)

@@ -1,0 +1,12 @@
+config_version=5
+[application]
+config/name="SherpAI Gaming Simulation"
+run/main_scene="res://fixture.tscn"
+[display]
+window/size/viewport_width=800
+window/size/viewport_height=450
+[physics]
+3d/physics_engine="Jolt Physics"
+[rendering]
+rendering_device/driver.macos="metal"
+renderer/rendering_method="forward_plus"

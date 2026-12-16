@@ -1,0 +1,26 @@
+{
+  "source": "Poly Haven",
+  "license": "CC0-1.0",
+  "files": {
+    "sky": {
+      "size": 1475077,
+      "md5": "fcefd321c51b468ead9d5e1a369a3735",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kiara_1_dawn_1k.hdr"
+    },
+    "color": {
+      "size": 880083,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_diff_1k.jpg",
+      "md5": "729a3299145b25982a48f2f9e05e7f21"
+    },
+    "roughness": {
+      "size": 483458,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_rough_1k.jpg",
+      "md5": "a5db0aefcaf7fb3c96b275dba63f0f4e"
+    },
+    "normal": {
+      "size": 986045,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_nor_gl_1k.jpg",
+      "md5": "a139f278feb78b7ac3136adbe8fe1b43"
+    }
+  }
+}

@@ -1,0 +1,235 @@
+import {
+  cancelLaunch,
+  gameState,
+  qualities,
+  roamFiles,
+  startGame,
+  vehicles,
+} from "./session.mjs";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const project = fileURLToPath(new URL("../native/", import.meta.url));
+const root =
+  process.env.SHERPAI_GAME_DATA ||
+  join(homedir(), "Library/Application Support/SherpAI/Gaming Simulation");
+const engine =
+  process.env.SHERPAI_GODOT ||
+  join(root, "tools/Godot.app/Contents/MacOS/Godot");
+export const gameRoute = "/local-games/gaming-simulation";
+export const cityRoute = gameRoute + "/ann-arbor";
+export const roamRoute = gameRoute + "/free-roam";
+
+function trackAvailable() {
+  try {
+    const fixture = join(root, "fixture-v1");
+    const catalog = JSON.parse(
+      readFileSync(join(fixture, "catalog.json"), "utf8"),
+    );
+    return (
+      existsSync(engine) &&
+      existsSync(join(fixture, "engine.wav")) &&
+      catalog.version === 1 &&
+      catalog.crs === "EPSG:32617" &&
+      catalog.chunks.length === 12 &&
+      catalog.chunks.every(
+        (chunk, index) =>
+          chunk.file ===
+            "chunks/17N_500000_" + (4600000 + index * 32) + ".scn" &&
+          existsSync(join(fixture, chunk.file)),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+function cityAvailable() {
+  try {
+    const directory = join(root, "ann-arbor");
+    const manifest = JSON.parse(
+      readFileSync(join(directory, "world.json"), "utf8"),
+    );
+    const keys = Object.keys(manifest.chunks);
+    if (manifest.cityPack !== undefined) {
+      return (
+        existsSync(engine) &&
+        manifest.version === 1 &&
+        manifest.crs === "EPSG:32617" &&
+        keys.length > 0 &&
+        keys.every((key) => /^-?\d+_-?\d+$/.test(key)) &&
+        /^city-[a-f0-9]{64}\.pck$/.test(manifest.cityPack) &&
+        existsSync(join(directory, "views.json")) &&
+        existsSync(join(directory, "native", manifest.cityPack))
+      );
+    }
+    const textures = JSON.parse(
+      readFileSync(join(directory, "native/textures.json"), "utf8"),
+    );
+    return (
+      existsSync(engine) &&
+      existsSync(join(directory, "views.json")) &&
+      existsSync(join(directory, "native/sky.res")) &&
+      Array.isArray(textures) &&
+      textures.length > 0 &&
+      textures.every(
+        (key) =>
+          /^[0-9a-f]{64}$/.test(key) &&
+          existsSync(join(directory, "native/textures", key + ".res")),
+      ) &&
+      manifest.version === 1 &&
+      manifest.crs === "EPSG:32617" &&
+      keys.length > 0 &&
+      keys.every(
+        (key) =>
+          /^-?\d+_-?\d+$/.test(key) &&
+          [".scn", "-far.scn"].every((suffix) =>
+            existsSync(join(directory, "native", key + suffix)),
+          ),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+function roamAvailable() {
+  if (!cityAvailable()) return false;
+  try {
+    const dir = join(root, "ann-arbor");
+    const world = JSON.parse(readFileSync(join(dir, "world.json"), "utf8"));
+    const catalog = JSON.parse(
+      readFileSync(join(dir, "free-roam.json"), "utf8"),
+    );
+    return (
+      catalog.version === 1 &&
+      catalog.cityPack === world.cityPack &&
+      /^roam-[a-zA-Z0-9_-]+$/.test(catalog.directory) &&
+      Array.isArray(catalog.navigation) &&
+      catalog.navigation.length > 0 &&
+      catalog.navigation.every(
+        (key) =>
+          Object.hasOwn(world.chunks, key) &&
+          existsSync(join(dir, catalog.directory, key + ".res")),
+      ) &&
+      roamFiles.every((file) => existsSync(join(dir, catalog.directory, file)))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function gamingRequest(req, res) {
+  const path = req.url?.split("?", 1)[0];
+  if (
+    process.env.SHERPAI_DISABLE_GAME === "1" ||
+    process.env.VERCEL ||
+    ![gameRoute, cityRoute, roamRoute].includes(path)
+  ) {
+    res.writeHead(404);
+    return res.end();
+  }
+  const city = path === cityRoute;
+  const roam = path === roamRoute;
+  const available = roam
+    ? roamAvailable
+    : city
+      ? cityAvailable
+      : trackAvailable;
+  const json = req.headers.accept?.includes("application/json");
+  const reply = (status, message) => {
+    if (json) {
+      res.writeHead(status, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      const state = gameState(root);
+      if (status >= 400) state.error = message;
+      return res.end(JSON.stringify({ available: available(), ...state }));
+    }
+    res.writeHead(status, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy":
+        "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    });
+    res.end(
+      '<!doctype html><html lang="en"><meta charset="utf-8"><title>Gaming Simulation · SherpAI</title><main><h1>Gaming Simulation</h1>' +
+        message +
+        "</main></html>",
+    );
+  };
+  if (req.method === "GET") {
+    if (json) return reply(200);
+    return reply(
+      200,
+      (roamAvailable()
+        ? '<form method="post" action="' +
+          roamRoute +
+          '"><button>Drive Ann Arbor · Free Roam</button></form>'
+        : "") +
+        (cityAvailable()
+          ? '<h2>Ann Arbor</h2><p>Explore downtown and Central Campus on a geographic fly-through.</p><form method="post" action="' +
+            cityRoute +
+            '"><button>Explore Ann Arbor</button></form>'
+          : "<p>Prepare the Ann Arbor world to explore the city.</p>") +
+        (trackAvailable()
+          ? '<h2>Local test track</h2><p>Drive the native Metal prototype.</p><form method="post" action="' +
+            gameRoute +
+            '"><button>Launch Gaming Simulation</button></form>'
+          : "<p>Prepare the local test track to drive.</p>"),
+    );
+  }
+  if (req.method !== "POST") return reply(405, "Method unavailable.");
+  if (
+    req.headers.origin !== "http://" + req.headers.host ||
+    req.headers["sec-fetch-site"] === "cross-site"
+  )
+    return reply(403, "A same-origin local launch is required.");
+  if (
+    req.headers["transfer-encoding"] ||
+    Number(req.headers["content-length"] ?? 0) !== 0
+  )
+    return reply(413, "Launch requests must be empty.");
+  const vehicle = req.headers["x-game-vehicle"];
+  const graphics = req.headers["x-game-graphics"];
+  const action = req.headers["x-game-action"];
+  if (action !== undefined) {
+    if (
+      action !== "cancel" ||
+      !roam ||
+      vehicle !== undefined ||
+      graphics !== undefined
+    )
+      return reply(400, "Unknown game command.");
+    if (!cancelLaunch()) return reply(409, "Startup has already finished.");
+    return reply(200, "Closing the game.");
+  }
+  if (
+    (vehicle !== undefined && (!roam || !vehicles.includes(vehicle))) ||
+    (graphics !== undefined && (!roam || !qualities.includes(graphics)))
+  )
+    return reply(400, "Choose a listed vehicle or graphics preset.");
+  if (!available())
+    return reply(503, "The selected world or local engine is missing.");
+  const status = await startGame({
+    engine,
+    project,
+    root,
+    mode: roam ? "roam" : city ? "city" : "track",
+    vehicle,
+    graphics,
+  });
+  if (status === 429)
+    return reply(status, "Too many launches. Wait a minute before retrying.");
+  if (status === 503)
+    return reply(status, gameState(root).error || "The game could not start.");
+  return reply(
+    status,
+    status === 202
+      ? "The local game window is opening. Press Esc for controls."
+      : "The game window is already open.",
+  );
+}
