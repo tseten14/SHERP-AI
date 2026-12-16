@@ -42,6 +42,10 @@ func tick():
 			check(game.interior.pivots[0].rotation.z < -.1, "wiper motion")
 	if game.liberty:
 		check(game.roads.lanes[game.liberty.APPROACH].street == "South Main Street", "approach")
+		check(game.roads.approaches[2137].setback >= 14.65, "Liberty crosswalk clearance")
+		check(game.roads.approaches[1857].setback >= 14.65, "Washington crosswalk clearance")
+		check(not game.interior.rear_camera.environment.ssr_enabled, "mirror SSR excluded")
+		check(game.interior.rear_camera.environment != game.environment, "separate mirror environment")
 		game.liberty.lights(game)
 		var id = "62486064"
 		for tick in 38:

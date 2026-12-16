@@ -3,7 +3,8 @@ var wheel = Node3D.new()
 var needles = []
 var rear_view = SubViewport.new()
 var rear_camera = Camera3D.new()
-var mirror_age = 0.
+var mirror_age = -100
+var mirror_side = false
 var dash
 var trim
 var lining
@@ -309,6 +310,23 @@ func _ready():
 		block(lip,Vector3(.022,.002,.004),trim,Vector3(0,-.004,-.045))
 
 
+func mirror_lighting(source):
+	# Both cameras share the game's sky and the current weather. Avoid a
+	# second pair of screen-space passes and recursive reflections.
+	var mirror_env = source.duplicate()
+	mirror_env.ssr_enabled = false
+	mirror_env.ssil_enabled = false
+	mirror_env.ssao_enabled = false
+	mirror_env.glow_enabled = false
+	rear_camera.environment = mirror_env
+	side_camera.environment = mirror_env
+	for view in [side_view, rear_view]:
+		view.mesh_lod_threshold = 3.
+		view.positional_shadow_atlas_size = 0
+	mirror_age = -100
+	mirror_side = false
+
+
 func step(car, dt = 0., weather = 0):
 	windscreen.visible = weather in [4,5,8,10]
 	if windscreen.visible:
@@ -329,16 +347,22 @@ func step(car, dt = 0., weather = 0):
 	if speed_label != readout.text:
 		readout.text = speed_label
 	var tick = Time.get_ticks_msec()
-	if tick - mirror_age > 65:
+	# Spread the two ~15 Hz auxiliary views across separate frames. Rebuild
+	# both on entry, even if the previous cockpit session ended mid-cycle.
+	var first = tick - mirror_age > 240
+	if first or tick - mirror_age >= 32:
 		mirror_age = tick
-		side_camera.global_transform = car.global_transform * Transform3D(
-			Basis(Vector3.UP,-.32),Vector3(.98,1.05,.47)
-		)
-		side_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-		rear_camera.global_transform = car.global_transform.translated_local(
-			Vector3(0, 1.27, -2.16)
-		)
-		rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if first or mirror_side:
+			side_camera.global_transform = car.global_transform * Transform3D(
+				Basis(Vector3.UP,-.32),Vector3(.98,1.05,.47)
+			)
+			side_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if first or not mirror_side:
+			rear_camera.global_transform = car.global_transform.translated_local(
+				Vector3(0, 1.27, -2.16)
+			)
+			rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		mirror_side = not mirror_side
 	wheel.rotation.z = car.steering * 4.2
 	needles[0].rotation.z = -2.1 + clampf(absf(car.speed) / 53.6448, 0, 1) * 4.2
 	needles[1].rotation.z = -2.1 + clampf(car.rpm / 6000., 0, 1) * 4.2

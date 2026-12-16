@@ -165,8 +165,10 @@ func _ready():
 		report_stage("failed")
 		get_tree().quit(1)
 		return
-	if liberty and player_session:
-		spawn_lane = Liberty.APPROACH
+	if liberty:
+		liberty.align_stops(roads)
+		if player_session:
+			spawn_lane = Liberty.APPROACH
 	reset_to(spawn_lane)
 	add_child(map_panel)
 	map_panel.roads = roads
@@ -266,6 +268,7 @@ func set_weather(value):
 		environment.tonemap_exposure = 1.14 if weather in [3, 8, 10] else 1.03
 		environment.ambient_light_energy *= .84 if weather == 0 else 1.
 		sunlight.shadow_normal_bias = .9
+	interior.mirror_lighting(environment)
 	car.grip = .74 if weather in [4, 8, 10] else (.87 if weather == 5 else 1.)
 	car.lamps_on = weather >= 3
 	for m in wet_materials:
@@ -406,7 +409,10 @@ func measure_quality():
 	if frame != measured_frame:
 		measured_frame = frame
 		gpu_ms = RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
-		if adaptive and adaptive.sample(gpu_ms):
+		# The measured main viewport omits the auxiliary mirror cameras.
+		# Reserve 3 ms when looking through the windshield on this pilot.
+		var reserve = 3. if liberty and camera_mode == 2 and gpu_ms > 0. else 0.
+		if adaptive and adaptive.sample(gpu_ms + reserve):
 			vp.scaling_3d_scale = adaptive.scale()
 	if quality_benchmark:
 		quality_benchmark.record(self, gpu_ms, scale_before)

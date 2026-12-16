@@ -18,6 +18,16 @@ func _init():
 	model.free()
 
 
+func align_stops(roads):
+	# Northbound stop lines in the pilot. The paint begins at northing
+	# 181 m and 282 m, before the junction-width estimate. Carry the
+	# setback through predecessor segments so agents brake in advance.
+	for index in roads.nearby(Vector3(-455.,16.,-224.)):
+		var rule = roads.approaches.get(index)
+		if rule and rule.end in ["62486064","62563769"] and rule.dir.z < -.95:
+			rule.setback = maxf(14.65, rule.setback)
+
+
 func invalidate():
 	for probe in probes.values():
 		probe.queue_free()
