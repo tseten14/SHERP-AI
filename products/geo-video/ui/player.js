@@ -192,18 +192,9 @@ $("drop").ondrop = (e) => {
 };
 $("threshold").oninput = () => text("score", $("threshold").value + "%");
 
-function mode(review, requestedTime = video.currentTime || 0) {
+let sourceUnavailable = false;
+function mode(review, time = video.currentTime || 0) {
   single();
-  if (!review && video.src === source) return;
-  const time = requestedTime;
-  if (
-    review &&
-    video.src.endsWith(path + "/files/review.mp4") &&
-    !$("layers").hidden
-  ) {
-    sync(time, true);
-    return;
-  }
   video.pause();
   text("error", "");
   pending++;
@@ -211,33 +202,70 @@ function mode(review, requestedTime = video.currentTime || 0) {
   $("review").setAttribute("aria-pressed", String(review));
   show("layers", review);
   show("analysis", job.status === "complete" && !$("results").hidden);
-  $("split").disabled = job.status !== "complete";
+  $("split").disabled = job.status !== "complete" || sourceUnavailable;
   show("overlay", review);
   show("raster", review);
   rasterToken++;
   clearRaster();
-  if (review) {
-    index = -1;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-  }
+  index = -1;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   $("prev").disabled = $("next").disabled = job.status !== "complete";
-  video.onloadedmetadata = () => {
+  // A playable source stays in the same decoder when labels toggle. Only a
+  // privacy preview or an unsupported source codec needs the H.264 review copy.
+  const useCopy = sourceUnavailable || (review && check("previewBlur"));
+  const url = useCopy
+    ? new URL(path + "/files/review.mp4", location.href).href
+    : source;
+  video.muted = review;
+  const align = () => {
     video.playbackRate = parseFloat($("rate").value);
     text("duration", seconds(video.duration));
     $("scrub").max = video.duration;
-    video.currentTime = Math.min(time, video.duration);
-    sync(video.currentTime);
+    const target = Math.min(time, video.duration);
+    if (Math.abs(video.currentTime - target) > 0.00001 || (useCopy && !target))
+      video.currentTime = target;
+    sync(target, true);
   };
-  video.src = review ? path + "/files/review.mp4" : source;
+  if (sourceUnavailable && job.status !== "complete") {
+    video.removeAttribute("src");
+    video.load();
+    return;
+  }
+  if (video.src === url && video.readyState >= 1) {
+    align();
+  } else {
+    video.onloadedmetadata = align;
+    video.src = url;
+  }
 }
-video.onerror = () =>
-  fail(
-    Error(
-      $("layers").hidden
-        ? "This browser cannot preview the original codec. Analyze it to create an H.264 copy."
-        : "Review video unavailable. Check the service and retention period.",
-    ),
-  );
+video.onerror = () => {
+  if (video.src === source) {
+    sourceUnavailable = true;
+    $("original").disabled = $("split").disabled = true;
+    if (job?.status === "complete" && !$("results").hidden) {
+      $("previewBlur").checked = $("previewBlur").disabled = true;
+      mode(true, shown);
+      return;
+    }
+    fail(
+      Error(
+        "This browser cannot preview the original codec. Analyze it to create an H.264 copy.",
+      ),
+    );
+  } else {
+    fail(
+      Error(
+        "Review video unavailable. Check the service and retention period.",
+      ),
+    );
+  }
+};
+$("previewBlur").onchange = () => {
+  const paired = !$("secondary").hidden;
+  const compare = !$("peerOverlay").hidden;
+  mode(true);
+  if (paired) pairView(compare);
+};
 $("original").onclick = () => mode(false);
 $("review").onclick = () => mode(true);
 
@@ -440,19 +468,19 @@ async function complete() {
   $("mapLayer").value = "";
   $("mapLayer").options[1].disabled = !o.surface;
   text("legend", "");
-  if (o.provider === "geovision")
-    $("metrics").append(
-      " · Experimental, trained on generated scenes. Verify every result.",
-    );
   const privacy = [
     o.faces && "faces",
     o.vehicles && "lower vehicles",
     o.plates && "plates",
   ].filter(Boolean);
+  $("previewBlur").checked =
+    sourceUnavailable || (other && check("previewBlur"));
+  $("previewBlur").disabled = sourceUnavailable;
+  show("previewOption", privacy.length > 0);
   text(
     "policy",
     (privacy.length
-      ? "Blur enabled for " + privacy.join(", ") + ". Check for misses."
+      ? "Export blur enabled for " + privacy.join(", ") + ". Check for misses."
       : "No blurring enabled.") +
       " " +
       (o.location ? "Data includes location." : "Location omitted.") +
@@ -489,16 +517,16 @@ function floorIndex(array, t, read = (x) => x) {
   }
   return Math.max(0, lo - 1);
 }
-function page(n) {
-  if (!pages.has(n)) {
-    const promise = api(path + "/frames/" + n).catch((err) => {
-      pages.delete(n);
+function page(n, cache = pages, runPath = path) {
+  if (!cache.has(n)) {
+    const promise = api(runPath + "/frames/" + n).catch((err) => {
+      cache.delete(n);
       throw err;
     });
-    pages.set(n, promise);
-    if (pages.size > 5) pages.delete(pages.keys().next().value);
+    cache.set(n, promise);
+    if (cache.size > 5) cache.delete(cache.keys().next().value);
   }
-  return pages.get(n);
+  return cache.get(n);
 }
 function seek(t) {
   video.pause();
@@ -523,8 +551,14 @@ async function sync(t, force = false) {
   const token = ++pending;
   try {
     const n = floorIndex(starts, t);
-    const rows = await page(n);
+    const paired = !$("peerOverlay").hidden;
+    const [primary, secondary] = await Promise.allSettled([
+      page(n),
+      paired ? page(n, other.pages, other.path) : null,
+    ]);
     if (token !== pending) return;
+    if (primary.status === "rejected") throw primary.reason;
+    const rows = primary.value;
     const local = floorIndex(rows, t, (x) => x.timestamp);
     const obs = rows[local];
     if (local >= 90 && n + 1 < starts.length) page(n + 1).catch(fail);
@@ -532,6 +566,15 @@ async function sync(t, force = false) {
       index = obs.frame_index;
       const begin = performance.now();
       draw(obs);
+      if (paired && !$("peerOverlay").hidden) {
+        const peerRow = secondary.value?.[local];
+        if (peerRow?.frame_index === obs.frame_index) {
+          drawOverlay($("peerOverlay").getContext("2d"), peerRow, null);
+        } else {
+          single();
+          fail(Error("Comparison frame unavailable. Showing the primary run."));
+        }
+      }
       inspectFrame(obs);
       lastDrawMs = performance.now() - begin;
     }
@@ -550,7 +593,6 @@ video.onseeked = () => sync(video.currentTime, true);
 video.onpause = () => sync(video.currentTime, true);
 $("layers").oninput = () => sync(shown, true);
 function draw(obs) {
-  const { width: w, height: h } = canvas;
   const m = obs.measurements || {},
     s = m.telemetry;
   if (!$("layers").hidden) drawRaster(m).catch(fail);
@@ -571,6 +613,42 @@ function draw(obs) {
       .filter(Boolean)
       .join(" · "),
   );
+  const detections = drawOverlay(ctx, obs, selected);
+  visible = detections;
+  text("level", $("filter").value + "%");
+  text(
+    "count",
+    "Frame " + (index + 1) + " · " + detections.length + " visible",
+  );
+  $("objects").replaceChildren();
+  for (const d of detections) {
+    const tag = document.createElement("button");
+    tag.textContent =
+      d.label +
+      " #" +
+      d.track +
+      " · " +
+      percent(d.confidence) +
+      (d.signal ? " · state unknown" : "");
+    tag.onclick = () => pick(d.track);
+    tag.setAttribute("aria-pressed", String(selected === d.track));
+    $("objects").append(tag);
+  }
+  const paint = obs.boundaries
+    .map((l) => l.side + " " + l.marking + " marking " + percent(l.confidence))
+    .join(", ");
+  text(
+    "scene",
+    obs.lighting.join(", ") +
+      " · " +
+      (paint || "No visible boundaries reported") +
+      (obs.surface_candidate.length ? " · Surface candidate" : "") +
+      (check("cues") && obs.events.length ? " · " + obs.events.join(", ") : ""),
+  );
+}
+
+function drawOverlay(ctx, obs, activeTrack) {
+  const { width: w, height: h } = ctx.canvas;
   ctx.clearRect(0, 0, w, h);
   ctx.globalAlpha = +$("alpha").value / 100;
   ctx.lineWidth = Math.max(2, w / 420);
@@ -589,26 +667,15 @@ function draw(obs) {
     line(obs.estimated_center, "white");
     ctx.setLineDash([]);
   }
-  const select = $("category");
-  for (const d of obs.detections)
-    if (![...select.options].some((x) => x.value === d.label))
-      select.add(new Option(d.label, d.label));
   const detections = obs.detections.filter(
     (d) =>
       (check("signals") || d.label !== "traffic light") &&
       (check("signs") || d.label !== "stop sign") &&
-      (!select.value || select.value === d.label) &&
+      (!$("category").value || $("category").value === d.label) &&
       100 * d.confidence >= +$("filter").value,
   );
-  text("level", $("filter").value + "%");
-  text(
-    "count",
-    "Frame " + (index + 1) + " · " + detections.length + " visible",
-  );
-  $("objects").replaceChildren();
   const font = Math.max(11, Math.round(w / 55));
   ctx.font = "600 " + font + "px system-ui";
-  visible = detections;
   const used = [];
   for (const d of detections) {
     const [x, y, r, b] = d.box;
@@ -622,17 +689,6 @@ function draw(obs) {
     ]
       .filter(Boolean)
       .join(" ");
-    const tag = document.createElement("button");
-    tag.textContent =
-      d.label +
-      " #" +
-      d.track +
-      " · " +
-      percent(d.confidence) +
-      (d.signal ? " · state unknown" : "");
-    tag.onclick = () => pick(d.track);
-    tag.setAttribute("aria-pressed", String(selected === d.track));
-    $("objects").append(tag);
     if (check("future") && d.forecast) {
       const end = d.forecast.center_px;
       ctx.setLineDash([6, 6]);
@@ -648,7 +704,7 @@ function draw(obs) {
       ctx.stroke();
     }
     if (check("trails")) line(d.trajectory, "#ffca59");
-    ctx.strokeStyle = d.track === selected ? "#ffffff" : colorFor(d.label);
+    ctx.strokeStyle = d.track === activeTrack ? "#ffffff" : colorFor(d.label);
     if (d.confidence < 0.5) ctx.setLineDash([5, 4]);
     if (check("boxes")) ctx.strokeRect(x, y, r - x, b - y);
     ctx.setLineDash([]);
@@ -657,7 +713,7 @@ function draw(obs) {
       tx = Math.max(0, Math.min(w - tw, x)),
       ty = Math.max(font + 6, y);
     if (
-      d.track !== selected &&
+      d.track !== activeTrack &&
       used.some(
         ([a, c, z]) => Math.abs(c - ty) < font + 5 && tx < a + z && a < tx + tw,
       )
@@ -669,17 +725,7 @@ function draw(obs) {
     ctx.fillStyle = ctx.strokeStyle;
     ctx.fillText(label, tx + 5, ty - 4);
   }
-  const paint = obs.boundaries
-    .map((l) => l.side + " " + l.marking + " marking " + percent(l.confidence))
-    .join(", ");
-  text(
-    "scene",
-    obs.lighting.join(", ") +
-      " · " +
-      (paint || "No visible boundaries reported") +
-      (obs.surface_candidate.length ? " · Surface candidate" : "") +
-      (check("cues") && obs.events.length ? " · " + obs.events.join(", ") : ""),
-  );
+  return detections;
 }
 
 $("telemetry").onchange = () => {

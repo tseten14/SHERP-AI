@@ -4,7 +4,7 @@ The GeoVision option runs the locally trained v2 road release. It includes a fin
 
 Open **Analysis → Geo-Video** in the local SherpAI workspace to review road-facing footage. This local research prototype processes one upload at a time on the local machine. It makes no calls to inference services. Use authorized footage only. Check every redaction before sharing.
 
-**Open-source CV is the recommended default.** GeoVision v2 is available for comparison. The [v1 experiment](PHASE2.md) documents the original generated-data baseline. Neither pipeline is suitable for live driving decisions.
+**Open-source CV is the recommended default.** GeoVision v2 and pretrained YOLO11n are available for comparison. The [v1 experiment](PHASE2.md) documents the original generated-data baseline. None of these models is suitable for live driving decisions.
 
 See the [workbench guide and release measurements](WORKBENCH.md) for screenshots, comparison, GPS review, limitations and reproducible tests.
 
@@ -20,7 +20,7 @@ uv pip install -r requirements-dev.txt
 cd ../..
 ```
 
-After setup, run `npm run dev` from the repository root. SherpAI starts the local player if port 8186 is free. Open **Workspaces → Analysis → Geo-Video** directly below **CV Scan Satellite**. The player follows the website theme.
+After setup, run `npm run dev` from the repository root. SherpAI starts the local player if port 8186 is free. Open [Geo-Video](http://localhost:3000/tools/geo-video) under **Workspaces → Analysis**, directly below **CV Scan Satellite**. The player follows the website theme.
 
 For the standalone [local player](http://127.0.0.1:8186/), run `npm run dev:geo-video`. A separately started player stays running when the main stack closes. To pair it with just the web workspace, configure local test accounts per the [web guide](../../apps/web/README.md) and run these commands in a second terminal.
 
@@ -33,15 +33,19 @@ Sign in and open [Geo-Video in Analysis](http://127.0.0.1:3916/tools/geo-video).
 
 ## Review a drive
 
-Choose **Browse samples** to load one of ten road-scene excerpts or the original Kranj fixture. Each locally bundled clip describes what to inspect. Select **Open-source CV (NanoDet + OpenCV)** or **SherpAI GeoVision v2 (PyTorch-trained)**, then **Analyze video**. **Compare models** reuses the recording for a second run when both providers are installed. GeoVision executes the verified ONNX export of the trained model on the local CPU.
+Choose **Browse samples** to load one of ten road-scene excerpts or the original Kranj fixture. Each locally bundled clip describes what to inspect. Choose a model and select **Analyze video**. All three run on the local CPU.
 
-The [sample catalog](ui/samples/catalog.json) credits each recording and links to its source and license. The excerpts were trimmed, resized where needed, and encoded as silent MP4s under their listed footage licenses. These recordings have no reviewed object, lane, or weather ground truth for scoring either model.
+- **Open-source CV (NanoDet + OpenCV)** uses NanoDet for objects and OpenCV for lanes and surface estimates.
+- **SherpAI GeoVision v2 (PyTorch-trained)** uses the fine-tuned object detector and the trained lane and road network.
+- **YOLO11n (pretrained COCO)** uses the original Ultralytics COCO detector for the supported road classes with OpenCV lanes and surface estimates. It loads a separate [ONNX checkpoint](vision/checkpoints/yolo11n/yolo11n.onnx) under the [Ultralytics license](vision/checkpoints/road_v2/YOLO-LICENSE.txt).
+
+The [sample catalog](ui/samples/catalog.json) credits each recording and links to its source and license. The excerpts were trimmed, resized where needed, and encoded as silent MP4s under their listed footage licenses. These recordings have no reviewed object, lane, or weather ground truth for scoring these models.
 
 1. Choose or drop an MP4, MOV or M4V. Check duration, display size, codec, rotation and optional file location. Original playback uses the selected local file. Browser codec support varies. Use the H.264 review copy if the original won't play.
 2. Set a confidence threshold for new tracks. Choose objects, markings and the surface estimate independently. Detection may still run privately to blur faces and lower vehicle regions even when object results are off. Plate detection is separate, opt-in and region-specific. The video service never reads identifiers. Authorized reviewers can separately use the single-crop utility below.
 3. Analyze. The worker decodes every frame. Progress uses decoded presentation time and metadata duration. Frame estimates can change. Cancel and rerun from the original if needed. Replacing an analysis removes the previous outputs.
-4. Switch between the original and the silent processed video. Use frame steps, a class filter, confidence and layer controls. Track age measures elapsed time since the first detection and includes brief gaps. Trails show up to 12 observed centers. Gold boundaries show fits to visible paint. White dots show the estimated center. Teal marks a surface candidate based on appearance. None of these estimates establishes a safe path.
-5. Check review cues before exporting. A crossing refers to the **image center**, not a predicted collision. Signals have unknown state and no lane assignment. Display filters do not change exports. Download the annotated MP4 or line-delimited JSON. Both MP4 outputs omit audio and source metadata. Location is omitted from structured data by default.
+4. Switch between **Original** and **Analyzed** to toggle labels on the same source video. The labeled view is muted. Enable **Preview export blur** to inspect the privacy-filtered H.264 copy. The player falls back to this copy if the browser cannot play the original codec. Use frame steps, a class filter, confidence and layer controls. Track age measures elapsed time since the first detection and includes brief gaps. Trails show up to 12 observed centers. Gold boundaries show fits to visible paint. White dots show the estimated center. Turn on **Surface** to see a teal road surface estimate based on appearance. None of these estimates establishes a safe path.
+5. Check review cues before exporting. A crossing refers to the **image center**, not a predicted collision. Signals have unknown state and no lane assignment. Face and lower-vehicle blurring default on for video exports and audit evidence. Set **Export privacy & storage** before analysis. Display filters do not change exports. Download the annotated MP4 or line-delimited JSON. Both MP4 outputs omit audio and source metadata. Location is omitted from structured data by default.
 6. Delete the recording when done. Before analysis, recordings expire after one hour. After processing, retention is 1, 6 or 24 hours, with cleanup every 30 seconds. Closing or reloading the page loses the private handle. A graceful service stop removes all jobs. A forced crash may leave a private temporary directory with prefix `sherpai-geovideo-`. Files are not encrypted at rest. Deletion does not affect the original on your computer or downloaded exports.
 
 ## Implementation and contract
@@ -57,7 +61,7 @@ See the [Phase 2 model card and reproducible experiments](PHASE2.md), [datasets 
 
 ## Model and sensor setup
 
-The pipeline selector checks `GET /capabilities`. Both options require the verified weights from the setup step. GeoVision v2 also verifies its three bundled ONNX graphs at load. Both providers use the same private upload and export format. Choose **Compare models** after a Balanced or Fast scan to keep both results and switch between them. Save exports before using **Change settings** to replace a run. GeoVision adds six scene classes, relative closeness and experimental day, night, cloud, rain, snow, fog, glare and low-visibility scores. A redder closeness pixel means a stronger relative response. The map has no units. Thresholded scores may be unknown. No supported pavement model is installed into the player.
+The pipeline selector checks `GET /capabilities`. All three options require the verified weights from the setup step. GeoVision v2 also verifies its three bundled ONNX graphs at load. YOLO11n verifies its own graph before inference. All providers use the same private upload and export format. After a Balanced or Fast scan, choose another provider under **Compare with** and click **Compare models**. Save any secondary exports before replacing that comparison. Save exports before using **Change settings** to replace a run. GeoVision adds six scene classes, relative closeness and experimental day, night, cloud, rain, snow, fog, glare and low-visibility scores. A redder closeness pixel means a stronger relative response. The map has no units. Thresholded scores may be unknown. No supported pavement model is installed into the player.
 
 **Optional inputs.** Under **GPS, motion & roads**, attach local files up to 4 MiB each. The API streams each to `POST /videos/{key}/sidecars/{slot}` before analysis. Slots are `telemetry`, `imu` and `roads`. The video stays local. The recording and sidecars share deletion and expiry. Keep coordinate export off unless location sharing is authorized. Scrub visible GPS overlays separately. Metadata controls cannot remove text already burned into pixels.
 
@@ -103,9 +107,11 @@ lab/plate-review --authorized-crop < lab/authorized-crop.png
 
 Press Return to clear the temporary display and exit. The utility does not delete your input. Delete it separately, along with any downloaded exports, when finished. Terminal capture and OS backups can retain sensitive material. No identity matching, owner lookup or cross-recording vehicle history is supported.
 
-For the player regression suite, generate the small [fixture clips](BENCHMARKS.md), start the local service with both providers installed, then run the following headlessly from this directory.
+For the player regression suite, generate the small [fixture clips](BENCHMARKS.md), start the local service with all three providers installed, then run the following headlessly from this directory.
 
 ```sh
 node tests/player.mjs /tmp/geov-samples/highway.mp4
 node tests/phase2.mjs /tmp/geov-samples/curve.mp4
+node tests/workbench.mjs /tmp/geov-samples /tmp/geov-results
+.venv/bin/python tests/check_downloads.py /tmp/geov-results
 ```

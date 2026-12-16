@@ -178,5 +178,6 @@ def test_missing_privacy_dependency(client, monkeypatch, tmp_path):
     monkeypatch.setattr(weights, "ROOT", tmp_path)
     caps = client.get("/capabilities").json()
     assert not caps["open-source"]["available"] and not caps["geovision"]["available"]
+    assert not caps["yolo"]["available"]
     assert caps["review"]["plate_blur_requires_opt_in"]
     assert not caps["review"]["ocr_in_worker"]

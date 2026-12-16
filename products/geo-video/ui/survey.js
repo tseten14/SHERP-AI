@@ -309,8 +309,10 @@ function listSites() {
               : "Unblurred");
         }
         video.addEventListener("seeked", capture, { once: true });
-        if ($("layers").hidden) mode(true, v.time);
-        else seek(v.time);
+        if ($("layers").hidden || !video.currentSrc.endsWith(expected)) {
+          $("previewBlur").checked = true;
+          mode(true, v.time);
+        } else seek(v.time);
         capture();
       }),
     ),

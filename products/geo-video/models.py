@@ -44,6 +44,9 @@ Pixel = Annotated[int, Field(ge=0)]
 Point = tuple[Pixel, Pixel]
 
 
+ProviderName = Literal["open-source", "geovision", "yolo"]
+
+
 class Options(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: Literal["fast", "balanced", "detail"] = "balanced"
@@ -66,7 +69,7 @@ class Options(BaseModel):
         ]
         | None
     ) = Field(default=None, max_length=7)
-    provider: Literal["open-source", "geovision"] = "open-source"
+    provider: ProviderName = "open-source"
     camera: Camera | None = None
     telemetry: Literal["csv", "gpx", "nmea"] | None = None
     roads: bool = False
@@ -91,7 +94,7 @@ class Options(BaseModel):
 
     @model_validator(mode="after")
     def compatible(self):
-        if self.provider == "geovision" and self.mode == "detail":
+        if self.provider != "open-source" and self.mode == "detail":
             raise ValueError("Detail pass requires NanoDet")
         return self
 
@@ -122,15 +125,29 @@ def is_dashcam_foreground(detection: Detection, width: int, height: int) -> bool
     """Reject broad, shallow car proposals that run into the dashboard area."""
     left, top, right, bottom = detection.box
     box_width = right - left
-    # A partial hood can exceed the track confidence threshold while spanning
-    # most of the lower frame. Keep full-height and high-confidence detections.
-    return (
-        detection.label == "car"
-        and detection.confidence < 0.65
-        and bottom >= 0.92 * height
-        and box_width >= 0.55 * width
-        and box_width >= 2.6 * (bottom - top)
+    box_height = bottom - top
+    if (
+        detection.label != "car"
+        or detection.confidence >= 0.65
+        or bottom < 0.92 * height
+        or box_width < 0.55 * width
+    ):
+        return False
+    # A partial hood can look like a very wide car. At night the same
+    # proposal can include the windshield, ending at a side of the frame.
+    shallow = box_width >= 2.4 * box_height
+    # Compare proportions so portrait and landscape footage behave alike.
+    # Very weak detections can also prolong an existing hood track.
+    side_clipped = (
+        detection.confidence < 0.60
+        and min(left, width - right) <= 0.08 * width
+        and box_width >= 0.65 * width
+        and (
+            box_width / width >= 0.95 * box_height / height
+            or detection.confidence < 0.35
+        )
     )
+    return shallow or side_clipped
 
 
 class Boundary(BaseModel):

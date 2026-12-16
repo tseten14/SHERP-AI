@@ -18,8 +18,10 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from models import LABELS, Options
+from models import LABELS, Options, ProviderName
 from vision.road_provider import RoadVision, ready
+from vision.yolo import YOLO11n
+from vision.yolo import ready as yolo_ready
 from weights import verified
 
 BASE = Path(__file__).resolve().parent
@@ -267,6 +269,23 @@ async def capabilities():
             "labels": list(LABELS.values()),
             "layers": ["objects", "paint", "appearance"],
         },
+        "yolo": {
+            "available": baseline and yolo_ready(),
+            "modes": ["fast", "balanced"],
+            "version": "YOLO11n COCO",
+            "benchmark": "Kranj car AP50 83.3% • 15 labeled frames",
+            "unsupported": [
+                "animals",
+                "signal state",
+                "speed limits",
+                "damage",
+                "detail",
+                "semantic segmentation",
+                "relative depth",
+            ],
+            "labels": YOLO11n.capabilities,
+            "layers": ["objects", "paint", "appearance"],
+        },
         "geovision": {
             "available": baseline and ready(),
             "modes": ["fast", "balanced"],
@@ -313,7 +332,11 @@ async def start(key: str, opts: Options):
     if job.data["status"] in ACTIVE:
         raise HTTPException(409, "Already queued.")
     if opts.provider == "geovision" and not ready():
-        raise HTTPException(422, "Restore the bundled GeoVision v2 checkpoints and manifest.")
+        raise HTTPException(
+            422, "Restore the bundled GeoVision v2 checkpoints and manifest."
+        )
+    if opts.provider == "yolo" and not yolo_ready():
+        raise HTTPException(422, "Restore the bundled YOLO11n checkpoint.")
     if opts.roads and not opts.telemetry:
         raise HTTPException(422, "Add GPS data to match roads.")
     for slot in ("roads", "telemetry", "imu"):
@@ -342,7 +365,7 @@ async def start(key: str, opts: Options):
 
 
 @app.post("/videos/{key}/compare")
-async def compare(key: str):
+async def compare(key: str, provider: ProviderName | None = None):
     original = get(key)
     if original.data["status"] != "complete":
         raise HTTPException(409, "Complete the primary run first.")
@@ -353,7 +376,12 @@ async def compare(key: str):
         )
     if len(jobs) >= 8 or shutil.disk_usage(app.state.root).free < 1024**3:
         raise HTTPException(503, "Clear another result or free disk space.")
-    options.provider = "open-source" if options.provider == "geovision" else "geovision"
+    if provider == options.provider:
+        raise HTTPException(422, "Choose a different model for comparison.")
+    # Existing clients omit the target and expect the original two-way pairing.
+    options.provider = provider or (
+        "geovision" if options.provider == "open-source" else "open-source"
+    )
     token = secrets.token_urlsafe(32)
     other = Job(Path(tempfile.mkdtemp(dir=app.state.root)))
     jobs[token] = other

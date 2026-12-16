@@ -11,6 +11,7 @@ from test_media import clip
 from analysis_report import Report
 from api import jobs
 from models import Detection, Options
+from vision import yolo
 from vision.road_provider import ready
 
 
@@ -74,6 +75,37 @@ def test_profiles(client, tmp_path):  # noqa: F811
     assert client.get(url + "/files/summary.json").status_code == 404
     assert client.get(url + "/index").json() == []
     assert client.delete(url).is_success
+
+
+def test_yolo_selection_and_comparison(client, tmp_path, monkeypatch):  # noqa: F811
+    caps = client.get("/capabilities").json()["yolo"]
+    assert caps["available"] and "car" in caps["labels"]
+    assert caps["modes"] == ["fast", "balanced"]
+    data = clip(tmp_path / "test.mp4").read_bytes()
+    key = client.post("/videos?ext=mp4", content=data).json()["key"]
+    url = "/videos/" + key
+    assert (
+        client.post(url, json={"provider": "yolo", "mode": "detail"}).status_code == 422
+    )
+    assert client.post(url, json={"provider": "yolo"}).is_success
+    state = done(client, url)
+    assert "YOLO11n" in state["model_version"]
+    assert state["stages_s"]["onnx_graph"] > 0
+    row = client.get(url + "/frames/0").json()[0]
+    assert row["provider"] == "yolo" and "semantic_png" not in row["measurements"]
+    assert client.post(url + "/compare?provider=yolo").status_code == 422
+    assert client.post(url + "/compare?provider=invalid").status_code == 422
+    pair = client.post(url + "/compare?provider=open-source").json()
+    peer = "/videos/" + pair["key"]
+    assert done(client, peer)["options"]["provider"] == "open-source"
+    other = client.post(peer + "/compare?provider=yolo").json()
+    assert done(client, "/videos/" + other["key"])["options"]["provider"] == "yolo"
+    monkeypatch.setattr(yolo, "CHECKPOINT", tmp_path / "missing.onnx")
+    assert not client.get("/capabilities").json()["yolo"]["available"]
+    assert client.post(peer + "/compare?provider=yolo").status_code == 422
+    assert client.post(url, json={"provider": "yolo"}).status_code == 422
+    assert client.get(url).json()["status"] == "complete"
+    assert len(jobs) == 3
 
 
 def test_kranj_dashboard_is_not_a_car_track(client):  # noqa: F811

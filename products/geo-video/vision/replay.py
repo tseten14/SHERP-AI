@@ -90,7 +90,7 @@ def displacements(rows):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("provider", choices=("open-source", "geovision"))
+    p.add_argument("provider", choices=("open-source", "geovision", "yolo"))
     p.add_argument("--mode", choices=("balanced", "fast", "detail"), default="balanced")
     args = p.parse_args()
     with tempfile.TemporaryDirectory() as tmp:

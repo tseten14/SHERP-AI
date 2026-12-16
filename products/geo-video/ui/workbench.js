@@ -18,9 +18,18 @@ const sizeLabel = (n) =>
     : n >= 1048576
       ? (n / 1048576).toFixed(1) + " MiB"
       : Math.ceil(n / 1024) + " KiB";
+const providerLabels = {
+  "open-source": "NanoDet + OpenCV",
+  geovision: "SherpAI GeoVision v2",
+  yolo: "YOLO11n (COCO)",
+};
 function providerName(run) {
-  if (run.options.provider !== "geovision") return "Open-source CV";
-  return run.model_version?.match(/SherpAI GeoVision v\d+/)?.[0] || "SherpAI GeoVision";
+  if (run.options.provider !== "geovision")
+    return providerLabels[run.options.provider];
+  return (
+    run.model_version?.match(/SherpAI GeoVision v\d+/)?.[0] ||
+    "SherpAI GeoVision"
+  );
 }
 function element(name, value) {
   const node = document.createElement(name);
@@ -121,23 +130,20 @@ updateBlurStatus();
 
 function configuration() {
   if (!capabilities) return;
-  const model = capabilities[$("model").value],
-    custom = !!model.experimental;
+  const provider = $("model").value;
+  const model = capabilities[provider];
+  const custom = provider === "geovision";
   $("profile").options[2].disabled = !model.modes.includes("detail");
   if (!model.modes.includes($("profile").value))
     $("profile").value = "balanced";
   const mode = $("profile").value,
     fast = mode === "fast";
-  text(
-    "capability",
-    (custom
-      ? "PyTorch-trained on real road scenes. "
-      : "NanoDet · Established road-user detector. ") +
-      (custom && model.version !== "GeoVision v2" ? "" : model.benchmark) +
-      (!capabilities.geovision.available
-        ? " Restore the bundled GeoVision v2 checkpoints to enable it."
-        : ""),
-  );
+  const description = {
+    "open-source": "NanoDet with OpenCV lane tracking.",
+    geovision: "Fine-tuned YOLO11n with GeoVision lane and road masks.",
+    yolo: "Pretrained YOLO11n with OpenCV lane tracking.",
+  };
+  text("capability", description[provider] + " " + model.benchmark);
   text(
     "profileInfo",
     {
@@ -148,9 +154,9 @@ function configuration() {
     }[mode],
   );
   for (const option of $("classes").querySelectorAll("input")) {
-    option.disabled =
-      !check("objectsOn") || (custom && option.value === "animals");
-    option.parentElement.hidden = custom && option.value === "animals";
+    const unsupported = model.unsupported.includes(option.value);
+    option.disabled = !check("objectsOn") || unsupported;
+    option.parentElement.hidden = unsupported;
   }
   text(
     "taskInfo",
@@ -172,7 +178,8 @@ api("/capabilities")
     capabilities = c;
     limit = c.max_bytes;
     text("limits", "MP4, MOV or M4V · Up to " + sizeLabel(limit) + " · 30 min");
-    $("model").options[1].disabled = !c.geovision.available;
+    for (const option of $("model").options)
+      option.disabled = !c[option.value]?.available;
     if (!c["open-source"].available) {
       $("model").disabled = true;
       text(
@@ -295,6 +302,7 @@ peer.onerror = () =>
 function single() {
   peer.pause();
   show("secondary", false);
+  show("peerOverlay", false);
   show("primaryName", false);
   $("split").setAttribute("aria-pressed", "false");
   if (peer.hasAttribute("src")) {
@@ -308,11 +316,17 @@ function pairView(compare) {
   show("secondary", true);
   show("primaryName", true);
   text("primaryName", compare ? providerName(job) : "Analyzed");
-  text(
-    "peerName",
-    compare ? providerName(other.job) : "Original · unblurred",
-  );
-  peer.src = compare ? other.path + "/files/annotated.mp4" : source;
+  text("peerName", compare ? providerName(other.job) : "Original · unblurred");
+  show("peerOverlay", compare);
+  if (compare) {
+    $("peerOverlay").width = canvas.width;
+    $("peerOverlay").height = canvas.height;
+    sync(video.currentTime, true);
+  }
+  peer.src =
+    compare && (sourceUnavailable || check("previewBlur"))
+      ? other.path + "/files/review.mp4"
+      : source;
   peer.playbackRate = video.playbackRate;
   $("split").setAttribute("aria-pressed", String(!compare));
 }
@@ -375,7 +389,19 @@ $("clear").onclick = async () => {
     fail(e);
   }
 };
+function updateCategories() {
+  const select = $("category");
+  const selectedLabel = select.value;
+  const labels = new Set([
+    ...Object.keys(summary.unique_tracks),
+    ...Object.keys(other?.summary.unique_tracks ?? {}),
+  ]);
+  select.options.length = 1;
+  for (const label of labels) select.add(new Option(label, label));
+  if (labels.has(selectedLabel)) select.value = selectedLabel;
+}
 function comparison() {
+  updateCategories();
   const table = document.createElement("table");
   for (const row of [
     ["Measured", providerName(job), providerName(other.job)],
@@ -423,30 +449,42 @@ function comparison() {
     table,
     element(
       "p",
-      "Counts and scores are model outputs. Accuracy requires labeled reference frames. The second view uses the saved MP4 layers.",
+      "Both views use the same recording and display filters. Confidence scores vary by model.",
     ),
   );
   show("comparison", true);
   show("swap", true);
   text("compare", "View both models");
-  text(
-    "pairStatus",
-    "GeoVision is experimental. Check both views for false detections.",
-  );
+  text("pairStatus", "");
   pairView(true);
 }
+function compareTargetChanged() {
+  const reuse = other?.job.options.provider === $("compareModel").value;
+  text("compare", reuse ? "View both models" : "Compare models");
+  if (other)
+    text(
+      "pairStatus",
+      reuse ? "" : "A new comparison replaces the second run.",
+    );
+}
+$("compareModel").onchange = compareTargetChanged;
 $("compare").onclick = async () => {
-  if (other) {
+  const target = $("compareModel").value;
+  if (other?.job.options.provider === target) {
     comparison();
     return;
   }
   if (comparing) return;
   text("error", "");
   busy(true, "Preparing second run…");
+  $("compareModel").disabled = $("swap").disabled = true;
   $("compare").disabled = $("again").disabled = $("clear").disabled = true;
   $("cancel").disabled = true;
   try {
-    let second = await api(path + "/compare", "POST");
+    let second = await api(
+      path + "/compare?provider=" + encodeURIComponent(target),
+      "POST",
+    );
     comparing = "/videos/" + second.key;
     $("cancel").disabled = false;
     while (["queued", "processing"].includes(second.status)) {
@@ -461,7 +499,8 @@ $("compare").onclick = async () => {
     if (second.status !== "complete")
       throw Error(second.error || "Comparison cancelled.");
     const report = await api(comparing + "/files/summary.json");
-    other = { job: second, path: comparing, summary: report };
+    if (other) await dropPeer();
+    other = { job: second, path: comparing, summary: report, pages: new Map() };
     comparing = "";
     comparison();
   } catch (e) {
@@ -471,12 +510,14 @@ $("compare").onclick = async () => {
     comparing = "";
     $("cancel").disabled = false;
     busy(false);
+    $("compareModel").disabled = $("swap").disabled = false;
     $("compare").disabled = $("again").disabled = $("clear").disabled = false;
   }
 };
 $("swap").onclick = async () => {
   video.pause();
-  const prev = { job, path, summary };
+  single();
+  const prev = { job, path, summary, pages: new Map(pages) };
   job = other.job;
   path = other.path;
   other = prev;
@@ -500,9 +541,7 @@ async function loadReport() {
   current = null;
   visible = [];
   selected = null;
-  $("category").options.length = 1;
-  for (const label of Object.keys(summary.unique_tracks))
-    $("category").add(new Option(label, label));
+  updateCategories();
   $("trackSearch").value = "";
   $("trackSearch").hidden = tracks.length <= 100;
   refreshCatalog();
@@ -555,17 +594,29 @@ async function loadReport() {
   );
   $("csv").href = path + "/files/frames.csv";
   $("report").href = path + "/files/summary.json";
-  $("compare").disabled =
-    job.options.mode === "detail" || !capabilities?.geovision.available;
-  text("compare", "Compare models");
+  const targets = Object.keys(providerLabels).filter(
+    (key) =>
+      key !== job.options.provider &&
+      capabilities?.[key]?.available &&
+      capabilities[key].modes.includes(job.options.mode),
+  );
+  const picker = $("compareModel");
+  picker.replaceChildren(
+    ...targets.map((key) => new Option(providerLabels[key], key)),
+  );
+  if (other) picker.value = other.job.options.provider;
+  $("compare").disabled = picker.disabled = !targets.length;
+  show("compareModel", targets.length > 0);
+  document.querySelector('label[for="compareModel"]').hidden = !targets.length;
   text(
     "pairStatus",
-    job.options.mode === "detail"
-      ? "Choose Balanced for a paired run."
-      : !capabilities?.geovision.available
-        ? "Install GeoVision to compare."
-        : "",
+    targets.length
+      ? ""
+      : job.options.mode === "detail"
+        ? "Choose Balanced for a paired run."
+        : "Install a second model to compare.",
   );
+  compareTargetChanged();
   setSurvey(geo);
   setBands();
   tab("inspect");

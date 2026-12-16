@@ -17,7 +17,7 @@ const errors = [],
   remote = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.setDefaultTimeout(90000);
-const local = "http://127.0.0.1:8186";
+const local = process.env.GEOVIDEO_TEST_ORIGIN || "http://127.0.0.1:8186";
 const metrics = {};
 await page.route("**/*", (route) => {
   const origin = new URL(route.request().url()).origin;
@@ -59,6 +59,12 @@ try {
   await page.waitForFunction(
     () => !document.querySelector("#model").options[1].disabled,
   );
+  assert.deepEqual(
+    await page
+      .locator("#model option:enabled")
+      .evaluateAll((items) => items.map((item) => item.value)),
+    ["open-source", "geovision", "yolo"],
+  );
   await snap("setup");
   await page.setViewportSize({ width: 390, height: 844 });
   await checkWidth();
@@ -82,7 +88,38 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#error").innerText.includes("cancelled"),
   );
+  const originalSource = await page.locator("#video").evaluate((v) => v.src);
   await run();
+  assert(originalSource.startsWith("blob:"));
+  assert.equal(
+    await page.locator("#video").evaluate((v) => v.currentSrc),
+    originalSource,
+  );
+  const frameHash = () =>
+    page.locator("#video").evaluate(async (video) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      return [...new Uint8Array(await crypto.subtle.digest("SHA-256", pixels))];
+    });
+  const analyzedPixels = await frameHash();
+  await page.click("#original");
+  assert.deepEqual(await frameHash(), analyzedPixels);
+  await page.click("#review");
+  assert.deepEqual(await frameHash(), analyzedPixels);
+  assert.equal(await page.isChecked("#area"), false);
+  await page.check("#previewBlur");
+  await page.waitForFunction(() =>
+    document.querySelector("#video").currentSrc.endsWith("/files/review.mp4"),
+  );
+  await page.uncheck("#previewBlur");
+  await page.waitForFunction(
+    (url) => document.querySelector("#video").currentSrc === url,
+    originalSource,
+  );
   await tab("route");
   assert.match(await page.innerText("#mapNote"), /GPS log/);
   await tab("inspect");
@@ -162,11 +199,24 @@ try {
   await page.waitForFunction(
     () => document.querySelector("#peer").readyState >= 2,
   );
+  assert.equal(
+    await page.locator("#peer").evaluate((v) => v.currentSrc),
+    originalSource,
+  );
+  assert(await page.isVisible("#peerOverlay"));
   await snap("comparison");
+  await page.check("#previewBlur");
   await page.click("#swap");
   await page.waitForFunction(() =>
     document.querySelector("#metrics").textContent.includes("GeoVision"),
   );
+  assert(await page.isChecked("#previewBlur"));
+  await page.waitForFunction(() =>
+    ["video", "peer"].every((id) =>
+      document.getElementById(id).currentSrc.endsWith("/files/review.mp4"),
+    ),
+  );
+  await page.uncheck("#previewBlur");
   await page.click("#review");
   await page.selectOption("#mapLayer", "semantic_png");
   await page.waitForFunction(() =>
@@ -192,6 +242,17 @@ try {
   assert.equal(summary.stats.frames, 157);
   assert(summary.options.faces && summary.options.vehicles);
   assert.equal(summary.frames_with_position, 0);
+  await page.selectOption("#compareModel", "yolo");
+  await page.click("#compare");
+  await page.waitForFunction(() =>
+    document.querySelector("#peerName").textContent.includes("YOLO11n"),
+  );
+  await page.click("#swap");
+  await page.waitForFunction(() =>
+    document.querySelector("#metrics").textContent.includes("YOLO11n"),
+  );
+  assert.equal(await page.locator("#model").inputValue(), "yolo");
+  assert(await page.isHidden("#mapLayer"));
   await remove();
   console.log(
     "Cancellation, offline playback, inspection, split, comparison and downloads passed",

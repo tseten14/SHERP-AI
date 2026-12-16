@@ -149,6 +149,7 @@
             </div>
             <div id="secondary" hidden>
               <video muted playsinline id="peer"></video
+              ><canvas id="peerOverlay" hidden></canvas
               ><span id="peerName" class="caption"></span>
             </div>
           </div>
@@ -230,6 +231,8 @@
           <p id="scene"></p>
           <p id="sensors"></p>
           <div class="row">
+            <label for="compareModel">Compare with</label>
+            <select id="compareModel"></select>
             <button id="compare">Compare models</button
             ><button id="swap" hidden>Switch primary</button
             ><span id="pairStatus"></span>
@@ -258,6 +261,7 @@
               <option value="geovision" disabled>
                 SherpAI GeoVision v2 (PyTorch-trained)
               </option>
+              <option value="yolo" disabled>YOLO11n (pretrained COCO)</option>
             </select>
             <small id="capability">Checking installed models…</small>
             <label for="profile">Processing mode</label>
@@ -399,9 +403,13 @@
             <details class="setup">
               <summary>
                 <span id="privacySummary"
-                  >Privacy &amp; storage<small id="blurStatus"></small
+                  >Export privacy &amp; storage<small id="blurStatus"></small
                 ></span>
               </summary>
+              <small
+                >Analyzed view shows the original video with labels. These
+                settings apply to saved MP4s and audit stills.</small
+              >
               <label
                 ><input id="faces" type="checkbox" checked /> Blur faces</label
               >
@@ -498,9 +506,7 @@
                   <label
                     ><input type="checkbox" id="lines" checked /> Lanes</label
                   >
-                  <label
-                    ><input type="checkbox" id="area" checked /> Surface</label
-                  >
+                  <label><input type="checkbox" id="area" /> Surface</label>
                   <label
                     >Opacity
                     <input type="range" id="alpha" min="0" max="100" value="85"
@@ -543,6 +549,10 @@
                     ><input type="checkbox" id="cues" checked /> Cues</label
                   >
                 </div>
+                <label id="previewOption"
+                  ><input type="checkbox" id="previewBlur" /> Preview export
+                  blur</label
+                >
                 <small id="legend"></small>
               </div>
             </details>

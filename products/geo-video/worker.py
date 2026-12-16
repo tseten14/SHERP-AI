@@ -35,6 +35,7 @@ def run(root, request, notify=send):
     from temporal import Review
     from tracking import ImageMotion, Tracker
     from vision.road_provider import RoadVision
+    from vision.yolo import YOLO11n
 
     cv2.setNumThreads(1)
     info = request["metadata"]
@@ -44,13 +45,19 @@ def run(root, request, notify=send):
     sensors = Sensors(root, opts, request["video_id"])
     review = Review(opts)
     model: Provider | None = None
+    threshold = min(opts.confidence, 0.17)
     if custom:
-        model = RoadVision(min(opts.confidence, 0.17))
+        model = RoadVision(threshold)
+    elif opts.provider == "yolo":
+        model = YOLO11n(threshold)
     elif opts.objects or opts.vehicles or opts.faces:
-        model = (DetailNanoDet if opts.mode == "detail" else NanoDet)(
-            min(opts.confidence, 0.17)
-        )
-    privacy = NanoDet(0.17) if custom and (opts.faces or opts.vehicles) else None
+        model = (DetailNanoDet if opts.mode == "detail" else NanoDet)(threshold)
+    privacy = (
+        NanoDet(0.17)
+        if opts.provider != "open-source" and (opts.faces or opts.vehicles)
+        else None
+    )
+
     tracker = Tracker(opts.confidence)
     redactor = Redactor(opts)
     motion = ImageMotion()
@@ -179,6 +186,7 @@ def run(root, request, notify=send):
             log.write((obs.model_dump_json() + "\n").encode())
             stages["index_audit"] += clock() - mark
             mark = clock()
+            # Keep raw proposals for export privacy even if tracking rejects a box.
             redactor.apply(image, privacy.infer(image) if privacy else raw)
             stages["privacy"] += clock() - mark
             mark = clock()
