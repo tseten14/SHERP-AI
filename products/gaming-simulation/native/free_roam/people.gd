@@ -69,12 +69,27 @@ func setup(dir, city, car, street):
 		var anim = model.find_children("*", "AnimationPlayer", true, false)[0]
 		for clip in ["walk", "idle"]:
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-		anim.play("idle")
+		# Evaluate skeletons on the simulation clock. Initial phases use the pool
+		# index so presentation never draws from the routing RNG.
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		var idle_time = fposmod(i * .618034, 1.) * anim.get_animation("idle").length
+		var idle_rate = .88 + (i * 7 % 13) * .02
+		anim.play("idle", 0., idle_rate)
+		anim.seek(idle_time, false)
 		model.hide()
 		agents.append(
 			{
 				"node": model,
 				"anim": anim,
+				"rig": rig,
+				"base_yaw": rig.rotation.y,
+				"heading": 0.,
+				"orient": true,
+				"idle_time": idle_time,
+				"idle_rate": idle_rate,
+				"walk_time": fposmod(i * .381966, 1.) * anim.get_animation("walk").length,
+				"pose_dt": 0.,
+				"pose_tick": i,
 				"path": PackedVector3Array(),
 				"step": 0,
 				"wait": 0.,
@@ -144,9 +159,41 @@ func active_positions():
 func walking(a, enabled):
 	if enabled == a.walking:
 		return
+	# Resume each loop from its own phase when crossing, yielding or waiting.
+	var phase = a.anim.current_animation_position + a.pose_dt * a.anim.get_playing_speed()
+	a["walk_time" if a.walking else "idle_time"] = fposmod(phase, a.anim.current_animation_length)
+	a.pose_dt = 0.
 	a.walking = enabled
-	a.anim.play("walk" if enabled else "idle", .22)
-	a.anim.speed_scale = a.speed / 1.22 if enabled else 1.
+	var rate = a.speed / 1.22 if enabled else a.idle_rate
+	a.anim.play("walk" if enabled else "idle", .22, rate)
+	a.anim.seek(a.walk_time if enabled else a.idle_time, false)
+
+
+func _pose(a, dt, distance_sq):
+	# Stagger evaluation across actors. Advance the full elapsed time so
+	# changing distance never slows a stride or restarts a blend.
+	a.pose_tick += 1
+	if distance_sq >= 10000.:
+		return false
+	a.pose_dt += dt
+	var cadence = 1 if distance_sq < 24. * 24. else (2 if distance_sq < 52. * 52. else 4)
+	if a.pose_tick % cadence != 0:
+		return false
+	a.anim.advance(a.pose_dt)
+	a.pose_dt = 0.
+	return true
+
+
+func _face(a, direction, dt):
+	# Turn the visual child only. The collision body keeps its original transform.
+	var target = atan2(direction.x, direction.z)
+	if a.orient:
+		a.heading = target
+		a.orient = false
+	else:
+		var delta = angle_difference(a.heading, target) * (1. - exp(-dt * 10.))
+		a.heading = wrapf(a.heading + clampf(delta, -dt * 5., dt * 5.), -PI, PI)
+	a.rig.rotation.y = a.base_yaw + angle_difference(a.node.rotation.y, a.heading)
 
 
 static func route_to(map_id, start, destination):
@@ -191,6 +238,8 @@ func plan(a):
 	a.path = path
 	a.step = 1
 	a.node.position = path[0]
+	if fresh:
+		a.orient = true
 	a.node.show()
 
 
@@ -216,9 +265,6 @@ func step(dt):
 				break
 	for a in agents:
 		a.wait -= dt
-		a.anim.active = (
-			a.node.visible and a.node.position.distance_squared_to(player.position) < 10000
-		)
 		if not a.node.visible:
 			continue
 		var p = a.node.position
@@ -227,8 +273,10 @@ func step(dt):
 			a.path = PackedVector3Array()
 			walking(a, false)
 			continue
+		var distance_sq = p.distance_squared_to(player.position)
 		if a.path.is_empty() or a.wait > 0:
 			walking(a, false)
+			_pose(a, dt, distance_sq)
 			continue
 		var dir = p.direction_to(a.path[a.step])
 		var blocked = false
@@ -288,6 +336,7 @@ func step(dt):
 					):
 						blocked = true
 		walking(a, not blocked)
+		_pose(a, dt, distance_sq)
 		if blocked:
 			a.blocked_for += dt
 			if a.blocked_for > 5. and roads.near_control(p, 15.) == "":
@@ -298,6 +347,7 @@ func step(dt):
 		a.blocked_for = 0.
 		a.node.position = p.move_toward(a.path[a.step], dt * a.speed)
 		a.node.rotation.y = lerp_angle(a.node.rotation.y, atan2(dir.x, dir.z), 1. - exp(-dt * 6.))
+		_face(a, dir, dt)
 		animated_steps += int(a.anim.is_playing())
 		if a.node.position.distance_to(a.path[a.step]) < .08:
 			a.step += 1
