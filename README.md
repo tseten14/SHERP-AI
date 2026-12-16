@@ -1,12 +1,48 @@
 # SherpAI
 
-SherpAI is a geospatial workspace for exploring Ann Arbor, comparing routes, simulating trips and reviewing map data. It includes a property explorer and tools for checking datasets and reviewing map changes. The Analysis menu can connect to seven companion apps, including Geo-Video for local recordings.
+SherpAI is a geospatial workspace for exploring Ann Arbor, comparing trips, inspecting property records, and reviewing computer vision and map data. The repository also includes a native driving game and seven analysis tools.
+
+[Open SherpAI](https://sherp-ai-seven.vercel.app) · [User guide](docs/USER_GUIDE.md) · [Developer setup](docs/DEVELOPER_GUIDE.md) · [Documentation index](docs/README.md)
 
 **Intelligence for the physical world** · [Watch the two-minute launch film](marketing/physical-world/exports/SHERP-AI-Web.mp4?raw=true) · [Short cuts, captions and production files](marketing/physical-world/README.md)
 
-**Watch the two-minute Driving Simulation film** · [Mobile MP4](docs/videos/SherpAI-Motion-Mobile.mp4?raw=true) · [4K MP4 with captions](docs/videos/SherpAI-Motion-4K.mp4?raw=true)
+## Features
 
-[User guide](docs/USER_GUIDE.md) · [Find code by URL](docs/CODEMAP.md) · [Developer setup](docs/DEVELOPER_GUIDE.md) · [All documentation](docs/README.md)
+### Geography and simulation
+
+| Workspace | What you can do |
+| --- | --- |
+| [Explore Map](docs/MAP.md) | Search addresses and campus buildings, switch between 2D, 3D and satellite views, inspect the Ann Arbor inventory, and measure distance or area. Compare car, truck, walking and cycling routes in **Navigation**. |
+| [Driving Simulation](docs/REALWORLD_SIMULATION.md) | Plan and replay car or truck routes with simulated traffic, weather and different camera views. Prepare a 2 km or 5 km Ann Arbor scene for offline driving. |
+| [Gaming Simulation](products/gaming-simulation/README.md) | Drive the prepared Ann Arbor world in Free Roam on an Apple Silicon Mac. Open the local Godot game in a SherpAI tab or a separate window. The installed game runs offline. |
+| [World Simulation](docs/REALWORLD_SIMULATION.md) | Explore streets by car, on foot or by drone in the browser. Use the globe to choose a location. Coverage and connectivity requirements vary. |
+| [Real Estate](docs/real-estate/README_REAL_ESTATE.md) | Search Ann Arbor addresses, parcels and building records. Inspect simulated walk-throughs and compare listings or transaction history where a licensed feed is configured. |
+
+[Watch the Driving Simulation film on mobile](docs/videos/SherpAI-Motion-Mobile.mp4?raw=true) · [4K version with captions](docs/videos/SherpAI-Motion-4K.mp4?raw=true)
+
+### Mapping and review
+
+| Workspace | What you can do |
+| --- | --- |
+| [Data Ingestion Pipeline](docs/GEODATA_GUIDE.md) | Validate and clean CSV or GeoJSON, review data quality reports, and compare map versions. Authorized operators can save observations and publish versions. |
+| [MapDiff AI](docs/MAPDIFF_AI.md) | Try the model lab, compare an observation against a published map, and review proposed changes to mapped features such as crosswalks. |
+| [Footprint review preview](docs/USER_GUIDE.md#how-the-site-is-organized) | Practice comparing reference and candidate outlines on synthetic data and export your decisions as a CSV. |
+
+### Analysis tools
+
+| Workspace | What you can do |
+| --- | --- |
+| [CV Building Footprints](products/a2-footprints/README.md) | Detect building candidates in aerial imagery and review their outlines before adding them to a map layer. |
+| [CV Scan Satellite](products/cv-scan-satellite/README.md) | Scan satellite imagery for buildings, review street-facing entrance detections in Facade Mapper, and look up venues. |
+| [Geo-Video](products/geo-video/README.md) | Review dashcam footage on your computer. Compare object tracks and lane estimates, check redaction previews, and export annotated video or observations. |
+| [ThermalPredict AI](products/thermalpredict-ai/README.md) | Estimate relative surface heat from RGB aerial imagery and compare it with an optional thermal reference. |
+| [Traffic GeoAI](products/traffic-geoai/README.md) | Inspect road features around an area and compare candidate routes. Contact search has its own sign-in and database. |
+| [3D Emission Map](products/ndc-data-explorer/README.md) | Explore Climate TRACE emissions by country, state, year and sector. Inspect mapped sources alongside area-wide totals. |
+| [Autonomy Roadmate](products/autonomy-roadmate/README.md) | Compare routes under different scoring assumptions and examine how often each route wins across trials. |
+
+**Settings** contains searchable user and developer guides. **Ask SherpAI** answers questions about the current page when configured.
+
+Hosted tool availability depends on which services are configured. Gaming Simulation and Geo-Video run locally. See the [deployment guide](docs/DEPLOYMENT_GUIDE.md) and the [companion setup directory](products/README.md).
 
 ## Start the website
 
@@ -30,21 +66,13 @@ On the sign-in page or Home, **Watch the film** opens the two-minute introductio
 
 The default local account store is SQLite. A configured `SHERPAI_ACCOUNTS_DATABASE_URL` selects private Postgres storage, which Vercel requires. A local account does not automatically exist on the hosted site. See [account setup and recovery](docs/PLATFORM_REFERENCE.md).
 
-## Choose a simulation
-
-| Workspace | Open it for | Runtime |
-| --- | --- | --- |
-| [Driving Simulation](docs/REALWORLD_SIMULATION.md) | Plan a trip or replay a saved Ann Arbor scene with traffic and weather | Browser at `/maps/realworld-simulation` |
-| [World Simulation](docs/REALWORLD_SIMULATION.md) | Explore by car, on foot or by drone | Browser at `/maps/gaming-simulation` |
-| [Gaming Simulation](products/gaming-simulation/README.md) | Drive freely in the installed Ann Arbor world | Local Mac at `/gaming-simulation`, with native rendering in both play modes |
-
-### Gaming Simulation on the prepared Mac
+## Gaming Simulation on the prepared Mac
 
 Open **Workspaces → Gaming Simulation → Ann Arbor Free Roam**. Choose **Play here** to stay in the tab or **Launch Game** to open a separate window. Both use the installed Godot game and city files. Use WASD or the arrow keys to drive and Esc to pause. Choose **Exit to SherpAI** when finished.
 
 The integrated server includes the launcher. With the website-only command above, start `npm run dev -- --game-only --port 3267` in another terminal. **Download Game** saves a private copy from an existing local installation. See the [installation instructions](products/gaming-simulation/README.md#play-on-this-mac) for restoring that copy.
 
-See [Mac setup and controls](products/gaming-simulation/README.md), [coverage and gameplay](products/gaming-simulation/docs/free-roam.md) and [verification and rollback](products/gaming-simulation/docs/release.md). The hosted site keeps the original workspace list. The city, captures and model weights stay on the Mac.
+See [Mac setup and controls](products/gaming-simulation/README.md), [coverage and gameplay](products/gaming-simulation/docs/free-roam.md) and [verification and rollback](products/gaming-simulation/docs/release.md). The city, captures and model weights stay on the Mac.
 
 ## Choose a development mode
 
