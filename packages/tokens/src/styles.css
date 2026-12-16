@@ -56,7 +56,7 @@
   --space-32: 2rem;
   --space-48: 3rem;
   --space-64: 4rem;
-  --motion-feedback: 150ms;
+  --motion-feedback: 100ms;
   --content-width: 76rem;
 }
 
@@ -92,7 +92,7 @@ html.dark {
   --ui-action: #874808;
   --ui-fast: var(--motion-feedback);
   --ui-ease: cubic-bezier(.22,.75,.25,1);
-  --ui-panel: 190ms;
+  --ui-panel: 120ms;
   --ui-popover: var(--ui-shadow);
   --ui-row: 2.5rem;
 }

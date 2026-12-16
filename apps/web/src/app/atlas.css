@@ -63,7 +63,7 @@
   width: 100%;
   min-height: 100%;
   transform: scale(1.13);
-  transition: transform 420ms ease;
+  transition: transform 200ms ease;
 }
 .project-plate-policy {
   background-color: var(--color-line);
@@ -83,7 +83,7 @@
   background: #f5f7ec;
   border: 1px solid var(--color-muted);
 
-  transition: transform 360ms ease;
+  transition: transform 180ms ease;
 }
 .policy-sheet strong,
 .thermal-tile strong {
@@ -185,7 +185,7 @@
   outline: 2px solid #403930;
 
   transform: rotate(-18deg);
-  transition: transform 360ms ease;
+  transition: transform 180ms ease;
 }
 .thermal-output .thermal-roof {
   background: linear-gradient(

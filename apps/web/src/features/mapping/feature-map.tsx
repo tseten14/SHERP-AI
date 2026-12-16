@@ -152,6 +152,7 @@ export default function FeatureMap({
         center: [-83.743, 42.281],
         zoom: 13,
         maxZoom: 22,
+        fadeDuration: 0,
       });
     } catch {
       queueMicrotask(() => setFailed(true));

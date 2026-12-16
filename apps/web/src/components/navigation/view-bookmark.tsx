@@ -41,7 +41,7 @@ export function ViewBookmark({
           title={"Return to " + coordinates(saved)}
           onClick={() => {
             onPitch(saved.pitch > 0);
-            map?.easeTo({ ...saved, duration: 450 });
+            map?.easeTo({ ...saved, duration: 260 });
           }}
         >
           Restore

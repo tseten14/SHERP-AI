@@ -384,7 +384,7 @@
   aspect-ratio: 16/9;
 }
 .photo img {
-  transition: transform 0.35s ease;
+  transition: transform 0.18s ease;
 }
 .caption {
   display: flex;
@@ -521,7 +521,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .heroContent,
   .enter .sectionHead {
-    animation: reveal 0.45s ease-out both;
+    animation: reveal 0.22s ease-out both;
   }
   @keyframes reveal {
     from {

@@ -362,7 +362,7 @@ export default function NavigationApp() {
     map.current?.flyTo({
       center: p.at,
       zoom: three ? 17.5 : 17,
-      duration: 700,
+      duration: 340,
     });
   }
   const canInspect = useEffectEvent(() => mode === "Explore");
@@ -396,6 +396,7 @@ export default function NavigationApp() {
         maxTileCacheZoomLevels: 8,
         cancelPendingTileRequestsWhileZooming: false,
         maxZoom: 24,
+        fadeDuration: 0,
         pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       });
     } catch {
@@ -880,7 +881,7 @@ export default function NavigationApp() {
       padding: 55,
       pitch: 0,
       maxZoom: 17,
-      duration: 550,
+      duration: 300,
     });
   }
 
@@ -910,7 +911,7 @@ export default function NavigationApp() {
           pitch: 55,
           zoom: 18.5,
           padding: { top: 0, right: 0, bottom: 0, left: 0 },
-          duration: 350,
+          duration: 200,
         });
     }
     setCamera(value);
@@ -1268,7 +1269,7 @@ export default function NavigationApp() {
                   zoom: three ? 17.25 : 16,
                   pitch: three ? 60 : 0,
                   bearing: three ? -28 : 0,
-                  duration: 600,
+                  duration: 320,
                 });
             }}
           >
@@ -1309,7 +1310,7 @@ export default function NavigationApp() {
                   pitch: three ? 0 : 60,
                   bearing: three ? 0 : current.getBearing() || -28,
                   zoom: three ? zoom - undo : zoom + lift,
-                  duration: 750,
+                  duration: 380,
                 });
               }
             }}
@@ -1363,7 +1364,7 @@ function CameraTools({ map }: { map: CityMap | null }) {
       <button
         title="Rotate left"
         aria-label="Rotate left"
-        onClick={() => map?.rotateTo(map.getBearing() - 30, { duration: 350 })}
+        onClick={() => map?.rotateTo(map.getBearing() - 30, { duration: 200 })}
       >
         <MapIcon name="left" />
       </button>
@@ -1382,7 +1383,7 @@ function CameraTools({ map }: { map: CityMap | null }) {
       <button
         title="Rotate right"
         aria-label="Rotate right"
-        onClick={() => map?.rotateTo(map.getBearing() + 30, { duration: 350 })}
+        onClick={() => map?.rotateTo(map.getBearing() + 30, { duration: 200 })}
       >
         <MapIcon name="right" />
       </button>

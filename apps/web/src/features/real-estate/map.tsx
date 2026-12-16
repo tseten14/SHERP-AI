@@ -492,6 +492,7 @@ export default function EstateMap(props: Props) {
         maxPitch: 80,
         maxTileCacheZoomLevels: 8,
         cancelPendingTileRequestsWhileZooming: false,
+        fadeDuration: 0,
         pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
         maxBounds: [
           [cityBounds[0] - 0.008, cityBounds[1] - 0.008],
@@ -568,7 +569,7 @@ export default function EstateMap(props: Props) {
           ?.getClusterExpansionZoom(hit.properties.cluster_id)
           .then((zoom) => {
             if (ref.current === map && source === map.getSource("re-records"))
-              map.easeTo({ center: point, zoom, duration: 550 });
+              map.easeTo({ center: point, zoom, duration: 280 });
           })
           .catch(() => {}); // A new viewport may have replaced this cluster.
         return;
@@ -799,7 +800,7 @@ export default function EstateMap(props: Props) {
     if (!map || !ready) return;
     const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0
-      : 900;
+      : 420;
     if (previousView.current === "3D" && view !== "3D")
       lastPitch.current = map.getPitch();
     const pitch =
@@ -822,7 +823,7 @@ export default function EstateMap(props: Props) {
         center: [x, y],
         zoom: 18.4,
         pitch,
-        duration: duration ? 1250 : 0,
+        duration: duration ? 700 : 0,
         curve: 1.18,
       });
     } else if (previousView.current !== view) {
@@ -836,7 +837,7 @@ export default function EstateMap(props: Props) {
     if (!m || !ready || !c) return;
     const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0
-      : 750;
+      : 380;
     if (c.action === "reset")
       m.easeTo({ center: downtown, zoom: 15.3, bearing: 0, duration });
     if (c.action === "return" && c.camera) m.easeTo({ ...c.camera, duration });

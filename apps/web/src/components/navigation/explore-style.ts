@@ -182,7 +182,7 @@ export function exploreStyle(basemap?: string): StyleSpecification {
   style.transition = {
     duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0
-      : 200,
+      : 80,
     delay: 0,
   };
   // Explore is the only workspace with these badges and local cartography.
