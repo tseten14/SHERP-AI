@@ -1,4 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
+import {
+  mkdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { join } from "node:path";
+
+const downloadPath = "/api/gaming-simulation/download";
 
 test("Gaming Simulation follows Driving Simulation and opens the local game feature", async ({
   page,
@@ -73,6 +85,7 @@ test("local artwork, keyboard gallery and release details work with external req
     return route.abort();
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route(downloadPath, (route) => route.fulfill({ status: 404 }));
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 880 });
     await page.goto("/gaming-simulation");
@@ -347,11 +360,100 @@ test("only the signed-in local gallery can read city screenshots", async ({
     for (const path of [
       gallery + "ann-arbor.webp",
       "/api/gaming-simulation/roam",
+      downloadPath,
     ]) {
       expect((await publicClient.get(path)).status()).toBe(401);
     }
     expect((await request.get(gallery + "other.webp")).status()).toBe(404);
   } finally {
     await publicClient.dispose();
+  }
+});
+
+test("signed-in Mac package streams only from an isolated local test build", async ({
+  page,
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const root = process.env.SHERPAI_GAME_DATA ?? "";
+  // Never create or request the owner's archive. Use a new scratch profile per run.
+  test.skip(
+    process.platform !== "darwin" ||
+      !/^\/private\/tmp\/sherpai-game-qa\.[a-zA-Z0-9]+$/.test(root),
+    "Requires a temporary Mac gaming profile.",
+  );
+  expect(await realpath(root)).toBe(root);
+  const dir = join(root, "builds");
+  const zip = join(dir, "Ann Arbor.zip");
+  const sidecar = zip + ".sha256";
+  const bytes = Buffer.alloc(22);
+  bytes.writeUInt32LE(0x06054b50); // Empty ZIP with an end-of-central-directory record.
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  const headers = {
+    "sec-fetch-site": "same-origin",
+    referer: baseURL + "/gaming-simulation",
+  };
+  const anonymous = await playwright.request.newContext({
+    baseURL,
+    storageState: { cookies: [], origins: [] },
+  });
+  await mkdir(dir);
+  try {
+    expect((await request.head(downloadPath, { headers })).status()).toBe(404);
+    await writeFile(zip, bytes);
+    expect((await request.head(downloadPath, { headers })).status()).toBe(404);
+    await writeFile(sidecar, sha + "  Ann Arbor.zip\n");
+    expect((await anonymous.get(downloadPath, { headers })).status()).toBe(401);
+    const disallowed: Record<string, string>[] = [
+      { "sec-fetch-site": "cross-site" },
+      { origin: "https://example.invalid" },
+      { forwarded: "for=192.0.2.1" },
+      { "x-forwarded-for": "127.0.0.1, 192.0.2.1" },
+      { "x-forwarded-host": "example.invalid" },
+    ];
+    for (const extra of disallowed) {
+      expect(
+        (
+          await request.get(downloadPath, { headers: { ...headers, ...extra } })
+        ).status(),
+      ).toBe(404);
+    }
+    expect(
+      (
+        await request.get(downloadPath + "?file=../other", { headers })
+      ).status(),
+    ).toBe(404);
+    const meta = await request.head(downloadPath, { headers });
+    expect(meta.status()).toBe(200);
+    expect(meta.headers()["x-package-bytes"]).toBe(String(bytes.length));
+    expect(meta.headers()["cache-control"]).toContain("no-store");
+    expect(meta.headers()["content-disposition"]).toBe(
+      'attachment; filename="Ann Arbor.zip"',
+    );
+    await page.goto("/gaming-simulation");
+    await page.getByRole("button", { name: "Download Game" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Play Ann Arbor.command")).toBeVisible();
+    const pending = page.waitForEvent("download");
+    await dialog
+      .getByRole("link", { name: /Download Ann Arbor\.zip .*MB/ })
+      .click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe("Ann Arbor.zip");
+    expect(await readFile(await download.path())).toEqual(bytes);
+    await writeFile(sidecar, "0".repeat(64) + "  Ann Arbor.zip\n");
+    expect((await request.get(downloadPath, { headers })).status()).toBe(404);
+    await rm(sidecar);
+    await symlink(zip, sidecar);
+    expect((await request.head(downloadPath, { headers })).status()).toBe(404);
+    await rm(sidecar);
+    await writeFile(sidecar, sha + "  Ann Arbor.zip\n");
+    await rm(zip);
+    await symlink(sidecar, zip);
+    expect((await request.head(downloadPath, { headers })).status()).toBe(404);
+  } finally {
+    await anonymous.dispose();
+    await rm(dir, { recursive: true, force: true });
   }
 });

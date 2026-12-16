@@ -12,9 +12,18 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const project = fileURLToPath(new URL("../native/", import.meta.url));
-const root =
-  process.env.SHERPAI_GAME_DATA ||
-  join(homedir(), "Library/Application Support/SherpAI/Gaming Simulation");
+// Never auto-select a work-in-progress bake. The installer marks a tested
+// profile ready on this Mac. Explicit overrides continue to isolate QA runs.
+export function installedRoot(base, override) {
+  if (override) return override;
+  const city = join(base, "profiles/full-city");
+  return existsSync(join(city, ".installed")) ? city : base;
+}
+
+const root = installedRoot(
+  join(homedir(), "Library/Application Support/SherpAI/Gaming Simulation"),
+  process.env.SHERPAI_GAME_DATA,
+);
 const engine =
   process.env.SHERPAI_GODOT ||
   join(root, "tools/Godot.app/Contents/MacOS/Godot");

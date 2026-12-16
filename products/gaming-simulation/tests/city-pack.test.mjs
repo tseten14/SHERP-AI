@@ -4,6 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
+test("only an activated city changes the default, and explicit profiles win", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "sherpai-profile-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { installedRoot } = await import("../scripts/launcher.mjs?profile");
+  const profile = join(root, "profiles/full-city");
+  await mkdir(profile, { recursive: true });
+  assert.equal(installedRoot(root), root);
+  await writeFile(join(profile, ".installed"), "");
+  assert.equal(installedRoot(root), profile);
+  assert.equal(installedRoot(root, "/explicit"), "/explicit");
+});
+
 test("launcher recognizes an installed city pack and earlier loose scenes", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "sherpai-city-"));
   t.after(() => rm(root, { recursive: true, force: true }));

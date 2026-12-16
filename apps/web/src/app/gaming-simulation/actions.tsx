@@ -1,7 +1,9 @@
 "use client";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useLauncher, worlds, type Preferences, type World } from "./launcher";
 import s from "./showcase.module.css";
+
+const packageUrl = "/api/gaming-simulation/download";
 
 export function Icon({
   name,
@@ -145,6 +147,32 @@ export function GameActions({
 }) {
   const game = useLauncher(local, mounted);
   const download = useRef<HTMLDialogElement>(null);
+  const [bytes, setBytes] = useState<number | null>(null);
+  const request = useRef<AbortController | null>(null);
+  async function showDownload(button: HTMLButtonElement) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setBytes(local ? null : 0);
+    openDialog(button, download.current);
+    if (!local) return;
+    const response = await fetch(packageUrl, {
+      method: "HEAD",
+      cache: "no-store",
+      redirect: "error",
+      signal: controller.signal,
+    }).catch(() => null);
+    if (controller.signal.aborted) return;
+    const size = Number(response?.headers.get("x-package-bytes"));
+    setBytes(
+      response?.ok &&
+        response.headers.get("content-type") === "application/zip" &&
+        Number.isSafeInteger(size) &&
+        size > 0
+        ? size
+        : 0,
+    );
+  }
   const { vehicle, graphics } = game.preferences;
   const canReset =
     game.mode === "roam" &&
@@ -229,7 +257,7 @@ export function GameActions({
         </button>
         <button
           className={s.download}
-          onClick={(event) => openDialog(event.currentTarget, download.current)}
+          onClick={(event) => void showDownload(event.currentTarget)}
         >
           <Icon name="download" />
           Download Game
@@ -260,6 +288,7 @@ export function GameActions({
       </div>
       <dialog
         ref={download}
+        onClose={() => request.current?.abort()}
         className={s.release}
         aria-labelledby="download-heading"
         onClick={(e) => {
@@ -276,11 +305,31 @@ export function GameActions({
           </button>
           <p className={s.eyebrow}>macOS · Apple Silicon</p>
           <h2 id="download-heading">Download Game</h2>
-          <p>
-            A standalone release is in development. On the prepared Mac, choose
-            a world and use Launch Game to play the local build.
-          </p>
-          <strong>Download unavailable</strong>
+          {bytes === null ? (
+            <p role="status">Checking for the local Mac package…</p>
+          ) : bytes ? (
+            <>
+              <p>
+                Unzip the folder on this Mac, then double-click{" "}
+                <b>Play Ann Arbor.command</b> inside it. Keep the folder
+                together to play offline.
+              </p>
+              <strong>
+                <a href={packageUrl} download="Ann Arbor.zip">
+                  Download Ann Arbor.zip ·{" "}
+                  {bytes < 100_000 ? "<0.1" : (bytes / 1_000_000).toFixed(1)} MB
+                </a>
+              </strong>
+            </>
+          ) : (
+            <>
+              <p>
+                The Mac package isn’t available here. On the prepared Mac,
+                choose a world and use Launch Game to play locally.
+              </p>
+              <strong>Download unavailable</strong>
+            </>
+          )}
         </div>
       </dialog>
     </>
