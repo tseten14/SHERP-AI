@@ -92,6 +92,11 @@
     "vite": "^6.4.6",
     "vitest": "^4.1.12"
   },
+  "overrides": {
+    "@babel/core": {
+      "semver": "6.3.2"
+    }
+  },
   "optionalDependencies": {
     "@rollup/rollup-darwin-arm64": "4.24.0",
     "@rollup/rollup-darwin-x64": "4.24.0",
