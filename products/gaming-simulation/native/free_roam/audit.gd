@@ -86,7 +86,10 @@ func _ready():
 	)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	profile_timing = true
-	if mode == "gallery" or mode == "movie":
+	if mode == "weather":
+		photo = -1
+		begin_photo()
+	elif mode == "gallery" or mode == "movie":
 		if mode == "movie":
 			DirAccess.make_dir_recursive_absolute(output.path_join("frames"))
 			AudioServer.add_bus_effect(0, recorder)
@@ -127,6 +130,16 @@ func begin_case():
 					"cases": case_results,
 					"endurance_samples": long_samples,
 					"startup_ms": startup_ms,
+					"stream":
+					{
+						"windows": stream_windows,
+						"demand": cell_demand,
+						"retained": retained_cells,
+						"requests": queued_cells,
+						"stale": stale_cells,
+						"resident_peak": peak,
+						"worst_attach_ms": worst_attach_usec / 1000.
+					},
 					"viewport": str(get_viewport().get_texture().get_size()),
 					"quality": PRESETS[preset]
 				},
@@ -168,25 +181,33 @@ func begin_case():
 func begin_photo():
 	print("PHOTO ", photo + 1)
 	photo += 1
-	if photo >= SUBJECTS.size() or (mode == "movie" and photo > 0):
+	if (
+		photo >= SUBJECTS.size()
+		or (mode == "movie" and photo > 0)
+		or (mode == "weather" and photo >= WEATHERS.size())
+	):
 		retire = true
 		print("VISUAL_AUDIT ", output)
 		shutdown()
 		return
 	var target = roads.lanes[spawn_lane].a
-	if photo in [3, 7]:
+	if mode == "gallery" and photo in [3, 7]:
 		target = Vector3(230, 29, -182)
-	if photo == 4:
+	if mode == "gallery" and photo == 4:
 		for l in roads.lanes:
 			if l.street in ["Packard Street", "Oakland Avenue"] and l.length > 20:
 				target = l.a
 				break
 	reset_to(scene_lane(target))
 	set_population(8, 14)
-	set_weather(
-		2 if photo == 9 or mode == "movie" else 3 if photo == 10 else 4 if photo == 11 else 0
-	)
-	camera_mode = 2 if photo == 1 else 3 if photo == 6 else 0
+	if mode == "weather":
+		set_weather(photo)
+		camera_mode = 0
+	else:
+		set_weather(
+			2 if photo == 9 or mode == "movie" else 3 if photo == 10 else 4 if photo == 11 else 0
+		)
+		camera_mode = 2 if photo == 1 else 3 if photo == 6 else 0
 	camera_snap = true
 	elapsed_case = 0.
 
@@ -331,11 +352,17 @@ func _process(dt):
 		return
 	if startup_ms == 0:
 		startup_ms = Time.get_ticks_msec() - init_time
-	if mode == "gallery":
+	if mode in ["gallery", "weather"]:
 		if elapsed_case > 2.5 and (pending.is_empty() or elapsed_case > 5.):
 			RenderingServer.force_draw(false)
 			get_viewport().get_texture().get_image().save_jpg(
-				output.path_join("%02d-%s.jpg" % [photo, SUBJECTS[photo]]), .92
+				output.path_join(
+					(
+						"%02d-%s.jpg"
+						% [photo, WEATHERS[photo] if mode == "weather" else SUBJECTS[photo]]
+					)
+				),
+				.92
 			)
 			begin_photo()
 		return

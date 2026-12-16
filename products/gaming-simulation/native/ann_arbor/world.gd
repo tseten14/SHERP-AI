@@ -11,6 +11,16 @@ var resident = {}
 var pending = {}
 var retried = {}
 var wanted = {}
+var last_window = Vector2i(999,999)
+var last_forecast = Vector2i(999,999)
+var last_heading = -99
+var settled_window = -1
+var stream_windows = 0
+var retained_cells = 0
+var cell_demand = 0
+var queued_cells = 0
+var stale_cells = 0
+var worst_attach_usec = 0
 var idx = 0
 var stable = 0
 var landmark_qa = "--landmark-qa" in OS.get_cmdline_user_args()
@@ -124,36 +134,69 @@ func _unhandled_key_input(e):
 func stream_position():
 	return eye.position
 
-func refresh():
+# Reprioritize at cell crossings, look-ahead boundaries and 45-degree changes.
+# Local travel, including reverse, takes precedence over camera orbit.
+func rank_window():
 	var origin = stream_position()
 	var cell = manifest.cell
 	var center = Vector2i(floori(origin.x/cell),floori(-origin.z/cell))
+	var axis = Vector2(travel.x,-travel.z)
+	var view = Vector2(-eye.basis.z.x, eye.basis.z.z).normalized()
+	var moving = axis.length_squared() > .1
+	var heading = axis.normalized() if moving else view
+	var sector = posmod(roundi(heading.angle() * 4. / PI), 8)
+	var lead = minf(cell * 1.48, cell * .75 + axis.length() * 7.) if moving else 0.
+	var predicted = Vector2(origin.x,-origin.z) + heading * lead
+	var forecast = Vector2i((predicted/cell).floor())
+	if center == last_window and forecast == last_forecast and sector == last_heading:
+		return
+	last_window = center
+	last_forecast = forecast
+	last_heading = sector
+	stream_windows += 1
 	wanted.clear()
-	var center_key = "%d_%d" % [center.x,center.y]
-	if manifest.chunks.has(center_key): wanted[center_key] = true
-	for dx in range(-1,2):
-		for dy in range(-1,2):
-			var key = "%d_%d" % [center.x+dx,center.y+dy]
-			if manifest.chunks.has(key): wanted[key] = true
-	if travel.length_squared() > .1:
-		var ahead = origin + travel.normalized()*cell*1.5
-		var next_key = "%d_%d" % [floori(ahead.x/cell),floori(-ahead.z/cell)]
-		if manifest.chunks.has(next_key): wanted[next_key] = true
+	var priority = []
 	for dx in range(-2,3):
 		for dy in range(-2,3):
-			if maxi(absi(dx),absi(dy)) != 2: continue
-			var key = "%d_%d" % [center.x+dx,center.y+dy]
-			if manifest.chunks.has(key) and not wanted.has(key): wanted[key+"-far"] = true
+			var offset = Vector2i(dx,dy)
+			var coord = center + offset
+			var key = "%d_%d" % [coord.x,coord.y]
+			if not manifest.chunks.has(key):
+				continue
+			var far = maxi(absi(dx),absi(dy)) == 2 and coord != forecast
+			if far:
+				key += "-far"
+			var direction = Vector2(offset).normalized()
+			var score = offset.length_squared() - direction.dot(heading) * .54 - direction.dot(view) * .24
+			if coord == forecast and coord != center:
+				score = .18
+			priority.append([score,key])
+	priority.sort_custom(func(a,b): return a[0]<b[0])
+	for row in priority:
+		wanted[row[1]] = true
+		cell_demand += 1
+		retained_cells += int(resident.has(row[1]))
+
+
+func refresh():
+	rank_window()
+	if settled_window == stream_windows:
+		return
 	for k in resident.keys():
 		if not wanted.has(k):
 			var other = k.trim_suffix("-far") if k.ends_with("-far") else k+"-far"
 			if wanted.has(other) and not resident.has(other): continue
 			resident[k].queue_free()
 			resident.erase(k)
+	var attached = 0
 	for k in pending.keys():
 		var path = pending[k]
 		var status = ResourceLoader.load_threaded_get_status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+		# Worker reads cannot be interrupted. Drain obsolete jobs but keep
+		# completed replacements queued until the next frame's attachment budget.
+		if attached >= 1 and wanted.has(k) and status == ResourceLoader.THREAD_LOAD_LOADED:
+			continue
 		pending.erase(k)
 		if status != ResourceLoader.THREAD_LOAD_LOADED:
 			if status == ResourceLoader.THREAD_LOAD_FAILED:
@@ -168,6 +211,7 @@ func refresh():
 		retried.erase(k)
 		var packed = ResourceLoader.load_threaded_get(path)
 		if wanted.has(k):
+			var start_attach = Time.get_ticks_usec()
 			var chunk = packed.instantiate()
 			var o = manifest.chunks[k.trim_suffix("-far")].origin
 			chunk.position = Vector3(o[0],0,-o[1])
@@ -178,6 +222,10 @@ func refresh():
 				resident[other].queue_free()
 				resident.erase(other)
 			visited[k.trim_suffix("-far")] = true
+			attached += 1
+			worst_attach_usec = maxi(worst_attach_usec, Time.get_ticks_usec() - start_attach)
+		else:
+			stale_cells += 1
 	for k in wanted:
 		if resident.has(k) or pending.has(k) or pending.size()>=3: continue
 		var path = CityPack.asset(data_dir,manifest,k+".scn")
@@ -189,6 +237,9 @@ func refresh():
 			get_tree().quit(1)
 			return
 		pending[k] = path
+		queued_cells += 1
+	if pending.is_empty() and resident.size() == wanted.size() and resident.has_all(wanted.keys()):
+		settled_window = stream_windows
 	peak=maxi(peak,resident.size())
 
 func waypoint(i):
@@ -261,7 +312,7 @@ func _process(dt):
 	refresh()
 	if qa and Time.get_ticks_msec()-started>180000:
 		get_tree().quit(1)
-	if qa and pending.is_empty() and resident.size()==wanted.size():
+	if qa and settled_window == stream_windows:
 		stable+=1
 		var now = Time.get_ticks_usec()
 		if stable > 2 and last_usec > 0:frame_intervals.append((now-last_usec)/1000.)
