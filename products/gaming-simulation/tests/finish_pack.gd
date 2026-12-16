@@ -42,7 +42,12 @@ func inspect(scene, needs_mask):
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var material = node.get_active_material(0)
 		var style = Facade.STYLES.find(node.name)
-		if node.name == "asphalt":
+		if node.name == "ground":
+			if not uses(material, "streetscape.gdshader"):
+				failures.append("Terrain shader missing")
+			else:
+				verify_map(material, "finish")
+		elif node.name == "asphalt":
 			roads += 1
 			if not uses(material, "pavement.gdshader"):
 				failures.append("Missing pavement shader")
@@ -96,16 +101,24 @@ func inspect(scene, needs_mask):
 func run():
 	var directory = Store.root_path().path_join("ann-arbor")
 	var world = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("world.json")))
-	var layers = JSON.parse_string(
-		FileAccess.get_file_as_string(directory.path_join("street-finish/cells.json"))
-	)
-	if not world or not layers or not City.mount(directory, world):
+	var layers = {}
+	var pilot = directory.path_join("street-finish/cells.json")
+	if FileAccess.file_exists(pilot):
+		layers = JSON.parse_string(FileAccess.get_file_as_string(pilot))
+	if not world or not City.mount(directory, world):
 		quit(1)
 		return
 	for key in world.chunks:
 		for suffix in [".scn", "-far.scn"]:
-			var tile = load(City.asset(directory, world, key + suffix)).instantiate()
-			inspect(tile, layers[key].surface)
+			var scene = load(City.asset(directory, world, key + suffix))
+			if not scene:
+				failures.append("Missing cell " + key + suffix)
+				continue
+			var tile = scene.instantiate()
+			var ground = tile.find_child("ground", true, false)
+			if not ground or (suffix == ".scn" and not ground.find_child("*", true, false)):
+				failures.append("Missing terrain or collision " + key + suffix)
+			inspect(tile, layers.get(key, {"surface": true}).surface)
 			tile.free()
 	if min(min(roads, walls), min(crowns, fixtures)) == 0:
 		failures.append("Expected streets, walls, trees and lamps")
@@ -113,6 +126,7 @@ func run():
 		"FINISH_PACK ",
 		JSON.stringify(
 			{
+				"cells": world.chunks.size(),
 				"roads": roads,
 				"walls": walls,
 				"crowns": crowns,

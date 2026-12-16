@@ -6,7 +6,11 @@ func _initialize():
 
 
 func bake():
-	var dir = OS.get_cmdline_user_args()[0]
+	var args = OS.get_cmdline_user_args()
+	var dir = args[0]
+	if args.size() == 3 and args[2] == "--navigation-only":
+		bake_navigation(dir, args[1])
+		return
 	for name in [
 		"sedan-detail",
 		"suv",
@@ -44,11 +48,15 @@ func bake():
 			quit(1)
 			return
 		model.free()
+	bake_navigation(dir, dir)
+
+
+func bake_navigation(dir, source):
 	var nav_polygons = 0
-	for file in DirAccess.get_files_at(dir):
+	for file in DirAccess.get_files_at(source):
 		if not file.ends_with(".faces"):
 			continue
-		var bytes = FileAccess.get_file_as_bytes(dir.path_join(file))
+		var bytes = FileAccess.get_file_as_bytes(source.path_join(file))
 		var src = NavigationMeshSourceGeometryData3D.new()
 		src.add_faces(bytes.to_vector3_array(), Transform3D.IDENTITY)
 		var nav = NavigationMesh.new()
@@ -60,8 +68,10 @@ func bake():
 		nav.region_min_size = 1.
 		nav.edge_max_length = 8.
 		nav.border_size = 2.
-		nav.filter_baking_aabb = AABB(Vector3(-2, -5, -162), Vector3(164, 100, 164))
+		nav.filter_baking_aabb = AABB(Vector3(-2, -48, -162), Vector3(164, 176, 164))
 		NavigationServer3D.bake_from_source_geometry_data(nav, src)
+		if nav.get_polygon_count() == 0 and source != dir:
+			continue
 		nav_polygons += nav.get_polygon_count()
 		if ResourceSaver.save(nav, dir.path_join(file.get_basename() + ".res")) != OK:
 			quit(1)
