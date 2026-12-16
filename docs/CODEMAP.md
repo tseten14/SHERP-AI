@@ -11,6 +11,7 @@ Start with the URL. Next.js resolves pages under [apps/web/src/app](../apps/web/
 | `/signup` | Registration and password feedback | `app/signup/page.tsx`, `components/account/signup-passwords.tsx` |
 | `/settings` | Account, logout and guides | `app/settings/page.tsx` |
 | `/settings/[guide]` | In-app documentation | `app/settings/[guide]/page.tsx`, `app/settings/guide-contents.tsx`, `lib/render-doc.tsx` |
+| `/gaming-simulation` | Local native game launcher and gameplay gallery | `app/gaming-simulation/page.tsx` |
 | `/work` | Project directory | `app/work/page.tsx`, `components/site/project-plates.tsx` |
 | `/work/[slug]` | Case studies | `app/work/[slug]/page.tsx`, `lib/case-studies.ts` |
 | `/platform` | Footprint review example | `app/platform/page.tsx`, `components/site/footprint-review.tsx` |

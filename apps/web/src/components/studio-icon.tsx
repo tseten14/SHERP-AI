@@ -25,6 +25,7 @@ const icons = {
   account: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 6 0 0 1 16 0Z",
   guide: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
   code: "M7 6l-5 6 5 6m10-12 5 6-5 6M14 3l-4 18",
+  gamepad: "M7 6h10q3 0 4 5l1 5q0 3-3 2l-3-3H8l-3 3q-3 1-3-2l1-5q1-5 4-5ZM6 10v4m-2-2h4m7-1h.1m3 2h.1",
   settings:
     "M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
   arrow: "M5 12h14m-6-6 6 6-6 6",
@@ -36,6 +37,7 @@ const destinations: Record<string, [Icon, Tone]> = {
   "/": ["home", "blue"],
   "/map": ["map", "blue"],
   "/maps/realworld-simulation": ["car", "amber"],
+  "/gaming-simulation": ["gamepad", "violet"],
   "/maps/gaming-simulation": ["globe", "mint"],
   "/maps/real-estate": ["buildings", "violet"],
   "/tools/geodata-engine": ["layers", "mint"],
