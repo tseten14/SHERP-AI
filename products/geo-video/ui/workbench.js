@@ -22,6 +22,7 @@ const providerLabels = {
   "open-source": "NanoDet + OpenCV",
   geovision: "SherpAI GeoVision v2",
   yolo: "YOLO11n (COCO)",
+  sam3: "SAM 3 (Meta)",
 };
 function providerName(run) {
   if (run.options.provider !== "geovision")
@@ -142,6 +143,7 @@ function configuration() {
     "open-source": "NanoDet with OpenCV lane tracking.",
     geovision: "Fine-tuned YOLO11n with GeoVision lane and road masks.",
     yolo: "Pretrained YOLO11n with OpenCV lane tracking.",
+    sam3: "SAM 3 text prompts with OpenCV lane tracking.",
   };
   text("capability", description[provider] + " " + model.benchmark);
   text(

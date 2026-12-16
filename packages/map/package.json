@@ -1,1 +1,9 @@
-{"name":"@sherpai/map","version":"0.1.0","private":true,"type":"module","exports":{".":"./src/index.ts"}}
+{
+  "name": "@sherpai/map",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./workspace-center": "./src/workspace-center.ts"
+  }
+}

@@ -108,6 +108,15 @@ def test_cues_are_session_local_and_require_persistence():
     assert Events().update([light], 0.4, 100) == ["traffic light visible · #1"]
 
 
+def test_sam3_boxes_clip_to_frame():
+    from vision.sam3 import _clip_box
+
+    assert _clip_box(
+        {"xmin": -4, "ymin": -2, "xmax": 50.4, "ymax": 40.6}, 640, 360
+    ) == (0, 0, 50, 41)
+    assert _clip_box({"xmin": 10, "ymin": 10, "xmax": 10, "ymax": 20}, 640, 360) is None
+
+
 def test_plate_option_and_face_fallback():
     options = Options(plates=True)
     assert not Options().plates

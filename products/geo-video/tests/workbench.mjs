@@ -63,7 +63,7 @@ try {
     await page
       .locator("#model option:enabled")
       .evaluateAll((items) => items.map((item) => item.value)),
-    ["open-source", "geovision", "yolo"],
+    ["open-source", "geovision", "yolo", "sam3"],
   );
   await snap("setup");
   await page.setViewportSize({ width: 390, height: 844 });

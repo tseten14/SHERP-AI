@@ -6,7 +6,7 @@
 | Watch the Driving Simulation film (2 min) | [Mobile MP4](videos/SherpAI-Motion-Mobile.mp4?raw=true) · [4K MP4 with captions](videos/SherpAI-Motion-4K.mp4?raw=true) |
 | Read the guides shown in Settings | [User guide](USER_GUIDE.md) · [Developer guide](SYSTEM_DESIGN.md) |
 | Run the project and make a first change | [Developer setup](DEVELOPER_GUIDE.md) · [Find a file by URL](CODEMAP.md) |
-| Improve simulation visuals, graphics, vehicle physics and performance | [Ann Arbor Codex prompt](prompts/ann-arbor-realism.md) · Starts with a one-block Gaming Simulation pilot and includes Driving, World and research-only options |
+| Improve simulation visuals, graphics, vehicle physics and performance | [Ann Arbor simulation prompt](prompts/ann-arbor-realism.md) · One-block Gaming pilot for Astra, with Driving, World and research-only options |
 | Trace a request | [Architecture](ARCHITECTURE.md) · [System design](SYSTEM_DESIGN.md) · [HTTP endpoints](API_REFERENCE.md) |
 | Change the UI | [Design system](FRONTEND_DESIGN_SYSTEM.md) · [Web package](../apps/web/README.md) |
 | Configure a service | [Deployment](DEPLOYMENT_GUIDE.md) · [Data stores and recovery](PLATFORM_REFERENCE.md) · [Security](../SECURITY.md) |

@@ -20,6 +20,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from models import LABELS, Options, ProviderName
 from vision.road_provider import RoadVision, ready
+from vision.sam3 import Sam3Dashcam
+from vision.sam3 import ready as sam3_ready
 from vision.yolo import YOLO11n
 from vision.yolo import ready as yolo_ready
 from weights import verified
@@ -302,6 +304,23 @@ async def capabilities():
             "labels": RoadVision.capabilities,
             "layers": ["objects", "paint", "semantic", "closeness", "conditions"],
         },
+        "sam3": {
+            "available": baseline and sam3_ready(),
+            "modes": ["fast", "balanced"],
+            "version": "Meta SAM 3",
+            "benchmark": "Promptable segmentation • CPU; slower than ONNX detectors",
+            "unsupported": [
+                "detail",
+                "semantic segmentation",
+                "relative depth",
+                "signal state",
+                "speed limits",
+                "damage",
+            ],
+            "experimental": True,
+            "labels": Sam3Dashcam.capabilities,
+            "layers": ["objects", "paint", "appearance"],
+        },
     }
 
 
@@ -337,6 +356,11 @@ async def start(key: str, opts: Options):
         )
     if opts.provider == "yolo" and not yolo_ready():
         raise HTTPException(422, "Restore the bundled YOLO11n checkpoint.")
+    if opts.provider == "sam3" and not sam3_ready():
+        raise HTTPException(
+            422,
+            "Install SAM 3 dependencies (requirements-ml.txt) and set HF_TOKEN for facebook/sam3.",
+        )
     if opts.roads and not opts.telemetry:
         raise HTTPException(422, "Add GPS data to match roads.")
     for slot in ("roads", "telemetry", "imu"):

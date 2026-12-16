@@ -4,7 +4,7 @@ The GeoVision option runs the locally trained v2 road release. It includes a fin
 
 Open **Analysis → Geo-Video** in the local SherpAI workspace to review road-facing footage. This local research prototype processes one upload at a time on the local machine. It makes no calls to inference services. Use authorized footage only. Check every redaction before sharing.
 
-**Open-source CV is the recommended default.** GeoVision v2 and pretrained YOLO11n are available for comparison. The [v1 experiment](PHASE2.md) documents the original generated-data baseline. None of these models is suitable for live driving decisions.
+**Open-source CV is the recommended default.** GeoVision v2, pretrained YOLO11n, and optional **SAM 3** (Meta, promptable) are available for comparison. SAM 3 needs `uv pip install -r requirements-ml.txt` in this directory plus a Hugging Face token (`HF_TOKEN`) accepted for [facebook/sam3](https://huggingface.co/facebook/sam3). The integrated `npm run dev` forwards `HF_TOKEN` from `apps/web/.env.local` when present. The [v1 experiment](PHASE2.md) documents the original generated-data baseline. None of these models is suitable for live driving decisions.
 
 See the [workbench guide and release measurements](WORKBENCH.md) for screenshots, comparison, GPS review, limitations and reproducible tests.
 
@@ -30,6 +30,7 @@ Choose **Browse samples** to load one of ten road-scene excerpts or the original
 - **Open-source CV (NanoDet + OpenCV)** uses NanoDet for objects and OpenCV for lanes and surface estimates.
 - **SherpAI GeoVision v2 (PyTorch-trained)** uses the fine-tuned object detector and the trained lane and road network.
 - **YOLO11n (pretrained COCO)** uses the original Ultralytics COCO detector for the supported road classes with OpenCV lanes and surface estimates. It loads a separate [ONNX checkpoint](vision/checkpoints/yolo11n/yolo11n.onnx) under the [Ultralytics license](vision/checkpoints/road_v2/YOLO-LICENSE.txt).
+- **SAM 3 (Meta, promptable)** uses text prompts for road users and signs, then OpenCV for lanes and surface estimates. Expect slower CPU inference than the ONNX detectors.
 
 The [sample catalog](ui/samples/catalog.json) credits each recording and links to its source and license. The excerpts were trimmed, resized where needed, and encoded as silent MP4s under their listed footage licenses. These recordings have no reviewed object, lane, or weather ground truth for scoring these models.
 

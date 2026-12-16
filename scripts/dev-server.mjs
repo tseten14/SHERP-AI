@@ -602,7 +602,7 @@ try {
   // An existing player owns its recordings and lifecycle. Start our own
   // worker only when the port is free, while Next and the other tools load.
   if (!(await canConnect({ host: "127.0.0.1", port: 8186 }))) {
-    worker("Geo-Video", "geo-video", "bash", ["dev.sh"]);
+    worker("Geo-Video", "geo-video", "bash", ["dev.sh"], { ...sam3Env });
   } else if (await geoVideoReady("http://127.0.0.1:8186")) {
     console.log("[Geo-Video] Using the existing player on port 8186.");
   } else {

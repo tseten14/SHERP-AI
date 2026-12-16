@@ -339,13 +339,6 @@ export async function getEmissionsDashboard(since, to, options = {}) {
   return payload;
 }
 
-/** @deprecated Prefer getEmissionsDashboard — kept for single-sector routes */
-export async function getLatestValue(sector) {
-  const range = defaultInventoryRange();
-  const series = await getTimeseries(sector, range.since, range.to);
-  return latestFromSeries(series);
-}
-
 export async function getSectorSummary() {
   const d = await getEmissionsDashboard();
   return {

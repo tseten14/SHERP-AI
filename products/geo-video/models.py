@@ -44,7 +44,7 @@ Pixel = Annotated[int, Field(ge=0)]
 Point = tuple[Pixel, Pixel]
 
 
-ProviderName = Literal["open-source", "geovision", "yolo"]
+ProviderName = Literal["open-source", "geovision", "yolo", "sam3"]
 
 
 class Options(BaseModel):

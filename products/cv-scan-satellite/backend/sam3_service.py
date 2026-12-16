@@ -44,6 +44,27 @@ SATELLITE_PROMPTS = [
     "structure",
 ]
 
+# Road-scene prompts for dashcam / GeoVideo (maps to NanoDet-style labels after inference).
+DASHCAM_PROMPTS = [
+    "car",
+    "truck",
+    "bus",
+    "person",
+    "pedestrian",
+    "bicycle",
+    "motorcycle",
+    "traffic light",
+    "stop sign",
+    "dog",
+    "cat",
+    "bird",
+]
+_DASHCAM_LABEL = {
+    "pedestrian": "person",
+    "van": "truck",
+    "automobile": "car",
+}
+
 _BATCH_SIZE = 2
 # Default 448: balance CPU time vs door recall on uploads; raise SAM3_STREET_MAX_DIM for quality.
 _DEFAULT_STREET_MAX_DIM = 448
@@ -1445,7 +1466,67 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
 
     all_dets: list[dict] = []
 
-    if mode == "satellite":
+    if mode == "dashcam":
+        try:
+            max_dim = int((os.environ.get("SAM3_DASHCAM_MAX_DIM") or "512").strip())
+        except ValueError:
+            max_dim = 512
+        max_dim = max(320, min(640, max_dim))
+        try:
+            confidence_threshold = float((os.environ.get("SAM3_DASHCAM_CONF") or "0.22").strip())
+        except ValueError:
+            confidence_threshold = 0.22
+        confidence_threshold = max(0.12, min(0.50, confidence_threshold))
+        mask_threshold = 0.42
+
+        infer_image = image
+        sx, sy = 1.0, 1.0
+        if max(w, h) > max_dim:
+            ratio = max_dim / max(w, h)
+            iw, ih = int(w * ratio), int(h * ratio)
+            infer_image = image.resize((iw, ih), Image.Resampling.BILINEAR)
+            sx, sy = w / iw, h / ih
+        else:
+            iw, ih = w, h
+
+        logger.info(
+            "Dashcam SAM3 %dx%d conf=%.2f",
+            iw,
+            ih,
+            confidence_threshold,
+        )
+        all_dets = _run_inference_pass(
+            infer_image,
+            DASHCAM_PROMPTS,
+            iw,
+            ih,
+            confidence_threshold,
+            mask_threshold,
+            mode,
+            scale_x=sx,
+            scale_y=sy,
+            batch_size=_BATCH_SIZE,
+        )
+        for d in all_dets:
+            raw = str(d.get("label", "")).strip().lower()
+            d["label"] = _DASHCAM_LABEL.get(raw, raw)
+        allowed = {
+            "car",
+            "truck",
+            "bus",
+            "person",
+            "bicycle",
+            "motorcycle",
+            "traffic light",
+            "stop sign",
+            "dog",
+            "cat",
+            "bird",
+        }
+        all_dets = [d for d in all_dets if d.get("label") in allowed]
+        all_dets = _nms(all_dets, iou_threshold=0.5)
+
+    elif mode == "satellite":
         prompts = SATELLITE_PROMPTS
         try:
             confidence_threshold = float((os.environ.get("SAM3_SAT_CONF") or "0.20").strip())

@@ -1,4 +1,3 @@
-import type { DetectionResult } from "@/types/detection";
 import type { MergedSatelliteBuilding } from "@/lib/satelliteBuildingDedupe";
 
 /** Geographic bounds of the map viewport at the moment of raster capture. */
@@ -77,20 +76,5 @@ export function mergedBuildingCentersToMapPoints(
 ): Array<{ lat: number; lng: number }> {
   return merged.map((m) =>
     pixelToLatLng(m.center_px.x, m.center_px.y, bounds, imageWidth, imageHeight),
-  );
-}
-
-/**
- * @deprecated Prefer mergeSatelliteDetectionsOnePerBuilding + mergedBuildingCentersToMapPoints
- */
-export function detectionCentersToMapPoints(
-  result: DetectionResult,
-  bounds: MapScanBounds,
-): Array<{ lat: number; lng: number }> {
-  const { image_width: iw, image_height: ih, detections } = result;
-  if (iw <= 0 || ih <= 0) return [];
-
-  return detections.map(({ bbox }) =>
-    pixelToLatLng((bbox.xmin + bbox.xmax) / 2, (bbox.ymin + bbox.ymax) / 2, bounds, iw, ih),
   );
 }

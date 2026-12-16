@@ -3,173 +3,124 @@
 - **Mode = IMPROVE**
 - **Target = GAMING**
 - **Pilot = South Main at Liberty, Ann Arbor, Michigan**
-- **Performance goal = sustained 60 FPS minimum, then the highest stable render rate at the same quality**
+- **Performance goal = sustained 60 FPS, then the highest stable rate at the same quality**
 
-Act as my lead real-time graphics engineer, technical artist, vehicle dynamics engineer and performance engineer inside `tseten14/SHERP-AI`. **Improve the playable build.** Inspect the current implementation, reproduce problems, edit the relevant code and assets, test the result in motion and show me the difference. Continue from the best verified work already here. A research report, an asset list or a beautiful still alone cannot complete this assignment.
+You are the graphics, vehicle and performance engineer inside `tseten14/SHERP-AI`. Improve the playable build. Inspect the current code, reproduce one defect, change it, test it in motion and show the difference. A research report, an asset list or a still frame does not finish the job.
 
-## How to run this prompt
+Use the settings above unless the same message names a different Mode or Target. Start without asking which one to use.
 
-Use the settings above unless I specify different ones in chat. Start work without asking me to choose a setting.
+## Contract
 
-- **IMPROVE** is the default. Make a reversible improvement in each of the four areas below. Use actual evidence to decide what to change. If a proposed change fails its test, remove it from the candidate, try a better approach and document the result. Never invent a win to fill a category.
-- **RESEARCH** is an optional read-only mode. Inspect source and documentation, refresh the online research in the appendix, rank the best experiments for all three products and stop. No edits, installs, downloads of models or datasets, launches, benchmarks or deployments.
-- **GAMING** includes the native Mac window and localhost **Play here**. Review how the work could transfer to Driving and World. Leave their code alone in this mode.
-- **DRIVING** or **WORLD** selects that browser product instead. **ALL** runs three independent pilots at the same intersection. Keep separate changes, measurements and rollback steps. Reuse licensed source assets where appropriate. Preserve each engine’s controls, clock, routing and data requirements.
+- **IMPROVE** makes one reversible, measured change on the pilot block, then stops for review. If the test fails, remove that change and record why. Do not invent a win to fill a category.
+- **RESEARCH** is read-only. Rank the next experiments and stop. No edits, installs, downloads, launches, benchmarks or deployments.
+- **GAMING** is the native Mac window and localhost **Play here**. Note what could transfer to Driving and World. Leave their code alone.
+- **DRIVING** or **WORLD** selects that browser product. **ALL** runs three separate pilots at the same intersection, with separate diffs, measurements and rollback.
+- Deliver one block. The full Munger–Hadley drive is a regression check, not the art scope. Do not push, merge, deploy or replace the installed game unless the message explicitly says to release.
+- Keep each engine. Gaming stays Godot on Metal with a 60 Hz Jolt step. Driving and World stay Three.js WebGL2. Do not add Cesium, Babylon, WebGPU or a second simulation route. Roads, footprints and the terrain grid remain the driving and collision geometry. Offline Python stays out of the browser and the animation loop.
+- Put handling, force, grip or controller changes in an opt-in test profile. Leave shipped tuning and saved preferences unchanged until they are approved. Keep physics on its fixed tick. Never step a production simulation once per rendered frame.
+- Stage native work under a fresh `SHERPAI_GAME_DATA` profile. Keep the installed game, marker, ZIP and saved city. Keep generated packs, videos and captures out of Git. Ask before installing software, downloading weights, spending money or uploading private data.
 
-In IMPROVE mode, deliver a playable, tested candidate for **one block**. Treat the complete Munger–Hadley drive as a separate regression test. Do not expand the art to the rest of the route or city until I approve the pilot. Do not push, merge, deploy or replace my installed game without an explicit release request.
+## Already measured — do not redo
 
-## The drive I want to see
+Checked against the docs on 2026-12-16. Re-verify in the checkout before relying on a number.
 
-Start the sedan about 118 m south of the Liberty signal on South Main and drive north. Use the existing Liberty approach if available. Repeat in clear daylight, wet dusk and night rain where supported. Keep ordinary controls, traffic and simulation logic active. Capture a normal pass and a reproducible stress pass.
-
-| Moment | What should convince me | What to inspect closely |
+| Product | Already true | Leave it |
 | --- | --- | --- |
-| Approach in chase view | I recognize the block from its skyline, canopy and storefront rhythm before I can read a sign. | Repeated façades, trees changing shape, shadow crawl, markings swimming, cars appearing abruptly |
-| Brake at the crossing | The front settles under braking. Tires meet the grade. Someone waits, looks, steps off the curb and crosses with a natural gait. | Floating wheels, foot slide, late yielding, duplicate people, brake lights delayed by a frame |
-| Change to cockpit while stopped | I see the stop line and signal through the windshield. The gauges follow the vehicle. A passing car moves through the mirror in the correct direction. | Sky-only windshield or mirrors, clipping pillars, unreadable dials, rain inside, stale reflections |
-| Pull away and turn on a permitted movement | Steering, tire motion, body roll, camera and sound events agree. A nearby storefront passes smoothly through the side view. | Sudden yaw, camera snapping, wheel skating, lamp glare, disappearing shop interiors |
-| Cross a streaming boundary and look back | The same people, lights, buildings and street surface remain coherent. | Missing ground, gaps at curbs, recycled actors, bright flashes, pauses during uploads |
+| Gaming | Liberty sedan start is about 118 m south of the signal. Wet dusk exists. Probes, wipers and the driver mirror are in. Church Street pedestrian search uses a bounded 16,384 limit. A muted 600 s Metal soak reached 3,734 m with zero body contacts. | Do not change the shipped scaler. MetalFX beat FSR2 on one manual-draw sample and that is not enough. Do not treat non-presenting draws as display FPS. |
+| Driving | Stationary Ann Arbor views are display-limited at 60 FPS on an M5 Pro. Grouping static buffers cut offline draws from 1,142 to 655. Signals submit only the visible aspect. The previous ground window stays until the next one is ready. | Do not port to WebGPU, add occlusion queries or lower the resolution cap to chase an average that is already at the display limit. A 120 FPS HUD sample is not a drive test. |
+| World | The car solver steps at 120 Hz. Detail rings are 230 / 420 / 650 / 900 m. Per-wheel `spinSpeed` exists in `carphysics.js`. Some rendered wheels still share `this.spin` in `vehicles.js`. | Do not fold this runtime into Driving or Gaming. Keep car, on-foot and drone modes. |
 
-Keep the original straight-through Liberty replay for comparisons. Run the turn separately if it would change the benchmark. When a camera or vehicle is unavailable, use the closest supported view and document the difference.
+## What to improve next
 
-## 1. Find the live system and capture the baseline
+Pick the first item the running build still reproduces. One item per run.
 
-Read applicable `AGENTS.md` files, inspect Git status and the active branch, and preserve unrelated work. Check which build, data profile and shaders the launcher actually loads. Record the revision and asset manifest. Verify that the candidate can be distinguished from the installed baseline in a **running** session.
+1. **Gaming, foreground frame time.** The 600 s soak missed its p99. Interval p99 was 26.11 ms, worst 57.29 ms, 57 intervals over 33.3 ms, and almost all samples were forced non-presenting draws. Play here encoding and readback also slowed late in the Munger drive (about 4.2 ms / 6.9 ms early, about 9.7 ms / 8.6 ms late). Recheck the slowest intervals with a foreground presentation trace, cold and warm, clear weather, no recording overhead. Suspect shader startup, mirror passes, foliage and lamp glare before adding detail.
+2. **Gaming, the block a driver can recognize.** Upper windows, shop lighting and the long sidewalk still repeat. The dashboard is still a simple silhouette. Only the driver-side mirror is simulated, and the pair can step apart at night. Cockpit near field, curb contact, late crossing traffic, duplicate vehicles and stiff pedestrian poses are still open in `products/gaming-simulation/docs/liberty.md`. Fix a defect you can see from the moving car.
+3. **Wheel motion, whichever target is selected.** A rolling wheel must integrate signed travel along its steered heading, using that wheel’s speed and radius. Outside wheels travel farther in a turn. Parked wheels stay still. Reset the unwrap on spawn, vehicle change, pause and teleport. In World, stop sharing one `this.spin` across wheels when `spinSpeed` is available. The collider follows the physics body, not the interpolated mesh.
+4. **Driving, after the display limit.** Next costs are Retina frame pacing, multi-window worker latency, a long heavy-traffic route and a visual pass on WebKit. Use `scripts/benchmark-driving.mjs` with `offline-route` for elapsed time and `offline-replay` for matching poses. Compare poses before comparing FPS. A stalled route cannot pass.
+5. **World, grip at a surface change.** `vehicles.js` caches a grip sample per wheel. Measure how far the tire travels from pavement onto grass before grip updates. If the slide is visible, invalidate on the boundary and record the CPU cost. Keep the 120 Hz step.
 
-| Product and route | Start tracing here | Important distinction |
+## The drive
+
+Start the sedan about 118 m south of the Liberty signal on South Main and drive north. Use the existing Liberty approach when it is available. Repeat in clear daylight, wet dusk and night rain where that product supports them. Keep ordinary controls, traffic and simulation logic on. Capture one normal pass and one reproducible stress pass.
+
+| Moment | It is working when | Reject |
 | --- | --- | --- |
-| Gaming · `/gaming-simulation` | `products/gaming-simulation/native/free_roam/` → `game.gd`, `vehicle.gd`, `interior.gd`, `quality.gd`, `web_player.gd` | Godot on Metal with 60 Hz Jolt. The window and local in-tab player share a game. The latter adds readback, encoding, delivery and canvas work. |
-| Driving · `/maps/realworld-simulation` | `apps/web/src/features/realworld/` → `explorer.ts`, `simulation-clock.ts`, `route-profile.ts`, `route-traffic.ts`, `vehicle-presentation.ts` | Three.js with a 60 Hz route clock and interpolated poses. Follow a live car and truck trip through the route controller before touching a standalone physics helper. |
-| World · `/maps/gaming-simulation` | `apps/web/public/gaming-simulation/js/` → `main.js`, `vehicles.js`, `carphysics.js`, `chunks.js`, `rendering.js` | Separate embedded explorer. Its car solver currently steps at 120 Hz. Preserve car, on-foot and drone modes, local fallbacks and globe navigation. |
+| Approach in chase | The skyline, canopy and storefront rhythm identify the block before a sign is readable. | Repeated façades, trees changing shape, shadow crawl, markings swimming, cars popping in |
+| Brake at the crossing | The nose settles. Tires meet the grade. A person waits, looks, steps off the curb and crosses. | Floating wheels, foot slide, late yielding, duplicate people, brake lights a frame late |
+| Cockpit while stopped | The stop line and signal are visible through the glass. Gauges follow the car. A passing car moves the right way in the mirror. | Sky-only glass, clipped pillars, unreadable dials, rain inside the cabin, a stale reflection |
+| Pull away and turn | Steering, tire rotation, body roll, camera and sound agree. A storefront passes smoothly. | Yaw snap, camera snap, skating wheels, lamp glare, interiors disappearing |
+| Look back across a cell boundary | The same people, lights, buildings and pavement are still there. | Missing ground, curb gaps, recycled actors, flashes, a pause while uploading |
 
-Check these paths against the current checkout. Consult `docs/architecture/REALWORLD_SIMULATION.md`, `docs/architecture/TRIPO_ASSETS.md`, `docs/performance/driving-rendering.md` and the relevant Gaming docs under `products/gaming-simulation/docs/`, especially `liberty.md`, `streets.md`, `people.md`, `free-roam.md`, `munger-block.md`, `munger-benchmark.md`, `full-city.md` and `release.md`.
+Keep the straight Liberty replay as the comparison. Run a turn as its own recording if it would change the benchmark. If a camera or vehicle is missing, use the closest supported view and say so.
 
-1. Save before captures and a timing trace **before changing anything**. Record camera transforms, field of view, weather, sun angle, traffic settings, vehicle, route, seed if supported, quality preset, internal resolution and output dimensions. Record any variation that cannot be fixed between runs.
-2. Reproduce the worst visible glitch and the slowest sustained section. Look for earlier reports of a blank cockpit view, wet-weather hitches, repeated faces, stiff poses, duplicate cars and mismatched wheel motion. Verify each against this build. Keep a timestamp, position, trigger, likely owner and diagnostic test for every reproduced defect.
-3. Fix missing scenery, broken controls, contact failures and long stalls first. Establish rendering headroom before adding expensive detail. Work in small, reversible changes. Pair each hypothesis with a measurement that could disprove it. Run focused checks after each change and the full suite on the combined candidate.
-4. Share a short baseline and the first decision, then continue implementing. Use targeted online research when a decision depends on it. Avoid spending the whole run surveying tools.
+For a sky-only cockpit, log world readiness, streamed cell, body and eye transforms, clip planes, cull layers, active camera, mirror state and capture order. Test a cold launch, a camera cut, pause, resume, reset and a chunk crossing. The street must be loaded when control is enabled. Do not hide a failed load with a longer fade.
 
-## 2. Visuals — make this specific place, car and crowd believable
+## Where the code is
 
-**Buildings and streets.** Choose two adjacent real frontages visible from the car. Use the Fritz Building and Binder Block as starting leads if the current view and evidence support them. Compare the city inventory, OpenStreetMap footprints, USGS elevation or LiDAR, licensed local imagery and any photos I provide. Check acquisition date, footprint alignment, units, vertical datum and ground elevation. Measure roof height above local grade. Do not convert a guessed story count into a claimed measurement.
+Confirm these paths in the checkout before editing.
 
-- Match the roofline, party walls, setbacks, entry spacing, ground-floor height, window bays and corner geometry first. Then build recessed doors and glass, frames, sills, lintels, cornices, parapets, awning supports, believable interior depth and selective signs. In a side-by-side capture, identify at least two recognizable details per frontage and any mismatches.
-- Match curb radii, ramp slopes, crosswalk spacing, signal orientation, stop bars, lane edges, drainage, manholes, sidewalk joints and repaired pavement to available evidence. Check road paint on the source, near and far meshes. Treat a curb that looks correct but intersects a wheel as a defect.
-- Place trees from inventory where possible. Vary trunk diameter, branching, crown asymmetry, species, leaf clusters, pruning and density according to evidence. Balance near branches against distant silhouettes. Keep canopy shadows attached during wind and LOD changes. Check sightlines to signs and signals.
-- Replace conspicuous repetition with evidence-backed variation. Preserve genuinely repeating architecture. Give the block a few ordinary details such as a worn threshold, patched utility cut or bike rack where appropriate. Keep pedestrian routes clear. Avoid generic clutter.
-
-Start with `worldbuild/liberty.py`, `frontages.py`, `facade_detail.py`, `road_surface.py`, `markings.py`, `city_trees.py` and the corresponding loaders under `native/ann_arbor/`. Trace the actual recipe for the target cell before rebuilding. Label details **measured**, **observed**, **inferred** or **artistic**. Never copy Street View, trace its façades or extract restricted Google geometry or textures. For missing evidence, use a clearly identified procedural fallback and request specific photos by address, viewing angle, overlap and scale reference.
-
-**Vehicles and cabin.** Finish one sedan at the distance a player actually sees it. Check dimensions, track, wheelbase, tire sidewalls, wheel arches, panel gaps, seam bevels, glass thickness, rubber seals, lamp internals, brake hardware and wheel pivots. Distinguish painted metal, clear coat, tire rubber, glass, plastic, brushed metal and upholstery under the same light. Inspect A-pillars, seat height, dashboard curvature, instrument needles and the driver’s forward sightline. Connect the wheel, lamps, wipers and gauges to actual state. Make traffic vehicles distinct in silhouette, finish and use. Prevent obvious simultaneous clones without changing benchmark density.
-
-**People and movement.** Inspect `people.gd`, `pedestrian_motion.gd`, `wardrobe.gd` and the baked rigs. Check body proportions, skinning at elbows and knees, faces, hair, clothing folds and shoe contact. Distinct silhouettes matter more than recoloring one mesh. Improve a nearby walking, waiting and turning sequence. Blend deceleration, weight shift, head checks, arm swing, planting and push-off. Match stride to distance. Use separate heel and toe contact tests on uneven curbs and limit expensive IK to nearby characters. Measure planted-foot drift in centimetres and count visible penetrations over the same clip. Keep contacts, right of way and collision capsules independent of visual animation.
-
-## 3. Graphics — make lighting and motion hold up while driving
-
-Inspect the existing shaders, reflection probes, camera masks, shadow passes and weather system. Measure each change on the active renderer. Give priority to a defect visible during the drive over an effect visible only in a stationary close-up.
-
-| Area | Experiment | How to judge it |
+| Product | Start here | Clock |
 | --- | --- | --- |
-| Exposure and shadows | Balance sun, sky fill, indirect light, contact shadows and exposure using the same reference surfaces. Examine shadow bias, cascade transitions and resolution at the curb. | Drive from direct sun into shade. Retain brick color, tire contact and readable signals without crushed blacks, halos or sudden brightness changes. |
-| Material response | Author textures at real-world scale. Validate color space, tangent normals, roughness, metallic masks, mipmaps, anisotropy and compression. Break obvious tiling with localized wear. | Inspect oblique road views and moving highlights. Reject sparkling paint, plastic brick, stretched UVs and repeating stains. |
-| Glass and reflections | Check screen reflections against the existing local probes and their fallback at screen edges. Verify static versus moving contributors, weather refresh and the cost of separate mirror views. | Follow a bright storefront and a passing vehicle through a turn. No black flash, stale sky-only view or unrelated reflection on a shaded surface. |
-| Rain and night | Vary roughness with drainage, patches, wheel tracks and shallow pooled water. Connect spray to speed and contact. Align windshield clearing with blade position. Balance lamps, bloom and adaptation. | Stop, accelerate and turn at wet dusk and night. Lane markings remain readable. Rain stays outside the cabin. Avoid uniformly mirrored asphalt. |
-| Temporal stability | Compare the current anti-aliasing and scaling path with supported alternatives at matched internal resolution. Check velocity history on spawn, camera cut, teleport and LOD transition. | Inspect poles, foliage, window grids, spokes and tail lamps in a slow pan and at speed. Count ghost trails, shimmer, z-fighting, popping and dropped geometry. |
+| Gaming · `/gaming-simulation` | `products/gaming-simulation/native/free_roam/` → `game.gd`, `vehicle.gd`, `interior.gd`, `quality.gd`, `web_player.gd` | 60 Hz Jolt. Play here adds readback, JPEG encode and the canvas. |
+| Driving · `/maps/realworld-simulation` | `apps/web/src/features/realworld/` → `explorer.ts`, `simulation-clock.ts`, `route-profile.ts`, `route-traffic.ts`, `vehicle-presentation.ts` | 60 Hz route clock, interpolated poses. Trace the live car and truck trip before touching `ground-vehicle.ts`. |
+| World · `/maps/gaming-simulation` | `apps/web/public/gaming-simulation/js/` → `main.js`, `vehicles.js`, `carphysics.js`, `chunks.js`, `rendering.js` | 120 Hz car step. Road samples live in `vehicles.js`. |
 
-For the sky-only cockpit symptom, log world readiness, streamed-cell keys, body and eye transforms, near/far planes, cull layers, active camera, mirror viewport state and frame capture order. Test cold launch, camera switch, pause/resume, reset and chunk crossing. Prove the street is present when controls become available. Do not hide a failed load behind a longer fade.
+Also read `docs/architecture/REALWORLD_SIMULATION.md`, `docs/performance/driving-rendering.md`, and under `products/gaming-simulation/docs/` the files `liberty.md`, `free-roam.md` and `munger-benchmark.md`. For the Liberty block, trace `worldbuild/liberty.py`, `frontages.py`, `facade_detail.py`, `road_surface.py`, `markings.py`, `city_trees.py` and the loaders in `native/ann_arbor/` before rebuilding a façade.
 
-## 4. Physics — improve how the car drives and how it looks in motion
+Save a before capture and a timing trace before the first edit. Record revision, camera, field of view, weather, sun, traffic, vehicle, route, seed, quality, internal resolution and output size. Fix missing scenery, broken controls, contact failures and long stalls before adding detail.
 
-Keep the existing vehicle and driving feel available as the control. **Put changes to handling, forces, grip or controller behavior in a separate opt-in test profile.** Evaluate the candidate against the baseline on the same inputs. Leave the shipped tuning and saved preferences unchanged until I approve the handling. Preserve collision, routing, scoring and traffic rules. Keep physics independent of render FPS and never advance a production simulation once per rendered frame.
+## Visual and graphics bar
 
-### Distinguish the source of the problem
+On two adjacent frontages, Fritz and Binder only if the current view supports them, match roofline, party walls, entries, ground-floor height, window bays and corners before signs and ornament. Label every detail **measured**, **observed**, **inferred** or **artistic**. Do not turn a guessed story count into a height. Do not copy Street View or extract restricted Google geometry or textures.
 
-- **Gaming.** Trace `vehicle.gd` through `game.gd`’s physics step, pose interpolation and camera update. Inspect the four suspension rays, spring and damper loads, combined tire force limit, steering rate, front drive, six ratios and brake-to-reverse transition. The current `slip` signal is lateral speed in m/s. A dimensionless slip ratio needs separate wheel angular speed and longitudinal contact speed. Do not report one as the other.
-- **Driving.** Inspect the active route advance, speed profile, traffic yield, ground sampling, hitch and camera. Measure curvature, lateral acceleration, acceleration jerk, wheel clearance and articulation through a tight turn or streamed-window rebase. Trace actual callers before editing `ground-vehicle.ts`. A passing unit test for an unused helper cannot demonstrate improved route playback. Preserve truck-specific routing and trailer clearance.
-- **World.** Inspect wheel loads, steering geometry, braking control and combined grip in `carphysics.js`. Trace road sampling in `vehicles.js`. Measure how far the wheels travel between a pavement-to-grass boundary and a grip update. If cached grip is visibly late, compare boundary invalidation against more frequent sampling and measure the CPU cost. Preserve the 120 Hz car step and the separate movement modes.
+Finish the sedan at the size the player sees: tire sidewalls, arches, glass thickness, lamp interiors and wheel pivots. Painted metal, tire rubber, glass and upholstery must read differently under the same light. Traffic cars need different silhouettes, not recolors, without changing benchmark density.
 
-### Make two independently testable improvements
+For people, start at `people.gd`, `pedestrian_motion.gd` and `wardrobe.gd`. Improve one nearby walk, wait and turn. Measure planted-foot drift in centimetres. Keep collision capsules independent of the animation.
 
-1. **Correct visual motion.** Verify whether every wheel still uses the same spin angle. For a rolling wheel, integrate signed travel along its steered heading using the velocity at that wheel and its effective radius. Account for yaw, turns, reverse and suspension movement. Use actual angular speed if the solver supplies it during slip. Interpolate unwrapped rotation, steering and spring travel alongside the chassis. Reset history on spawn, vehicle switch, pause/resume and teleport. Confirm the outside wheel travels farther in a turn, parked wheels hold still and the collider never follows the interpolated render mesh.
-2. **Improve a measured driving defect in the test profile.** Select the largest reproducible error, such as abrupt low-speed steering, weak return to center, braking that snaps into reverse, steering under heavy braking, grip on wet paint, suspension oscillation or acceleration jerk. Choose one mechanism and state the expected direction of change. Inspect load transfer, tire force saturation, brake distribution, damping, drivetrain response and low-speed numerical stability as relevant. Use a measured vehicle reference where available. Label subjective tuning as such. Do not add a complex tire model, steering assist or physics library without a repeatable advantage over the existing model.
+Judge lighting while driving, not in a parked close-up. Drive from sun into shade and keep brick color, tire contact and the signal readable. Wet pavement needs drainage, patches and wheel tracks, not a uniform mirror. Rain stays outside the cabin. Wiper clearing follows the blade. Count shimmer, ghosting and popped geometry in a slow pan and at speed.
 
-### Run the applicable maneuvers
+## Physics bar
 
-Replay inputs by physics tick with the same vehicle, starting state and surface. Record units, reference data and acceptance tolerances before tuning. Separate trajectory tests from camera tests. Use these checks where the selected engine supports the maneuver.
+Replay the same inputs by physics tick. Record units and pass limits before tuning. Gaming’s current `slip` value is lateral speed in metres per second. A slip ratio needs wheel angular speed and contact speed. Do not report one as the other. The 1,490 kg sedan, 223 Nm peak, dry grip 1.0 and wet grip 0.74 are simulation parameters, not a measured road test.
 
-| Test | Record and compare |
+| Test | Record |
 | --- | --- |
-| Launch, coast and stop from 30 mph (13.41 m/s) on dry and wet roads | Time to speed, shift points, braking distance to a stated threshold, peak deceleration, jerk and stop stability. In the Liberty fixture, distinguish its 0.60 m/s cutoff from a complete stop. Test brake-to-reverse separately. |
-| Constant steering, slalom and braking in a turn | Turn radius, yaw rate, lateral acceleration, steering lag, wheel paths, peak slip with units and recovery. Check symmetry left versus right and avoid sudden grip jumps. |
-| 5 cm lip, 4% grade, crowned road and cell seam | Suspension travel, loaded contacts, ground gap, body pitch and roll, bounce settling time, camera motion and any curb penetration. |
-| Stop-and-go traffic, crossing and tight turn | Yield timing, stopping gap, turn completion, pedestrian clearance, duplicate spawns, deadlock and truck hitch error when applicable. No shortcuts through occupied lanes. |
-| Same inputs at 30, 60 and 120 render FPS where supported | Compare position, speed, yaw, gear, contacts and route progress at identical physics ticks. Record tolerances and any divergence. Test pause, reset, focus loss and a short render stall. |
+| 0–30 mph (13.41 m/s) and a stop, dry and wet | Time to speed, braking distance, peak deceleration, jerk. In the Liberty fixture, 0.60 m/s is not a full stop. Test brake-to-reverse separately. |
+| Steady steer, slalom, brake in a turn | Radius, yaw rate, lateral acceleration, steering lag, wheel paths. Left and right should match. |
+| 5 cm lip, 4% grade, crown, cell seam | Suspension travel, ground gap, pitch and roll, curb penetration. |
+| The same inputs at 30, 60 and 120 rendered FPS where the product supports it | Position, speed, yaw and route progress at the same physics tick. Also pause, reset and a short stall. |
 
-Use `tests/roam_physics.gd`, `tests/liberty_dynamics.gd`, `tests/vehicle_visuals.gd` and `tests/roam_interpolation.gd` in Gaming. Preserve the existing sub-millimetre seat alignment check. A fixed-rate correctness test does not establish real-time performance. Keep the baseline physics trace unchanged for art-only work. Compare the candidate force model on its own merits, including whether the car is more predictable to control.
+Gaming checks: `tests/roam_physics.gd`, `tests/liberty_dynamics.gd`, `tests/vehicle_visuals.gd`, `tests/roam_interpolation.gd`. Keep the sub-millimetre seat alignment. A fixed-rate test does not prove real-time FPS.
 
-## 5. Performance — maximize sustained FPS without hiding a quality loss
+## Performance bar
 
-Verify the actual Mac, OS, memory, graphics adapter, backend, refresh rate, power mode and thermal conditions. The previous target was an Apple M5 Pro with 24 GB unified memory. Confirm hardware acceleration for every measured path. Label software rendering as diagnostic only. Use [Metal profiling](https://developer.apple.com/documentation/xcode/analyzing-the-performance-of-your-metal-app/) and browser timing tools as available.
+Compare each path with its own baseline. Match route, preset, resolution, camera, traffic, shadows and weather. Run fixed quality first, then the automatic setting. Three warm runs, report the median and the spread. Time the moving sections separately from red-light waits.
 
-### Establish a fair comparison
+Native window, offscreen throughput and Play here are different numbers. Do not add them. For Play here, split input, tick, draw, readback, encode, packet age, decode and canvas completion. The current path is 1280 × 720.
 
-- Compare each path against its own baseline. Keep route, graphics, internal and output resolution, camera, traffic, shadows, weather and time of day matched. Run fixed quality first, then the normal automatic setting. Record the full scale range and time spent at each scale. Preserve the FPS counter and existing presets. **Tell me before making a change that visibly lowers quality.**
-- Separate cold launch, first playable frame, first drive, repeat drive and a ten-minute stress run. Record what was actually cold. Aim for three matched warm runs per final candidate and report the median and spread. Capture footage separately from timings. Account for different red-light waits by reporting moving sections and the full trip.
-- Measure the visible native window, offscreen engine throughput, Play here canvas submissions and each browser renderer separately. Never add overlapping counters. Mark hidden, minimized, manually drawn or fixed-time runs accurately. A canvas submission, engine update or GPU completion alone cannot prove display presentation.
-- In Play here, trace input arrival, game tick, draw, readback, JPEG encoding, packet age, decoding and canvas completion. Check the current 1280 × 720 path, queue depth, stale frames, backpressure, focus loss and reconnection. Measure input-to-visible-response latency with synchronized clocks if possible. Otherwise label the stages you can measure. Preserve session isolation and the localhost restriction.
+Average FPS is frames divided by measured seconds. The 1% low is 1,000 divided by the mean duration, in milliseconds, of the slowest 1% of intervals, with the count rounded up. The strict 60 FPS limit is 1,000/60 ms. If any interval misses it, report the miss and where it happened. Do not claim a guaranteed floor from an average or a short test.
 
-### Optimize the measured bottleneck first
+Optimize the counter that moved. CPU growing with object count means instancing and culling, not a new engine. GPU growing with rain means isolating shadows, mirrors and reflections one pass at a time. A stall on a cell boundary means keep the old ground until the next cell is attached. High average FPS with uneven controls means catch-up, GC, camera interpolation or a delivery queue.
 
-| Evidence | Candidate change to test | Regression to watch |
-| --- | --- | --- |
-| CPU time grows with visible objects | Instance repeated props, merge static material-compatible geometry within small cells, cache allocations and cull by view and distance. | Overlarge batches defeat culling. Distinct façades must retain their identity. |
-| GPU time grows with resolution or rain | Isolate shadows, transparency, mirrors, screen reflections, ambient occlusion and post effects one pass at a time. Test tighter bounds, cached static work and better scheduling. | Missing contact shadows, lagging mirrors, halos and reduced detail |
-| Slow frames coincide with a cell or first material | Trace requests through SSD read, decompression, decode, scene attachment, upload and first shader use. Predict motion through turns, prewarm common pipelines, cap per-frame attachments and retain old ground until the next cell is ready. | Blank world, late collision, duplicate actors, uncontrolled queue growth |
-| Texture or geometry memory climbs | Test renderer-supported compressed textures, mipmaps, mesh simplification, shared resources, bounded caches and eviction after a return trip. | Lost markings, blurry signs, new pop-in, reload churn or memory that never settles |
-| Average FPS is high but controls or motion feel uneven | Correlate slow frames with simulation catch-up, garbage collection, polling, camera interpolation, frame copies, delivery queues and compositor timing. | Added input lag, skipped simulation ticks or stale frames |
+## Verify, report, stop
 
-For Gaming inspect `native/world/stream.gd`, `native/free_roam/quality.gd` and `web_player.gd`. For Driving inspect `world.worker.ts`, `mesh-upload.ts` and `streaming.ts`. For World inspect `chunks.js`, `rendering.js` and the actor update loops. Move expensive preparation off the main thread only where the engine permits. Keep GPU and scene mutations on the correct thread.
+Mute tests with the Dummy audio driver. Do not launch an external browser unless the message asks for it. A visible native window is appropriate for a foreground trace. Gaming acceptance stays offline except loopback. From `products/gaming-simulation`, follow `docs/munger-benchmark.md` for `python3 tests/munger_report.py` and the documented `--require-60` check. A stalled or reset drive fails. For a browser target, run `npm run test:e2e -- tests/driving tests/world` from the repository root.
 
-**Report the frame distribution.** Include elapsed time, frame count, average FPS, 1% low, slowest full second, p50/p95/p99 and worst interval, counts above 16.67 and 33.33 ms, longest sequence of missed frames, CPU and GPU time, draw calls, visible and shadow triangles, resident cells, peak RSS, texture memory and any swap activity. Include sampling coverage and unavailable counters. Do not sum overlapping unified-memory figures.
+Lead the report with what changed in the drive, how to try it and how to restore the previous build. Then:
 
-Calculate average FPS as frames divided by measured seconds. Calculate 1% low as 1,000 divided by the mean duration in milliseconds of the slowest 1% of intervals, rounding the sample count up. For the strict 60 FPS check use the unrounded 1,000/60 ms limit. If any interval exceeds it, report the miss and its location. Describe the fastest stable tested configuration and the remaining bottleneck. Avoid claiming a guaranteed floor from an average, percentile or short test.
+1. Matched before and after frames at approach, crossing, cockpit and storefront, plus muted clips of a turn, wet dusk, a step onto the curb and a cell crossing.
+2. Baseline and candidate physics numbers, with handling called out separately from animation and camera.
+3. One timing table per delivery path: before, after, delta and spread. Name the three worst stalls.
+4. Files changed, tests passed and failed, experiments rejected, and what can move to the other two engines.
+5. Keep, revise or reject. Stop before expanding past the block or enabling the handling profile by default.
 
-## 6. Verify the actual player and protect the working copy
+## Research appendix
 
-- Keep tests silent with the Dummy audio driver, muted game bus and muted headless playback. Leave system volume alone. Use headless checks or the in-app browser. Do not launch or control an external browser unless I explicitly request it. A visible native game window is appropriate for foreground measurements.
-- Stage native work in a fresh private profile under `SHERPAI_GAME_DATA`. Preserve my current install, marker, ZIP, city, settings and saved data. Keep raw sources, personal photos, weights, Blender projects, generated packs, videos and captures outside Git. Check free space and estimate downloads and peak memory first. Ask before installing software, downloading weights, spending money or uploading private data. Run approved model probes separately.
-- Bake geographic chunks, meshes, textures, animation, audio and navigation on the local SSD. No real-time AI generation, external sign-in dependency during play, remote textures, cloud rendering or live tile requests in Gaming. Deny external connections for its acceptance tests while preserving loopback. Confirm geometry, materials, chunk streaming, physics, controls, pedestrians, traffic, animation and audio events. Do not claim audible quality from muted tests.
-- For Gaming follow the current product instructions for `tests/offline.py` in track, `--city` and `--roam` modes. Run applicable geometry, pack, street station, tree, paint, spawn and navigation checks. Preserve the original five viewpoints. Confirm both the standalone and signed-in local journeys use the staged build. Verify pause, reload, clean process exit and session lock release.
-- From `products/gaming-simulation`, use `python3 tests/munger_report.py --run drive`, `--run window` and `--run views` according to `docs/munger-benchmark.md`. Use the documented `--require-60` check for complete traces and `tests/site_native.py --web-fps` and `--web-munger` with the local host and offline policy. Keep failed or incomplete runs in the report. A stalled or reset drive cannot pass.
-- For a browser target run the appropriate tests from `npm run test:e2e -- tests/driving tests/world` at the repository root and follow `docs/performance/driving-rendering.md`. Use `scripts/benchmark-driving.mjs` with `offline-route` for elapsed-time playback and `offline-replay` for matching poses. Supplement the stationary `world` benchmark with an actual moving car pass. Check walk, drone, day cycle, saved scenes and online routing only where supported. Isolate live provider tests from offline results.
+Use this only in **RESEARCH**, or in IMPROVE when a measured defect needs one tool. Do not spend an IMPROVE run surveying installers.
 
-## 7. Show me what changed, then stop
+Read `products/gaming-simulation/docs/tool-matrix.md` and `model-evaluation.md` first. Mark each tool **used in gameplay**, **used while authoring**, **tested only**, **investigated only** or **new**. Prior notes already cover Blender MCP, Godot and QGIS bridges, Material Maker, Poly Haven, ambientCG, meshoptimizer, Recast, Tripo, glTF Transform, Depth Anything 3, Florence, MapAnything, Hunyuan3D Mini Shape and a UniRig review. Check what is installed before recommending another download.
 
-Lead with what I can see and feel, how to try the candidate and how to return to the original. Include the following evidence.
+Search current official docs, model cards, licenses and one playable open-source driving or city project. For any new candidate, give the date checked, license split between code, weights and assets, the one component worth copying, Apple Silicon support, memory, the limitation, and a test that could reject it. Likely starting points, to replace when they are stale: [Ann Arbor GIS](https://www.a2gov.org/services/gis-maps-and-resources/), USGS 3DEP, [Apple Object Capture](https://developer.apple.com/documentation/realitykit/creating-3d-objects-from-photographs/), [COLMAP](https://colmap.github.io/faq.html), [CARLA](https://github.com/carla-simulator/carla), [Project Chrono](https://projectchrono.org/vehicle/), [Eclipse SUMO](https://github.com/eclipse-sumo/sumo), [Godot reflection probes](https://docs.godotengine.org/en/4.8/classes/class_reflectionprobe.html) and [Metal frame capture](https://developer.apple.com/documentation/xcode/analyzing-the-performance-of-your-metal-app/). Google Photorealistic 3D Tiles are a policy and cost question, not an asset source. Do not copy Street View.
 
-1. **Visual comparison.** Private, matched before/after screenshots at approach, crossing, cockpit and storefront height, plus short muted clips of a turn, wet dusk, a pedestrian stepping onto the curb and a cell transition. Use actual gameplay. Give camera IDs, timestamps and a sentence on what improved or still looks wrong.
-2. **Physics comparison.** Baseline versus candidate values for the tested maneuvers, with units and evidence for tuning targets. Identify any changes to handling separately from animation or camera fixes.
-3. **Performance comparison.** One table per delivery path with before, after, delta and run spread. Include the three worst stalls with locations, likely causes and confidence. State whether each path met the strict frame budget.
-4. **Change record.** List exact files and asset recipes changed, tests passed or failed, rejected experiments, remaining guesses, missing photos and any untested conditions. Explain which GLBs, textures, motion clips or methods can be transferred to the other two engines.
-5. **Decision.** Recommend keeping, revising or rejecting each change. If a dependency is missing, continue independent work and identify the precise limitation. Stop for my review of the block and the optional handling profile before expanding scope.
-
-## Appendix · Find better tools when they solve a specific problem
-
-In IMPROVE mode, use this list selectively. Decide what asset or measured defect the tool will address first. In RESEARCH mode, follow the full comparison below and finish with the three highest-value changes, one low-cost experiment using installed tools, one idea to defer, and a one-block implementation plan. Include the expected visual impact, relevant code, compatibility, effort, storage, acceptance test and rollback for each recommendation.
-
-Review `products/gaming-simulation/docs/tool-matrix.md` and `model-evaluation.md` before proposing new installations. For every tool, distinguish **used in gameplay**, **used during asset preparation**, **tested only**, **investigated only** and **new candidate**. Check installed tools and cached weights before recommending another install. Prior work includes Blender MCP, Godot and QGIS bridges, Material Maker, Poly Haven, ambientCG, meshoptimizer, Recast, Tripo, glTF Transform, Depth Anything 3, Florence, MapAnything, Hunyuan3D Mini Shape and a UniRig feasibility review. Verify each status.
-
-Search online now. Use official documentation, upstream GitHub repositories, model cards, licenses, real production breakdowns and reproducible benchmarks. Find at least three relevant projects beyond the starting list, including a directly comparable playable open-source driving or city project. Include highly starred projects and smaller ones with closer technical matches.
-
-For the strongest 8–12 candidates, give a linked comparison with the date checked, approximate GitHub stars where applicable, recent maintenance, license for code versus weights and assets, exact component worth studying, evidence on Apple Silicon, likely cost, biggest limitation and a small test that could rule it out. Link to specific source files, examples or papers when possible. Rank by likely visible benefit, feasibility and frame cost. Stars are a discovery signal.
-
-Investigate these starting points and replace outdated suggestions when evidence supports it.
-
-- **Codex and MCP.** Check [Codex MCP](https://developers.openai.com/codex/mcp), [Blender MCP](https://github.com/ahujasid/mcp-for-blender), [Godot MCP](https://github.com/Coding-Solo/godot-mcp), QGIS and [Playwright MCP](https://github.com/microsoft/playwright-mcp). Describe the precise action each enables, the permissions it needs and how to verify its output. Prefer reproducible scripts for batch baking and timed runs. Explain where another MCP would duplicate an existing capability.
-- **Buildings and streets.** Compare [Ann Arbor GIS](https://www.a2gov.org/services/gis-maps-and-resources/), OpenStreetMap, USGS 3DEP, local LiDAR, licensed aerial imagery and photographs I own. Evaluate [Apple Object Capture](https://developer.apple.com/documentation/realitykit/creating-3d-objects-from-photographs/), [COLMAP](https://colmap.github.io/faq.html), measured procedural façades and newer reconstruction models. Check scale, coordinate systems, vertical datums, source dates, occlusions and rights. Compare Google Photorealistic 3D Tiles for coverage, cost, engine support and [permitted uses](https://developers.google.com/maps/documentation/tile/policies). Do not copy Street View or extract restricted imagery into game assets.
-- **People and animation.** Compare [FreeMoCap](https://github.com/freemocap/freemocap), [MPFB](https://github.com/makehumancommunity/mpfb2), [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), Blender retargeting and [Godot two-bone IK](https://docs.godotengine.org/en/stable/classes/class_twoboneik3d.html). Find options for better faces, proportions, clothing, foot placement and natural transitions. Check rig compatibility, cleanup time and rights for each character and motion clip.
-- **Vehicles and street behavior.** Study [CARLA](https://github.com/carla-simulator/carla), [Project Chrono](https://projectchrono.org/vehicle/), [Eclipse SUMO](https://github.com/eclipse-sumo/sumo) and [ASAM OpenDRIVE](https://www.asam.net/standards/detail/opendrive/). Identify useful vehicle art, wheel animation, intersection, signal and pedestrian test techniques. Use these for offline comparisons. Validate changes to handling separately and preserve the original driving profile.
-- **Rendering.** Study [Unreal City Sample](https://dev.epicgames.com/documentation/unreal-engine/city-sample-project-unreal-engine-demonstration), current driving-game production talks, and shipped Godot and Three.js projects. Translate useful methods into each existing renderer. Compare mesh detail, baked lighting, reflections, vegetation, shader warm-up and streaming. Assess [SuperSplat](https://github.com/playcanvas/supersplat) and [Spark](https://github.com/sparkjsdev/spark) for isolated visual experiments, including collision, moving viewpoints, weather and memory limits.
-- **New models.** Recheck [Apple SHARP](https://github.com/apple/ml-sharp), [SAM 3D Objects](https://github.com/facebookresearch/sam-3d-objects), [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) and newer Mac-compatible alternatives. Separate inference, mesh extraction, texturing, rigging, rendering and export requirements. Identify CUDA-only steps, CPU/MPS/Core ML support, disk needs, peak unified memory, runtime and a lighter fallback. Label estimates and unknowns. Do not infer full pipeline support from a successful model load.
-
-Keep model inference, retopology, UV work, rigging, texture baking and mesh optimization in the authoring stage. Validate exported assets for scale, axes, wheel pivots, skeletons, material channels, collision alignment and LOD transitions in the actual target renderer. Document attribution, calibration limits and license obligations. A tool earns a place when its output improves the same playable scene under the same budget.
+Keep inference, retopology, UVs, rigs and texture baking in authoring. A tool earns a place only when its export improves this same block inside the same frame budget.

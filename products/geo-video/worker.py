@@ -35,6 +35,7 @@ def run(root, request, notify=send):
     from temporal import Review
     from tracking import ImageMotion, Tracker
     from vision.road_provider import RoadVision
+    from vision.sam3 import Sam3Dashcam
     from vision.yolo import YOLO11n
 
     cv2.setNumThreads(1)
@@ -50,6 +51,8 @@ def run(root, request, notify=send):
         model = RoadVision(threshold)
     elif opts.provider == "yolo":
         model = YOLO11n(threshold)
+    elif opts.provider == "sam3":
+        model = Sam3Dashcam(threshold)
     elif opts.objects or opts.vehicles or opts.faces:
         model = (DetailNanoDet if opts.mode == "detail" else NanoDet)(threshold)
     privacy = (
