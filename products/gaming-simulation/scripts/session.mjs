@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   createReadStream,
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -13,9 +14,17 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { openPlayer } from "./web-player.mjs";
 
 export const vehicles = ["sedan", "suv", "pickup"];
-export const qualities = ["auto", "low", "medium", "high", "ultra"];
+export const qualities = [
+  "auto",
+  "low",
+  "medium",
+  "high",
+  "ultra",
+  "cinematic",
+];
 export const roamFiles = [
   "sedan-detail-far.scn",
   "suv-far.scn",
@@ -37,19 +46,25 @@ export const roamFiles = [
 ];
 const starting = ["engine", "vehicle", "world"];
 const stages = [...starting, "playable", "paused", "exiting", "failed"];
-const prefsPath = join(
+const prefsDir = join(
   homedir(),
-  "Library/Application Support/Godot/app_userdata/SherpAI Gaming Simulation/free-roam.cfg",
+  "Library/Application Support/Godot/app_userdata/SherpAI Gaming Simulation",
 );
 
-function savedSettings() {
+function savedSettings(root) {
+  const prefsPath = join(
+    prefsDir,
+    root.endsWith("/profiles/liberty") || existsSync(join(root, ".liberty"))
+      ? "liberty.cfg"
+      : "free-roam.cfg",
+  );
   try {
     const settings =
       readFileSync(prefsPath, "utf8")
         .split(/^\[game\]\s*$/m)[1]
         ?.split(/^\[/m)[0] ?? "";
     const vehicle = Number(settings.match(/^vehicle=([012])$/m)?.[1]);
-    const graphics = Number(settings.match(/^graphics=(-1|[0-3])$/m)?.[1]);
+    const graphics = Number(settings.match(/^graphics=(-1|[0-4])$/m)?.[1]);
     return {
       vehicle: vehicles[vehicle] ?? "sedan",
       graphics: qualities[graphics + 1] ?? "auto",
@@ -182,9 +197,17 @@ export function gameState(root) {
   return {
     running,
     error: failure ?? null,
-    ...savedSettings(),
+    ...savedSettings(root),
+    ...(active?.embedded && {
+      embedded: true,
+      muted: active.player?.muted ?? false,
+    }),
     ...active?.telemetry,
   };
+}
+
+export function sessionPlayer(token) {
+  if (active?.player?.authorize(token)) return active.player;
 }
 
 export function cancelLaunch() {
@@ -208,6 +231,7 @@ export async function startGame({
   mode,
   vehicle,
   graphics,
+  player,
 }) {
   try {
     if (active || owner(root)) return 200;
@@ -228,6 +252,7 @@ export async function startGame({
   attempts.push(now);
   const session = {
     mode,
+    embedded: !!player,
     telemetry:
       mode === "roam"
         ? {
@@ -242,6 +267,7 @@ export async function startGame({
   function finish(message) {
     if (active !== session) return;
     clearTimeout(session.timeout);
+    session.player?.close();
     if (message && !session.cancelled) failure = message;
     active = undefined;
     relinquish.release();
@@ -267,9 +293,24 @@ export async function startGame({
   }
   if (mode === "city") args.push("res://ann_arbor/world.tscn");
   try {
+    if (player) {
+      session.player = await openPlayer(player, () => {
+        if (active === session) stopGame();
+      });
+      if (session.cancelled) {
+        finish();
+        return 200;
+      }
+      args.unshift("--disable-render-loop");
+    }
     const child = spawn(engine, args, {
       stdio: ["ignore", "pipe", "ignore"],
-      env: { HOME: homedir(), PATH: "/usr/bin:/bin", SHERPAI_GAME_DATA: root },
+      env: {
+        HOME: homedir(),
+        PATH: "/usr/bin:/bin",
+        SHERPAI_GAME_DATA: root,
+        ...session.player?.env,
+      },
     });
     session.child = child;
     if (mode === "roam")

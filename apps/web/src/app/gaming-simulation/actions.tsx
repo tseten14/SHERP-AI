@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useLauncher, worlds, type Preferences, type World } from "./launcher";
+import { Player } from "./player";
 import s from "./showcase.module.css";
 
 const packageUrl = "/api/gaming-simulation/download";
@@ -10,6 +11,7 @@ export function Icon({
 }: {
   name:
     | "play"
+    | "window"
     | "download"
     | "expand"
     | "close"
@@ -20,6 +22,7 @@ export function Icon({
 }) {
   const paths = {
     play: "M8 4.5v15l12-7.5z",
+    window: "M3 4h18v16H3z M3 9h18 M6 6.5h.5m2 0H9",
     download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
     expand: "M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7",
     close: "m6 6 12 12M18 6 6 18",
@@ -236,6 +239,7 @@ export function GameActions({
                 <option value="medium">Medium</option>
                 <option value="high">High</option>
                 <option value="ultra">Ultra</option>
+                <option value="cinematic">Cinematic</option>
               </select>
               <Icon name="down" />
             </label>
@@ -243,12 +247,23 @@ export function GameActions({
         )}
       </div>
       <div className={s.buttons}>
+        {game.mode === "roam" && local && (
+          <button
+            className={s.launch}
+            disabled={!game.canLaunch || !game.supportsPlayer}
+            onClick={game.play}
+          >
+            <Icon name="play" />
+            {game.opening ? "Opening…" : "Play here"}
+          </button>
+        )}
         <button
-          className={s.launch}
+          className={game.mode === "roam" && local ? s.download : s.launch}
+          title="Open in a separate Mac window"
           disabled={!game.canLaunch}
           onClick={game.launch}
         >
-          <Icon name="play" />
+          <Icon name="window" />
           {game.starting
             ? "Launching…"
             : game.running
@@ -264,6 +279,17 @@ export function GameActions({
         </button>
         <Controls mode={game.mode} />
       </div>
+      {game.player && (
+        <Player
+          path={game.player.path}
+          token={game.player.token}
+          initiallyMuted={game.player.muted}
+          closePlayer={game.closePlayer}
+          paused={game.player.stage === "paused"}
+          loading={game.starting ? game.message : "Preparing your drive…"}
+          refresh={game.refresh}
+        />
+      )}
       <div className={s.status}>
         <span role="status">{game.message}</span>
         {game.canCancel && <button onClick={game.cancel}>Cancel launch</button>}
@@ -305,14 +331,27 @@ export function GameActions({
           </button>
           <p className={s.eyebrow}>macOS · Apple Silicon</p>
           <h2 id="download-heading">Download Game</h2>
+          {game.mode === "roam" && game.installed && game.supportsPlayer && (
+            <p>
+              Ann Arbor is already installed on this Mac. Choose{" "}
+              <b>Play here</b> to drive in SherpAI without another download.
+            </p>
+          )}
           {bytes === null ? (
             <p role="status">Checking for the local Mac package…</p>
           ) : bytes ? (
             <>
+              {(!game.installed || game.mode !== "roam") && (
+                <p>
+                  Unzip the download and double-click{" "}
+                  <b>Install in SherpAI.command</b> once. Restart local SherpAI
+                  and select <b>Play here</b> in Free Roam.
+                </p>
+              )}
               <p>
-                Unzip the folder on this Mac, then double-click{" "}
-                <b>Play Ann Arbor.command</b> inside it. Keep the folder
-                together to play offline.
+                For a standalone copy, unzip the folder on this Mac, then
+                double-click <b>Play Ann Arbor.command</b> inside it. Keep the
+                folder together to play offline.
               </p>
               <strong>
                 <a href={packageUrl} download="Ann Arbor.zip">

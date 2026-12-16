@@ -3,9 +3,11 @@ import {
   gameState,
   qualities,
   roamFiles,
+  sessionPlayer,
   startGame,
   vehicles,
 } from "./session.mjs";
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +18,8 @@ const project = fileURLToPath(new URL("../native/", import.meta.url));
 // profile ready on this Mac. Explicit overrides continue to isolate QA runs.
 export function installedRoot(base, override) {
   if (override) return override;
+  const downloaded = join(base, "profiles/downloaded");
+  if (existsSync(join(downloaded, ".installed"))) return downloaded;
   const city = join(base, "profiles/full-city");
   return existsSync(join(city, ".installed")) ? city : base;
 }
@@ -148,7 +152,7 @@ export async function gamingRequest(req, res) {
       ? cityAvailable
       : trackAvailable;
   const json = req.headers.accept?.includes("application/json");
-  const reply = (status, message) => {
+  const reply = (status, message, playerToken) => {
     if (json) {
       res.writeHead(status, {
         "Content-Type": "application/json",
@@ -156,7 +160,14 @@ export async function gamingRequest(req, res) {
       });
       const state = gameState(root);
       if (status >= 400) state.error = message;
-      return res.end(JSON.stringify({ available: available(), ...state }));
+      return res.end(
+        JSON.stringify({
+          available: available(),
+          ...(roam && { supportsPlayer: true }),
+          ...state,
+          playerToken,
+        }),
+      );
     }
     res.writeHead(status, {
       "Content-Type": "text/html; charset=utf-8",
@@ -205,7 +216,34 @@ export async function gamingRequest(req, res) {
   const vehicle = req.headers["x-game-vehicle"];
   const graphics = req.headers["x-game-graphics"];
   const action = req.headers["x-game-action"];
-  if (action !== undefined) {
+  const theme = req.headers["x-game-theme"];
+  const input = req.headers["x-game-input"];
+  const token = req.headers["x-game-token"];
+  if (action === "frames" || action === "input") {
+    if (
+      !roam ||
+      vehicle !== undefined ||
+      graphics !== undefined ||
+      theme !== undefined ||
+      (action === "frames" && input !== undefined)
+    )
+      return reply(400, "Unknown player command.");
+    const player = sessionPlayer(token);
+    if (!player)
+      return reply(403, "This player session is no longer available.");
+    if (action === "frames") return player.frames(res);
+    res.writeHead(player.input(input), { "Cache-Control": "no-store" });
+    return res.end();
+  }
+  if (
+    token !== undefined ||
+    input !== undefined ||
+    (theme !== undefined &&
+      (action !== "play" || !["light", "dark"].includes(theme))) ||
+    (action === "play" && (!roam || !json))
+  )
+    return reply(400, "Unknown player command.");
+  if (action !== undefined && action !== "play") {
     if (
       action !== "cancel" ||
       !roam ||
@@ -223,6 +261,12 @@ export async function gamingRequest(req, res) {
     return reply(400, "Choose a listed vehicle or graphics preset.");
   if (!available())
     return reply(503, "The selected world or local engine is missing.");
+  // Only a successful new launch gets a tab credential. Status polling and
+  // duplicate launch requests must never disclose it.
+  const player =
+    action === "play"
+      ? { token: randomBytes(32).toString("hex"), theme: theme ?? "dark" }
+      : undefined;
   const status = await startGame({
     engine,
     project,
@@ -230,6 +274,7 @@ export async function gamingRequest(req, res) {
     mode: roam ? "roam" : city ? "city" : "track",
     vehicle,
     graphics,
+    player,
   });
   if (status === 429)
     return reply(status, "Too many launches. Wait a minute before retrying.");
@@ -240,5 +285,6 @@ export async function gamingRequest(req, res) {
     status === 202
       ? "The local game window is opening. Press Esc for controls."
       : "The game window is already open.",
+    status === 202 ? player?.token : undefined,
   );
 }

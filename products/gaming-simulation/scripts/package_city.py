@@ -17,6 +17,27 @@ PRODUCT = Path(__file__).resolve().parents[1]
 SCENE = "free_roam/game.tscn"
 APP = Path("tools/Godot.app")
 EXECUTABLE = APP / "Contents/MacOS/Godot"
+INSTALL = """#!/bin/zsh -f
+set -eu
+umask 077
+cd "${0:A:h}"
+profiles="$HOME/Library/Application Support/SherpAI/Gaming Simulation/profiles"
+target="$profiles/downloaded"
+if [[ -e "$target" || -L "$target" ]]; then
+    echo "A downloaded game is already installed. No files changed."
+    exit 0
+fi
+echo "Checking the private Ann Arbor package…"
+/usr/bin/shasum -a 256 --check --quiet SHA256SUMS
+/usr/bin/codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "6K46PWY5DM"' tools/Godot.app
+/bin/mkdir -p "$profiles"
+stage=$(/usr/bin/mktemp -d "$profiles/.install-XXXXXXXX")
+/usr/bin/ditto data "$stage"
+/usr/bin/ditto tools "$stage/tools"
+echo "Ann Arbor" > "$stage/.installed"
+/bin/mv -n "$stage" "$target"
+echo "Installed. Restart local SherpAI, open Gaming Simulation and select Play here."
+"""
 PLAY = """#!/bin/zsh -f
 set -eu
 cd "${0:A:h}"
@@ -38,7 +59,10 @@ func _initialize():
 """
 GUIDE = """Ann Arbor · Gaming Simulation
 Private local installation for Apple Silicon macOS. Keep this entire folder together.
-If using the archive, expand it first. Double-click Play Ann Arbor.command in Finder.
+If using the archive, expand it first. Double-click Install in SherpAI.command once
+to copy the game to this Mac's private game folder. Restart local SherpAI and
+choose Gaming Simulation, then Play here. A prepared Mac can skip installation.
+To drive without SherpAI, double-click Play Ann Arbor.command in Finder.
 The game opens in Godot on Metal with automatic graphics. Press Esc for the pause menu.
 In the Liberty candidate, choose Main & Liberty · Clear or Wet dusk to restart the block.
 Drive north through the light with W A S D. C cycles the camera and F cycles weather.
@@ -197,7 +221,7 @@ def city_files(city, dest):
     copy_file(city, "native/" + pack, dest, pack[5:-4])
     for name, sha in roam["sha256"].items():
         copy_file(city, f"{directory}/{name}", dest, sha)
-    for name in ("views.json", "network.json", "furniture.json", "landmarks.json"):
+    for name in ("views.json", "route.json", "network.json", "furniture.json", "landmarks.json"):
         copy_file(city, name, dest)
     city_credits(city, dest)
     return len(world["chunks"])
@@ -252,6 +276,8 @@ def engine(data, root):
             root / "offline.sb",
             root / EXECUTABLE,
             "--headless",
+            "--audio-driver",
+            "Dummy",
             "--log-file",
             root / "notice.log",
             "--path",
@@ -288,6 +314,14 @@ def package(data, output, archive=False):
         cells = city_files(
             (data / "ann-arbor").resolve(strict=True), root / "data/ann-arbor"
         )
+        if (data / "ann-arbor/native/staging/liberty.scn").is_file():
+            (root / "data/.liberty").touch()
+        fixture = (data / "fixture-v1").resolve()
+        if (fixture / "catalog.json").is_file():
+            for name in ("engine.wav", "catalog.json", *(
+                f"chunks/17N_500000_{4600000 + 32 * i}.scn" for i in range(12)
+            )):
+                copy_file(fixture, name, root / "data/fixture-v1")
         project(root / "native")
         shutil.copyfile(PRODUCT / "tests/offline.sb", root / "offline.sb")
         engine(data, root)
@@ -295,6 +329,9 @@ def package(data, output, archive=False):
         launcher = root / "Play Ann Arbor.command"
         launcher.write_text(PLAY)
         launcher.chmod(0o755)
+        installer = root / "Install in SherpAI.command"
+        installer.write_text(INSTALL)
+        installer.chmod(0o755)
         hashes = []
         total = 0
         for path in sorted(root.rglob("*")):

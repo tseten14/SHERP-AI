@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import { join } from "node:path";
@@ -68,9 +70,33 @@ const scenario = fs.readFileSync(file("scenario"), "utf8");
 fs.writeFileSync(file("arguments"), JSON.stringify(process.argv.slice(2)));
 const event = data => console.log("SHERPAI_GAME " + JSON.stringify(data));
 if (scenario === "crash") process.exit(2);
+if (scenario === "embedded") {
+  const secret = process.env.SHERPAI_GAME_SECRET;
+  const net = require("node:net");
+  const connect = () => net.connect(Number(process.env.SHERPAI_GAME_PORT), "127.0.0.1");
+  const impostor = connect();
+  impostor.end("x".repeat(64));
+  impostor.once("close", () => {
+    const client = connect();
+    client.write(secret.slice(0, 2));
+    client.write(secret.slice(2));
+    const lines = require("node:readline").createInterface({ input: client });
+    lines.on("line", line => {
+      const [[kind]] = JSON.parse(line);
+      if (kind === "exit") process.exit(0);
+      if (kind === "blur") fs.writeFileSync(file("blur"), "yes");
+      if (kind === "key") {
+        fs.writeFileSync(file("input"), line);
+        client.write(Buffer.from([0,0]));
+        client.write(Buffer.from([0, 5, 255,216,7,255,217]));
+      }
+    });
+    event({stage:"playable", graphics:"cinematic", theme:process.env.SHERPAI_GAME_THEME, secret});
+  });
+}
 if (scenario === "play") {
   event({stage:"playable", elapsedMs:83, vehicle:"pickup", graphics:"ultra", unwanted:"ignored"});
-} else {
+} else if (scenario !== "embedded") {
   event({stage:"world", elapsedMs:-1, vehicle:"invalid", graphics:"invalid"});
 }
 console.log("SHERPAI_GAME malformed");
@@ -171,6 +197,11 @@ test("native launcher protects its request, asset and process boundaries", async
         assert.equal((await request(headers)).status, 413);
       for (const headers of [
         { "x-game-action": "exit" },
+        { "x-game-action": "play", "x-game-theme": "secret" },
+        { "x-game-action": "play", "x-game-token": "x" },
+        { "x-game-action": "frames", "x-game-vehicle": "suv" },
+        { "x-game-theme": "dark" },
+        { "x-game-input": "[]" },
         { "x-game-vehicle": "--script" },
         { "x-game-graphics": "high,low" },
         { "x-game-action": "cancel", "x-game-vehicle": "suv" },
@@ -178,6 +209,10 @@ test("native launcher protects its request, asset and process boundaries", async
         assert.equal((await request(headers)).status, 400);
       assert.equal(
         (await request({ "x-game-vehicle": "sedan" }, cityRoute)).status,
+        400,
+      );
+      assert.equal(
+        (await request({ "x-game-action": "play" }, cityRoute)).status,
         400,
       );
       assert.equal((await request({}, roamRoute + "/missing")).status, 404);
@@ -208,6 +243,13 @@ test("native launcher protects its request, asset and process boundaries", async
       const fallback = await request({}, roamRoute, "GET");
       assert.equal(fallback.body.vehicle, "sedan");
       assert.equal(fallback.body.graphics, "auto");
+      await writeFile(
+        join(profile, "liberty.cfg"),
+        "[game]\nvehicle=2\ngraphics=4\n",
+      );
+      const liberty = gameState(join(root, "profiles/liberty"));
+      assert.equal(liberty.vehicle, "pickup");
+      assert.equal(liberty.graphics, "cinematic");
     },
   );
 
@@ -366,6 +408,112 @@ test("native launcher protects its request, asset and process boundaries", async
   });
 
   await t.test(
+    "only the launching tab can drive, read framed images, reconnect and exit",
+    async (t) => {
+      // Exercise both halves of the bridge with fake bytes, never a real engine.
+      const server = createServer(gamingRequest);
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      t.after(() => {
+        server.close();
+        server.closeAllConnections();
+      });
+      const origin = "http://127.0.0.1:" + server.address().port;
+      const launch = {
+        "x-game-action": "play",
+        "x-game-theme": "light",
+        "x-game-graphics": "cinematic",
+      };
+      await scenario("embedded");
+      const before = (await request({}, roamRoute, "GET")).body;
+      assert.equal(before.supportsPlayer, true);
+      assert.equal(before.muted, undefined);
+      assert.equal(
+        (await request({}, cityRoute, "GET")).body.supportsPlayer,
+        undefined,
+      );
+      const initial = await request(launch);
+      assert.equal(initial.status, 202);
+      const token = initial.body.playerToken;
+      assert.match(token, /^[a-f0-9]{64}$/);
+      assert.equal(initial.body.embedded, true);
+      assert.equal(initial.body.muted, false);
+      await waitUntil(() => state().stage === "playable");
+      const args = JSON.parse(await readFile(join(root, "arguments"), "utf8"));
+      assert.equal(args[0], "--disable-render-loop");
+      assert.equal(state().graphics, "cinematic");
+      for (const info of [
+        state(),
+        (await request(launch)).body,
+        (await request({}, roamRoute, "GET")).body,
+      ]) {
+        assert.equal(info.playerToken, undefined);
+        assert.equal(info.secret, undefined);
+      }
+      const frames = { "x-game-action": "frames", "x-game-token": token };
+      for (const key of [undefined, "0".repeat(64)]) {
+        assert.equal(
+          (await request({ ...frames, "x-game-token": key })).status,
+          403,
+        );
+      }
+      const input = (commands) =>
+        request({
+          "x-game-action": "input",
+          "x-game-token": token,
+          "x-game-input": JSON.stringify(commands),
+        });
+      for (const invalid of [
+        [],
+        [["pointer", 1280, 0, -1]],
+        [["pointer", 1.5, 0, 1]],
+        [["key", "Esc\n", true]],
+        [["key", "KeyW", 1]],
+        [["mute", 0]],
+        [["exit", "now"]],
+        Array(33).fill(["pause"]),
+      ])
+        assert.equal((await input(invalid)).status, 400);
+      const commands = [
+        ["key", "KeyW", true],
+        ["pointer", 1279, 719, -1],
+        ["mute", true],
+      ];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await fetch(origin + roamRoute, {
+          method: "POST",
+          headers: { origin, ...frames },
+          signal: AbortSignal.timeout(3000),
+        });
+        assert.equal(response.status, 200);
+        assert.equal(
+          response.headers.get("content-type"),
+          "application/octet-stream",
+        );
+        assert.equal((await input(commands)).status, 204);
+        const reader = response.body.getReader();
+        const bytes = [];
+        while (bytes.length < 9) bytes.push(...(await reader.read()).value);
+        assert.deepEqual(bytes, [0, 0, 0, 5, 255, 216, 7, 255, 217]);
+        assert.deepEqual(
+          JSON.parse(await readFile(join(root, "input"), "utf8")),
+          commands,
+        );
+        await reader.cancel();
+        await waitUntil(() => existsSync(join(root, "blur")));
+        assert.equal((await request({}, roamRoute, "GET")).body.muted, true);
+      }
+      assert.equal((await input([["mute", false]])).status, 204);
+      assert.equal(state().muted, false);
+      assert.equal((await input([["exit"]])).status, 204);
+      await stopped();
+      assert.equal(state().error, null);
+      assert.equal(state().muted, undefined);
+      assert.equal((await request(frames)).status, 403);
+    },
+  );
+
+  await t.test(
     "bounds repeated checks and permits a new attempt after a minute",
     async (t) => {
       const { startGame } = await import("../scripts/session.mjs?rate-test");
@@ -380,4 +528,23 @@ test("native launcher protects its request, asset and process boundaries", async
       assert.equal(await start(), 503);
     },
   );
+});
+
+test("a lost web launch response retires its credential and stops a stranded child", async (t) => {
+  const { openPlayer } = await import("../scripts/web-player.mjs");
+  const schedule = globalThis.setTimeout;
+  const timers = new Map();
+  t.mock.method(globalThis, "setTimeout", (callback, ms, ...args) => {
+    timers.set(ms, callback);
+    return schedule(callback, ms, ...args);
+  });
+  const token = "7".repeat(64);
+  const stop = t.mock.fn();
+  const player = await openPlayer({ token, theme: "dark" }, stop);
+  t.after(() => player.close());
+  assert.equal(player.authorize(token), true);
+  timers.get(8000)();
+  assert.equal(player.authorize(token), false);
+  timers.get(2500)();
+  assert.equal(stop.mock.callCount(), 1);
 });

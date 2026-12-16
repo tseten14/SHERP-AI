@@ -1,5 +1,6 @@
 """Run after npm run build, under the same offline policy as tests/offline.py."""
 
+import argparse
 import errno
 import json
 import os
@@ -58,7 +59,7 @@ def service(cwd, env, args, url):
                     os.killpg(process.pid, signal.SIGKILL)
 
 
-def run(scratch):
+def run(scratch, web_only=False):
     with socket.socket() as probe:
         probe.settimeout(1)
         assert probe.connect_ex(("192.0.2.1", 443)) in (
@@ -107,10 +108,20 @@ def run(scratch):
         SHERPAI_ACCOUNTS_DB=str(scratch / "qa.sqlite"),
         NEXT_TELEMETRY_DISABLED="1",
     )
+    captures = os.getenv("SHERPAI_WEB_CAPTURES")
+    if captures:
+        folder = Path(captures).expanduser().resolve()
+        if folder == ROOT or ROOT in folder.parents:
+            raise ValueError(
+                "Keep captures in the private game data directory outside Git"
+            )
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        env["SHERPAI_WEB_CAPTURES"] = tempfile.mkdtemp(prefix="web-", dir=folder)
+        print("Private web captures", env["SHERPAI_WEB_CAPTURES"], flush=True)
     with (
         service(
             ROOT,
-            env,
+            dict(env, HOME=str(scratch)),
             ["scripts/dev-server.mjs", "--game-only", "--port", game],
             "http://127.0.0.1:" + game,
         ),
@@ -136,6 +147,7 @@ def run(scratch):
                 "playwright.native.config.mjs",
                 "--output",
                 str(scratch / "results"),
+                *(["--grep", "Play here"] if web_only else []),
             ],
             cwd=PRODUCT,
             env=env,
@@ -144,5 +156,10 @@ def run(scratch):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--web-only", action="store_true", help="Run just the in-page drive"
+    )
+    options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="sherpai-qa-") as directory:
-        run(Path(directory))
+        run(Path(directory), options.web_only)

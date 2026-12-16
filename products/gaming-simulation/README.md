@@ -1,12 +1,14 @@
 # Gaming Simulation
 
-Gaming Simulation is an offline, single-player driving game for one prepared Apple Silicon Mac. SherpAI starts a native Godot 4.8 window running Forward+ on Metal with Jolt physics. The [city installation](docs/full-city.md) covers the Ann Arbor municipal boundary and retains the downtown pilot’s detailed interior blocks.
+Gaming Simulation is an offline, single-player driving game for one prepared Apple Silicon Mac. The in-page player and separate window both use local Godot 4.8, Forward+ on Metal and Jolt physics. The [city installation](docs/full-city.md) covers the Ann Arbor municipal boundary and retains the downtown pilot’s detailed interior blocks.
 
 [Building and tree detail](docs/streets.md) · [Project Photorealism](docs/photorealism.md) · [Driving, traffic and controls](docs/free-roam.md) · [GIS and art pipeline](docs/ann-arbor.md) · [Visual and performance audit](docs/gameplay-quality.md) · [Tool matrix](docs/tool-matrix.md) · [Licenses](docs/license-manifest.md) · [Release checks and rollback](docs/release.md)
 
 ## Play on this Mac
 
-Start SherpAI from the repository root with `npm run dev` and open its printed localhost address. On the homepage, select **Gaming Simulation** immediately below **Driving Simulation**, choose **Ann Arbor Free Roam**, **Ann Arbor fly-through** or **Physics test track**, then press **Launch Game**. SherpAI shows the running world until the native process exits. **Download Game** offers a private copy if this Mac has the verified local ZIP. The game is already installed on the prepared Mac. Keep graphics on **Auto** for adaptive Cinematic quality on Apple Silicon.
+Start SherpAI from the repository root with `npm run dev` and open its printed localhost address. Sign in locally and select **Gaming Simulation** immediately below **Driving Simulation**. Choose **Ann Arbor Free Roam → Play here** to drive in the tab. **Launch Game** opens a separate window and also supports the fly-through and physics track. Keep graphics on **Automatic** for adaptive Cinematic quality on Apple Silicon.
+
+If the page says **Installed on this Mac**, the game is ready. **Download Game** saves an optional private offline copy. For a first installation from that ZIP, extract it and run **Install in SherpAI.command** once. Restart local SherpAI. The installer verifies the package and copies the runtime under `profiles/downloaded` without replacing another installation. **Play Ann Arbor.command** runs the extracted game directly.
 
 In Free Roam, drive with WASD or the arrow keys. C changes camera, R recovers the car, F11 toggles fullscreen and Esc opens the pause menu. Choose **Exit to SherpAI** to close the game. Selecting a new vehicle or graphics quality in the launcher overrides those saved choices at launch. The game also saves camera, weather, density, controls and audio preferences locally.
 
@@ -87,4 +89,4 @@ Source and release metadata are in docs/tools.json. Keep source notices and thir
 
 ## Ann Arbor Free Roam
 
-Select **Ann Arbor Free Roam** on the local Gaming Simulation page and choose **Launch Game**. The independent game-only launcher also offers **Drive Ann Arbor · Free Roam**. See the controls and preparation guide, or compare gameplay captures, frame timings and known issues. [Free Roam](docs/free-roam.md) · [Gameplay quality audit](docs/gameplay-quality.md)
+Select **Ann Arbor Free Roam** on the local Gaming Simulation page and choose **Play here** or **Launch Game**. The independent game-only launcher also offers **Drive Ann Arbor · Free Roam**. See the controls and preparation guide, or compare gameplay captures, frame timings and known issues. [Free Roam](docs/free-roam.md) · [Gameplay quality audit](docs/gameplay-quality.md)

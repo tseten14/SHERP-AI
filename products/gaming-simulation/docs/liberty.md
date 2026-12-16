@@ -2,9 +2,9 @@
 
 This candidate starts the normal sedan on South Main, about 118 m south of the Liberty signal. Drive north toward Washington and Huron. The review ends after about 305 m. The rest of Free Roam stays open. Esc offers a return to the approach in Clear or Wet dusk. C cycles Chase, Hood and Cockpit. F still cycles every weather state, including Night rain. The pilot has independent preferences in `user://liberty.cfg`.
 
-For this run the verified play folder is `profiles/liberty/revision/extracted/Ann Arbor` under the default data directory. Double-click **Play Ann Arbor.command** in Finder. Select **Main & Liberty · Wet dusk** directly in the pause menu. Press W to accelerate, A and D to steer, S to brake and C twice from Chase for Cockpit.
+The local Gaming Simulation page now offers **Play here** for Free Roam. The private ZIP includes **Install in SherpAI.command** for the web player and **Play Ann Arbor.command** for the standalone window. The new package is already installed in `profiles/downloaded` on the prepared Mac. The original first-drive review folder remains in `profiles/liberty/revision/extracted/Ann Arbor`. Select **Wet dusk** under **Restart at Main & Liberty** in the pause menu. Press W to accelerate, A and D to steer, S to brake and C twice from Chase for Cockpit.
 
-The original installed profile and standalone folder remain the rollback. Close the candidate and use the original Play Ann Arbor command. The existing SherpAI server stays on its launch profile. To select this candidate for a separate local game-only service, export its absolute `SHERPAI_GAME_DATA` before starting the service. Follow [release](release.md) for the signed-in launcher. Keep both profiles private.
+For rollback, stop the game and point `SHERPAI_GAME_DATA` to `profiles/full-city` using its absolute path. The previous standalone folder and ZIP remain in `builds/pre-web-b8884ffa`. Follow [release](release.md) for the signed-in launcher. Keep the builds private.
 
 ## Reproduce
 

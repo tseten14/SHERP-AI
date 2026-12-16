@@ -1,6 +1,6 @@
 # Ann Arbor Free Roam
 
-Launch **Gaming Simulation → Ann Arbor Free Roam → Launch Game** on the local SherpAI website. The independent loopback launcher at `http://127.0.0.1:3267/local-games/gaming-simulation` offers the same game under **Drive Ann Arbor · Free Roam**. Both start a native Godot window. The city fly-through and physics test track remain available.
+Open **Gaming Simulation → Ann Arbor Free Roam → Play here** on local SherpAI to drive in the tab. The toolbar has pause, mute, fullscreen and exit. Click the road to focus the controls. Switching tabs pauses the game. A prompt reload can reconnect to the same drive. The pause menu follows the SherpAI theme selected at launch. Use **Launch Game** for the separate Metal window, the fly-through or the test track. The independent loopback launcher at `http://127.0.0.1:3267/local-games/gaming-simulation` also opens the separate window under **Drive Ann Arbor · Free Roam**.
 
 | Control | Action |
 | --- | --- |

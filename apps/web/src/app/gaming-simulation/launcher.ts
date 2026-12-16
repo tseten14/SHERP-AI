@@ -8,11 +8,15 @@ export const worlds = {
 export type World = keyof typeof worlds;
 export type Preferences = {
   vehicle?: "sedan" | "suv" | "pickup";
-  graphics?: "auto" | "low" | "medium" | "high" | "ultra";
+  graphics?: "auto" | "low" | "medium" | "high" | "ultra" | "cinematic";
 };
-type Command = "check" | "launch" | "cancel";
+type Command = "check" | "launch" | "play" | "cancel";
+const playerKey = "sherpai.ann-arbor.player";
 type Report = Preferences & {
   available: boolean;
+  embedded?: boolean;
+  supportsPlayer?: boolean;
+  muted?: boolean;
   running: World | null;
   error?: string;
   stage?:
@@ -45,6 +49,8 @@ function statusMessage(report?: Report) {
     const stage = report.stage;
     if (isStarting(stage)) return loading[stage];
     if (stage === "exiting") return "Returning to SherpAI…";
+    if (report.embedded)
+      return "Free Roam is open in SherpAI. Return to the tab where you started the drive.";
     if (stage === "paused")
       return world + " is paused. Resume in the game window.";
     return (
@@ -63,7 +69,16 @@ export function useLauncher(local: boolean, mounted: boolean) {
   const [mode, setMode] = useState<World>("roam");
   const [report, setReport] = useState<Report>();
   const [failure, setFailure] = useState("");
-  const [pending, setPending] = useState<"launch" | "cancel">();
+  const [pending, setPending] = useState<Exclude<Command, "check">>();
+  const [token, setToken] = useState("");
+  const closePlayer = useCallback(() => {
+    setToken("");
+    try {
+      sessionStorage.removeItem(playerKey);
+    } catch {
+      /* Private browsing. */
+    }
+  }, []);
   // Untouched choices belong to the native settings file. An in-game menu
   // change can therefore survive a later launch from this same browser tab.
   const [overrides, setOverrides] = useState<Preferences>({});
@@ -85,11 +100,23 @@ export function useLauncher(local: boolean, mounted: boolean) {
       }
       const controller = new AbortController();
       inflight.current = { controller, command };
-      const timeout = window.setTimeout(() => controller.abort(), 6000);
+      const timeout = window.setTimeout(
+        () => controller.abort(),
+        command === "play" ? 18000 : 6000,
+      );
       const headers = new Headers({ Accept: "application/json" });
       if (command !== "check") setPending(command);
       if (command === "cancel") headers.set("X-Game-Action", "cancel");
-      if (command === "launch" && mode === "roam") {
+      if (command === "play") {
+        headers.set("X-Game-Action", "play");
+        headers.set(
+          "X-Game-Theme",
+          document.documentElement.classList.contains("dark")
+            ? "dark"
+            : "light",
+        );
+      }
+      if ((command === "launch" || command === "play") && mode === "roam") {
         if (choices?.vehicle) headers.set("X-Game-Vehicle", choices.vehicle);
         if (choices?.graphics) headers.set("X-Game-Graphics", choices.graphics);
       }
@@ -108,6 +135,24 @@ export function useLauncher(local: boolean, mounted: boolean) {
         if (inflight.current?.controller !== controller) return;
         if (typeof data?.available === "boolean") {
           setReport(data);
+          if (result.ok) {
+            // Refresh can rejoin this tab's drive. Status checks never issue credentials.
+            if (data.embedded && data.running === "roam") {
+              if (data.playerToken) setToken(data.playerToken);
+              try {
+                if (data.playerToken)
+                  sessionStorage.setItem(playerKey, data.playerToken);
+                else {
+                  const saved = sessionStorage.getItem(playerKey);
+                  if (saved) setToken(saved);
+                }
+              } catch {
+                /* Storage is optional for a live session. */
+              }
+            } else {
+              closePlayer();
+            }
+          }
           if (data.running && Object.hasOwn(worlds, data.running))
             setMode(data.running);
         } else if (command === "check") setReport(undefined);
@@ -115,6 +160,10 @@ export function useLauncher(local: boolean, mounted: boolean) {
           setFailure(
             data?.error ||
               "Local launcher unavailable. Check that SherpAI is running on this Mac.",
+          );
+        } else if (command === "play" && !data.playerToken) {
+          setFailure(
+            "This launcher can’t open a game here. Check the running game or restart the local SherpAI server.",
           );
         } else if (command === "launch" && !data.running) {
           setFailure(data.error || "The native process did not start.");
@@ -130,7 +179,7 @@ export function useLauncher(local: boolean, mounted: boolean) {
         }
       } catch {
         if (inflight.current?.controller !== controller) return;
-        setReport(undefined);
+        setReport((last) => (last?.embedded ? last : undefined));
         setFailure(
           "Couldn’t reach the game launcher. Check that SherpAI is running on this Mac.",
         );
@@ -142,7 +191,7 @@ export function useLauncher(local: boolean, mounted: boolean) {
         }
       }
     },
-    [local, mode, path],
+    [local, mode, path, closePlayer],
   );
 
   useEffect(() => {
@@ -171,20 +220,39 @@ export function useLauncher(local: boolean, mounted: boolean) {
       () => {
         if (!document.hidden) void request();
       },
-      preparing || stage === "exiting" ? 350 : 2500,
+      preparing || stage === "exiting" ? 350 : token ? 800 : 2500,
     );
     return () => window.clearInterval(timer);
-  }, [running, preparing, stage, request]);
+  }, [running, preparing, stage, request, token]);
 
   let message = failure || statusMessage(report);
   if (!local)
     message = "Play on a Mac with Apple Silicon and the local game installed.";
   if (pending === "launch") message = "Opening the native game window…";
+  if (pending === "play") message = "Checking the installed game files…";
   if (pending === "cancel") message = "Cancelling launch…";
+  if (
+    !pending &&
+    !running &&
+    mode === "roam" &&
+    report?.available &&
+    !failure &&
+    !report.error
+  )
+    message = report.supportsPlayer
+      ? "Installed on this Mac. Play here or launch in a separate window."
+      : "Restart the local SherpAI launcher to play in this tab.";
   return {
     mode,
     message,
     running,
+    player:
+      token && mode === "roam"
+        ? { token, path, stage, muted: !!report?.muted }
+        : null,
+    closePlayer,
+    supportsPlayer: !!report?.supportsPlayer,
+    installed: !!report?.available,
     preferences: {
       vehicle: overrides.vehicle ?? report?.vehicle ?? "sedan",
       graphics: overrides.graphics ?? report?.graphics ?? "auto",
@@ -203,7 +271,10 @@ export function useLauncher(local: boolean, mounted: boolean) {
       setFailure("");
     },
     retry: () => request(),
+    refresh: request,
     launch: () => request("launch", overrides),
+    play: () => request("play", overrides),
+    opening: pending === "play",
     cancel: () => request("cancel"),
   };
 }

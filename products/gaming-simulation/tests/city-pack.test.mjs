@@ -13,6 +13,11 @@ test("only an activated city changes the default, and explicit profiles win", as
   assert.equal(installedRoot(root), root);
   await writeFile(join(profile, ".installed"), "");
   assert.equal(installedRoot(root), profile);
+  const downloaded = join(root, "profiles/downloaded");
+  await mkdir(downloaded);
+  assert.equal(installedRoot(root), profile);
+  await writeFile(join(downloaded, ".installed"), "Ann Arbor");
+  assert.equal(installedRoot(root), downloaded);
   assert.equal(installedRoot(root, "/explicit"), "/explicit");
 });
 

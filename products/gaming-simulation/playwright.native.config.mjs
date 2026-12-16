@@ -8,6 +8,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.SHERPAI_PUBLIC_ORIGIN,
     headless: true,
+    launchOptions: { args: ["--mute-audio"] },
     actionTimeout: 10000,
     viewport: { width: 1440, height: 960 },
     reducedMotion: "reduce",

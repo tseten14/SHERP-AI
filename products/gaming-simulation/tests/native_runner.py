@@ -10,14 +10,26 @@ from pathlib import Path
 
 root = Path(os.environ["SHERPAI_GAME_DATA"])
 mode = (root / "scenario").read_text()
-if mode not in ("qa", "hold", "smoke"):
+if mode not in ("qa", "hold", "smoke", "web"):
     raise ValueError("Unexpected test scenario")
 args = sys.argv[1:]
-if "--" not in args:
-    args.append("--")
+# The web journey uses the real player path, including saved preferences.
+# Redirect Godot and macOS home-directory lookups into this disposable run.
+env = dict(os.environ, HOME=str(root), CFFIXED_USER_HOME=str(root))
+if mode == "web":
+    if "--disable-render-loop" not in args or any(
+        arg.startswith("--journey-") for arg in args
+    ):
+        raise ValueError("Expected an interactive, offscreen Free Roam session")
+    env["SHERPAI_WEB_QA"] = "1"
+else:
+    if "--" not in args:
+        args.append("--")
+    args.append("--journey-" + mode)
 with (root / "events").open("a") as log:
     with subprocess.Popen(
-        [str(root / "godot"), *args, "--journey-" + mode],
+        [str(root / "godot"), "--audio-driver", "Dummy", *args],
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

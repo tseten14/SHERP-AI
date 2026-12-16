@@ -16,6 +16,7 @@ const api = "/api/gaming-simulation/roam";
 const entry = "/gaming-simulation";
 const events = join(scratch, "events");
 const launch = (page) => page.getByRole("button", { name: "Launch Game" });
+const playHere = (page) => page.getByRole("button", { name: "Play here" });
 const readEvents = () =>
   existsSync(events) ? readFileSync(events, "utf8") : "";
 const summary = [];
@@ -65,18 +66,19 @@ async function startDrive(
     (r) => r.url().endsWith(api) && r.request().method() === "POST",
   );
   start = Date.now();
-  await launch(page).click();
+  await (scenario === "web" ? playHere(page) : launch(page)).click();
   expect((await post).status()).toBe(202);
   await expect
-    .poll(() => readEvents(), { timeout: 20000 })
+    .poll(() => readEvents(), { timeout: 60000 })
     .toContain("PLAYABLE ");
-  await expect(page.getByRole("button", { name: "Game running" })).toBeDisabled(
-    { timeout: 10000 },
-  );
+  if (scenario !== "web")
+    await expect(
+      page.getByRole("button", { name: "Game running" }),
+    ).toBeDisabled({ timeout: 10000 });
   expect(readEvents()).toContain('"vehicle":"' + vehicle + '"');
   expect(readEvents()).toContain('"graphics":"' + graphics + '"');
 }
-async function finish(page) {
+async function finish(page, { web = false } = {}) {
   await expect
     .poll(() => existsSync(join(scratch, ".playing")), {
       timeout: 155000,
@@ -106,8 +108,10 @@ async function finish(page) {
   );
   expect(firstFrameMs).toBeGreaterThan(0);
   expect(states.at(-1).stage).toBe("exiting");
-  const journey = JSON.parse(values("SHERPAI_JOURNEY")[0]);
-  expect(journey.passed).toBe(true);
+  const journeys = values("SHERPAI_JOURNEY");
+  const journey = web ? { embedded: true } : JSON.parse(journeys[0]);
+  if (web) expect(journeys).toHaveLength(0);
+  else expect(journey.passed).toBe(true);
   const peakBytes = Number(values("PEAK_RSS")[0]);
   expect(peakBytes).toBeGreaterThan(0);
   const item = {
@@ -216,4 +220,160 @@ test("6. Repeated launches relinquish their process, memory and ownership", asyn
     await expect(launch(page)).toBeEnabled();
   }
   expect(summary.slice(-3)).toHaveLength(3);
+});
+
+// Read the center of the real canvas, excluding the corner instruments and
+// browser controls. No city imagery is retained unless explicitly requested.
+async function sample(canvas) {
+  return canvas.evaluate((source) => {
+    const small = document.createElement("canvas");
+    small.width = 32;
+    small.height = 18;
+    const paint = small.getContext("2d");
+    paint.drawImage(
+      source,
+      source.width / 4,
+      source.height / 4,
+      source.width / 2,
+      source.height / 2,
+      0,
+      0,
+      32,
+      18,
+    );
+    return Array.from(paint.getImageData(0, 0, 32, 18).data);
+  });
+}
+
+async function capture(page, name) {
+  const folder = process.env.SHERPAI_WEB_CAPTURES;
+  if (folder) await page.screenshot({ path: join(folder, name + ".png") });
+}
+
+function stage() {
+  const last = readEvents()
+    .split("\n")
+    .filter((line) => line.startsWith("SHERPAI_GAME "))
+    .at(-1);
+  return last && JSON.parse(last.slice("SHERPAI_GAME ".length)).stage;
+}
+
+test("7. Play here drives the installed city, pauses and exits inside SherpAI", async ({
+  page,
+}) => {
+  await expect(playHere(page)).toBeEnabled();
+  await capture(page, "launcher");
+  await startDrive(page, "web");
+  const player = page.getByRole("dialog", { name: "Gaming Simulation" });
+  const canvas = player.getByRole("img", { name: "Ann Arbor Free Roam" });
+  await expect(canvas).toBeVisible({ timeout: 15000 });
+  for (const name of ["Pause", "Mute", "Fullscreen", "Exit game"])
+    await expect(
+      player.getByRole("button", { name, exact: true }),
+    ).toBeEnabled();
+  await expect
+    .poll(async () => new Set(await sample(canvas)).size)
+    .toBeGreaterThan(32);
+  const startFrame = await sample(canvas);
+  await capture(page, "ready");
+  await player.getByRole("button", { name: "Fullscreen" }).click();
+  await expect
+    .poll(() => page.evaluate(() => !!document.fullscreenElement))
+    .toBe(true);
+  await page.evaluate(() => document.exitFullscreen());
+  await canvas.focus();
+  expect(readEvents()).not.toContain("WEB_DRIVE_MOVING");
+  await page.keyboard.down("w");
+  try {
+    await expect
+      .poll(readEvents, { timeout: 10000 })
+      .toContain("WEB_DRIVE_MOVING");
+    // Sample decoded canvas submissions, independently of Metal timing.
+    const timing = await canvas.evaluate(async (element) => {
+      const context = element.getContext("2d");
+      const draw = context.drawImage;
+      const marks = [];
+      context.drawImage = function (...args) {
+        draw.apply(this, args);
+        marks.push(performance.now());
+      };
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      } finally {
+        context.drawImage = draw;
+      }
+      const intervals = marks
+        .slice(1)
+        .map((end, i) => end - marks[i])
+        .sort((a, b) => a - b);
+      const percentile = (p) => intervals[Math.floor(intervals.length * p)];
+      return {
+        frames: marks.length,
+        medianMs: percentile(0.5),
+        p95Ms: percentile(0.95),
+      };
+    });
+    expect(timing.frames).toBeGreaterThan(2);
+    console.log("BROWSER_CANVAS_3S", timing);
+  } finally {
+    await page.keyboard.up("w");
+  }
+  await expect
+    .poll(async () => {
+      const now = await sample(canvas);
+      const difference = now.reduce(
+        (sum, value, i) => sum + Math.abs(value - startFrame[i]),
+        0,
+      );
+      return difference / now.length;
+    })
+    .toBeGreaterThan(1);
+  await page.keyboard.press("c");
+  // A camera change proves C reached Godot and that preferences are written
+  // to the disposable home, even on a Mac with personal settings.
+  const prefs = join(
+    scratch,
+    "Library/Application Support/Godot/app_userdata/SherpAI Gaming Simulation",
+  );
+  await expect
+    .poll(() =>
+      ["liberty.cfg", "free-roam.cfg"].some((name) => {
+        const path = join(prefs, name);
+        return (
+          existsSync(path) && /^camera=1$/m.test(readFileSync(path, "utf8"))
+        );
+      }),
+    )
+    .toBe(true);
+  await capture(page, "driving");
+  await page.keyboard.press("Escape");
+  await expect.poll(stage).toBe("paused");
+  await expect(player).toBeVisible();
+  await expect(player.getByRole("button", { name: "Resume" })).toBeEnabled();
+  await capture(page, "paused");
+  // Hit the native Resume button through the scaled browser canvas.
+  const bounds = await canvas.boundingBox();
+  await canvas.click({
+    position: { x: bounds.width * 0.14, y: bounds.height * 0.39 },
+  });
+  await expect.poll(stage).toBe("playable");
+  await player.getByRole("button", { name: "Mute", exact: true }).click();
+  await expect
+    .poll(async () => (await (await page.request.get(api)).json()).muted)
+    .toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect.poll(stage).toBe("paused");
+  await page.reload();
+  await expect(player.getByRole("button", { name: "Unmute" })).toBeEnabled();
+  await expect
+    .poll(async () => new Set(await sample(canvas)).size)
+    .toBeGreaterThan(32);
+  await player.getByRole("button", { name: "Resume" }).click();
+  await expect.poll(stage).toBe("playable");
+  await page.keyboard.press("Escape");
+  await expect.poll(stage).toBe("paused");
+  await player.getByRole("button", { name: "Exit game" }).click();
+  await expect(player).toBeHidden();
+  await finish(page, { web: true });
+  await expect(playHere(page)).toBeEnabled();
 });

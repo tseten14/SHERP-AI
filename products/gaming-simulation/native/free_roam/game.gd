@@ -32,12 +32,13 @@ var people = People.new()
 var sound = Sound.new()
 var fx = Effects.new()
 var map_panel = MapPanel.new()
-var menu = PanelContainer.new()
-var choices = VBoxContainer.new()
+var menu = preload("res://free_roam/pause_menu.gd").new()
+var choices = menu.choices
 var interior = preload("res://free_roam/interior.gd").new()
 var preferences = Preferences.new()
 var journey
 var player_session = false
+var web_player
 var adaptive
 var quality_benchmark
 var measured_frame = -1
@@ -92,6 +93,12 @@ var street_lights = {}
 var material_state = {}
 var wet_materials = []
 var camera_fov = [66., 72., 76., 59., 48.]
+
+
+func _enter_tree():
+	if OS.has_environment("SHERPAI_GAME_SECRET") and not RenderingServer.render_loop_enabled:
+		web_player = preload("res://free_roam/web_player.gd").new()
+		web_player.prepare(get_window())
 
 
 func _ready():
@@ -178,20 +185,20 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for child in get_children():
 		child.process_mode = Node.PROCESS_MODE_PAUSABLE
-	menu.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(menu)
-	menu.add_child(choices)
-	choices.add_theme_constant_override("separation", 6)
-	menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	menu.grow_vertical = Control.GROW_DIRECTION_BOTH
-	menu.custom_minimum_size.x = 350
-	var panel = StyleBoxFlat.new()
-	panel.bg_color = Color("#101820f5")
-	panel.set_content_margin_all(12)
-	panel.set_corner_radius_all(10)
-	menu.add_theme_stylebox_override("panel", panel)
-	menu.hide()
+	var backdrop = StyleBoxFlat.new()
+	backdrop.bg_color = Color("#101820e6")
+	backdrop.border_color = Color("#ebac58")
+	backdrop.border_width_left = 3
+	backdrop.set_corner_radius_all(5)
+	backdrop.set_content_margin_all(10)
+	backdrop.content_margin_left = 15
+	backdrop.content_margin_right = 15
+	hud.add_theme_stylebox_override("normal", backdrop)
+	hud.add_theme_font_override("font", menu.bold)
+	hud.add_theme_constant_override("outline_size", 0)
+	hud.add_theme_constant_override("line_spacing", 2)
+	hud.add_theme_font_size_override("font_size", 16)
 	get_tree().auto_accept_quit = false
 	get_window().close_requested.connect(
 		func():
@@ -207,7 +214,7 @@ func _ready():
 	credits.text += "\nVehicles and skinned people · see local mobility credits. Traffic and signal timing are simulated."
 	get_window().focus_exited.connect(
 		func():
-			if active and player_session and not closing:
+			if active and player_session and not web_player and not closing:
 				set_pause(true)
 	)
 	if journey:
@@ -215,7 +222,9 @@ func _ready():
 	if player_session or quality_benchmark:
 		Engine.max_fps = Quality.FPS
 		get_window().size_changed.connect(settle_quality)
-	if (player_session or journey or quality_benchmark) and DisplayServer.get_name() != "headless":
+	if web_player:
+		add_child(web_player)
+	elif (player_session or journey or quality_benchmark) and DisplayServer.get_name() != "headless":
 		get_window().min_size = Vector2i(660, 450)
 		get_window().mode = Window.MODE_MAXIMIZED
 	if roam_qa:
@@ -402,7 +411,7 @@ func settle_quality():
 
 
 func measure_quality():
-	var frame = Engine.get_frames_drawn()
+	var frame = web_player.draws if web_player else Engine.get_frames_drawn()
 	var gpu_ms = 0.
 	var vp = get_viewport()
 	var scale_before = vp.scaling_3d_scale
@@ -487,6 +496,8 @@ func save_preferences():
 
 
 func toggle_fullscreen():
+	if web_player:
+		return
 	var window = get_window()
 	if window.mode == Window.MODE_FULLSCREEN:
 		window.mode = Window.MODE_MAXIMIZED if returning_to_maximized else Window.MODE_WINDOWED
@@ -501,65 +512,8 @@ func cycle_weather():
 	save_preferences()
 
 
-func button(label, fn):
-	var b = Button.new()
-	b.text = label
-	b.pressed.connect(fn)
-	choices.add_child(b)
-	return b
-
-
 func build_menu():
-	binding = ""
-	for child in choices.get_children():
-		choices.remove_child(child)
-		child.queue_free()
-	var title = Label.new()
-	title.text = "ANN ARBOR   /   FREE ROAM"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("#f4ba69"))
-	choices.add_child(title)
-	button("Resume driving", func(): set_pause(false))
-	if liberty:
-		for state in [0, 10]:
-			button("Main & Liberty   ·   " + WEATHERS[state], start_liberty.bind(state))
-	button(
-		"Vehicle   ·   " + ["Sedan", "SUV", "Pickup"][preferences.vehicle],
-		func():
-			var n = (MODELS.find(car.model_name) + 1) % MODELS.size()
-			car.setup(directory, MODELS[n])
-			preferences.vehicle = n
-			save_preferences()
-			reset_to(current_lane)
-			build_menu()
-	)
-	button(
-		"Graphics   ·   " + graphics_label(),
-		func():
-			preferences.graphics = (preferences.graphics + 2) % Preferences.GRAPHICS.size() - 1
-			set_graphics(selected_graphics())
-			save_preferences()
-			build_menu()
-	)
-	button(
-		"Weather   ·   " + WEATHERS[weather],
-		func():
-			cycle_weather()
-			build_menu()
-	)
-	button(
-		"Traffic   ·   %d cars" % roads.density,
-		func():
-			preferences.traffic = {4: 8, 8: 16, 16: 4}.get(roads.density, 8)
-			apply_density()
-			save_preferences()
-			build_menu()
-	)
-	button("Toggle fullscreen   ·   F11", toggle_fullscreen)
-	button("Audio and controls", settings_menu)
-	button("Reset settings to defaults", restore_defaults)
-	button("Exit to SherpAI", shutdown)
-	menu.reset_size()
+	menu.roam()
 
 
 func start_liberty(state):
@@ -568,33 +522,6 @@ func start_liberty(state):
 	reset_to(Liberty.APPROACH)
 	set_pause(false)
 	save_preferences()
-
-
-func settings_menu():
-	for child in choices.get_children():
-		choices.remove_child(child)
-		child.queue_free()
-	binding = ""
-	for bus in Preferences.BUSES:
-		var db = AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus))
-		button(
-			"%s   ·   %d dB" % [bus, roundi(db)],
-			func():
-				var next = db - 6. if db > -30 else 0.
-				AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus), next)
-				preferences.volume[bus] = next
-				save_preferences()
-				settings_menu()
-		)
-	for action in preferences.controls:
-		var b = button(
-			action.capitalize() + "   ·   " + OS.get_keycode_string(preferences.controls[action]),
-			func(): binding = action
-		)
-		b.pressed.connect(func(): b.text = "Press a key for " + action)
-	button("Back", build_menu)
-	menu.reset_size()
-	choices.get_child(0).grab_focus()
 
 
 func set_pause(on):
@@ -606,10 +533,7 @@ func set_pause(on):
 	car.throttle = 0.
 	car.pedal = 0.
 	car.steer_input = 0.
-	menu.visible = on
-	if on:
-		build_menu()
-		choices.get_child(1).grab_focus()
+	menu.suspend(on)
 
 
 func _input(e):
@@ -625,16 +549,12 @@ func _input(e):
 						and e.keycode in preferences.controls.values()
 					)
 				):
-					var key_button = choices.get_child(
-						Preferences.BUSES.size() + preferences.controls.keys().find(binding)
-					)
-					key_button.text = "Reserved key · try another or press Esc"
+					menu.reserved_key()
 					get_viewport().set_input_as_handled()
 					return
 				preferences.controls[binding] = e.keycode
 				save_preferences()
-			binding = ""
-			settings_menu()
+			menu.controls(binding.capitalize())
 			get_viewport().set_input_as_handled()
 			return
 		if e.keycode == KEY_F11:
@@ -951,7 +871,7 @@ func _process(dt):
 		shutdown(1)
 		return
 	if not playable_reported:
-		var rendered = Engine.get_frames_drawn() > launch_frame
+		var rendered = web_player.draws > 0 if web_player else Engine.get_frames_drawn() > launch_frame
 		if rendered and first_frame_ms == 0:
 			first_frame_ms = Time.get_ticks_msec() - started
 		if active and car.contacts >= 3 and (rendered or DisplayServer.get_name() == "headless"):
@@ -971,17 +891,18 @@ func _process(dt):
 			current_lane = nearest
 		var gear_name = "R" if car.gear < 0 else "D%d" % car.gear
 		hud.text = (
-			"%s   /   ANN ARBOR\n%02d mph    %s    ·    %s    ·    %s\n%s   ·   %s   ·   Esc menu    C camera    M map    F weather"
+			"%s   ·   %s\n%d mph    %s    ·    %s%s%s"
 			% [
 				roads.lanes[current_lane].street,
+				WEATHERS[weather],
 				roundi(absf(car.speed) * 2.237),
 				gear_name,
 				CAMERAS[camera_mode],
-				"Lights on" if car.lamps_on else "Lights off",
-				WEATHERS[weather],
-				graphics_label()
+				"    ·    Lights on" if car.lamps_on else "",
+				"" if web_player else "    ·    Esc menu"
 			]
 		)
+		hud.reset_size()
 		var side = 370 if map_panel.expanded else 154
 		map_panel.size = Vector2(side, side)
 		map_panel.position = Vector2(16, get_viewport().get_visible_rect().size.y - side - 16)
