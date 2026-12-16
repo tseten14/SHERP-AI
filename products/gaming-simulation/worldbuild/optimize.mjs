@@ -5,7 +5,7 @@ import {
   tangents,
   prune,
   reorder,
-  simplify,
+  simplifyPrimitive,
   weld,
 } from "@gltf-transform/functions";
 import {
@@ -61,16 +61,22 @@ for (const [key, chunk] of Object.entries(manifest.chunks)) {
   const far = join(root, "optimized", key + "-far.glb");
   await io.write(near, doc);
   const distant = await io.read(source);
-  await distant.transform(
-    weld(),
-    simplify({
-      simplifier: MeshoptSimplifier,
-      ratio: 0.55,
-      error: 0.002,
-      lockBorder: true,
-    }),
-    prune(),
-  );
+  await distant.transform(weld());
+  // Asphalt and decals share the exact same triangulation at both distances.
+  // Independent simplification causes small changes of grade to bury the paint.
+  for (const mesh of distant.getRoot().listMeshes()) {
+    const name = mesh.getName();
+    if (["asphalt", "paint", "lane_dash", "crosswalk"].includes(name)) continue;
+    for (const primitive of mesh.listPrimitives()) {
+      simplifyPrimitive(primitive, {
+        simplifier: MeshoptSimplifier,
+        ratio: name === "ground" ? 0.36 : 0.55,
+        error: 0.002,
+        lockBorder: true,
+      });
+    }
+  }
+  await distant.transform(prune());
   await finish(distant);
   await io.write(far, distant);
   report[key] = {

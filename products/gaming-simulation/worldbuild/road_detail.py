@@ -12,6 +12,7 @@ from build import BASE, CELL, EXCLUDE, WALK, Batch, material, number, polygons
 from geography import DATA, Terrain
 from road_surface import conform_paint
 from lane_width import section, right_offset
+from markings import stop_span, surface
 
 
 def lines(g):
@@ -118,7 +119,7 @@ def prepare():
                     paint.append(unary_union(parts))
                     counts["turn_arrows"] += 1
     for e in network["edges"]:
-        if e["mode"] != "motor" or e["length_m"] < 3:
+        if e["mode"] != "motor" or e["length_m"] < 3 or not surface(tags[e["source"]]):
             continue
         for direct, src, dst, enabled in [
             ("forward", e["a"], e["b"], e["forward"]),
@@ -134,8 +135,9 @@ def prepare():
             vec = (b - a) / np.linalg.norm(b - a)
             right = np.array([vec[1], -vec[0]])
             center = b - vec * 1.7
+            inside, outside = stop_span(tags[e["source"]], direct)
             paint.append(
-                LineString([center + 0.18 * right, center + 2.9 * right]).buffer(
+                LineString([center + inside * right, center + outside * right]).buffer(
                     0.15, cap_style="flat"
                 )
             )

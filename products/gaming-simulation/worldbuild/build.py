@@ -21,6 +21,7 @@ from street_surfaces import pavement, grate, upper_wall
 from aerial import Orthophoto
 from road_surface import conform_paint
 from lane_width import section
+from markings import dividers
 from geography import CLIP, DATA, REPO, Terrain, digest
 
 CELL = 160
@@ -243,44 +244,6 @@ def build(verify=False):
             )
             insert(kind, g.buffer(max(0.5, min(28, width)) / 2, quad_segs=3), f)
             if (
-                not walking
-                and t["highway"] in ("primary", "secondary", "tertiary")
-                and section(t)[4]
-                and section(t)[0] > 1
-                and g.geom_type == "LineString"
-                and g.length > 24
-            ):
-                total, forward, _, road_width, _ = section(t)
-                divider_offset = (
-                    road_width * (forward / total - 0.5) if total > 1 else 0.0
-                )
-                line = substring(g, 6, g.length - 6)
-                for lateral in (divider_offset - 0.115, divider_offset + 0.115):
-                    insert(
-                        "paint",
-                        line.offset_curve(lateral).buffer(0.055, cap_style="flat"),
-                        f,
-                    )
-            if not walking and g.geom_type == "LineString" and g.length > 20:
-                lanes = int(
-                    number(t.get("lanes"), 1 if t.get("oneway") == "yes" else 2)
-                )
-                _, forward, _, _, two_way = section(t)
-                for n in range(1, min(8, lanes)):
-                    if two_way and n == forward:
-                        continue
-                    divider = g.offset_curve(width * (n / lanes - 0.5))
-                    if divider.geom_type != "LineString":
-                        continue
-                    for at in np.arange(7, divider.length - 7, 9):
-                        insert(
-                            "lane_dash",
-                            substring(
-                                divider, at, min(at + 3, divider.length - 6)
-                            ).buffer(0.06, cap_style="flat"),
-                            f,
-                        )
-            if (
                 t.get("footway") == "crossing"
                 and g.geom_type == "LineString"
                 and g.length > 1
@@ -313,6 +276,9 @@ def build(verify=False):
         ):
             insert("sidewalk_margin", g.buffer(3), f)
             insert("commercial_walk", g.buffer(8), f)
+    network = json.loads((DATA / "network.json").read_text())
+    for kind, stripe in dividers(inventory["features"], network):
+        insert(kind, stripe, None)
     index = STRtree([g for _, g, _ in items])
     asphalt = Image.open(
         DATA.parent / "art/phase1/material/asphalt_04_diff_1k.jpg"
@@ -462,7 +428,8 @@ def build(verify=False):
 
             for j in sorted(index.query(tile, predicate="intersects")):
                 kind, g, f = items[j]
-                ids.add(f["id"])
+                if f is not None:
+                    ids.add(f["id"])
                 if kind == "building":
                     centroid = g.representative_point()
                     roof = float(terrain(centroid.x, centroid.y)) + f["height_m"]

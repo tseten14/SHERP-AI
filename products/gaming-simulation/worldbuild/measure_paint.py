@@ -1,21 +1,28 @@
 """Measure vertical separation of actual baked paint and the rendered asphalt mesh."""
 
+import argparse
 import json
 from geography import DATA
-import trimesh, numpy as np
+import trimesh
+import numpy as np
 from shapely import STRtree, polygons, points
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--lod", choices=["source", "near", "far"], default="source")
+lod = parser.parse_args().lod
+folder = "chunks" if lod == "source" else "optimized"
+suffix = "-far.glb" if lod == "far" else ".glb"
 root = DATA
 records = []
 for key in json.loads((root / "world.json").read_text())["chunks"]:
-    scene = trimesh.load_scene(root / "chunks" / f"{key}.glb", process=False).geometry
+    scene = trimesh.load_scene(root / folder / (key + suffix), process=False).geometry
     if "asphalt" not in scene:
         continue
     road = scene["asphalt"].triangles
     xy = road[:, :, [0, 2]]
     index = STRtree(polygons(xy))
     detail = root / "road-detail" / f"{key}.glb"
-    if detail.exists():
+    if lod != "far" and detail.exists():
         scene.update(trimesh.load_scene(detail, process=False).geometry)
     for kind in ("paint", "lane_dash", "crosswalk", "approach"):
         if kind not in scene:
@@ -62,3 +69,6 @@ print(
         indent=2,
     )
 )
+
+if not records or any(r["off"] or r["low"] or r["high"] for r in records):
+    raise SystemExit("Unsupported paint or invalid vertical clearance")
