@@ -103,7 +103,7 @@ func setup(car):
 
 
 func step(car, weather, dt, preset):
-	var wet = weather in [4, 5, 8]
+	var wet = weather in [4, 5, 8, 10]
 	var budget = [.35, .65, 1., 1., 1.][preset]
 	# Turning emission off lets the last flakes live for another 3.8 seconds.
 	# Hide that tail when the player switches to a different weather preset.

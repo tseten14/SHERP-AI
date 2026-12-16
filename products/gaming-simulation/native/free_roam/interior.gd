@@ -14,6 +14,12 @@ var accent
 var readout
 var hood_paint
 var last_model = ""
+var pane = ShaderMaterial.new()
+var windscreen = Node3D.new()
+var pivots = []
+var phase = 0.
+var side_camera = Camera3D.new()
+var side_view = SubViewport.new()
 
 
 func material(color, metallic = 0.):
@@ -155,8 +161,54 @@ func steering_wheel():
 		mark.rotation.z = side * .58
 
 
+func install_wipers():
+	add_child(windscreen)
+	windscreen.position = Vector3(0., .938, .913)
+	windscreen.rotation.x = -.55
+	pane.shader = preload("res://free_roam/windshield.gdshader")
+	var quad = QuadMesh.new()
+	quad.size = Vector2(1.48, .72)
+	var screen = part(windscreen, quad, pane, Vector3(0., .36, 0.))
+	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [.56, -.11]:
+		var pivot = Node3D.new()
+		windscreen.add_child(pivot)
+		pivots.append(pivot)
+		pivot.position = Vector3(x, 0., .009)
+		block(pivot, Vector3(.41, .009, .014), ink, Vector3(-.205, 0., .012))
+		block(pivot, Vector3(.586, .016, .009), ink, Vector3(-.398, 0., 0.))
+		block(pivot, Vector3(.36, .003, .002), lining, Vector3(-.401, .006, -.005))
+	disc(windscreen, .018, .024, ink, Vector3(.56, 0., .013))
+	windscreen.hide()
+
+
+func wing_mirror():
+	# Driver side has a wider, outward-facing view, independent of the rear mirror.
+	side_view.size = Vector2i(224, 128)
+	side_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(side_view)
+	side_view.world_3d = get_world_3d()
+	side_view.add_child(side_camera)
+	side_camera.current = true
+	side_camera.cull_mask = 1
+	side_camera.fov = 46.
+	side_camera.far = 105.
+	var shell = block(self, Vector3(.222,.123,.056), ink, Vector3(.909,1.066,.54))
+	shell.rotation.y = .51
+	block(self,Vector3(.117,.026,.041),ink,Vector3(.819,1.007,.545))
+	var mirror = QuadMesh.new()
+	mirror.size = Vector2(.201,.101)
+	var silver = glass.duplicate()
+	silver.albedo_texture = side_view.get_texture()
+	silver.uv1_scale.x = -1.
+	var face = part(shell, mirror, silver, Vector3(0.,0.,-.029))
+	face.rotation.y = PI
+
+
 func _ready():
-	dash = material("#262b2e")
+	dash = ShaderMaterial.new()
+	dash.shader = preload("res://free_roam/cabin_trim.gdshader")
+	dash.set_shader_parameter("leather",Color("#23272a"))
 	trim = material("#a7acae", .72)
 	trim.roughness = .29
 	lining = material("#393a3b")
@@ -192,8 +244,12 @@ func _ready():
 	hood_paint = material("#1d2e48", .63)
 	hood_paint.clearcoat_enabled = true
 	hood_paint.roughness = .24
-	var bonnet = block(self, Vector3(1.52, .045, 1.0), hood_paint, Vector3(0, .83, 1.52))
-	bonnet.rotation.x = .07
+	hood_paint.clearcoat = .92
+	hood_paint.clearcoat_roughness = .082
+	fascia(hood_paint, [Vector2(.96,.86),Vector2(1.22,.85),Vector2(1.8,.81),Vector2(2.14,.74)])
+	for side in [-1,1]:
+		var crease = block(self,Vector3(.018,.012,1.04),hood_paint,Vector3(side*.59,.83,1.51))
+		crease.rotation = Vector3(.08,side*.058,0.)
 	block(self, Vector3(1.58, .083, .57), lining, Vector3(0, 1.548, .30))
 	for side in [-1, 1]:
 		var door = block(self, Vector3(.095, .53, 1.32), lining, Vector3(side * .79, .66, .09))
@@ -215,7 +271,7 @@ func _ready():
 		pillar.rotation.z = side * .22
 		block(pillar, Vector3(.005, .74, .091), dash, Vector3(side * .034, 0, 0))
 	block(self, Vector3(.218, .082, .027), lining, Vector3(-.01, 1.42, .64))
-	rear_view.size = Vector2i(320, 96)
+	rear_view.size = Vector2i(448, 144)
 	rear_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	rear_view.transparent_bg = false
 	add_child(rear_view)
@@ -230,14 +286,39 @@ func _ready():
 	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glass.albedo_color = Color.WHITE
 	glass.albedo_texture = rear_view.get_texture()
+	glass.uv1_scale.x = -1.
 	var surface = part(self, mirror, glass, Vector3(-.01, 1.42, .622))
 	surface.rotation.y = PI
 	block(self, Vector3(.015, .07, .024), lining, Vector3(-.01, 1.47, .648))
 	instruments()
 	steering_wheel()
+	wing_mirror()
+	install_wipers()
+	for side in [-1,1]:
+		var paddle = block(self,Vector3(.021,.075,.018),lining,Vector3(.33+side*.141,.943,.474))
+		paddle.rotation.z = side*.21
+		lettering(paddle,"+" if side == -1 else "−",Vector3(0,.028,-.011),.018)
+	for k in range(-3,4):
+		block(self,Vector3(.023,.004,.118),ink,Vector3(.33+k*.027,.926,.794))
+	# Recessed cluster brow with a satin strip following the edge.
+	for i in range(-8,9):
+		var x = i*.019
+		var h = 1.03-1.76*x*x
+		var lip = block(self,Vector3(.022,.013,.089),dash,Vector3(.33+x,h,.592))
+		lip.rotation.z = atan(-3.52*x)
+		block(lip,Vector3(.022,.002,.004),trim,Vector3(0,-.004,-.045))
 
 
-func step(car):
+func step(car, dt = 0., weather = 0):
+	windscreen.visible = weather in [4,5,8,10]
+	if windscreen.visible:
+		phase = fposmod(phase + dt*(.47 if weather == 5 else .88),1.)
+		pane.set_shader_parameter("phase",phase)
+		pane.set_shader_parameter("rain",.61 if weather == 5 else 1.)
+		for pivot in pivots:
+			pivot.rotation.z = -(.04+.84*(1.-cos(TAU*phase)))
+	else:
+		phase = 0.
 	if last_model != car.model_name:
 		last_model = car.model_name
 		hood_paint.albedo_color = Color(
@@ -250,6 +331,10 @@ func step(car):
 	var tick = Time.get_ticks_msec()
 	if tick - mirror_age > 65:
 		mirror_age = tick
+		side_camera.global_transform = car.global_transform * Transform3D(
+			Basis(Vector3.UP,-.32),Vector3(.98,1.05,.47)
+		)
+		side_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		rear_camera.global_transform = car.global_transform.translated_local(
 			Vector3(0, 1.27, -2.16)
 		)

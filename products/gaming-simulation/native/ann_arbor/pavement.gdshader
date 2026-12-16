@@ -1,8 +1,10 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://ann_arbor/block.gdshaderinc"
 
 // R = tire paths, G = gutter, B = resurfacing. Authored in projected metres.
 global uniform float road_wetness;
+global uniform float facade_night;
 global uniform float snow_cover;
 uniform sampler2D distress : hint_default_black, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D surface_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -35,6 +37,10 @@ void fragment(){
 	// The gutter and wheel paths retain a stronger film. Dry islands
 	// break up the reflection rather than mirroring the whole carriageway.
 	float pool = road_wetness * smoothstep(.21,.48, (.29-depression)*1.5 + curb*.53 + rubber*.36 + substrate*.27);
+	vec4 block = block_light(metres);
+	// Thin film on slopes, near-still islands in level ruts and at the edge.
+	float standing = smoothstep(.42,.73,curb*.78+rubber*.43+.50*substrate+(.25-depression)*.6);
+	pool = mix(pool, standing * road_wetness * (.32+.68*block.b),block.a);
 	float depth = road_wetness * (.58+.42*pool);
 	vec3 base = gravel * vec3(.235,.25,.272) * (.85+.24*substrate);
 	base *= (1.-rubber*.32)*(1.-repaired*.5)*(1.-.63*sealed);
@@ -43,10 +49,13 @@ void fragment(){
 	ROUGHNESS = mix(clamp(.61+.27*stone-.12*rubber-.18*sealed,.38,.96),.063+.26*(1.-pool)+.049*stone,road_wetness);
 	NORMAL_MAP = texture(normal_detail,p).rgb;
 	NORMAL_MAP_DEPTH = (.39+.2*close_range)*(1.-pool*.94)*(1.-.41*depth);
-	SPECULAR = .42;
+	SPECULAR = .42 + pool*.10;
+	ROUGHNESS = mix(ROUGHNESS,.055,pool*block.a);
 	CLEARCOAT = depth*.55;
 	CLEARCOAT_ROUGHNESS = .38-.29*pool;
 	AO = 1.-.3*curb-.24*sealed;
+	AO *= mix(1.,.39+.61*block.r,block.a);
+	EMISSION = ALBEDO*vec3(1.,.69,.48)*block.g*block.a*(.55-.46*facade_night);
 	// Cast iron and its pavement cut are visual details on the existing
 	// surface. Exclude gutters and fade subpixel tread instead of drawing a decal.
 	vec2 lid = (fract((metres + vec2(4.3,11.2))/vec2(9.7,30.1))-.5)*vec2(9.7,30.1);

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://ann_arbor/block.gdshaderinc"
 
 global uniform float road_wetness;
 global uniform float snow_cover;
@@ -48,5 +49,8 @@ void fragment() {
 		ROUGHNESS = .79 + .15*fine - wet*(.32+.11*coarse);
 		if(kind==4){METALLIC=.59;ROUGHNESS-=.21;}
 	}
+	vec4 block = block_light(p);
+	AO = mix(1.,.31+.69*block.r,block.a);
+	EMISSION += ALBEDO*vec3(1.,.71,.51)*block.g*block.a*(.58-.52*facade_night);
 	ALBEDO = mix(ALBEDO,vec3(.74,.8,.83),snow_cover * smoothstep(.14,.74,coarse+fine*.32));
 }

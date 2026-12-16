@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://ann_arbor/block.gdshaderinc"
 
 // Offline compilation stores a 24-bit paint swatch and a stable trim code
 // in UV2. Every triangle of one elevation has the same pair in both LODs.
@@ -14,6 +15,7 @@ varying flat vec3 paint;
 varying flat int family;
 varying flat float variant;
 varying vec2 plan;
+varying vec3 sample_point;
 varying vec3 across;
 varying vec3 vertical;
 
@@ -25,6 +27,7 @@ void vertex(){
     variant = float(int(UV2.y)&255);
     vec3 position = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
     vec3 outward = MODEL_NORMAL_MATRIX * NORMAL;
+    sample_point = position + outward*.72;
     vec3 right = vec3(outward.z,0.,-outward.x);
     if(length(right)<.01) right = vec3(1.,0.,0.);
     right=normalize(right);
@@ -170,5 +173,8 @@ void fragment(){
     ROUGHNESS = mix(.81,.16,gloss);
     SPECULAR = mix(.28,.79,gloss);
     METALLIC = .08*gloss;
-    EMISSION = light;
+    vec4 block = block_light(sample_point.xz);
+    float weight = block.a*(1.-smoothstep(17.,32.,sample_point.y));
+    AO = mix(1.,.36+.64*block.r,weight);
+    EMISSION = light + color*vec3(1.,.72,.52)*block.g*weight*(.54-.49*facade_night);
 }

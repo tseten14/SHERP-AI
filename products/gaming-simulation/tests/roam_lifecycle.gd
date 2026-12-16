@@ -34,7 +34,21 @@ func tick():
 		check(game.weather == i, "weather selection")
 		game.fx.step(game.car, i, 1. / 60., game.preset)
 		check(game.fx.snow.visible == (i == 7), "snow isolated to snow preset")
-		check(game.fx.rain.visible == (i in [4, 5, 8]), "rain isolated to wet presets")
+		check(game.fx.rain.visible == (i in [4, 5, 8, 10]), "rain isolated to wet presets")
+		game.interior.step(game.car, .2, i)
+		check(game.interior.windscreen.visible == game.fx.rain.visible, "wiper state")
+		if i == 10:
+			check(game.car.grip < 1. and game.car.lamps_on, "wet dusk")
+			check(game.interior.pivots[0].rotation.z < -.1, "wiper motion")
+	if game.liberty:
+		check(game.roads.lanes[game.liberty.APPROACH].street == "South Main Street", "approach")
+		game.liberty.lights(game)
+		var id = "62486064"
+		for tick in 38:
+			game.roads.elapsed = tick
+			game.liberty.lights(game)
+			var color = game.roads.signal_materials[game.roads.light(id,Vector3.FORWARD)]
+			check(game.liberty.main_lens.material_override == color, "Main phase")
 	game.set_weather(4)
 	check(game.car.grip < 1 and game.car.lamps_on, "rain handling and lighting")
 	for i in 5:

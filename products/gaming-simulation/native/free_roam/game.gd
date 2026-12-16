@@ -1,5 +1,6 @@
 extends "res://ann_arbor/world.gd"
 
+const Liberty = preload("res://free_roam/liberty.gd")
 const Vehicle = preload("res://free_roam/vehicle.gd")
 const Streets = preload("res://free_roam/streets.gd")
 const People = preload("res://free_roam/people.gd")
@@ -17,7 +18,8 @@ const WEATHERS = [
 	"Fog",
 	"Snow",
 	"Night rain",
-	"Twilight"
+	"Twilight",
+	"Wet dusk"
 ]
 const CAMERAS = ["Chase", "Hood", "Cockpit", "Orbit", "Cinematic"]
 const PRESETS = ["Performance", "Balanced", "High", "Ultra", "Cinematic"]
@@ -57,6 +59,7 @@ var paused = false
 var environment
 var sunlight
 var weather = 0
+var liberty
 var applied_quality = {}
 var preset = 2
 var camera_mode = 0
@@ -99,8 +102,6 @@ func _ready():
 	if player_session and "--quality-benchmark" in args:
 		player_session = false
 		quality_benchmark = preload("res://free_roam/quality_benchmark.gd").new()
-	if player_session:
-		preferences.read_file()
 	if not roam_qa:
 		preferences.apply_launch(args)
 	report_stage("engine")
@@ -108,6 +109,12 @@ func _ready():
 	if not manifest or not eye.is_inside_tree():
 		report_stage("failed")
 		return
+	if FileAccess.file_exists(Liberty.PATH):
+		liberty = Liberty.new()
+		preferences.file_path = "user://liberty.cfg"
+	if player_session:
+		preferences.read_file()
+		preferences.apply_launch(args)
 	var file = JSON.parse_string(
 		FileAccess.get_file_as_string(data_dir.path_join("free-roam.json"))
 	)
@@ -158,6 +165,8 @@ func _ready():
 		report_stage("failed")
 		get_tree().quit(1)
 		return
+	if liberty and player_session:
+		spawn_lane = Liberty.APPROACH
 	reset_to(spawn_lane)
 	add_child(map_panel)
 	map_panel.roads = roads
@@ -252,11 +261,15 @@ func reset_to(id):
 func set_weather(value):
 	weather = value
 	Daylight.apply(value, sunlight, environment)
-	# Keep the validated rainy traction curve only in its original state.
-	car.grip = .74 if weather == 4 else 1.
+	if liberty:
+		liberty.invalidate()
+		environment.tonemap_exposure = 1.14 if weather in [3, 8, 10] else 1.03
+		environment.ambient_light_energy *= .84 if weather == 0 else 1.
+		sunlight.shadow_normal_bias = .9
+	car.grip = .74 if weather in [4, 8, 10] else (.87 if weather == 5 else 1.)
 	car.lamps_on = weather >= 3
 	for m in wet_materials:
-		m.roughness = .33 if weather in [4, 5, 8] else material_state[m]
+		m.roughness = .33 if weather in [4, 5, 8, 10] else material_state[m]
 	refresh_street_lights()
 	car.update_lights()
 
@@ -284,7 +297,7 @@ func track_finishes():
 			if m is StandardMaterial3D and not material_state.has(m):
 				material_state[m] = m.roughness
 				wet_materials.append(m)
-				if weather in [4, 5, 8]:
+				if weather in [4, 5, 8, 10]:
 					m.roughness = .33
 	# Streamed meshes may have distinct material instances. Retain only resident ones.
 	if material_state.size() > 45:
@@ -304,7 +317,7 @@ func track_finishes():
 
 func refresh_street_lights():
 	var nearby = {}
-	if weather in [3, 8, 9]:
+	if weather in [3, 8, 9, 10]:
 		var candidates = []
 		var baked = false
 		for key in resident:
@@ -430,6 +443,8 @@ func apply_density():
 
 func restore_defaults():
 	preferences = Preferences.new()
+	if liberty:
+		preferences.file_path = "user://liberty.cfg"
 	apply_preferences()
 	if car.model_name != MODELS[preferences.vehicle]:
 		car.setup(directory, MODELS[preferences.vehicle])
@@ -499,6 +514,9 @@ func build_menu():
 	title.add_theme_color_override("font_color", Color("#f4ba69"))
 	choices.add_child(title)
 	button("Resume driving", func(): set_pause(false))
+	if liberty:
+		for state in [0, 10]:
+			button("Main & Liberty   ·   " + WEATHERS[state], start_liberty.bind(state))
 	button(
 		"Vehicle   ·   " + ["Sedan", "SUV", "Pickup"][preferences.vehicle],
 		func():
@@ -536,6 +554,14 @@ func build_menu():
 	button("Reset settings to defaults", restore_defaults)
 	button("Exit to SherpAI", shutdown)
 	menu.reset_size()
+
+
+func start_liberty(state):
+	set_weather(state)
+	preferences.weather = state
+	reset_to(Liberty.APPROACH)
+	set_pause(false)
+	save_preferences()
 
 
 func settings_menu():
@@ -827,7 +853,7 @@ func _physics_process(dt):
 	people.step(dt)
 	if profile_timing:
 		last_ai_usec = Time.get_ticks_usec() - ai_start
-	sound.step(weather in [4, 5, 8], Input.is_key_pressed(preferences.controls.horn))
+	sound.step(weather in [4, 5, 8, 10], Input.is_key_pressed(preferences.controls.horn))
 	sound.traffic(roads, dt)
 	fx.step(car, weather, dt, preset)
 	wheel_ticks += int(car.contacts >= 3)
@@ -844,7 +870,7 @@ func camera_update(dt):
 	interior.visible = camera_mode == 2
 	car.visual.visible = camera_mode != 2
 	if interior.visible:
-		interior.step(car)
+		interior.step(car, dt, weather)
 	var desired = target - f * 6.7 + Vector3.UP * 2.45
 	var aim = target + f * 3.
 	match camera_mode:
@@ -906,6 +932,8 @@ func _process(dt):
 	refresh()
 	people.sync_tiles(resident)
 	camera_update(dt)
+	if liberty:
+		liberty.lights(self)
 	if not active and spawn_timed_out(Time.get_ticks_msec()):
 		push_error(
 			(
@@ -954,6 +982,8 @@ func _process(dt):
 		map_panel.queue_redraw()
 		refresh_street_lights()
 		track_finishes()
+		if liberty:
+			liberty.update(self)
 	if roam_qa:
 		if Time.get_ticks_msec() - qa_start > 150000:
 			push_error("Free Roam acceptance timed out")

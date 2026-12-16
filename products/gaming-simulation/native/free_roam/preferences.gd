@@ -1,6 +1,6 @@
 extends RefCounted
 
-const FILE = "user://free-roam.cfg"
+var file_path = "user://free-roam.cfg"
 const VEHICLES = ["sedan", "suv", "pickup"]
 const GRAPHICS = ["auto", "low", "medium", "high", "ultra", "cinematic"]
 const BUSES = ["Master", "Vehicle", "Environment", "Effects"]
@@ -68,7 +68,7 @@ func restore(source):
 				if value >= -1 and value < GRAPHICS.size() - 1:
 					graphics = value
 			"camera", "weather":
-				if value >= 0 and value < (5 if key == "camera" else 10):
+				if value >= 0 and value < (5 if key == "camera" else 11):
 					set(key, value)
 			"traffic":
 				if value in [4, 8, 16]:
@@ -88,7 +88,7 @@ func restore(source):
 
 func read_file():
 	var source = ConfigFile.new()
-	if source.load(FILE) == OK:
+	if source.load(file_path) == OK:
 		restore(source)
 
 
@@ -128,7 +128,7 @@ func save_file():
 		config.set_value("audio", bus, volume[bus])
 	for action in controls:
 		config.set_value("keys", action, controls[action])
-	var target = ProjectSettings.globalize_path(FILE)
+	var target = ProjectSettings.globalize_path(file_path)
 	var pending = target + ".%d.tmp" % OS.get_process_id()
 	if config.save(pending) != OK or DirAccess.rename_absolute(pending, target) != OK:
 		push_warning("Could not save the local Free Roam preferences.")

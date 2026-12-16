@@ -40,6 +40,8 @@ GUIDE = """Ann Arbor · Gaming Simulation
 Private local installation for Apple Silicon macOS. Keep this entire folder together.
 If using the archive, expand it first. Double-click Play Ann Arbor.command in Finder.
 The game opens in Godot on Metal with automatic graphics. Press Esc for the pause menu.
+In the Liberty candidate, choose Main & Liberty · Clear or Wet dusk to restart the block.
+Drive north through the light with W A S D. C cycles the camera and F cycles weather.
 No website, authoring tools, model weights or internet connection are required to play.
 
 For a local integrity check, run /usr/bin/shasum -a 256 --check --quiet SHA256SUMS
@@ -218,7 +220,7 @@ def project(dest):
         visited.add(name)
         content = copy_file(source, name, dest).read_text()
         pending.update(
-            set(re.findall(r'"res://([\w./-]+\.(?:gd|gdshader|tscn))"', content))
+            set(re.findall(r'"res://([\w./-]+\.(?:gd|gdshader|gdshaderinc|tscn))"', content))
             - visited
         )
 

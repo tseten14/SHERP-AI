@@ -101,9 +101,9 @@ func coat_source(exterior):
 				"paint", "paint_body":
 					var paint = original.duplicate()
 					paint.clearcoat_enabled = true
-					paint.clearcoat = .82
-					paint.clearcoat_roughness = .105
-					paint.roughness = .235
+					paint.clearcoat = .95
+					paint.clearcoat_roughness = .065
+					paint.roughness = .198
 					paint.metallic = maxf(.38, paint.metallic)
 					node.set_surface_override_material(index, paint)
 				"light_front":
