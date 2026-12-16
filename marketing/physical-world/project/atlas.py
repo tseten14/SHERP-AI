@@ -10,9 +10,7 @@ import cv2 as cv
 import numpy as np
 
 C = Path(os.environ["CACHE"])
-R = Path(os.environ["ROOT"])
 F = C / "frames"
-cv.setNumThreads(3)
 
 
 def read(f):
@@ -28,7 +26,7 @@ def step(x):
     return x * x * (3 - 2 * x)
 
 
-def warp(img, cx, cy, span, angle, tilt):
+def projection(cx, cy, span, angle, tilt):
     a = math.radians(angle)
     si, co = math.sin(a), math.cos(a)
     corner = np.float32(
@@ -40,9 +38,13 @@ def warp(img, cx, cy, span, angle, tilt):
         ]
     )
     src = np.float32((corner @ np.array([[co, si], [-si, co]])) * span / 2 + [cx, cy])
-    m = cv.getPerspectiveTransform(
+    return cv.getPerspectiveTransform(
         src, np.float32([[0, 0], [1920, 0], [1920, 1080], [0, 1080]])
     )
+
+
+def warp(img, cx, cy, span, angle, tilt):
+    m = projection(cx, cy, span, angle, tilt)
     return cv.warpPerspective(
         img, m, (1920, 1080), flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101
     )
@@ -52,7 +54,23 @@ def xy(points):
     return (np.array(points) - [-83.767, 42.294]) * [3072 / 0.046, -3072 / 0.034]
 
 
+def route_camera(s):
+    """Use this same projection for the raster and the moving route marks."""
+    if s < 20:
+        k = (s - 6.6) / 3.9
+        return 1536 + 225 * k, 1490 + 81 * k, 2560 - 1010 * k, 7 - 16 * k, 0.05
+    k = (s - 63) / 7
+    return (
+        2140 - 480 * k,
+        1610 + 48 * k,
+        735 + 1440 * step(k),
+        -12 + 21 * k,
+        0.08 + 0.07 * k,
+    )
+
+
 def roadwork():
+    R = Path(os.environ["ROOT"])
     db = sqlite3.connect(
         f"file:{R}/apps/web/map-data/ann-arbor.mbtiles?mode=ro", uri=True
     )
@@ -86,6 +104,7 @@ def roadwork():
 
 
 def field():
+    R = Path(os.environ["ROOT"])
     base, lanes = roadwork()
     aerial = cv.imread(str(R / "apps/web/public/realworld/ann-arbor-naip-2024.webp"))
     route = xy(load("journey.json")[0]["points"])
@@ -160,20 +179,17 @@ def field():
                     cv.LINE_AA,
                 )
                 cv.circle(plate, pt, 2, (231, 251, 255), -1, cv.LINE_AA)
-        if first:
-            return warp(
-                plate, 1536 + 225 * k, 1490 + 81 * k, 2560 - 1010 * k, 7 - 16 * k, 0.05
-            )
-        return warp(
-            plate,
-            2140 - 480 * k,
-            1610 + 48 * k,
-            735 + 1440 * step(k),
-            -12 + 21 * k,
-            0.08 + 0.07 * k,
-        )
+        return warp(plate, *route_camera(s))
 
     return atlas
+
+
+def scan_camera(s):
+    if s >= 90:
+        u = (s - 92) / 7
+        return 477 + 60 * u, 541 - 61 * u, 700 + 110 * u, -6 + 10 * u, 0.04
+    u = (s - 69) / 9
+    return 520 - 40 * u, 380 + 212 * u, 808 - 185 * u, 4 - 12 * u, 0.045
 
 
 def vision():
@@ -204,18 +220,13 @@ def vision():
                 255,
             )
         )
-        if thermal:
-            return warp(
-                plate, 477 + 60 * u, 541 - 61 * u, 700 + 110 * u, -6 + 10 * u, 0.04
-            )
-        return warp(
-            plate, 520 - 40 * u, 380 + 212 * u, 808 - 185 * u, 4 - 12 * u, 0.045
-        )
+        return warp(plate, *scan_camera(s))
 
     return scan
 
 
 if __name__ == "__main__":
+    cv.setNumThreads(3)
     fn = field() if sys.argv[1] == "field" else vision()
     for a, b in (
         [(158, 253), (1512, 1656), (2544, 2690)]

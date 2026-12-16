@@ -1,69 +1,92 @@
 WEBVTT
 
-00:01.000 --> 00:03.256
-From up here, the world looks still.
+00:00:01.170 --> 00:00:03.890
+You know that little blue line on the map?
 
-00:06.400 --> 00:07.868
-Come a little closer.
+00:00:03.890 --> 00:00:06.902
+The one that tells you how
+to get from here to there?
 
-00:10.650 --> 00:14.842
-In Ann Arbor, Michigan, explore
-the city in three dimensions.
+00:00:07.500 --> 00:00:09.883
+It makes a drive look so simple.
 
-00:16.100 --> 00:20.011
-Pick a street. Follow it all
-the way down to the pavement.
+00:00:10.880 --> 00:00:13.140
+This is Ann Arbor, Michigan.
 
-00:22.900 --> 00:24.886
-Welcome to Driving World.
+00:00:13.140 --> 00:00:16.783
+We're going from Munger to Hadley,
+just under a mile.
 
-00:28.000 --> 00:31.786
-This route follows real
-streets, from Munger to Hadley.
+00:00:18.300 --> 00:00:20.597
+But what does that line leave out?
 
-00:33.000 --> 00:34.896
-Now watch the car ahead.
+00:00:21.860 --> 00:00:23.890
+Well, for starters, there's us.
 
-00:37.000 --> 00:39.090
-It brakes. The gap closes.
+00:00:23.890 --> 00:00:25.480
+We're in the blue car.
 
-00:41.450 --> 00:43.549
-Our car comes to a stop.
+00:00:28.190 --> 00:00:30.423
+See that orange car up ahead?
 
-00:46.800 --> 00:48.672
-Change your point of view.
+00:00:32.200 --> 00:00:35.031
+Right now, we're thirty meters apart.
 
-00:51.700 --> 00:54.969
-See where the vehicles are,
-and how their paths cross.
+00:00:35.570 --> 00:00:37.889
+Watch what happens when they brake.
 
-01:00.600 --> 01:04.525
-Pull back, and one trip becomes
-part of a much bigger network.
+00:00:40.420 --> 00:00:43.528
+And just like that... we're down to nine.
 
-01:09.650 --> 01:16.832
-From the air, computer vision traces rooftops, turning
-imagery into building outlines you can review.
+00:00:45.670 --> 00:00:49.653
+Now, from the driver's seat,
+how far away does that look?
 
-01:18.600 --> 01:22.885
-At street level, follow the same
-vehicle from frame to frame.
+00:00:51.300 --> 00:00:54.580
+In SHERP-AI, we can take that same drive
 
-01:26.500 --> 01:30.981
-Across Michigan, map estimates
-of greenhouse gas emissions.
+00:00:54.580 --> 00:00:57.053
+and see it from just about any angle.
 
-01:32.350 --> 01:37.411
-Back in Ann Arbor, predict relative
-heat patterns from an aerial image.
+00:01:03.620 --> 00:01:05.896
+And there's our little blue line again.
 
-01:39.500 --> 01:43.441
-Select a property. Walk
-through a simulated interior.
+00:01:08.900 --> 00:01:11.720
+Remember those buildings we drove past?
 
-01:46.450 --> 01:51.670
-Even a duplicate record matters. Clean
-the data before it reaches the map.
+00:01:11.720 --> 00:01:16.147
+SHERP-AI can pick out rooftops
+like these from a single photo.
 
-01:54.500 --> 01:58.149
-SHERP-AI. Intelligence for the physical world.
+00:01:18.100 --> 00:01:19.850
+There's that orange car!
+
+00:01:19.850 --> 00:01:23.704
+This time, we're following it
+through a video of the drive.
+
+00:01:25.970 --> 00:01:30.891
+Zoom out, and you can see where
+Michigan's greenhouse gas emissions come from.
+
+00:01:32.350 --> 00:01:35.170
+Or, take that same photo of Ann Arbor.
+
+00:01:35.170 --> 00:01:37.826
+Which blocks do you think get the hottest?
+
+00:01:40.230 --> 00:01:44.021
+You can pick a house on the map,
+and take a look inside.
+
+00:01:45.850 --> 00:01:48.720
+This map started with ninety-six records.
+
+00:01:48.720 --> 00:01:50.814
+Five of them were duplicates.
+
+00:01:51.950 --> 00:01:55.207
+Funny how much a little blue line leaves out.
+
+00:01:56.370 --> 00:01:57.835
+SHERP-AI.

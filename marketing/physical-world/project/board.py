@@ -49,7 +49,7 @@ board.save(cache / "storyboard.jpg", quality=94, subsampling=0)
 lines = [
     "# Intelligence for the physical world",
     "",
-    "Kokoro · am_michael · English",
+    "Homepage edition · English · Synthesized locally with a blend of four Kokoro voices",
     "",
     "| Start | Narration |",
     "| --- | --- |",

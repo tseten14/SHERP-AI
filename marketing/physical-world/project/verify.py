@@ -14,7 +14,7 @@ dest = cache / "exports"
 
 def verify_captions(p, duration):
     def millis(stamp):
-        h, m, s, ms = map(int, re.split("[:,]", stamp))
+        h, m, s, ms = map(int, re.split("[:,.]", stamp))
         return ((60 * h + m) * 60 + s) * 1000 + ms
 
     srt = p.with_suffix(".srt") if duration < 120 else dest / "SHERP-AI.srt"
@@ -25,6 +25,15 @@ def verify_captions(p, duration):
         assert int(index) == len(expected) + 1 and 0 <= start < end <= duration * 1000
         assert not expected or start >= expected[-1][1]
         expected.append((start, end, "\n".join(words)))
+    if duration == 120:
+        vtt = (dest / "SHERP-AI.vtt").read_text().strip().split("\n\n")
+        assert vtt[0] == "WEBVTT"
+        web = []
+        for block in vtt[1:]:
+            interval, *words = block.splitlines()
+            start, end = map(millis, interval.split(" --> "))
+            web.append((start, end, "\n".join(words)))
+        assert web == expected
     embedded = []
     with av.open(p) as movie:
         for packet in movie.demux(subtitles=0):

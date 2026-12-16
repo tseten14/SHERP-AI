@@ -1,4 +1,9 @@
-# Production record · 15 December 2026
+# Production record · Homepage edit · 16 December 2026
+
+The new two-minute cut uses the December 15 captures. The 15- and 30-second editions retain their original audio and picture. The two-minute version uses a locally synthesized American English voice. The performance blends four Kokoro presets and varies pace and emphasis by scene. It uses no cloned speaker or external voice service.
+
+The route locator follows the globe camera and the animated route uses the aerial projection. The speed and distance readout uses the recorded vehicle states. Building proposals appear again on the heat pass using the same image coordinates and the second camera path. The heat legend now displays all 256 colors. The pauses around the stop and the return to the map leave room for tire sounds and a recurring three-note theme.
+
 
 ## What the camera saw
 
@@ -15,7 +20,7 @@ The launch film is built around SHERP-AI’s own Ann Arbor simulation. A headles
 | Heat | ThermalPredict AI on the exact roof crop, fold_0_best_ft.pt and refiner_fold_0.pt, 256 grid, inferno, 1st–99th percentile display | Relative intensity. The model has no temperature calibration for this output. |
 | Property | First city snapshot record, exterior camera, Front door and Enter building actions | The house and room are simulated. Interior details are illustrative. |
 | Bridge inventory | GeoData Engine backend, Spark 4.1.2, FHWA 2025 practice copy | The web connector was unconfigured, so the edit plots real backend output. Of 96 rows, five were repaired and five duplicates removed, leaving 82 bridges and nine culverts with zero errors. No publication to a live map. |
-| Brand and sound | Three diagonal gold strokes and two-tone wordmark from the site identity, Helvetica Neue, 19 local voice takes, synthesized score, wind, passing traffic, tires, engine and final chime | Separate narration, score, foley and mix WAV files in the working cache. No stock music or paid generation service. |
+| Brand and sound | Three diagonal gold strokes and two-tone wordmark from the site identity, Helvetica Neue, 20 new local voice takes, synthesized score, wind, passing traffic, tires, engine and final chime | Separate narration, score, foley and mix WAV files in the working cache. No stock music or paid generation service. |
 
 World Simulation and the MapDiff model lab were also opened during review. This film tests selected workflows and makes no platform-wide readiness claim.
 
@@ -29,7 +34,7 @@ Apple M5 Pro · 24 GB unified memory. Timings below are individual runs on diffe
 | [SAM 3](https://huggingface.co/facebook/sam3) · SAM license | Product inference and load took 45.19 s on the aerial crop. The confidence filter keeps roof detail visible under the overlay. |
 | [NanoDet](https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet) · OpenCV Zoo | 18.90 s end to end for 8 s of video. Worker reported 71.9 inference fps. Lead ID 1 was present in 191 of 192 frames. |
 | ThermalPredict and GeoData Engine | Heat inference with refiner took 4.18 s on MPS. The bridge process took 3.19 s. |
-| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) · Apache 2.0 | Compared af_heart and am_michael. Selected am_michael and adjusted Munger and SHERP-AI phonemes. Final narration pass took 28.16 s. |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) · Apache 2.0 | The original campaign used am_michael. The new full-length cut blends af_bella, af_heart, af_nicole and af_sarah. [Voice direction](project/home_voice.py) includes pronunciation for Munger and SHERP-AI, beat timing and 28 caption cues. |
 
 ## Video generation coverage
 
@@ -47,7 +52,7 @@ No text-to-video or image-to-video generation is represented as production foota
 
 Tested lower-resolution drafts, then locked the capture viewport to prevent adaptive resolution changes. Compared multiple turn timings and camera positions. The 19-second simulation offset kept the car and junction in frame while another take passed behind foliage. Checked the side view, turning trajectory, stop, overhead transition, depth alignment, identification box and portrait reframe. The simulator retains simplified facades, trees and soft roof textures in the high pullback. This is a stylized reconstruction.
 
-Reviewed draft and final frame sequences across the entire timeline, individual full-size frames, the full soundtrack in sections and short-cut samples. These were sampled visual reviews and repeated full decodes, without several uninterrupted real-time viewings. [Verification](project/verify.py) decodes every frame, checks timestamp continuity, duration, format, missing picture and audio levels, compares timed text against SRT, then hashes each MP4. The longest near-identical run in either long export was two frame changes at the low-resolution test threshold. The [report](checks.json) is specific to these delivered files.
+Reviewed draft and final frame sequences across the entire timeline, individual full-size frames, the full soundtrack in sections and short-cut samples. These were sampled visual reviews and repeated full decodes, without several uninterrupted real-time viewings. [Verification](project/verify.py) decodes every frame, checks timestamp continuity, duration, format, missing picture and audio levels, matches both embedded text and the homepage WebVTT to the SRT, then hashes each MP4. The longest near-identical run in either long export was two frame changes at the low-resolution test threshold. The [report](checks.json) is specific to these delivered files.
 
 ## Credits to carry with distribution
 

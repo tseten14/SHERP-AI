@@ -1,9 +1,10 @@
 """Original stereo score in D, 96 bpm. All instruments and foley synthesized here."""
 
-from voice import cues
+from home_voice import TAKES, script
 import numpy as np
 import soundfile as sf
 import os
+from scipy.ndimage import uniform_filter1d
 from scipy.signal import sosfilt, butter, fftconvolve, resample_poly
 from pathlib import Path
 
@@ -130,7 +131,7 @@ for bar in range(24):
                     bed,
                     wind(0.23, [4800, 9500]) * np.exp(-t * (28 if h else 48)),
                     start + h * 0.3125,
-                    vol * 0.010,
+                    vol * 0.006,
                     (-1) ** j * 0.39,
                 )
                 idx = [0, 2, 1, 4, 2, 1, 3, 1][(j * 2 + h) % 8]
@@ -166,6 +167,39 @@ for t, m in [
     (116.5, 38),
 ]:
     note(m, t, 3.5, 0.103, "glass", 0.18 * wave(t))
+# The blue-line motif. A soft hammer onset and slightly detuned partials
+# follow the map locator, the stopped car and the return to the same street.
+for start, notes in [
+    (3.65, [69, 72, 76]),
+    (16.72, [67, 72, 76]),
+    (39.2, [67, 64, 62]),
+    (58.1, [67, 72, 76]),
+    (65.82, [69, 72, 77]),
+    (75.93, [67, 72, 76]),
+    (97.88, [67, 72, 76]),
+    (110.61, [69, 72, 77]),
+]:
+    for j, m in enumerate(notes):
+        t = times(3.85)
+        f = hz(m)
+        x = sum(
+            weight
+            * wave(f * t * partial * np.sqrt(1 + partial**2 * 0.00019))
+            * np.exp(-t * (0.94 + 0.4 * partial))
+            for partial, weight in [
+                (1, 1),
+                (1.003, 0.4),
+                (2, 0.41),
+                (3, 0.12),
+                (5, 0.06),
+            ]
+        )
+        x *= 1 - np.exp(-t * 135)
+        x += wind(3.85, [730, 2900]) * 0.032 * np.exp(-t * 55)
+        place(
+            bed, x, start + [0, 0.47, 1.31][j], [0.036, 0.029, 0.025][j], (j - 1) * 0.35
+        )
+
 # Spatial tail with a 30 ms pre-delay
 for channel in range(2):
     t = times(3)
@@ -184,41 +218,19 @@ for channel in range(2):
         fx[int(start * sr) : int((start + seconds) * sr), channel] += (
             wind(seconds, band) * vol * np.sin(t * np.pi / seconds) ** 0.8
         )
-for at in [
-    6.9,
-    9.9,
-    18.35,
-    22,
-    32,
-    45,
-    48.7,
-    51,
-    55,
-    58,
-    64,
-    69,
-    73,
-    78,
-    86,
-    92,
-    95.2,
-    99,
-    103,
-    106,
-    112,
-    115.6,
-]:
+# Save the sweeps for changes of scale. At the stop, leave just tires and idle.
+for at in [6.9, 18.35, 48.7, 64, 78, 95.2, 112, 115.6]:
     t = times(2.5)
     env = np.exp(-(((t - 1) / 0.45) ** 2))
     for channel in range(2):
         sweep = wind(2.5, [94, 970]) * env + wind(2.5, [750, 6400]) * 0.24 * env**3
         fx[int((at - 1) * sr) : int((at + 1.5) * sr), channel] += (
-            sweep * 0.022 * (0.7 + 0.3 * wave(0.3 * t + channel * 0.5))
+            sweep * 0.016 * (0.7 + 0.3 * wave(0.3 * t + channel * 0.5))
         )
-    if at in (6.9, 22, 45, 64, 78, 99, 112, 115.6):
+    if at in (6.9, 64, 112):
         t = times(3)
         place(
-            fx, wave(t * 36 + 1.5 * (1 - np.exp(-t * 28))) * np.exp(-t * 2.4), at, 0.17
+            fx, wave(t * 36 + 1.5 * (1 - np.exp(-t * 28))) * np.exp(-t * 2.4), at, 0.115
         )
 for start, seconds in [(20, 44), (78, 8)]:
     t = times(seconds)
@@ -241,22 +253,47 @@ for at in [24.2, 31.2, 51.9, 56.3, 83.2]:
     w = wind(2, [130, 2900]) * 0.025 * np.exp(-(((t - 1) / 0.42) ** 2))
     for channel in range(2):
         fx[int(at * sr) : int((at + 2) * sr), channel] += w * (t if channel else 2 - t)
+# A little tire grit under braking, tightly coupled to the recorded stop.
+t = times(4.2)
+place(fx, wind(4.2, [410, 3400]) * np.sin(t * np.pi / 4.2) ** 2, 36.5, 0.008, 0.12)
+
 duck = np.ones(n, "f")
-for i, (start, end, text) in enumerate(cues):
-    x, rate = sf.read(C / f"audio/am_michael-{i}.wav")
-    assert rate == sr and len(x) / sr < end - start + 0.03
-    x = filt(x, [64, 10500])
-    x *= 0.148 / np.sqrt(np.mean(x * x))
-    x = 0.68 * np.tanh(x / 0.68)
+for i, (start, _, db, _) in enumerate(script):
+    x, rate = sf.read(TAKES / f"{i:02}.wav")
+    assert rate == sr and start + len(x) / sr < (
+        script[i + 1][0] if i + 1 < len(script) else 120
+    )
+    # Preserve phrase dynamics and breaths. Only tame bursts of sibilance.
+    x = filt(x, [78, 10900])
+    hi = filt(x, [5200, 10600])
+    level = np.sqrt(np.maximum(0, uniform_filter1d(hi**2, sr // 60)))
+    x -= hi * np.clip((level - 0.027) * 6.5, 0, 0.37)
+    x *= 1.80 * 10 ** (db / 20)
+    x[:120] *= np.linspace(0, 1, 120)
+    x[-240:] *= np.linspace(1, 0, 240)
     place(dry, x, start, 1)
-    a = int(sr * start)
+    a = round(sr * start)
     b = a + len(x)
-    duck[a:b] = 0.49
-    duck[a - 8400 : a] = np.minimum(duck[a - 8400 : a], np.linspace(1, 0.49, 8400))
-    duck[b : b + 15600] = np.minimum(duck[b : b + 15600], np.linspace(0.49, 1, 15600))
+    duck[a:b] = 0.55
+    for left, right, x0, x1 in [(a - 9600, a, 1, 0.55), (b, b + 21500, 0.55, 1)]:
+        shape = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, right - left))
+        duck[left:right] = np.minimum(duck[left:right], x0 + (x1 - x0) * shape)
+
+# Short stereo room reflections keep the center voice close on headphones.
+for c in range(2):
+    t = times(0.5)
+    ir = wind(0.5, [180, 5500]) * np.exp(-t * 20)
+    ir[: 430 + 100 * c] = 0
+    ir *= 0.055 / np.linalg.norm(ir)
+    dry[:, c] += fftconvolve(dry[:, c], ir, "full")[:n]
 for name, x in [("score", bed), ("foley", fx), ("narration", dry)]:
     sf.write(C / (name + ".wav"), x, sr, subtype="FLOAT")
-mix = (bed * 0.8 + fx) * duck[:, None] + dry
+ride = np.interp(
+    np.arange(n) / sr,
+    [0, 33, 36, 40, 43, 46, 56, 59, 63, 70, 111, 116, 120],
+    [1, 1, 0.86, 0.32, 0.35, 1, 1, 1.12, 1.12, 1, 1, 0.92, 1],
+)
+mix = bed * (0.76 * ride * duck)[:, None] + 0.88 * fx * duck[:, None] + dry
 mix[:sr] *= np.linspace(0, 1, sr)[:, None]
 mix[-sr * 2 :] *= np.linspace(1, 0, sr * 2)[:, None]
 sf.write(

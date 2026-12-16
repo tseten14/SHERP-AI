@@ -57,7 +57,7 @@ def encode(kind, secs, image, sound, subtitle, options, chapters=False):
         "48",
         *options,
         "-af",
-        "volume=1.7dB",
+        "anull" if secs == 120 else "volume=1.7dB",
         "-c:a",
         "aac",
         "-b:a",
@@ -102,8 +102,9 @@ if __name__ == "__main__":
         )
     )
     captions = dest / "SHERP-AI.srt"
-    shutil.copyfile(C / "am_michael.srt", captions)
     if "shorts" not in sys.argv:
+        shutil.copyfile(C / "home.srt", captions)
+        shutil.copyfile(C / "home.vtt", dest / "SHERP-AI.vtt")
         encode(
             "Master",
             120,
