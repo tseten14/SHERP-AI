@@ -14,6 +14,8 @@ test("Geo-Video identifies the local capabilities response and rejects other lis
           "open-source": { available: true },
           geovision: { available: false },
           yolo: { available: false },
+          sam3: { available: false },
+          "sam3.1": { available: false },
         }),
       );
       return;
