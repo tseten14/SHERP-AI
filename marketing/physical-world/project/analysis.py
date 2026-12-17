@@ -17,8 +17,8 @@ if mode == "bridges":
     sys.path[:0] = [
         str(root / p)
         for p in [
-            "products/geodata-engine/scripts",
-            "products/geodata-engine/backend",
+            "products/mapping/geodata-engine/scripts",
+            "products/mapping/geodata-engine/backend",
             "packages/mapping-contracts/python",
         ]
     ]
@@ -45,7 +45,7 @@ elif mode in ("cv", "heat"):
     tile.save(buf, "PNG")
     (out / "tile.png").write_bytes(buf.getvalue())
     if mode == "cv":
-        sys.path.insert(0, str(source / "products/cv-scan-satellite/backend"))
+        sys.path.insert(0, str(source / "products/vision/cv-scan-satellite/backend"))
         import sam3_service as sam
 
         assert sam.load_sam3()
@@ -53,7 +53,7 @@ elif mode in ("cv", "heat"):
         print(len(result["detections"]))
         (out / "cv.json").write_text(json.dumps(result))
     else:
-        sys.path.insert(0, str(source / "products/thermalpredict-ai/backend"))
+        sys.path.insert(0, str(source / "products/climate/thermalpredict-ai/backend"))
         import inference
 
         result = inference.predict_rgb_to_thermal(

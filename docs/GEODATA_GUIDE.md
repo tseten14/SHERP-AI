@@ -32,7 +32,7 @@ id,feature_type,longitude,latitude
 For a historical road map, ask your local administrator to prepare the file below in the [configured project environment](GEODATA_ENGINE.md#run-locally). This command creates a new file and prints the source information. It makes no publication request.
 
 ```sh
-python products/geodata-engine/scripts/sample_ingestion.py roads | python -c 'import json,sys; r=json.load(sys.stdin); open("roads.geojson","x",encoding="utf8").write(r["content"]); print(r["provenance"])'
+python products/mapping/geodata-engine/scripts/sample_ingestion.py roads | python -c 'import json,sys; r=json.load(sys.stdin); open("roads.geojson","x",encoding="utf8").write(r["content"]); print(r["provenance"])'
 ```
 
 Repeat the import with `roads.geojson`, a new map ID and the printed source name, URL, license and source version. Credit **© OpenStreetMap contributors**, [ODbL 1.0](https://www.openstreetmap.org/copyright). The November 2026 Ann Arbor sample contains 154 road lines. Expect the first 25 in review. After publication inspect a road's name and source tags. The archive describes a past snapshot. It cannot tell you whether a road is open today.

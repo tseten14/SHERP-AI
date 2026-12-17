@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
     "dev:all": "node scripts/dev-server.mjs",
-    "dev:geo-video": "bash products/geo-video/dev.sh",
-    "dev:ndc": "node products/ndc-data-explorer/scripts/dev_sherpai.mjs",
+    "dev:geo-video": "bash products/vision/geo-video/dev.sh",
+    "dev:ndc": "node products/climate/ndc-data-explorer/scripts/dev_sherpai.mjs",
     "dev:companions": "node scripts/dev-companions.mjs",
     "dev:local": "node data-pipeline/local-db.ts dev",
     "start:local": "node data-pipeline/local-db.ts web",

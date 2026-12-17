@@ -2,7 +2,7 @@
 
 Use **Driving Simulation** to replay an Ann Arbor trip with traffic, weather and junction controls. Choose **World Simulation** for manual street exploration, walking and drone flight. Both are under **Workspaces → Geography**.
 
-For **Play here** or **Launch Game** on a prepared Mac, open [Gaming Simulation](../products/gaming-simulation/README.md) at `/gaming-simulation`. The browser path `/maps/gaming-simulation` opens **World Simulation**. Its saved locations and the Driving Simulation offline packs are separate from the Mac installation.
+For **Play here** or **Launch Game** on a prepared Mac, open [Gaming Simulation](../products/simulation/gaming-simulation/README.md) at `/gaming-simulation`. The browser path `/maps/gaming-simulation` opens **World Simulation**. Its saved locations and the Driving Simulation offline packs are separate from the Mac installation.
 
 ## Driving Simulation film
 

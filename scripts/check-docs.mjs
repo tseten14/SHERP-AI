@@ -86,16 +86,16 @@ const guides = [
     .map((item) => join("products", item.name, "README.md")),
   ...[
     "docs",
-    "products/gaming-simulation/docs",
+    "products/simulation/gaming-simulation/docs",
     "marketing/physical-world",
   ].flatMap((dir) =>
     readdirSync(join(root, dir), { recursive: true })
       .filter((file) => file.endsWith(".md"))
       .map((file) => join(dir, file)),
   ),
-  ...readdirSync(join(root, "products/geo-video"))
+  ...readdirSync(join(root, "products/vision/geo-video"))
     .filter((file) => file.endsWith(".md") && file !== "README.md")
-    .map((file) => join("products/geo-video", file)),
+    .map((file) => join("products/vision/geo-video", file)),
 ];
 
 // Settings uses a small Markdown subset. Check the rendered heading IDs before

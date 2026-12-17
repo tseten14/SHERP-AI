@@ -8,7 +8,7 @@ The `@sherpai/web` npm workspace serves the Next.js App Router site. Follow the 
 | --- | --- |
 | [src/app](src/app/) | Pages, layouts, metadata and route-specific styles. [Settings](src/app/settings/) renders the two in-app Markdown guides. |
 | [src/app/(workspace)](src/app/(workspace)/) | Map and simulation entry points, dynamic companion route, native Mapping pages and the persistent layout |
-| [src/app/gaming-simulation](src/app/gaming-simulation/) | Local Mac launcher and in-tab player. [Native runtime and installation](../../products/gaming-simulation/README.md) live under products. |
+| [src/app/gaming-simulation](src/app/gaming-simulation/) | Local Mac launcher and in-tab player. [Native runtime and installation](../../products/simulation/gaming-simulation/README.md) live under products. |
 | [src/app/api](src/app/api/) | Server request handlers. Keep the [HTTP reference](../../docs/API_REFERENCE.md) aligned with method and path changes. |
 | [src/components/account](src/components/account/) | Login and registration forms, shared layout and locally generated account artwork |
 | [src/components/site](src/components/site/) | Site headers, [film player](src/components/site/launch-film.tsx), Ask SherpAI, homepage preview, work gallery and footprint example |

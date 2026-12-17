@@ -14,7 +14,7 @@ import {
 import styles from "./mapdiff-lab.module.css";
 
 const notebook =
-  "https://github.com/tseten14/SHERP-AI/blob/main/products/mapdiff-ai/MapDiff_AI.ipynb";
+  "https://github.com/tseten14/SHERP-AI/blob/main/products/mapping/mapdiff-ai/MapDiff_AI.ipynb";
 const percent = (value: number) => (value * 100).toFixed(2) + "%";
 const count = (value: number) => value.toLocaleString("en-US");
 const score = (value: number) =>

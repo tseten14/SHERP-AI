@@ -6,13 +6,13 @@ on:
   pull_request:
     paths:
       - ".github/workflows/mapping-dependencies.yml"
-      - "products/geodata-engine/backend/requirements.txt"
-      - "products/mapdiff-ai/requirements.txt"
+      - "products/mapping/geodata-engine/backend/requirements.txt"
+      - "products/mapping/mapdiff-ai/requirements.txt"
   push:
     paths:
       - ".github/workflows/mapping-dependencies.yml"
-      - "products/geodata-engine/backend/requirements.txt"
-      - "products/mapdiff-ai/requirements.txt"
+      - "products/mapping/geodata-engine/backend/requirements.txt"
+      - "products/mapping/mapdiff-ai/requirements.txt"
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
             uv pip compile --python-version 3.14 --python-platform "$target" \
               --generate-hashes --no-header --no-annotate -q \
               -o "$RUNNER_TEMP/resolutions/$target.txt" \
-              products/geodata-engine/backend/requirements.txt products/mapdiff-ai/requirements.txt
+              products/mapping/geodata-engine/backend/requirements.txt products/mapping/mapdiff-ai/requirements.txt
           done
       - name: Audit resolved packages without installing either runtime
         run: |

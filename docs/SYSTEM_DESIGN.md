@@ -34,12 +34,12 @@ Choose one website mode. The integrated server already mounts the game launcher.
 | `apps/web/src/components/navigation` | MapLibre map, styles, controls, feature inspection, and travel time comparison. Start at `app.tsx` and `directions/panel.tsx`. |
 | `apps/web/src/features/realworld` | World worker, terrain and mesh generation, driving dynamics, Three.js scene, traffic, and streaming. |
 | `apps/web/public/gaming-simulation` | World Simulation browser runtime and assets, embedded in its own workspace. |
-| `apps/web/src/app/gaming-simulation` and `products/gaming-simulation` | Mac launcher UI and tab player, local Godot project, asset preparation and benchmarks. |
+| `apps/web/src/app/gaming-simulation` and `products/simulation/gaming-simulation` | Mac launcher UI and tab player, local Godot project, asset preparation and benchmarks. |
 | `apps/web/src/features/mapping` and `apps/web/src/lib/mapping-gateway.ts` | Mapping UI and same-origin, allowlisted session gateway for GeoData and MapDiff. |
 | `apps/web/src/features/real-estate` and `apps/web/src/lib/real-estate` | Property browsing, public city GIS, optional local snapshots, licensed data imports, and enquiries. |
 | `apps/web/src/lib/map` and `apps/web/map-data` | PostGIS and archive adapters, schema, and packaged Ann Arbor MBTiles. |
 | `packages/` | Project content, design tokens, map types and Python mapping contracts. |
-| `products/` | Seven analysis companions, GeoData, MapDiff and the local game. Each product owns its runtime dependencies. |
+| `products/` | Analysis apps, mapping services and the local game, grouped by type: `vision/`, `climate/`, `mobility/`, `simulation/` and `mapping/`. Each product owns its runtime dependencies and can be started without the rest of the site. |
 | `marketing/physical-world` and `apps/web/public/film` | Home film production files and published playback assets. |
 | `data-pipeline/` | Inventory preparation, staging, local database commands, and offline model and terrain processing. |
 | `scripts/` | Development gateway, companion launchers, and repository utilities. |
@@ -120,7 +120,7 @@ The local launcher and the static assets for [World Simulation](/maps/gaming-sim
 - **Launch Game** opens a native window. **Play here** embeds Free Roam in a canvas and sends controls back to the same local Godot runtime. The player reads length-prefixed JPEG frames and uses a session token. Compare canvas submissions with engine FPS separately. Godot advances Jolt physics at 60 Hz and interpolates the rendered pose.
 - The default game data root is `~/Library/Application Support/SherpAI/Gaming Simulation`. Set `SHERPAI_GAME_DATA` to an absolute path to override it. Prepare geometry, materials, animation and audio before play. The runtime streams local chunks from disk.
 - **Download Game** verifies the prepared local ZIP against its SHA-256 sidecar before serving it. Keep private packages, geographic datasets, generated worlds and model weights outside the site bundle and Git.
-- See `products/gaming-simulation/README.md` for installation, `products/gaming-simulation/docs/free-roam.md` for offline checks and `products/gaming-simulation/docs/munger-benchmark.md` for measurements. Record the route, display, quality, renderer and frame-time distribution for each mode. A fixed physics tick cannot establish a rendering frame rate.
+- See `products/simulation/gaming-simulation/README.md` for installation, `products/simulation/gaming-simulation/docs/free-roam.md` for offline checks and `products/simulation/gaming-simulation/docs/munger-benchmark.md` for measurements. Record the route, display, quality, renderer and frame-time distribution for each mode. A fixed physics tick cannot establish a rendering frame rate.
 
 ## Companion services
 
@@ -128,19 +128,21 @@ The integrated launcher mounts most companion UIs at `/local-tools/<id>/` and fo
 
 | Tool | Source | Standalone port | Inputs and services |
 | --- | --- | --- | --- |
-| CV Building Footprints | `products/a2-footprints` | 8181 | Review API, PostGIS, imagery and SAM 3. |
-| CV Scan Satellite | `products/cv-scan-satellite` | 8182 | Detection API, satellite imagery, and optional Street View credentials. |
-| Geo-Video | `products/geo-video` | 8186 | Local recordings, optional GPS and motion logs, model files and temporary exports. |
-| ThermalPredict AI | `products/thermalpredict-ai` | 8183 | Inference API and model checkpoint. |
-| Traffic GeoAI | `products/traffic-geoai` | 8184 | Traffic and contacts APIs with optional local MongoDB. |
-| 3D Emission Map | `products/ndc-data-explorer` | 8086 | Climate TRACE emissions API. Hosted separately on Vercel. |
-| Autonomy Roadmate | `products/autonomy-roadmate` | 8185 | Route comparison frontend and its roadway service configuration. |
+| CV Building Footprints | `products/vision/a2-footprints` | 8181 | Review API, PostGIS, imagery, SAM 3 and SAM 3.1. |
+| CV Scan Satellite | `products/vision/cv-scan-satellite` | 8182 | Entrance detection API, Street View imagery, SAM 3 and SAM 3.1. |
+| Geo-Video | `products/vision/geo-video` | 8186 | Local recordings, optional GPS and motion logs, model files and temporary exports. SAM 3.1 tracks objects through the clip. |
+| ThermalPredict AI | `products/climate/thermalpredict-ai` | 8183 | Inference API and model checkpoint. |
+| Traffic GeoAI | `products/mobility/traffic-geoai` | 8184 | Traffic and contacts APIs with optional local MongoDB. |
+| 3D Emission Map | `products/climate/ndc-data-explorer` | 8086 | Climate TRACE emissions API. Hosted separately on Vercel. |
+| Autonomy Roadmate | `products/mobility/autonomy-roadmate` | 8185 | Route comparison frontend and its roadway service configuration. |
 
 The registry in `apps/web/src/lib/companion-apps.ts` enables Analysis in local development. Other builds can enable it with `SHERPAI_ENABLE_ANALYSIS=1` or `NEXT_PUBLIC_ANALYSIS_TOOLS=1`. Set hosted URLs before building so `next.config.ts` can include their origins in the frame policy. Hosted targets require HTTPS, a non-loopback address and a service that permits embedding. The emissions explorer has a published fallback. A visible menu entry can still show **Workspace unavailable**.
 
-Geo-Video stays on its own loopback origin. It has no hosted target or shared gateway mount. The integrated launcher prepares its Python environment and verifies its weights before starting it. The first run needs uv and a connection to fetch dependencies. The workspace checks the local capabilities endpoint before opening the player. To run it separately, follow `products/geo-video/README.md` and use `npm run dev:geo-video`. Keep upload handles private and remove test recordings after export. A separately started player survives shutdown of the integrated server.
+Geo-Video stays on its own loopback origin. It has no hosted target or shared gateway mount. The integrated launcher prepares its Python environment and verifies its weights before starting it. The first run needs uv and a connection to fetch dependencies. The workspace checks the local capabilities endpoint before opening the player. To run it separately, follow `products/vision/geo-video/README.md` and use `npm run dev:geo-video`. Keep upload handles private and remove test recordings after export. A separately started player survives shutdown of the integrated server.
 
 CV Building Footprints and CV Scan Satellite share one SAM 3 worker in integrated mode. Set `SAM3_MODEL_DIR` to an installed snapshot. Check the worker logs or the nested `sam3` object at `/local-tools/cv-scan-satellite/api/health` for readiness and device.
+
+SAM 3.1 is the separate `facebook/sam3.1` multiplex checkpoint. The same `HF_TOKEN` accepted for `facebook/sam3` is enough. Geo-Video uses it as a video tracker and draws a silhouette per object. CV Scan Satellite and CV Building Footprints run it on one still image: entrances in Facade Mapper, building outlines in a footprint scan. Facade Mapper no longer offers a Buildings target. When a tool is opened inside the SherpAI workspace, it hides its own copy of the feature name so the workspace header is the only title.
 
 The NDC map calls `/api/v1/emissions/map?gadm_id=USA&year=2024` on its own backend. U.S. states request mapped sources using the state ID and request the statewide inventory separately. These totals represent different coverage. Keep both labels accurate when editing the component. The NDC deployment builds from its product directory and uses `vercel.json` there.
 

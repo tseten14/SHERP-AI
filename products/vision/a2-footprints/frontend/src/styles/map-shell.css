@@ -1,0 +1,262 @@
+/* SHERP top bar + flex workspace body (tools | map | agent). */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.sherp-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+@media (min-width: 901px) {
+  .sherp-workspace-embedded {
+    --workspace-scale: 0.8;
+    zoom: var(--workspace-scale);
+    height: calc(100dvh / var(--workspace-scale));
+  }
+
+  .sherp-workspace-embedded .tools-sidebar.sidebar {
+    --sidebar-w: calc(clamp(256px, 18vw, 360px) / var(--workspace-scale));
+  }
+
+  .sherp-workspace-embedded :is(.agent-panel, .footprint-editor) {
+    --agent-w: calc(clamp(256px, 18vw, 380px) / var(--workspace-scale));
+  }
+}
+
+.sherp-workspace-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  position: relative;
+}
+
+.sherp-workspace-body > .tools-sidebar.sidebar,
+.sherp-workspace-body > .map-wrap,
+.sherp-workspace-body > .agent-panel,
+.sherp-workspace-body > .footprint-editor {
+  min-height: 0;
+}
+
+.nav-bar {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  padding: 0.4rem 2vw;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.nav-bar-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+/* The workspace header already shows SherpAI and this tool's name. */
+.sherp-workspace-embedded .nav-bar-brand {
+  display: none;
+}
+
+.nav-bar-brand .wordmark {
+  color: #f5f7ed;
+  font-size: 1.15rem;
+}
+
+.nav-bar-brand .wordmark-ai {
+  color: var(--color-accent);
+}
+
+.nav-bar-subtitle {
+  margin: 0;
+  font: 600 0.75rem/1.2 var(--font-data);
+  color: hsl(var(--sherp-dark-muted));
+  letter-spacing: 0.02em;
+}
+
+.nav-bar-modes {
+  display: flex;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.nav-bar-modes .mode-tab-badge {
+  margin-left: 0.35rem;
+  font-size: 0.7rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 2px;
+  background: #2d4a3a;
+  color: var(--color-accent);
+}
+
+.nav-bar-resources {
+  display: flex;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.sherp-workspace .nav-bar button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out),
+.sherp-workspace .tools-sidebar button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out),
+.sherp-workspace .tools-sidebar select,
+.sherp-workspace .tools-sidebar input:not([type="checkbox"]) {
+  min-height: 36px;
+  font: inherit;
+}
+
+.sherp-workspace .nav-bar button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out) {
+  border: 1px solid hsl(var(--sherp-dark-ink) / .16);
+  background: hsl(var(--sherp-dark-ink) / .075);
+  color: hsl(var(--sherp-dark-ink));
+  padding: 0.32rem 0.65rem;
+  border-radius: var(--radius-control);
+}
+
+.sherp-workspace .nav-bar [aria-pressed="true"],
+.sherp-workspace .nav-bar-modes button[aria-selected="true"],
+.sherp-workspace .tools-sidebar .nav-primary {
+  background: var(--ui-fill);
+  color: white;
+  border-color: transparent;
+}
+
+.sherp-workspace .tools-sidebar.sidebar {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-raised);
+  border-right: 1px solid var(--color-line);
+  box-shadow: none;
+  padding-top: 8px;
+  contain: none;
+  transition:
+    width 0.12s ease-out,
+    opacity 0.12s ease-out,
+    border-color 0.12s ease-out,
+    transform 0.12s ease-out;
+}
+
+.sherp-workspace .agent-panel,
+.sherp-workspace .footprint-editor {
+  contain: none;
+  transition: width 0.12s ease-out, opacity 0.12s ease-out, border-color 0.12s ease-out;
+}
+
+.sherp-workspace.sidebar-collapsed .tools-sidebar.sidebar,
+.sherp-workspace.agent-collapsed .agent-panel {
+  visibility: hidden;
+}
+
+.sherp-workspace .tools-sidebar.sidebar::before,
+.sherp-workspace .tools-sidebar.sidebar::after {
+  display: none;
+}
+
+.sherp-workspace .tools-sidebar .body.mode-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px 14px;
+}
+
+.map-reopen-chip {
+  border: 1px solid var(--ui-edge) !important;
+  background: var(--ui-glass) !important;
+  color: var(--ui-blue) !important;
+  box-shadow: var(--ui-shadow);
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0.32rem 0.75rem;
+  border-radius: var(--radius-control);
+}
+
+.map-reopen-chip:hover {
+  background: var(--ui-selected) !important;
+}
+
+.map-reopen-chip:focus-visible {
+  outline: 3px solid var(--color-accent);
+}
+
+.sherp-workspace .agent-panel,
+.sherp-workspace .footprint-editor {
+  background: var(--color-raised);
+  border-left: 1px solid var(--color-line);
+}
+
+@media (max-width: 700px) {
+  .nav-bar {
+    gap: 0.35rem;
+    font-size: 0.85rem;
+  }
+
+  .nav-bar-modes {
+    order: 2;
+    width: 100%;
+  }
+
+  .nav-bar button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out) {
+    min-height: 40px;
+  }
+}
+
+/* Mobile panels occupy the same sheet. Leave space for switching above it. */
+@media (max-width: 900px) {
+  .sherp-workspace-body {
+    --panel-height: clamp(140px, min(58dvh, 520px), 100% - 120px);
+  }
+
+  .sherp-workspace .sherp-workspace-body > .tools-sidebar.sidebar,
+  .sherp-workspace:not(.agent-collapsed) .sherp-workspace-body > .agent-panel {
+    position: absolute;
+    inset: auto 0 0 0;
+    width: 100%;
+    max-width: none;
+    height: var(--panel-height);
+    z-index: 1200;
+    border-right: none;
+    border-top: 1px solid var(--color-line);
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+    box-shadow: none;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transform: translateY(0);
+  }
+
+  .sherp-workspace.sidebar-collapsed .sherp-workspace-body > .tools-sidebar.sidebar {
+    width: 100%;
+    transform: translateY(110%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .sherp-workspace .map-wrap .map-reopen-bar {
+    top: auto;
+    bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+    inset-inline: 3rem;
+    justify-content: center;
+  }
+
+  .sherp-workspace:is(:not(.sidebar-collapsed), :not(.agent-collapsed)) .map-wrap .map-reopen-bar {
+    bottom: calc(var(--panel-height) + 12px);
+    inset-inline: 12px;
+    justify-content: flex-end;
+  }
+
+  .sherp-workspace:is(:not(.sidebar-collapsed), :not(.agent-collapsed)) .map-wrap .review-touch-bar {
+    display: none;
+  }
+}

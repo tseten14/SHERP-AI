@@ -30,8 +30,8 @@ Start with the URL. Next.js resolves pages under [apps/web/src/app](../apps/web/
 | `/maps/realworld-simulation` | Driving Simulation | `app/(workspace)/maps/realworld-simulation/`, `features/realworld/simulator.tsx`, `features/realworld/world.worker.ts` |
 | `/maps/gaming-simulation` | World Simulation | `app/(workspace)/maps/gaming-simulation/client.tsx` and the [embedded runtime](../apps/web/public/gaming-simulation/) |
 | `/maps/real-estate` | Properties, parcel layers and tours | `features/real-estate/workspace.tsx`, `lib/real-estate/` |
-| `/tools/geodata-engine` | Data Ingestion Pipeline | `app/(workspace)/tools/geodata-engine/`, `features/mapping/`, [GeoData](../products/geodata-engine/) |
-| `/tools/mapdiff-ai` | Model lab and map comparison | `app/(workspace)/tools/mapdiff-ai/`, `features/mapping/`, [MapDiff](../products/mapdiff-ai/) |
+| `/tools/geodata-engine` | Data Ingestion Pipeline | `app/(workspace)/tools/geodata-engine/`, `features/mapping/`, [GeoData](../products/mapping/geodata-engine/) |
+| `/tools/mapdiff-ai` | Model lab and map comparison | `app/(workspace)/tools/mapdiff-ai/`, `features/mapping/`, [MapDiff](../products/mapping/mapdiff-ai/) |
 | `/tools/[tool]` | Seven Analysis registrations, including local-only Geo-Video | `lib/companion-apps.ts`, `lib/companion-mount.mjs`, `app/api/workspace/[tool]/route.ts`, `components/workspace/companion-pane.tsx`, [product directory](../products/README.md) |
 
 Several workspace pages return `null`. Their metadata lives in `page.tsx`, while `components/workspace/shell.tsx` mounts and retains the actual map or companion. The two Mapping pages supply their own children. Start with `lib/workspace-directory.ts` for ordering and `lib/mapping-tools.ts` for Mapping labels. When adding a tool, check the shell, directory, frame policy and readiness probe together.
@@ -43,8 +43,8 @@ Several workspace pages return `null`. Their metadata lives in `page.tsx`, while
 | Sign-in or session lifetime | `proxy.ts`, `app/api/login/`, `app/api/signup/`, `app/api/logout/`, `lib/site-gate.mjs`. `lib/accounts.mjs` selects SQLite or the `lib/account-postgres.mjs` adapter. Run the Node tests and the site suite. |
 | Login and homepage film | `components/site/launch-film.tsx`, [media and captions](../apps/web/public/film/), `proxy.ts` guest allowance and [production notes](../marketing/physical-world/RENDER.md). Test signed-out playback and the Home dialog. |
 | Ask SherpAI | `components/site/site-assistant.tsx`, `app/api/chat/route.ts`, `lib/site-chat.ts`, [user guide](USER_GUIDE.md) and [assistant specs](../apps/web/tests/site/assistant.spec.ts). |
-| Game transport or package | `app/gaming-simulation/launcher.ts`, `app/gaming-simulation/player-transport.ts`, `app/api/gaming-simulation/`, [integrated gateway](../scripts/dev-server.mjs), [native launcher](../products/gaming-simulation/scripts/launcher.mjs) and [player protocol](../products/gaming-simulation/scripts/web-player.mjs). |
-| Geo-Video | [Standalone loopback service](../products/geo-video/api.py), [player](../products/geo-video/ui/), [local setup](../products/geo-video/README.md) and [workspace specs](../apps/web/tests/site/geo-video.spec.ts). |
+| Game transport or package | `app/gaming-simulation/launcher.ts`, `app/gaming-simulation/player-transport.ts`, `app/api/gaming-simulation/`, [integrated gateway](../scripts/dev-server.mjs), [native launcher](../products/simulation/gaming-simulation/scripts/launcher.mjs) and [player protocol](../products/simulation/gaming-simulation/scripts/web-player.mjs). |
+| Geo-Video | [Standalone loopback service](../products/vision/geo-video/api.py), [player](../products/vision/geo-video/ui/), [local setup](../products/vision/geo-video/README.md) and [workspace specs](../apps/web/tests/site/geo-video.spec.ts). |
 | Map request or layer | `app/api/map/`, `lib/map/`, `lib/map-route-costing.ts`. Follow the [Explore guide](MAP.md) and verify the explore suite. |
 | Service contract | `app/api/` and [API reference](API_REFERENCE.md). The [mapping contracts](../packages/mapping-contracts/python/) are shared by the Python services. |
 | Project copy or visual style | [Project registry](../packages/content/src/index.ts), [tokens](../packages/tokens/src/), `app/layout.tsx` and feature CSS. |

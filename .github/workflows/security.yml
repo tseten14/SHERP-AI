@@ -37,15 +37,15 @@ jobs:
           failed=0
           for project in \
             . \
-            products/a2-footprints/frontend \
-            products/cv-scan-satellite \
-            products/cv-scan-satellite/frontend \
-            products/ndc-data-explorer \
-            products/thermalpredict-ai/frontend \
-            products/traffic-geoai \
-            products/traffic-geoai/backend \
-            products/traffic-geoai/frontend/contacts \
-            products/traffic-geoai/frontend/traffic
+            products/vision/a2-footprints/frontend \
+            products/vision/cv-scan-satellite \
+            products/vision/cv-scan-satellite/frontend \
+            products/climate/ndc-data-explorer \
+            products/climate/thermalpredict-ai/frontend \
+            products/mobility/traffic-geoai \
+            products/mobility/traffic-geoai/backend \
+            products/mobility/traffic-geoai/frontend/contacts \
+            products/mobility/traffic-geoai/frontend/traffic
           do
             echo "$project"
             if ! npm audit --prefix "$project" --audit-level=high --fetch-retries=1; then
@@ -57,5 +57,5 @@ jobs:
         with:
           bun-version: 1.4.5
       - name: Audit Autonomy Roadmate
-        working-directory: products/autonomy-roadmate
+        working-directory: products/mobility/autonomy-roadmate
         run: bun audit --audit-level=high

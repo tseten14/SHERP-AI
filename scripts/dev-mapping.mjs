@@ -61,7 +61,7 @@ async function prepareGeoDataSchema(root, worker, prepareMapDatabase) {
     "/opt/homebrew/opt/postgresql@17/bin",
     "/usr/local/opt/postgresql@17/bin",
   ].find((dir) => dir && existsSync(join(dir, "psql")));
-  const schema = join(root, "products/geodata-engine/backend");
+  const schema = join(root, "products/mapping/geodata-engine/backend");
   const processHandle = worker(
     "GeoData schema",
     "..",
@@ -112,10 +112,10 @@ export async function startMappingServices({
 
   const interpreter =
     process.env.SHERPAI_MAPPING_PYTHON ??
-    join(root, "products/geodata-engine/.venv/bin/python");
+    join(root, "products/mapping/geodata-engine/.venv/bin/python");
   if (!existsSync(interpreter))
     throw Error(
-      "Install the mapping dependencies in products/geodata-engine/.venv to start GeoData and MapDiff locally.",
+      "Install the mapping dependencies in products/mapping/geodata-engine/.venv to start GeoData and MapDiff locally.",
     );
   const serviceToken = token || randomBytes(32).toString("hex");
   const contracts = join(root, "packages/mapping-contracts/python");
@@ -134,7 +134,7 @@ export async function startMappingServices({
     const port = await availablePort(geoPort, canConnect);
     const child = worker(
       "Data Ingestion Pipeline",
-      "geodata-engine",
+      "mapping/geodata-engine",
       interpreter,
       [
         "-m",
@@ -144,7 +144,7 @@ export async function startMappingServices({
         // new Python modules in workers while the live driver keeps the old ones.
         "--reload",
         "--reload-dir",
-        join(root, "products/geodata-engine/backend/geodata_engine"),
+        join(root, "products/mapping/geodata-engine/backend/geodata_engine"),
         "--reload-dir",
         contracts,
         "--host",
@@ -155,7 +155,7 @@ export async function startMappingServices({
       {
         PYTHONPATH: [
           contracts,
-          join(root, "products/geodata-engine/backend"),
+          join(root, "products/mapping/geodata-engine/backend"),
         ].join(delimiter),
         PYSPARK_PYTHON: interpreter,
         ...(jdk && { JAVA_HOME: jdk }),
@@ -172,7 +172,7 @@ export async function startMappingServices({
     const port = await availablePort(modelPort, canConnect);
     const child = worker(
       "MapDiff AI",
-      "mapdiff-ai",
+      "mapping/mapdiff-ai",
       interpreter,
       [
         "-m",
@@ -184,7 +184,7 @@ export async function startMappingServices({
         String(port),
       ],
       {
-        PYTHONPATH: [contracts, join(root, "products/mapdiff-ai")].join(
+        PYTHONPATH: [contracts, join(root, "products/mapping/mapdiff-ai")].join(
           delimiter,
         ),
         SHERPAI_GEODATA_URL: process.env.SHERPAI_GEODATA_URL,

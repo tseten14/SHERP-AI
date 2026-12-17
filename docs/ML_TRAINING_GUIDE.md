@@ -14,19 +14,19 @@ TbV data use CC BY-NC-SA 4.0. Argoverse distributes its dataset API under MIT. T
 
 ## Download and train
 
-Open [MapDiff_AI.ipynb](../products/mapdiff-ai/MapDiff_AI.ipynb) to inspect the source split, training, fine-tuning, error analysis and a prediction after reloading the weights. The [web lab](MAPDIFF_AI.md#try-the-model) already includes the reviewed experiment.
+Open [MapDiff_AI.ipynb](../products/mapping/mapdiff-ai/MapDiff_AI.ipynb) to inspect the source split, training, fine-tuning, error analysis and a prediction after reloading the weights. The [web lab](MAPDIFF_AI.md#try-the-model) already includes the reviewed experiment.
 
-For a new experiment, start at the repository root with Python 3.11 or newer and system `curl`. The following creates a separate notebook environment. The [local app launcher](DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) uses the shared service environment in `products/geodata-engine/.venv`.
+For a new experiment, start at the repository root with Python 3.11 or newer and system `curl`. The following creates a separate notebook environment. The [local app launcher](DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher) uses the shared service environment in `products/mapping/geodata-engine/.venv`.
 
 ```bash
-cd products/mapdiff-ai
+cd products/mapping/mapdiff-ai
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-notebook.txt pytest
 python -m ipykernel install --user --name mapdiff --display-name "MapDiff AI"
 ```
 
-Choose the **MapDiff AI** kernel in Jupyter or VS Code and run all cells. The first run downloads and verifies the subset. The notebook starts from a new network each time. To run the same experiment from the activated environment in `products/mapdiff-ai`, use the [dataset loader](../products/mapdiff-ai/mapdiff_ai/dataset.py), [trainer](../products/mapdiff-ai/mapdiff_ai/train.py) and [evaluator](../products/mapdiff-ai/mapdiff_ai/evaluate.py).
+Choose the **MapDiff AI** kernel in Jupyter or VS Code and run all cells. The first run downloads and verifies the subset. The notebook starts from a new network each time. To run the same experiment from the activated environment in `products/mapping/mapdiff-ai`, use the [dataset loader](../products/mapping/mapdiff-ai/mapdiff_ai/dataset.py), [trainer](../products/mapping/mapdiff-ai/mapdiff_ai/train.py) and [evaluator](../products/mapping/mapdiff-ai/mapdiff_ai/evaluate.py).
 
 ```bash
 python -m mapdiff_ai.dataset
@@ -34,7 +34,7 @@ python -m mapdiff_ai.train --device cpu --output artifacts/experiment
 python -m mapdiff_ai.evaluate artifacts/experiment/checkpoint.json --baseline-threshold 0.8
 ```
 
-The manifest in `products/mapdiff-ai/data/tbv-subset-v1.json` pins 73 individual vector objects by key and SHA-256. The 16.0 MB map subset and 372 KB annotation file download into the ignored `data/tbv` directory. The annotation revision is `ff77e1cef9d383efb96f25a6dfaabf615c72d61b` in the dataset authors' repository. The CLI checks object integrity on import. [Official split source](https://github.com/johnwlambert/tbv/blob/ff77e1cef9d383efb96f25a6dfaabf615c72d61b/tbv/splits.py) · [Official annotation file](https://github.com/johnwlambert/tbv/blob/ff77e1cef9d383efb96f25a6dfaabf615c72d61b/labeled_data/tbv_val_split_annotations.json)
+The manifest in `products/mapping/mapdiff-ai/data/tbv-subset-v1.json` pins 73 individual vector objects by key and SHA-256. The 16.0 MB map subset and 372 KB annotation file download into the ignored `data/tbv` directory. The annotation revision is `ff77e1cef9d383efb96f25a6dfaabf615c72d61b` in the dataset authors' repository. The CLI checks object integrity on import. [Official split source](https://github.com/johnwlambert/tbv/blob/ff77e1cef9d383efb96f25a6dfaabf615c72d61b/tbv/splits.py) · [Official annotation file](https://github.com/johnwlambert/tbv/blob/ff77e1cef9d383efb96f25a6dfaabf615c72d61b/labeled_data/tbv_val_split_annotations.json)
 
 Files in the first three rows below come from the official code's `TRAIN`. MapDiff partitions them by city before creating examples. The annotation file comes from the official code's `VAL`. The code's split names identify the files precisely.
 

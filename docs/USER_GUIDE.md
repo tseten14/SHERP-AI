@@ -133,9 +133,9 @@ The **Analysis** group in **Workspaces** depends on the installation. To reuse a
 
 | Tool | What to do with the result |
 | --- | --- |
-| **CV Building Footprints** | Scan a square on satellite imagery and review the candidate outlines before adding them to a trusted layer. |
-| **CV Scan Satellite** | Open **Facade Mapper**, select **Entrances** and **SAM 3**, then upload a street-level photo or screenshot. Check the boxes against the image. Use **Buildings** for satellite scans and **Venues** for the location finder. |
-| **Geo-Video** | On a local installation, choose **Browse samples** or use authorized road footage. Compare object tracks and lane estimates frame by frame. |
+| **CV Building Footprints** | Scan a square on satellite imagery and review the candidate outlines before adding them to a trusted layer. Choose **SAM 3** or **SAM 3.1** in Scan when both are listed. |
+| **CV Scan Satellite** | Open **Facade Mapper**. The scan target is **Entrances**. Choose **SAM 3**, **SAM 3.1**, **YOLO v9** or **YOLO v8-world**, then upload a street-level photo or screenshot. Check the marks against the image. **Venues** is the location finder. |
+| **Geo-Video** | On a local installation, choose **Browse samples** or use authorized road footage. Compare object tracks and lane estimates frame by frame. **SAM 3** and **SAM 3.1** draw a colored silhouette for each object. |
 | **ThermalPredict AI** | Upload an RGB aerial image to estimate relative thermal intensity. Add an optional thermal image of the same scene to compare the prediction with a reference. |
 | **Traffic GeoAI** | Choose a location and radius to inspect road features and compare routes. Contact search uses a separate sign-in and database. |
 | **3D Emission Map** | Choose a country and year to explore Climate TRACE greenhouse-gas estimates. Bubble size reflects estimated emissions and color shows the sector. Some records describe a larger area and appear at a representative point. |

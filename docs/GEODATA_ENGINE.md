@@ -70,7 +70,7 @@ flowchart LR
 For direct calls, start the [standalone service](#standalone-geodata-service) and set `GEODATA_ENDPOINT` and `SHERPAI_MAPPING_TOKEN` in a second terminal. Validation takes the same body as ingestion. For updates, use the current `version_id` from `GET /maps` as `expected_version_id`. The example below creates a new map on a fresh database. Inspect the validation output before running the confirmation block.
 
 ```sh
-review=$(python products/geodata-engine/scripts/sample_ingestion.py roads |
+review=$(python products/mapping/geodata-engine/scripts/sample_ingestion.py roads |
   curl -fsS -H "Authorization: Bearer $SHERPAI_MAPPING_TOKEN" -H 'Content-Type: application/json' --data-binary @- "$GEODATA_ENDPOINT/validations")
 printf '%s' "$review" | python -m json.tool
 ```
@@ -111,9 +111,9 @@ From the repository root, start the map database and create a Python environment
 ```sh
 npm run db:start
 export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
-python3 -m venv products/geodata-engine/.venv
-source products/geodata-engine/.venv/bin/activate
-python -m pip install -r products/geodata-engine/backend/requirements.txt
+python3 -m venv products/mapping/geodata-engine/.venv
+source products/mapping/geodata-engine/.venv/bin/activate
+python -m pip install -r products/mapping/geodata-engine/backend/requirements.txt
 export MAP_PIPELINE_DATABASE_URL="$(sed -n 's/^MAP_PIPELINE_DATABASE_URL=//p' .local-db/.env)"
 ```
 
@@ -130,12 +130,12 @@ END
 $role$;
 SQL
 psql "$MAP_PIPELINE_DATABASE_URL" -X -v ON_ERROR_STOP=1 --single-transaction \
-  -f products/geodata-engine/backend/schema.sql \
+  -f products/mapping/geodata-engine/backend/schema.sql \
   -v runtime_role=sherp_geodata_app \
-  -f products/geodata-engine/backend/runtime-role.sql
+  -f products/mapping/geodata-engine/backend/runtime-role.sql
 export SHERPAI_GEODATA_DATABASE_URL="${MAP_PIPELINE_DATABASE_URL/sherp_map_owner/sherp_geodata_app}"
 export SHERPAI_MAPPING_TOKEN="$(openssl rand -hex 32)"
-export PYTHONPATH="packages/mapping-contracts/python:products/geodata-engine/backend"
+export PYTHONPATH="packages/mapping-contracts/python:products/mapping/geodata-engine/backend"
 python -m uvicorn geodata_engine.api:app --host 127.0.0.1 --port 8767
 ```
 
@@ -153,7 +153,7 @@ These legacy commands immediately publish or save. Use the review protocol above
 
 ```sh
 for sample in roads bridges; do
-  python products/geodata-engine/scripts/sample_ingestion.py "$sample" |
+  python products/mapping/geodata-engine/scripts/sample_ingestion.py "$sample" |
     curl --fail-with-body -H "Authorization: Bearer $SHERPAI_MAPPING_TOKEN" \
       -H 'Content-Type: application/json' --data-binary @- "$GEODATA_ENDPOINT/ingestions"
 done
@@ -244,7 +244,7 @@ Verify against a disposable database with the same PySpark and Java runtime. Pos
 
 ```sh
 python -m pip install pytest httpx
-python products/geodata-engine/scripts/test-postgis.py -q
+python products/mapping/geodata-engine/scripts/test-postgis.py -q
 ```
 
 The runner creates its own cluster and limited app role in a temporary directory. It starts on a private Unix socket and stops after running the Spark reprojection, historical data, ingestion, review, versioning and spatial query tests.
@@ -268,10 +268,10 @@ After dependency installation, with Java and the project Python environment acti
 npm run build
 npm run typecheck --workspace=@sherpai/web
 npm run lint
-python products/geodata-engine/scripts/test-postgis.py -q
-python products/geodata-engine/scripts/test-postgis.py --web
-PYTHONPATH=packages/mapping-contracts/python:products/geodata-engine/backend python products/geodata-engine/scripts/benchmark_ingestion.py
-PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai python -m pytest -q -rs packages/mapping-contracts/python products/mapdiff-ai/tests
+python products/mapping/geodata-engine/scripts/test-postgis.py -q
+python products/mapping/geodata-engine/scripts/test-postgis.py --web
+PYTHONPATH=packages/mapping-contracts/python:products/mapping/geodata-engine/backend python products/mapping/geodata-engine/scripts/benchmark_ingestion.py
+PYTHONPATH=packages/mapping-contracts/python:products/mapping/mapdiff-ai python -m pytest -q -rs packages/mapping-contracts/python products/mapping/mapdiff-ai/tests
 git diff --check
 ```
 

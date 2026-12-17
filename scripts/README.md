@@ -10,9 +10,9 @@ Run these from the repository root. See the [developer guide](../docs/DEVELOPER_
 | `npm run dev` | [Integrated launcher](dev-server.mjs) starts the loopback site, prepares the map and mounts analysis tools. |
 | `npm run dev -- --port 3001` | Change the site port. Reserve 3001 for Playwright when running the web tests. |
 | `npm run dev:companions -- a2 thermal` | [Standalone launcher](dev-companions.mjs) starts a subset. Keys and ports are in the [product directory](../products/README.md). |
-| `npm run dev:geo-video` | Start the local [video player](../products/geo-video/README.md) on 8186 if running the website alone. |
-| `npm run dev -- --game-only --port 3267` | Start the [Mac game launcher](../products/gaming-simulation/README.md) alongside a website-only server. The integrated stack already handles launch requests. |
-| `npm run dev:ndc` | Start the [emissions app launcher](../products/ndc-data-explorer/scripts/dev_sherpai.mjs) independently. |
+| `npm run dev:geo-video` | Start the local [video player](../products/vision/geo-video/README.md) on 8186 if running the website alone. |
+| `npm run dev -- --game-only --port 3267` | Start the [Mac game launcher](../products/simulation/gaming-simulation/README.md) alongside a website-only server. The integrated stack already handles launch requests. |
+| `npm run dev:ndc` | Start the [emissions app launcher](../products/climate/ndc-data-explorer/scripts/dev_sherpai.mjs) independently. |
 
 [dev-mapping.mjs](dev-mapping.mjs) handles Python services and database initialization. [local-mongo.mjs](local-mongo.mjs) checks for an existing local database socket. [Map and asset preparation](../apps/web/scripts/README.md) and [inventory scripts](../data-pipeline/README.md) have different inputs and output directories.
 

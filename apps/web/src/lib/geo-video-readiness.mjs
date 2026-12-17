@@ -15,7 +15,8 @@ export async function geoVideoReady(origin) {
       typeof capabilities?.["open-source"]?.available === "boolean" &&
       typeof capabilities?.geovision?.available === "boolean" &&
       typeof capabilities?.yolo?.available === "boolean" &&
-      typeof capabilities?.sam3?.available === "boolean"
+      typeof capabilities?.sam3?.available === "boolean" &&
+      typeof capabilities?.["sam3.1"]?.available === "boolean"
     );
   } catch {
     return false;

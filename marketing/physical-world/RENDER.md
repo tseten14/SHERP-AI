@@ -39,12 +39,12 @@ Pass each listed sequence after `python project/produce.py`. Use `python project
 
 Use a dedicated app checkout for ROOT. Production captured commit `0bdf29c` with ephemeral Playwright camera hooks in the local Next development bundle. Changes to renderer method names, buttons or bundle output may require updating [capture.cjs](project/capture.cjs). SOURCE is an asset-provisioned SHERP-AI checkout. It may equal ROOT. It supplies the prepared driving and Reality+ files named in [server.cjs](project/server.cjs), the city snapshot at `.local-db/estate-city.sqlite`, and installed Python environments for Depth Anything 3, CV Scan, ThermalPredict and GeoData Engine. Follow the individual product setup instructions and provision their checkpoints before recording. Set JAVA_HOME for Java 17. Use a fresh CACHE.
 
-The tracked dashcam take used the separate GeoVideo preview worker near revision `a3190ff`. GEOVIDEO points directly at its `products/geo-video` directory with installed OpenCV Zoo weights. This preview is an external dependency of a new take. The original observations are already in the local cache. Never reuse old track coordinates on a different recording.
+The tracked dashcam take used the separate GeoVideo preview worker near revision `a3190ff`. GEOVIDEO points directly at its `products/vision/geo-video` directory with installed OpenCV Zoo weights. This preview is an external dependency of a new take. The original observations are already in the local cache. Never reuse old track coordinates on a different recording.
 
 ```sh
 export ROOT=/path/to/isolated/SHERP-AI
 export SOURCE=/path/to/provisioned/SHERP-AI
-export GEOVIDEO=/path/to/preview/SHERP-AI/products/geo-video
+export GEOVIDEO=/path/to/preview/SHERP-AI/products/vision/geo-video
 export CACHE="$PWD/cache/new-take"
 mkdir -p "$CACHE"
 (cd "$ROOT" && npm ci && node apps/web/scripts/prepare-map.mjs && npx playwright install chromium)
@@ -68,4 +68,4 @@ Stop the local server after recording. Keep the temporary password, database and
 
 ## Optional Wan component test
 
-The production edit does not depend on this experiment. [wan_check.py](project/wan_check.py) uses the ThermalPredict Python environment with torch 2.15.0 and diffusers 0.43.0. It runs an FP16 CPU autoencoder round trip over nine frames at 224 × 128 with three CPU threads. Set CACHE to the populated take and WAN_VAE to the existing local `vae` directory for Wan2.2-TI2V-5B-Diffusers (snapshot b8fff7315c768468a5333511427288870b2e9635). Run `HF_HUB_OFFLINE=1 "$SOURCE/products/thermalpredict-ai/.venv/bin/python" project/wan_check.py` when enough memory is free. A completed test writes wan-vae.json and a side-by-side frame strip to CACHE. It measures reconstruction only.
+The production edit does not depend on this experiment. [wan_check.py](project/wan_check.py) uses the ThermalPredict Python environment with torch 2.15.0 and diffusers 0.43.0. It runs an FP16 CPU autoencoder round trip over nine frames at 224 × 128 with three CPU threads. Set CACHE to the populated take and WAN_VAE to the existing local `vae` directory for Wan2.2-TI2V-5B-Diffusers (snapshot b8fff7315c768468a5333511427288870b2e9635). Run `HF_HUB_OFFLINE=1 "$SOURCE/products/climate/thermalpredict-ai/.venv/bin/python" project/wan_check.py` when enough memory is free. A completed test writes wan-vae.json and a side-by-side frame strip to CACHE. It measures reconstruction only.

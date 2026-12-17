@@ -1,6 +1,6 @@
-import tuned from "../../../../../products/mapdiff-ai/release/checkpoint.json";
-import lab from "../../../../../products/mapdiff-ai/release/lab.json";
-import report from "../../../../../products/mapdiff-ai/release/metrics.json";
+import tuned from "../../../../../products/mapping/mapdiff-ai/release/checkpoint.json";
+import lab from "../../../../../products/mapping/mapdiff-ai/release/lab.json";
+import report from "../../../../../products/mapping/mapdiff-ai/release/metrics.json";
 
 export type Marking = "crosswalk" | "lane_boundary";
 export type Presence = "both" | "map" | "survey";

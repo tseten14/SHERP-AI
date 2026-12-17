@@ -42,12 +42,12 @@ The [guide tests](site/guides.spec.ts) compare every contents link with the arti
 The default production server has no mounted satellite tool or private Mapping services. Check the skipped tests separately when changing these features.
 
 - [Satellite capture](site/cv-satellite-capture.spec.ts) needs the integrated development server, a signed-in session on its origin and the mounted CV Scan Satellite app. A standalone iframe cannot exercise the gateway.
-- [GeoData review](mapping/geodata-review.spec.ts) writes and publishes data. After the [Python and PostGIS setup](../../../docs/GEODATA_ENGINE.md#verification-and-measured-processing-cost) and a web build, run `products/geodata-engine/.venv/bin/python products/geodata-engine/scripts/test-postgis.py --web`. The runner starts a temporary cluster, accounts and service on isolated ports.
+- [GeoData review](mapping/geodata-review.spec.ts) writes and publishes data. After the [Python and PostGIS setup](../../../docs/GEODATA_ENGINE.md#verification-and-measured-processing-cost) and a web build, run `products/mapping/geodata-engine/.venv/bin/python products/mapping/geodata-engine/scripts/test-postgis.py --web`. The runner starts a temporary cluster, accounts and service on isolated ports.
 - [Mapping workflow](mapping/mapping-workflow.spec.ts) additionally needs the MapDiff service and both [annotated crosswalk examples](../../../docs/ML_TRAINING_GUIDE.md#inspect-and-replay-an-annotated-crosswalk). Configure the host for [separate services](../../../docs/DEPLOYMENT_GUIDE.md#2-set-the-application-environment) backed by disposable data. In a shell with the test account settings, point these variables to the generated directories.
 
 ```sh
-export SHERPAI_MAPPING_E2E_ADDED="$PWD/products/mapdiff-ai/artifacts/oracle-added"
-export SHERPAI_MAPPING_E2E_REMOVED="$PWD/products/mapdiff-ai/artifacts/oracle-removed"
+export SHERPAI_MAPPING_E2E_ADDED="$PWD/products/mapping/mapdiff-ai/artifacts/oracle-added"
+export SHERPAI_MAPPING_E2E_REMOVED="$PWD/products/mapping/mapdiff-ai/artifacts/oracle-removed"
 npm run test:e2e -- tests/mapping/mapping-workflow.spec.ts --workers=1
 ```
 

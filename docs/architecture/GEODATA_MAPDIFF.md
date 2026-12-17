@@ -9,8 +9,8 @@ The [Data Ingestion Pipeline](../GEODATA_GUIDE.md) validates a location file, th
 | Workspace UI | [Mapping components](../../apps/web/src/features/mapping/) contain `geodata-workspace.tsx` for `/tools/geodata-engine` and `mapdiff-workspace.tsx` for `/tools/mapdiff-ai`. Both use `data.ts` for browser requests and response types. |
 | API access | The [Next.js gateway](../../apps/web/src/lib/mapping-gateway.ts) checks the session, allowed paths, operator permissions and request size. It supplies the actor and private service token. |
 | Shared formats | [Python contracts](../../packages/mapping-contracts/python/sherpai_mapping_contracts.py) define snapshots, observations and proposals in longitude–latitude order. Check the corresponding types in [data.ts](../../apps/web/src/features/mapping/data.ts) when changing a field. |
-| Import and versioning | In [GeoData](../../products/geodata-engine/backend/geodata_engine/), `api.py` exposes the endpoints, `ingestion.py` validates rows, `spark.py` manages the driver and `store.py` owns transactions against the [PostGIS schema](../../products/geodata-engine/backend/schema.sql). |
-| Comparison | In [MapDiff](../../products/mapdiff-ai/mapdiff_ai/), `geometry.py` associates features, `model.py` defines the classifier and `predict.py` checks the evidence for each proposed change. `api.py` talks to GeoData and `jobs.py` manages the local prediction queue. |
+| Import and versioning | In [GeoData](../../products/mapping/geodata-engine/backend/geodata_engine/), `api.py` exposes the endpoints, `ingestion.py` validates rows, `spark.py` manages the driver and `store.py` owns transactions against the [PostGIS schema](../../products/mapping/geodata-engine/backend/schema.sql). |
+| Comparison | In [MapDiff](../../products/mapping/mapdiff-ai/mapdiff_ai/), `geometry.py` associates features, `model.py` defines the classifier and `predict.py` checks the evidence for each proposed change. `api.py` talks to GeoData and `jobs.py` manages the local prediction queue. |
 | Local startup | Follow the [integrated setup](../DEPLOYMENT_GUIDE.md#use-the-integrated-local-launcher). The [launcher](../../scripts/dev-mapping.mjs) starts both services from one Python environment and supplies their URLs to Next.js. |
 
 ## Data and request flow
@@ -36,6 +36,6 @@ flowchart LR
 
 ## Training and release
 
-The [notebook](../../products/mapdiff-ai/MapDiff_AI.ipynb) and [training CLI](../ML_TRAINING_GUIDE.md) write experiments under `products/mapdiff-ai/artifacts/`. The browser lab bundles the [reviewed release](../../products/mapdiff-ai/release/README.md) at build time. The Python service can load a separate experiment via `SHERPAI_MAPDIFF_ARTIFACT_DIR`. Compare the model version in **Compare maps** with the [evaluation report](../MODEL_EVALUATION.md) before attributing scores to a running model.
+The [notebook](../../products/mapping/mapdiff-ai/MapDiff_AI.ipynb) and [training CLI](../ML_TRAINING_GUIDE.md) write experiments under `products/mapping/mapdiff-ai/artifacts/`. The browser lab bundles the [reviewed release](../../products/mapping/mapdiff-ai/release/README.md) at build time. The Python service can load a separate experiment via `SHERPAI_MAPDIFF_ARTIFACT_DIR`. Compare the model version in **Compare maps** with the [evaluation report](../MODEL_EVALUATION.md) before attributing scores to a running model.
 
 Run the [focused service checks](../GEODATA_ENGINE.md#verification-and-measured-processing-cost) after changes. The [lab tests](../../apps/web/tests/mapping/mapdiff-lab.spec.ts) cover the bundled model separately from the [gateway](../../apps/web/tests/mapping/mapping-gateway.spec.ts) and [review workflow](../../apps/web/tests/mapping/mapping-workflow.spec.ts).

@@ -4,8 +4,9 @@ Status is what the repository and local runs show. A weight file on disk is not 
 
 | Model | Purpose | Where | Status |
 | --- | --- | --- | --- |
-| `mapdiff-geometry-v2-f0c645770ea6` | Score aligned crosswalk polygons and lane boundaries for review | [Training notebook](../../products/mapdiff-ai/MapDiff_AI.ipynb) and [release](../../products/mapdiff-ai/release/README.md) | Integrated in MapDiff AI. Controlled geometry and reconstructed event results are in the [evaluation report](../MODEL_EVALUATION.md). |
-| `facebook/sam3` | Shared segmentation for A2, CV Scan Satellite and an offline street-class script | `products/a2-footprints/backend/model_service/sam3_service.py`, `data-pipeline/sam3-depth.py` | Integrated in A2. Street classes ran once on Main Street. CV Scan has its own SAM service. |
+| `mapdiff-geometry-v2-f0c645770ea6` | Score aligned crosswalk polygons and lane boundaries for review | [Training notebook](../../products/mapping/mapdiff-ai/MapDiff_AI.ipynb) and [release](../../products/mapping/mapdiff-ai/release/README.md) | Integrated in MapDiff AI. Controlled geometry and reconstructed event results are in the [evaluation report](../MODEL_EVALUATION.md). |
+| `facebook/sam3` | Image segmentation for footprints, entrances and dashcam frames | `products/vision/cv-scan-satellite/backend/sam3_service.py`, `products/vision/a2-footprints/backend/model_service/sam3_service.py` | Integrated. Transformers checkpoint. |
+| `facebook/sam3.1` | Multiplex tracker. Video in Geo-Video. One still image in CV Scan and footprints | `products/vision/geo-video/vision/sam31.py`, `products/vision/cv-scan-satellite/backend/sam31_service.py` | Integrated. Official `sam3` package, checkpoint `sam3.1_multiplex.pt`. On a Mac without CUDA, inference is retargeted to Metal or CPU. |
 | `depth-anything/DA3-BASE` | Relative depth, points, optional mesh | `data-pipeline/depth-anything3.py`, `.venv-da3` | Offline only. Diagnostic images can be shown. The mesh is not drawn on the road. |
 | `depth-anything/DA3METRIC-LARGE` | Optional metric depth | Same script, `--metric` | Code path exists. Not the default. Not used for the Main Street sheet. |
 | `stabilityai/TripoSR` via `abstract3d` 0.3.2 | One object to a textured GLB | `data-pipeline/triposr-asset.py`, `.venv-triposr` | Local chair test passed. No urban asset is in the simulation. |
@@ -40,7 +41,7 @@ Florence, SAM, and DA3 were run on the same Wikimedia Main Street photo. Their o
 | Path | Python | Used for |
 | --- | --- | --- |
 | `data-pipeline/.venv-da3` | 3.11, torch 2.11, MPS | DA3. Transformers is not installed here. |
-| `products/a2-footprints/.venv-model` | torch 2.10, transformers 5.3 | SAM 3. |
+| `products/vision/a2-footprints/.venv-model` | torch 2.10, transformers 5.3 | SAM 3. |
 | `data-pipeline/.venv-triposr` | system torch, transformers 5.24 | TripoSR. |
 | `data-pipeline/.venv-florence2` | system torch, transformers 4.46.3 | Florence-2. Transformers 5 cannot load this checkpoint. |
 

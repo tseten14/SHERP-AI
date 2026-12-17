@@ -13,7 +13,7 @@ Use Node 26, PostgreSQL 17 with PostGIS, and GDAL. The local setup discovers Hom
 | Visual assets | [Aerial registration](driving-aerial.mjs), [surface samples](reality-capture.py), [skyline](skyline.py) and [web asset scripts](../apps/web/scripts/README.md) |
 | Property data | [PySpark importer](real-estate/ingest.py) and [source preparation](../docs/real-estate/PROPERTY_DATA_GUIDE.md) |
 
-For uploaded CSV and GeoJSON files, use the separate [GeoData service](../products/geodata-engine/README.md).
+For uploaded CSV and GeoJSON files, use the separate [GeoData service](../products/mapping/geodata-engine/README.md).
 
 ## Laptop database and app
 

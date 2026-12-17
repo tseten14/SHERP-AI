@@ -64,7 +64,7 @@ function uvicorn(start, directory, python, port) {
 // Geo-Video has a separate launcher so this default set can run without it.
 const tools = {
   a2: (start) =>
-    start("a2-footprints", "npm", ["run", "dev", "--", "--port", "8181"], {
+    start("vision/a2-footprints", "npm", ["run", "dev", "--", "--port", "8181"], {
       REVIEW_API_PORT: "8111",
       SAM3_PORT: "8112",
       CVSCAN_API_URL: process.env.CVSCAN_API_URL || "http://127.0.0.1:8112",
@@ -78,8 +78,8 @@ const tools = {
     }),
   satellite: (start) =>
     Promise.race([
-      uvicorn(start, "cv-scan-satellite/backend", "venv/bin/python", "8100"),
-      vite(start, "cv-scan-satellite/frontend", "8182", {
+      uvicorn(start, "vision/cv-scan-satellite/backend", "venv/bin/python", "8100"),
+      vite(start, "vision/cv-scan-satellite/frontend", "8182", {
         CV_SCAN_API_PORT: "8100",
       }),
     ]),
@@ -87,27 +87,27 @@ const tools = {
     Promise.race([
       uvicorn(
         start,
-        "thermalpredict-ai/backend",
+        "climate/thermalpredict-ai/backend",
         "../.venv/bin/python",
         "8101",
       ),
-      vite(start, "thermalpredict-ai/frontend", "8183", {
+      vite(start, "climate/thermalpredict-ai/frontend", "8183", {
         THERMALPREDICT_API_PORT: "8101",
       }),
     ]),
   traffic: async (start) => {
-    const [code] = await start("traffic-geoai", "npm", [
+    const [code] = await start("mobility/traffic-geoai", "npm", [
       "run",
       "build:companion",
     ]);
     if (stopping) return [null];
     if (code !== 0) throw new Error("Traffic GeoAI build failed");
-    return start("traffic-geoai", "npm", ["start"], { PORT: "8184" });
+    return start("mobility/traffic-geoai", "npm", ["start"], { PORT: "8184" });
   },
   ndc: (start) =>
-    start("ndc-data-explorer", "node", ["scripts/dev_sherpai.mjs"]),
+    start("climate/ndc-data-explorer", "node", ["scripts/dev_sherpai.mjs"]),
   roadmate: (start) =>
-    vite(start, "autonomy-roadmate", "8185", { ROADMATE_BASE_PATH: "/" }),
+    vite(start, "mobility/autonomy-roadmate", "8185", { ROADMATE_BASE_PATH: "/" }),
 };
 
 const [option, ...args] = process.argv.slice(2);

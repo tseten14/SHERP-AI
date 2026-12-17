@@ -51,7 +51,7 @@ The [site launcher](../apps/web/src/app/gaming-simulation/launcher.ts) uses the 
 | `GET /api/gaming-simulation/{mode}` | Empty local request. | Returns availability and running state. Status polling never issues a player token. |
 | `POST /api/gaming-simulation/{mode}` | Empty same-origin POST. Omit `X-Game-Action` for a separate game window. | 202 for a new launch, 200 for an existing session. Bad options return 400, invalid origins 403, nonempty bodies 413, excessive launches 429 and a missing engine, world or helper 503. |
 
-For Free Roam only, optional `X-Game-Vehicle` values are `sedan`, `suv` and `pickup`. `X-Game-Graphics` accepts `auto`, `low`, `medium`, `high`, `ultra` and `cinematic`. Omit both to preserve saved preferences. The [game handler](../products/gaming-simulation/scripts/launcher.mjs) also accepts the following Free Roam actions on the same empty POST.
+For Free Roam only, optional `X-Game-Vehicle` values are `sedan`, `suv` and `pickup`. `X-Game-Graphics` accepts `auto`, `low`, `medium`, `high`, `ultra` and `cinematic`. Omit both to preserve saved preferences. The [game handler](../products/simulation/gaming-simulation/scripts/launcher.mjs) also accepts the following Free Roam actions on the same empty POST.
 
 | `X-Game-Action` | Request and result |
 | --- | --- |
@@ -60,7 +60,7 @@ For Free Roam only, optional `X-Game-Vehicle` values are `sedan`, `suv` and `pic
 | `input` | Send `X-Game-Token` and a JSON array of 1–32 commands in `X-Game-Input`, up to 2,048 characters. A valid batch returns 204. An invalid batch returns 400. A full queue returns 429. |
 | `cancel` | Send no player or launch options. Cancels startup, returning 409 once startup has finished. |
 
-A stale player credential returns 403 for frames or input. See the [command validator](../products/gaming-simulation/scripts/web-player.mjs) and [browser decoder](../apps/web/src/app/gaming-simulation/player-transport.ts). The game keeps its world data on the Mac.
+A stale player credential returns 403 for frames or input. See the [command validator](../products/simulation/gaming-simulation/scripts/web-player.mjs) and [browser decoder](../apps/web/src/app/gaming-simulation/player-transport.ts). The game keeps its world data on the Mac.
 
 ## Driving scene and Real Estate
 
@@ -121,10 +121,10 @@ Companion contracts are versioned with each product. For FastAPI apps, use the g
 
 | Product           | API source and usage                                                                                 |
 | ----------------- | ---------------------------------------------------------------------------------------------------- |
-| A2                | [A2 service setup, model endpoints and review data](../products/a2-footprints/README.md)             |
-| CV Scan Satellite | [Image inputs, health, detection and GIS export](../products/cv-scan-satellite/README.md)            |
-| Geo-Video | [Local upload, analysis, sensor inputs, deletion and exports](../products/geo-video/README.md#implementation-and-contract) |
-| ThermalPredict AI | [Prediction, evaluation, readiness and model configuration](../products/thermalpredict-ai/README.md) |
-| Traffic GeoAI     | [Traffic and authenticated contacts](../products/traffic-geoai/README.md)                            |
-| NDC Data Explorer | [Emissions, targets, provenance and local data setup](../products/ndc-data-explorer/README.md)       |
-| Autonomy Roadmate | [Routing, scoring and route storage](../products/autonomy-roadmate/README.md)                        |
+| A2                | [A2 service setup, model endpoints and review data](../products/vision/a2-footprints/README.md)             |
+| CV Scan Satellite | [Image inputs, health, detection and GIS export](../products/vision/cv-scan-satellite/README.md)            |
+| Geo-Video | [Local upload, analysis, sensor inputs, deletion and exports](../products/vision/geo-video/README.md#implementation-and-contract) |
+| ThermalPredict AI | [Prediction, evaluation, readiness and model configuration](../products/climate/thermalpredict-ai/README.md) |
+| Traffic GeoAI     | [Traffic and authenticated contacts](../products/mobility/traffic-geoai/README.md)                            |
+| NDC Data Explorer | [Emissions, targets, provenance and local data setup](../products/climate/ndc-data-explorer/README.md)       |
+| Autonomy Roadmate | [Routing, scoring and route storage](../products/mobility/autonomy-roadmate/README.md)                        |

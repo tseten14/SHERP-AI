@@ -3,8 +3,8 @@ import {
   cityRoute,
   gameRoute,
   gamingRequest,
-} from "../products/gaming-simulation/scripts/launcher.mjs";
-import { stopGame } from "../products/gaming-simulation/scripts/session.mjs";
+} from "../products/simulation/gaming-simulation/scripts/launcher.mjs";
+import { stopGame } from "../products/simulation/gaming-simulation/scripts/session.mjs";
 import { existingMongoSocket } from "./local-mongo.mjs";
 import {
   authorizeUpgrade,
@@ -227,7 +227,7 @@ async function trafficDatabaseUrl() {
   const log = join(runtime, "mongo.log");
   const mongo = worker(
     `Traffic MongoDB (log: ${log})`,
-    "traffic-geoai",
+    "mobility/traffic-geoai",
     defaultHome ? join(defaultHome, "bin/mongod") : "mongod",
     [
       "--dbpath",
@@ -602,13 +602,13 @@ try {
   // An existing player owns its recordings and lifecycle. Start our own
   // worker only when the port is free, while Next and the other tools load.
   if (!(await canConnect({ host: "127.0.0.1", port: 8186 }))) {
-    worker("Geo-Video", "geo-video", "bash", ["dev.sh"], { ...sam3Env });
+    worker("Geo-Video", "vision/geo-video", "bash", ["dev.sh"], { ...sam3Env });
   } else if (await geoVideoReady("http://127.0.0.1:8186")) {
     console.log("[Geo-Video] Using the existing player on port 8186.");
   } else {
     console.error("[Geo-Video] Port 8186 is in use and the Geo-Video capabilities endpoint did not respond.");
   }
-  worker("SAM 3", "a2-footprints", "bash", ["scripts/dev/dev-model.sh"], {
+  worker("SAM 3", "vision/a2-footprints", "bash", ["scripts/dev/dev-model.sh"], {
     ...sam3Env,
     SAM3_SOCKET: sockets.sam,
   });
@@ -623,7 +623,7 @@ try {
 
   worker(
     "A2 Review",
-    "a2-footprints",
+    "vision/a2-footprints",
     "bash",
     ["scripts/dev/dev.sh"],
     {
@@ -636,12 +636,12 @@ try {
   );
   worker(
     "CV Scan Satellite",
-    "cv-scan-satellite/backend",
+    "vision/cv-scan-satellite/backend",
     "venv/bin/python",
     ["-m", "uvicorn", "main:app", "--uds", sockets.satellite],
     { SAM3_SHARED_SOCKET: sockets.sam },
   );
-  worker("ThermalPredict", "thermalpredict-ai/backend", "../.venv/bin/python", [
+  worker("ThermalPredict", "climate/thermalpredict-ai/backend", "../.venv/bin/python", [
     "-m",
     "uvicorn",
     "main:app",
@@ -651,7 +651,7 @@ try {
   const mongoUrl = await trafficDatabaseUrl();
   worker(
     "Traffic GeoAI",
-    "traffic-geoai/backend",
+    "mobility/traffic-geoai/backend",
     process.execPath,
     ["index.js"],
     {
@@ -661,7 +661,7 @@ try {
   );
   worker(
     "NDC",
-    "ndc-data-explorer",
+    "climate/ndc-data-explorer",
     process.execPath,
     ["--watch", "--watch-preserve-output", "--import", "tsx", "backend/server.js"],
     {
@@ -675,14 +675,14 @@ try {
     "Analysis tools: A2, CV Scan, Geo-Video, ThermalPredict, Traffic GeoAI, NDC, Autonomy Roadmate.\n",
   );
   // Traffic Insights has a nested base and must be matched before contact pages.
-  await frontend("traffic-geoai/frontend/traffic", traffic + "traffic/");
+  await frontend("mobility/traffic-geoai/frontend/traffic", traffic + "traffic/");
   await Promise.all([
-    frontend("a2-footprints/frontend", a2),
-    frontend("cv-scan-satellite/frontend", satellite),
-    frontend("thermalpredict-ai/frontend", thermal),
-    frontend("traffic-geoai/frontend/contacts", traffic),
-    frontend("ndc-data-explorer/frontend", ndc),
-    frontend("autonomy-roadmate", roadmate),
+    frontend("vision/a2-footprints/frontend", a2),
+    frontend("vision/cv-scan-satellite/frontend", satellite),
+    frontend("climate/thermalpredict-ai/frontend", thermal),
+    frontend("mobility/traffic-geoai/frontend/contacts", traffic),
+    frontend("climate/ndc-data-explorer/frontend", ndc),
+    frontend("mobility/autonomy-roadmate", roadmate),
   ]);
   for (const mount of mounts) {
     console.log(

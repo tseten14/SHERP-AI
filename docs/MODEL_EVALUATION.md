@@ -2,7 +2,7 @@
 
 ## Current fine-tuned model
 
-[MapDiff_AI.ipynb](../products/mapdiff-ai/MapDiff_AI.ipynb) produced `mapdiff-geometry-v2-f0c645770ea6`. The [release report](../products/mapdiff-ai/release/metrics.json) includes the complete learning curves, hashes and individual errors. A second CPU run reproduced the weights, stage histories and evaluation metrics. The selected base checkpoint was epoch 24. After adding rigid shifts to training, validation cross-entropy on the expanded Detroit set fell from 0.07018 at epoch zero to 0.00206 at epoch 64.
+[MapDiff_AI.ipynb](../products/mapping/mapdiff-ai/MapDiff_AI.ipynb) produced `mapdiff-geometry-v2-f0c645770ea6`. The [release report](../products/mapping/mapdiff-ai/release/metrics.json) includes the complete learning curves, hashes and individual errors. A second CPU run reproduced the weights, stage histories and evaluation metrics. The selected base checkpoint was epoch 24. After adding rigid shifts to training, validation cross-entropy on the expanded Detroit set fell from 0.07018 at epoch zero to 0.00206 at epoch 64.
 
 | Held-out evaluation | Candidates | Distance rule | Base accuracy | Fine-tuned accuracy |
 | --- | ---: | ---: | ---: | ---: |

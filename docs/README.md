@@ -16,11 +16,11 @@
 
 - [Explore Map and Navigation](MAP.md), [Ann Arbor data preparation](../data-pipeline/README.md) and [inventory files](../apps/web/map-data/README.md).
 - [Driving and World Simulation](REALWORLD_SIMULATION.md), [driving behavior](DRIVING_INTELLIGENCE.md) and [rendering architecture](architecture/REALWORLD_SIMULATION.md).
-- [Gaming Simulation on the Mac](../products/gaming-simulation/README.md), [local city installation](../products/gaming-simulation/docs/full-city.md), [Free Roam controls](../products/gaming-simulation/docs/free-roam.md) and [Munger–Hadley measurements](../products/gaming-simulation/docs/munger-benchmark.md).
+- [Gaming Simulation on the Mac](../products/simulation/gaming-simulation/README.md), [local city installation](../products/simulation/gaming-simulation/docs/full-city.md), [Free Roam controls](../products/simulation/gaming-simulation/docs/free-roam.md) and [Munger–Hadley measurements](../products/simulation/gaming-simulation/docs/munger-benchmark.md).
 - [Real Estate Explorer](real-estate/README_REAL_ESTATE.md) and [data sources](real-estate/DATA_SOURCES.md).
 - [Data Ingestion Pipeline walkthrough](GEODATA_GUIDE.md), [GeoData internals](GEODATA_ENGINE.md) and [mapping architecture](architecture/GEODATA_MAPDIFF.md).
 - [MapDiff AI](MAPDIFF_AI.md), [model training](ML_TRAINING_GUIDE.md) and [evaluation](MODEL_EVALUATION.md).
-- [Analysis apps and ports](../products/README.md), including the [Geo-Video setup](../products/geo-video/README.md) and [recording review workflow](../products/geo-video/WORKBENCH.md).
+- [Products by type](../products/README.md): [vision](../products/vision/README.md), [climate](../products/climate/README.md), [mobility](../products/mobility/README.md), [simulation](../products/simulation/README.md) and [mapping](../products/mapping/README.md). Geo-Video setup is in [its README](../products/vision/geo-video/README.md) and the [recording workflow](../products/vision/geo-video/WORKBENCH.md).
 
 ## Keeping guides current
 

@@ -3,7 +3,7 @@
 Run with the A2 model environment, which already has the local facebook/sam3
 snapshot. This does not load Depth Anything 3 and does not download weights.
 
-    products/a2-footprints/.venv-model/bin/python data-pipeline/sam3-depth.py \
+    products/vision/a2-footprints/.venv-model/bin/python data-pipeline/sam3-depth.py \
       data-pipeline/da3-cache/sources/main-liberty/main-25.jpg \
       data-pipeline/da3-cache/188ddd6c1aceda13/000-main-25/depth.npz \
       data-pipeline/da3-cache/188ddd6c1aceda13/000-main-25
@@ -20,8 +20,8 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVICE = ROOT / "products/a2-footprints/backend/model_service"
-ENV_FILE = ROOT / "products/a2-footprints/.env"
+SERVICE = ROOT / "products/vision/a2-footprints/backend/model_service"
+ENV_FILE = ROOT / "products/vision/a2-footprints/.env"
 
 COLORS = {
     "road": (90, 90, 94),

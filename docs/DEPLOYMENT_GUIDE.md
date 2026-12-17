@@ -15,10 +15,10 @@ Complete the [host setup](DEVELOPER_GUIDE.md#first-run) and install the [local P
 
 ```sh
 npm run db:start
-python3 -m venv products/geodata-engine/.venv
-products/geodata-engine/.venv/bin/python -m pip install \
-  -r products/geodata-engine/backend/requirements.txt \
-  -r products/mapdiff-ai/requirements.txt
+python3 -m venv products/mapping/geodata-engine/.venv
+products/mapping/geodata-engine/.venv/bin/python -m pip install \
+  -r products/mapping/geodata-engine/backend/requirements.txt \
+  -r products/mapping/mapdiff-ai/requirements.txt
 npm run dev
 ```
 
@@ -64,16 +64,16 @@ Ship the [film assets](../apps/web/public/film/) and both [Settings guides](../a
 
 ## 3. Prepare and start MapDiff
 
-Use the [bundled release](../products/mapdiff-ai/release/README.md) for noncommercial TbV research or [train a local model](ML_TRAINING_GUIDE.md#download-and-train). The command uses the combined Python environment from the integrated setup. If you installed MapDiff separately, use that environment’s interpreter. Run from the repository root with the same `SHERPAI_MAPPING_TOKEN` as GeoData.
+Use the [bundled release](../products/mapping/mapdiff-ai/release/README.md) for noncommercial TbV research or [train a local model](ML_TRAINING_GUIDE.md#download-and-train). The command uses the combined Python environment from the integrated setup. If you installed MapDiff separately, use that environment’s interpreter. Run from the repository root with the same `SHERPAI_MAPPING_TOKEN` as GeoData.
 
 ```sh
 export SHERPAI_GEODATA_URL=http://127.0.0.1:8767
-PYTHONPATH=packages/mapping-contracts/python:products/mapdiff-ai \
-  products/geodata-engine/.venv/bin/python -m uvicorn mapdiff_ai.api:app \
+PYTHONPATH=packages/mapping-contracts/python:products/mapping/mapdiff-ai \
+  products/mapping/geodata-engine/.venv/bin/python -m uvicorn mapdiff_ai.api:app \
   --host 127.0.0.1 --port 8768
 ```
 
-The default model directory is `products/mapdiff-ai/release`. Override the service with `SHERPAI_MAPDIFF_ARTIFACT_DIR` pointing to an absolute experiment directory. The lab always uses the files from the web build. The persistent SQLite prediction queue defaults to that product's `artifacts/jobs.sqlite3`. Set `SHERPAI_MAPDIFF_JOB_DB` to a writable persistent file if the artifacts directory is read-only. Use one MapDiff worker process for the local queue.
+The default model directory is `products/mapping/mapdiff-ai/release`. Override the service with `SHERPAI_MAPDIFF_ARTIFACT_DIR` pointing to an absolute experiment directory. The lab always uses the files from the web build. The persistent SQLite prediction queue defaults to that product's `artifacts/jobs.sqlite3`. Set `SHERPAI_MAPDIFF_JOB_DB` to a writable persistent file if the artifacts directory is read-only. Use one MapDiff worker process for the local queue.
 
 ## 4. Start the workspace and exercise the integration
 
