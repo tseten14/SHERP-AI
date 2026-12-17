@@ -44,20 +44,10 @@ SATELLITE_PROMPTS = [
     "structure",
 ]
 
-# Road-scene prompts for dashcam / GeoVideo (maps to NanoDet-style labels after inference).
+# Geo-Video dashcam: cars and people only. Lanes stay on the OpenCV road pass.
 DASHCAM_PROMPTS = [
     "car",
-    "truck",
-    "bus",
     "person",
-    "pedestrian",
-    "bicycle",
-    "motorcycle",
-    "traffic light",
-    "stop sign",
-    "dog",
-    "cat",
-    "bird",
 ]
 _DASHCAM_LABEL = {
     "pedestrian": "person",
@@ -1468,9 +1458,9 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
 
     if mode == "dashcam":
         try:
-            max_dim = int((os.environ.get("SAM3_DASHCAM_MAX_DIM") or "512").strip())
+            max_dim = int((os.environ.get("SAM3_DASHCAM_MAX_DIM") or "384").strip())
         except ValueError:
-            max_dim = 512
+            max_dim = 384
         max_dim = max(320, min(640, max_dim))
         try:
             confidence_threshold = float((os.environ.get("SAM3_DASHCAM_CONF") or "0.22").strip())

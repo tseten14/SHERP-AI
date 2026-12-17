@@ -308,7 +308,7 @@ async def capabilities():
             "available": baseline and sam3_ready(),
             "modes": ["fast", "balanced"],
             "version": "Meta SAM 3",
-            "benchmark": "Promptable segmentation • CPU; slower than ONNX detectors",
+            "benchmark": "Cars and people • lanes via OpenCV • GPU when available • every 4th frame",
             "unsupported": [
                 "detail",
                 "semantic segmentation",

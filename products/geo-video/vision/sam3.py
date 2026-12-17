@@ -20,6 +20,21 @@ _SAM3_SHA = sha256(b"facebook/sam3-dashcam").hexdigest()[:12]
 _ALLOWED = set(LABELS.values())
 
 
+def _release_inference_memory() -> None:
+    import gc
+
+    gc.collect()
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            torch.mps.empty_cache()
+    except Exception:
+        return
+
+
 def _clip_box(bbox: dict, width: int, height: int) -> tuple[int, int, int, int] | None:
     """Map SAM boxes into display space. Discard empty clips after edge overlap."""
     if width <= 0 or height <= 0:
@@ -57,6 +72,9 @@ class Sam3Dashcam:
     capabilities = tuple(LABELS.values())
 
     def __init__(self, threshold: float = 0.35):
+        import os
+
+        os.environ.setdefault("SAM3_DEVICE", "auto")
         self.threshold = threshold
         self.preprocess_s = 0.0
         self.graph_s = 0.0
@@ -86,6 +104,7 @@ class Sam3Dashcam:
             if box is None:
                 continue
             out.append(Detection(label=label, confidence=conf, box=box))
+        _release_inference_memory()
         return out
 
     def close(self) -> None:

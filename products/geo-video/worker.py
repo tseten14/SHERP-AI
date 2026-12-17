@@ -1,10 +1,31 @@
 """One constrained child per probe or analysis. stdout is private progress IPC."""
 
 import json
+import os
 import resource
 import sys
 import time
 from pathlib import Path
+
+DEFAULT_PEAK_MB = 3000
+SAM3_PEAK_MB = int(os.environ.get("GEOVIDEO_SAM3_PEAK_MB", "10240"))
+
+
+def peak_budget_mb(provider: str) -> float:
+    if provider == "sam3":
+        return SAM3_PEAK_MB
+    return float(os.environ.get("GEOVIDEO_PEAK_MB", str(DEFAULT_PEAK_MB)))
+
+
+def sam3_frame_stride(mode: str) -> int:
+    raw = (os.environ.get("GEOVIDEO_SAM3_FRAME_STRIDE") or "").strip()
+    if raw:
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            pass
+    return 8 if mode == "fast" else 4
+
 
 from media import CLOCK, Encoder, InvalidVideo, frames, inspect
 
@@ -57,7 +78,8 @@ def run(root, request, notify=send):
         model = (DetailNanoDet if opts.mode == "detail" else NanoDet)(threshold)
     privacy = (
         NanoDet(0.17)
-        if opts.provider != "open-source" and (opts.faces or opts.vehicles)
+        if opts.provider not in ("open-source", "sam3")
+        and (opts.faces or opts.vehicles)
         else None
     )
 
@@ -74,6 +96,8 @@ def run(root, request, notify=send):
     last = interval = None
     vfr = False
     inference = 0.0
+    sam3_stride = sam3_frame_stride(opts.mode) if opts.provider == "sam3" else 1
+    last_sam3_raw: list = []
     events = []
     pages = []
     version = model.version if model else "OpenCV road v1"
@@ -101,7 +125,12 @@ def run(root, request, notify=send):
                     vfr = True
             last = tick
             before = time.monotonic()
-            raw = model.infer(image) if model else []
+            if model and opts.provider == "sam3":
+                if i % sam3_stride == 0 or not last_sam3_raw:
+                    last_sam3_raw = model.infer(image)
+                raw = last_sam3_raw
+            else:
+                raw = model.infer(image) if model else []
             inference += time.monotonic() - before
             mark = clock()
             observed = [
@@ -199,7 +228,7 @@ def run(root, request, notify=send):
             now = prior = clock()
             stages["render_encode"] += prior - mark
             if now - last_report > 0.35 or not i:
-                if peak_mb() > 3000:
+                if peak_mb() > peak_budget_mb(opts.provider):
                     raise InvalidVideo("Worker memory budget exceeded.")
                 notify(
                     stage="Analyzing frames",
