@@ -228,6 +228,15 @@ $("calibration").onchange = async () => {
     );
   }
 };
+function remainingTime(totalSeconds) {
+  const total = Math.max(0, Math.ceil(totalSeconds));
+  if (total <= 60) return total + (total === 1 ? " second" : " seconds");
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  const minuteText = minutes + (minutes === 1 ? " minute" : " minutes");
+  if (seconds === 0) return minuteText;
+  return minuteText + " " + seconds + (seconds === 1 ? " second" : " seconds");
+}
 function progressLabel(info) {
   const fraction = Math.max(
     0,
@@ -236,8 +245,8 @@ function progressLabel(info) {
   const eta =
     info.elapsed >= 3 && fraction > 0.05
       ? " · ~" +
-        Math.ceil((info.elapsed * (1 - fraction)) / fraction) +
-        " s remaining"
+        remainingTime((info.elapsed * (1 - fraction)) / fraction) +
+        " remaining"
       : "";
   text(
     "stageName",
