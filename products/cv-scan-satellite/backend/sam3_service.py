@@ -44,9 +44,11 @@ SATELLITE_PROMPTS = [
     "structure",
 ]
 
-# Geo-Video dashcam: cars and people only. Lanes stay on the OpenCV road pass.
+# Geo-Video dashcam. Lanes stay on the OpenCV road pass.
+# 384px dropped whole traffic queues; 640px recovers the distant cars.
 DASHCAM_PROMPTS = [
     "car",
+    "truck",
     "person",
 ]
 _DASHCAM_LABEL = {
@@ -914,6 +916,21 @@ except ValueError:
     _BUILDING_CAP_OVERRIDE = 0
 
 
+# Dashcam traffic has more vehicles than a street-view facade scan.
+_DASHCAM_CAP = {"car": 40, "truck": 20, "bus": 12, "person": 30}
+
+
+def _cap_dashcam(detections: list[dict]) -> list[dict]:
+    by_label: dict[str, list[dict]] = {}
+    for d in detections:
+        by_label.setdefault(d["label"], []).append(d)
+    result: list[dict] = []
+    for lbl, dets in by_label.items():
+        ranked = sorted(dets, key=lambda x: x["confidence"], reverse=True)
+        result.extend(ranked[: _DASHCAM_CAP.get(lbl, 20)])
+    return result
+
+
 def _cap_per_class(detections: list[dict]) -> list[dict]:
     # Keep only top N detections per class by confidence.
     by_label: dict[str, list[dict]] = {}
@@ -1458,9 +1475,9 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
 
     if mode == "dashcam":
         try:
-            max_dim = int((os.environ.get("SAM3_DASHCAM_MAX_DIM") or "384").strip())
+            max_dim = int((os.environ.get("SAM3_DASHCAM_MAX_DIM") or "640").strip())
         except ValueError:
-            max_dim = 384
+            max_dim = 640
         max_dim = max(320, min(640, max_dim))
         try:
             confidence_threshold = float((os.environ.get("SAM3_DASHCAM_CONF") or "0.22").strip())
@@ -1514,7 +1531,8 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
             "bird",
         }
         all_dets = [d for d in all_dets if d.get("label") in allowed]
-        all_dets = _nms(all_dets, iou_threshold=0.5)
+        # 0.5 IoU was merging neighboring cars in a queue into one box.
+        all_dets = _nms(all_dets, iou_threshold=0.72)
 
     elif mode == "satellite":
         prompts = SATELLITE_PROMPTS
@@ -1690,7 +1708,7 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
         if not _env_truthy("SAM3_MULTI_STREET_ENTRANCE"):
             all_dets = _select_single_best_street_entrance(all_dets, w, h)
 
-    all_dets = _cap_per_class(all_dets)
+    all_dets = _cap_dashcam(all_dets) if mode == "dashcam" else _cap_per_class(all_dets)
     if mode == "streetview" and not _env_truthy("SAM3_MULTI_STREET_ENTRANCE"):
         ent_only = [d for d in all_dets if _is_entrance_label(d.get("label"))]
         non_ent = [d for d in all_dets if not _is_entrance_label(d.get("label"))]

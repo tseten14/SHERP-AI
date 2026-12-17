@@ -35,6 +35,25 @@ def _release_inference_memory() -> None:
         return
 
 
+def _plausible_road_box(
+    label: str, box: tuple[int, int, int, int], width: int, height: int
+) -> bool:
+    """Drop sky, full-frame, and hood-sized segments that are not a road user."""
+    x1, y1, x2, y2 = box
+    bw, bh = x2 - x1, y2 - y1
+    if bw < 8 or bh < 8:
+        return False
+    area = bw * bh / (width * height)
+    cy = (y1 + y2) / 2 / height
+    if area > 0.45 or cy < 0.22:
+        return False
+    if label == "person" and (bw > bh * 1.35 or area > 0.2):
+        return False
+    if label in ("car", "truck", "bus") and area > 0.4 and bw > bh * 2.6 and cy > 0.8:
+        return False
+    return True
+
+
 def _clip_box(bbox: dict, width: int, height: int) -> tuple[int, int, int, int] | None:
     """Map SAM boxes into display space. Discard empty clips after edge overlap."""
     if width <= 0 or height <= 0:
@@ -89,6 +108,10 @@ class Sam3Dashcam:
             return []
         encoded = perf_counter()
         self.preprocess_s += encoded - started
+        import os
+
+        os.environ["SAM3_DASHCAM_CONF"] = f"{self.threshold:.3f}"
+        os.environ.setdefault("SAM3_DASHCAM_MAX_DIM", "640")
         result = _service().run_detection(buf.tobytes(), mode="dashcam")
         self.graph_s += perf_counter() - encoded
         height, width = image.shape[:2]
@@ -100,8 +123,11 @@ class Sam3Dashcam:
             label = d["label"]
             if label not in _ALLOWED:
                 continue
+            # Weak "person" hits on this model are usually trees or signposts.
+            if label == "person" and conf < max(self.threshold, 0.45):
+                continue
             box = _clip_box(d["bbox"], width, height)
-            if box is None:
+            if box is None or not _plausible_road_box(label, box, width, height):
                 continue
             out.append(Detection(label=label, confidence=conf, box=box))
         _release_inference_memory()

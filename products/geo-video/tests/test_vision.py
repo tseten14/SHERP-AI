@@ -108,6 +108,33 @@ def test_cues_are_session_local_and_require_persistence():
     assert Events().update([light], 0.4, 100) == ["traffic light visible · #1"]
 
 
+def test_sam3_keeps_a_traffic_queue_and_scans_every_frame():
+    from vision.sam3 import _service
+    from worker import sam3_frame_stride
+
+    assert sam3_frame_stride("balanced") == 1
+    assert sam3_frame_stride("fast") == 1
+    svc = _service()
+    dets = [
+        {
+            "label": "car",
+            "confidence": 0.9 - i * 0.01,
+            "bbox": {"xmin": i, "ymin": 0, "xmax": i + 1, "ymax": 1},
+        }
+        for i in range(12)
+    ]
+    assert len(svc._cap_dashcam(dets)) == 12
+
+
+def test_sam3_rejects_sky_and_full_frame_boxes():
+    from vision.sam3 import _plausible_road_box
+
+    assert not _plausible_road_box("car", (0, 0, 640, 40), 640, 360)
+    assert not _plausible_road_box("car", (0, 0, 640, 360), 640, 360)
+    assert _plausible_road_box("car", (200, 180, 280, 240), 640, 360)
+    assert not _plausible_road_box("person", (100, 200, 400, 280), 640, 360)
+
+
 def test_sam3_boxes_clip_to_frame():
     from vision.sam3 import _clip_box
 

@@ -24,7 +24,7 @@ def sam3_frame_stride(mode: str) -> int:
             return max(1, int(raw))
         except ValueError:
             pass
-    return 8 if mode == "fast" else 4
+    return 1
 
 
 from media import CLOCK, Encoder, InvalidVideo, frames, inspect
@@ -73,7 +73,8 @@ def run(root, request, notify=send):
     elif opts.provider == "yolo":
         model = YOLO11n(threshold)
     elif opts.provider == "sam3":
-        model = Sam3Dashcam(threshold)
+        # The 0.17 cap is for the small ONNX detectors. SAM needs the slider value.
+        model = Sam3Dashcam(opts.confidence)
     elif opts.objects or opts.vehicles or opts.faces:
         model = (DetailNanoDet if opts.mode == "detail" else NanoDet)(threshold)
     privacy = (
