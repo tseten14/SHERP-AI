@@ -71,8 +71,10 @@ class RemoteCVScanModel(SegmentationModel):
             files = {"file": (f"area.{extension}", image, Image.MIME[raster.format])}
         if config.CVSCAN_SOCKET and self.url == config.CVSCAN_API_URL:
             transport = httpx.HTTPTransport(uds=config.CVSCAN_SOCKET)
+            # SAM 3.1 tracks a still image through the multiplex checkpoint and can outlast the fast SAM 3 worker budget.
+            budget = self.timeout if self.name == "sam3.1" else min(90, self.timeout)
             try:
-                with httpx.Client(transport=transport, timeout=httpx.Timeout(min(90, self.timeout), connect=3)) as client:
+                with httpx.Client(transport=transport, timeout=httpx.Timeout(budget, connect=3)) as client:
                     response = client.post("http://localhost/detect", params=params, files=files)
                     response.raise_for_status()
                     return response.json()

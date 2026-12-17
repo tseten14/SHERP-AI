@@ -12,6 +12,7 @@ import os
 # Read before torch is imported. A few SAM kernels have no Metal implementation.
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
+import gc
 import logging
 import sys
 import tempfile
@@ -28,7 +29,8 @@ from sam3_service import SATELLITE_PROMPTS, STREETVIEW_PROMPTS, _cap_per_class, 
 logger = logging.getLogger(__name__)
 
 _PREDICTOR = None
-_MAX_SIDE = 1008
+# 1008 is the network size, but that input crashes the multiplex tracker on Metal.
+_MAX_SIDE = 768
 
 
 def _device() -> str:
@@ -164,19 +166,7 @@ def _retarget_cuda(device: str) -> None:
     import sam3.model.video_tracking_multiplex_demo  # noqa: F401
     import sam3.model_builder  # noqa: F401
 
-    real_device = torch.device
-    if not isinstance(real_device, type):
-        return
-
-    def device_factory(*args, **kwargs):
-        spec = args[0] if args else kwargs.get("type")
-        if isinstance(spec, str) and (spec == "cuda" or spec.startswith("cuda:")):
-            return real_device(device)
-        if isinstance(spec, real_device) and spec.type == "cuda":
-            return real_device(device)
-        return real_device(*args, **kwargs)
-
-    torch.device = device_factory
+    # Keep torch.device a real type. Replacing it breaks isinstance(..., torch.device).
     _replace_fused_mlp()
 
 
@@ -290,8 +280,10 @@ def _prompts(mode: str) -> tuple[str, ...]:
     custom = (os.environ.get("SAM31_PROMPTS") or "").strip()
     if custom:
         return tuple(part.strip() for part in custom.split(",") if part.strip())
-    source = SATELLITE_PROMPTS if mode == "satellite" else STREETVIEW_PROMPTS
-    return tuple(source)
+    if mode == "satellite":
+        # One prompt. The extra roof and warehouse prompts crash the next still image on Metal.
+        return ("building",)
+    return tuple(STREETVIEW_PROMPTS)
 
 
 def _label(mode: str, prompt: str) -> str:
@@ -302,10 +294,36 @@ def _label(mode: str, prompt: str) -> str:
     return prompt
 
 
+def _drop_predictor() -> None:
+    """A second still image reuses stale Metal ids and crashes. Drop the tracker and build a new one."""
+    global _PREDICTOR
+    predictor = _PREDICTOR
+    _PREDICTOR = None
+    if predictor is not None:
+        del predictor
+    gc.collect()
+    try:
+        import torch
+
+        if torch.backends.mps.is_available():
+            torch.mps.empty_cache()
+    except Exception:
+        pass
+
+
 def run_sam31_detection(image_bytes: bytes, mode: str = "streetview") -> dict:
     """Detect on one still. Returns the same JSON shape as SAM 3."""
     if not ready():
         raise RuntimeError("SAM 3.1 needs the SAM 3 package and HF_TOKEN for facebook/sam3.1.")
+    try:
+        return _run_sam31_detection(image_bytes, mode)
+    except Exception:
+        logger.exception("SAM 3.1 %s failed on the cached tracker; retrying once", mode)
+        _drop_predictor()
+        return _run_sam31_detection(image_bytes, mode)
+
+
+def _run_sam31_detection(image_bytes: bytes, mode: str = "streetview") -> dict:
     start = time.perf_counter()
     image = Image.open(__import__("io").BytesIO(image_bytes)).convert("RGB")
     width, height = image.size
@@ -331,7 +349,10 @@ def run_sam31_detection(image_bytes: bytes, mode: str = "streetview") -> dict:
         session_id = started["session_id"]
         try:
             for prompt in _prompts(mode):
-                predictor.handle_request(
+                # A still image is one frame. add_prompt already returns that frame.
+                # propagate_in_video then updates a video memory and crashes on Metal
+                # when the frame actually contains objects.
+                prompted = predictor.handle_request(
                     {
                         "type": "add_prompt",
                         "session_id": session_id,
@@ -340,15 +361,18 @@ def run_sam31_detection(image_bytes: bytes, mode: str = "streetview") -> dict:
                         "output_prob_thresh": threshold,
                     }
                 )
-                for packet in predictor.handle_stream_request(
-                    {
-                        "type": "propagate_in_video",
-                        "session_id": session_id,
-                        "propagation_direction": "forward",
-                        "output_prob_thresh": threshold,
-                    }
-                ):
-                    found.extend(_packet(mode, prompt, packet.get("outputs") or {}, scale_x, scale_y, width, height, threshold))
+                found.extend(
+                    _packet(
+                        mode,
+                        prompt,
+                        prompted.get("outputs") or {},
+                        scale_x,
+                        scale_y,
+                        width,
+                        height,
+                        threshold,
+                    )
+                )
         finally:
             predictor.handle_request({"type": "close_session", "session_id": session_id})
     finally:

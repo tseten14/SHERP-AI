@@ -154,6 +154,29 @@ def get(key):
     return jobs[key]
 
 
+def worker_env():
+    """A constrained child still needs a home directory and the local model cache."""
+    env = {
+        "PATH": os.defpath,
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "PYTORCH_ENABLE_MPS_FALLBACK": "1",
+    }
+    for key in (
+        "HOME",
+        "USER",
+        "TMPDIR",
+        "LANG",
+        "HF_HOME",
+        "HUGGINGFACE_HUB_CACHE",
+        "HF_TOKEN",
+        "HUGGING_FACE_HUB_TOKEN",
+    ):
+        if os.environ.get(key):
+            env[key] = os.environ[key]
+    return env
+
+
 async def worker(job, mode):
     proc = await asyncio.create_subprocess_exec(
         sys.executable,
@@ -163,12 +186,20 @@ async def worker(job, mode):
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
         stdin=asyncio.subprocess.DEVNULL,
-        env={"PATH": os.defpath, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"},
+        env=worker_env(),
     )
     try:
         async with asyncio.timeout(35 if mode == "inspect" else 10800):
             async for line in proc.stdout:
-                job.data.update(json.loads(line))
+                text = line.decode().strip()
+                if not text:
+                    continue
+                try:
+                    message = json.loads(text)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(message, dict):
+                    job.data.update(message)
             if await proc.wait() or "error" in job.data:
                 raise ValueError(
                     job.data.get(

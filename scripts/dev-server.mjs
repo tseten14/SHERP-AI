@@ -629,6 +629,8 @@ try {
     {
       REVIEW_API_SOCKET: sockets.a2,
       SAM3_SOCKET: sockets.sam,
+      // SAM 3.1 runs in CV Scan. The SAM worker only accepts engine=sam3.
+      CVSCAN_SOCKET: sockets.satellite,
       CORS_ORIGINS: [...origins, process.env.CORS_ORIGINS]
         .filter(Boolean)
         .join(","),

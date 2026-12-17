@@ -45,7 +45,9 @@ if DATABASE_MODE not in {"local", "supabase"}:
     raise ValueError("DATABASE_MODE must be local or supabase.")
 
 LOCAL_DB_DIR = REPO_DIR / ".local-db"
-LOCAL_DB_SOCKET = LOCAL_DB_DIR / "socket"
+# macOS accepts Unix socket paths of at most 103 bytes. The product folder is
+# deep enough that the socket cannot live beside the database files.
+LOCAL_DB_SOCKET = Path("/tmp/sherpai-a2-pg")
 LOCAL_DB_NAME = "ann_arbor"
 LOCAL_DB_USER = getpass.getuser()
 LOCAL_DB_PORT = 55492

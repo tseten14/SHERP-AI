@@ -30,8 +30,12 @@ def sam3_frame_stride(mode: str) -> int:
 from media import CLOCK, Encoder, InvalidVideo, frames, inspect
 
 
+# stdout is the progress channel. Library prints, including SAM's checkpoint notes, must not use it.
+_PROGRESS = sys.stdout
+
+
 def send(**values):
-    print(json.dumps(values, allow_nan=False), flush=True)
+    print(json.dumps(values, allow_nan=False), file=_PROGRESS, flush=True)
 
 
 def run(root, request, notify=send):
@@ -296,6 +300,7 @@ def peak_mb():
 
 
 if __name__ == "__main__":
+    sys.stdout = sys.stderr
     probe = sys.argv[1] == "inspect"
     root = Path(sys.argv[2])
     resource.setrlimit(resource.RLIMIT_CPU, (20, 21) if probe else (14400, 14401))
