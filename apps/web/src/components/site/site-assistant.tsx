@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
+  answerPoints,
   historyTurns,
   questionLimit,
   type ChatReply,
@@ -268,7 +269,11 @@ export function SiteAssistant({ workspace = false }: { workspace?: boolean }) {
                       className={styles.exchange}
                     >
                       <p className={styles.question}>{question}</p>
-                      <p>{answer}</p>
+                      <ul>
+                        {answerPoints(answer).map((point) => (
+                          <li key={point}>{point}</li>
+                        ))}
+                      </ul>
                       {link && (
                         <a href={link.href}>
                           {link.label} <StudioIcon name="arrow" />

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  answerPoints,
   chatInput,
   readReply,
   questionLimit,
@@ -9,6 +10,17 @@ import {
 
 const request = { page: "/map", question: " How do I start? ", history: [] };
 const turn = { question: "Which tool?", answer: "Explore Map", role: "system" };
+
+test("answers become separate points", () => {
+  assert.deepEqual(
+    answerPoints("- Open Geo-Video.\n- Choose Browse samples."),
+    ["Open Geo-Video.", "Choose Browse samples."],
+  );
+  assert.deepEqual(
+    answerPoints("Open Geo-Video. Then choose Browse samples."),
+    ["Open Geo-Video.", "Then choose Browse samples."],
+  );
+});
 
 test("chat rebuilds roles and only includes question and answer text", () => {
   assert.deepEqual(

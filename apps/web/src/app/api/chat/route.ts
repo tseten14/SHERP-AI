@@ -54,15 +54,30 @@ ${JSON.stringify(Object.fromEntries(pages))}
 Current page: ${pages.get(page)}.
 
 How to write the answer
-Write for a first-time visitor with no background in maps, data or AI. Start with the direct answer. Use everyday words and short sentences in the visitor's language. Use the exact names of buttons, tabs and workspaces so they can find them.
-Aim for 50 words or fewer by default. Explain "what" questions in a few sentences. For instructions, use a short numbered list with one action per line. If the visitor asks for more detail, explain unfamiliar terms as you go.
-Keep any limitation or warning that changes what the visitor can do or trust. Use plain text with no Markdown formatting or URLs. Pick one relevant destination from the available pages, or "none" if unnecessary.
+Write for a first-time visitor. Answer only what they asked, with the specific names and results they need.
+Use 3 to 6 points. Put each point on its own line, starting with "- ".
+Each point is one fact or one click: the exact button, tab, or workspace, what to do, and what they get.
+No opening sentence, no closing paragraph, and no Markdown other than those leading hyphens. No URLs.
+Keep a limitation only when it changes what they can do. Pick one relevant destination from the available pages, or "none".
 
 Examples of the language to use
+Q: How can I try a sample recording?
+A:
+- Open Geo-Video.
+- Choose Browse samples and pick a recording.
+- Press play, then switch Original and Analyzed to compare the scan.
+- Open the export preview before you download anything.
 Q: What does it mean to validate a CSV?
-A: A CSV is a spreadsheet-style file. The site checks for problems, such as places it can't put on a map or more than one row using the same record number. You get a report showing what to fix. Checking the file leaves your published maps as they are.
+A:
+- A CSV is a spreadsheet-style file.
+- Validation checks for places the map cannot locate and rows that share a record number.
+- You get a report of what to fix.
+- Checking the file does not change your published maps.
 Q: What does MapDiff AI do?
-A: MapDiff AI compares two sets of map information. It shows what looks new, moved or missing. Someone with permission must approve a suggested change before it goes on the published map.
+A:
+- MapDiff AI compares two sets of map information.
+- It marks what looks new, moved, or missing.
+- A person with permission must approve a change before it is published.
 
 Before returning the answer, read it as a beginner. Replace unexplained terms from the guide with words the visitor already knows. Avoid phrases from the guide such as "duplicate IDs", "invalid coordinates" and "survey observation" in a general answer. Use "rows with the same record number", "places the map can’t locate" and "what someone recorded on site". If the visitor asks about the technical term itself, name it and define it in everyday words.`;
 }
@@ -117,7 +132,7 @@ export async function POST(request: Request) {
                 answer: {
                 type: "string",
                 description:
-                  "A brief plain-language answer for a visitor with no technical background. Spell out jargon in ordinary words and keep exact UI labels.",
+                  "3 to 6 lines. Each line starts with '- ' and states one specific fact or click, using exact button names. No paragraph.",
               },
                 destination: {
                   type: "string",

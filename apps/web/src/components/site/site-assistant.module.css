@@ -94,6 +94,15 @@
   margin: 0 0 0.85rem;
   white-space: pre-wrap;
 }
+.scroll ul {
+  margin: 0 0 0.85rem;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.45rem;
+}
+.scroll li {
+  line-height: 1.4;
+}
 .scroll h2 + p,
 .composer small,
 .scroll [role="status"] {

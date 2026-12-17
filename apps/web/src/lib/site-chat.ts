@@ -38,6 +38,21 @@ export function chatInput(data: unknown) {
   return { page, input };
 }
 
+/** Turn a chat answer into separate points. Lines win; a paragraph splits on sentences. */
+export function answerPoints(answer: string): string[] {
+  const trimmed = answer.trim();
+  const lines = trimmed
+    .split(/\n+/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim())
+    .filter(Boolean);
+  if (lines.length > 1) return lines;
+  const sentences = trimmed
+    .split(/(?<=[.!?])\s+(?=[A-Z“"])/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  return sentences.length > 1 ? sentences : lines.length ? lines : [trimmed];
+}
+
 export function readReply(
   data: unknown,
   pages: Map<string, string>,
