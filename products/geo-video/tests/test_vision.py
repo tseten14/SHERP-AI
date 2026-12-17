@@ -108,6 +108,137 @@ def test_cues_are_session_local_and_require_persistence():
     assert Events().update([light], 0.4, 100) == ["traffic light visible · #1"]
 
 
+def test_sam3_drops_a_fragment_inside_a_car_and_keeps_the_queue():
+    from vision.sam3 import _service
+
+    svc = _service()
+    lead = {
+        "label": "car",
+        "confidence": 0.9,
+        "bbox": {"xmin": 0, "ymin": 100, "xmax": 120, "ymax": 200},
+    }
+    fragment = {
+        "label": "truck",
+        "confidence": 0.95,
+        "bbox": {"xmin": 20, "ymin": 120, "xmax": 80, "ymax": 180},
+    }
+    neighbor = {
+        "label": "car",
+        "confidence": 0.8,
+        "bbox": {"xmin": 130, "ymin": 100, "xmax": 250, "ymax": 200},
+    }
+    kept = svc._suppress_contained([lead, fragment, neighbor])
+    assert len(kept) == 2
+    assert all(det["confidence"] > 0.5 for det in kept)
+
+
+def test_sam3_trims_similar_parked_cars_and_leaves_the_queue():
+    from vision.sam3 import _service
+
+    svc = _service()
+    right = {
+        "label": "car",
+        "confidence": 0.78,
+        "bbox": {"xmin": 164, "ymin": 237, "xmax": 233, "ymax": 284},
+    }
+    left = {
+        "label": "car",
+        "confidence": 0.72,
+        "bbox": {"xmin": 132, "ymin": 246, "xmax": 207, "ymax": 296},
+    }
+    person = {
+        "label": "person",
+        "confidence": 0.86,
+        "bbox": {"xmin": 583, "ymin": 194, "xmax": 623, "ymax": 307},
+    }
+    kept = svc._split_peer_vehicles([right, left, person])
+    assert len(kept) == 3
+    trimmed = next(det for det in kept if det["confidence"] == 0.72)
+    assert trimmed["bbox"]["xmax"] <= 164
+    assert any(det["label"] == "person" for det in kept)
+    queue_lead = {
+        "label": "car",
+        "confidence": 0.94,
+        "bbox": {"xmin": 311, "ymin": 206, "xmax": 397, "ymax": 279},
+    }
+    queue_next = {
+        "label": "car",
+        "confidence": 0.82,
+        "bbox": {"xmin": 373, "ymin": 200, "xmax": 420, "ymax": 258},
+    }
+    unchanged = svc._split_peer_vehicles([queue_lead, queue_next])
+    assert unchanged[1]["bbox"] == queue_next["bbox"]
+
+
+def test_sam3_drops_a_car_fragment_on_a_person_and_keeps_both():
+    from vision.sam3 import _service
+
+    svc = _service()
+    person = {
+        "label": "person",
+        "confidence": 0.91,
+        "bbox": {"xmin": 478, "ymin": 199, "xmax": 516, "ymax": 315},
+    }
+    fragment = {
+        "label": "car",
+        "confidence": 0.46,
+        "bbox": {"xmin": 468, "ymin": 212, "xmax": 533, "ymax": 273},
+    }
+    pedestrian = {
+        "label": "person",
+        "confidence": 0.86,
+        "bbox": {"xmin": 583, "ymin": 194, "xmax": 623, "ymax": 307},
+    }
+    suv = {
+        "label": "car",
+        "confidence": 0.88,
+        "bbox": {"xmin": 573, "ymin": 227, "xmax": 744, "ymax": 304},
+    }
+    kept = svc._suppress_vehicle_inside_person([person, fragment, pedestrian, suv])
+    labels = [(det["label"], det["confidence"]) for det in kept]
+    assert ("car", 0.46) not in labels
+    assert ("person", 0.91) in labels
+    assert ("person", 0.86) in labels
+    assert ("car", 0.88) in labels
+
+
+def test_sam3_nms_keeps_neighboring_cars():
+    from vision.sam3 import _service
+
+    svc = _service()
+    lead = {
+        "label": "car",
+        "confidence": 0.9,
+        "bbox": {"xmin": 0, "ymin": 0, "xmax": 100, "ymax": 100},
+    }
+    # IoU is 0.43: a queued neighbor, not the same car.
+    neighbor = {
+        "label": "car",
+        "confidence": 0.8,
+        "bbox": {"xmin": 40, "ymin": 0, "xmax": 140, "ymax": 100},
+    }
+    duplicate = {
+        "label": "car",
+        "confidence": 0.7,
+        "bbox": {"xmin": 0, "ymin": 0, "xmax": 100, "ymax": 100},
+    }
+    assert len(svc._nms([lead, neighbor], iou_threshold=0.72, class_iou=0.48)) == 2
+    assert len(svc._nms([lead, duplicate], iou_threshold=0.72, class_iou=0.48)) == 1
+    same_car = [
+        {
+            "label": "car",
+            "confidence": 0.82,
+            "bbox": {"xmin": 373, "ymin": 200, "xmax": 420, "ymax": 258},
+        },
+        {
+            "label": "car",
+            "confidence": 0.81,
+            "bbox": {"xmin": 380, "ymin": 191, "xmax": 429, "ymax": 245},
+        },
+    ]
+    assert len(svc._suppress_contained(same_car, ratio=0.55)) == 1
+
+
 def test_sam3_keeps_a_traffic_queue_and_scans_every_frame():
     from vision.sam3 import _service
     from worker import sam3_frame_stride
@@ -126,11 +257,45 @@ def test_sam3_keeps_a_traffic_queue_and_scans_every_frame():
     assert len(svc._cap_dashcam(dets)) == 12
 
 
+def test_sam3_outline_follows_the_mask_not_the_box():
+    import torch
+
+    from render import paint_instance_masks
+    from vision.sam3 import _service
+
+    mask = torch.zeros(1, 1, 32, 32)
+    mask[0, 0, 8:24, 10:26] = 3
+    outline = _service()._contour_from_mask(mask, 0, 0, 64, 64)
+    assert outline and len(outline) >= 4
+    image = np.zeros((64, 64, 3), np.uint8)
+    detection = Detection(
+        label="car",
+        confidence=0.9,
+        box=(10, 8, 40, 40),
+        track=2,
+        outline=[tuple(p) for p in outline],
+    )
+    paint_instance_masks(image, [detection])
+    assert image[30:40, 30:40].sum() > 0
+    assert image[2, 2].sum() == 0
+
+
 def test_sam3_rejects_sky_and_full_frame_boxes():
     from vision.sam3 import _plausible_road_box
 
     assert not _plausible_road_box("car", (0, 0, 640, 40), 640, 360)
     assert not _plausible_road_box("car", (0, 0, 640, 360), 640, 360)
+    assert not _plausible_road_box("car", (0, 330, 640, 358), 640, 360)
+    assert not _plausible_road_box("car", (0, 440, 854, 452), 854, 480)
+    assert not _plausible_road_box("car", (100, 450, 500, 468), 854, 480)
+    assert not _plausible_road_box("car", (100, 40, 140, 70), 854, 480)
+    assert _plausible_road_box("car", (200, 180, 250, 220), 854, 480)
+    assert not _plausible_road_box("car", (275, 202, 287, 209), 640, 360, 0.56)
+    assert not _plausible_road_box("car", (411, 236, 440, 257), 854, 480, 0.57)
+    assert _plausible_road_box("car", (160, 205, 182, 225), 854, 480, 0.66)
+    assert not _plausible_road_box("stop sign", (168, 249, 195, 274), 854, 480, 0.47)
+    assert _plausible_road_box("stop sign", (522, 177, 551, 204), 854, 480, 0.94)
+    assert _plausible_road_box("car", (8, 75, 634, 350), 640, 360)
     assert _plausible_road_box("car", (200, 180, 280, 240), 640, 360)
     assert not _plausible_road_box("person", (100, 200, 400, 280), 640, 360)
 

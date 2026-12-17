@@ -66,8 +66,44 @@ class Redactor:
                 blur(image, (x, y + int((b - y) * 0.48), r, b))
 
 
+# One color per instance, matching the SAM 3 playground silhouettes.
+MASK_COLORS = (
+    (255, 214, 62),
+    (107, 255, 124),
+    (216, 79, 255),
+    (32, 176, 255),
+    (255, 125, 77),
+    (74, 225, 255),
+    (252, 132, 192),
+    (80, 140, 255),
+)
+
+
+def paint_instance_masks(image, detections):
+    """Fill and trace each SAM silhouette. Other detectors keep their boxes."""
+    layer = image.copy()
+    painted = False
+    thickness = max(2, image.shape[1] // 280)
+    for index, detection in enumerate(detections):
+        if len(detection.outline) < 3:
+            continue
+        color = MASK_COLORS[(detection.track or index) % len(MASK_COLORS)]
+        polygon = np.array(detection.outline, np.int32)
+        cv2.fillPoly(layer, [polygon], color)
+        painted = True
+    if painted:
+        cv2.addWeighted(layer, 0.42, image, 0.58, 0, dst=image)
+    for index, detection in enumerate(detections):
+        if len(detection.outline) < 3:
+            continue
+        color = MASK_COLORS[(detection.track or index) % len(MASK_COLORS)]
+        polygon = np.array(detection.outline, np.int32)
+        cv2.polylines(image, [polygon], True, color, thickness, cv2.LINE_AA)
+
+
 def draw(image, obs, options=None):
     thickness = max(2, image.shape[1] // 600)
+    paint_instance_masks(image, obs.detections)
     if obs.surface_candidate and (not options or options.export_surface):
         layer = image.copy()
         cv2.fillPoly(layer, [np.array(obs.surface_candidate, np.int32)], (190, 188, 30))
@@ -90,7 +126,9 @@ def draw(image, obs, options=None):
                 (60, 192, 250),
                 thickness,
             )
-        if not options or options.export_boxes:
+        if len(d.outline) >= 3:
+            pass
+        elif not options or options.export_boxes:
             cv2.rectangle(image, (x, y), (r, b), (255, 224, 72), thickness)
         if options and not options.export_labels:
             continue

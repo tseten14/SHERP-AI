@@ -704,9 +704,29 @@ function drawOverlay(ctx, obs, activeTrack) {
       ctx.stroke();
     }
     if (check("trails")) line(d.trajectory, "#ffca59");
+    const mask =
+      obs.provider === "sam3" &&
+      Array.isArray(d.outline) &&
+      d.outline.length >= 3;
     ctx.strokeStyle = d.track === activeTrack ? "#ffffff" : colorFor(d.label);
     if (d.confidence < 0.5) ctx.setLineDash([5, 4]);
-    if (check("boxes")) ctx.strokeRect(x, y, r - x, b - y);
+    if (mask) {
+      const hue = ["#3ee0ff", "#7dff6b", "#ff4fd8", "#ffb020", "#4d7cff", "#ffe14a"][
+        (d.track || 0) % 6
+      ];
+      ctx.beginPath();
+      for (const [px, py] of d.outline) ctx.lineTo(px, py);
+      ctx.closePath();
+      const saved = ctx.globalAlpha;
+      ctx.globalAlpha = saved * 0.42;
+      ctx.fillStyle = hue;
+      ctx.fill();
+      ctx.globalAlpha = saved;
+      ctx.strokeStyle = d.track === activeTrack ? "#ffffff" : hue;
+      ctx.lineWidth = Math.max(3, w / 260);
+      ctx.stroke();
+      ctx.lineWidth = Math.max(2, w / 420);
+    } else if (check("boxes")) ctx.strokeRect(x, y, r - x, b - y);
     ctx.setLineDash([]);
     if (!label) continue;
     const tw = ctx.measureText(label).width + 10,

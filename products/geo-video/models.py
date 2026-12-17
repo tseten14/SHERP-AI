@@ -112,6 +112,7 @@ class Detection(BaseModel):
     closing: dict | None = None
     light_pattern: str | None = None
     signal: Literal["unknown"] | None = None
+    outline: list[Point] = Field(default_factory=list, max_length=72)
 
     @model_validator(mode="after")
     def valid_box(self):

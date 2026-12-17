@@ -10,6 +10,7 @@ from typing import Any
 
 import cv2
 import numpy as np
+import torch
 from PIL import Image
 
 logger = logging.getLogger("uvicorn.error")
@@ -45,11 +46,16 @@ SATELLITE_PROMPTS = [
 ]
 
 # Geo-Video dashcam. Lanes stay on the OpenCV road pass.
-# 384px dropped whole traffic queues; 640px recovers the distant cars.
+# The image tower always resizes to 1008, so pre-shrinking the frame only blurs distant cars.
+# One vision encode is reused for every prompt (see _detect_dashcam).
 DASHCAM_PROMPTS = [
     "car",
     "truck",
+    "bus",
     "person",
+    "bicycle",
+    "motorcycle",
+    "stop sign",
 ]
 _DASHCAM_LABEL = {
     "pedestrian": "person",
@@ -67,6 +73,8 @@ _MAX_INFER_DIM = _DEFAULT_STREET_MAX_DIM
 _model: Any = None
 _processor: Any = None
 _model_id: str = ""
+# prompt -> (projected text features, attention mask), both on the model device
+_dashcam_text_cache: dict[str, tuple[Any, Any]] = {}
 
 # Device selection impacts both speed and memory usage.
 _device: str = "cpu"
@@ -267,6 +275,7 @@ def _nms(
     iou_threshold: float = 0.5,
     *,
     entrance_suppress_iou: float | None = None,
+    class_iou: float | None = None,
 ) -> list[dict]:
     # Non-maximum suppression (NMS) by confidence.
     
@@ -294,8 +303,11 @@ def _nms(
             if {det["label"], k["label"]} <= {"road", "sidewalk"}:
                 thresh = 0.85
             elif det["label"] == k["label"]:
-                # Buildings need lenient NMS — adjacent buildings have slight overlap
-                if det["label"] == "building":
+                # Buildings need lenient NMS — adjacent buildings have slight overlap.
+                # Dashcam passes class_iou so queued cars (IoU ~0.4) are not treated as duplicates.
+                if class_iou is not None:
+                    thresh = class_iou
+                elif det["label"] == "building":
                     thresh = 0.55
                 elif det["label"] == "entrance" and entrance_suppress_iou is not None:
                     thresh = entrance_suppress_iou
@@ -1453,6 +1465,461 @@ def _filter_satellite_vehicle_like_false_positives(
     return kept
 
 
+def _dashcam_text(prompt: str):
+    """Project a prompt once and reuse it for every frame."""
+    cached = _dashcam_text_cache.get(prompt)
+    if cached is not None:
+        return cached
+    import torch
+
+    token_inputs = _processor(text=prompt, return_tensors="pt")
+    input_ids = token_inputs["input_ids"].to(_device)
+    attention_mask = token_inputs["attention_mask"].to(_device)
+    with torch.no_grad():
+        text_out = _model.get_text_features(input_ids=input_ids, attention_mask=attention_mask)
+    stored = (text_out.pooler_output.detach(), attention_mask.detach())
+    _dashcam_text_cache[prompt] = stored
+    return stored
+
+
+def _repeat_vision(vision, n: int):
+    if n == 1:
+        return vision
+    import torch
+    from transformers.models.sam3.modeling_sam3 import Sam3VisionEncoderOutput
+
+    def rep(obj):
+        if obj is None:
+            return None
+        if isinstance(obj, (tuple, list)):
+            items = [rep(item) for item in obj]
+            return type(obj)(items) if isinstance(obj, list) else tuple(items)
+        if torch.is_tensor(obj) and obj.ndim >= 1 and obj.shape[0] == 1:
+            return obj.repeat(n, *([1] * (obj.ndim - 1)))
+        return obj
+
+    return Sam3VisionEncoderOutput(
+        last_hidden_state=rep(vision.last_hidden_state),
+        pooler_output=rep(getattr(vision, "pooler_output", None)),
+        hidden_states=rep(vision.hidden_states),
+        attentions=rep(vision.attentions),
+        fpn_hidden_states=rep(vision.fpn_hidden_states),
+        fpn_position_encoding=rep(vision.fpn_position_encoding),
+    )
+
+
+class _TextEmbeds:
+    def __init__(self, pooler):
+        self.pooler_output = pooler
+
+
+class _SkippedMasks:
+    """Dashcam only needs boxes. Skip the mask decoder's full-resolution maps."""
+
+    def __init__(self, device, dtype):
+        import torch
+
+        self.pred_masks = torch.empty(0, device=device, dtype=dtype)
+        self.semantic_seg = None
+        self.attentions = None
+
+
+class _SkipMaskDecoder(torch.nn.Module):
+    def forward(self, *args, **kwargs):
+        import torch
+
+        ref = next((arg for arg in args if torch.is_tensor(arg)), None)
+        if ref is None:
+            ref = next((value for value in kwargs.values() if torch.is_tensor(value)), None)
+        device = ref.device if ref is not None else _device
+        dtype = ref.dtype if ref is not None else torch.float32
+        return _SkippedMasks(device, dtype)
+
+
+def _dashcam_forward(vision, prompts: list[str]):
+    import torch
+
+    pools = []
+    masks = []
+    for prompt in prompts:
+        pool, mask = _dashcam_text(prompt)
+        pools.append(pool)
+        masks.append(mask)
+    text = _TextEmbeds(torch.cat(pools, dim=0))
+    attention = torch.cat(masks, dim=0)
+    decoder = _model.mask_decoder
+    # Colored instance masks are the default. SAM3_DASHCAM_MASKS=0 keeps boxes only.
+    masks_off = (os.environ.get("SAM3_DASHCAM_MASKS") or "1").strip().lower() in (
+        "0",
+        "false",
+        "no",
+        "off",
+    )
+    if masks_off:
+        _model.mask_decoder = _SkipMaskDecoder()
+    try:
+        with torch.no_grad():
+            return _model(
+                vision_embeds=_repeat_vision(vision, len(prompts)),
+                text_embeds=text,
+                attention_mask=attention,
+            )
+    finally:
+        _model.mask_decoder = decoder
+
+
+def _contour_from_mask(masks, batch_index: int, query_index: int, width: int, height: int):
+    """Turn one SAM mask into a short outline in image pixels."""
+    if masks is None or not torch.is_tensor(masks) or masks.ndim != 4 or masks.numel() == 0:
+        return None
+    if batch_index >= masks.shape[0] or query_index >= masks.shape[1]:
+        return None
+    mask = masks[batch_index, query_index].detach().float().cpu().numpy()
+    if mask.ndim != 2:
+        mask = np.squeeze(mask)
+    if mask.ndim != 2 or int((mask > 0).sum()) < 8:
+        return None
+    scaled = cv2.resize(mask.astype(np.float32), (width, height), interpolation=cv2.INTER_LINEAR)
+    binary = (scaled > 0).astype(np.uint8)
+    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return None
+    cnt = max(contours, key=cv2.contourArea)
+    if cv2.contourArea(cnt) < 16:
+        return None
+    peri = cv2.arcLength(cnt, True)
+    approx = cv2.approxPolyDP(cnt, max(1.0, 0.0035 * peri), True)
+    points = [[int(p[0][0]), int(p[0][1])] for p in approx]
+    if len(points) > 72:
+        step = max(1, len(points) // 72)
+        points = points[::step]
+    return points if len(points) >= 3 else None
+
+
+def _harvest_dashcam_boxes(
+    outputs,
+    prompts: list[str],
+    width: int,
+    height: int,
+    confidence_threshold: float,
+    min_area: float,
+) -> list[dict]:
+    import torch
+
+    scores = outputs.pred_logits.sigmoid()
+    if outputs.presence_logits is not None:
+        scores = scores * outputs.presence_logits.sigmoid()
+    scale = torch.tensor(
+        [width, height, width, height],
+        device=outputs.pred_boxes.device,
+        dtype=outputs.pred_boxes.dtype,
+    )
+    boxes = outputs.pred_boxes * scale.view(1, 1, 4)
+    score_cpu = scores.detach().float().cpu()
+    box_cpu = boxes.detach().float().cpu()
+    dets: list[dict] = []
+    for bi, prompt in enumerate(prompts):
+        row_scores = score_cpu[bi]
+        row_boxes = box_cpu[bi]
+        for i in range(int(row_scores.shape[0])):
+            score_f = float(row_scores[i])
+            if score_f < confidence_threshold:
+                continue
+            x1, y1, x2, y2 = (float(v) for v in row_boxes[i].tolist())
+            if x2 <= x1 or y2 <= y1:
+                continue
+            if (x2 - x1) * (y2 - y1) < min_area:
+                continue
+            dets.append(
+                {
+                    "label": prompt,
+                    "confidence": score_f,
+                    "bbox": {"xmin": x1, "ymin": y1, "xmax": x2, "ymax": y2},
+                    "polygon": _contour_from_mask(outputs.pred_masks, bi, i, width, height),
+                }
+            )
+    return dets
+
+
+_DASHCAM_CONTAIN_GROUPS = (
+    {"car", "truck", "bus"},
+    {"person"},
+    {"bicycle", "motorcycle"},
+    {"traffic light"},
+    {"stop sign"},
+)
+
+
+def _suppress_contained(detections: list[dict], ratio: float = 0.7) -> list[dict]:
+    """Drop a lower-score box when most of it already sits inside a kept box.
+
+    Queued cars overlap a little. Fragments of the same vehicle sit inside it.
+    """
+    if len(detections) < 2:
+        return detections
+
+    def area(box: dict) -> float:
+        return max(0.0, box["xmax"] - box["xmin"]) * max(0.0, box["ymax"] - box["ymin"])
+
+    def same_group(a: str, b: str) -> bool:
+        if a == b:
+            return True
+        for group in _DASHCAM_CONTAIN_GROUPS:
+            if a in group and b in group:
+                return True
+        return False
+
+    ordered = sorted(detections, key=lambda det: det["confidence"], reverse=True)
+    kept: list[dict] = []
+    for det in ordered:
+        det_area = area(det["bbox"])
+        label = str(det["label"])
+        nested = False
+        for prev in kept:
+            if not same_group(label, str(prev["label"])):
+                continue
+            prev_area = area(prev["bbox"])
+            if det_area <= prev_area * 1.15 and _overlap_ratio(det["bbox"], prev["bbox"]) >= ratio:
+                nested = True
+                break
+        if nested:
+            continue
+        # A high-score fragment can be stored before the full vehicle box arrives.
+        kept = [
+            prev
+            for prev in kept
+            if not (
+                same_group(label, str(prev["label"]))
+                and area(prev["bbox"]) < det_area
+                and _overlap_ratio(prev["bbox"], det["bbox"]) >= ratio
+            )
+        ]
+        kept.append(det)
+    return kept
+
+
+def _suppress_vehicle_inside_person(detections: list[dict], ratio: float = 0.55) -> list[dict]:
+    """Drop a vehicle box that mostly covers a person. Keep the pedestrian."""
+    people = [det for det in detections if str(det.get("label")) == "person"]
+    if not people:
+        return detections
+    vehicles = {"car", "truck", "bus"}
+    kept: list[dict] = []
+    for det in detections:
+        if str(det.get("label")) not in vehicles:
+            kept.append(det)
+            continue
+        if any(_overlap_ratio(det["bbox"], person["bbox"]) >= ratio for person in people):
+            continue
+        kept.append(det)
+    return kept
+
+
+def _split_peer_vehicles(detections: list[dict]) -> list[dict]:
+    """Trim a moderate overlap off the lower-scoring vehicle. Both boxes stay.
+
+    Neighboring cars in a queue differ in size, so they are left alone. Two
+    parked cars of similar size that share a band get the shared strip removed
+    from the weaker box.
+    """
+    vehicles = {"car", "truck", "bus"}
+
+    def area(box: dict) -> float:
+        return max(0.0, box["xmax"] - box["xmin"]) * max(0.0, box["ymax"] - box["ymin"])
+
+    def side_box(box: dict, peer: dict, keep_left: bool) -> dict | None:
+        if keep_left:
+            cand = {**box, "xmax": min(box["xmax"], peer["xmin"])}
+        else:
+            cand = {**box, "xmin": max(box["xmin"], peer["xmax"])}
+        if cand["xmax"] - cand["xmin"] < 8 or cand["ymax"] - cand["ymin"] < 8:
+            return None
+        if area(cand) < 0.35 * area(box):
+            return None
+        return cand
+
+    ordered = sorted(detections, key=lambda det: det["confidence"], reverse=True)
+    accepted: list[dict] = []
+    for det in ordered:
+        if str(det.get("label")) not in vehicles:
+            accepted.append(det)
+            continue
+        box = dict(det["bbox"])
+        for prev in accepted:
+            if prev.get("label") != det.get("label"):
+                continue
+            peer = prev["bbox"]
+            own = area(box)
+            other = area(peer)
+            if own <= 0 or other <= 0 or max(own, other) / min(own, other) > 1.8:
+                continue
+            if not 0.35 <= _overlap_ratio(box, peer) <= 0.70:
+                continue
+            options = [side_box(box, peer, True), side_box(box, peer, False)]
+            options = [cand for cand in options if cand is not None]
+            if not options:
+                continue
+            box = max(options, key=area)
+        updated = dict(det)
+        updated["bbox"] = box
+        accepted.append(updated)
+    return accepted
+
+
+def _dashcam_min_area() -> float:
+    # Distant cars in a 480p dashcam are often well under the street-view 1500px floor.
+    try:
+        area = float((os.environ.get("SAM3_DASHCAM_MIN_AREA") or "80").strip())
+    except ValueError:
+        area = 80.0
+    return max(16.0, min(800.0, area))
+
+
+def _prepare_dashcam_image(image: Image.Image) -> tuple[Image.Image, float, float]:
+    # 0 keeps the native frame. The processor still resizes to 1008 internally.
+    w, h = image.size
+    raw = (os.environ.get("SAM3_DASHCAM_MAX_DIM") or "0").strip()
+    try:
+        max_dim = int(raw)
+    except ValueError:
+        max_dim = 0
+    if max_dim <= 0 or max(w, h) <= max_dim:
+        return image, 1.0, 1.0
+    max_dim = max(320, min(1600, max_dim))
+    if max(w, h) <= max_dim:
+        return image, 1.0, 1.0
+    ratio = max_dim / max(w, h)
+    nw, nh = max(1, int(w * ratio)), max(1, int(h * ratio))
+    return image.resize((nw, nh), Image.Resampling.BILINEAR), w / nw, h / nh
+
+
+def _dashcam_prompts() -> list[str]:
+    custom = (os.environ.get("SAM3_DASHCAM_PROMPTS") or "").strip()
+    if custom:
+        return [part.strip() for part in custom.split(",") if part.strip()]
+    return list(DASHCAM_PROMPTS)
+
+
+def _index_vision(vision, index: int):
+    from transformers.models.sam3.modeling_sam3 import Sam3VisionEncoderOutput
+
+    def take(obj):
+        if obj is None:
+            return None
+        if isinstance(obj, (tuple, list)):
+            items = [take(item) for item in obj]
+            return type(obj)(items) if isinstance(obj, list) else tuple(items)
+        if torch.is_tensor(obj) and obj.ndim >= 1:
+            return obj[index : index + 1]
+        return obj
+
+    return Sam3VisionEncoderOutput(
+        last_hidden_state=take(vision.last_hidden_state),
+        pooler_output=take(getattr(vision, "pooler_output", None)),
+        hidden_states=take(vision.hidden_states),
+        attentions=take(vision.attentions),
+        fpn_hidden_states=take(vision.fpn_hidden_states),
+        fpn_position_encoding=take(vision.fpn_position_encoding),
+    )
+
+
+def _scale_dashcam_boxes(dets: list[dict], scale_x: float, scale_y: float) -> None:
+    if scale_x == 1.0 and scale_y == 1.0:
+        return
+    for det in dets:
+        box = det["bbox"]
+        det["bbox"] = {
+            "xmin": box["xmin"] * scale_x,
+            "ymin": box["ymin"] * scale_y,
+            "xmax": box["xmax"] * scale_x,
+            "ymax": box["ymax"] * scale_y,
+        }
+        if det.get("polygon"):
+            det["polygon"] = [
+                [px * scale_x, py * scale_y] for px, py in det["polygon"]
+            ]
+
+
+def _detect_dashcam(image: Image.Image, confidence_threshold: float) -> list[dict]:
+    """One vision encode per frame, then every road prompt against that embedding."""
+    found = _detect_dashcam_many([image], confidence_threshold)
+    return found[0] if found else []
+
+
+def _detect_dashcam_many(
+    images: list[Image.Image], confidence_threshold: float
+) -> list[list[dict]]:
+    """Encode several frames in one vision pass. Prompt decoding stays per frame."""
+    if not images:
+        return []
+    prompts = _dashcam_prompts()
+    min_area = _dashcam_min_area()
+    prepared: list[tuple[Image.Image, float, float]] = [
+        _prepare_dashcam_image(image) for image in images
+    ]
+    if not hasattr(_model, "get_vision_features"):
+        return [
+            _run_inference_pass(
+                infer_image,
+                prompts,
+                infer_image.size[0],
+                infer_image.size[1],
+                confidence_threshold,
+                0.42,
+                "dashcam",
+                scale_x=scale_x,
+                scale_y=scale_y,
+                batch_size=1,
+            )
+            for infer_image, scale_x, scale_y in prepared
+        ]
+
+    pixels = []
+    for infer_image, _scale_x, _scale_y in prepared:
+        inputs = _processor(images=infer_image, return_tensors="pt")
+        pixels.append(inputs["pixel_values"])
+    pixel_values = torch.cat(pixels, dim=0).to(_device)
+
+    def _collect(vision, width: int, height: int) -> list[dict]:
+        try:
+            outputs = _dashcam_forward(vision, prompts)
+            found = _harvest_dashcam_boxes(
+                outputs, prompts, width, height, confidence_threshold, min_area
+            )
+            del outputs
+            return found
+        except RuntimeError as exc:
+            logger.warning("SAM3 dashcam batched prompts failed (%s); running one at a time", exc)
+            _release_accelerator_memory()
+            found: list[dict] = []
+            for prompt in prompts:
+                outputs = _dashcam_forward(vision, [prompt])
+                found.extend(
+                    _harvest_dashcam_boxes(
+                        outputs, [prompt], width, height, confidence_threshold, min_area
+                    )
+                )
+                del outputs
+            return found
+
+    results: list[list[dict]] = []
+    with torch.no_grad():
+        vision = _model.get_vision_features(pixel_values=pixel_values)
+        for index, (infer_image, scale_x, scale_y) in enumerate(prepared):
+            width, height = infer_image.size
+            dets = _collect(_index_vision(vision, index), width, height)
+            _scale_dashcam_boxes(dets, scale_x, scale_y)
+            for det in dets:
+                raw = str(det.get("label", "")).strip().lower()
+                det["label"] = _DASHCAM_LABEL.get(raw, raw)
+            dets = _nms(dets, iou_threshold=0.72, class_iou=0.48)
+            dets = _suppress_contained(dets, ratio=0.55)
+            dets = _suppress_vehicle_inside_person(dets)
+            dets = _split_peer_vehicles(dets)
+            results.append(dets)
+    return results
+
+
 def run_detection(image_bytes: bytes, mode: str = "streetview") -> dict:
     # Run SAM 3 detection on image. Returns dict compatible with DetectionResult:
     # { image_width, image_height, detections, processing_time_s }
@@ -1463,57 +1930,52 @@ def run_detection(image_bytes: bytes, mode: str = "streetview") -> dict:
         raise RuntimeError("SAM 3 model not loaded")
 
     start = time.perf_counter()
+    # Dashcam scans a whole video. Flushing the MPS cache after every frame
+    # forces the next frame to reallocate the vision activations.
+    if mode == "dashcam":
+        return _run_detection_inner(image_bytes, mode, start)
     with _sam3_inference_scope():
         return _run_detection_inner(image_bytes, mode, start)
 
 
-def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
-    image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+def run_detection_image(image: Image.Image, mode: str = "dashcam") -> dict:
+    """Detect on a PIL image. Skips the JPEG round-trip used by the HTTP API."""
+    if not load_sam3():
+        raise RuntimeError("SAM 3 model not loaded")
+    start = time.perf_counter()
+    if mode == "dashcam":
+        return _run_detection_inner(b"", mode, start, image=image.convert("RGB"))
+    buf = io.BytesIO()
+    image.convert("RGB").save(buf, format="PNG")
+    return run_detection(buf.getvalue(), mode)
+
+
+def _run_detection_inner(
+    image_bytes: bytes,
+    mode: str,
+    start: float,
+    image: Image.Image | None = None,
+) -> dict:
+    if image is None:
+        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     w, h = image.size
 
     all_dets: list[dict] = []
 
     if mode == "dashcam":
         try:
-            max_dim = int((os.environ.get("SAM3_DASHCAM_MAX_DIM") or "640").strip())
-        except ValueError:
-            max_dim = 640
-        max_dim = max(320, min(640, max_dim))
-        try:
             confidence_threshold = float((os.environ.get("SAM3_DASHCAM_CONF") or "0.22").strip())
         except ValueError:
             confidence_threshold = 0.22
-        confidence_threshold = max(0.12, min(0.50, confidence_threshold))
-        mask_threshold = 0.42
+        confidence_threshold = max(0.08, min(0.50, confidence_threshold))
 
-        infer_image = image
-        sx, sy = 1.0, 1.0
-        if max(w, h) > max_dim:
-            ratio = max_dim / max(w, h)
-            iw, ih = int(w * ratio), int(h * ratio)
-            infer_image = image.resize((iw, ih), Image.Resampling.BILINEAR)
-            sx, sy = w / iw, h / ih
-        else:
-            iw, ih = w, h
-
-        logger.info(
+        logger.debug(
             "Dashcam SAM3 %dx%d conf=%.2f",
-            iw,
-            ih,
+            w,
+            h,
             confidence_threshold,
         )
-        all_dets = _run_inference_pass(
-            infer_image,
-            DASHCAM_PROMPTS,
-            iw,
-            ih,
-            confidence_threshold,
-            mask_threshold,
-            mode,
-            scale_x=sx,
-            scale_y=sy,
-            batch_size=_BATCH_SIZE,
-        )
+        all_dets = _detect_dashcam(image, confidence_threshold)
         for d in all_dets:
             raw = str(d.get("label", "")).strip().lower()
             d["label"] = _DASHCAM_LABEL.get(raw, raw)
@@ -1531,8 +1993,11 @@ def _run_detection_inner(image_bytes: bytes, mode: str, start: float) -> dict:
             "bird",
         }
         all_dets = [d for d in all_dets if d.get("label") in allowed]
-        # 0.5 IoU was merging neighboring cars in a queue into one box.
-        all_dets = _nms(all_dets, iou_threshold=0.72)
+        # Same-class 0.35 IoU was deleting neighboring cars in a queue.
+        all_dets = _nms(all_dets, iou_threshold=0.72, class_iou=0.48)
+        all_dets = _suppress_contained(all_dets, ratio=0.55)
+        all_dets = _suppress_vehicle_inside_person(all_dets)
+        all_dets = _split_peer_vehicles(all_dets)
 
     elif mode == "satellite":
         prompts = SATELLITE_PROMPTS
