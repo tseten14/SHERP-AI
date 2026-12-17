@@ -519,14 +519,20 @@ async def output(key: str, name: str):
     )
 
 
+def theme_path(stylesheet: str) -> Path:
+    """The design tokens live at the repo root. Walk up so a deeper product folder still finds them."""
+    for root in BASE.parents:
+        candidate = root / "packages" / "tokens" / "src" / stylesheet
+        if candidate.is_file():
+            return candidate
+    raise HTTPException(404)
+
+
 @app.get("/theme/{stylesheet}")
 def theme(stylesheet: str):
     if stylesheet not in {"companion.css", "chrome.css", "styles.css"}:
         raise HTTPException(404)
-    return FileResponse(
-        BASE.parents[1] / "packages" / "tokens" / "src" / stylesheet,
-        media_type="text/css",
-    )
+    return FileResponse(theme_path(stylesheet), media_type="text/css")
 
 
 app.mount("/", StaticFiles(directory=BASE / "ui", html=True), name="player")
