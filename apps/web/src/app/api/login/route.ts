@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     const verified = await verifyAccount(identity, password);
     if (!verified) return fail("1", 401);
     await clearAccountLoginAttempts(identity);
-    await recordPasswordLogin(verified);
+    await recordPasswordLogin(verified).catch(() => undefined);
 
     const response = json
       ? NextResponse.json({ next }, { headers })

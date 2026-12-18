@@ -39,7 +39,6 @@ export function postgresAccounts(url) {
       // Serialize first startup across serverless instances.
       await sql.begin(async (tx) => {
         await tx`SELECT pg_advisory_xact_lock(73391301)`;
-        await tx`CREATE SCHEMA IF NOT EXISTS sherpai_auth`;
         await tx`CREATE TABLE IF NOT EXISTS sherpai_auth.accounts (
           id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
           username text NOT NULL UNIQUE,
@@ -58,20 +57,30 @@ export function postgresAccounts(url) {
           expires_at bigint NOT NULL,
           attempts integer NOT NULL
         )`;
-        await tx`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS email text`;
-        await tx`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS google_sub text`;
-        await tx`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS display_name text`;
-        await tx`CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_unique ON sherpai_auth.accounts (email) WHERE email IS NOT NULL`;
-        await tx`CREATE UNIQUE INDEX IF NOT EXISTS accounts_google_sub_unique ON sherpai_auth.accounts (google_sub) WHERE google_sub IS NOT NULL`;
-        await tx`CREATE TABLE IF NOT EXISTS sherpai_auth.account_logins (
+      });
+      // Gmail fields are optional. A permission or schema error here must not
+      // block username and password sign-in for accounts that already exist.
+      for (const statement of [
+        sql`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS email text`,
+        sql`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS google_sub text`,
+        sql`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS display_name text`,
+        sql`CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_unique ON sherpai_auth.accounts (email) WHERE email IS NOT NULL`,
+        sql`CREATE UNIQUE INDEX IF NOT EXISTS accounts_google_sub_unique ON sherpai_auth.accounts (google_sub) WHERE google_sub IS NOT NULL`,
+        sql`CREATE TABLE IF NOT EXISTS sherpai_auth.account_logins (
           id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
           account_id integer NOT NULL REFERENCES sherpai_auth.accounts(id) ON DELETE CASCADE,
           provider text NOT NULL,
           email text,
           display_name text,
           created_at timestamptz NOT NULL DEFAULT now()
-        )`;
-      });
+        )`,
+      ]) {
+        try {
+          await statement;
+        } catch {
+          // The core account tables are already usable.
+        }
+      }
     },
     atomic(action) {
       return sql.begin(async (tx) => {

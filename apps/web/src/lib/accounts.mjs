@@ -309,12 +309,22 @@ async function recordLogin(database, username, provider, email, displayName) {
 export async function recordPasswordLogin(username) {
   const name = normalizeUsername(username);
   if (!name) return;
-  const database = await openAccounts();
-  const row = await database.get(
-    "SELECT email, display_name FROM accounts WHERE username = ?",
-    name,
-  );
-  await recordLogin(database, name, "password", row?.email ?? "", row?.display_name ?? "");
+  try {
+    const database = await openAccounts();
+    const row = await database.get(
+      "SELECT email, display_name FROM accounts WHERE username = ?",
+      name,
+    );
+    await recordLogin(
+      database,
+      name,
+      "password",
+      row?.email ?? "",
+      row?.display_name ?? "",
+    );
+  } catch {
+    // A missing login-history table must not reject a valid password.
+  }
 }
 
 export async function loginWithGoogle({ sub, email, emailVerified, name }) {
