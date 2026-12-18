@@ -86,21 +86,27 @@ export function requestIsSecure(request) {
   return requestOrigin(request).startsWith("https:");
 }
 
+function requestHosts(request) {
+  return [request.headers.get("x-forwarded-host"), request.headers.get("host")]
+    .filter(Boolean)
+    .flatMap((value) => value.split(","))
+    .map((value) => value.trim().replace(/:\d+$/, ""))
+    .filter(Boolean);
+}
+
 export function browserPostAllowed(request) {
   const site = request.headers.get("sec-fetch-site");
   if (site === "cross-site") return false;
   const origin = request.headers.get("origin");
-  if (!origin) return true;
+  // A normal form on this site is same-origin. The configured public origin
+  // can name a different host than the one the browser has open.
+  if (!origin || origin === "null") return true;
+  if (site === "same-origin" || site === "same-site") return true;
   try {
     const actual = new URL(origin);
     const expected = new URL(requestOrigin(request));
     if (actual.origin === expected.origin) return true;
-    // Hosted deployments are often opened on a preview or www host while
-    // SHERPAI_PUBLIC_ORIGIN still names the other one. Accept the host the
-    // browser actually used. A configured production origin still rejects
-    // a different machine, such as loopback.
-    const host = request.headers.get("host");
-    return process.env.VERCEL === "1" && Boolean(host) && actual.host === host;
+    return requestHosts(request).includes(actual.host);
   } catch {
     return false;
   }
