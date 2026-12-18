@@ -25,6 +25,28 @@ export function normalizeUsername(value) {
   return USERNAME.test(username) ? username : "";
 }
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function normalizeEmail(value) {
+  const email = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return email.length <= 254 && EMAIL.test(email) ? email : "";
+}
+
+export function googleUsernameBase(email) {
+  const local = normalizeEmail(email)
+    .split("@")[0]
+    .replaceAll(".", "")
+    .replace(/[^a-z0-9_]/g, "");
+  const base = (local || "gmail").slice(0, 28);
+  return base.length >= 3 ? base : `${base}gmail`.slice(0, 32);
+}
+
+function loginBucket(value) {
+  return normalizeUsername(value) || normalizeEmail(value);
+}
+
 export function isMappingOperator(value) {
   const username = normalizeUsername(value);
   const configured = [
@@ -129,6 +151,32 @@ function sqliteAccounts() {
       attempts INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS admission_window_expiry ON admission_windows(expires_at);
+    CREATE TABLE IF NOT EXISTS account_logins (
+      id INTEGER PRIMARY KEY,
+      account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      provider TEXT NOT NULL,
+      email TEXT,
+      display_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+  `);
+  const columns = new Set(
+    database
+      .prepare("PRAGMA table_info(accounts)")
+      .all()
+      .map((column) => column.name),
+  );
+  for (const [name, type] of [
+    ["email", "TEXT"],
+    ["google_sub", "TEXT"],
+    ["display_name", "TEXT"],
+  ]) {
+    if (!columns.has(name))
+      database.exec(`ALTER TABLE accounts ADD COLUMN ${name} ${type}`);
+  }
+  database.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_unique ON accounts(email) WHERE email IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS accounts_google_sub_unique ON accounts(google_sub) WHERE google_sub IS NOT NULL;
   `);
   const adapter = {
     get: (query, ...values) => database.prepare(query).get(...values),
@@ -226,8 +274,9 @@ export async function createAccount(username, password, confirm) {
 
 export async function verifyAccount(username, password) {
   const name = normalizeUsername(username);
+  const email = normalizeEmail(username);
   if (
-    !name ||
+    (!name && !email) ||
     typeof password !== "string" ||
     !password ||
     password.length > MAX_PASSWORD_LENGTH
@@ -235,14 +284,100 @@ export async function verifyAccount(username, password) {
     return null;
   const database = await openAccounts();
   const row = await database.get(
-    "SELECT username, password_hash FROM accounts WHERE username = ?",
-    name,
+    email
+      ? "SELECT username, password_hash FROM accounts WHERE email = ?"
+      : "SELECT username, password_hash FROM accounts WHERE username = ?",
+    email || name,
   );
   const matches = await passwordMatchesHash(
     password,
     row?.password_hash ?? dummyPasswordHash,
   );
   return matches && row ? row.username : null;
+}
+
+async function recordLogin(database, username, provider, email, displayName) {
+  await database.run(
+    "INSERT INTO account_logins (account_id, provider, email, display_name) SELECT id, ?, ?, ? FROM accounts WHERE username = ?",
+    provider,
+    email || null,
+    displayName || null,
+    username,
+  );
+}
+
+export async function recordPasswordLogin(username) {
+  const name = normalizeUsername(username);
+  if (!name) return;
+  const database = await openAccounts();
+  const row = await database.get(
+    "SELECT email, display_name FROM accounts WHERE username = ?",
+    name,
+  );
+  await recordLogin(database, name, "password", row?.email ?? "", row?.display_name ?? "");
+}
+
+export async function loginWithGoogle({ sub, email, emailVerified, name }) {
+  const address = normalizeEmail(email);
+  const subject = String(sub ?? "").trim();
+  if (!address || !subject || subject.length > 255 || emailVerified !== true)
+    return null;
+  const displayName = String(name ?? "").trim().slice(0, 120);
+  const database = await openAccounts();
+  const byGoogle = await database.get(
+    "SELECT username FROM accounts WHERE google_sub = ?",
+    subject,
+  );
+  if (byGoogle) {
+    await database.run(
+      "UPDATE accounts SET email = ?, display_name = ? WHERE username = ?",
+      address,
+      displayName,
+      byGoogle.username,
+    );
+    await recordLogin(database, byGoogle.username, "google", address, displayName);
+    return byGoogle.username;
+  }
+  const byEmail = await database.get(
+    "SELECT username, google_sub FROM accounts WHERE email = ?",
+    address,
+  );
+  if (byEmail?.google_sub && byEmail.google_sub !== subject) return null;
+  const base = googleUsernameBase(address);
+  const byName = await database.get(
+    "SELECT username, google_sub, email FROM accounts WHERE username = ?",
+    base,
+  );
+  const existing = byEmail ?? (byName && !byName.google_sub ? byName : null);
+  if (existing && !existing.google_sub) {
+    await database.run(
+      "UPDATE accounts SET google_sub = ?, email = ?, display_name = ? WHERE username = ? AND google_sub IS NULL",
+      subject,
+      address,
+      displayName,
+      existing.username,
+    );
+    await recordLogin(database, existing.username, "google", address, displayName);
+    return existing.username;
+  }
+  let username = base;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const suffix = attempt === 0 ? "" : `_${attempt + 1}`;
+    username = `${base.slice(0, 32 - suffix.length)}${suffix}`;
+    const result = await database.run(
+      "INSERT INTO accounts (username, password_hash, email, google_sub, display_name) VALUES (?, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING",
+      username,
+      "oauth",
+      address,
+      subject,
+      displayName,
+    );
+    if (result.changes === 1) {
+      await recordLogin(database, username, "google", address, displayName);
+      return username;
+    }
+  }
+  return null;
 }
 
 // SQLite and Postgres store only the token's HMAC. Rotating SHERPAI_GATE_SECRET
@@ -316,7 +451,7 @@ export async function admitAccountRequest(action, username, now = Date.now()) {
     Boolean(await database.get(useWindow, bucket, now + window, limit));
   if (action === "signup") return claimWindow("signup", sharedWindow, 20);
   if (!(await claimWindow("login", sharedWindow, 120))) return false;
-  const name = normalizeUsername(username);
+  const name = loginBucket(username);
   return name ? claimWindow(`login:${name}`, signInWindow, 10) : true;
 }
 
@@ -370,7 +505,7 @@ export async function admitApiRequest(action, username, now = Date.now()) {
 }
 
 export async function clearAccountLoginAttempts(username) {
-  const name = normalizeUsername(username);
+  const name = loginBucket(username);
   if (!name) return;
   const database = await openAccounts();
   await database.run(

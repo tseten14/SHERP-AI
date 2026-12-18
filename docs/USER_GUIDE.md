@@ -27,7 +27,7 @@ Select **Watch the film** on Home or the sign-in page to play **Intelligence for
 
 ## Access and accounts
 
-- **Sign in** with your SherpAI username and password. If **Create an account** is available, choose a username of 3–32 letters, digits or underscores. Enter a password of 8–200 characters, then confirm it. Local and hosted installations can have separate accounts.
+- **Sign in** with your SherpAI username and password, or with the Gmail address saved on that account. If **Continue with Gmail** is shown, Google sign-in stores the address and name in this installation's account database and opens the same session. If **Create an account** is available, choose a username of 3–32 letters, digits or underscores. Enter a password of 8–200 characters, then confirm it. Local and hosted installations can have separate accounts.
 - **Settings** shows your username and when the session expires. **Sign out** returns you to sign-in. If you open a protected page while signed out, signing in takes you back to that page.
 - Switching workspaces can keep a map or tool open in the background. Export work you want to keep before reloading, signing out or closing the tab. Review [Privacy](/privacy) and [Terms](/terms) before sharing files.
 

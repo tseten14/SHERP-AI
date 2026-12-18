@@ -79,6 +79,13 @@ export function requestOrigin(request) {
   return URL.parse(`${protocol}//${host}`)?.origin ?? url.origin;
 }
 
+export function requestIsSecure(request) {
+  const forwarded = request.headers.get("x-forwarded-proto");
+  if (forwarded === "https") return true;
+  if (forwarded === "http") return false;
+  return requestOrigin(request).startsWith("https:");
+}
+
 export function browserPostAllowed(request) {
   const site = request.headers.get("sec-fetch-site");
   if (site === "cross-site") return false;
@@ -87,7 +94,13 @@ export function browserPostAllowed(request) {
   try {
     const actual = new URL(origin);
     const expected = new URL(requestOrigin(request));
-    return actual.href === expected.href;
+    if (actual.origin === expected.origin) return true;
+    // Hosted deployments are often opened on a preview or www host while
+    // SHERPAI_PUBLIC_ORIGIN still names the other one. Accept the host the
+    // browser actually used. A configured production origin still rejects
+    // a different machine, such as loopback.
+    const host = request.headers.get("host");
+    return process.env.VERCEL === "1" && Boolean(host) && actual.host === host;
   } catch {
     return false;
   }

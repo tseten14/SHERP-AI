@@ -17,7 +17,7 @@ export function postgresAccounts(url) {
       let index = 0;
       const qualified = statement
         .replace(
-          /\b(accounts|gate_sessions|admission_windows)\b/g,
+          /\b(accounts|gate_sessions|admission_windows|account_logins)\b/g,
           "sherpai_auth.$1",
         )
         .replace(/\?/g, () => "$" + ++index);
@@ -29,7 +29,7 @@ export function postgresAccounts(url) {
       },
       async run(statement, ...parameters) {
         const result = await query(statement, parameters);
-        return { changes: result.count };
+        return { changes: Number(result.count ?? result.length ?? 0) };
       },
     };
   }
@@ -39,6 +39,7 @@ export function postgresAccounts(url) {
       // Serialize first startup across serverless instances.
       await sql.begin(async (tx) => {
         await tx`SELECT pg_advisory_xact_lock(73391301)`;
+        await tx`CREATE SCHEMA IF NOT EXISTS sherpai_auth`;
         await tx`CREATE TABLE IF NOT EXISTS sherpai_auth.accounts (
           id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
           username text NOT NULL UNIQUE,
@@ -56,6 +57,19 @@ export function postgresAccounts(url) {
           bucket text PRIMARY KEY,
           expires_at bigint NOT NULL,
           attempts integer NOT NULL
+        )`;
+        await tx`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS email text`;
+        await tx`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS google_sub text`;
+        await tx`ALTER TABLE sherpai_auth.accounts ADD COLUMN IF NOT EXISTS display_name text`;
+        await tx`CREATE UNIQUE INDEX IF NOT EXISTS accounts_email_unique ON sherpai_auth.accounts (email) WHERE email IS NOT NULL`;
+        await tx`CREATE UNIQUE INDEX IF NOT EXISTS accounts_google_sub_unique ON sherpai_auth.accounts (google_sub) WHERE google_sub IS NOT NULL`;
+        await tx`CREATE TABLE IF NOT EXISTS sherpai_auth.account_logins (
+          id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          account_id integer NOT NULL REFERENCES sherpai_auth.accounts(id) ON DELETE CASCADE,
+          provider text NOT NULL,
+          email text,
+          display_name text,
+          created_at timestamptz NOT NULL DEFAULT now()
         )`;
       });
     },

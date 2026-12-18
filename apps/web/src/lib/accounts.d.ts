@@ -23,3 +23,14 @@ export function verifyAccount(
   username: string,
   password: string,
 ): Promise<string | null>;
+
+export function recordPasswordLogin(username: string): Promise<void>;
+
+export function loginWithGoogle(profile: {
+  sub: string;
+  email: string;
+  emailVerified: boolean;
+  name?: string;
+}): Promise<string | null>;
+
+export function googleUsernameBase(email: string): string;

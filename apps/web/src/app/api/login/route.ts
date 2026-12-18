@@ -3,6 +3,7 @@ import {
   accountServiceConfigured,
   admitAccountRequest,
   clearAccountLoginAttempts,
+  recordPasswordLogin,
   verifyAccount,
 } from "@/lib/accounts.mjs";
 import { readAccountForm } from "@/lib/request-body";
@@ -11,6 +12,7 @@ import {
   browserPostAllowed,
   gateCookieAttributes,
   issueGateToken,
+  requestIsSecure,
   requestOrigin,
   safeNextPath,
 } from "@/lib/site-gate.mjs";
@@ -44,10 +46,11 @@ export async function POST(request: Request) {
 
   const username = form.get("username");
   const password = form.get("password");
+  const identity = typeof username === "string" ? username.trim() : "";
   if (
-    typeof username !== "string" ||
-    !username.trim() ||
-    username.trim().length > 32 ||
+    !identity ||
+    identity.length > 254 ||
+    (!identity.includes("@") && identity.length > 32) ||
     typeof password !== "string" ||
     !password ||
     password.length > 200
@@ -56,11 +59,12 @@ export async function POST(request: Request) {
   if (!accountServiceConfigured()) return fail("unavailable", 503);
 
   try {
-    if (!(await admitAccountRequest("login", username)))
+    if (!(await admitAccountRequest("login", identity)))
       return fail("throttled", 429);
-    const verified = await verifyAccount(username, password);
+    const verified = await verifyAccount(identity, password);
     if (!verified) return fail("1", 401);
-    await clearAccountLoginAttempts(verified);
+    await clearAccountLoginAttempts(identity);
+    await recordPasswordLogin(verified);
 
     const response = json
       ? NextResponse.json({ next }, { headers })
@@ -68,7 +72,7 @@ export async function POST(request: Request) {
     response.cookies.set(
       GATE_COOKIE,
       await issueGateToken(verified),
-      gateCookieAttributes(origin.startsWith("https:")),
+      gateCookieAttributes(requestIsSecure(request)),
     );
     return response;
   } catch {

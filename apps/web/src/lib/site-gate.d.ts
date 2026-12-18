@@ -24,6 +24,11 @@ export function requestOrigin(request: {
   headers: Headers;
 }): string;
 
+export function requestIsSecure(request: {
+  url: string;
+  headers: Headers;
+}): boolean;
+
 export function browserPostAllowed(request: {
   url: string;
   headers: Headers;

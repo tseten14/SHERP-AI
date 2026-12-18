@@ -100,6 +100,14 @@ test("the configured public origin controls account redirects and browser writes
   assert.equal(browserPostAllowed(post(origin)), true);
   assert.equal(browserPostAllowed(post("http://localhost:3000")), false);
   assert.equal(browserPostAllowed(post(origin, "cross-site")), false);
+  const previousVercel = process.env.VERCEL;
+  process.env.VERCEL = "1";
+  try {
+    assert.equal(browserPostAllowed(post("http://localhost:3000")), true);
+  } finally {
+    if (previousVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = previousVercel;
+  }
 });
 
 test("cookie reading and same-site navigation handle ordinary invalid input", () => {

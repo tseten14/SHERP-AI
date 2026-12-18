@@ -8,14 +8,17 @@ const errorMessages: Record<string, string> = {
   rejected: "Open SherpAI and submit the sign-in form again.",
   invalid: "Enter your username and password.",
   throttled: "Too many sign-in attempts. Wait before trying again.",
+  google: "Gmail sign-in did not finish. Try again.",
 };
 
 export function SignInForm({
   next,
   initialError,
+  google = false,
 }: {
   next: string;
   initialError?: string;
+  google?: boolean;
 }) {
   const [error, setError] = useState(initialError);
   const [visible, setVisible] = useState(false);
@@ -78,7 +81,7 @@ export function SignInForm({
         </p>
       )}
       <div className="account-field">
-        <label htmlFor="sign-in-username">Username</label>
+        <label htmlFor="sign-in-username">Username or Gmail</label>
         <input
           id="sign-in-username"
           name="username"
@@ -122,6 +125,14 @@ export function SignInForm({
       <button className="account-submit" type="submit" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </button>
+      {google && (
+        <a
+          className="account-submit account-google"
+          href={`/api/login/google?next=${encodeURIComponent(next)}`}
+        >
+          Continue with Gmail
+        </a>
+      )}
     </form>
   );
 }

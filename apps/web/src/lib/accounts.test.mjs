@@ -183,3 +183,44 @@ test("chat allows eight questions per minute and forty across accounts", async (
   assert.equal(await admitApiRequest("chat", "another_user", now), false);
   assert.equal(await admitApiRequest("chat", "chat_0", now + 60_000), true);
 });
+
+test("gmail sign-in stores the address and can reopen an existing username", async () => {
+  const { createAccount, loginWithGoogle, verifyAccount } = await import(
+    "./accounts.mjs"
+  );
+  assert.deepEqual(
+    await createAccount("ada_user", "local-pass-1", "local-pass-1"),
+    { ok: true, username: "ada_user" },
+  );
+  assert.equal(
+    await loginWithGoogle({
+      sub: "google-sub-ada",
+      email: "Ada_User@gmail.com",
+      emailVerified: true,
+      name: "Ada User",
+    }),
+    "ada_user",
+  );
+  assert.equal(
+    await verifyAccount("ada_user@gmail.com", "local-pass-1"),
+    "ada_user",
+  );
+  assert.equal(await verifyAccount("ada_user", "local-pass-1"), "ada_user");
+  const created = await loginWithGoogle({
+    sub: "google-sub-new",
+    email: "new.person@gmail.com",
+    emailVerified: true,
+    name: "New Person",
+  });
+  assert.equal(created, "newperson");
+  assert.equal(
+    await loginWithGoogle({
+      sub: "google-sub-new",
+      email: "new.person@gmail.com",
+      emailVerified: true,
+      name: "New Person",
+    }),
+    "newperson",
+  );
+  assert.equal(await verifyAccount("new.person@gmail.com", "not-a-password"), null);
+});

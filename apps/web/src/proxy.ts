@@ -21,6 +21,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/login" ||
     pathname === "/signup" ||
     pathname === "/api/login" ||
+    pathname.startsWith("/api/login/") ||
     pathname === "/api/signup" ||
     pathname === "/api/logout" ||
     // Signed-out playback needs the film, its poster and its captions.

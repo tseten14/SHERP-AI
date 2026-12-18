@@ -207,6 +207,16 @@
   cursor: progress;
 }
 
+a.account-google {
+  display: grid;
+  place-items: center;
+  margin-top: 0.55rem;
+  text-decoration: none;
+  background: transparent;
+  color: var(--ui-ink, inherit);
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
+}
+
 .gate-error {
   margin: 0;
   padding: 0.7rem 0.8rem;
