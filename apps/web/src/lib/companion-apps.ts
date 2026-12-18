@@ -4,6 +4,12 @@ import {
   localMountAllowed,
 } from "./companion-mount.mjs";
 
+const samToolIds = new Set([
+  "a2-footprints",
+  "cv-scan-satellite",
+  "geo-video",
+]);
+
 const mapCompanions = [
   {
     id: "a2-footprints",
@@ -30,6 +36,7 @@ const mapCompanions = [
     id: "thermalpredict-ai",
     label: "ThermalPredict AI",
     url: process.env.NEXT_PUBLIC_THERMALPREDICT_URL,
+    published: "https://sherpai-thermalpredict.vercel.app/demo",
     local: "http://127.0.0.1:8183/demo",
     launcher: "thermal",
   },
@@ -37,6 +44,7 @@ const mapCompanions = [
     id: "traffic-geoai",
     label: "Traffic GeoAI",
     url: process.env.NEXT_PUBLIC_TRAFFIC_GEOAI_URL,
+    published: "https://sherpai-traffic-geoai.vercel.app/",
     local: "http://127.0.0.1:8184/traffic/",
     launcher: "traffic",
     geolocation: true,
@@ -60,6 +68,7 @@ const roadmate = {
   id: "autonomy-roadmate",
   label: "Autonomy Roadmate",
   url: process.env.NEXT_PUBLIC_AUTONOMY_ROADMATE_URL,
+  published: "https://sherpai-autonomy-roadmate.vercel.app/",
   local: "http://127.0.0.1:8185",
   launcher: "roadmate",
 } as const;
@@ -81,9 +90,12 @@ export const analysisToolsEnabled =
   process.env.NEXT_PUBLIC_ANALYSIS_TOOLS === "1" ||
   (process.env.NODE_ENV === "development" && process.env.VERCEL !== "1");
 
-export const companions: readonly Companion[] = analysisToolsEnabled
-  ? allCompanions
-  : [];
+// Vercel shows the analysis tools that do not call SAM. Local development
+// keeps every tool, including the three that need the local model worker.
+export const companions: readonly Companion[] = allCompanions.filter((app) => {
+  if (process.env.VERCEL !== "1") return analysisToolsEnabled;
+  return !samToolIds.has(app.id) && Boolean(companionTarget(app));
+});
 
 export function companionUrl(app: Companion) {
   const url = companionTarget(app);

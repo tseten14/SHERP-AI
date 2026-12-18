@@ -15,7 +15,14 @@ export default defineConfig(({ command }) => ({
     tailwindcss(),
     tanstackStart({ server: { entry: "server" }, vite: { installDevServerMiddleware: true } }),
     react(),
-    ...(command === "build" ? [nitro({ defaultPreset: "node-server", baseURL: base })] : []),
+    ...(command === "build"
+      ? [
+          nitro({
+            defaultPreset: process.env.VERCEL ? "vercel" : "node-server",
+            baseURL: base,
+          }),
+        ]
+      : []),
   ],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

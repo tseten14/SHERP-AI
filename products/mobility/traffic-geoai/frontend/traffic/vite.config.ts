@@ -4,7 +4,7 @@ import path from "path";
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
-  base: "/traffic/",
+  base: process.env.TRAFFIC_BASE_PATH || "/traffic/",
   server: {
     host: "127.0.0.1",
     port: 8080,
