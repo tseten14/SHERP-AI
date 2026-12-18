@@ -8,12 +8,12 @@
   --sherp-line: 214 15% 78%;
   --sherp-accent: 32.727 69.62% 69.02%;
   --sherp-chart: 216 33% 14%;
-  --sherp-dark-surface: 217 25% 10%;
-  --sherp-dark-raised: 215 22% 15%;
-  --sherp-dark-subtle: 215 20% 21%;
-  --sherp-dark-line: 215 17% 34%;
-  --sherp-dark-ink: 210 32% 95%;
-  --sherp-dark-muted: 213 20% 74%;
+  --sherp-dark-surface: 158 34% 5%;
+  --sherp-dark-raised: 156 28% 8%;
+  --sherp-dark-subtle: 154 22% 12%;
+  --sherp-dark-line: 152 18% 20%;
+  --sherp-dark-ink: 140 24% 94%;
+  --sherp-dark-muted: 150 14% 70%;
   --color-surface: hsl(var(--sherp-surface));
   --color-raised: hsl(var(--sherp-raised));
   --color-ink: hsl(var(--sherp-ink));
@@ -62,16 +62,16 @@
 
 html.dark {
   color-scheme: dark;
-  --sherp-surface: 217 25% 10%;
-  --sherp-raised: 215 22% 15%;
-  --sherp-ink: 210 32% 95%;
-  --sherp-muted: 213 20% 74%;
+  --sherp-surface: 158 34% 5%;
+  --sherp-raised: 156 28% 8%;
+  --sherp-ink: 140 24% 94%;
+  --sherp-muted: 150 14% 70%;
   --sherp-signal: 168 52% 68%;
-  --sherp-line: 215 17% 34%;
-  --sherp-chart: 218 34% 9%;
-  --color-control-line: hsl(215 17% 61%);
-  --color-on-signal: #102824;
-  --color-selection: hsl(173 26% 21%);
+  --sherp-line: 152 18% 20%;
+  --sherp-chart: 160 36% 4%;
+  --color-control-line: hsl(152 14% 42%);
+  --color-on-signal: #07140f;
+  --color-selection: hsl(156 28% 16%);
   --color-ochre: #e0a15a;
   --color-danger: #e07a74;
   --color-warning: #e0b15a;

@@ -41,7 +41,7 @@
   --secondary: var(--sherp-dark-subtle);
   --muted-foreground: var(--sherp-dark-muted);
   --border: var(--sherp-dark-line);
-  --input: 215 17% 61%;
+  --input: 152 14% 42%;
   --ring: var(--primary);
   --color-focus: var(--color-accent);
 }
