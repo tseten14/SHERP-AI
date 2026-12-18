@@ -33,8 +33,6 @@ export function AccountLayout({
           <AccountMapAnimation />
           <figcaption>
             <p className="account-map-location">Ann Arbor, Michigan</p>
-            <p>Street network and surveyed trees</p>
-            <small>© OpenStreetMap contributors · City of Ann Arbor</small>
           </figcaption>
         </figure>
       </div>
