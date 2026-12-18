@@ -77,7 +77,7 @@ Open **Data & performance** to check scene sources and frame timing. If the scen
 
 ## Gaming Simulation on a local Mac
 
-On the Mac running local SherpAI, open **Workspaces** and choose **Gaming Simulation** directly below **Driving Simulation**. The hosted website omits this launcher. Free Roam uses a separate game installation from the browser's Ann Arbor Offline scenes.
+Open **Workspaces** and choose **Gaming Simulation** directly below **Driving Simulation**. The page is on the hosted site as well. Free Roam launches on the Mac running local SherpAI, from a separate game installation than the browser's Ann Arbor Offline scenes.
 
 1. Select **Ann Arbor Free Roam**. If the page says **Installed on this Mac**, skip the download.
 2. For a first installation from a local package, choose **Download Game** and unzip it on this Mac. Run **Install in SherpAI.command** once and restart local SherpAI. To play independently, keep the extracted folder together and run **Play Ann Arbor.command** inside it.

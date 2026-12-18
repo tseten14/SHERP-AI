@@ -4,7 +4,7 @@ import { StudioIcon } from "@/components/studio-icon";
 import { InventoryPreview } from "@/components/site/inventory-preview";
 import { WorkspaceIndex } from "@/components/workspace/workspace-index";
 import { ProjectGallery } from "@/components/site/project-plates";
-import { analysisToolsEnabled, companions } from "@/lib/companion-apps";
+import { companions } from "@/lib/companion-apps";
 import { workspaceGroups } from "@/lib/workspace-directory";
 
 export default function Home() {
@@ -14,9 +14,8 @@ export default function Home() {
         <div className="survey-intro">
           <h1 id="index-title">The spatial workbench.</h1>
           <p>
-            {analysisToolsEnabled
-              ? "Explore street-level inventories, review satellite detections and simulate journeys through mapped environments."
-              : "Explore street-level inventories and simulate journeys through mapped environments."}
+            Explore street-level inventories, review satellite detections and
+            simulate journeys through mapped environments.
           </p>
           <a className="button primary" href="/map">
             Open Explore Map <StudioIcon name="arrow" />

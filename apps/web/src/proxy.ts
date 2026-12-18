@@ -6,8 +6,7 @@ export async function proxy(request: NextRequest) {
   // Check the local launcher before sign-in. World Simulation embeds
   // /gaming-simulation/index.html, so gating the whole prefix would hide it too.
   if (
-    (pathname === "/gaming-simulation" ||
-      pathname.startsWith("/gaming-preview/") ||
+    (pathname.startsWith("/gaming-preview/") ||
       pathname.startsWith("/api/gaming-simulation/")) &&
     (process.env.NEXT_PUBLIC_SHERPAI_LOCAL_GAME !== "1" ||
       process.env.VERCEL ||

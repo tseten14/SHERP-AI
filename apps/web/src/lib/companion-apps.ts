@@ -83,19 +83,17 @@ export type WorkspaceCompanion = Pick<Companion, "id" | "label" | "href"> & {
   geolocation: boolean;
 };
 
-// This flag controls which tools appear in the workspace. Each iframe needs a
-// target that companionTarget allows for the current deployment.
+// Older local production checks set these flags. The menu no longer depends on them.
 export const analysisToolsEnabled =
   process.env.SHERPAI_ENABLE_ANALYSIS === "1" ||
   process.env.NEXT_PUBLIC_ANALYSIS_TOOLS === "1" ||
   (process.env.NODE_ENV === "development" && process.env.VERCEL !== "1");
 
-// Vercel shows the analysis tools that do not call SAM. Local development
-// keeps every tool, including the three that need the local model worker.
-export const companions: readonly Companion[] = allCompanions.filter((app) => {
-  if (process.env.VERCEL !== "1") return analysisToolsEnabled;
-  return !samToolIds.has(app.id) && Boolean(companionTarget(app));
-});
+// Localhost lists every analysis tool. Vercel uses the same list without the
+// CV and SAM tools, which need the local model worker.
+export const companions: readonly Companion[] = allCompanions.filter(
+  (app) => process.env.VERCEL !== "1" || !samToolIds.has(app.id),
+);
 
 export function companionUrl(app: Companion) {
   const url = companionTarget(app);
