@@ -19,7 +19,10 @@ export async function GET(request: Request) {
   const next = safeNextPath(new URL(request.url).searchParams.get("next") ?? "/");
   if (!googleLoginConfigured() || !accountServiceConfigured()) {
     const login = new URL("/login", origin);
-    login.searchParams.set("error", "google");
+    login.searchParams.set(
+      "error",
+      googleLoginConfigured() ? "google" : "google-setup",
+    );
     if (next !== "/") login.searchParams.set("next", next);
     return NextResponse.redirect(login);
   }

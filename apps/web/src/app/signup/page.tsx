@@ -90,6 +90,12 @@ export default async function SignupPage({
         <button className="account-submit" type="submit">
           Create account
         </button>
+        <a
+          className="account-submit account-google"
+          href={`/api/login/google?next=${encodeURIComponent(next)}`}
+        >
+          Continue with Gmail
+        </a>
       </form>
       <p className="account-switch">
         Already have an account? <Link href={loginHref}>Sign in</Link>

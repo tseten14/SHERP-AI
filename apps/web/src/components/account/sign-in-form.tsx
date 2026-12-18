@@ -9,6 +9,8 @@ const errorMessages: Record<string, string> = {
   invalid: "Enter your username and password.",
   throttled: "Too many sign-in attempts. Wait before trying again.",
   google: "Gmail sign-in did not finish. Try again.",
+  "google-setup":
+    "Gmail sign-in is not turned on for this site yet. Use your username and password.",
 };
 
 export function SignInForm({

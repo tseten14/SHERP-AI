@@ -4,7 +4,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { GATE_COOKIE, gateTokenValid, safeNextPath } from "@/lib/site-gate.mjs";
 import { accountServiceReady, registrationOpen } from "@/lib/accounts.mjs";
-import { googleLoginConfigured } from "@/lib/google-login.mjs";
 import { AccountUnavailable } from "@/components/account/account-unavailable";
 import { AccountLayout } from "@/components/account/account-layout";
 import { SignInForm } from "@/components/account/sign-in-form";
@@ -38,7 +37,7 @@ export default async function LoginPage({
     <AccountLayout title="Sign in" description="Access your SherpAI workspace.">
       <SignInForm
         next={next}
-        google={googleLoginConfigured()}
+        google
         initialError={
           Array.isArray(params.error) ? params.error[0] : params.error
         }
