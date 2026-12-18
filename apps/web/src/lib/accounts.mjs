@@ -251,6 +251,13 @@ async function prepare() {
       });
     }
   }
+  if (
+    process.env.VERCEL === "1" &&
+    process.env.SHERPAI_SINGLE_ACCOUNT === "1" &&
+    username
+  ) {
+    await database.run("DELETE FROM accounts WHERE username <> ?", username);
+  }
   return database;
 }
 
